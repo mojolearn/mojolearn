@@ -1086,8 +1086,8 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
 static const char *ml_result_name_at(int64_t result, int64_t index); /* below, with the RESULT fields */
 static SEXP ml_result_raw(int64_t result, const char *name);
 
-/* (lane wire-gen: `raw_fields` the outputs kept in the RESULT that are U8 texts, read as raw bytes for R/model.R to
- * decode: "utf8" / "json" / "uint8"; character(0) none) */
+/* (lane wire-gen: `raw_fields` the outputs kept in the RESULT read as raw bytes: a "uint8" output; character(0) none.
+ * thin3-g2: a "utf8" / "json" output is the core's TEXT value, read as a field) */
 SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits, SEXP texts,
                       SEXP tuples, SEXP handles, SEXP array_keys, SEXP arrays, SEXP raw_fields, SEXP by_key) {
     int64_t id = (int64_t)Rf_asInteger(id_);

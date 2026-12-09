@@ -1168,10 +1168,10 @@ def function_forms_r(f):
                                           (", given = %s" % json.dumps(o["given_param"])) if o.get("given_param")
                                           else "")
             for o in handles)
-    families = [o for o in f["outputs"] if o.get("state_family")]
-    if families:
-        out += ", families = list(%s)" % ", ".join(
-            "%s = %s" % (json.dumps(o["name"]), json.dumps(o["state_family"])) for o in families)
+    if f["state_rows_outputs"]:
+        # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): an output of NEW state handles the core answers
+        # as (family, handle) rows (its families output is no longer in the RESULT)
+        out += ", state_rows = c(%s)" % ", ".join(json.dumps(n) for n in f["state_rows_outputs"])
     # lane adapters-thin (K3, plan output "nested" / "sizes_outputs"): the outputs the core answers nested in the
     # RESULT (a cut, a list's items: R/model.R `.ml_result_read` by name) and the sizes outputs the core cuts by and
     # leaves out (never offered). (Deleted: `splits`, the cut by lengths / ends / offsets, `.ml_array_lists` naming.)

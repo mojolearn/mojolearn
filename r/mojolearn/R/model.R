@@ -2073,8 +2073,9 @@ print.mojolearn_model <- function(x, ...) {
   if (length(info$lists) > 0L && length(arrays) > 0L) arrays <- .ml_array_lists(arrays, info$lists, info$named)
   # names() of an empty list is NULL; the glue takes a character vector for every count, zero included
   array_keys <- if (length(arrays) == 0L) character(0) else names(arrays)
-  # lane wire-gen (G2): the outputs a template decodes from bytes ("utf8" / "json" / "uint8") come back raw
-  raw <- names(info$texts)[vapply(info$texts, function(t) t %in% c("utf8", "json", "uint8"), logical(1))]
+  # lane wire-gen (G2): an output of bytes ("uint8") comes back raw. (thin3-g2, thin2-core row 32: a "utf8" / "json"
+  # output is the core's one TEXT value, a character string, and a "bool" one BOOL, a logical: read as fields)
+  raw <- names(info$texts)[vapply(info$texts, function(t) identical(t, "uint8"), logical(1))]
   out <- .ml_classed(.Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
                            v$handles, array_keys, lapply(arrays, .ml_function_array),
                            if (is.null(raw)) character(0) else as.character(raw),
@@ -2124,8 +2125,8 @@ print.mojolearn_model <- function(x, ...) {
 
 # lane wiring-core (manifest-only forms, layout only): a scalar I64 flag as TRUE / FALSE ("bools"); a handle the call
 # answers ("handles": check_cv's cv, get_scorer's scorer) as the caller's own model when it is the one given, NULL for
-# 0, else a NEW model of the class the core names (the caller owns it); an output of state handles with its families
-# output ("families", K8: kept), the families output then left out.
+# 0, else a NEW model of the class the core names (the caller owns it); an output of state handles the core answers as
+# (family, handle) rows ("state_rows"), a list of models.
 .ml_function_forms <- function(out, info, given) {
   for (k in intersect(names(out), info$bools)) {
     if (!is.null(out[[k]])) out[[k]] <- as.vector(out[[k]])[[1L]] != 0
@@ -2146,22 +2147,18 @@ print.mojolearn_model <- function(x, ...) {
       out[[k]] <- .ml_new_state_model(s, NULL)
     }
   }
-  cut <- character(0)
-  for (k in intersect(names(out), names(info$families))) {
-    # an output of NEW state handles the caller owns, with its families output (cross_validate's estimator): each a
-    # model of the class the core names (adopted: freed by its finalizer; 0 a failed fit, NULL); the families leave
-    hs <- out[[k]]
-    fs <- out[[info$families[[k]]]]
-    cut <- c(cut, info$families[[k]])
-    if (is.null(hs) || is.null(fs)) next
-    hs <- as.vector(hs)
-    fs <- as.vector(fs)
-    out[[k]] <- lapply(seq_along(hs), function(i) {
-      if (hs[[i]] == 0) NULL else .ml_new_state_model(.Call(C_ml_adopt_state, fs[[i]], hs[[i]], ""), NULL)
+  for (k in intersect(names(out), info$state_rows)) {
+    # an output of NEW state handles the caller owns (cross_validate's estimator), answered by the core as rows
+    # (family, handle) (thin2-core rows 16-17): each a model of the class the core names (adopted: freed by its
+    # finalizer; handle 0, a failed fit: NULL). (thin3-g2: the families output and its pairing are gone)
+    rows <- out[[k]]
+    if (is.null(rows)) next
+    if (!is.matrix(rows)) rows <- matrix(as.vector(rows), ncol = 2L, byrow = TRUE)  # (one row read as a vector)
+    out[[k]] <- lapply(seq_len(nrow(rows)), function(i) {
+      if (rows[i, 2L] == 0) NULL else .ml_new_state_model(.Call(C_ml_adopt_state, rows[i, 1L], rows[i, 2L], ""), NULL)
     })
   }
   # (lane adapters-thin K3: the "splits" cut by lengths / ends / offsets is gone: the core cuts, `.ml_function_outputs`)
-  if (length(cut) > 0L) out <- out[setdiff(names(out), cut)]
   out
 }
 
