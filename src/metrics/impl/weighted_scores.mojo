@@ -184,7 +184,7 @@ def weighted_accuracy_score(
 ) raises -> Float32:
     """`np.average(y_true == y_pred, weights=w)` in Float32."""
     if n <= 0 or n > 2147483647:
-        raise Error("weighted accuracy_score: n must be in [1, 2^31 - 1], got " + String(n))
+        raise Error("ValueError: weighted accuracy_score: n must be in [1, 2^31 - 1], got " + String(n))
     var chunks = chunk_count(n)
     var num_p = ctx.enqueue_create_buffer[DType.float32](chunks)
     var den_p = ctx.enqueue_create_buffer[DType.float32](chunks)
@@ -224,7 +224,7 @@ def weighted_accuracy_score(
     _ = ds1^
     _ = result^
     if den <= Float32(0.0):
-        raise Error("weighted accuracy_score: the weights must have positive total")
+        raise Error("ValueError: weighted accuracy_score: the weights must have positive total")
     return score
 
 
@@ -237,7 +237,7 @@ def weighted_r2_score(
 ) raises -> Float32:
     """scikit-learn's weighted `r2_score` with `force_finite=True`, Float32."""
     if n <= 0 or n > 2147483647:
-        raise Error("weighted r2_score: n must be in [1, 2^31 - 1], got " + String(n))
+        raise Error("ValueError: weighted r2_score: n must be in [1, 2^31 - 1], got " + String(n))
     var chunks = chunk_count(n)
     var wy_p = ctx.enqueue_create_buffer[DType.float32](chunks)
     var w_p = ctx.enqueue_create_buffer[DType.float32](chunks)
@@ -255,7 +255,7 @@ def weighted_r2_score(
     _ = wy_p^
     _ = w_p^
     if sw <= Float32(0.0):
-        raise Error("weighted r2_score: the weights must have positive total")
+        raise Error("ValueError: weighted r2_score: the weights must have positive total")
     var y_avg = ftz(identical_div(swy, sw))
     var sse_p = ctx.enqueue_create_buffer[DType.float32](chunks)
     var ssto_p = ctx.enqueue_create_buffer[DType.float32](chunks)

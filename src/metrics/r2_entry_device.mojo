@@ -63,13 +63,13 @@ def _accuracy_weighted_value(yt_addr: Int, yp_addr: Int, w_addr: Int, n: Int) ra
 def _regression_target(target: Int) raises:
     """MR_LOAD / MR_ON_LOADED: the target must be one of the three regression errors (lane XG-A, wave 7b)."""
     if target != MR_MSE and target != MR_MAE and target != MR_RMSE:
-        raise Error("metrics r2: operation " + String(target) + " has no two-phase form")
+        raise Error("ValueError: metrics r2: operation " + String(target) + " has no two-phase form")
 
 
 def _accuracy_target(target: Int) raises:
     """MR_ACC_LOAD: the target must be one of the two accuracy operations (lane R3-FUN, wave 7 round 3)."""
     if target != MR_ACCURACY and target != MR_ACCURACY_WEIGHTED:
-        raise Error("metrics r2: operation " + String(target) + " has no two-phase accuracy form")
+        raise Error("ValueError: metrics r2: operation " + String(target) + " has no two-phase accuracy form")
 
 
 def _regression_error_value(operation: Int, y: List[Float32], yh: List[Float32], n: Int) raises -> Float32:

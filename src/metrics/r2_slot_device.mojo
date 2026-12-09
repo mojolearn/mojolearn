@@ -24,7 +24,7 @@ def r2_slot_value(mut inputs: MetricInputs, op: Int, addrs: List[Int], slots: Li
     """R^2 (MS_R2: y, y_hat) or weighted R^2 (MS_R2_W: y, y_hat, w) of `n` float32 words per input. The caller keeps
     `inputs` alive past this call (its slot references and uploads outlive the launches)."""
     if n <= 0:
-        raise Error("metrics: n must be positive, got " + String(n))
+        raise Error("ValueError: metrics: n must be positive, got " + String(n))
     var ctx = inputs.ctx.copy()
     if op == MS_R2:
         var da = inputs.f32(slots[0], addrs[0], n)
@@ -42,7 +42,7 @@ def r2_slot_value(mut inputs: MetricInputs, op: Int, addrs: List[Int], slots: Li
         _ = dyh^
         _ = dw^
         return value
-    raise Error("metric_slots: operation " + String(op) + " is not an R^2 operation")
+    raise Error("ValueError: metric_slots: operation " + String(op) + " is not an R^2 operation")
 
 
 def r2_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int], floats: List[Float64],
@@ -52,9 +52,9 @@ def r2_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int], fl
     counts (MS_R2: 2 inputs, MS_R2_W: 3; one integer n; no floats, no outputs). Called with the GIL released."""
     var want = 2 if op == MS_R2 else (3 if op == MS_R2_W else 0)
     if want == 0:
-        raise Error("metric_slots: the score binding runs MS_R2 / MS_R2_W only, got operation " + String(op))
+        raise Error("ValueError: metric_slots: the score binding runs MS_R2 / MS_R2_W only, got operation " + String(op))
     if len(addrs) != want or len(slots) != want or len(ints) != 1 or len(floats) != 0 or len(outs) != 0:
-        raise Error("metric_slots: operation " + String(op) + " takes " + String(want)
+        raise Error("ValueError: metric_slots: operation " + String(op) + " takes " + String(want)
                     + " inputs, 1 integer, 0 floats and 0 outputs")
     var inputs = MetricInputs()
     var value = r2_slot_value(inputs, op, addrs, slots, ints[0])

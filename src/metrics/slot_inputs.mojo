@@ -107,7 +107,7 @@ struct MetricInputs(Movable):
         # The slot's buffer reference, checked live and holding >= n words
         # under the store's lock (`DeviceStore._held`), kept for the call.
         if n < 1:
-            raise Error("metrics: n must be positive, got " + String(n))
+            raise Error("ValueError: metrics: n must be positive, got " + String(n))
         var buf = X_PREP_STORE.get_or_create_ptr()[]._held(slot, n)
         var address = Int(buf.unsafe_ptr())
         self.held.append(buf^)
@@ -121,7 +121,7 @@ struct MetricInputs(Movable):
             return DeviceBuffer[DType.float32](self.ctx, MetricSlotF32(unsafe_from_address=address),
                                                n if n > 0 else 1, owning=False)
         if n > 0 and addr == 0:
-            raise Error("metrics: null input address")
+            raise Error("ValueError: metrics: null input address")
         return transfer_upload_ptr[DType.float32](self.ctx, _HostF32(unsafe_from_address=addr), n, n if n > 0 else 1)
 
     def i32(mut self, slot: Int, addr: Int, n: Int) raises -> DeviceBuffer[DType.int32]:
@@ -132,7 +132,7 @@ struct MetricInputs(Movable):
             return DeviceBuffer[DType.int32](self.ctx, MetricSlotI32(unsafe_from_address=address),
                                              n if n > 0 else 1, owning=False)
         if n > 0 and addr == 0:
-            raise Error("metrics: null input address")
+            raise Error("ValueError: metrics: null input address")
         return transfer_upload_ptr[DType.int32](self.ctx, _HostI32(unsafe_from_address=addr), n, n if n > 0 else 1)
 
     def _status_address(mut self) raises -> Int:
@@ -189,5 +189,5 @@ def metric_slot_create(n_words: Int) raises -> Int:
     codes slot of a resident label encode. The caller frees it
     (`x_prep_dev_free`) when its call ends."""
     if n_words < 1:
-        raise Error("metrics: a slot holds at least one word")
+        raise Error("ValueError: metrics: a slot holds at least one word")
     return X_PREP_STORE.get_or_create_ptr()[].create(x_prep_ctx(), n_words)

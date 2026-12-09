@@ -194,7 +194,7 @@ def binary_ranking[curve: Bool](
     n: Int,
 ) raises -> Tuple[List[Float32], Int]:
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(scores):
-        raise Error("binary ranking: invalid input length")
+        raise Error("ValueError: binary ranking: invalid input length")
     var blocks = (n+REORDER_BLOCK-1)//REORDER_BLOCK
     var keys = ctx.enqueue_create_buffer[DType.uint32](n)
     var labels = ctx.enqueue_create_buffer[DType.uint32](n)

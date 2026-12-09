@@ -55,7 +55,7 @@ def histogram(
     counted."""
     if len(bins) < nbins:
         raise Error(
-            "histogram: bins holds "
+            "ValueError: histogram: bins holds "
             + String(len(bins))
             + " ints, needs "
             + String(nbins)

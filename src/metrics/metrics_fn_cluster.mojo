@@ -123,11 +123,11 @@ def _entropy(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     if e == e and e - e != 0.0 and value - value == 0.0:
         raise Error("OverflowError: math range error")
     if e <= 0.0:
-        raise Error("math domain error")
+        raise Error("ValueError: math domain error")
     var top = portable_log64(e)
     var base = f[FF_PARAM]
     if base <= 0.0:
-        raise Error("math domain error")
+        raise Error("ValueError: math domain error")
     var bottom = portable_log64(base)
     if bottom == 0.0:
         raise Error("ZeroDivisionError: float division by zero")
@@ -145,18 +145,18 @@ def _kl(a: FnWords, q: FnWords) raises -> Int:
     loader's words and refused a column); then negative entries refused here in the door's order."""
     var n = q[FI_N]
     if q[FI_TRUE_COLS] > 1:
-        raise Error("mojolearn metrics: P must be 1-D, got shape (" + String(n) + ", " + String(q[FI_TRUE_COLS]) + ")")
+        raise Error("ValueError: mojolearn metrics: P must be 1-D, got shape (" + String(n) + ", " + String(q[FI_TRUE_COLS]) + ")")
     if n == 0:
-        raise Error("mojolearn metrics: P is empty")
+        raise Error("ValueError: mojolearn metrics: P is empty")
     if q[FI_PRED_COLS] > 1:
-        raise Error("mojolearn metrics: Q must be 1-D, got shape (" + String(n) + ", " + String(q[FI_PRED_COLS]) + ")")
+        raise Error("ValueError: mojolearn metrics: Q must be 1-D, got shape (" + String(n) + ", " + String(q[FI_PRED_COLS]) + ")")
     var pa = a[FA_TRUE]
     var qa = a[FA_PRED]
     if Float64(family_min_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=pa), n)) < 0:
-        raise Error("mojolearn kl_divergence: P has a negative entry; refused here (metrics/README.md "
+        raise Error("ValueError: mojolearn kl_divergence: P has a negative entry; refused here (metrics/README.md "
                     + "HAND-OFF ask 3) rather than letting log of a negative reach the fold")
     if Float64(family_min_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=qa), n)) < 0:
-        raise Error("mojolearn kl_divergence: Q has a negative entry; refused here (metrics/README.md "
+        raise Error("ValueError: mojolearn kl_divergence: Q has a negative entry; refused here (metrics/README.md "
                     + "HAND-OFF ask 3) rather than letting log of a negative reach the fold")
     var entry = _table(a)
     var value = cluster_scalar_run(entry, CLUSTER_OP_KL_DIVERGENCE, pa, qa, n, 0, 0)
@@ -188,7 +188,7 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
         raise Error("RuntimeError: prepare_targets refused integer labels")
     var chunk = q[FI_K]
     if chunk < 1:
-        raise Error("mojolearn " + caller + ": chunksize must be at least 1, got " + String(chunk))
+        raise Error("ValueError: mojolearn " + caller + ": chunksize must be at least 1, got " + String(chunk))
     var scores = List[Float32]()
     var sa = a[FA_OUT1]
     if sa == 0:
@@ -212,7 +212,7 @@ def _trustworthiness(a: FnWords, q: FnWords) raises -> Int:
     schema's spelling 'euclidean', folded), n_neighbors (FI_K, `int()`), batch_size (FI_BATCH)."""
     var batch = q[FI_BATCH]
     if batch < 1:
-        raise Error("mojolearn trustworthiness: batch_size must be at least 1, got " + String(batch))
+        raise Error("ValueError: mojolearn trustworthiness: batch_size must be at least 1, got " + String(batch))
     var entry = _table(a)
     var value = cluster_trustworthiness_run(entry, a[FA_TRUE], a[FA_PRED], q[FI_N], q[FI_COLS], q[FI_D], q[FI_K],
                                             batch)
@@ -235,7 +235,7 @@ def _clusterings(a: FnWords, q: FnWords, caller: String, mut ca: FnLab, mut cb: 
     fn_refuse_rank2(q[FI_PRED_RANK], q[FI_PRED_DTYPE], "labels_pred")
     cb = fn_lab(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS], "labels_pred")
     if ca.n != cb.n:
-        raise Error("mojolearn " + caller + ": labels_true and labels_pred must have the same length")
+        raise Error("ValueError: mojolearn " + caller + ": labels_true and labels_pred must have the same length")
 
 
 def _empty_lab() -> FnLab:
@@ -248,7 +248,7 @@ def _cluster_run(a: FnWords, q: FnWords, program: Int, ca: FnLab, cb: FnLab, has
     var ka = ca.classes.count()
     var kb = cb.classes.count()
     if ka * kb > CLU_MAX_CELLS:
-        raise Error("mojolearn metrics: the contingency matrix exceeds 2^24 cells")
+        raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
     cluster_request_run(fn_route(a, q), program, Int(ca.codes.unsafe_ptr()), Int(cb.codes.unsafe_ptr()), q[FI_N], ka,
                         kb, has_eps, eps, method, List[Int](), value, array)
     _ = len(ca.codes)  # read through its address above
@@ -263,7 +263,7 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var has_eps = f[FF_PARAM2] != 0.0
     var sparse = q[FI_FORM] != 0
     if has_eps and sparse:
-        raise Error("Cannot set 'eps' when sparse=True")
+        raise Error("ValueError: Cannot set 'eps' when sparse=True")
     if sparse:
         raise Error("NotImplementedError: mojolearn contingency_matrix: sparse=True is NOT IMPLEMENTED; this "
                     + "package has no sparse matrix type (metrics/NOT_IMPLEMENTED.tsv)")
@@ -274,7 +274,7 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var kb = cb.classes.count()
     var cells = ka * kb
     if cells > CLU_MAX_CELLS:
-        raise Error("mojolearn metrics: the contingency matrix exceeds 2^24 cells")
+        raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
     var code = -1
     if not has_eps and a[FA_POS_TEXT] != 0:
         # the lent dtype name: its byte count in FI_POS_LENGTH (the lent bytes carry no NUL); copied NUL-ended
@@ -340,10 +340,10 @@ def _cluster_score(a: FnWords, q: FnWords, db: Bool) raises -> Int:
     fn_refuse_rank2(q[FI_PRED_RANK], q[FI_PRED_DTYPE], "labels")
     var lab = fn_lab(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS], "labels")
     if lab.n != n:
-        raise Error("mojolearn " + caller + ": X and labels have different numbers of rows")
+        raise Error("ValueError: mojolearn " + caller + ": X and labels have different numbers of rows")
     var k = lab.classes.count()
     if not (1 < k and k < n):
-        raise Error("Number of labels is " + String(k) + ". Valid values are 2 to n_samples - 1 (inclusive)")
+        raise Error("ValueError: Number of labels is " + String(k) + ". Valid values are 2 to n_samples - 1 (inclusive)")
     var score: Array[Float64, 1] = [0.0]
     cluster_request_run(fn_route(a, q), CLU_DB if db else CLU_CH, a[FA_TRUE], Int(lab.codes.unsafe_ptr()), n, d, k,
                         False, 0.0, 0, List[Int](), Int(score.unsafe_ptr()), 0)

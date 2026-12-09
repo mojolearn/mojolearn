@@ -59,9 +59,9 @@ def log_loss[block_size: Int = 256](
     mut probability: DeviceBuffer[DType.float32], n: Int, k: Int, normalize: Int,
 ) raises -> Float32:
     if n <= 0 or n > 2147483647 or k < 2 or k > 2147483647 // n:
-        raise Error("log_loss: invalid input dimensions")
+        raise Error("ValueError: log_loss: invalid input dimensions")
     if n > len(truth) or n*k > len(probability) or normalize < 0 or normalize > 1:
-        raise Error("log_loss: invalid input length or normalization")
+        raise Error("ValueError: log_loss: invalid input length or normalization")
     var chunks = chunk_count(n)
     var partials = ctx.enqueue_create_buffer[DType.float32](chunks)
     var s0 = ctx.enqueue_create_buffer[DType.float32](fold_scratch_len(chunks))

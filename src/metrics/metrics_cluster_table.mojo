@@ -118,9 +118,9 @@ def cluster_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     """Refuse a request whose spans do not match the one layout before any
     word is read."""
     if not result:
-        raise Error("metrics cluster ops: null result word")
+        raise Error("ValueError: metrics cluster ops: null result word")
     if operation < 0 or operation >= CLUSTER_OPERATION_COUNT:
-        raise Error("metrics cluster ops: unknown operation " + String(operation))
+        raise Error("ValueError: metrics cluster ops: unknown operation " + String(operation))
     var spans = 4 if operation == CLUSTER_OP_SILHOUETTE else 3
     var ints = 5 if operation == CLUSTER_OP_TRUSTWORTHINESS else spans
     if operation == CLUSTER_OP_PRF:
@@ -133,7 +133,7 @@ def cluster_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         spans = 4
         ints = 1
     if na != spans or np != ints or nf != 1 or not aa or not pp or not ff:
-        raise Error("metrics cluster ops: request spans differ from operation " + String(operation))
+        raise Error("ValueError: metrics cluster ops: request spans differ from operation " + String(operation))
 
 
 # ---------------------------------------------------------------- two-phase handle (lane XG-A, wave 7b)
@@ -176,7 +176,7 @@ def cluster_loaded_words(target: Int, p: ClusterWordPtr) raises -> List[Int]:
     elif target == CLUSTER_OP_PRF:
         count = 6
     elif target != CLUSTER_OP_KL_DIVERGENCE and target != CLUSTER_OP_ROC_AUC and target != CLUSTER_OP_PR_CURVE:
-        raise Error("metrics cluster ops: operation " + String(target) + " has no two-phase form")
+        raise Error("ValueError: metrics cluster ops: operation " + String(target) + " has no two-phase form")
     var words = List[Int](capacity=count)
     for i in range(count):  # small-loop(words: the target's p words, at most 6)
         words.append(p[i])
@@ -193,7 +193,7 @@ def cluster_loaded_keep(var loaded: ClusterLoaded) -> Int:
 def cluster_loaded_at(handle: Int) raises -> ClusterLoadedPtr:
     """CLUSTER_OP_ON_LOADED: the handle CLUSTER_OP_LOAD wrote (refused when null)."""
     if handle == 0:
-        raise Error("metrics cluster ops: null load handle")
+        raise Error("ValueError: metrics cluster ops: null load handle")
     return ClusterLoadedPtr(unsafe_from_address=handle)
 
 
@@ -228,7 +228,7 @@ def cluster_ops_publish(mode: Int, vendor: Int, publisher: Int, entry: NativeDes
     elif mode == 0 and vendor == 3:
         entry_table_publish["MojolearnEntriesMetricsClusterFastHIPV1"](mode, vendor, publisher, schemas, operations, entries)
     else:
-        raise Error("native metrics cluster ops: unsupported execution key")
+        raise Error("ValueError: native metrics cluster ops: unsupported execution key")
     _ = schemas
     _ = operations
     _ = entries
@@ -255,7 +255,7 @@ def cluster_ops_entry(mode: Int, vendor: Int) raises -> EntryRef:
         return entry_table_resolve["MojolearnEntriesMetricsClusterIdenticalHIPV1"](mode, vendor, 0, schema, C)
     if mode == 0 and vendor == 3:
         return entry_table_resolve["MojolearnEntriesMetricsClusterFastHIPV1"](mode, vendor, 0, schema, C)
-    raise Error("native metrics cluster ops: unsupported execution key")
+    raise Error("ValueError: native metrics cluster ops: unsupported execution key")
 
 
 # ---------------------------------------------------------------- the typed RUN

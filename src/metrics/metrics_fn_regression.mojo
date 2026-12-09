@@ -73,10 +73,10 @@ def _vector_1d(q: FnWords, true: Bool) raises -> Int:
     var cols = q[FI_TRUE_COLS] if true else q[FI_PRED_COLS]
     var rank = q[FI_TRUE_RANK] if true else q[FI_PRED_RANK]
     if rank == 2 and cols != 1 or (rank == 0 and cols > 1):
-        raise Error("mojolearn metrics: " + name + " must be 1-D, got shape (" + String(rows) + ", " + String(cols)
+        raise Error("ValueError: mojolearn metrics: " + name + " must be 1-D, got shape (" + String(rows) + ", " + String(cols)
                     + ")")
     if rows == 0:
-        raise Error("mojolearn metrics: " + name + " is empty")
+        raise Error("ValueError: mojolearn metrics: " + name + " is empty")
     return rows
 
 
@@ -91,7 +91,7 @@ def _table_side(a: FnWords, q: FnWords, true: Bool, regression: Bool) raises:
         raise Error("TypeError: mojolearn regression metrics: " + name + " must have dtype float32 or float64")
     var at = a[FA_TRUE] if true else a[FA_PRED]
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at), rows):
-        raise Error("mojolearn metrics: " + name + _NOT_FINITE)
+        raise Error("ValueError: mojolearn metrics: " + name + _NOT_FINITE)
 
 
 def _options_side(q: FnWords, true: Bool, caller: String) raises:
@@ -105,7 +105,7 @@ def _options_side(q: FnWords, true: Bool, caller: String) raises:
     var rows = q[FI_N] if true else q[FI_PRED_ROWS]
     var cols = q[FI_TRUE_COLS] if true else q[FI_PRED_COLS]
     if rows == 0 or cols == 0:
-        raise Error("mojolearn " + caller + ": " + name + " must be a nonempty (n,) or (n, n_outputs) array")
+        raise Error("ValueError: mojolearn " + caller + ": " + name + " must be a nonempty (n,) or (n, n_outputs) array")
 
 
 def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
@@ -132,7 +132,7 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
         _table_side(a, q, False, op != FN_R2)
         if q[FI_PRED_ROWS] != n:
             # `mc_pair_check(y, yh, "y_true", "y_pred")` (bindings/mcls_common_unpack.mojo:747-753)
-            raise Error("mojolearn metrics: y_true has " + String(n) + " entries and y_pred has "
+            raise Error("ValueError: mojolearn metrics: y_true has " + String(n) + " entries and y_pred has "
                         + String(q[FI_PRED_ROWS]) + "; they must be the same length")
         var entry = fn_companion(a, FA_R2, "regression default table")
         var value: Array[Float64, 1] = [0.0]
@@ -167,7 +167,7 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
     var d = max(q[FI_TRUE_COLS], 1)
     var dp = max(q[FI_PRED_COLS], 1)
     if n != q[FI_PRED_ROWS] or d != dp:
-        raise Error("mojolearn " + caller + ": y_true and y_pred have different shapes (" + String(n) + ", " + String(d)
+        raise Error("ValueError: mojolearn " + caller + ": y_true and y_pred have different shapes (" + String(n) + ", " + String(d)
                     + ") and (" + String(q[FI_PRED_ROWS]) + ", " + String(dp) + ")")
     if f[FF_ZD] == 2.0:
         # F1 DOUBT 3: multioutput a number (or bool) is one custom weight to the door (metrics_reg_door.mojo:236-243
@@ -223,7 +223,7 @@ def metrics_fn_regression_report(a: FnWords, q: FnWords, f: FnFloats) raises -> 
     var d = max(q[FI_TRUE_COLS], 1)
     var dp = max(q[FI_PRED_COLS], 1)
     if n != q[FI_PRED_ROWS] or d != dp:
-        raise Error("mojolearn " + caller + ": y_true and y_pred have different shapes (" + String(n) + ", " + String(d)
+        raise Error("ValueError: mojolearn " + caller + ": y_true and y_pred have different shapes (" + String(n) + ", " + String(d)
                     + ") and (" + String(q[FI_PRED_ROWS]) + ", " + String(dp) + ")")
     if f[FF_ZD] == 2.0:
         reg_check_custom(1, d)  # a number given as multioutput: one custom weight (as metrics_fn_regression)

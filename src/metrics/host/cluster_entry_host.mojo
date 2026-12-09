@@ -64,7 +64,7 @@ def metrics_cluster_host_run(operation: Int, yt_addr: Int, yp_addr: Int, n: Int,
         return 1
     if operation == CLUSTER_OP_MUTUAL_INFO:
         if n <= 0:
-            raise Error("metrics: n must be positive, got " + String(n))
+            raise Error("ValueError: metrics: n must be positive, got " + String(n))
         _check_range(lower, upper)
         dst[0] = host_mutual_info_ptr(i32_ptr(yt_addr), i32_ptr(yp_addr), n, lower, upper)
         return 1
@@ -89,7 +89,7 @@ def metrics_cluster_host_run(operation: Int, yt_addr: Int, yp_addr: Int, n: Int,
     elif operation == CLUSTER_OP_V_MEASURE:
         dst[0] = host_v_measure(yt, yp, n, lower, upper, beta)
     else:
-        raise Error("metrics cluster ops: unknown operation " + String(operation))
+        raise Error("ValueError: metrics cluster ops: unknown operation " + String(operation))
     return 1
 
 
@@ -118,7 +118,7 @@ def metrics_cluster_host_load(target: Int, first: Int, second: Int, p: ClusterWo
         # lane typed-core-L8 wave 4f: the bodies of the former `roc_auc_score` / `precision_recall_curve` exports.
         var n = p[0]
         if n <= 0 or n > 2147483647:
-            raise Error(("roc_auc_score" if target == CLUSTER_OP_ROC_AUC else "precision_recall_curve")
+            raise Error("ValueError: " + ("roc_auc_score" if target == CLUSTER_OP_ROC_AUC else "precision_recall_curve")
                         + ": invalid n")
         loaded.first_i32 = read_i32(first, n)
         loaded.second_f32 = read_f32(second, n)
@@ -133,7 +133,7 @@ def metrics_cluster_host_load(target: Int, first: Int, second: Int, p: ClusterWo
         loaded.second_i32 = read_i32(second, max(0, p[0]))
     elif target == CLUSTER_OP_CONFUSION or target == CLUSTER_OP_ENTROPY:
         # never reached: the host CONFUSION / ENTROPY load copies nothing (metrics_cluster_host_v1 answers handle 0).
-        raise Error("metrics cluster ops: operation " + String(target) + " has no loaded form on the host")
+        raise Error("ValueError: metrics cluster ops: operation " + String(target) + " has no loaded form on the host")
     else:
         # CLUSTER_OP_TRUSTWORTHINESS (`cluster_loaded_words` refused every other target): the former
         # `trustworthiness` export's two copies (its size check follows them, in the second half).
@@ -175,7 +175,7 @@ def metrics_cluster_host_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int,
         var neighbors = loaded.words[3]
         var batch = loaded.words[4]
         if n <= 0 or m <= 0 or d <= 0:
-            raise Error("trustworthiness: n, n_features and n_components must all be positive, got "
+            raise Error("ValueError: trustworthiness: n, n_features and n_components must all be positive, got "
                         + String(n) + ", " + String(m) + ", " + String(d))
         ClusterFloatPtr(unsafe_from_address=out0)[] = host_trustworthiness(loaded.first_f32, loaded.second_f32, n, m, d, neighbors, batch)
         return 1
@@ -183,7 +183,7 @@ def metrics_cluster_host_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int,
         # lane R3-FUN: words [n, k, average, positive, zero_division, selected]; out0 the 3 * width + 3 float32.
         return _prf_host_loaded(loaded.first_i32, loaded.second_i32, loaded.words[0], loaded.words[1],
                                 loaded.words[2], loaded.words[3], loaded.words[4], loaded.words[5], out0)
-    raise Error("metrics cluster ops: operation " + String(target) + " has no two-phase form")
+    raise Error("ValueError: metrics cluster ops: operation " + String(target) + " has no two-phase form")
 
 
 def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -236,7 +236,7 @@ def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # an empty list's Array) before the positive-n and range refusals
             var lab = i32_ptr(a[0])
             if p[0] <= 0:
-                raise Error("entropy: n must be positive, got " + String(p[0]))
+                raise Error("ValueError: entropy: n must be positive, got " + String(p[0]))
             _check_range(Int32(p[1]), Int32(p[2]))
             ClusterFloatPtr(unsafe_from_address=a[2])[] = host_entropy_ptr(lab, p[0], Int32(p[1]), Int32(p[2]))
             r[] = 1
@@ -271,7 +271,7 @@ def metrics_confusion_host_run(yt_addr: Int, yp_addr: Int, n: Int, k: Int, norma
     place, `confusion_matrix_run` (its own range check, then int64 counts for
     normalization 0, else float32 ratios, at `address`); answers k * k."""
     if address == 0:
-        raise Error("confusion_matrix: null output")
+        raise Error("ValueError: confusion_matrix: null output")
     var y = i32_ptr(yt_addr)
     var p = i32_ptr(yp_addr)
     confusion_matrix_run(y, p, n, k, normalization, address)

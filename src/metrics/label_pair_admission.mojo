@@ -15,10 +15,10 @@ def metrics_check_pair(y_true: List[Int32], y_pred: List[Int32], n: Int) raises:
     """Both label arrays must hold at least `n` entries. A short list is a
     read past the end, which is a crash on a good day."""
     if n <= 0:
-        raise Error("metrics: n must be positive, got " + String(n))
+        raise Error("ValueError: metrics: n must be positive, got " + String(n))
     if len(y_true) < n or len(y_pred) < n:
         raise Error(
-            "metrics: labels_true holds " + String(len(y_true))
+            "ValueError: metrics: labels_true holds " + String(len(y_true))
             + " and labels_pred holds " + String(len(y_pred))
             + " entries, both must hold at least n = " + String(n)
         )
@@ -27,10 +27,10 @@ def metrics_check_pair(y_true: List[Int32], y_pred: List[Int32], n: Int) raises:
 def metrics_check_float_pair(a: List[Float32], b: List[Float32], n: Int) raises:
     """Both float arrays must hold at least `n` entries."""
     if n <= 0:
-        raise Error("metrics: n must be positive, got " + String(n))
+        raise Error("ValueError: metrics: n must be positive, got " + String(n))
     if len(a) < n or len(b) < n:
         raise Error(
-            "metrics: the two float arrays hold " + String(len(a)) + " and "
+            "ValueError: metrics: the two float arrays hold " + String(len(a)) + " and "
             + String(len(b)) + " entries, both must hold at least n = "
             + String(n)
         )
@@ -40,6 +40,6 @@ def metrics_check_range(lower: Int32, upper: Int32) raises:
     """The shared label range must not be empty."""
     if upper < lower:
         raise Error(
-            "metrics: upper_class_range (" + String(upper)
+            "ValueError: metrics: upper_class_range (" + String(upper)
             + ") is below lower_class_range (" + String(lower) + ")"
         )

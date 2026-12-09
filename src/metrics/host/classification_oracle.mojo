@@ -176,7 +176,7 @@ def host_kl_divergence(p: List[Float32], q: List[Float32], size: Int) raises -> 
     """`kl_divergence_launch_traced`: the per-term map, the tree, the NaN
     washer."""
     if size <= 0:
-        raise Error("kl_divergence: size must be positive, got " + String(size))
+        raise Error("ValueError: kl_divergence: size must be positive, got " + String(size))
     var terms = List[Float32](length=size, fill=Float32(0.0))
     for i in range(size):
         terms[i] = host_kld_op(p[i], q[i])
@@ -194,7 +194,7 @@ def host_regression_error(
     """`regression_error[absolute, root]`: the residual map, the tree, the
     division and the optional root."""
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(prediction):
-        raise Error("regression_error: invalid input length")
+        raise Error("ValueError: regression_error: invalid input length")
     # Form each residual directly in its pinned-tree slab.  Materializing an
     # n-value terms list only for host_tree_sum to copy it into the same slab
     # added two full memory passes and a large transient allocation.
@@ -231,7 +231,7 @@ def host_regression_error_ptr(
 ) raises -> Float32:
     """Pointer/parallel partials with the device partial tree as the final fold."""
     if n <= 0 or n > 2147483647:
-        raise Error("regression_error: invalid input length")
+        raise Error("ValueError: regression_error: invalid input length")
     var chunks = (n + PINNED_SUM_W - 1) // PINNED_SUM_W
     var partials = List[Float32](length=chunks, fill=Float32(0.0))
     var pp = rebind[MutPointer[Float32, MutUntrackedOrigin]](partials.unsafe_ptr())
@@ -281,9 +281,9 @@ def host_log_loss(
     """`log_loss`: the clipped probability of the true class, the negative
     log, the tree, the optional mean."""
     if n <= 0 or n > 2147483647 or k < 2 or k > 2147483647 // n:
-        raise Error("log_loss: invalid input dimensions")
+        raise Error("ValueError: log_loss: invalid input dimensions")
     if n > len(truth) or n * k > len(probability) or normalize < 0 or normalize > 1:
-        raise Error("log_loss: invalid input length or normalization")
+        raise Error("ValueError: log_loss: invalid input length or normalization")
     var terms = List[Float32](length=n, fill=Float32(0.0))
     for i in range(n):
         var p = probability[i * k + Int(truth[i])]
@@ -367,7 +367,7 @@ def host_confusion_matrix_ptr(
 ) raises -> Tuple[List[Int64], List[Float32]]:
     """Pointer/parallel form returning exactly one populated output list."""
     if normalization < 0 or normalization > 3:
-        raise Error("confusion_matrix: invalid normalization")
+        raise Error("ValueError: confusion_matrix: invalid normalization")
     var counts = host_confusion_counts_ptr(y, p, n, k, normalization == 3)
     if normalization == 0:
         var raw = List[Int64](length=k * k, fill=Int64(0))
@@ -395,13 +395,13 @@ def host_confusion_matrix_i64(
 ) raises -> List[Int64]:
     """`confusion_matrix[DType.int64]`: the raw counts."""
     if normalization < 0 or normalization > 3:
-        raise Error("confusion_matrix: invalid normalization")
+        raise Error("ValueError: confusion_matrix: invalid normalization")
     if normalization != 0:
-        raise Error("confusion_matrix: raw counts require normalization0")
+        raise Error("ValueError: confusion_matrix: raw counts require normalization0")
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(p):
-        raise Error("classification metrics: invalid n (requires1..Int32.max)")
+        raise Error("ValueError: classification metrics: invalid n (requires1..Int32.max)")
     if k <= 0 or k > MAX_CONFUSION_CLASSES:
-        raise Error("classification metrics: class allocation limit exceeded")
+        raise Error("ValueError: classification metrics: class allocation limit exceeded")
     var counts = host_confusion_counts(y, p, n, k, False)
     var out = List[Int64](length=k * k, fill=Int64(0))
     for i in range(k * k):
@@ -415,13 +415,13 @@ def host_confusion_matrix_f32(
     """`confusion_matrix[DType.float32]`: normalized by row (1), column (2)
     or the total (3)."""
     if normalization < 0 or normalization > 3:
-        raise Error("confusion_matrix: invalid normalization")
+        raise Error("ValueError: confusion_matrix: invalid normalization")
     if normalization == 0:
-        raise Error("confusion_matrix: normalized output requires mode1..3")
+        raise Error("ValueError: confusion_matrix: normalized output requires mode1..3")
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(p):
-        raise Error("classification metrics: invalid n (requires1..Int32.max)")
+        raise Error("ValueError: classification metrics: invalid n (requires1..Int32.max)")
     if k <= 0 or k > MAX_CONFUSION_CLASSES:
-        raise Error("classification metrics: class allocation limit exceeded")
+        raise Error("ValueError: classification metrics: class allocation limit exceeded")
     var counts = host_confusion_counts(y, p, n, k, normalization == 3)
     var out = List[Float32](length=k * k, fill=Float32(0.0))
     if normalization == 3:
@@ -446,13 +446,13 @@ def host_precision_recall_fscore(
     """`precision_recall_fscore`: `3 * width + 3` values, the three metric
     rows (or scalars) then the three undefined flags."""
     if average < 0 or average > 4 or zero < 0 or zero > 1:
-        raise Error("precision_recall_fscore: invalid average/zero_division")
+        raise Error("ValueError: precision_recall_fscore: invalid average/zero_division")
     if selected <= 0 or selected > k or (average == 1 and (positive < 0 or positive >= k)):
-        raise Error("precision_recall_fscore: invalid selected/positive class")
+        raise Error("ValueError: precision_recall_fscore: invalid selected/positive class")
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(p):
-        raise Error("classification metrics: invalid n (requires1..Int32.max)")
+        raise Error("ValueError: classification metrics: invalid n (requires1..Int32.max)")
     if k <= 0 or k > MAX_PRF_CLASSES:
-        raise Error("classification metrics: class allocation limit exceeded")
+        raise Error("ValueError: classification metrics: class allocation limit exceeded")
     var counts = List[Int32](length=3 * k, fill=Int32(0))
     for i in range(n):
         var yi = Int(y[i])
@@ -530,7 +530,7 @@ def host_binary_ranking(
     """`binary_ranking[curve]`: the output buffer (`3 n + 2` for the curve,
     one value for the AUC) and the group count."""
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(scores):
-        raise Error("binary ranking: invalid input length")
+        raise Error("ValueError: binary ranking: invalid input length")
     var keys = List[UInt32](length=n, fill=UInt32(0))
     var labels = List[UInt32](length=n, fill=UInt32(0))
     for i in range(n):
@@ -611,12 +611,12 @@ def host_trustworthiness(
 ) raises -> Float64:
     """`trustworthiness_score_traced` and `trustworthiness_rank_sum`."""
     if batch_size < 1:
-        raise Error("trustworthiness: batchSize must be >= 1")
+        raise Error("ValueError: trustworthiness: batchSize must be >= 1")
     if n_neighbors < 1:
-        raise Error("trustworthiness: n_neighbors must be >= 1")
+        raise Error("ValueError: trustworthiness: n_neighbors must be >= 1")
     if 2 * n_neighbors >= n:
         raise Error(
-            "trustworthiness: n_neighbors ("
+            "ValueError: trustworthiness: n_neighbors ("
             + String(n_neighbors)
             + ") must be >= 1 and < n_samples / 2; n_samples is "
             + String(n)
@@ -624,7 +624,7 @@ def host_trustworthiness(
         )
     if n_neighbors + 1 > TRUST_MAX_K:
         raise Error(
-            "trustworthiness: n_neighbors + 1 = "
+            "ValueError: trustworthiness: n_neighbors + 1 = "
             + String(n_neighbors + 1)
             + " exceeds TRUST_MAX_K = "
             + String(TRUST_MAX_K)

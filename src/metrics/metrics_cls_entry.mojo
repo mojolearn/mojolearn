@@ -184,9 +184,9 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # The door's label-count refusals, in its words (its UNPACK runs
             # them before any input is opened; kappa_stages repeats 4096).
             if (program == CLS_KAPPA or program == CLS_CLR) and k > 4096:
-                raise Error("mojolearn metrics: at most 4096 labels in a confusion matrix")
+                raise Error("ValueError: mojolearn metrics: at most 4096 labels in a confusion matrix")
             if program == CLS_CLR and k != 2:
-                raise Error("class_likelihood_ratios needs a 2 x 2 confusion matrix")
+                raise Error("ValueError: class_likelihood_ratios needs a 2 x 2 confusion matrix")
             if program != CLS_KAPPA and program != CLS_CLR and k > labels:
                 raise Error("RuntimeError: metrics classification entry: more reported labels than codes")
         if (flags & METRICS_CLS_FLAG_CODES_ADMITTED) == 0:

@@ -70,7 +70,7 @@ def accuracy_score_weighted_host(
     (`metrics/impl/weighted_scores.mojo`)."""
     _check_pair(y_true, y_pred, n)
     if len(w) < n:
-        raise Error("accuracy_score: sample_weight holds " + String(len(w)) + " values for n=" + String(n))
+        raise Error("ValueError: accuracy_score: sample_weight holds " + String(len(w)) + " values for n=" + String(n))
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var dt = upload_i32(ctx, y_true)
     var dp = upload_i32(ctx, y_pred)
@@ -90,7 +90,7 @@ def r2_score_weighted_host(
     """scikit-learn's weighted `r2_score` (`force_finite=True`) on the
     pinned-sum path (`metrics/impl/weighted_scores.mojo`)."""
     if n <= 0 or len(y) < n or len(y_hat) < n or len(w) < n:
-        raise Error("r2_score: y, y_pred and sample_weight must hold n=" + String(n) + " values")
+        raise Error("ValueError: r2_score: y, y_pred and sample_weight must hold n=" + String(n) + " values")
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var dy = upload_f32(ctx, y)
     var dyh = upload_f32(ctx, y_hat)
@@ -135,7 +135,7 @@ def regression_error_host[absolute: Bool = False, root: Bool = False](
     _check_float_pair(y_true, y_pred, n)
     for i in range(n):
         if not isfinite(y_true[i]) or not isfinite(y_pred[i]):
-            raise Error("regression_error: inputs must be finite Float32")
+            raise Error("ValueError: regression_error: inputs must be finite Float32")
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var y = upload_f32(ctx, y_true)
     var prediction = upload_f32(ctx, y_pred)

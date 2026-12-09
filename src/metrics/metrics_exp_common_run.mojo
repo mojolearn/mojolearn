@@ -56,7 +56,7 @@ def _generalized_average(U: Float64, V: Float64, method: Int) raises -> Float64:
     if method == 1:
         var x = U * V
         if x < 0.0:
-            raise Error("math domain error")
+            raise Error("ValueError: math domain error")
         return sqrt(x)
     if method == 2:
         return (U + V) / 2
@@ -129,7 +129,7 @@ def contingency_stages(mut plan: MetricProgramPlan, n: Int, ka: Int, kb: Int, ha
     each clustering into its own sorted classes, ka and kb of them), in that
     order."""
     if ka * kb > 16777216:
-        raise Error("mojolearn metrics: the contingency matrix exceeds 2^24 cells")
+        raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
     var A = plan.input(n)
     var B = plan.input(n)
     var key = plan.scratch(n)

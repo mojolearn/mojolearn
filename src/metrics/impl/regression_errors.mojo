@@ -77,9 +77,9 @@ def regression_error[absolute: Bool = False, root: Bool = False, block_size: Int
 ) raises -> Float32:
     comptime assert not (absolute and root), "root MAE is not a regression metric"
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(prediction):
-        raise Error("regression_error: invalid input length")
+        raise Error("ValueError: regression_error: invalid input length")
     if gx < 0 or gy <= 0:
-        raise Error("regression_error: invalid grid")
+        raise Error("ValueError: regression_error: invalid grid")
     var chunks = chunk_count(n)
     var partials = ctx.enqueue_create_buffer[DType.float32](chunks)
     var s0 = ctx.enqueue_create_buffer[DType.float32](fold_scratch_len(chunks))

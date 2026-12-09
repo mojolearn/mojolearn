@@ -29,9 +29,9 @@ def joint_classification_count_kernel(truth: MutPointer[Int32, MutAnyOrigin],pre
 
 def enqueue_joint_classification_counts(ctx: DeviceContext,mut truth: DeviceBuffer[DType.int32],mut prediction: DeviceBuffer[DType.int32],mut matrix: DeviceBuffer[DType.int32],mut prf: DeviceBuffer[DType.int32],n: Int,classes: Int) raises:
     if n<0 or n>2147483647 or classes<1 or classes>MAX_CONFUSION_CLASSES:
-        raise Error("joint classification shape refused")
+        raise Error("ValueError: joint classification shape refused")
     if len(truth)<n or len(prediction)<n or len(matrix)<classes*classes+1 or len(prf)<3*classes:
-        raise Error("joint classification capacity refused")
+        raise Error("ValueError: joint classification capacity refused")
     matrix.enqueue_fill(Int32(0))
     prf.enqueue_fill(Int32(0))
     if n==0:
@@ -62,13 +62,13 @@ def classification_report_dev(ctx: DeviceContext,mut truth: DeviceBuffer[DType.i
     classification entry points; sentinel labels are outside this joint API.
     """
     if normalization<1 or normalization>3:
-        raise Error("confusion_matrix: normalized output requires mode1..3")
+        raise Error("ValueError: confusion_matrix: normalized output requires mode1..3")
     if average<0 or average>4 or zero<0 or zero>1:
-        raise Error("precision_recall_fscore: invalid average/zero_division")
+        raise Error("ValueError: precision_recall_fscore: invalid average/zero_division")
     if selected<=0 or selected>classes or (average==1 and (positive<0 or positive>=classes)):
-        raise Error("precision_recall_fscore: invalid selected/positive class")
+        raise Error("ValueError: precision_recall_fscore: invalid selected/positive class")
     if n<=0 or n>2147483647 or classes<1 or classes>MAX_CONFUSION_CLASSES or len(truth)<n or len(prediction)<n:
-        raise Error("joint classification shape refused")
+        raise Error("ValueError: joint classification shape refused")
     var matrix_counts=ctx.enqueue_create_buffer[DType.int32](classes*classes+1)
     var prf_counts=ctx.enqueue_create_buffer[DType.int32](3*classes)
     enqueue_joint_classification_counts(ctx,truth,prediction,matrix_counts,prf_counts,n,classes)

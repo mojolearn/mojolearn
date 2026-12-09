@@ -156,10 +156,10 @@ def classification_counts[matrix: Bool, count_total: Bool = False](
     # Device callers supply validated dense labels; host-list entry below
     # validates their values before upload. Matrix permits the sentinel -1.
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(p):
-        raise Error("classification metrics: invalid n (requires1..Int32.max)")
+        raise Error("ValueError: classification metrics: invalid n (requires1..Int32.max)")
     comptime cap = MAX_CONFUSION_CLASSES if matrix else MAX_PRF_CLASSES
     if k <= 0 or k > cap:
-        raise Error("classification metrics: class allocation limit exceeded")
+        raise Error("ValueError: classification metrics: class allocation limit exceeded")
     var cells = k*k+1 if matrix else 3*k
     var counts = ctx.enqueue_create_buffer[DType.int32](cells)
     counts.enqueue_fill(0)
@@ -176,13 +176,13 @@ def confusion_matrix[dtype: DType](
 ) raises -> DeviceBuffer[dtype]:
     comptime assert dtype == DType.int64 or dtype == DType.float32
     if normalization < 0 or normalization > 3:
-        raise Error("confusion_matrix: invalid normalization")
+        raise Error("ValueError: confusion_matrix: invalid normalization")
     comptime if dtype == DType.int64:
         if normalization != 0:
-            raise Error("confusion_matrix: raw counts require normalization0")
+            raise Error("ValueError: confusion_matrix: raw counts require normalization0")
     else:
         if normalization == 0:
-            raise Error("confusion_matrix: normalized output requires mode1..3")
+            raise Error("ValueError: confusion_matrix: normalized output requires mode1..3")
     var counts: DeviceBuffer[DType.int32]
     if normalization == 3:
         counts = classification_counts[True, True](ctx,y,p,n,k)
@@ -208,9 +208,9 @@ def precision_recall_fscore(
     n: Int, k: Int, average: Int, positive: Int, zero: Int, selected: Int,
 ) raises -> DeviceBuffer[DType.float32]:
     if average < 0 or average > 4 or zero < 0 or zero > 1:
-        raise Error("precision_recall_fscore: invalid average/zero_division")
+        raise Error("ValueError: precision_recall_fscore: invalid average/zero_division")
     if selected <= 0 or selected > k or (average == 1 and (positive < 0 or positive >= k)):
-        raise Error("precision_recall_fscore: invalid selected/positive class")
+        raise Error("ValueError: precision_recall_fscore: invalid selected/positive class")
     var counts = classification_counts[False](ctx,y,p,n,k)
     var width = selected if average == 0 else 1
     var result = ctx.enqueue_create_buffer[DType.float32](3*width+3)

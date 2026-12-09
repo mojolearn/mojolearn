@@ -112,21 +112,21 @@ def _log_loss(a: FnWords, q: FnWords) raises:
         var selected = fn_selected(a[FA_LABELS], q[FI_LABELS_DTYPE], q[FI_LABELS_COUNT], lab.classes.text,
                                    lab.classes)
         if selected.count() < 2:
-            raise Error("log_loss requires at least two labels; pass labels for one observed class")
+            raise Error("ValueError: log_loss requires at least two labels; pass labels for one observed class")
         if fn_missing(lab.classes, selected):
-            raise Error("y_true contains a label missing from labels")
+            raise Error("ValueError: y_true contains a label missing from labels")
         if dtype != MEMBER_F32 and dtype != MEMBER_F64:
             raise Error("TypeError: log_loss probabilities must have dtype float32 or float64")
         if q[FI_PRED_ROWS] != n:
-            raise Error("y_true and probability row counts differ")
+            raise Error("ValueError: y_true and probability row counts differ")
         k = selected.count()
         if binary:
             if k != 2:
-                raise Error("one-column probabilities require exactly two labels")
+                raise Error("ValueError: one-column probabilities require exactly two labels")
         elif cols < 2 or cols != k:
-            raise Error("probability columns must match the label count (at least two)")
+            raise Error("ValueError: probability columns must match the label count (at least two)")
         if n > _INT32_MAX or n * max(cols, 1) > _INT32_MAX or (binary and 2 * n > _INT32_MAX):
-            raise Error("log_loss exceeds the native Int32 indexing bound")
+            raise Error("ValueError: log_loss exceeds the native Int32 indexing bound")
         table = fn_index_in(selected, lab.classes)
     else:
         # bindings/mcls_classify_door.mojo `_log_loss_options` (:774-868): `mc_targets` (the multilabel refusal, the
@@ -139,7 +139,7 @@ def _log_loss(a: FnWords, q: FnWords) raises:
             raise Error("TypeError: mojolearn log_loss: y_proba must have dtype float32 or float64; cast explicitly")
         if binary:
             if lab.classes.count() > 2:
-                raise Error("The type of the target inferred from y_true is multiclass but should be binary "
+                raise Error("ValueError: The type of the target inferred from y_true is multiclass but should be binary "
                             + "according to the shape of y_prob.")
             # `_pos_label(None, ...)`, its ValueError answered by the last class
             var pos = FnClasses(lab.classes.text)
@@ -156,15 +156,15 @@ def _log_loss(a: FnWords, q: FnWords) raises:
                 classes = fn_selected(a[FA_LABELS], q[FI_LABELS_DTYPE], q[FI_LABELS_COUNT], lab.classes.text,
                                       lab.classes)
                 if fn_missing(lab.classes, classes):
-                    raise Error("y_true contains values not belonging to the passed labels")
+                    raise Error("ValueError: y_true contains values not belonging to the passed labels")
             classes = fn_sorted(classes)
             k = cols
             if classes.count() != k:
-                raise Error("y_true and y_proba contain different number of classes: " + String(classes.count())
+                raise Error("ValueError: y_true and y_proba contain different number of classes: " + String(classes.count())
                             + " vs " + String(k))
             table = fn_index_in(classes, lab.classes)
         if q[FI_PRED_ROWS] != n:
-            raise Error("y_true and y_proba have different numbers of rows")
+            raise Error("ValueError: y_true and y_proba have different numbers of rows")
         reg_check_weights(a[FA_WEIGHTS], n, caller)
     var codes = fn_mapped(lab.codes, table)
     var plan = MetricProgramPlan()
@@ -179,18 +179,18 @@ def _log_loss(a: FnWords, q: FnWords) raises:
     var code = mc_proba_code(arena, got[0])
     if weighted:
         if code == 1:
-            raise Error("mojolearn log_loss: y_proba must be finite")
+            raise Error("ValueError: mojolearn log_loss: y_proba must be finite")
         if code == 2:
-            raise Error("mojolearn log_loss: y_proba must lie in [0, 1]")
+            raise Error("ValueError: mojolearn log_loss: y_proba must lie in [0, 1]")
         if code == 3:
-            raise Error("mojolearn log_loss: y_proba rows must sum to one within sqrt(float32 eps)")
+            raise Error("ValueError: mojolearn log_loss: y_proba rows must sum to one within sqrt(float32 eps)")
     else:
         if code == 1:
-            raise Error("log_loss probabilities must be finite")
+            raise Error("ValueError: log_loss probabilities must be finite")
         if code == 2:
-            raise Error("log_loss probabilities must lie in [0,1]")
+            raise Error("ValueError: log_loss probabilities must lie in [0,1]")
         if code == 3:
-            raise Error("log_loss probabilities rows must sum to one within sqrt(float32 eps)")
+            raise Error("ValueError: log_loss probabilities rows must sum to one within sqrt(float32 eps)")
     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[FA_OUT0])[] = arena.f64(got[1])
 
 
@@ -213,26 +213,26 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     # sentinel is never written, so None read as the int label 0. The flag decides (fn_given).
     var pos_none = not fn_given(q, _FI_POS_GIVEN)
     if lab.classes.count() > 2 and pos_none:
-        raise Error("multiclass format is not supported")
+        raise Error("ValueError: multiclass format is not supported")
     var pos = FnClasses(False)
     if pos_none:
         # `mx_pos_label(None, ...)`: the integer classes [0], [1], [-1], [0, 1] or [-1, 1] answer 1
         if not fn_binary_set(lab.classes):
-            raise Error("y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
+            raise Error("ValueError: y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
                         + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
         pos.append_int(1)
     else:
         pos = fn_pos_label(q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
         if pos.text != lab.classes.text:
-            raise Error("pos_label must use the same type as y_true")
+            raise Error("ValueError: pos_label must use the same type as y_true")
     # `mx_scores(y_score, n, caller, 1)`: its dtype, rows and finiteness by the schema row (one route), its rank here
     if q[FI_COLS] > 1:
-        raise Error("mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", " + String(q[FI_COLS])
+        raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", " + String(q[FI_COLS])
             + ")")
     if a[FA_WEIGHTS] != 0:
         reg_check_weights(a[FA_WEIGHTS], n, caller)
     if n <= 0:
-        raise Error("mojolearn metrics: an empty curve has no thresholds")
+        raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     var flags = fn_mapped(lab.codes, fn_flag_table(lab.classes, pos))
     var res = FnOut()
     var counts: Array[Int, 2] = [0, 0]
@@ -261,7 +261,7 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
         if word == CV_RESULT_ZERO_CLASS:
             count[] = 0
         if lab.classes.count() != 2:
-            raise Error("Only one class is present in y_true. Detection error tradeoff curve is not "
+            raise Error("ValueError: Only one class is present in y_true. Detection error tradeoff curve is not "
                         + "defined in that case.")
         if word == CV_RESULT_ZERO_CLASS:
             raise Error("ZeroDivisionError: float division by zero")
@@ -313,17 +313,17 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
     var pos = FnClasses(False)
     if not fn_given(q, _FI_POS_GIVEN):
         if not fn_binary_set(lab.classes):
-            raise Error("y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
+            raise Error("ValueError: y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
                         + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
         pos.append_int(1)
     else:
         pos = fn_pos_label(q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
         if pos.text != lab.classes.text:
-            raise Error("pos_label must use the same type as y_true")
+            raise Error("ValueError: pos_label must use the same type as y_true")
     if n <= 0:
-        raise Error("mojolearn metrics: an empty curve has no thresholds")
+        raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     if q[FI_COLS] > 1:
-        raise Error("mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", " + String(q[FI_COLS])
+        raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", " + String(q[FI_COLS])
             + ")")
     if a[FA_WEIGHTS] != 0:
         reg_check_weights(a[FA_WEIGHTS], n, caller)

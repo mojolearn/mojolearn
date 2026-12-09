@@ -294,12 +294,12 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
     var plan = MetricProgramPlan()
     if present <= 2:
         if present == 2 and (positive < 0 or positive >= k or rank[positive] < 0):
-            raise Error("pos_label=1 is not a valid label. It should be one of the labels y_true holds")
+            raise Error("ValueError: pos_label=1 is not a valid label. It should be one of the labels y_true holds")
         if cols != 1:
-            raise Error("mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", "
+            raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", "
                         + String(cols) + ")")
         if not host_all_finite_f32(_CRF32P(unsafe_from_address=scores), n):
-            raise Error("mojolearn " + caller + ": y_score must be finite")
+            raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
         var flags = List[Int32](length=max(n, 1), fill=Int32(0))
         for i in range(n):  # driver-loop: over the rows (y_true == pos_label)
             flags[i] = Int32(1) if Int(t[i]) == positive else Int32(0)
@@ -317,18 +317,18 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
             raise Error("ZeroDivisionError: float division by zero")
         return value
     if pos_not_one:
-        raise Error("Parameter pos_label is fixed to 1 for multiclass y_true. Do not set pos_label "
+        raise Error("ValueError: Parameter pos_label is fixed to 1 for multiclass y_true. Do not set pos_label "
                     + "or set pos_label to 1.")
     if avg == AP_SAMPLES:
         # the door's multiclass refusal (a side of at most two classes took the binary curve above)
         raise Error("NotImplementedError: mojolearn average_precision_score: average='samples' applies to "
                     + "multilabel targets, which are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv)")
     if cols < 2:
-        raise Error("mojolearn " + caller + ": y_score must be 2-D, got shape (" + String(n) + ",)")
+        raise Error("ValueError: mojolearn " + caller + ": y_score must be 2-D, got shape (" + String(n) + ",)")
     if not host_all_finite_f32(_CRF32P(unsafe_from_address=scores), n * cols):
-        raise Error("mojolearn " + caller + ": y_score must be finite")
+        raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
     if present != cols:
-        raise Error("Number of classes in y_true not equal to the number of columns in 'y_score'")
+        raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
     var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     for i in range(n):  # driver-loop: over the rows (the codes among the classes y_true holds)
         codes[i] = rank[Int(t[i])]
@@ -473,12 +473,12 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
     1 where the door warns that k >= n_classes. No Python."""
     warn = 0
     if k < 1:
-        raise Error("k must be a positive integer")
+        raise Error("ValueError: k must be a positive integer")
     var caller = String("top_k_accuracy_score")
     var rank = List[Int32]()
     var nc = _present(truth, n, classes, rank)
     if not host_all_finite_f32(_CRF32P(unsafe_from_address=scores), n * max(cols, 1)):
-        raise Error("mojolearn " + caller + ": y_score must be finite")
+        raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
     var binary = nc <= 2 and not (sel_n > 2)
     if sel_n > 0:
         # the labels' places (the door's `mx_codes(true, classes, True)`)
@@ -492,16 +492,16 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
         for c in range(classes):  # small-loop(the classes y_true holds: each among the labels)
             if rank[c] >= 0:
                 if at[c] < 0:
-                    raise Error("'y_true' contains labels not in parameter 'labels'.")
+                    raise Error("ValueError: 'y_true' contains labels not in parameter 'labels'.")
                 rank[c] = at[c]
         nc = sel_n
     var two_d = cols > 1
     var n_score = cols if two_d else 2
     if binary and two_d:
-        raise Error("`y_true` is binary while y_score is 2d with " + String(cols) + " classes. If `y_true` "
+        raise Error("ValueError: `y_true` is binary while y_score is 2d with " + String(cols) + " classes. If `y_true` "
                     + "does not contain all the labels, `labels` must be provided.")
     if nc != n_score:
-        raise Error("Number of classes in 'y_true' (" + String(nc) + ") not equal to the number of "
+        raise Error("ValueError: Number of classes in 'y_true' (" + String(nc) + ") not equal to the number of "
                     + "classes in 'y_score' (" + String(n_score) + ").")
     if k >= nc:
         warn = 1
@@ -791,7 +791,7 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
     var m = arena.i32(LEN)
     var status = arena.i32(LEN + 1)
     if status == CV_CO_EMPTY:
-        raise Error("mojolearn metrics: an empty curve has no thresholds")
+        raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     score[0] = arena.f64(LEN + 2)
     score[1] = arena.f64(LEN + 4)
     count[0] = 0

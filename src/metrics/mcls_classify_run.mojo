@@ -262,7 +262,7 @@ def label_selected_codes(truth: Int, pred: Int, n: Int, k: Int, sel_at: Int, sel
     for j in range(sel_n):  # small-loop(the caller's labels: their ranks first)
         var c = Int(sel[j])
         if c < 0 or rank[c] >= 0:
-            raise Error("labels must be unique")
+            raise Error("ValueError: labels must be unique")
         rank[c] = Int32(j)
     var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
     var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pred)
@@ -375,7 +375,7 @@ def label_metric_options_run(route: MetricRoute, metric: Int, avg: Int, truth: I
     _ = len(mp)
     if metric == LBL_MCC:
         if arena.i32(at) != 0:
-            raise Error("math domain error")
+            raise Error("ValueError: math domain error")
         return arena.f64(at + 2)
     if metric == LBL_BALANCED:
         # `_balanced_accuracy`: the labels of nonzero true sum (OUT[1]) short of the present ones
@@ -457,9 +457,9 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
         if seen[c] == 0:
             observed += 1
     if observed > 2:
-        raise Error("average='binary' requires at most two observed classes")
+        raise Error("ValueError: average='binary' requires at most two observed classes")
     if seen[positive] != 0 and observed == 2:
-        raise Error("pos_label is not a valid observed label")
+        raise Error("ValueError: pos_label is not a valid observed label")
     # The order: the positive first, then the other observed codes in their
     # sorted order.
     seen[positive] = 0
@@ -583,8 +583,8 @@ def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: 
     var selected = 0
     if sel_n > 0:
         if sel_n < 2:
-            raise Error("log_loss requires at least two labels; pass labels for one observed class")
-        selected = labels_rank(truth, n, k, sel_at, sel_n, codes, "y_true contains a label missing from labels")
+            raise Error("ValueError: log_loss requires at least two labels; pass labels for one observed class")
+        selected = labels_rank(truth, n, k, sel_at, sel_n, codes, "ValueError: y_true contains a label missing from labels")
     else:
         var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
         for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
@@ -597,15 +597,15 @@ def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: 
                 rank[c] = Int32(selected)
                 selected += 1
         if selected < 2:
-            raise Error("log_loss requires at least two labels; pass labels for one observed class")
+            raise Error("ValueError: log_loss requires at least two labels; pass labels for one observed class")
         for i in range(n):  # driver-loop: over the rows (the encoded labels)
             codes[i] = rank[Int(t[i])]
     var binary = k == 2
     if binary:
         if selected != 2:
-            raise Error("one-column probabilities require exactly two labels")
+            raise Error("ValueError: one-column probabilities require exactly two labels")
     elif k != selected:
-        raise Error("probability columns must match the label count (at least two)")
+        raise Error("ValueError: probability columns must match the label count (at least two)")
     var plan = MetricProgramPlan()
     var got = mc_log_loss_stages(plan, n, k, binary, w != 0, normalize)
     var addresses: List[Int] = [proba, Int(codes.unsafe_ptr())]
@@ -617,11 +617,11 @@ def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: 
     _ = len(codes)  # copied into the program's arena above
     var code = mc_proba_code(arena, got[0])
     if code == 1:
-        raise Error("log_loss probabilities must be finite")
+        raise Error("ValueError: log_loss probabilities must be finite")
     if code == 2:
-        raise Error("log_loss probabilities must lie in [0,1]")
+        raise Error("ValueError: log_loss probabilities must lie in [0,1]")
     if code == 3:
-        raise Error("log_loss probabilities rows must sum to one within sqrt(float32 eps)")
+        raise Error("ValueError: log_loss probabilities rows must sum to one within sqrt(float32 eps)")
     return arena.f64(got[1])
 
 
@@ -702,7 +702,7 @@ def kappa_stages(mut plan: MetricProgramPlan, n: Int, k: Int, weighted: Bool, wm
     `_confusion`'s two `put_i32`, then `put(w)` after the pair key). The
     4-word result slot (flags, then the binary64 kappa at +2)."""
     if k > 4096:
-        raise Error("mojolearn metrics: at most 4096 labels in a confusion matrix")
+        raise Error("ValueError: mojolearn metrics: at most 4096 labels in a confusion matrix")
     var a = plan.input(n)
     var b = plan.input(n)
     var key = plan.scratch(n)
@@ -751,7 +751,7 @@ def kappa_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, sel_at:
         for j in range(sel_n):  # small-loop(the caller's labels: their places)
             var c = Int(sel[j])
             if c < 0 or rank[c] >= 0:
-                raise Error("labels must be unique")
+                raise Error("ValueError: labels must be unique")
             rank[c] = Int32(j)
         var in_y1 = False
         mt = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -765,7 +765,7 @@ def kappa_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, sel_at:
             mp[i] = rank[b]
             in_y1 = in_y1 or rank[a] >= 0
         if not in_y1:
-            raise Error("At least one label in `labels` must be present in `y1` (even though "
+            raise Error("ValueError: At least one label in `labels` must be present in `y1` (even though "
                         + "`cohen_kappa_score` is otherwise agnostic to the order of `y1` and `y2`).")
         chosen = sel_n
     else:
@@ -834,10 +834,10 @@ def clr_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, w: Int, p
     var mp = List[Int32]()
     var present = label_present_codes(truth, pred, n, k, mt, mp)
     if present > 2:
-        raise Error("class_likelihood_ratios only supports binary classification problems, "
+        raise Error("ValueError: class_likelihood_ratios only supports binary classification problems, "
                     + "got targets of type: multiclass")
     if present != 2:
-        raise Error("class_likelihood_ratios needs a 2 x 2 confusion matrix")
+        raise Error("ValueError: class_likelihood_ratios needs a 2 x 2 confusion matrix")
     var plan = MetricProgramPlan()
     var out = clr_stages(plan, n, w != 0)
     var addresses: List[Int] = [Int(mt.unsafe_ptr()), Int(mp.unsafe_ptr())]

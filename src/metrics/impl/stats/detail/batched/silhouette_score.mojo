@@ -234,7 +234,7 @@ def silhouette_score_launch[
     # ASSERT(n_labels >= 2 && n_labels <= (n_rows - 1)) (:178-179)
     if not (n_labels >= 2 and n_labels <= n_rows - 1):
         raise Error(
-            "silhouette_score: silhouette Score not defined for the given"
+            "ValueError: silhouette_score: silhouette Score not defined for the given"
             " number of labels (n_labels="
             + String(n_labels)
             + ", n_rows="
@@ -242,21 +242,21 @@ def silhouette_score_launch[
             + ")"
         )
     if n_cols <= 0:
-        raise Error("silhouette_score: n_cols must be positive")
+        raise Error("ValueError: silhouette_score: n_cols must be positive")
     if metric != DISTANCE_L2_SQRT_UNEXPANDED:
         raise Error(
-            "silhouette_score: metric "
+            "ValueError: silhouette_score: metric "
             + String(metric)
             + " is refused; only DistanceType::L2SqrtUnexpanded (5, cuML"
             " 'euclidean'/'l2') is implemented (NOT_IMPLEMENTED.tsv)"
         )
     if chunk < 1:
         raise Error(
-            "silhouette_score: chunk (cuML chunksize) must be >= 1, got "
+            "ValueError: silhouette_score: chunk (cuML chunksize) must be >= 1, got "
             + String(chunk)
         )
     if len(scores) < n_rows:
-        raise Error("silhouette_score: scores holds fewer than n_rows floats")
+        raise Error("ValueError: silhouette_score: scores holds fewer than n_rows floats")
     # get_cluster_counts (:109-124) -> countLabels
     var cluster_counts = ctx.enqueue_create_buffer[DType.int32](n_labels)
     comptime if IDN_SIL_NO_WAIT:

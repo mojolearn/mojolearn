@@ -142,7 +142,7 @@ def metric_slot_schema(op: Int) raises -> Tuple[Int, Int, Int, Int]:
         return (2, 5, 0, 1)
     if op == MS_GATHER:
         return (1, 3, 0, 1)
-    raise Error("metric_slots: unknown operation " + String(op))
+    raise Error("ValueError: metric_slots: unknown operation " + String(op))
 
 
 def _refuse(flags: List[Int32], word: Int, message: String) raises:
@@ -152,13 +152,13 @@ def _refuse(flags: List[Int32], word: Int, message: String) raises:
 
 def _labels_in(mut inputs: MetricInputs, a: Int, s: Int, n: Int) raises -> DeviceBuffer[DType.int32]:
     if n <= 0:
-        raise Error("metrics: n must be positive, got " + String(n))
+        raise Error("ValueError: metrics: n must be positive, got " + String(n))
     return inputs.i32(s, a, n)
 
 
 def _floats_in(mut inputs: MetricInputs, a: Int, s: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
     if n <= 0:
-        raise Error("metrics: n must be positive, got " + String(n))
+        raise Error("ValueError: metrics: n must be positive, got " + String(n))
     return inputs.f32(s, a, n)
 
 
@@ -170,7 +170,7 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
     var want = metric_slot_schema(op)
     if (len(addrs) != want[0] or len(slots) != want[0] or len(ints) != want[1] or len(floats) != want[2]
             or len(outs) != want[3]):
-        raise Error("metric_slots: operation " + String(op) + " takes " + String(want[0]) + " inputs, "
+        raise Error("ValueError: metric_slots: operation " + String(op) + " takes " + String(want[0]) + " inputs, "
                     + String(want[1]) + " integers, " + String(want[2]) + " floats and " + String(want[3]) + " outputs")
     var inputs = MetricInputs()
     var ctx = inputs.ctx.copy()
@@ -253,17 +253,17 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
     elif op == MS_ROC_AUC or op == MS_PR_CURVE:
         # binary_ranking_host's refusals, on the device
         if n <= 0 or n > 2147483647:
-            raise Error("binary ranking: invalid input length")
+            raise Error("ValueError: binary ranking: invalid input length")
         var dy = _labels_in(inputs, addrs[0], slots[0], n)
         var ds = _floats_in(inputs, addrs[1], slots[1], n)
         inputs.scan_i32(dy, n, 0, 2, 0)
         inputs.scan_f32(ds, n, False, 3)
         var flags = inputs.flags()
-        _refuse(flags, 0, "binary ranking: labels must encode 0 or 1")
-        _refuse(flags, 3, "binary ranking: scores must be finite")
+        _refuse(flags, 0, "ValueError: binary ranking: labels must encode 0 or 1")
+        _refuse(flags, 3, "ValueError: binary ranking: scores must be finite")
         if op == MS_ROC_AUC:
             if flags[1] == 0 or flags[2] == 0:
-                raise Error("roc_auc_score: both classes required")
+                raise Error("ValueError: roc_auc_score: both classes required")
             var result = binary_ranking[False](ctx, dy, ds, n)
             values.append(Float64(result[0][0]))
         else:
@@ -281,16 +281,16 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
         var k = ints[1]
         var normalize = ints[2]
         if n <= 0 or n > 2147483647 or k < 2 or k > 2147483647 // n:
-            raise Error("log_loss: invalid input dimensions")
+            raise Error("ValueError: log_loss: invalid input dimensions")
         if normalize < 0 or normalize > 1:
-            raise Error("log_loss: invalid input length or normalization")
+            raise Error("ValueError: log_loss: invalid input length or normalization")
         var dy = _labels_in(inputs, addrs[0], slots[0], n)
         var dp = _floats_in(inputs, addrs[1], slots[1], n * k)
         inputs.scan_i32(dy, n, 0, k, 0)
         inputs.scan_f32(dp, n * k, True, 3)
         var flags = inputs.flags()
-        _refuse(flags, 0, "log_loss: encoded label out of range")
-        _refuse(flags, 3, "log_loss: probabilities must be finite and within [0,1]")
+        _refuse(flags, 0, "ValueError: log_loss: encoded label out of range")
+        _refuse(flags, 3, "ValueError: log_loss: probabilities must be finite and within [0,1]")
         values.append(Float64(log_loss(ctx, dy, dp, n, k, normalize)))
         _ = dy^
         _ = dp^
@@ -299,9 +299,9 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
         var k = ints[1]
         var cap = MAX_CONFUSION_CLASSES if op == MS_CONFUSION else MAX_PRF_CLASSES
         if n <= 0 or n > 2147483647 or k <= 0 or k > cap:
-            raise Error("classification metrics: count or class allocation bound exceeded")
+            raise Error("ValueError: classification metrics: count or class allocation bound exceeded")
         if outs[0] == 0:
-            raise Error("confusion_matrix: null output")
+            raise Error("ValueError: confusion_matrix: null output")
         var minimum = -1 if op == MS_CONFUSION else 0
         var dy = _labels_in(inputs, addrs[0], slots[0], n)
         var dp = _labels_in(inputs, addrs[1], slots[1], n)
@@ -339,9 +339,9 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
         var rows = ints[0]
         var cols = ints[1]
         if rows <= 0:
-            raise Error("silhouette: n_rows must be positive, got " + String(rows))
+            raise Error("ValueError: silhouette: n_rows must be positive, got " + String(rows))
         if cols <= 0:
-            raise Error("silhouette: n_cols must be positive, got " + String(cols))
+            raise Error("ValueError: silhouette: n_cols must be positive, got " + String(cols))
         var dx = _floats_in(inputs, addrs[0], slots[0], rows * cols)
         if ints[4] != 0:
             # the door's X refusal (mcls_cluster_door.mojo `_silhouette`) for an X it never saw on the host
@@ -365,10 +365,10 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
         var d = ints[2]
         var n_neighbors = ints[3]
         if n <= 0 or m <= 0 or d <= 0:
-            raise Error("trustworthiness: n, n_features and n_components must all be positive, got "
+            raise Error("ValueError: trustworthiness: n, n_features and n_components must all be positive, got "
                         + String(n) + ", " + String(m) + ", " + String(d))
         if ints[4] < 1:
-            raise Error("trustworthiness: batchSize must be >= 1")
+            raise Error("ValueError: trustworthiness: batchSize must be >= 1")
         var dx = _floats_in(inputs, addrs[0], slots[0], n * m)
         if ints[5] != 0:
             # the door's X refusal (mcls_cluster_door.mojo `_trustworthiness`) for an X it never saw on the host
@@ -405,11 +405,11 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
         var kind = ints[1]
         var item = ints[2]
         if item != 4 and item != 8:
-            raise Error("metric_slots: the label pair encode reads 4- or 8-byte labels, got " + String(item))
+            raise Error("ValueError: metric_slots: the label pair encode reads 4- or 8-byte labels, got " + String(item))
         if n <= 0 or n > 1073741823:
-            raise Error("metric_slots: the label pair encode needs 1 .. 2^30 - 1 rows, got " + String(n))
+            raise Error("ValueError: metric_slots: the label pair encode needs 1 .. 2^30 - 1 rows, got " + String(n))
         if ints[3] < 0 or ints[4] < 0:
-            raise Error("metric_slots: the label pair encode writes two code slots")
+            raise Error("ValueError: metric_slots: the label pair encode writes two code slots")
         var w = n * item // 4
         var dt = inputs.i32(slots[0], addrs[0], w)
         var dp = inputs.i32(slots[1], addrs[1], w)
@@ -448,9 +448,9 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
     elif op == MS_GATHER:
         # a door's class-order table over a codes slot, into another slot, on the device
         if slots[0] < 0 or ints[2] < 0:
-            raise Error("metric_slots: the class-order gather reads and writes store slots only")
+            raise Error("ValueError: metric_slots: the class-order gather reads and writes store slots only")
         if n <= 0:
-            raise Error("metrics: n must be positive, got " + String(n))
+            raise Error("ValueError: metrics: n must be positive, got " + String(n))
         var src = inputs.i32(slots[0], 0, n)
         var dst = inputs.i32(ints[2], 0, n)
         count = metric_gather_resident(ctx, outs[0], ints[1], Int(src.unsafe_ptr()), n, Int(dst.unsafe_ptr()))
@@ -459,7 +459,7 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
     else:
         # MS_ENCODE: the resident labels' codes into the caller's slot; k classes to the host
         if slots[0] < 0 or ints[3] < 0:
-            raise Error("metric_slots: the label encode reads and writes store slots only")
+            raise Error("ValueError: metric_slots: the label encode reads and writes store slots only")
         var src = inputs.i32(slots[0], 0, (n * ints[2] + 3) // 4)
         var codes = inputs.i32(ints[3], 0, n)
         count = metric_encode_resident(ctx, Int(src.unsafe_ptr()), n, ints[1], ints[2], Int(codes.unsafe_ptr()),

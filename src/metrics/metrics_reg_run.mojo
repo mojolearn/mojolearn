@@ -192,7 +192,7 @@ def tweedie_check(flags_y: Int, flags_p: Int, power: Float64, shown: String, are
 
 
 def _tweedie_words(shown: String) -> String:
-    return "Mean Tweedie deviance error with power=" + shown + " can only be used on "
+    return "ValueError: Mean Tweedie deviance error with power=" + shown + " can only be used on "
 
 
 # ---------------------------------------------------------------- the typed builders
@@ -279,7 +279,7 @@ def reg_tweedie_power_refuse(power: Float64, caller: String) raises:
     checks and the NaN answer, before the program run; lane typed-core-L8
     wave 4 restored it ahead of the admitted door's `resident()` upload)."""
     if not (power <= 0 or power >= 1):
-        raise Error("mojolearn " + caller + ": power in (0, 1) is not a Tweedie distribution")
+        raise Error("ValueError: mojolearn " + caller + ": power in (0, 1) is not a Tweedie distribution")
 
 
 def reg_tweedie_stages(mut r: _Reg, tweedie: Int, power: Float64, d2: Bool, caller: String) raises -> RegTweedie:
@@ -515,7 +515,7 @@ def reg_metric_request_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
     var mo_words = reg_mo_words(mo)
     if not admitted:
         if n == 0:
-            raise Error("mojolearn " + caller + ": y_true must be a nonempty (n,) or (n, n_outputs) array")
+            raise Error("ValueError: mojolearn " + caller + ": y_true must be a nonempty (n,) or (n, n_outputs) array")
         reg_check_target(y, n * d, caller, "y_true")
         reg_check_target(p, n * d, caller, "y_pred")
         if w != 0 and check_weights:
@@ -583,7 +583,7 @@ def reg_metric_request_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
     if flag != _NONE and arena.i32(flag) != 0:
         var words = String("Mean Squared Logarithmic Error") if metric == REG_MSLE else String(
             "Root Mean Squared Logarithmic Error")
-        raise Error(words + " cannot be used when targets contain values less than or equal to -1.")
+        raise Error("ValueError: " + words + " cannot be used when targets contain values less than or equal to -1.")
     if tw.fy != _NONE:
         if (metric == REG_TWEEDIE or metric == REG_D2_TWEEDIE) and param_given:
             # the power as given (no copy of the words)
@@ -614,7 +614,7 @@ def reg_report_run(route: MetricRoute, y: Int, p: Int, n: Int, d: Int, w: Int, m
         raise Error("RuntimeError: a resident regression metric input needs an admitting caller")
     if not admitted:
         if n == 0:
-            raise Error("mojolearn " + caller + ": y_true must be a nonempty (n,) or (n, n_outputs) array")
+            raise Error("ValueError: mojolearn " + caller + ": y_true must be a nonempty (n,) or (n, n_outputs) array")
         reg_check_target(y, n * d, caller, "y_true")
         reg_check_target(p, n * d, caller, "y_pred")
         if w != 0:
@@ -683,21 +683,21 @@ def reg_report_stages(mut r: _Reg, force_finite: Bool) raises -> Tuple[Int, Int,
 def reg_check_alpha(alpha: Float64) raises:
     """`_expansion_metrics._check_alpha`'s range: a real number in [0, 1]."""
     if not (alpha >= 0 and alpha <= 1):
-        raise Error("alpha must be a real number in [0, 1]")
+        raise Error("ValueError: alpha must be a real number in [0, 1]")
 
 
 def reg_check_target(address: Int, count: Int, caller: String, name: String) raises:
     """A target's float32 words are finite (`_reg_target`)."""
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address), count):
-        raise Error("mojolearn " + caller + ": " + name + " contains NaN or infinity")
+        raise Error("ValueError: mojolearn " + caller + ": " + name + " contains NaN or infinity")
 
 
 def reg_check_custom(count: Int, d: Int) raises:
     """The custom multioutput weights' count (`_reg_new`)."""
     if d == 1:
-        raise Error("Custom weights are useful only in multi-output cases.")
+        raise Error("ValueError: Custom weights are useful only in multi-output cases.")
     if count != d:
-        raise Error("There must be equally many custom weights (" + String(count) + ") as outputs (" + String(d) + ").")
+        raise Error("ValueError: There must be equally many custom weights (" + String(count) + ") as outputs (" + String(d) + ").")
 
 
 def reg_metric_shape_check(metric: Int, n: Int, d: Int, w: Int) raises -> Bool:
@@ -706,9 +706,9 @@ def reg_metric_shape_check(metric: Int, n: Int, d: Int, w: Int) raises -> Bool:
     no weights), then True when the metric is not defined for `n` samples
     (R^2 and D^2 below two: the door's NaN and warning, no program)."""
     if d > 1 and metric == REG_MAX_ERROR:
-        raise Error("Multioutput not supported in max_error")
+        raise Error("ValueError: Multioutput not supported in max_error")
     if d > 1 and (metric == REG_TWEEDIE or metric == REG_D2_TWEEDIE or metric == REG_POISSON or metric == REG_GAMMA):
-        raise Error("Multioutput not supported in " + reg_metric_caller(metric))
+        raise Error("ValueError: Multioutput not supported in " + reg_metric_caller(metric))
     if metric == REG_MAX_ERROR and w != 0:
         raise Error("TypeError: native metric received an unexpected keyword argument")
     return (metric == REG_R2 or reg_metric_d2(metric)) and n < 2

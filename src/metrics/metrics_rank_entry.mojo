@@ -131,11 +131,11 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 raise Error("RuntimeError: metrics ranking entry: unadmitted values must be host buffers")
             var caller = _rank_caller(program)
             if not admitted_values_finite(a[1], n * k):
-                raise Error("mojolearn " + caller + ": y_true must be finite")
+                raise Error("ValueError: mojolearn " + caller + ": y_true must be finite")
             if not admitted_values_finite(a[0], n * k):
-                raise Error("mojolearn " + caller + ": y_score must be finite")
+                raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
             if program == RK_NDCG and k <= 1:
-                raise Error("Computing NDCG is only meaningful when there is more than 1 document. Got "
+                raise Error("ValueError: Computing NDCG is only meaningful when there is more than 1 document. Got "
                             + String(k) + " instead.")
             if a[2] != 0:
                 reg_check_weights(a[2], n, caller)
@@ -153,7 +153,7 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = METRICS_RANK_UNDEFINED
                 return 0
             if program == RK_NDCG and k <= 1:
-                raise Error("Computing NDCG is only meaningful when there is more than 1 document. Got "
+                raise Error("ValueError: Computing NDCG is only meaningful when there is more than 1 document. Got "
                             + String(k) + " instead.")
             if program == RK_DCG:
                 if not f[0] > 0.0:

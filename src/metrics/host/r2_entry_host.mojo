@@ -45,7 +45,7 @@ def _r2_weighted_value(y_addr: Int, yh_addr: Int, w_addr: Int, n: Int) raises ->
 def _regression_target(target: Int) raises:
     """MR_LOAD / MR_ON_LOADED: the target must be one of the three regression errors (lane XG-A, wave 7b)."""
     if target != MR_MSE and target != MR_MAE and target != MR_RMSE:
-        raise Error("metrics r2: operation " + String(target) + " has no two-phase form")
+        raise Error("ValueError: metrics r2: operation " + String(target) + " has no two-phase form")
 
 
 def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -83,7 +83,7 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # MR_ACCURACY / MR_ACCURACY_WEIGHTED released, as before.
             var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
             if target != MR_ACCURACY and target != MR_ACCURACY_WEIGHTED:
-                raise Error("metrics r2: operation " + String(target) + " has no two-phase accuracy form")
+                raise Error("ValueError: metrics r2: operation " + String(target) + " has no two-phase accuracy form")
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[3])[] = 0
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
@@ -106,7 +106,7 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var y = f32_ptr(a[at])
             var yh = f32_ptr(a[at + 1])
             if n <= 0:
-                raise Error("metrics: n must be positive, got " + String(n))
+                raise Error("ValueError: metrics: n must be positive, got " + String(n))
             regression_inputs_finite(y, yh, n)
             value = host_regression_error_ptr(y, yh, n, target == MR_MAE, target == MR_RMSE)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[at + 2])[] = Float64(value)
@@ -141,5 +141,5 @@ def _accuracy_weighted_value(yt_addr: Int, yp_addr: Int, w_addr: Int, n: Int) ra
     var yp = i32_ptr(yp_addr)
     var w = f32_ptr(w_addr)
     if n <= 0:
-        raise Error("metrics: n must be positive, got " + String(n))
+        raise Error("ValueError: metrics: n must be positive, got " + String(n))
     return host_weighted_accuracy_ptr(yt, yp, w, n)

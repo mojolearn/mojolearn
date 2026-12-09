@@ -273,7 +273,7 @@ def mutual_info_score_traced(
     # here, as theirs do.
     if size <= 0:
         raise Error(
-            "mutual_info_score: size must be positive, got "
+            "ValueError: mutual_info_score: size must be positive, got "
             + String(size)
             + " (0 / 0 is refused by name)"
         )

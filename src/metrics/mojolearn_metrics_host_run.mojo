@@ -39,17 +39,17 @@ def silhouette_run(
     var scores = List[Float32]()
     var mean = Float32(0.0)
     if n_rows <= 0:
-        raise Error("silhouette: n_rows must be positive, got " + String(n_rows))
+        raise Error("ValueError: silhouette: n_rows must be positive, got " + String(n_rows))
     if n_cols <= 0:
-        raise Error("silhouette: n_cols must be positive, got " + String(n_cols))
+        raise Error("ValueError: silhouette: n_cols must be positive, got " + String(n_cols))
     if len(x) < n_rows * n_cols:
         raise Error(
-            "silhouette: X holds " + String(len(x)) + " floats, needs "
+            "ValueError: silhouette: X holds " + String(len(x)) + " floats, needs "
             + String(n_rows * n_cols)
         )
     if len(lab) < n_rows:
         raise Error(
-            "silhouette: labels holds " + String(len(lab))
+            "ValueError: silhouette: labels holds " + String(len(lab))
             + " entries, needs n_rows = " + String(n_rows)
         )
     mean = host_silhouette(

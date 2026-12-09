@@ -151,11 +151,11 @@ def metric_encode_resident(
     Two waits: the encoder's one for its status words, and the one for the
     k class words."""
     if n <= 0:
-        raise Error("metric labels: no labels to encode")
+        raise Error("ValueError: metric labels: no labels to encode")
     if not (item == 1 or item == 2 or item == 4 or item == 8):
-        raise Error("metric labels: a label item of " + String(item) + " bytes is not an integer or float width")
+        raise Error("ValueError: metric labels: a label item of " + String(item) + " bytes is not an integer or float width")
     if n > Int(NONFINITE_NONE):
-        raise Error("metric labels: " + String(n) + " labels exceed the device encoder's int32 row range")
+        raise Error("ValueError: metric labels: " + String(n) + " labels exceed the device encoder's int32 row range")
     var label_kind = label_kind_of(kind, item, "labels")
     var d_src = ctx.enqueue_create_buffer[DType.uint64](n)
     var d_codes = DeviceBuffer[DType.int32](ctx, _MLD_I32(unsafe_from_address=codes_addr), n, owning=False)
@@ -195,7 +195,7 @@ def metric_gather_resident(
     if n <= 0:
         return -1
     if n > Int(NONFINITE_NONE):
-        raise Error("metric labels: " + String(n) + " rows exceed the device gather's int32 row range")
+        raise Error("ValueError: metric labels: " + String(n) + " rows exceed the device gather's int32 row range")
     var cells = nt if nt > 0 else 1
     var d_table = ctx.enqueue_create_buffer[DType.int32](cells)
     if nt > 0:

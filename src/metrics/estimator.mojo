@@ -141,10 +141,10 @@ def entropy_host(
     cuML's `entropy.pyx:61-62` passes `min(labels)` and `max(labels)` with
     NO remapping, and the Python mirror does the same."""
     if n <= 0:
-        raise Error("entropy: n must be positive, got " + String(n))
+        raise Error("ValueError: entropy: n must be positive, got " + String(n))
     if len(labels) < n:
         raise Error(
-            "entropy: labels holds " + String(len(labels))
+            "ValueError: entropy: labels holds " + String(len(labels))
             + " entries, needs at least n = " + String(n)
         )
     _check_range(lower, upper)
@@ -369,17 +369,17 @@ def silhouette_host(
     implemented and the implemented kernel refuses any other DistanceType by name, so
     the Python mirror carries the refusal where the caller can read it."""
     if n_rows <= 0:
-        raise Error("silhouette: n_rows must be positive, got " + String(n_rows))
+        raise Error("ValueError: silhouette: n_rows must be positive, got " + String(n_rows))
     if n_cols <= 0:
-        raise Error("silhouette: n_cols must be positive, got " + String(n_cols))
+        raise Error("ValueError: silhouette: n_cols must be positive, got " + String(n_cols))
     if len(x) < n_rows * n_cols:
         raise Error(
-            "silhouette: X holds " + String(len(x)) + " floats, needs "
+            "ValueError: silhouette: X holds " + String(len(x)) + " floats, needs "
             + String(n_rows * n_cols)
         )
     if len(labels) < n_rows:
         raise Error(
-            "silhouette: labels holds " + String(len(labels))
+            "ValueError: silhouette: labels holds " + String(len(labels))
             + " entries, needs n_rows = " + String(n_rows)
         )
     var ctx = process_ctx[_DEVCTX_SLOT]()
@@ -430,17 +430,17 @@ def trustworthiness_host(
     row of the n x n distance matrix, so there is no batch to size."""
     if n <= 0 or m <= 0 or d <= 0:
         raise Error(
-            "trustworthiness: n, n_features and n_components must all be"
+            "ValueError: trustworthiness: n, n_features and n_components must all be"
             " positive, got " + String(n) + ", " + String(m) + ", " + String(d)
         )
     if len(x) < n * m:
         raise Error(
-            "trustworthiness: X holds " + String(len(x)) + " floats, needs "
+            "ValueError: trustworthiness: X holds " + String(len(x)) + " floats, needs "
             + String(n * m)
         )
     if len(x_embedded) < n * d:
         raise Error(
-            "trustworthiness: X_embedded holds " + String(len(x_embedded))
+            "ValueError: trustworthiness: X_embedded holds " + String(len(x_embedded))
             + " floats, needs " + String(n * d)
         )
     var ctx = process_ctx[_DEVCTX_SLOT]()
@@ -456,11 +456,11 @@ def _check_classification[matrix: Bool](y: List[Int32], p: List[Int32], n: Int, 
     _check_pair(y,p,n)
     comptime cap = MAX_CONFUSION_CLASSES if matrix else MAX_PRF_CLASSES
     if n > 2147483647 or k <= 0 or k > cap:
-        raise Error("classification metrics: count or class allocation bound exceeded")
+        raise Error("ValueError: classification metrics: count or class allocation bound exceeded")
     comptime minimum = -1 if matrix else 0
     for i in range(n):
         if Int(y[i]) < minimum or Int(y[i]) >= k or Int(p[i]) < minimum or Int(p[i]) >= k:
-            raise Error("classification metrics: encoded label out of range")
+            raise Error("ValueError: classification metrics: encoded label out of range")
 
 
 def confusion_matrix_host[dtype: DType](
@@ -503,15 +503,15 @@ def precision_recall_fscore_host(
 def log_loss_host(y: List[Int32], probability: List[Float32], n: Int, k: Int, normalize: Int) raises -> Float32:
     """Validate and upload; logarithms and the entire reduction execute on GPU."""
     if n <= 0 or n > 2147483647 or k < 2 or k > 2147483647 // n:
-        raise Error("log_loss: invalid input dimensions")
+        raise Error("ValueError: log_loss: invalid input dimensions")
     if len(y) < n or len(probability) < n*k or normalize < 0 or normalize > 1:
-        raise Error("log_loss: invalid input length or normalization")
+        raise Error("ValueError: log_loss: invalid input length or normalization")
     for i in range(n):
         if Int(y[i]) < 0 or Int(y[i]) >= k:
-            raise Error("log_loss: encoded label out of range")
+            raise Error("ValueError: log_loss: encoded label out of range")
     for i in range(n*k):
         if not isfinite(probability[i]) or probability[i] < 0 or probability[i] > 1:
-            raise Error("log_loss: probabilities must be finite and within [0,1]")
+            raise Error("ValueError: log_loss: probabilities must be finite and within [0,1]")
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var dy = upload_i32(ctx,y)
     var dp = upload_f32(ctx,probability)
@@ -524,7 +524,7 @@ def log_loss_host(y: List[Int32], probability: List[Float32], n: Int, k: Int, no
 
 def binary_ranking_host[curve: Bool](y: List[Int32], scores: List[Float32], n: Int) raises -> Tuple[List[Float32], Int]:
     if n <= 0 or n > 2147483647 or len(y) < n or len(scores) < n:
-        raise Error("binary ranking: invalid input length")
+        raise Error("ValueError: binary ranking: invalid input length")
     var has_zero = False
     var has_one = False
     for i in range(n):
@@ -533,12 +533,12 @@ def binary_ranking_host[curve: Bool](y: List[Int32], scores: List[Float32], n: I
         elif y[i] == 1:
             has_one = True
         else:
-            raise Error("binary ranking: labels must encode 0 or 1")
+            raise Error("ValueError: binary ranking: labels must encode 0 or 1")
         if not isfinite(scores[i]):
-            raise Error("binary ranking: scores must be finite")
+            raise Error("ValueError: binary ranking: scores must be finite")
     comptime if not curve:
         if not has_zero or not has_one:
-            raise Error("roc_auc_score: both classes required")
+            raise Error("ValueError: roc_auc_score: both classes required")
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var dy = upload_i32(ctx,y)
     var ds = upload_f32(ctx,scores)
