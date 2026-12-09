@@ -23,7 +23,8 @@ comptime VARIANTS_PREPARE = 8
 comptime VARIANTS_RELEASE = 9
 comptime VARIANTS_RESIDENT_QUERY = 10
 comptime VARIANTS_CAP_RESIDENT = 1
-comptime VARIANTS_CAP_DEVSCAN = 2
+# VARIANTS_CAP_DEVSCAN (2): core/member_admit_words.mojo (lane split-seams-b, moved unchanged), imported back
+from core.member_admit_words import VARIANTS_CAP_DEVSCAN
 #: THE FOLD X WORD (lane vdf-scope-cluster3, core/fold_x_device.mojo): every fit and query of the device variants
 #: entry reads X ONLY through an upload that takes a negative X word as an x_prep store slot
 #: (x_cluster/device_ops.mojo `put_addr`, x_cluster/minibatch_ptr.mojo `minibatch_entry_ptr_idn`,

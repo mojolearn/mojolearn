@@ -48,7 +48,7 @@ from core.admitted_weights import admitted_weight_status, WEIGHTS_NONFINITE, WEI
 from neighbors.fp_run import fp_shape_check, fp_admit_run, FpRows
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 from core.member_abi import MemberPlan
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from core.device_work_lock import DeviceWorkHold
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -64,20 +64,13 @@ comptime KERNEL_WEIGHTS_NONFINITE: StaticString = "Input sample_weight contains 
 comptime KERNEL_WEIGHTS_NEGATIVE: StaticString = "Negative values in data passed to `sample_weight`"
 comptime KERNEL_WEIGHTS_ZERO: StaticString = "Sample weights must contain at least one non-zero number."
 
-#: `call.flags` of a KernelRidge MEMBER_OP_FIT, family-local (read only by kernel_methods/kernel_ridge_member.mojo
-#: `_fit`; core/member_abi.mojo's family-local note gives 2^57 as the next free bit): y was tested finite by
-#: `kernel_ridge_admit_fit` in the door's words, so the member does not scan y a second time (lane afam1-b: ONE
-#: pass over y on the C path). 0 (the default, every existing caller): the member tests y itself, in its own words.
-comptime KERNEL_RIDGE_Y_TESTED = 72057594037927936  # 2^56, family-local (2^57 is a reserved shared value: tools/ops/check_hand_numbers.py)
-
-
-def kernel_family_fit_flags(family: Int) -> Int:
-    """The family-local FIT flags the C door ORs into the FIT call after `kernel_family_host_admit` ran for that
-    fit (core/member_host_door.mojo `_fit_steps`, the wiring lane's one line): KernelRidge's KERNEL_RIDGE_Y_TESTED
-    (its y was scanned here). 0 for every other family. One compare per fit."""
-    if family == MEMBER_FAMILY_KERNEL_RIDGE:
-        return KERNEL_RIDGE_Y_TESTED
-    return 0
+# lane split-seams-b: KERNEL_RIDGE_Y_TESTED, KERNEL_SVM_FP_ADMITTED, the fingerprint kernel codes,
+# `kernel_family_fit_flags` and `kernel_svm_fingerprint` live in core/kernel_admit_words.mojo (the shared door reads them
+# without compiling this admission), imported back for this module's callers
+from core.kernel_admit_words import (
+    KERNEL_RIDGE_Y_TESTED, KERNEL_SVM_FP_ADMITTED, KERNEL_SVM_FP_TANIMOTO_CODE, KERNEL_SVM_FP_MINMAX_CODE,
+    kernel_family_fit_flags, kernel_svm_fingerprint,
+)
 
 
 # TOMBSTONE-NOTE (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C30): `kernel_family_estimator` is
@@ -168,18 +161,7 @@ def kernel_family_host_admit_x(family: Int, kind: Int, operation: Int, x: Member
         kernel_ridge_admit_fit(x, y)
 
 
-#: NEW word 1's fingerprint kernel codes (svm/kernel_svm_member.mojo KSVM_KERNEL_TANIMOTO / KSVM_KERNEL_MINMAX;
-#: core/schema/kernel_svm.json "tanimoto": 5, "minmax": 6), restated here so this admission imports no member.
-comptime KERNEL_SVM_FP_TANIMOTO_CODE = 5
-comptime KERNEL_SVM_FP_MINMAX_CODE = 6
-
-
-def kernel_svm_fingerprint(family: Int, settings: List[Float64]) -> Bool:
-    """Whether a state's NEW words (`settings`, the record's: empty for a state not made by name) name a fingerprint
-    kernel of KernelSvm (lane M-SVM): X is then fingerprint rows, admitted as the Python door admits them
-    (`kernel_svm_fp_admit_shape`; the MinMax counts by the member's `fp_pairs_run`), never scanned as float32
-    features. Two compares per public call of a KernelSvm state; one for any other family."""
-    return kernel_svm_fp_metric(family, settings) >= 0
+# (the fingerprint codes and `kernel_svm_fingerprint`: core/kernel_admit_words.mojo, imported above)
 
 
 def kernel_svm_fp_admit_shape(x: MemberMatrix, est: String) raises:
@@ -189,11 +171,7 @@ def kernel_svm_fp_admit_shape(x: MemberMatrix, est: String) raises:
     fp_shape_check(est, x.rows if x.given() else 0, x.cols if x.given() else 0, "X")
 
 
-#: `call.flags` of a KernelSvm MEMBER_OP_FIT, family-local (read only by svm/kernel_svm_member.mojo `_fit`, and only
-#: from a caller that is not the public adapter): the C fit's MinMax counts were checked by `kernel_svm_fp_admit_fit`
-#: in the door's place and words, so the member makes the Gram matrix without checking them again (one pass, as the
-#: Python door's KSVM_FIT_FP_ADMITTED). The same bit as KernelRidge's KERNEL_RIDGE_Y_TESTED, of another family.
-comptime KERNEL_SVM_FP_ADMITTED = 72057594037927936  # 2^56, family-local (lane audit-p3-m-svm)
+# KERNEL_SVM_FP_ADMITTED: core/kernel_admit_words.mojo (imported above)
 
 
 def kernel_svm_fp_admit_fit(plan: MemberPlan, settings: List[Float64], x: MemberMatrix, est: String) raises -> Int:

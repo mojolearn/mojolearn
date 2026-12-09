@@ -9,7 +9,7 @@ from core.kmeans_native_api import (
 )
 from core.neural_context import process_ctx
 from core.fit_loop_clock import FitLoop
-from core.msel_device_x import msel_fold_entry_context
+from model_selection.msel_device_x import msel_fold_entry_context
 from cluster.estimator import kmeans_fit, kmeans_predict, kmeans_transform, kmeans_score
 from cluster.kmeans_fold import kmeans_fit_fold, kmeans_query_fold, kmeans_score_fold
 from cluster.resident_centers import (

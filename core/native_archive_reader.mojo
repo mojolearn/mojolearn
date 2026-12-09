@@ -32,12 +32,10 @@ from core.native_archive_span import ArchiveSpan
 from core.native_archive_linear import native_archive_field_index
 from core.native_archive_scalar_text import archive_data_word, archive_bytes_repr, archive_scalar_text
 from core.native_archive_unicode import archive_text_equal, archive_text_string
-from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
 from std.math import isfinite, trunc
 from core.host_finite_scan import host_finite_status
 from umap.host_archive_native_run import _umap_whole, _umap_real
 from core.host_archive_impl import host_archive_unique_i32, host_archive_mean_f64
-from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code
 
 
 # ---- refusal marks (the adapter's `host_archive_refusal` replaces them) ----
@@ -72,13 +70,7 @@ def archive_escaped(text: String) -> String:
     return text.replace(archive_mark(), archive_mark() + "U" + archive_mark())
 
 
-def _archive_gbdt_parse(text: String) raises -> HostArchiveGBDT:
-    """`host_archive_gbdt_text`, its refusals escaped (they may quote the
-    saved model text)."""
-    try:
-        return host_archive_gbdt_text(text)
-    except problem:
-        raise Error(archive_escaped(String(problem)))
+# `_archive_gbdt_parse`: core/native_archive_gbdt_text.mojo (lane split-seams-b: moved unchanged with its callers)
 
 
 def archive_repr_float(value: Float64) -> String:
@@ -567,33 +559,8 @@ def native_archive_gbdt_plan(members: List[NativeArchiveDecoded], numpy: Bool, p
     return plan^
 
 
-def native_archive_gbdt_text_plan(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, numpy: Bool,
-                                  print_mode: Int, binding_error: String, binding: Bool,
-                                  layout: String) raises -> HostArchiveGBDT:
-    """`HostGBDT.from_file` / `host_model`, second part (after CPython decoded
-    the text): the parsed model text, its cross-checks against meta and bias,
-    the binding the model predicts with (`binding`; else ImportError with
-    `binding_error`), the optional saved numeric_mode, the loading class's
-    layout refusal (`layout`, where the old loader allocated), the category
-    map and the importances. Returns the parsed text (the adapter publishes
-    it as `_arrays`, as `host_archive_gbdt_state` does)."""
-    var parsed = _archive_gbdt_parse(archive_utf8_text(members[plan.blocks[ARCHIVE_GBDT_MODEL]]))
-    ref meta = members[plan.blocks[ARCHIVE_GBDT_META]]
-    if archive_i64(meta, 0) != parsed.metadata["n_input_features"] or archive_i64(meta, 1) != parsed.metadata["dim"]:
-        raise Error("saved gradient boosting metadata disagrees with its model text")
-    if archive_f64(members[plan.blocks[ARCHIVE_GBDT_BIAS]], 0) != parsed.bias:
-        raise Error("saved gradient boosting bias disagrees with its model text")
-    if not binding:
-        raise Error("ImportError: " + archive_escaped(binding_error))
-    if archive_has(members, "numeric_mode"):
-        var mode = archive_text(members, "numeric_mode", numpy, print_mode)
-        if mode != "fast" and mode != "identical":
-            raise Error("invalid saved numeric_mode")
-        plan.flags |= ARCHIVE_MODE_FAST if mode == "fast" else ARCHIVE_MODE_IDENTICAL
-    archive_layout(layout)
-    _gbdt_optional_tail(members, plan, parsed.metadata["n_input_features"])
-    plan.ints = [archive_i64(meta, 2)]
-    return parsed^
+# `native_archive_gbdt_text_plan`: core/native_archive_gbdt_text.mojo (lane split-seams-b: it parses the model text
+# with the gbdt code, which this shared reader does not import)
 
 
 def native_archive_public_gbdt_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
@@ -678,11 +645,7 @@ def native_archive_public_gbdt_ctr(members: List[NativeArchiveDecoded], mut plan
         plan.flags |= ARCHIVE_GBDT_CTR
 
 
-def native_archive_gbdt_dim(members: List[NativeArchiveDecoded]) raises -> Int:
-    """The output dimension the native text reader parses (the CPU binding's
-    route for a CTR text)."""
-    var model = archive_exact(members, "model", "<u1")
-    return host_archive_gbdt_text(archive_utf8_text(members[model])).metadata["dim"]
+# `native_archive_gbdt_dim`: core/native_archive_gbdt_text.mojo (lane split-seams-b)
 
 
 def native_archive_public_gbdt_tail(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan,
@@ -1247,94 +1210,8 @@ def archive_lower(points: List[UInt32]) -> String:
     return result
 
 
-def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int, kind: Int,
-                            ancestry: ArchiveClass) raises -> NativeArchivePlan:
-    """The k-neighbors loaders (the old `host_archive_neighbors`, in its order;
-    kind 0 nearest, 1 classifier, 2 regressor): meta (6) and p, the
-    algorithm, the metric and p for that search, the weights, a nonempty
-    index of the saved shape and finite, the saving class, the mode, the
-    targets, and a classifier's per-output sorted distinct labels.
-    blocks: index, y_cols (-1 for kind 0); ints: the six meta words, then
-    (kind 1) the per-output class counts and the labels in output order;
-    reals: p."""
-    var plan = NativeArchivePlan()
-    var meta = archive_count(members, "meta", "<i8", 6, True)
-    var parameter = archive_count(members, "p", "<f8", 1, True)
-    var p = archive_f64(members[parameter], 0)
-    var nf = archive_i64(members[meta], 0)
-    var n = archive_i64(members[meta], 1)
-    var metric = archive_text_points(members, "metric", numpy, print_mode)
-    var algorithm = archive_text(members, "algorithm", numpy, print_mode)
-    var rbc = algorithm == "rbc"
-    if algorithm != "auto" and algorithm != "brute" and algorithm != "rbc":
-        raise Error("saved neighbors require brute, auto or rbc search")
-    if rbc and (kind == 1 or kind == 2):
-        raise Error("saved neighbor classifiers and regressors require brute search")
-    # `host_archive_neighbor_metric`, moved: the typed tables of neighbors/neighbors_knn_run.mojo.
-    var key = archive_lower(metric)
-    var code = knn_rbc_metric_code(key) if rbc else knn_metric_code(key)
-    if code < 0:
-        raise Error("saved neighbor metric is unsupported by its search algorithm")
-    if code == 9:
-        if not isfinite(p) or (p < 1.0 if rbc else p < 1.1754943508222875e-38):
-            raise Error("saved Minkowski p is outside the supported search algorithm range")
-    elif p != 2.0:
-        raise Error("saved p is read only by the Minkowski metric")
-    if kind == 1 or kind == 2:
-        var weights = archive_text(members, "weights", numpy, print_mode)
-        if weights != "uniform" and weights != "distance":
-            raise Error("saved neighbor weights must be uniform or distance")
-        if weights == "distance" and key == "inner_product":
-            raise Error("distance weights require a distance rather than inner product similarity")
-    if n < 1 or nf < 1:
-        raise Error("saved neighbor index must be nonempty")
-    var index = archive_shape_saved(members, "index", "<f4", archive_dims(n, nf))
-    # Lane a8b-device-x-neighbors-rest: tested once at load, as a fit tests it (one parallel SIMD scan of
-    # the member's words: core/host_finite_scan.mojo); a query's resident prepare does not test it again.
-    if host_finite_status(members[index].layout.payload.address, members[index].layout.count) != 0:
-        raise Error("saved neighbor index contains NaN or infinity")
-    archive_ancestry(members, ancestry, numpy, print_mode)
-    plan.flags = archive_mode(members, numpy, print_mode)
-    plan.ints = _archive_words_i64(members[meta])
-    plan.reals = [p]
-    plan.blocks = [index, -1]
-    if kind == 0:
-        return plan^
-    var outputs = plan.ints[5]
-    var y = archive_shape_saved(members, "y_cols", "<i4" if kind == 1 else "<f4", archive_dims(outputs, n))
-    plan.blocks[1] = y
-    if kind == 2:
-        return plan^
-    var counts = archive_count(members, "class_counts", "<i8", outputs, True)
-    var saved_classes = archive_exact(members, "classes", "<i8")
-    if archive_rank(members[saved_classes]) != 1:
-        raise Error("saved neighbor classes must be a one-dimensional vector")
-    var available = members[saved_classes].layout.count
-    # Element (o, j) of y_cols, read where the old loader read it from its C-order copy.
-    ref y_layout = members[y].layout
-    var row_step = 4 if y_layout.fortran else 4 * n
-    var col_step = 4 * outputs if y_layout.fortran else 4
-    var labels = List[Int]()
-    var off = 0
-    for output in range(outputs):  # driver-loop: saved classifier output columns
-        var count = archive_i64(members[counts], output)
-        if count < 0 or count > available - off:
-            raise Error("neighbor class_counts does not match saved classes")
-        var unique = host_archive_unique_i32(y_layout.payload.address + output * row_step, col_step, n)
-        if len(unique) != count:
-            raise Error("saved neighbor classes do not match distinct labels")
-        for i in range(count):  # driver-loop: sorted distinct class label metadata
-            var label = Int(unique[i])
-            if archive_i64(members[saved_classes], off + i) != label:
-                raise Error("saved neighbor classes are not the sorted unique labels")
-            labels.append(label)
-        plan.ints.append(count)
-        off += count
-    if off != available:
-        raise Error("neighbor class_counts does not consume saved classes")
-    for label in labels:  # small-loop(labels): the restored labels after the counts
-        plan.ints.append(label)
-    return plan^
+# `native_archive_knn_plan`: core/native_archive_knn.mojo (lane split-seams-b, moved unchanged: it reads the neighbors
+# family's metric tables, which this shared reader does not import)
 
 
 def native_archive_radius_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,

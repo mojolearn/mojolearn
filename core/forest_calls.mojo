@@ -8,8 +8,8 @@ pointer; a missing or mismatched publication refuses with the table's
 error, and a refusal of the image comes back in the words it raised.
 """
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_op, entry_ref_word
-from core.forest_entry_table import ForestEntryKey, forest_table_entry
-from core.forest_fit_request import (
+from ensemble.forest_entry_table import ForestEntryKey, forest_table_entry
+from ensemble.forest_fit_request import (
     ForestFitArgs, FOREST_ENTRY_ABI, XF_OP_COUNT, XF_CAPS, XF_NUMERIC_MODE, XF_DT_DEFAULT_BINS, XF_FIT, XF_FIT_DART,
     XF_EXPORT_SIZES, XF_EXPORT_INTO, XF_EXPORT_VERIFY, XF_EXPORT_RELEASE, XF_PREDICT, XF_RESIDENT_PREPARE,
     XF_RESIDENT_PREDICT, XF_RESIDENT_LABELS, XF_RESIDENT_RELEASE, XF_STRICT_PREPARE, XF_STRICT_PREDICT,

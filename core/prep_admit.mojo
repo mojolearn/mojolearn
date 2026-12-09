@@ -42,11 +42,11 @@ from core.admitted_rows_plan import admitted_rows_shape
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
 from core.member_families import MEMBER_FAMILY_SCALER, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT
-from core.prep_member import (
+# lane split-seams-b: the kind words from their light module (the members stay out of the front's compile)
+from core.prep_kinds import (
     PREP_KIND_ROBUST, PREP_KIND_MAXABS, PREP_KIND_NORMALIZER, PREP_KIND_KBINS, PREP_KIND_TARGET,
-    PREP_KIND_SC_SCALE, PREP_KIND_SC_REGRESS, PREP_KIND_SC_HVG, PREP_KIND_LABEL,
+    PREP_KIND_SC_SCALE, PREP_KIND_SC_REGRESS, PREP_KIND_SC_HVG, PREP_KIND_LABEL, SELECT_KIND_KBEST,
 )
-from core.select_member import SELECT_KIND_KBEST
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

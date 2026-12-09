@@ -27,6 +27,8 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_STAGE_CONSTRUCT,
 )
 from core.member_schema_text import schema_repr_text
+from core.seam_words import seam_word
+from core.seam_ids_b import SEAM_HOST_FOREST_NEW
 from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_I32
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block_f64, archive_block_f32, archive_load_state, archive_value_text,
@@ -37,23 +39,18 @@ from core.archive_member_trees import archive_load_forest
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
     NativeArchivePlan, native_archive_forest_plan, native_archive_forest_device, native_archive_text_check,
-    native_archive_gbdt_plan, native_archive_gbdt_text_plan, archive_utf8_text, archive_i64, archive_f64,
+    native_archive_gbdt_plan, archive_utf8_text, archive_i64, archive_f64,
     ARCHIVE_GBDT_MODEL, ARCHIVE_GBDT_META, ARCHIVE_GBDT_BIAS, ARCHIVE_GBDT_CATEGORY_MAP, ARCHIVE_GBDT_IMPORTANCES,
     ARCHIVE_MODE_FAST, ARCHIVE_MODE_IDENTICAL,
 )
+from core.native_archive_gbdt_text import native_archive_gbdt_text_plan  # lane split-seams-b (moved unchanged)
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
-def host_forest_serves(e: SchemaEstimator) -> Bool:
-    """The constructions this file makes: HostForest (core/schema/trees_extra.json: ExtraTrees family 15, kind 2) and
-    the two saved-model files' named constructors (lane parity-classic2): "HostForest.from_file" (family 15, kind 2)
-    and "HostGBDT.from_file" (core/schema/gbdt.json: Gbdt family 16, kind 6). Lane audit-wire: two integer compares
-    per construction by name; a name is compared only for those families and kinds (no new compare for any other
-    construction: the GBDT pair is tested only after the ExtraTrees pair fails)."""
-    if e.family == MEMBER_FAMILY_EXTRA_TREES and e.kind == 2:
-        return e.name == "HostForest" or e.name == "HostForest.from_file"
-    return e.family == MEMBER_FAMILY_GBDT and e.kind == 6 and e.name == "HostGBDT.from_file"
+# `host_forest_serves`: core/host_forest_words.mojo (lane split-seams-b, moved unchanged: the shared construction asks
+# it without compiling this loader), imported back
+from core.host_forest_words import host_forest_serves
 
 
 def _value(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], name: String) -> SchemaValue:
@@ -330,3 +327,16 @@ def host_gbdt_from_file(e: SchemaEstimator, keys: List[String], values: List[Sch
     _ = members  # the importances block borrows the decoded member's words: kept alive past the load
     _ = len(bytes)
     return made^
+
+
+def host_forest_admit_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
+    """The trees unit's answer to SEAM_HOST_FOREST_NEW (core/seam_host_forest.mojo's split form, lane split-seams-b;
+    core/seam_ids_b.mojo's layout): True when `seam` is it. Once per construction."""
+    if seam == SEAM_HOST_FOREST_NEW:
+        var e = MutPointer[SchemaEstimator, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))
+        var keys = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))
+        var values = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))
+        MutPointer[MemberNamed, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 3))[] = host_forest_new_named(
+            seam_word(pp, np, 1), e[], keys[], values[])
+        return True
+    return False

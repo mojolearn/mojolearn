@@ -31,10 +31,9 @@ from core.member_families import (
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def fam2g_host_shape_serves(family: Int) -> Bool:
-    """Whether `fam2g_host_shape` reads `family`'s fitted shape."""
-    return (family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_SEQUENCE or family == MEMBER_FAMILY_CNN
-            or family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ)
+# `fam2g_host_shape_serves`: core/member_admit_words.mojo (lane split-seams-b, moved unchanged: the shared host surface
+# asks it without compiling this reader), imported back
+from core.member_admit_words import fam2g_host_shape_serves
 
 
 def fam2g_host_shape(plan: MemberPlan, state: Int) raises -> List[Int]:

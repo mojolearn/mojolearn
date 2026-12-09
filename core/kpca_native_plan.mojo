@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """KernelPCA typed options and scratch plans over the unchanged Xn operations."""
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from core.native_array_layout import NativeArrayLayout
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
