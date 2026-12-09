@@ -1217,8 +1217,9 @@ SEXP ml_new_block(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP inte
     return ptr;
 }
 
-/* The arrays of a call (one conversion each, in the form R/model.R tagged; lane wire-gen: the form "f32", a double
- * vector narrowed once to float32 for an array whose dtypes take float32 and not float64, C54). */
+/* The arrays of a call (one conversion each, in the form R/model.R tagged; lane adapt2: the form "f32io", a held INOUT
+ * double vector narrowed once to float32 and written back; a float32-only array of any other kind goes as R holds it
+ * and the core casts it once). */
 static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
     if (!Rf_isString(array_keys) || TYPEOF(arrays) != VECSXP || XLENGTH(array_keys) != XLENGTH(arrays)) {
         Rf_error("mojolearn: the call's arrays are malformed");
@@ -1291,9 +1292,10 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                  * (Deleted: the adapter's float32 narrowing and its range check.) */
                 adata[i] = (const void *)COMPLEX(data);
                 adtypes[i] = MOJOLEARN_DTYPE_C128 | layout;
-            } else if ((!strcmp(form, "f32") || !strcmp(form, "f32io")) &&
-                       (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP)) {
-                /* lane wire-gen (C54): an array whose dtypes take float32 and not float64: one narrowing */
+            } else if (!strcmp(form, "f32io") && (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP)) {
+                /* lane adapt2: a held INOUT array the core writes in place as float32 row-major (R has no float32
+                 * vector): one narrowing, written back below. (thin6-g2b: the "f32" form of any other float32 array is
+                 * gone: R sends its doubles and the core casts once.) */
                 float *vals = (float *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(float));
                 const double *rv = TYPEOF(data) == REALSXP ? REAL(data) : NULL;
                 const int *iv = rv == NULL ? INTEGER(data) : NULL;  /* taken once */

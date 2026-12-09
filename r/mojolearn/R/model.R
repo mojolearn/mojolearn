@@ -788,17 +788,13 @@ tuple_texts <- function(tuples) {
          character(1))
 }
 
-# The array of a C54 block as the glue takes it: R's doubles narrowed once to float32 ("f32") when the method's dtypes
-# take float32 and not float64 (the core refuses a dtype outside its list), every other form as `.ml_function_array`.
+# The array of a C54 block as the glue takes it (`.ml_function_array`): R's doubles AS R HOLDS THEM; the core casts an
+# array the method declares float32 only once (capi/mojolearn_core.h, mojolearn_member_call_named's ARRAY BLOCK).
+# An R integer array where the method takes float32 and no integer dtype goes as doubles: R's NA_integer_ is NaN
+# there, which an int32 word cannot say. (thin6-g2b: the "f32" narrowing here and in the glue is deleted.)
 .ml_rich_array <- function(a, dtypes) {
-  if ((is.double(a) || is.integer(a)) && !is.null(dtypes) && "F32" %in% dtypes &&
-      !("F64" %in% dtypes && is.double(a)) && !("I32" %in% dtypes && is.integer(a)) &&
-      !("I64" %in% dtypes && is.integer(a))) {
-    attr(a, "mojolearn_dtype") <- "F32"
-    d <- dim(a)
-    if (is.null(d)) return(list(as.double(a), as.integer(length(a)), FALSE, "f32"))
-    if (length(d) == 2L) return(list(as.double(a), as.integer(d), TRUE, "f32"))
-    return(list(as.double(aperm(a, rev(seq_along(d)))), as.integer(d), FALSE, "f32"))
+  if (is.integer(a) && !is.null(dtypes) && "F32" %in% dtypes && !any(c("I32", "I64") %in% dtypes)) {
+    storage.mode(a) <- "double"
   }
   .ml_function_array(a)
 }
