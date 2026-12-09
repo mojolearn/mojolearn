@@ -152,6 +152,26 @@ def test_public_name_positional_keywords_and_result_object():
     assert 'result_object = String["observed", "trend"]' in text
 
 
+def test_positional_keywords_after_the_head_are_offered():
+    """lane thin5-g2 (D4): a positional order whose names after the head (X, y) are Python's positional KEYWORDS (a
+    splitter's split(X, y=None, groups=None)) is offered: the keyword by name or, by feature 16, as an optional
+    positional after the data arguments (Base.split extended for the estimator's type). An order putting X after another
+    name, or naming an input's alias, stays refused in the head rule's words."""
+    groups = [{"name": "groups", "value": "array|None", "default": None}]
+    split = method("split", inputs=("X", "y"), op="TRANSFORM", positional=["X", "y", "groups"],
+                   python_positional=["groups"], params=groups)
+    assert jt.keyword_tail(jt._plan_of(split))
+    assert jt.julia_method_reason(split) is None
+    text = estimators_text(manifest([estimator(methods=[fit(), split])]))
+    assert "Base.split(model::Est, X, y = nothing, groups = _UNSET; kwargs...)" in text
+    late_x = method("forecast", inputs=("y", "X"), positional=["y", "h", "X"], python_positional=["h"],
+                    params=[{"name": "h", "value": "int"}])
+    assert not jt.keyword_tail(jt._plan_of(late_x))
+    assert "where the Julia rule has a keyword" in jt.julia_method_reason(late_x)
+    alias = method("transform", inputs=("X", "y"), positional=["X", "y", "Y"])
+    assert not jt.keyword_tail(jt._plan_of(alias)) and jt.julia_method_reason(alias)
+
+
 def test_attributes_none_positions_compose_model_file():
     attrs = [{"name": "coef_", "shape": "[d]", "rank": 1}, {"name": "best_", "none": True, "shape": ""},
              {"name": "support_", "shape": "[k]", "rank": 1, "positions": True},
