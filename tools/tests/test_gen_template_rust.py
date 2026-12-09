@@ -172,11 +172,11 @@ def test_function_forms_and_the_record_sent_as_its_parts():
     text = rs.functions_text(manifest([], functions=[f]))
     assert "pub fn molecules_record(mut self, molecules_record: &'a Outputs) -> Self {" in text
     assert 'if let Some(a) = record_part(molecules_record, "atom_ptr") { call.array(c"atom_ptr", a); }' in text
-    # lane adapters-thin (K3): the split output is the core's (nested), its sizes output the core's (not offered); the
-    # band tuple stays the adapter's wrap this wave (plan output "container_form")
+    # lane adapters-thin (K3): the split output is the core's (nested), its sizes output the core's (not offered); lane
+    # thin6-g1 (thin6-core M1): a container output is no form of the adapter's (the core nests it: plan "nested")
     assert ('FunctionCell::formed(c"chem.fp", &[], false, &[OutputForm { name: "edges", nested: true, '
-            '..OutputForm::BASE }, OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE }, OutputForm { '
-            'name: "band", items: &["float"], rows: false, width: 0, ..OutputForm::BASE }]);') in text
+            '..OutputForm::BASE }, OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE }') in text
+    assert "items: &[" not in text and "width:" not in text
 
 
 def _fn(outputs):
@@ -188,7 +188,8 @@ def _fn(outputs):
 def test_round2_bool_outputs():
     text = rs.functions_text(manifest([], functions=[_fn([{"name": "ok", "kind": "scalar", "dtype": "I64",
                                                           "text": "bool"}])]))
-    assert 'OutputForm { name: "ok", boolean: true, ..OutputForm::BASE }' in text
+    # lane thin6-g1 (thin6-core M3): a flag is the core's BOOL scalar, read by its dtype word: no form
+    assert "boolean: true" not in text
 
 
 def test_round2_state_family_and_handle_family():

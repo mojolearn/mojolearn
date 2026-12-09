@@ -112,8 +112,8 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  "PackedText", "ParamValue", "Params", "Result", "SavedState", "SparseIndex", "SparseMatrix",
                  "SparseOutput",
                  "StateRef", "Target", "TextLabels", "Value", "Vendor", "View", "Warning", "WarningCategory",
-                 # lane forms-a (wave 4): a container's item, the float32 buffer shared with the core
-                 "Item", "SharedF32",
+                 # lane forms-a (wave 4): the float32 buffer shared with the core (lane thin6-g1: Item deleted)
+                 "SharedF32",
                  # lane forms-c: THE TABLE X (runtime.rs; exported at the crate root by src/lib.rs)
                  "Table", "TableColumn", "CodeElement"}
 #: the methods every generated estimator struct has (a manifest method or attribute may not take one)
@@ -2300,24 +2300,21 @@ def function_rs(f, ind, names):
 
 
 def function_forms(f):
-    """The OutputForm items of a function (runtime apply_forms): each output the adapter still presents (a kept
-    container: plan output "container_form"; a flag, states, one handle: contract K8) and, lane adapters-thin, each
-    output the core answers nested (`nested`: no dst, read whole) and each sizes output (`sizes`: not offered), joined,
-    or "" when none."""
+    """The OutputForm items of a function (runtime apply_forms): states and one handle (contract K8) and, lane
+    adapters-thin, each output the core answers nested (`nested`: no dst, read whole: a split, a list and, thin6-core
+    M1, a container output) and each sizes output (`sizes`: not offered), joined, or "" when none. (Deleted, lane
+    thin6-g1: the kept container of a function output, thin6-core M1; a flag by plan `bool_outputs`, which the core
+    answers dtype BOOL now, thin6-core M3.)"""
     items = []
-    bools = set(f.get("bool_outputs") or [])
     sizes = set(f.get("sizes_outputs") or [])
     state_rows = set(f.get("state_rows_outputs") or [])
     for o in f["outputs"]:
         if o["name"] in sizes:
             items.append("OutputForm { name: %s, sizes: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
-        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states as the
-        # core's (family, handle) rows (state_rows_outputs, lane thin3-g1: its families output is a sizes output), one
-        # handle of a known family (handle_family / given_param)
-        if o["name"] in bools:
-            items.append("OutputForm { name: %s, boolean: true, ..OutputForm::BASE }" % rust_str(o["name"]))
-            continue
+        # lane forms-a round 2 (lane wiring-core's function output keys): NEW states as the core's (family, handle) rows
+        # (state_rows_outputs, lane thin3-g1: its families output is a sizes output), one handle of a known family
+        # (handle_family / given_param)
         if o["name"] in state_rows:
             items.append("OutputForm { name: %s, state_rows: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
@@ -2327,17 +2324,6 @@ def function_forms(f):
             continue
         if o.get("nested"):
             items.append("OutputForm { name: %s, nested: true, ..OutputForm::BASE }" % rust_str(o["name"]))
-            continue
-        cf = plan.output_container(o)
-        if cf is None or cf["container"] not in ("tuple", "list"):
-            continue
-        # (contract K3 (c): the kept container; width the stated one, else the item types when several, else the
-        # runtime's rule: the read's columns when rank 2, else pairs)
-        width = o.get("width") if isinstance(o.get("width"), int) else (
-            len(cf["item_types"]) if len(cf["item_types"]) > 1 else 0)
-        items.append("OutputForm { name: %s, items: &[%s], rows: %s, width: %d, ..OutputForm::BASE }" % (
-            rust_str(o["name"]), ", ".join(rust_str(t) for t in cf["item_types"]),
-            "true" if cf["rows"] else "false", width))
     return ", ".join(items)
 
 

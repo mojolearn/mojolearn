@@ -1365,20 +1365,10 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
         FunctionOutput::Map(m) => m.iter().flat_map(|(_, o)| numbers(o)).collect(),
         FunctionOutput::Sparse(s) => s.data.clone(),
         FunctionOutput::None => Vec::new(),
-        FunctionOutput::Items(items) => items.iter().map(item_number).collect(),
-        FunctionOutput::Rows(rows) => rows.iter().flatten().map(item_number).collect(),
-        // lane forms-a round 2: a flag is its 0 / 1; states and a given object have no numbers
+        // lane forms-a round 2: a flag is its 0 / 1; states and a given object have no numbers (lane thin6-g1: Items /
+        // Rows gone, a function output's container is the core's List / Tuple above)
         FunctionOutput::Bool(b) => vec![f64::from(u8::from(*b))],
         FunctionOutput::States(_) | FunctionOutput::Given(_) => Vec::new(),
-    }
-}
-
-/// One container item as a number (lane forms-a).
-fn item_number(item: &mojolearn::Item) -> f64 {
-    match item {
-        mojolearn::Item::Int(v) => *v as f64,
-        mojolearn::Item::Float(v) => *v,
-        mojolearn::Item::Bool(v) => f64::from(u8::from(*v)),
     }
 }
 
