@@ -1787,6 +1787,13 @@ classdef Model < handle
             if want == -2 && isnumeric(v)
                 v = v ~= 0;
             end
+            if islogical(v) && strcmp(name, 'classes_')
+                % thin5-g2 (D2, audit of thin4-g2 row 29): classes_ of a fit on logical labels stays MATLAB's double
+                % [0; 1], what MATLAB answered at ff270fa293 (the labels went as double 0 / 1; nothing is lost in
+                % that form). The core keeps the labels BOOL since thin4-g2 (predictions logical, as before); this one
+                % attribute keeps its MATLAB class. One compare per attribute read.
+                v = double(v);
+            end
         end
 
         function varargout = fit_method(obj, method, core, mi, X, y, w, kw)
