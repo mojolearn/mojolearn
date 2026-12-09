@@ -85,11 +85,12 @@ from capi.mojolearn_core_capi import (
     mojolearn_estimator_attribute_item, mojolearn_estimator_attribute_shape_n, mojolearn_estimator_attribute_form,
     mojolearn_estimator_result, mojolearn_estimator_clone, mojolearn_estimator_class, mojolearn_estimator_model_format,
     mojolearn_estimator_set_params, mojolearn_estimator_get_param, mojolearn_estimator_get_param_items,
-    mojolearn_estimator_get_param_times, mojolearn_estimator_notice,
+    mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get,
 )
 from mojo_api.capi_pack import (
     CNamed, CArrays, c_named, c_text, text_of, split_units, capi_check, result_has, result_size, result_rank,
-    result_f64, result_i64, result_text_bytes, result_names, result_free, CAPI_DTYPE_TEXT, CAPI_DTYPE_NONE_WORD,
+    result_shape, result_f64, result_i64, result_text_bytes, result_names, result_free, CAPI_DTYPE_TEXT,
+    CAPI_DTYPE_NONE_WORD,
     CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
 )
 
@@ -680,15 +681,67 @@ struct NamedOutputs(Movable):
             return List[String]()
         return result_names(self.result)
 
-    def index(self, name: String) raises -> Int:
-        """The position of public field `name`, -1 when there is none (a scan of the few names, once per read)."""
+    def index(self, name: String) -> Int:
+        """The position of public field `name`, -1 when there is none (a scan of the few names, once per read). Never
+        raises (lane mojo-audit: the old form's signature, which the native checks call from non-raising helpers; a
+        RESULT the entries cannot read answers -1)."""
         if self.result == 0:
             return -1
-        var all = result_names(self.result)
-        for k in range(len(all)):  # small-loop(the result's fields)
-            if all[k] == name:
-                return k
+        try:
+            var all = result_names(self.result)
+            for k in range(len(all)):  # small-loop(the result's fields)
+                if all[k] == name:
+                    return k
+        except:
+            return -1
         return -1
+
+    # ---- one field's form, by name (lane mojo-audit: what the old `fields[k]` ResultArray answered in place)
+
+    def field_count(self) raises -> Int:
+        """The RESULT's public field count (0: none kept)."""
+        if self.result == 0:
+            return 0
+        return len(result_names(self.result))
+
+    def name_at(self, k: Int) raises -> String:
+        """Public field `k`'s name, in the RESULT's order."""
+        var all = self.names()
+        if k < 0 or k >= len(all):
+            raise mojo_api_error("field " + String(k) + " of a result of " + String(len(all)) + " fields")
+        return all[k].copy()
+
+    def dtype_of(self, name: String) raises -> Int:
+        """Field `name`'s MOJOLEARN_DTYPE_* as stored (mojolearn_result_get's sizing read)."""
+        self._need(name)
+        return result_size(self.result, name)[2]
+
+    def shape_of(self, name: String) raises -> List[Int]:
+        """Field `name`'s extents, axis 0 first (rank of them: [] a rank-0 value; mojolearn_result_shape)."""
+        self._need(name)
+        return result_shape(self.result, name)
+
+    def count_of(self, name: String) raises -> Int:
+        """Field `name`'s element count (the product of its extents; 1 for a rank-0 value)."""
+        var shape = self.shape_of(name)
+        var n = 1
+        for a in range(len(shape)):  # small-loop(the field's axes: at most 8)
+            n *= shape[a]
+        return n
+
+    def bytes_of(self, name: String) raises -> List[UInt8]:
+        """Field `name`'s bytes as stored (a TEXT field its NUL-ended values), copied once by the core."""
+        self._need(name)
+        var size = result_size(self.result, name)
+        if size[2] == CAPI_DTYPE_TEXT:
+            return result_text_bytes(self.result, name)
+        var n = self.count_of(name) * _dtype_bytes(size[2])
+        var out = List[UInt8](length=n, fill=0)
+        if n > 0:
+            var key = c_text(name)
+            capi_check(mojolearn_result_get(self.result, Int(key.unsafe_ptr()), Int(out.unsafe_ptr()), n, -1, 0, 0, 0))
+            _ = len(key)
+        return out^
 
     def has(self, name: String) -> Bool:
         """Field `name` (public or '@') is in the RESULT (one sizing read)."""
@@ -1965,6 +2018,60 @@ struct Member(Movable):
         a state when an output was not made: the core keeps no field for it.)"""
         return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, state_names, False,
                            words, made)
+
+    def call_admit_nd(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+                      datas: List[Int], shapes: List[List[Int]], dtypes: List[Int], word_outputs: Int,
+                      mut words: List[Int64]) raises -> NamedOutputs:
+        """An admit call whose ARRAY BLOCK holds arrays of ANY RANK (a Conv2d's (n, c, h, w), a Mamba block's (b, l, d)):
+        array k at address `datas[k]` (0: an absent optional array) of extents `shapes[k]` and dtype word `dtypes[k]`,
+        borrowed for the call; the method's first `word_outputs` outputs are one int64 word each (a tensor id), written
+        into `words`, every other output kept in the RESULT. One mojolearn_member_call_named. (Lane mojo-audit: the
+        native checks' `admit_nd` called the core's member_host_call in place for this.)"""
+        var c = c_named(keys, values)
+        var n = len(datas)
+        if len(shapes) != n or len(dtypes) != n:
+            raise mojo_api_error("call_admit_nd: " + String(n) + " arrays with " + String(len(shapes)) + " shapes and "
+                + String(len(dtypes)) + " dtypes")
+        var total = 0
+        for k in range(n):  # small-loop(the method's arrays: a few)
+            total += len(shapes[k])
+        var w = word_outputs
+        # ONE buffer of 8-byte words, sized once: [ptrs n | ranks n | shape addresses n | dtypes n | extents total |
+        # dsts w | dst ranks w | dst dtypes w | dst shape addresses w | the one-element shape 1]
+        var block = List[Int](length=4 * n + total + 4 * w + 1, fill=0)
+        var base = Int(block.unsafe_ptr())
+        var at = 4 * n
+        for k in range(n):  # small-loop(the method's arrays)
+            block[k] = datas[k]
+            block[n + k] = len(shapes[k])
+            block[2 * n + k] = base + 8 * at
+            block[3 * n + k] = dtypes[k]
+            for j in range(len(shapes[k])):  # small-loop(the array's extents: at most 8)
+                block[at] = shapes[k][j]
+                at += 1
+        var d = 4 * n + total
+        var one = d + 4 * w
+        block[one] = 1
+        words = List[Int64](length=w, fill=0)
+        for k in range(w):  # driver-loop: over the method's word outputs (a few)
+            block[d + k] = Int(words.unsafe_ptr()) + 8 * k
+            block[d + w + k] = 1
+            block[d + 2 * w + k] = MEMBER_I64
+            block[d + 3 * w + k] = base + 8 * one
+        var value = Array[Float64, 1](fill=0.0)
+        var result = Array[Int64, 1](fill=Int64(0))
+        capi_check(mojolearn_member_call_named(
+            self.state_family, self.handle, operation, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, c.n, c.keys_at(), c.kinds_at(),
+            c.numbers_at(), c.integers_at(), c.texts_at(), c.tuples_at(), c.handles_at(), n, 0,
+            base if n > 0 else 0, base + 8 * n if n > 0 else 0, base + 8 * (2 * n) if n > 0 else 0,
+            base + 8 * (3 * n) if n > 0 else 0, w, base + 8 * d if w > 0 else 0, base + 8 * (d + w) if w > 0 else 0,
+            base + 8 * (d + 3 * w) if w > 0 else 0, base + 8 * (d + 2 * w) if w > 0 else 0,
+            query + 1 if query >= 0 else 0, Int(value.unsafe_ptr()), Int(result.unsafe_ptr())))
+        # (named again after the call: Mojo frees a local at its last named use, AGENTS.md part 6)
+        _ = len(values)
+        _ = c.n
+        _ = len(block) + len(words) + len(datas)
+        return NamedOutputs(value[0], Int(result[0]))
 
     def _admit(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool],
