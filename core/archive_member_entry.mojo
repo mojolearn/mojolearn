@@ -80,10 +80,9 @@ from core.archive_member_module import (
 )
 from core.archive_member_common import ArchiveBlock
 from core.member_abi import MEMBER_U8
-# lane roundtrip-rest: the class-codes mark of a classifier's model file (`_mark_class_codes`, `_load_class_codes`)
-from core.member_abi import MEMBER_CAN_CLASSIFIER, MEMBER_I64
-from core.archive_member_common import archive_i64_vector
-from core.native_archive_fields import native_archive_field_index
+# lane roundtrip-rest: the class-codes mark of a classifier's model file (lane audit-roundtrip: the two hooks are
+# core/archive_member_common.mojo's, shared with HostForest.from_file)
+from core.archive_member_common import archive_mark_class_codes, archive_load_class_codes
 # lane NN2a2 (2026-12-07): Sequential's model file is the MLCKPT01 checkpoint (autograd/model_checkpoint.mojo), not a
 # ZIP: saved and loaded through its member (sequence/sequential_member.mojo), told apart by its magic
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT
@@ -269,7 +268,7 @@ def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
     if plan.family == MEMBER_FAMILY_NN_SCVI:
         return seam_scvi_file_bytes(state)  # lane nn-scvi W6: one compare for every other family
     var members = _save_members(plan, record, state)
-    _mark_class_codes(record, members)  # lane roundtrip-rest: one length test for a fit on labels
+    archive_mark_class_codes(record, members)  # lane roundtrip-rest: one length test for a fit on labels
     var bytes = archive_zip_bytes(members)
     _ = members  # the members' borrowed words (the state's exported blocks) are read by the framing above
     return bytes^
@@ -334,78 +333,8 @@ def _made_of(members: List[NativeArchiveDecoded], tag: String, saved: String, de
     if tag == ARCHIVE_MODULE_FORMAT and archive_module_delivers(members):
         return archive_load_module_deliver(members, saved, device)
     var load = _load_of(members, tag, saved)
-    if native_archive_field_index(members, String(ARCHIVE_CLASS_CODES)) >= 0:
-        _load_class_codes(load, saved)  # lane roundtrip-rest: one name scan for every other file
+    archive_load_class_codes(load, members, saved)  # lane roundtrip-rest: one name scan for every other file
     return archive_load_state(load^, device)
-
-
-#: lane roundtrip-rest (2026-12-09): the member a model file of a classifier FITTED ON CLASS CODES holds beside its
-#: class table (`<i8` [1]). Such a state has no `classes_` (core/member_schema_run.mojo SCHEMA_ATTR_LABELS: "fitted on
-#: class codes, so its labels are the adapter's own") and predicts codes, but its class table holds the codes 0 .. k-1
-#: as int64 (core/archive_member_common.mojo `archive_classes_member`; the k-NN file's `classes`), which a load restores
-#: as numeric LABELS: the loaded state answered `classes_` and decoded its predicts, so a codes fit did not round-trip
-#: (the core verify's model file check, "(differs: +classes_)": 41 lanes of the classifiers of every family at
-#: 17b5d89640). The mark tells the load to keep the state on codes. A file without it (every Python-saved file, every
-#: fit on labels) loads as before; a marked file whose class table is not the codes 0 .. k-1 is refused in words.
-comptime ARCHIVE_CLASS_CODES = "class_codes"
-
-
-def _mark_class_codes(record: MemberSchemaRecord, mut members: List[NativeArchiveMember]) raises:
-    """A classifier fitted on class codes (its record holds no labels) whose file holds a class table (`classes`):
-    the mark `ARCHIVE_CLASS_CODES` put in the members' name order. Once per save: one length test and one mask test
-    for every other state, a scan of the file's member names (a few tens) for a codes fit."""
-    if len(record.labels) > 0 or (record.mask & MEMBER_CAN_CLASSIFIER) == 0:
-        return
-    var holds_table = False
-    for i in range(len(members)):  # small-loop(the file's members, once per save)
-        if members[i].name == "classes":
-            holds_table = True
-            break
-    if not holds_table:
-        return
-    var mark = String(ARCHIVE_CLASS_CODES)
-    var at = len(members)
-    for i in range(len(members)):  # small-loop(the file's members, once per save)
-        if members[i].name > mark:
-            at = i
-            break
-    # the members are Movable only: the ones after the mark's place moved out from the end and back after it
-    var tail = List[NativeArchiveMember]()
-    while len(members) > at:  # small-loop(the members after the mark, once per save)
-        tail.append(members.pop())
-    members.append(archive_i64_vector(mark, List[Int](length=1, fill=1)))
-    while len(tail) > 0:  # small-loop(the same members, back in order)
-        members.append(tail.pop())
-
-
-def _load_class_codes(mut load: ArchiveLoad, saved: String) raises:
-    """A file marked `ARCHIVE_CLASS_CODES`: its class table (each output's, a k-NN file of several outputs) must be
-    the int64 codes 0 .. k-1, which the load then does NOT restore as labels (the loaded state stays on codes, as the
-    fitted one was); any other table is refused in words, never read as codes. Once per such load (a few words)."""
-    if load.labels_count == 0:
-        return
-    if load.labels_dtype != MEMBER_I64 or len(load.labels) != 8 * load.labels_count:
-        raise Error("ValueError: mojolearn: the model bytes of a " + saved + " mark their classes as class codes "
-            + "('" + String(ARCHIVE_CLASS_CODES) + "'), but the saved class table is not int64")
-    var counts = load.class_counts.copy()
-    if len(counts) == 0:
-        counts.append(load.labels_count)
-    var words = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(load.labels.unsafe_ptr()))
-    var at = 0
-    for j in range(len(counts)):  # small-loop(the saved outputs: one, or a k-NN file's few)
-        for c in range(counts[j]):  # small-loop(one output's saved classes, once per load)
-            if at + c >= load.labels_count or words[at + c] != UInt64(c):
-                raise Error("ValueError: mojolearn: the model bytes of a " + saved + " mark their classes as class "
-                    + "codes ('" + String(ARCHIVE_CLASS_CODES) + "'), but the saved classes are not the codes 0 .. "
-                    + String(counts[j] - 1))
-        at += counts[j]
-    if at != load.labels_count:
-        raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count) + " labels for "
-            + String(at) + " saved classes")
-    _ = len(load.labels)  # read through `words` above
-    load.labels_dtype = -1
-    load.labels_count = 0
-    load.labels = List[UInt8]()
 
 
 def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNamed:
