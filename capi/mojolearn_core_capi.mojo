@@ -76,6 +76,7 @@ from core.member_abi import (
     MEMBER_HOME_HOST, MEMBER_BLOCK_FITTED_SHAPE, MEMBER_SERIES_MAJOR,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
+from core.index_base import index_base_add as _add_base  # the body moved unchanged (lane split-coremove, 2026-12-08)
 from core.member_host_surface import member_host_defaults, member_host_shape, member_host_shape_from_fit
 from core.member_host_door import (
     member_host_apply, member_host_outputs_sized, member_host_labels_restore,
@@ -3210,27 +3211,8 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
         return _refused(String(error))
 
 
-def _add_base(dst: Int, count: Int, dtype: Int, base: Int):
-    """Lane wiring-core (coordinator's rule: no adapter shifts an index): THE INDEX BASE added once to `count`
-    positions of `dtype` at `dst` (a 1-based language's state: Julia, R). The core's "none" word -1 becomes 0, the
-    1-based languages' none inside an array. A float or int word per element; other dtypes are no positions."""
-    var mask = dtype & 0xFF
-    if mask == MEMBER_I64:
-        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Int64(base)
-    elif mask == MEMBER_I32:
-        var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Int32(base)
-    elif mask == MEMBER_F64:
-        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Float64(base)
-    elif mask == MEMBER_F32:
-        var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Float32(base)
+# `_add_base` (THE INDEX BASE added once to a read's positions) is core/index_base.mojo `index_base_add`, imported
+# above under its old name (lane split-coremove, 2026-12-08: moved unchanged so a native check drives the fault arm).
 
 
 def _outputs_add_base(entry: MemberStatePtr, op: Int, method_query: Int, dst: MemberMatrix, second: MemberMatrix,

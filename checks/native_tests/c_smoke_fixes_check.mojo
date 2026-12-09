@@ -18,6 +18,10 @@ round 4's "C-smoke-only" list), each the Mojo driver of its fault arm in tools/i
     as mojolearn_estimator_result makes it (arm gaussian_process/sabotage/c_gp_kernel_spec_kind.patch names the next
     kernel kind).
 
+The index base (lane split-coremove, 2026-12-08; capi/tests/smoke_index_base.h): OPTICS ordering_ / predecessor_ read
+at base 0 and with core/index_base.mojo `index_base_add` at base 1 (`test_index_base_positions`; arm
+capi/sabotage/c_index_base_not_applied.patch adds 0).
+
 The fourth C-smoke-only fix, CausalLM.generate's ids (transformer/causal_member.mojo, arm
 transformer/sabotage/c_generate_ids_shift.patch), and GenerationStream.read's ids (arm
 transformer/sabotage/c_stream_ids_shift.patch): lane leftovers-b moved the member's RESULT steps into
@@ -50,6 +54,11 @@ from transformer.causal_lm_core import (
     causal_stream_new,
 )
 from transformer.causal_member import lm_causal_generate_ids, lm_causal_stream_ids
+# lane split-coremove (2026-12-08): the index base's Mojo driver (capi/tests/smoke_index_base.h, OPTICS positions)
+from core.member_abi import MEMBER_I64
+from core.member_schema_run import schema_attribute_read, schema_attribute_copy
+from core.member_schema_types import SCHEMA_VALUE_INT
+from core.index_base import index_base_add
 
 
 def _made(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
@@ -147,6 +156,107 @@ def test_gp_kernel_handle() raises:
         raise error^
     member_state_free(family, gp)
     require(name == "Product", "GaussianProcessRegressor.kernel_ is a " + name + ", want Product")
+
+
+# lane split-coremove (2026-12-08): THE INDEX BASE's Mojo driver (capi/tests/smoke_index_base.h; arm
+# capi/sabotage/c_index_base_not_applied.patch). The conformance fixture (capi/tests/conformance.h
+# MOJOLEARN_CONFORMANCE_X: 12 rows x 3, two groups of six around 0 and 10); OPTICS(min_samples=3) fitted once; its
+# "positions" attributes ordering_ and predecessor_ (core/schema/xcluster.json, I32 [n]) read as the C entry
+# mojolearn_estimator_attribute reads them (schema_attribute_read, schema_attribute_copy as stored and as I64) at base
+# 0, and with core/index_base.mojo `index_base_add` applied at base 1 (the C entry's step for a state of base 1):
+# every element at base 1 is base 0's plus one, the core's "none" -1 (predecessor_ of the ordering's first row) is 0.
+# labels_ is no positions attribute.
+comptime _IB_ROWS = 12
+comptime _IB_COLS = 3
+
+
+def _ib_read(entry_index: Int, state: Int, name: String, as_i64: Bool) raises -> List[Int64]:
+    """Attribute `name` of the fitted OPTICS state read into int64 words: as stored (I32) or converted to I64."""
+    var entry = member_state_find(state)
+    ref e = schema_estimator_ref(entry_index)[]
+    var which = schema_attribute_find(e, name)
+    require(which >= 0, "OPTICS has an attribute " + name)
+    require(e.attributes[which].positions, "OPTICS." + name + " is a positions attribute")
+    var attr = schema_attribute_read(entry[].plan, entry[].record, entry[].state, e, which)
+    var n = attr.rows * max(attr.cols, 1)
+    require(n == _IB_ROWS, "OPTICS." + name + " holds " + String(n) + " values, not 12")
+    var out = List[Int64](length=n, fill=Int64(0))
+    if as_i64:
+        schema_attribute_copy(attr, Int(out.unsafe_ptr()), n * 8, MEMBER_I64)
+    else:
+        var narrow = List[Int32](length=n, fill=Int32(0))
+        schema_attribute_copy(attr, Int(narrow.unsafe_ptr()), n * 4, -1)
+        for i in range(n):  # small-loop(twelve positions)
+            out[i] = Int64(narrow[i])
+    return out^
+
+
+def _ib_based(entry_index: Int, state: Int, name: String, as_i64: Bool) raises -> List[Int64]:
+    """The same read at base 1: the copy in the caller's dtype, then `index_base_add` once over it (the C entry's
+    order: schema_attribute_copy, then `_add_base` with the dst dtype, or the stored dtype for -1)."""
+    var entry = member_state_find(state)
+    ref e = schema_estimator_ref(entry_index)[]
+    var which = schema_attribute_find(e, name)
+    var attr = schema_attribute_read(entry[].plan, entry[].record, entry[].state, e, which)
+    var n = attr.rows * max(attr.cols, 1)
+    var out = List[Int64](length=n, fill=Int64(0))
+    if as_i64:
+        schema_attribute_copy(attr, Int(out.unsafe_ptr()), n * 8, MEMBER_I64)
+        index_base_add(Int(out.unsafe_ptr()), n, MEMBER_I64, 1)
+    else:
+        var narrow = List[Int32](length=n, fill=Int32(0))
+        schema_attribute_copy(attr, Int(narrow.unsafe_ptr()), n * 4, -1)
+        index_base_add(Int(narrow.unsafe_ptr()), n, attr.dtype, 1)
+        for i in range(n):  # small-loop(twelve positions)
+            out[i] = Int64(narrow[i])
+    return out^
+
+
+def test_index_base_positions() raises:
+    var keys: List[String] = [String("min_samples")]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    var index = schema_find(String("OPTICS"))
+    var state = _made(String("OPTICS"), keys, values)
+    var family = _family(String("OPTICS"))
+    var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25,
+                            0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25,
+                            10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+    var bad = 0
+    var none = 0
+    try:
+        var entry = member_state_find(state)
+        var call = MemberCall(entry[].plan.route, entry[].state)
+        call.x = MemberMatrix(Int(x.unsafe_ptr()), _IB_ROWS, _IB_COLS, MEMBER_F32)
+        call.y = MemberMatrix()
+        call.weights = MemberMatrix()
+        call.classes = 0
+        call.flags = 0
+        call.fit_output = 0
+        member_state_fit(entry, call, 0, _IB_ROWS, _IB_COLS, List[String](), List[SchemaValue]())
+        _ = len(x)  # read through the fit's views
+        ref e = schema_estimator_ref(index)[]
+        var lw = schema_attribute_find(e, String("labels_"))
+        require(lw < 0 or not e.attributes[lw].positions, "OPTICS.labels_ is no positions attribute")
+        var names: List[String] = [String("ordering_"), String("predecessor_")]
+        for a in range(len(names)):  # small-loop(two attributes)
+            for wide in range(2):  # small-loop(as stored, as I64)
+                var base0 = _ib_read(index, state, names[a], wide == 1)
+                var base1 = _ib_based(index, state, names[a], wide == 1)
+                for i in range(_IB_ROWS):  # small-loop(twelve positions)
+                    require(base0[i] >= -1 and base0[i] < _IB_ROWS, "OPTICS." + names[a] + "[" + String(i)
+                        + "] = " + String(base0[i]) + " at base 0 is no row position")
+                    if base0[i] == -1:
+                        none += 1
+                    if base1[i] != base0[i] + 1:
+                        bad += 1
+    except error:
+        member_state_free(family, state)
+        raise error^
+    member_state_free(family, state)
+    require(none > 0, "OPTICS.predecessor_ holds the core's none word -1 at base 0")
+    require(bad == 0, "index base 1: " + String(bad) + " positions not moved by one (ordering_, predecessor_; as "
+        + "stored and I64)")
 
 
 comptime _LM_V = 260
