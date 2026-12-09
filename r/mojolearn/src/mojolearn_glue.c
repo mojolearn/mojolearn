@@ -432,27 +432,32 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
     /* lane old-python-core r3 NA: an integer or logical X (matrix or rank 3) is R's own int32, lent as it is with
      * MOJOLEARN_STRIDED_INT_NA (the core reads NA as NaN and converts once; R/model.R made a double copy before) */
     int ints = TYPEOF(X) == INTSXP || TYPEOF(X) == LGLSXP;
-    if ((TYPEOF(X) == REALSXP || ints) && TYPEOF(dim) == INTSXP && XLENGTH(dim) == 3) {
-        /* A RANK-3 X (rows x steps x features, R's column-major array): ONE strided descriptor of R's own doubles
-         * (ABI 14, capi/mojolearn_core.h "A STRIDED ARRAY": X of rank 3 is n x t x f); the core converts it once
-         * (lane adapters-cost: R/model.R `.ml_x3` copied it through aperm into the X3 columns on every call). *rows
-         * and *cols stay the sizing words (cols = steps * features; the steps travel in MOJOLEARN_X_STEPS). R_alloc'd
-         * for this .Call. */
-        int64_t n = INTEGER(dim)[0], t = INTEGER(dim)[1], f = INTEGER(dim)[2];
+    if ((TYPEOF(X) == REALSXP || ints) && TYPEOF(dim) == INTSXP && XLENGTH(dim) >= 3) {
+        /* AN ARRAY X OF RANK 3 .. 8 (R's column-major array; rank 3 a sequence model's rows x steps x features): ONE
+         * strided descriptor of R's own doubles or int32 (ABI 14, capi/mojolearn_core.h "A STRIDED ARRAY"); the core
+         * converts it once and takes it in the method's form (a steps method's n x t x f; thin5-g2: an x form's
+         * leading rows or values, ABI 15 mojolearn_member_output_form_x), refusing a rank the method does not take in
+         * its words (rank > 8 too: the descriptor's rank word says it). *rows and *cols stay the sizing words (cols =
+         * the product of the other extents; a rank-3 X's steps travel in MOJOLEARN_X_STEPS). R_alloc'd for this
+         * .Call. (Was: rank 3 only; R/model.R `.check_x` refused any higher rank.) */
+        int r = (int)XLENGTH(dim);
         mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
         memset(d, 0, sizeof(mojolearn_strided));
         d->data = ints ? (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X)) : (const void *)REAL(X);
         d->dtype = ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64;
         d->flags = ints ? MOJOLEARN_STRIDED_INT_NA : 0;
-        d->rank = 3;
-        d->extent0 = n;
-        d->extent1 = t;
-        d->extent2 = f;
-        d->stride0 = ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double);
-        d->stride1 = d->stride0 * (n > 0 ? n : 1);
-        d->stride2 = d->stride1 * (t > 0 ? t : 1);
-        *rows = n;
-        *cols = t * f;
+        d->rank = r;
+        int64_t *extent = &d->extent0, *stride = &d->stride0;  /* words 6 .. 13 and 14 .. 21, axis 0 first */
+        int64_t step = ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), rest = 1;
+        for (int a = 0; a < r && a < 8; a++) {  /* driver-loop: over X's axes (at most 8) */
+            int64_t e = INTEGER(dim)[a];
+            extent[a] = e;
+            stride[a] = step;
+            step *= e > 0 ? e : 1;
+            if (a > 0) rest *= e;
+        }
+        *rows = INTEGER(dim)[0];
+        *cols = rest;
         *dtype = MOJOLEARN_LAYOUT_STRIDED;
         return (const void *)d;
     }
@@ -1571,6 +1576,21 @@ static SEXP ml_first_field(int64_t result) {
     return ml_result_fields(result);
 }
 
+/* thin5-g2 (ABI 15, lane thin4-core D1 a): THE FORM GIVEN X, for a method stating an x form (the generated method
+ * data's `xform = TRUE`: x_vector_row / _column, x_lead_rows, x_any_rank) and an X R holds as a vector or an array
+ * (ml_x's strided descriptor): mojolearn_member_output_form_x sizes the output as the call takes X, form[0 .. 16]
+ * (words 0 .. 7 as mojolearn_member_output_form, 8 the answer's rank in X's terms, 9 .. 16 its extents). Answers 1
+ * when the answer is one R dst of form[0] x form[1] read column-major as R holds it (a vector: rank 0 or 1 of one
+ * row or one column; a matrix at the member's own rows x cols), 0 when it is read from the call's RESULT, which the
+ * core lays out in X's terms and R reads at any rank (an array of rank 3 .. 8; a matrix of another shape; a RESULT
+ * form). Nothing reshaped here. Once per call. */
+static int ml_form_x(ml_handle *h, int64_t op, int64_t flags, const void *xv, int64_t x_dtype, int64_t *form) {
+    ML_CHECK("output_form_x", mojolearn_member_output_form_x(h->family, h->state, op, flags, xv, x_dtype, 0, -1, form));
+    if (ML_RESULT_FORMED(form[7])) return 0;
+    if (form[8] <= 1) return form[0] <= 1 || form[1] <= 1;
+    return form[8] == 2 && form[9] == form[0] && form[10] == form[1];
+}
+
 /* A y's dtype word with MOJOLEARN_LAYOUT_Y_MATRIX when R holds it as a matrix (ABI 14: a dense y of rank 2 is a matrix
  * even of one column; the core keeps the rank with the fit). */
 static int64_t ml_y_word(SEXP y, int64_t y_dtype) {
@@ -1649,7 +1669,7 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
  * classifier fitted on text labels answers PREDICT with the class INDEX (int32): R/model.R maps it through classes_.
  * ABI 10 (lane A3-R): X dense or sparse (ml_x, no copy); y also for TRANSFORM (a label transformer's labels, text or
  * numbers: header ABI 10); `steps` MOJOLEARN_X_STEPS' t for a rank-3 X (0 a matrix), or-ed into the flags. */
-SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SEXP steps_) {
+SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SEXP steps_, SEXP xform_) {
     ml_handle *h = ml_live(state);
     int64_t op = (int64_t)Rf_asInteger(op_);
     /* ABI 8: the method's query (ml_method's 7th word; -1 none) travels as mojolearn_member_call's flags = query + 1 */
@@ -1678,10 +1698,20 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
        transform of y) is sized by y's rows and columns (capi/tests/smoke_p3prep.h: rows 2, targets 1). ABI 14 (lane
        adapters2, rows 5, 7): the PRESENTED form (mojolearn_member_output_form): the labels in the fit's y dtype, or the
        TEXT labels in a RESULT field (CALL_FORM_RESULT), called through mojolearn_member_call_named */
-    int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    ML_CHECK("output_form", mojolearn_member_output_form(h->family, h->state, op, flags, xv != NULL ? rows : ny,
-                                                         ml_step_width(cols, flags), xv != NULL ? 0 : ycols, -1, form));
-    if (ML_RESULT_FORMED(form[7])) {
+    int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
+    /* thin5-g2: a method stating an x form, given a vector or an array, asks the form given X (`ml_form_x`); a matrix X
+       and every other method as before (one compare) */
+    int xform = Rf_asLogical(xform_) == TRUE && xv != NULL && (x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int to_dst;
+    if (xform) {
+        to_dst = ml_form_x(h, op, flags, xv, x_dtype, form);
+    } else {
+        ML_CHECK("output_form", mojolearn_member_output_form(h->family, h->state, op, flags, xv != NULL ? rows : ny,
+                                                             ml_step_width(cols, flags), xv != NULL ? 0 : ycols, -1,
+                                                             form));
+        to_dst = !ML_RESULT_FORMED(form[7]);
+    }
+    if (!to_dst) {
         double value = 0.0;
         int64_t result = 0;
         ML_CHECK_N("call", mojolearn_member_call_named(
@@ -1697,7 +1727,8 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     void *dst = NULL;
     int64_t dst_dtype = 0;
     SEXP out = ml_result(out_rows, out_cols, out_dtype, &dst_dtype, &dst);
-    if (form[3] == 1) Rf_setAttrib(out, R_DimSymbol, R_NilValue);  /* the core's rank: a vector */
+    /* the core's rank: a vector (an answer in X's terms of rank 0 or 1 too: R's number is a vector of one) */
+    if (xform ? form[8] <= 1 : form[3] == 1) Rf_setAttrib(out, R_DimSymbol, R_NilValue);
     ML_CHECK_N("call", mojolearn_member_call(h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype,
                                              NULL, 0, 0, dst, out_rows, out_cols, dst_dtype,
                                              flags | MOJOLEARN_CALL_NOTICES, NULL));
@@ -1988,15 +2019,27 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
                     VECTOR_ELT(keywords, 4), VECTOR_ELT(keywords, 5), VECTOR_ELT(keywords, 6), 0, &kw);
         ml_handles_of(VECTOR_ELT(keywords, 7), &kw);
     }
-    int want = Rf_asLogical(want_result) == TRUE;
-    int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    /* want_result: 1 keeps the call's RESULT; thin5-g2: 2 or-ed in, the method states an x form (R/model.R
+       `.ml_call_named`, the method data's `xform`) */
+    int wr = Rf_asInteger(want_result);
+    int want = (wr & 1) != 0;
+    int xform = (wr & 2) != 0 && xv != NULL && (x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     if (n_dst > 0) {
         /* (a method without X is sized by y's rows, as ml_call) ABI 14 (lane adapters2): the PRESENTED form; an output
-           the core presents in a RESULT field (TEXT labels) is read from the RESULT, no dst */
-        ML_CHECK("output_form", mojolearn_member_output_form(h->family, h->state, op, flags, xv != NULL ? rows : ny,
-                                                             ml_step_width(cols, flags), xv != NULL ? 0 : ycols, -1,
-                                                             form));
-        if (ML_RESULT_FORMED(form[7])) {
+           the core presents in a RESULT field (TEXT labels) is read from the RESULT, no dst. thin5-g2: a method stating
+           an x form given a vector or an array: the form given X (`ml_form_x`), an answer no R dst holds as written
+           read from the RESULT (laid out by the core in X's terms) */
+        int to_dst;
+        if (xform) {
+            to_dst = ml_form_x(h, op, flags, xv, x_dtype, form);
+        } else {
+            ML_CHECK("output_form", mojolearn_member_output_form(h->family, h->state, op, flags,
+                                                                 xv != NULL ? rows : ny, ml_step_width(cols, flags),
+                                                                 xv != NULL ? 0 : ycols, -1, form));
+            to_dst = !ML_RESULT_FORMED(form[7]);
+        }
+        if (!to_dst) {
             n_dst = 0;
             want = 1;
         }
@@ -2018,7 +2061,8 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
             /* the first output's rank is the core's presented one (ABI 14); a second one's the caller's */
             int64_t rank = k == 0 ? (form[3] == 1 ? 1 : 2) : ((int64_t)INTEGER(dst_ranks)[k] == 2 ? 2 : 1);
             SEXP obj = ml_result(orows, rank == 2 ? ocols : 1, dt, &ddtypes[k], &dsts[k]);
-            if (rank < 2) Rf_setAttrib(obj, R_DimSymbol, R_NilValue);
+            /* (thin5-g2: an answer in X's terms of rank 0 or 1 is R's vector whatever the member's rows x cols) */
+            if (rank < 2 || (k == 0 && xform && form[8] <= 1)) Rf_setAttrib(obj, R_DimSymbol, R_NilValue);
             SET_VECTOR_ELT(outputs, (R_xlen_t)k, obj);
             UNPROTECT(1); /* obj: held by outputs */
             dranks[k] = rank;

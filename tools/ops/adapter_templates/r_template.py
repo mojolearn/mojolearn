@@ -452,6 +452,10 @@ def method_data(m):
         # stated dtype) refuses a data frame of character or factor columns in R's words (R/model.R `.check_x`); every
         # other method's X may be one (THE TABLE X), so the common case writes nothing
         text += ", x_table = FALSE"
+    if any(i["name"] == "X" for i in m.get("inputs") or []) and any(m.get(k) for k in plan.X_FORM_KEYS):
+        # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form: a vector or array X is sized
+        # by mojolearn_member_output_form_x (the glue's ml_call), the answer in X's terms (no steps word)
+        text += ", xform = TRUE"
     if m["result_object_attributes"]:
         # feature 6: the method returns an object of those attribute reads (STL fit's DecomposeResult)
         text += ", result_object = c(%s), result_class = %s" % (
