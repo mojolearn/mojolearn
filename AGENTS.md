@@ -772,10 +772,9 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 - **Nothing in `/private/tmp`** (wiped on reboot). Briefs, notes and scripts live in the worktree or
   `~/mojolearn-evidence/`.
 - **Use bash, not zsh,** for loops and variable expansion: zsh does not word-split `$FLAGS`.
-- **Subagent limits (Andrew, 2026-12-09).** A subagent cannot call more than 2 subagents. Subagents of subagents
-  cannot call any subagents. The orchestrator runs at most 5 subagents at once; the rest are queued and launched as
-  one finishes. Subagents do not compile or measure. Every brief and spawn prompt carries these limits, and a
-  subagent passes them on to the ones it calls.
+- **Subagent limits (Andrew, 2026-12-09).** Subagents cannot call any subagents. The orchestrator can call no
+  more than 10 at once; the rest are queued and launched as one finishes. Subagents do not compile or measure.
+  Every brief and spawn prompt carries these limits.
 - **Final reply, short:** branch and head; one line per change with the cause as `file:line`; deletions; bit
   changes (and anything kept serial or duplicated to avoid one: there should be none); the A/B define; what it queued (box and id) and any RUN OWED; open doubts. No narrative, no diffs.
 - **Peer communication only for execution (Andrew, 2026-10-29).** Contact peers only to resolve ownership,
