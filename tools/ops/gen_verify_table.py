@@ -239,6 +239,13 @@ def construct_value_lines(var, c, where, owner="lane"):
         value = "_dict_value(_texts([%s]), _f64([%s]), _texts([%s]))" % (
             ", ".join("String(%s)" % mojo_string(k) for k in keys), ", ".join(mojo_f64(x) for x in nums),
             ", ".join("String(%s)" % mojo_string(t) for t in texts))
+    elif kind == "numeric_dict":
+        # lane nested-meta (2026-12-09): a DICT of numeric keys (tools/ops/gen_member_schema.py `_construct_kind`):
+        # no text keys, the numbers the keys then the values, as the C library decodes a numeric-key
+        # MOJOLEARN_VALUE_DICT (core/member_host_door.mojo `_cw_match` reads that form)
+        pairs = v["numeric_dict"]
+        flat = [float(kv[0]) for kv in pairs] + [float(kv[1]) for kv in pairs]
+        value = "_dict_value(List[String](), _f64([%s]), List[String]())" % ", ".join(mojo_f64(x) for x in flat)
     elif kind == "integers":
         # WIRING fix-neural W5 (applied by audit verify-parts): an INTEGERS tuple (Sequential input_shape, UNet size):
         # exact int64 elements, as a call's integers value; a float NUMBERS tuple is refused by those hooks

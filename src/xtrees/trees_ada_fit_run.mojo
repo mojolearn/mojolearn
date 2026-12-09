@@ -65,6 +65,7 @@ from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import (
     MemberPlan, MemberMatrix, member_new, member_call, member_call_of, member_free, MEMBER_X_F_ORDER,
+    member_call_staged, member_fit_lent, MEMBER_FIT_OPTIONS,  # lane nested-meta: a nested estimator's own words
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_F32, MEMBER_I32,
 )
 from core.member_notices import member_notices_take
@@ -146,6 +147,15 @@ def _member_fit(mut plan: AdaFitPlan, index: Int, x: Int, y: Int, weights: Int, 
                 call.weights = MemberMatrix(weights, plan.n, 1, MEMBER_F32)
         else:
             call.y = MemberMatrix(y, plan.n, 1, MEMBER_F32)
+        # lane nested-meta (P3 a / a3): the base's own fit option words and flags (the words AdaBoost serves itself
+        # are zeroed at construction: ensemble/meta_admit.mojo `meta_nested_carry`) and its lent words, as the member
+        # set's worker hands them (core/member_set_run.mojo); one length test and two compares per round otherwise
+        if len(plan.member_plan.fit_options) > 0:
+            call.flags |= MEMBER_FIT_OPTIONS
+            call.params = Int(plan.member_plan.fit_options.unsafe_ptr())
+            call.param_count = len(plan.member_plan.fit_options)
+        call.flags |= plan.member_plan.fit_flags
+        member_fit_lent(plan.member_plan, call)
         _ = member_call(plan.member_plan.member, MEMBER_OP_FIT, call)
     except error:
         member_free(plan.member_plan, call)
@@ -156,7 +166,7 @@ def _member_fit(mut plan: AdaFitPlan, index: Int, x: Int, y: Int, weights: Int, 
 def _member_predict(plan: AdaFitPlan, state: Int, dst: Int) raises:
     """The round's member predicts the training X on its own route: int32
     codes (classifier) or float32 values at `dst`."""
-    var call = member_call_of(plan.member_plan, state)
+    var call = member_call_staged(plan.member_plan, state)  # its call-stage option words (lane nested-meta P3 a2)
     call.x = MemberMatrix(plan.x, plan.n, plan.d, MEMBER_F32)
     call.dst = MemberMatrix(dst, plan.n, 1, MEMBER_I32 if plan.classifier else MEMBER_F32)
     _ = member_call(plan.member_plan.member, MEMBER_OP_PREDICT, call)

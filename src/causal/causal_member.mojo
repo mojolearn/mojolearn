@@ -266,7 +266,7 @@ struct CausalStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[CausalStore, "MojolearnCausalMemberStoreV3", 3]  # V3: the MemberPlan change (audit doors-meta G, 2026-12-09)  # name V2 with version 2 (lane concurrency, THE RULE)
+comptime _STORE = SharedSlot[CausalStore, "MojolearnCausalMemberStoreV4", 4]  # V4: the MemberPlan change (lane nested-meta, 2026-12-09); V3: audit doors-meta G  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _SlotPtr = MutPointer[CausalSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

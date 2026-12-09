@@ -41,6 +41,7 @@ from core.member_abi import (
     member_y_pin_settle, member_weights_pin_settle,
     MEMBER_OP_FIT, MEMBER_OP_CAPABILITIES, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_COLUMN_INDEX, MEMBER_SCOPE_NONE,
     MEMBER_FIT_OPTIONS,
+    member_fit_lent,  # lane nested-meta: a nested estimator's lent words at its fit
 )
 
 #: Words below which a gather is not split (a task costs more than the
@@ -704,6 +705,9 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             call.params = Int(run[].plans[u].fit_options.unsafe_ptr())
             call.param_count = len(run[].plans[u].fit_options)
         call.flags |= run[].plans[u].fit_flags  # its fit flags (C19), 0 for every plan without (one OR)
+        # lane nested-meta (P3 a3 / b): its lent array words and its class-weight table (views by address into the
+        # META's plan store entry / the plan: no copy per unit or fold); two compares for every plan without
+        member_fit_lent(run[].plans[u], call)
         call.pin = offer
         call.y_pin = y_offer
         call.weights_pin = w_offer

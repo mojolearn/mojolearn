@@ -63,6 +63,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
 )
 from core.member_abi import MEMBER_FIT_OPTIONS  # audit doors-meta G: a nested estimator's own fit option words
+from core.member_abi import member_fit_lent  # lane nested-meta: a nested estimator's lent words at its fit
 from core.member_families import (
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE,
     MEMBER_FAMILY_KERNEL_APPROX, MEMBER_FAMILY_GP, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_MIXTURE,
@@ -763,6 +764,9 @@ def rfe_member_fit(plan: MemberPlan, mut call: MemberCall, x: Int, n: Int, k: In
         call.params = Int(plan.fit_options.unsafe_ptr())
         call.param_count = len(plan.fit_options)
     call.flags |= own_flags  # its fit flags (C19), 0 for every plan without
+    # lane nested-meta (P3 a3 / b): its lent array words and class-weight table, as the member set's worker lends
+    # them (views by address; two compares for every plan without)
+    member_fit_lent(plan, call)
     try:
         _ = member_call(plan.member, MEMBER_OP_FIT, call)
     finally:

@@ -57,6 +57,7 @@ from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 from core.entry_table import EntryRef
 from core.meta_iterimp_words import MetaIterImpSteps  # audit verify-parts: moved there, imported back
+from core.member_plan_own import member_plan_own_read  # lane nested-meta P3 a4: the estimator's own words
 from core.member_abi import (
     MemberPlan, MemberRef, MemberCall, MemberMatrix, member_call, member_call_from_spans, member_call_of, member_free,
     member_new, member_unsupported, member_output_dtype,
@@ -206,10 +207,15 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
     # II_BLOCK_STEPS / II_BLOCK_FIT_WORDS for the core's digest (`_steps_export`)
     var steps_words: List[Float32]
     var fit_words: List[Float64]
+    # lane nested-meta (P3 a4): the supplied estimator's LENT ARRAY words (its aux), this owner's own copy read from
+    # its words at NEW (core/member_plan_own.mojo); `nested.lent` names them, so every step's fit lends them by address
+    # (x_prep/iterimp_run.mojo `member_fit_own`). Freed with the owner. Empty for an estimator without.
+    var nested_aux: List[Float32]
 
     def __init__(out self):
         self.generation = 0
         self.live = False
+        self.nested_aux = List[Float32]()
         self.words = List[Float64]()
         self.inner = 0
         self.inner_plan = MemberPlan()
@@ -274,7 +280,7 @@ struct _OwnerStore(Defaultable, Movable):
 # One store per process by name: this file is compiled into the C library only (SECOND BINARY: none).
 # V2 (lane lack-a2): the slot gained initial_words / initial_keep; a new name, so a V1 binary in the same process
 # never reads a V2 slot
-comptime _STORE = SharedSlot[_OwnerStore, "MojolearnIterImpOwnerStoreV3", 3]  # V3: rt4r2-rest slot fields
+comptime _STORE = SharedSlot[_OwnerStore, "MojolearnIterImpOwnerStoreV4", 4]  # V4: _OwnerSlot.nested_aux and the MemberPlan change (lane nested-meta, 2026-12-09); V3: rt4r2-rest slot fields
 comptime _SlotPtr = MutPointer[_OwnerSlot, MutUntrackedOrigin]
 
 
@@ -391,7 +397,7 @@ def _new(call: _CallPtr) raises:
     var hi = List[Float64]()
     var hi_scalar = True
     var next = _bounds_at(words, nested_at + m, lo, lo_scalar)
-    _ = _bounds_at(words, next, hi, hi_scalar)
+    var after = _bounds_at(words, next, hi, hi_scalar)  # lane nested-meta: the estimator's own words follow
     var slot = _OwnerSlot()
     slot.lo = lo^
     slot.lo_scalar = lo_scalar
@@ -411,6 +417,13 @@ def _new(call: _CallPtr) raises:
         nested.classes = 0
         var probe = MemberCall(nested.route)
         nested.member.capabilities = member_call(nested.member, MEMBER_OP_CAPABILITIES, probe)
+        # lane nested-meta (P3 a4): its fit option words and flags, call words and lent words, as the admission wrote
+        # them after the bounds (core/member_plan_own.mojo; an owner made with none reads none)
+        var aux = List[Float32]()
+        _ = member_plan_own_read(slot.words, after, nested, aux)
+        slot.nested_aux = aux^
+        if nested.lent_slot != 0:
+            nested.lent = Int(slot.nested_aux.unsafe_ptr())  # the slot's own words: they stay where they are
         slot.nested = nested^
         slot.has_member = True
         slot.nested_mask = Int(slot.words[II_OWNER_MASK])

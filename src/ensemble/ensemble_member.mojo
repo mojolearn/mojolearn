@@ -241,6 +241,8 @@ from core.admitted_refusals import admitted_entry_nonfinite
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_free, member_own, member_new,
     member_pins_offered,
+    member_call_staged, member_call_options,  # lane nested-meta: a nested estimator's call-stage option words
+    MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN,  # lane nested-meta P3 b: a nested class_weight dict's table form
     member_outputs, member_output_dtype, member_outputs_of,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID, MEMBER_U8, MEMBER_FAMILY_QUERY,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -265,6 +267,10 @@ from core.host_finite_scan import host_all_finite_f32
 from ensemble.member_unit_classes import member_unit_recode_rows
 from core.array_helpers_impl import class_ratio_f64
 from core.class_weight_plan import ClassWeightInputs, class_weight_rows_plan
+from core.member_plan_cw import member_plan_cw_codes  # lane nested-meta P3 b (the Bagging / AdaBoost tail)
+from core.member_plan_cw import (  # nested-meta AUDIT C / H: the per-fit tables, one body in core
+    member_plan_cw_dict, member_plan_cw_table, member_plan_cw_narrow,
+)
 from ensemble.bag_draws import BagWeights, bag_weights, bag_rows_count, bag_draw_units, bag_counts_units
 from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
@@ -674,11 +680,18 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # `meta_nested_of_state`), so the caller may free its nested handle at once. Empty for every entry the Python
     # admission mints (its nested entries are released by their own capsules, kept in the owner's pins).
     var owned: List[Int]
+    # Lane nested-meta (P3 a3): THE NESTED LENT ARRAYS, the float32 words of each nested estimator's lent arrays (its
+    # aux, D11) this entry OWNS (`meta_plan_lend`): a nested plan with `lent_index` i names buffer i - 1 by address
+    # (`MemberPlan.lent`), so every state NEW makes from this entry, every unit and fold copy of its plans, lends
+    # them without a copy; freed with the entry (after the META's FREE); a deep copy re-points its plans at its own
+    # copies (`_plan_clone_one`). Empty for every entry without.
+    var lent: List[List[Float32]]
 
     def __init__(out self):
         self.generation = 0
         self.live = False
         self.owned = List[Int]()
+        self.lent = List[List[Float32]]()
         self.plans = List[MemberPlan]()
         self.weights = List[Float64]()
         self.stack_kinds = List[Int]()
@@ -720,7 +733,7 @@ struct MetaPlanStore(Defaultable, Movable):
 # core/shared_slot.mojo).
 # V3 (lane p3-e0b, audit-p3-e1d SHARED NEED 7): MetaPlanSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights`, and
 # (lane p3-e0b) `bag_targets`.
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV4", 4]  # V4: MemberPlan gained the nested fit options (audit doors-meta G, 2026-12-09)
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV5", 5]  # V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -832,7 +845,33 @@ def _plan_clone_one(handle: Int) raises -> Int:
     finally:
         shared_slot_unlock(lock)
     entry.owned = List[Int]()
+    _plan_lent_point(entry)  # lane nested-meta: the copy's plans name the copy's lent words, never the source's
     return _plan_mint_slot(entry^)
+
+
+def _plan_lent_point(mut entry: MetaPlanSlot):
+    """Each nested plan of `entry` with lent words (`lent_index` i) names the address of `entry.lent[i - 1]`: the
+    words this entry owns. A List's words stay where they are when the entry moves into its slot, so the address
+    holds for the entry's life. Once per mint or copy of an entry with lent words; one compare per plan otherwise."""
+    for u in range(len(entry.plans)):  # small-loop(the entry's nested plans)
+        var i = entry.plans[u].lent_index
+        if i > 0 and i <= len(entry.lent):
+            entry.plans[u].lent = Int(entry.lent[i - 1].unsafe_ptr())
+
+
+def meta_plan_lend(handle: Int, var lent: List[List[Float32]]) raises:
+    """THE NESTED LENT ARRAYS (lane nested-meta P3 a3; core/meta_admit.mojo `meta_admit_plan`): entry `handle` owns
+    `lent` (each nested estimator's lent array words, in its plans' `lent_index` order) and its plans name them
+    (`_plan_lent_point`). Freed with the entry. Once per admission with lent words."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        entry[].lent = lent^
+        _plan_lent_point(entry[])
+    finally:
+        shared_slot_unlock(lock)
 
 
 def _plan_nested_meta(handle: Int) raises -> List[Int]:
@@ -1615,7 +1654,7 @@ struct EnsembleMemberStore(Defaultable, Movable):
 # attributes' views). (audit-p3-e0b: no layout change after V5; its decode guard reads the existing `flag`.)
 # V6 (lane lack-a2): EnsembleMemberSlot gained `rfe_mask`, `rfe_indices` (RFE get_support).
 # V7 (rt4r2-walk): EnsembleMemberSlot gained `vote_form` (META_BLOCK_VOTE_FORM).
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV8", 8]  # V8: the same MemberPlan change (2026-12-09)
+comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV9", 9]  # V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -2243,7 +2282,7 @@ def _raise_member(m: VoteMember, rows: VoteRows) raises:
     """The words of a nested member whose call a RUN reported refused: the
     same call again, raising."""
     var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=m.plan)
-    var call = member_call_of(plan[], m.state)
+    var call = member_call_staged(plan[], m.state)  # its call-stage option words, as the RUN's call (lane nested-meta)
     vote_rows_point(call, rows)  # THE INDEXED ROWS (lane vdf-meta2): the same rows the RUN's call read
     call.pin = 0  # the words call: no pin is offered again
     var scratch = List[Int64](length=max(rows.n * m.cols, 1), fill=Int64(0))
@@ -2422,18 +2461,45 @@ def _gather_view(view: MemberMatrix, index: MemberMatrix, mut store: List[Int64]
 
 
 def _add(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, target: Int, weights: Int, draw: Int,
-         count: Int):
+         count: Int) raises:
     _add_drawn(slot, run, u, classes, target, weights, draw, count, 0, 0)
 
 
 def _add_drawn(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, target: Int, weights: Int, draw: Int,
-               count: Int, column_draw: Int, column_count: Int):
+               count: Int, column_draw: Int, column_count: Int) raises:
+    # raises since lane nested-meta: a nested class_weight dict's absent-key refusal (core/member_plan_cw.mojo
+    # `member_plan_cw_table`); every caller is a raising FIT
     """Nested member `u` into `run`, reading its row draw and its feature
     subset (counts 0: every row / column)."""
     # The slot's own plan carries the class count too: the RUNs' member calls
     # read it in place (`_member_of`).
     slot[].plans[u].classes = classes
+    if member_plan_cw_dict(slot[].plans[u]) and not _cw_built(slot[].plans[u], classes):
+        # a nested class_weight DICT (lane nested-meta P3 b): its table over the codes this member is fitted on (a
+        # vote's, a stack's codes 0 .. k-1, a OneVsRest unit's 0 / 1, a calibration's or an output's codes over the
+        # spec its fit-time admission rebuilt from the labels: `meta_state_nested_cw`), built ONCE into the slot's
+        # plan (a stack's folds and later fits over the same classes copy it); one compare for every plan without
+        member_plan_cw_table(slot[].plans[u], classes)
+    _add_plan(slot, run, u, slot[].plans[u].copy(), target, weights, draw, count, column_draw, column_count)
+
+
+def _add_held(slot: _SlotPtr, mut run: MemberSetRun, u: Int, held: List[Int32], target: Int, weights: Int, draw: Int,
+              count: Int) raises:
+    """`_add` for a stack's fold whose rows LACK some classes (re-coded onto the `held` codes they hold;
+    nested-meta AUDIT C): a nested class_weight
+    dict's table is read over the held codes (re-coded class c' weighs as code held[c'], core/member_plan_cw.mojo
+    `member_plan_cw_narrow`), built on this unit's plan copy only (never cached on the slot's plan, whose table is the
+    full fit's). The caller asks it only for a plan with a dict (`member_plan_cw_dict`)."""
+    slot[].plans[u].classes = len(held)
     var plan = slot[].plans[u].copy()
+    member_plan_cw_narrow(plan, held)
+    _add_plan(slot, run, u, plan^, target, weights, draw, count, 0, 0)
+
+
+def _add_plan(slot: _SlotPtr, mut run: MemberSetRun, u: Int, var plan: MemberPlan, target: Int, weights: Int,
+              draw: Int, count: Int, column_draw: Int, column_count: Int):
+    """The tail of `_add_drawn` / `_add_held` (moved unchanged): unit `u`'s plan copy into `run`, its mask's words,
+    and the given y."""
     var mask = slot[].masks[u]
     run.add(plan^, target, weights, draw, count, column_draw, column_count,
             UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
@@ -2443,6 +2509,17 @@ def _add_drawn(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, targ
     # rows with the member's draw, as it selects y's).
     if slot[].fit_given != 0 and target != 0 and target == slot[].fit_y and (mask & MEMBER_READS_Y_GIVEN) != 0:
         run.given_target(slot[].fit_given, slot[].fit_given_dtype)
+
+
+def _cw_built(plan: MemberPlan, classes: Int) -> Bool:
+    """The plan's dict table is already over `classes` codes (core/member_plan_cw.mojo `member_plan_cw_table` wrote
+    it: the option table's count word, or the MEMBER_CW_GIVEN table's length). Two compares. (The tables of the
+    nested-meta lane's `_nested_cw_table` / `_nested_cw_write` moved to core/member_plan_cw.mojo, AUDIT H: one body
+    with the calibration folds, the outputs and the IterativeImputer steps.)"""
+    if plan.cw_form == MEMBER_CW_FORM_GIVEN:
+        return len(plan.cw_given) == classes
+    var at = plan.cw_word + 1
+    return at >= 1 and len(plan.fit_options) > at and plan.fit_options[at] == Float64(classes)
 
 
 def _expand(slot: _SlotPtr, units: Int):
@@ -2544,7 +2621,7 @@ def _codes_into(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, dst: Int) ra
     """Nested member `u`'s int32 class codes over `rows` at `dst` (int64
     codes narrowed once, as the door's int32 cast narrowed them); its call
     refusing raises its own words."""
-    var call = member_call_of(slot[].plans[u], state)
+    var call = member_call_staged(slot[].plans[u], state)  # its call-stage option words (lane nested-meta)
     vote_rows_point(call, rows)  # THE INDEXED ROWS (lane vdf-meta2): the base, the index and the offered pin
     if slot[].pred_dtype[u] == MEMBER_I64:
         var wide = List[Int64](length=max(rows.n, 1), fill=Int64(0))
@@ -3276,8 +3353,13 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
             if classifier and len(held[f]) > 0:
                 target = Int(recoded[f].unsafe_ptr())
                 classes = len(held[f])
+            var lacking = classifier and len(held[f]) > 0
             for u in range(bases):  # driver-loop: over the stacked members
-                _add(slot, run, u, classes, target, weights, tr_x[f], tr_n[f])
+                if lacking and member_plan_cw_dict(slot[].plans[u]):
+                    # a lacking fold: a nested class_weight dict read over its held codes (nested-meta AUDIT C)
+                    _add_held(slot, run, u, held[f], target, weights, tr_x[f], tr_n[f])
+                else:
+                    _add(slot, run, u, classes, target, weights, tr_x[f], tr_n[f])
         try:
             if door_folds:
                 # THE PIN REFERENCES (audit L7f): each unit of every scoped member, on any image.
@@ -3562,8 +3644,19 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
     var run = MemberSetRun(x, x_rows, d, MEMBER_I32, MEMBER_I32)
     run.cap = slot[].cap
     run.scope = call[].scope
+    # A nested class_weight DICT (nested-meta AUDIT H; its spec rebuilt over this fit's labels by the fit-time
+    # admission, `meta_state_nested_cw`): a fold whose train rows lack classes reads it over the classes it holds (the
+    # codes `cal_fold_classes_run` re-codes it onto, ascending: the same marks), as scikit-learn's fold fit reads the
+    # dict over the fold's labels; one class pass over the folds, only for a base with a dict (one compare otherwise)
+    var cal_held = List[List[Int32]]()
+    if used > 0 and member_plan_cw_dict(slot[].plans[0]):
+        var cal_recoded = List[List[Int32]]()
+        _held_and_codes(draw_codes, k, x_rows, tr_x, tr_n, cal_held, cal_recoded)
     for f in range(used):  # driver-loop: over the cv folds (admission, once each)
-        _add(slot, run, f, k, draw_codes, 0, tr_x[f], tr_n[f])
+        if f < len(cal_held) and len(cal_held[f]) > 0:
+            _add_held(slot, run, f, cal_held[f], draw_codes, 0, tr_x[f], tr_n[f])
+        else:
+            _add(slot, run, f, k, draw_codes, 0, tr_x[f], tr_n[f])
     if not ensemble:
         _add(slot, run, used, k, draw_codes, 0, index, n if indexed else 0)
     var offered = _offer_scope(slot, run, call)
@@ -3747,7 +3840,17 @@ def _cw_mode(words: List[Float64], at: Int) -> Int:
     return Int(words[at + META_CW_MODE])
 
 
-def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, mut rows: List[Float32]) raises -> Int:
+def _cw_spec(slot: _SlotPtr) -> List[Float64]:
+    """The class_weight dict of a Bagging's / an AdaBoost's base (lane nested-meta P3 b: `MemberPlan.cw_keys`, its keys
+    and weights kept at construction), empty when its base has none. Once per fit (a copy of a few words)."""
+    for u in range(len(slot[].base_plans)):  # small-loop(the base plans: one or two)
+        if len(slot[].base_plans[u].cw_keys) > 0:
+            return slot[].base_plans[u].cw_keys.copy()
+    return List[Float64]()
+
+
+def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, mut rows: List[Float32],
+                     spec: List[Float64]) raises -> Int:
     """FIT: the float32 class_weight row weights of a tree, forest or
     extra-trees fit over the int32 codes `codes` (n rows, k classes) from
     the class-weight tail at `at` (META_CW_*), the forest door's own rows
@@ -3773,6 +3876,13 @@ def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, 
     var balanced = mode == META_CW_BALANCED
     if not balanced:
         var table = Int(words[at + META_CW_K])
+        if table < 0 and len(spec) > 0:
+            # lane nested-meta (P3 b): the base's dict read over THIS fit's codes 0 .. k-1 (scikit-learn's Bagging and
+            # AdaBoost fit their base on the label encoder's codes; core/member_plan_cw.mojo, its absent-key words)
+            var all_one = True
+            inputs.values = member_plan_cw_codes(spec, k, all_one)
+            inputs.all_one = all_one
+            return forest_class_rows(False, inputs, codes, n, k, rows)
         if table < 0:
             raise Error("TypeError: mojolearn: a member whose tree has a class_weight dict is fitted only by a "
                         + "caller that hands over its labels")
@@ -3869,7 +3979,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     var cw_rows = List[Float32]()
     var cw_at = 0
     if classifier and _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
-        cw_at = _tree_class_rows(slot[].words, META_BAG_WORDS, y, n, k, cw_rows)
+        cw_at = _tree_class_rows(slot[].words, META_BAG_WORDS, y, n, k, cw_rows, _cw_spec(slot))
     var unit_w = List[List[Float32]](capacity=count)
     var unit_w_at = List[Int](length=max(count, 1), fill=cw_at)
     if by_weight and not all_rows:
@@ -3968,7 +4078,7 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     var cw_rows = List[Float32]()
     var cw = 0
     if k > 0:
-        cw = _tree_class_rows(slot[].words, META_BAG_WORDS, call[].y.data, n, k, cw_rows)
+        cw = _tree_class_rows(slot[].words, META_BAG_WORDS, call[].y.data, n, k, cw_rows, _cw_spec(slot))
     var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32 if k > 0 else MEMBER_F32)
     _add(slot, run, 0, k, call[].y.data, cw, 0, 0)
     # `fit_loop_` (lane p3-e0b): THE BATCHED ROUTE's one forest fit, its trees the iterations (the Python door
@@ -4001,7 +4111,7 @@ def _predict_batched(slot: _SlotPtr, call: _CallPtr, operation: Int, rows: VoteR
     var width = k if classifier else 1
     var f32 = List[Float32](length=max(n * width, 1), fill=0.0)
     var plan = slot[].plans[0].copy()
-    var inner = member_call_of(plan, slot[].states[0])
+    var inner = member_call_staged(plan, slot[].states[0])  # its call-stage option words (lane nested-meta)
     inner.x = MemberMatrix(rows.x, n, rows.d)
     inner.dst = MemberMatrix(Int(f32.unsafe_ptr()), n, width)
     _ = member_call(plan.member, MEMBER_OP_PREDICT_PROBA if classifier else MEMBER_OP_PREDICT, inner)
@@ -4385,7 +4495,7 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     if classifier:
         var cw = 0
         try:
-            cw = _tree_class_rows(words, META_ADA_WORDS, y, n, k, cw_rows)
+            cw = _tree_class_rows(words, META_ADA_WORDS, y, n, k, cw_rows, _cw_spec(slot))
         except error:
             if staged:
                 xf_unstage_input(entry_ref_gil_free(base.route.entry))
@@ -4485,7 +4595,7 @@ def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: L
         def task(u: Int) {imm slot, imm failed_at, imm dst_at, imm x, imm n, imm d, imm dtype}:
             var flags = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)
             try:
-                var inner = member_call_of(slot[].plans[u], slot[].states[u])
+                var inner = member_call_staged(slot[].plans[u], slot[].states[u])  # its call words (nested-meta)
                 inner.x = MemberMatrix(x, n, d, MEMBER_F32)
                 inner.dst = MemberMatrix(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_at)[u], n, 1,
                                          dtype)
@@ -4496,7 +4606,7 @@ def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: L
         host_parallelize(task, m)
         for u in range(m):  # driver-loop: over the kept rounds (the first refusal, raised in its words)
             if failed[u] != UInt8(0):
-                var again = member_call_of(slot[].plans[u], slot[].states[u])
+                var again = member_call_staged(slot[].plans[u], slot[].states[u])
                 again.x = MemberMatrix(rows.x, rows.n, rows.d, MEMBER_F32)
                 again.dst = MemberMatrix(dsts[u], rows.n, 1, dtype)
                 _ = member_call(slot[].plans[u].member, MEMBER_OP_PREDICT, again)
@@ -4504,7 +4614,7 @@ def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: L
         _ = len(failed)
         return
     for u in range(m):  # driver-loop: over the kept rounds (one member predict each, the door's order)
-        var inner = member_call_of(slot[].plans[u], slot[].states[u])
+        var inner = member_call_staged(slot[].plans[u], slot[].states[u])  # its call words (lane nested-meta)
         inner.x = MemberMatrix(rows.x, rows.n, rows.d, MEMBER_F32)
         inner.dst = MemberMatrix(dsts[u], rows.n, 1, dtype)
         _ = member_call(slot[].plans[u].member, MEMBER_OP_PREDICT, inner)
@@ -5012,6 +5122,7 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.row_index = call[].row_index
     inner.column_index = call[].column_index
     inner.flags = call[].flags
+    member_call_options(plan, inner)  # the best estimator's call-stage option words, after the flags (lane nested-meta)
     _ = member_call(plan.member, operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
@@ -5549,7 +5660,7 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
         var buf = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bufs_list)[j]
         try:
             var pd = s[].pred_dtype[j]
-            var inner = member_call_of(s[].plans[j], s[].states[j])
+            var inner = member_call_staged(s[].plans[j], s[].states[j])  # its call words (lane nested-meta)
             var at = _rows_again(x, base_rows, d, index, n, scope, pin, took)
             vote_rows_point(inner, at)
             inner.dst = MemberMatrix(buf, n, 1, pd)
@@ -5648,7 +5759,7 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
         try:
             var pd = s[].proba_dtype[j]
             var cols = s[].proba_cols[j]
-            var inner = member_call_of(s[].plans[j], s[].states[j])
+            var inner = member_call_staged(s[].plans[j], s[].states[j])  # its call words (lane nested-meta)
             var at = _rows_again(x, base_rows, d, index, n, scope, pin, took)
             vote_rows_point(inner, at)
             inner.dst = MemberMatrix(buf, n, cols, pd)
@@ -5825,6 +5936,25 @@ def _rfe_selected(words: List[Float64], d: Int) -> Int:
 comptime _RFE_FORWARD_AT = 1
 
 
+def _rfe_cw_spec(call: _CallPtr) -> List[Float64]:
+    """The nested class_weight dict's codes spec the host door packed after RFE.fit's forwarded words (nested-meta
+    AUDIT H: [count, count words, spec length, spec...] from word _RFE_FORWARD_AT), empty when the fit holds none.
+    A copy of a handful of words, once per RFE fit."""
+    var spec = List[Float64]()
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= _RFE_FORWARD_AT + 1:
+        return spec^
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var at = _RFE_FORWARD_AT + 1 + Int(words[_RFE_FORWARD_AT])
+    if at >= call[].param_count:
+        return spec^
+    var length = Int(words[at])
+    if length <= 0 or at + 1 + length > call[].param_count:
+        return spec^
+    for k in range(length):  # small-loop(the spec's words, once per RFE fit)
+        spec.append(words[at + 1 + k])
+    return spec^
+
+
 def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     """RFE.fit(X, y[, sample_weight]) over its member, the door's RUN whole (bindings/prep_select_run.mojo
     `rfe_fit_run`, THE ONE BODY: the same rounds, programs and final fit as
@@ -5841,6 +5971,15 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
                               Int(words[META_RFE_STEP_COUNT]))
     var member = slot[].base_plans[0].copy()
     member.classes = call[].classes if classifier else 0
+    if classifier and member_plan_cw_dict(member):
+        # nested-meta AUDIT H (was refused at construction): the estimator's class_weight DICT, re-keyed by class code
+        # over this fit's labels by the host door (core/member_host_door.mojo `_nested_cw_codes`, after the forwarded
+        # words: [spec length, spec...]), else (an RFE a META fits on codes) the construction's spec over the codes;
+        # its table written once per RFE fit into the plan every round and the final fit copy
+        var spec = _rfe_cw_spec(call)
+        if len(spec) > 0:
+            member.cw_keys = spec^
+        member_plan_cw_table(member, member.classes)
     var plan = RfeFitPlan(member^, slot[].rfe_run, words[META_RFE_WORK_ON] != 0.0, call[].x.data, n, d,
                           call[].y.data, MEMBER_I32 if classifier else MEMBER_F32)
     plan.nsel = nsel
@@ -5848,6 +5987,7 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     plan.block = Int(words[META_RFE_BLOCK])
     plan.squared = words[META_RFE_SQUARED] != 0.0
     plan.importance_word = words[META_RFE_IMPORTANCE_WORD] != 0.0
+    var merged = List[Float64]()  # lane nested-meta: forwarded + own fit words, lent to every round (empty: none)
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count > 0 and call[].params != 0:
         # RFE.fit(feature_importances=True) (lane parity-main G01; core/schema/ensemble_select.json fit option 0): a
         # forest's request keeps the final fit's importance word, so estimator_ publishes feature_importances_, as
@@ -5865,6 +6005,22 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
             if count > 0 and _RFE_FORWARD_AT + 1 + count <= call[].param_count:
                 plan.extras.options = call[].params + 8 * (_RFE_FORWARD_AT + 1)
                 plan.extras.option_count = count
+                # its own words (with its class_weight table: AUDIT H), read from the plan's member (a copy below,
+                # no reference held across the writes to `plan.extras`)
+                if len(plan.member.fit_options) > 0:
+                    # lane nested-meta (audit doors-meta G c): RFE.fit(**fit_params) TOGETHER WITH the nested
+                    # estimator's own constructor fit words (scikit-learn: the constructor's values stand, fit's
+                    # keywords are the fit's): its words with each forwarded nonzero word over them, merged ONCE per
+                    # RFE fit (every round and the final fit lend this one list; it lives past `rfe_fit_run` below)
+                    merged = plan.member.fit_options.copy()
+                    var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=plan.extras.options)
+                    for k in range(count):  # small-loop(the forwarded option words, once per RFE fit)
+                        while len(merged) <= k:  # small-loop(the merged words' length, once per RFE fit)
+                            merged.append(0.0)
+                        if bitcast[DType.uint64](given[k]) != 0:
+                            merged[k] = given[k]
+                    plan.extras.options = Int(merged.unsafe_ptr())
+                    plan.extras.option_count = len(merged)
     plan.refusal = slot[].refusal.copy()
     # A dotted importance_getter over a META base (lane mf-del5b): THE FORWARDED EXPORT's hops, as the
     # door's `_rfe_native` hands them (`plan.block` is then META_BLOCK_FORWARD).
@@ -5885,6 +6041,7 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
         plan.pin = call[].pin
         plan.kept_at = Int(UnsafePointer(to=call[].pin_kept))
     var res = rfe_fit_run(plan)
+    _ = len(merged)  # lent to every round's fit by address (lane nested-meta): alive past the run
     slot[].plans = [res.final_plan.copy()]
     slot[].masks = [slot[].base_masks[0]]
     slot[].states = [res.final_state]
@@ -5971,7 +6128,7 @@ def _rfe_score_composed(slot: _SlotPtr, call: _CallPtr, block: List[Float32], n:
     if weighted and not call[].weights.dense_host(MEMBER_F32):
         raise Error("TypeError: an RFE member reads sample_weight as one dense host float32 column")
     var plan = slot[].plans[0].copy()
-    var predict = member_call_of(plan, slot[].states[0])
+    var predict = member_call_staged(plan, slot[].states[0])  # its call-stage option words (lane nested-meta)
     predict.x = MemberMatrix(Int(block.unsafe_ptr()), n, k)
     if classifier:
         var codes = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -6044,6 +6201,7 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.weights = call[].weights
     inner.dst = call[].dst
     inner.flags = call[].flags
+    member_call_options(plan, inner)  # the estimator's call-stage option words, after the flags (lane nested-meta)
     _ = member_call(plan.member, operation, inner)
     _ = len(block)  # read through the final estimator's call above
     call[].value = inner.value
@@ -6546,7 +6704,7 @@ def _predict_stack(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(meta32.unsafe_ptr()), MEMBER_F32, n, width, False)
     _ = len(meta)
     var plan = slot[].plans[bases].copy()
-    var final = member_call_of(plan, slot[].states[bases])
+    var final = member_call_staged(plan, slot[].states[bases])  # its call-stage option words (lane nested-meta)
     final.x = MemberMatrix(Int(meta32.unsafe_ptr()), n, width)
     final.dst = call[].dst
     _ = member_call(plan.member, operation, final)
@@ -7764,6 +7922,33 @@ def meta_state_base_word(state: Int, at: Int, value: Float64) raises:
     slot[].base_plans[0].params[at] = value
 
 
+def meta_state_nested_cw(state: Int, var specs: List[List[Float64]], var names: List[List[String]]) raises:
+    """THE FIT-TIME ADMISSION (nested-meta AUDIT H): a unit kind's nested class_weight DICT rebuilt over THIS fit's
+    labels (core/meta_admit_vote.mojo `meta_vote_renew`; core/member_host_door.mojo `member_host_cw_codes_spec`: its
+    weights keyed by class CODE, the keys that name no label counted, the labels as scikit-learn prints them), so each
+    unit's table (`_add_drawn`, a lacking calibration fold's `_add_held`) reads the dict as the estimator's own fit on
+    those labels does. CalibratedClassifierCV: one spec, the base plan's. MultiOutputClassifier: one spec per output,
+    THE OUTPUT PLANS (`_expand` takes unit u's own plan when the base plans are one per unit). Nothing for a base
+    without a dict (its cw_form). Once per fit of such a state."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    if len(slot[].base_plans) < 1 or len(specs) == 0 or len(specs) != len(names):
+        return
+    if not member_plan_cw_dict(slot[].base_plans[0]):
+        return
+    var template = slot[].base_plans[0].copy()
+    var mask = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0
+    var plans = List[MemberPlan](capacity=len(specs))
+    var masks = List[Int](capacity=len(specs))
+    for j in range(len(specs)):  # small-loop(the outputs: one spec each, once per fit)
+        var plan = template.copy()
+        plan.cw_keys = specs[j].copy()
+        plan.cw_names = names[j].copy()
+        plans.append(plan^)
+        masks.append(mask)
+    slot[].base_plans = plans^
+    slot[].base_masks = masks^
+
+
 def _cal_lacking(plan: CalFitPlan, upto: Int, k: Int, mut out: List[List[Float64]]):
     """THE LACKING FOLDS (wave 4j): one MEMBER_NOTICE_FOLD_LACKING (a = the fold's classes, b = k) for each
     of the first `upto` folds whose train rows lack a class, in fold order (the door's `_cal_warn_lacking`)."""
@@ -8125,8 +8310,8 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV8) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV4) here, the member state
-# table (MojolearnMemberStateTableV13), the split spec store (MojolearnMselSplitSpecStoreV1), the arena stores, the entry
+# (MojolearnEnsembleMemberStoreV9) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV5) here, the member state
+# table (MojolearnMemberStateTableV14), the split spec store (MojolearnMselSplitSpecStoreV1), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
 # image's `ensemble_member_v2` address (a nested META is told apart by its library word, MEMBER_STATE_LIBRARY, the same

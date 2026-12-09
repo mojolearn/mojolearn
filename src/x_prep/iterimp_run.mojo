@@ -88,7 +88,9 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_STD,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     member_new, member_call_of, member_own, member_free,
+    member_fit_own, member_call_staged,  # lane nested-meta P3 a4: the supplied estimator's own words
 )
+from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_values  # nested-meta AUDIT H: a step's dict
 from core.member_notices import member_notices_take
 from x_prep.preprocessing_program import prep_program_stage as _stage
 
@@ -1197,7 +1199,7 @@ def _member_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Flo
     var hi = bounds[2 * j + 1]
     var values = List[Float32](length=m, fill=0.0)
     var clip = 1
-    var ask = member_call_of(plan, state)
+    var ask = member_call_staged(plan, state)  # its call-stage option words (lane nested-meta P3 a4)
     ask.x = MemberMatrix(a + 4 * gathered.gm, m, nc)
     if posterior:
         var std = List[Float32](length=m, fill=0.0)
@@ -1269,6 +1271,7 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
         fit.classes.append(List[Float32]())
         call.x = MemberMatrix(a + 4 * gathered.go, gathered.mob, nc)
         call.y = MemberMatrix(a + 4 * gathered.gy, gathered.mob, 1)
+        member_fit_own(member.plan, call)  # lane nested-meta P3 a4: the estimator's own fit words and lent words
         _ = runner.member(member.plan, MEMBER_OP_FIT, call)
         if member.borrows:
             member_own(member.plan, call.state)  # THE LIFETIME RULE: the arena goes at the step's end
@@ -1306,11 +1309,18 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
     var cw_absent = member_cw_values_refusal(step_plan, classes)
     if cw_absent.byte_length() > 0:
         raise Error(cw_absent)
+    if member_plan_cw_dict(step_plan):
+        # nested-meta AUDIT H (was refused at construction): the supplied classifier's class_weight DICT (its spec in
+        # the owner's words, core/member_plan_own.mojo) over this step's class VALUES, in its form (the tree
+        # families' option table, x_linear's MEMBER_CW_GIVEN words lent by `member_fit_own`), refused in
+        # scikit-learn's words before the step's fit; one compare for every plan without
+        member_plan_cw_values(step_plan, classes)
     var call = member_new(step_plan)
     fit.states.append(call.state)  # freed by iterimp_member_free on every path
     fit.classes.append(classes.copy())
     call.x = MemberMatrix(a + 4 * gathered.go, gathered.mob, nc)
     call.y = MemberMatrix(Int(codes.unsafe_ptr()), gathered.mob, 1, MEMBER_I32)
+    member_fit_own(step_plan, call)  # lane nested-meta P3 a4: the estimator's own fit words and lent words
     _ = runner.member(step_plan, MEMBER_OP_FIT, call)
     if member.borrows:
         member_own(step_plan, call.state)  # THE LIFETIME RULE: the codes and the arena go at the step's end
