@@ -26,7 +26,7 @@
       ],
       "methods": [
         {
-          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "C64[n,c]",
+          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "input_names": {"X": "x"}, "output": "C64[n,c]",
           "note": "One real field per row (nlat * nlon words); the coefficients lmax * mmax complex values per row (complex64; with pairs=True each its float32 (re, im) pair, 2 * lmax * mmax words).",
           "params": [
             {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."}
@@ -65,7 +65,7 @@
       ],
       "methods": [
         {
-          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:C64[n,c]"], "output": "F32[n,c]",
+          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:C64[n,c]"], "input_names": {"X": "x"}, "output": "F32[n,c]",
           "note": "One coefficient set per row (lmax * mmax complex64 values; with pairs=True float32 (re, im) pairs: 2 * lmax * mmax words); the real fields nlat * nlon words per row.",
           "params": [
             {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."}
@@ -104,7 +104,7 @@
       ],
       "methods": [
         {
-          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "C64[n,c]",
+          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "input_names": {"X": "x"}, "output": "C64[n,c]",
           "note": "One tangent field per row (theta then phi: 2 * nlat * nlon words); the spheroidal then toroidal coefficients, complex64 (with pairs=True float32 (re, im) pairs, 2 * 2 * lmax * mmax words).",
           "params": [
             {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."}
@@ -143,7 +143,7 @@
       ],
       "methods": [
         {
-          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:C64[n,c]"], "output": "F32[n,c]",
+          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:C64[n,c]"], "input_names": {"X": "x"}, "output": "F32[n,c]",
           "note": "One coefficient pair per row (spheroidal then toroidal, complex64; with pairs=True float32 (re, im) pairs: 2 * 2 * lmax * mmax words); the tangent fields (theta then phi) 2 * nlat * nlon words per row.",
           "params": [
             {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."}
