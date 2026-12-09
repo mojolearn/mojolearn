@@ -38,7 +38,22 @@ the two can produce different bits. Item 1 and item 3 are held by the build: eve
 (`tools/ops/capi_build.sh`, `tools/ops/capi_split.py`), which gives every plain f32/f64 `mul` / `add` / `sub` its
 `.rn` spelling in place and refuses a library that still carries a plain float op or an approximate instruction
 (restored 2026-12-09 from the old package's `bindings/linux/ptx_contract.py`, which went with `bindings/`). Items 2
-and 4 are held by the kernels' source.
+and 4 are held by the kernels' source. The native sm_89 `identical` library then goes through
+`tools/ops/cubin_contract.py` (the old `bindings/linux/cubin_contract.py`): every module is compiled at build time by
+the pinned ptxas 12.5.82 with `--fmad=false` and shipped as a fatbin over its PTX, so the user's driver compiles
+nothing for it; the sm_80 library stays PTX on purpose and is held by the `.rn` pin alone.
+
+### The .rn pin (a decision for Andrew)
+
+The pin is one named build stage, "PTX .rn PIN", with one switch, `MOJOLEARN_PTX_RN_PIN` (default 1, on, as the old
+build ran it unconditionally). It rewrites the compiler's PTX output in place, which AGENTS.md "Wait for Mojo and
+Modular" otherwise forbids ("Do not hand-rewrite compiler output"); it was the standing, measured protection of the
+NVIDIA identity contract before the old package went, so it is kept on until Andrew decides. With the switch at 0
+nothing is rewritten and the audit alone runs: an `identical` NVIDIA library whose PTX still carries a contractable
+plain float op FAILS its build, never ships unprotected. `fast` libraries are never rewritten. The Modular feature
+that would replace it: a compiler option that emits the explicit rounding modifier (`.rn`) on every plain f32/f64
+`mul` / `add` / `sub` in NVPTX output WITHOUT turning off LLVM's own contraction of `a*b + c` before PTX exists
+(today `--fp-mode contract=off` does both, which changes `identical` bits on every column).
 
 1. **Contraction (FMA).** The driver JIT compiles with fmad on, so a plain `mul.f32` feeding a plain `add.f32` may
    become one `fma.rn.f32`. Only instructions spelled `.rn` are never contracted by ptxas. A divergence here means a

@@ -205,15 +205,20 @@ if [ "$check" = 1 ]; then
 fi
 pixi run bash -c 'cd "$1" && mojo build -j "$5" --emit shared-lib $4 -I . -o "$2" "$3"' \
     _ "$stage_dir" "$out" "$root" "$flags" "${MOJOLEARN_COMPILE_JOBS:-1}" || { echo "capi_build: $root did not compile ($target $mode)"; exit 1; }
-# IDENTICAL NVIDIA PTX, ROUNDING PINNED (lane lost-mechanisms, 2026-12-09; the old build_sets.sh pass): the driver JIT
-# compiles the library's PTX with fmad on and may fuse a plain mul feeding a plain add; tools/ops/ptx_contract.py
-# gives every plain f32/f64 mul/add/sub its `.rn` spelling in place (length-preserving; ptxas never contracts it) and
-# refuses a library that still carries a plain float op or an approximate instruction. The split build runs the same
-# pass per library in tools/ops/capi_split.py.
+# STAGE "PTX .rn PIN" (switch MOJOLEARN_PTX_RN_PIN, default 1 = on, as the old build had it; lane lost-mechanisms,
+# 2026-12-09; the old build_sets.sh pass): the driver JIT compiles the library's PTX with fmad on and may fuse a plain
+# mul feeding a plain add; tools/ops/ptx_contract.py gives every plain f32/f64 mul/add/sub its `.rn` spelling in place
+# (length-preserving; ptxas never contracts it), then refuses a library that still carries a plain float op or an
+# approximate instruction. It rewrites compiler output, which AGENTS.md "Wait for Mojo and Modular" otherwise forbids:
+# the decision is Andrew's (docs/NVIDIA_PTX_IDENTITY.md "The .rn pin"). With MOJOLEARN_PTX_RN_PIN=0 nothing is
+# rewritten and the AUDIT alone runs: an `identical` NVIDIA library whose PTX carries a contractable op then FAILS the
+# build here, never ships unprotected. `fast` libraries are never rewritten. The split build runs the same stage per
+# library in tools/ops/capi_split.py.
 if [ "$target" = sm_80 ] || [ "$target" = sm_89 ]; then
     if [ "$mode" = identical ]; then
-        python3 tools/ops/ptx_contract.py pin --defines="$flags" "$out" > "$out_dir/$name.ptx.json" \
-            || { echo "capi_build: REFUSING $out: identical PTX not pinned (tools/ops/ptx_contract.py; $out_dir/$name.ptx.json)"; exit 1; }
+        if [ "${MOJOLEARN_PTX_RN_PIN:-1}" = 1 ]; then ptx_step=pin; else ptx_step=audit; fi
+        python3 tools/ops/ptx_contract.py "$ptx_step" --defines="$flags" "$out" > "$out_dir/$name.ptx.json" \
+            || { echo "capi_build: REFUSING $out: identical PTX not pinned (stage PTX .rn PIN, step $ptx_step; tools/ops/ptx_contract.py; $out_dir/$name.ptx.json)"; exit 1; }
     fi
 fi
 # ARCHITECTURE READ-BACK and CPU ISA BASELINE (lane lost-mechanisms; the old build_sets.sh gates, lost with bindings/):
@@ -221,19 +226,38 @@ fi
 # failed 27 of 29 lanes on an A40 with CUDA_ERROR_NO_BINARY_FOR_GPU), and Linux x86-64 host code must stay at the
 # pinned x86-64-v3 (0.3.0 shipped AVX-512 host code that died with SIGILL on a Zen 3 host)
 case "$target" in sm_*|gfx*)
+    # read from the DEVICE CODE's own markers (audit of lane lost-mechanisms): the PTX `.target sm_NN` line and the
+    # AMD code object's `amdgcn-amd-amdhsa--gfxNNN` triple, not any `sm_` / `gfx` word (the core's own refusal texts
+    # name sm_80, sm_89 and gfx942, so a bare-word read passed a library with no device code for its target); and, as
+    # the old build_sets.sh required, exactly ONE architecture, the target
     archs=$({ strings -a "$out" 2>/dev/null || tr -c '[:print:]' '\n' < "$out"; } \
-        | grep -oE '\b(sm_[0-9]+[a-z]*|gfx[0-9a-f]+)\b' | sort -u | tr '\n' ',' | sed 's/,$//' || true)
-    case ",$archs," in *",$target,"*) ;; *)
-        echo "capi_build: REFUSING $out: no device code for $target in it (architectures read back: '${archs:-none}')"; exit 1 ;;
-    esac ;;
+        | grep -oE '(\.target[[:space:]]+sm_[0-9]+[a-z]*|amdgcn-amd-amdhsa-[a-z]*-gfx[0-9a-f]+)' \
+        | grep -oE '(sm_[0-9]+[a-z]*|gfx[0-9a-f]+)$' | sort -u | tr '\n' ',' | sed 's/,$//' || true)
+    [ "$archs" = "$target" ] || {
+        echo "capi_build: REFUSING $out: device code for '${archs:-none}', the target is $target (one architecture per library)"; exit 1; } ;;
 esac
+# STAGE "NATIVE CUBIN" (audit of lane lost-mechanisms, item P1; the old build_sets.sh:865-911 pass of every native
+# CUDA set, MOJOLEARN_CUDA_CODE_FORMAT=native its default): the `.rn` PTX above is still compiled by the USER's driver
+# (the Mojo runtime hands the embedded bytes to cuModuleLoadDataEx); tools/ops/cubin_contract.py compiles every module
+# HERE with the pinned ptxas 12.5.82 (--fmad=false), writes a compressed fatbin over the PTX in place (or into freed
+# padding with its lea references repointed, each cross-checked by objdump), and audits that the driver has nothing
+# left to JIT. sm_89 identical only (sm_80 is the PTX column); AFTER the read-back above, which reads the PTX's target.
+if [ "$target" = sm_89 ] && [ "$mode" = identical ]; then
+    cuda_tools=$(python3 tools/ops/cubin_contract.py tools) \
+        || { echo "capi_build: REFUSING $out: the pinned CUDA tools (ptxas + fatbinary 12.5.82) are not available (tools/ops/cubin_contract.py tools)"; exit 1; }
+    python3 tools/ops/cubin_contract.py patch --arch "$target" --ptxas "$cuda_tools/bin/ptxas" \
+        --fatbinary "$cuda_tools/bin/fatbinary" --diagnostics-dir "$out_dir/cubin-failures" "$out" > "$out_dir/$name.cubin.jsonl" \
+        || { echo "capi_build: REFUSING $out: an identical module could not be given its fatbin (\"unplaced\" in $out_dir/$name.cubin.jsonl)"; exit 1; }
+    python3 tools/ops/cubin_contract.py audit --arch "$target" "$out" > "$out_dir/$name.cubin_audit.jsonl" \
+        || { echo "capi_build: REFUSING $out: identical CUDA code the driver would still JIT ($out_dir/$name.cubin_audit.jsonl)"; exit 1; }
+fi
+# THE HOST ISA BASELINE needs objdump: a skipped check on the column recorded first is refused, not warned (audit of
+# lane lost-mechanisms; the box bootstrap installs binutils). The -O0 compile check exited above and runs none of this.
 if [ "$plat" = linux ] && [ "$(uname -m)" = x86_64 ]; then
-    if command -v objdump > /dev/null 2>&1; then
-        python3 tools/ops/isa_baseline_linux.py "$out" --json "$out_dir/$name.isa.json" > "$out_dir/$name.isa.txt" 2>&1 \
-            || { echo "capi_build: REFUSING $out: above the x86-64-v3 CPU baseline ($out_dir/$name.isa.txt)"; grep -m 6 -E '^  FAIL|first' "$out_dir/$name.isa.txt"; exit 1; }
-    else
-        echo "capi_build: FINDING: no objdump on this box, the CPU ISA baseline of $out was NOT checked"
-    fi
+    command -v objdump > /dev/null 2>&1 \
+        || { echo "capi_build: REFUSING $out: no objdump on this box for the x86-64-v3 CPU baseline (install binutils)"; exit 1; }
+    python3 tools/ops/isa_baseline_linux.py "$out" --json "$out_dir/$name.isa.json" > "$out_dir/$name.isa.txt" 2>&1 \
+        || { echo "capi_build: REFUSING $out: above the x86-64-v3 CPU baseline ($out_dir/$name.isa.txt)"; grep -m 6 -E '^  FAIL|first' "$out_dir/$name.isa.txt"; exit 1; }
 fi
 if [ "$target" = metal ]; then
     # the Metal library embeds its AIR (the old check_gpu_embedded.py), and an identical one carries fast math off and

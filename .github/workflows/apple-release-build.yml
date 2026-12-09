@@ -114,6 +114,11 @@ jobs:
           { sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; xcrun --sdk macosx --show-sdk-version;
             xcodebuild -version; system_profiler SPDisplaysDataType; pixi run mojo --version; } > out/machine.txt 2>&1 || true
           head -n 30 out/machine.txt
+      - name: llvm-dis for the identical Metal AIR audit (tools/ops/air_contract.py; capi_build.sh refuses without it)
+        # audit of lane lost-mechanisms (2026-12-09): the identical Metal library's AIR is audited after its compile
+        if: ${{ matrix.target == 'metal' && matrix.mode == 'identical' }}
+        run: |
+          [ -x /opt/homebrew/opt/llvm/bin/llvm-dis ] || [ -x /usr/local/opt/llvm/bin/llvm-dis ] || brew install llvm
       - name: Build the ${{ matrix.target }} ${{ matrix.mode }} library (tools/ops/capi_build.sh)
         env:
           TARGET: ${{ matrix.target }}

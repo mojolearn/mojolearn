@@ -236,15 +236,35 @@ def pinned(target, mode):
     return mode == "identical" and str(target).startswith("sm_")
 
 
-def pin_file(path, flags=""):
-    """Patch one library, then audit it: (record, errors). The record is one JSON-able row for the build's log."""
-    row = patch_file(path)
+#: THE STAGE SWITCH (audit of lane lost-mechanisms, 2026-12-09): the `.rn` rewrite is one named build stage, "PTX .rn
+#: PIN", on unless MOJOLEARN_PTX_RN_PIN=0 (the old build ran it unconditionally). Off, nothing is rewritten and the
+#: audit alone runs, so an identical NVIDIA library whose PTX still carries a contractable op FAILS its build. It
+#: rewrites compiler output, which AGENTS.md "Wait for Mojo and Modular" otherwise forbids: Andrew's decision
+#: (docs/NVIDIA_PTX_IDENTITY.md "The .rn pin").
+RN_PIN_SWITCH = "MOJOLEARN_PTX_RN_PIN"
+
+
+def rn_pin_enabled():
+    """True unless MOJOLEARN_PTX_RN_PIN=0."""
+    import os
+    return os.environ.get(RN_PIN_SWITCH, "1") != "0"
+
+
+def pin_file(path, flags="", require_ptx=True, rewrite=None):
+    """Patch one library (unless the stage switch is off, `rewrite` False), then audit it: (record, errors). The
+    record is one JSON-able row for the build's log. `require_ptx` False: a split unit with no kernel at all (no PTX
+    module) passes; the split build asks that some library of the build carries device code."""
+    if rewrite is None:
+        rewrite = rn_pin_enabled()
+    row = patch_file(path) if rewrite else {"file": str(path), "modules": None, "rewritten": 0, "switch": "off"}
     report = audit_bytes(Path(path).read_bytes(), flags)
+    if row["modules"] is None:
+        row["modules"] = report["modules"]
     row.update({"ptx_modules": report["modules"], "plain_float_ops": report["plain_count"],
                 "approx": report["approx"], "approx_refused": report["approx_refused"],
                 "approx_allowed": report["approx_allowed"]})
     errors = errors_of(Path(path).name, report)
-    if row["modules"] == 0:
+    if row["modules"] == 0 and require_ptx:
         # an NVIDIA library with no PTX module is not what this pass knows how to pin: refuse rather than pass
         errors.append(f"{Path(path).name}: no PTX module found (an NVIDIA build that embeds no PTX string: "
                       "tools/ops/ptx_contract.py must learn its format before it ships)")
