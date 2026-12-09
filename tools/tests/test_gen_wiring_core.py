@@ -142,10 +142,10 @@ def test_g17_w4_staged_rank3_and_g16_w5_split():
           method("predict_proba", op="PREDICT_PROBA", form="rows", shape="[n,k]",
                  split_by_attribute="n_classes_per_output_")]
     text = estimators_text(estimator(methods=[method()] + ms))
-    # lane adapter-split-key: the cut is the manifest's split_by_attribute (the attribute whose values are the counts,
-    # read from the core; its key goes to ctypes as bytes), and the docstring states the SPLIT rule
+    # lane adapters-thin (row 1): the cut is the core's (MOJOLEARN_CALL_FORM_LIST, read by `_apply`): no cut is generated,
+    # and the docstring states the list form in the words every language shares
     # lane runtime-decisions: the staged answer's rank 3 is the core's (schema "staged_by"), no Python reshape
-    assert "_rank3(" not in text and "self._split_outputs(" in text and "b'n_classes_per_output_')" in text
+    assert "_rank3(" not in text and "self._split_outputs(" not in text
     assert "`n_classes_per_output_[j]`" in text
 
 

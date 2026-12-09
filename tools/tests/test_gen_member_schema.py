@@ -726,10 +726,8 @@ def test_stated_value_reads_each_kind():
     assert r_template.refusal_value_r({"param": "name", "kind": "int", "value": "many"})[0] is None
     assert r_template.case_value_r({"key": "k", "kind": "bool", "integer": 1}) == "TRUE"
     assert r_template.case_skip_reason({"values": [{"key": "k", "kind": "int", "integer": "x"}]})
-    assert mojo_template.mojo_value({"key": "k", "kind": "bool", "integer": 0}) == "named_bool(False)"
-    assert mojo_template.mojo_value({"key": "k", "kind": "int", "integer": "3"}) == "named_int(3)"
-    with pytest.raises(ValueError):
-        mojo_template.mojo_value({"key": "k", "kind": "texts", "tuple": ["a"]})
+    # (lane adapters-thin, Layer 3: mojo_template's case emitters, `mojo_value` among them, are deleted: the Mojo runner
+    # reads capi/tests/conformance.cases)
 
 
 def test_r_conformance_no_refusal_and_skip_kinds():
