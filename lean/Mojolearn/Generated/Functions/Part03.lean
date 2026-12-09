@@ -316,7 +316,7 @@ def defaultFolds (y : NDArray) (nSplits : Arg := .unset) (classifier : Arg := .u
 
 /-- Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is. Arrays: `y` (F32/F64/I32/I64/labels, optional). Python's `model_selection.check_cv`; returns its output. -/
 def checkCv (cv : Arg := .unset) (y : Option NDArray := Option.none) (classifier : Arg := .unset) (shuffle : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.functionStates (#[] : Array (String × String)) (#[("cv", 57, "cv")] : Array (String × Int64 × String)) (Runtime.given #[("cv", cv), ("classifier", classifier), ("shuffle", shuffle), ("random_state", randomState), ("device", device)] kwargs) =<< Runtime.function 315 "model_selection.check_cv" (#[("y", y)]) (Runtime.given #[("cv", cv), ("classifier", classifier), ("shuffle", shuffle), ("random_state", randomState), ("device", device)] kwargs))
+  (Runtime.functionStates (#[] : Array String) (#[("cv", 57, "cv")] : Array (String × Int64 × String)) (Runtime.given #[("cv", cv), ("classifier", classifier), ("shuffle", shuffle), ("random_state", randomState), ("device", device)] kwargs) =<< Runtime.function 315 "model_selection.check_cv" (#[("y", y)]) (Runtime.given #[("cv", cv), ("classifier", classifier), ("shuffle", shuffle), ("random_state", randomState), ("device", device)] kwargs))
 
 /-- Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train. Arrays: `arrays` (a list of arrays, F32/F64/I32/I64), `stratify` (F32/F64/I32/I64/labels, optional). Python's `model_selection.train_test_split`; returns its output (several: `Value.fields` by name: train, test). -/
 def trainTestSplit (arrays : Array NDArray) (testSize : Arg := .unset) (trainSize : Arg := .unset) (randomState : Arg := .unset) (shuffle : Arg := .unset) (stratify : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -328,7 +328,7 @@ def getScorerNames (kwargs : Kwargs := #[]) : IO Value :=
 
 /-- The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None. Python's `model_selection.get_scorer`; returns its output. -/
 def getScorer (scoring : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.functionStates (#[] : Array (String × String)) (#[("scorer", 57, "scoring")] : Array (String × Int64 × String)) (Runtime.given #[("scoring", scoring)] kwargs) =<< Runtime.function 318 "model_selection.get_scorer" (#[]) (Runtime.given #[("scoring", scoring)] kwargs))
+  (Runtime.functionStates (#[] : Array String) (#[("scorer", 57, "scoring")] : Array (String × Int64 × String)) (Runtime.given #[("scoring", scoring)] kwargs) =<< Runtime.function 318 "model_selection.get_scorer" (#[]) (Runtime.given #[("scoring", scoring)] kwargs))
 
 /-- Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss. Arrays: `X` (F32), `y` (F32), `sampleWeight` (F32, optional). Python's `model_selection.scorer_call`; returns its output. -/
 def scorerCall (scoring : Arg) (estimator : Arg) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

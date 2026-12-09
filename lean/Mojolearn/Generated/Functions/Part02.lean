@@ -63,12 +63,12 @@ def matmul (a : NDArray) (b : NDArray) (transposeA : Arg := .unset) (transposeB 
   Runtime.function 171 "matmul" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("transpose_a", transposeA), ("transpose_b", transposeB), ("identical", identical), ("device", device)] kwargs)
 
 /-- Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor. Python's `SmallByteLanguageModelTrainer.parameter_registry`; returns its output. Its core name is `SmallByteLanguageModelTrainer.parameter_registry`. -/
-def SmallByteLanguageModelTrainerParameterRegistry (shape : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("registry", 32)] (← Runtime.function 172 "SmallByteLanguageModelTrainer.parameter_registry" (#[]) (Runtime.given #[("shape", shape)] kwargs))
+def SmallByteLanguageModelTrainerParameterRegistry (shape : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 172 "SmallByteLanguageModelTrainer.parameter_registry" (#[]) (Runtime.given #[("shape", shape)] kwargs)
 
 /-- Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry). Python's `LanguageModelTrainer.parameter_registry`; returns its output. Its core name is `LanguageModelTrainer.parameter_registry`. -/
-def LanguageModelTrainerParameterRegistry (shape : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("registry", 32)] (← Runtime.function 173 "LanguageModelTrainer.parameter_registry" (#[]) (Runtime.given #[("shape", shape)] kwargs))
+def LanguageModelTrainerParameterRegistry (shape : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 173 "LanguageModelTrainer.parameter_registry" (#[]) (Runtime.given #[("shape", shape)] kwargs)
 
 end Mojolearn
 
@@ -91,24 +91,24 @@ end Mojolearn.LmCorpus
 namespace Mojolearn.Models
 
 /-- The ModelPlan of a Hugging Face config, as JSON text: the model kind, its sizes, the block options, the checkpoint tensor names of every layer; or UnsupportedModel naming the unsupported model type or field. Python's `models.plan_for`; returns its output. -/
-def planFor (config : Arg) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 177 "models.plan_for" (#[]) (Runtime.given #[("config", config)] kwargs))
+def planFor (config : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 177 "models.plan_for" (#[]) (Runtime.given #[("config", config)] kwargs)
 
 /-- The records of the shipped model catalog, as JSON text (a list of objects: each model's name, kind, import, inputs, outputs, check input and recorded output digests, status). Python's `models.catalog`; returns its output. -/
-def catalog (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 178 "models.catalog" (#[]) kwargs)
+def catalog (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 178 "models.catalog" (#[]) kwargs
 
 /-- Verify an exported catalog model on explicit check inputs: the input and output digests, the run time and whether the output digest matches the recorded one. Arrays: `inputs` (a list of arrays, F32/I32/I64). Python's `models.verify_catalog_entry`; returns its output. -/
-def verifyCatalogEntry (name : Arg) (source : Arg := .unset) (inputs : Array NDArray) (numericMode : Arg := .unset) (cache : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 179 "models.verify_catalog_entry" (#[] ++ inputs.map (fun a => ("inputs", Option.some a))) (Runtime.given #[("name", name), ("source", source), ("numeric_mode", numericMode), ("cache", cache), ("device", device)] kwargs))
+def verifyCatalogEntry (name : Arg) (source : Arg := .unset) (inputs : Array NDArray) (numericMode : Arg := .unset) (cache : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 179 "models.verify_catalog_entry" (#[] ++ inputs.map (fun a => ("inputs", Option.some a))) (Runtime.given #[("name", name), ("source", source), ("numeric_mode", numericMode), ("cache", cache), ("device", device)] kwargs)
 
 end Mojolearn.Models
 
 namespace Mojolearn.Models.Tokenizer
 
 /-- The name of a known pre-tokenization pattern spelling ('gpt2', 'llama3' or 'qwen2'), or None for any other value, as JSON text. Python's `models.tokenizer.pattern_name`; returns its output. -/
-def patternName (regex : Arg) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 180 "models.tokenizer.pattern_name" (#[]) (Runtime.given #[("regex", regex)] kwargs))
+def patternName (regex : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 180 "models.tokenizer.pattern_name" (#[]) (Runtime.given #[("regex", regex)] kwargs)
 
 /-- Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets. Arrays: `data` (U8). Python's `models.tokenizer.pretokenize`; returns its output. -/
 def pretokenize (data : NDArray) (pattern : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

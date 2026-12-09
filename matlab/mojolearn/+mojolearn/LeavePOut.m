@@ -17,9 +17,9 @@ classdef LeavePOut < mojolearn.Model
             obj@mojolearn.Model('LeavePOut', varargin{:});
         end
 
-        function varargout = split(obj, varargin)
-            %SPLIT  The Python method split (keywords: groups).
-            [varargout{1:max(nargout, 1)}] = obj.apply('split', varargin{:});
+        function w = split(obj, varargin)
+            %SPLIT  The Python method split (keywords: groups). Lazily: a mojolearn.Windows of {train, test} (w.hasNext(), w.next()), 4096 splits read at a time (split_window); w.Count from get_n_splits; m.apply('split', ...) answers them all.
+            w = mojolearn.Windows(obj, 'split_window', 'get_n_splits', 4096, varargin);
         end
 
         function varargout = split_window(obj, varargin)

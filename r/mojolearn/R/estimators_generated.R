@@ -741,7 +741,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "992435162037107693"
+.ml_schema_hash <- "793820894157888962"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L)
@@ -1376,8 +1376,7 @@
     attributes = c("X_train_", "y_train_", "L_", "alpha_", "log_marginal_likelihood_value_", "info_", "nb_", "_y_train_mean", "_y_train_std", "alpha_used_", "optimizer_runs_", "n_features_in_", "clamped_", "n_clamped_", "kernel_", "input_copied_"),
     readings = c(kernel = "estimator"),
     states = c("kernel_"),
-    model_file = TRUE,
-    answers = list("optimizer_runs_" = list(form = "rows", item_types = list("int", "int", "int", "float")))),
+    model_file = TRUE),
   GaussianProcessClassifier = list(r_class = "mojolearn_gaussian_process_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
     values = c(kernel = "estimator|None", optimizer = "None", n_restarts_optimizer = "int", max_iter_predict = "int", warm_start = "bool", copy_X_train = "bool", random_state = "int|None", multi_class = "str", n_jobs = "int|None", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), latent_mean_and_variance = list(output = "rows", shape = "[n]", query = 4L, call = "result", outputs = c("mean", "var")), log_marginal_likelihood = list(output = "result", shape = "[1]", params = c(theta = "list|None", eval_gradient = "bool", clone_kernel = "bool"), query = 3L, call = "result"), score = list(output = "scalar", shape = NULL)),
@@ -2645,7 +2644,7 @@
     model_file = FALSE),
   LeavePOut = list(r_class = "mojolearn_leave_p_out", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
     values = c(p = "int", device = "str|None"),
-    methods = list(split = list(output = "result", shape = NULL, params = c(groups = "array|list|str|None"), call = "result", outputs = c("train", "train_ends", "test", "test_ends")), split_window = list(output = "result", shape = NULL, params = c(start = "int", count = "int"), query = 1L, call = "result", outputs = c("train", "train_ends", "test", "test_ends")), get_n_splits = list(output = "result", shape = NULL, params = c(groups = "array|list|str|None"), call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, params = c(groups = "array|list|str|None"), call = "result", outputs = c("train", "train_ends", "test", "test_ends"), iterated = list(window = "split_window", total = "get_n_splits", chunk = 4096L)), split_window = list(output = "result", shape = NULL, params = c(start = "int", count = "int"), query = 1L, call = "result", outputs = c("train", "train_ends", "test", "test_ends")), get_n_splits = list(output = "result", shape = NULL, params = c(groups = "array|list|str|None"), call = "result")),
     attributes = c(),
     positions = c("train", "test"),
     model_file = FALSE),
@@ -13095,7 +13094,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "model_selection.get_scorer_names" = list(arrays = c(), values = c(), outputs = c(names = "data")),
   "model_selection.get_scorer" = list(arrays = c(), values = c(scoring = "str|estimator|None"), outputs = c(scorer = "scalar"), handles = list("scorer" = list(family = 57, given = "scoring"))),
   "model_selection.scorer_call" = list(arrays = c("X", "y", "sample_weight"), values = c(scoring = "str|estimator", estimator = "estimator", device = "str|None"), outputs = c(score = "scalar")),
-  "model_selection.cross_validate" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", scoring = "str|estimator|None", cv = "int|estimator|None", n_jobs = "int|None", return_train_score = "bool", return_estimator = "bool", return_indices = "bool", error_score = "str|float|None", device = "str|None"), outputs = c(fit_time = "data", score_time = "data", test_score = "data", train_score = "data", estimator = "data", estimator_family = "data", indices_train = "data", indices_train_ends = "data", indices_test = "data", indices_test_ends = "data"), families = list("estimator" = "estimator_family"), nested = c("indices_train", "indices_test"), sizes = c("estimator_family", "indices_test_ends", "indices_train_ends")),
+  "model_selection.cross_validate" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", scoring = "str|estimator|None", cv = "int|estimator|None", n_jobs = "int|None", return_train_score = "bool", return_estimator = "bool", return_indices = "bool", error_score = "str|float|None", device = "str|None"), outputs = c(fit_time = "data", score_time = "data", test_score = "data", train_score = "data", estimator = "data", estimator_family = "data", indices_train = "data", indices_train_ends = "data", indices_test = "data", indices_test_ends = "data"), state_rows = c("estimator"), nested = c("indices_train", "indices_test"), sizes = c("estimator_family", "indices_test_ends", "indices_train_ends")),
   "model_selection.cross_val_predict" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", cv = "int|estimator|None", n_jobs = "int|None", method = "str", device = "str|None"), outputs = c(predictions = "data")),
   "model_selection.validation_curve" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", param_name = "str", param_range = "list|tuple|array", cv = "int|estimator|None", scoring = "str|estimator|None", n_jobs = "int|None", error_score = "str|float|None", device = "str|None"), outputs = c(train_scores = "data", test_scores = "data")),
   "model_selection.learning_curve" = list(arrays = c("X", "y", "groups"), values = c(estimator = "estimator", train_sizes = "list|tuple|array", cv = "int|estimator|None", scoring = "str|estimator|None", n_jobs = "int|None", shuffle = "bool", random_state = "int|None", error_score = "str|float|None", return_times = "bool", device = "str|None"), outputs = c(train_sizes_abs = "data", train_scores = "data", test_scores = "data", fit_times = "data", score_times = "data")),

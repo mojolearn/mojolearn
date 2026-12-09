@@ -1941,7 +1941,7 @@ def loadStateDict (m : SGD) (state : Arg := .unset) (kwargs : Kwargs := #[]) : I
 
 /-- Python's `SGD.params_resident_available`: the core runs it and returns its output. -/
 def paramsResidentAvailable (m : SGD) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 884 "params_resident_available" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("available", 64)]
+  Runtime.callRich m.model 884 "params_resident_available" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("available", 0)]
 
 /-- Python's `SGD.params_to_device`: the core runs it and returns its output. -/
 def paramsToDevice (m : SGD) (kwargs : Kwargs := #[]) : IO Value := do
@@ -2139,7 +2139,7 @@ def loadStateDict (m : Adam) (state : Arg := .unset) (kwargs : Kwargs := #[]) : 
 
 /-- Python's `Adam.params_resident_available`: the core runs it and returns its output. -/
 def paramsResidentAvailable (m : Adam) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 904 "params_resident_available" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("available", 64)]
+  Runtime.callRich m.model 904 "params_resident_available" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("available", 0)]
 
 /-- Python's `Adam.params_to_device`: the core runs it and returns its output. -/
 def paramsToDevice (m : Adam) (kwargs : Kwargs := #[]) : IO Value := do
@@ -2334,7 +2334,7 @@ def loadStateDict (m : AdamW) (state : Arg := .unset) (kwargs : Kwargs := #[]) :
 
 /-- Python's `AdamW.params_resident_available`: the core runs it and returns its output. -/
 def paramsResidentAvailable (m : AdamW) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 924 "params_resident_available" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("available", 64)]
+  Runtime.callRich m.model 924 "params_resident_available" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("available", 0)]
 
 /-- Python's `AdamW.params_to_device`: the core runs it and returns its output. -/
 def paramsToDevice (m : AdamW) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3272,7 +3272,7 @@ def getGrowthInterval (m : GradScaler) (which : Arg := .unset) (kwargs : Kwargs 
 
 /-- Python's `GradScaler.is_enabled`: the core runs it and returns its output. -/
 def isEnabled (m : GradScaler) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1016 "is_enabled" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("value", 64)]
+  Runtime.callRich m.model 1016 "is_enabled" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `GradScaler.set_growth_factor`: the core runs it and returns its output. -/
 def setGrowthFactor (m : GradScaler) (newFactor : Arg := .unset) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do

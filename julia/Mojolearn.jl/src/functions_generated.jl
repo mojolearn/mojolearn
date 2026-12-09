@@ -111,9 +111,9 @@ const _F_perfect_uplift_curve = _Function("perfect_uplift_curve", _NO_TYPES)
 const _F_perfect_qini_curve = _Function("perfect_qini_curve", _NO_TYPES)
 const _F_uplift_auc_score = _Function("uplift_auc_score", _NO_TYPES)
 const _F_qini_auc_score = _Function("qini_auc_score", _NO_TYPES)
-const _F_check = _Function("check", _NO_TYPES; lists = String["fit"])
-const _F_recipe = _Function("recipe", Dict{String,String}("data" => "dict|None", "fit_params" => "dict|None", "parameters" => "bool|list|None"))
-const _F_verify_check_model = _Function("verify_check_model", _NO_TYPES)
+const _F_check = _Function("check", _NO_TYPES; lists = String["fit"], texts = String["value"])
+const _F_recipe = _Function("recipe", Dict{String,String}("data" => "dict|None", "fit_params" => "dict|None", "parameters" => "bool|list|None"); texts = String["value"])
+const _F_verify_check_model = _Function("verify_check_model", _NO_TYPES; texts = String["value"])
 const _F_chem_read_smiles = _Function("chem.read_smiles", _NO_TYPES)
 const _F_chem_morgan_fingerprint = _Function("chem.morgan_fingerprint", _NO_TYPES)
 const _F_chem_path_fingerprint = _Function("chem.path_fingerprint", _NO_TYPES)
@@ -191,7 +191,7 @@ const _F_image_map_coordinates = _Function("image.map_coordinates", Dict{String,
 const _F_image_spline_filter = _Function("image.spline_filter", Dict{String,String}("output" => "None|array"))
 const _F_image_spline_filter1d = _Function("image.spline_filter1d", Dict{String,String}("output" => "None|array"))
 const _F_image_resample_to_spacing = _Function("image.resample_to_spacing", Dict{String,String}("current_spacing" => "int|float|list|tuple", "new_spacing" => "int|float|list|tuple"))
-const _F_linalg_matmul = _Function("linalg.matmul", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"), follows = Dict{String,String}("product" => "a"))
+const _F_linalg_matmul = _Function("linalg.matmul", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
 const _F_linalg_numeric_mode = _Function("linalg.numeric_mode", _NO_TYPES)
 const _F_linalg_profile = _Function("linalg.profile", _NO_TYPES)
 const _F_linalg_require_identical = _Function("linalg.require_identical", _NO_TYPES)
@@ -217,15 +217,15 @@ const _F_linalg_fast_to_bf16 = _Function("linalg_fast.to_bf16", _NO_TYPES)
 const _F_linalg_fast_from_bf16 = _Function("linalg_fast.from_bf16", _NO_TYPES)
 const _F_linalg_fast_matmul_bf16 = _Function("linalg_fast.matmul_bf16", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
 const _F_matmul = _Function("matmul", Dict{String,String}("out" => "array|None"); dst_of = Dict{String,String}("out" => "product"))
-const _F_SmallByteLanguageModelTrainer_parameter_registry = _Function("SmallByteLanguageModelTrainer.parameter_registry", _NO_TYPES)
-const _F_LanguageModelTrainer_parameter_registry = _Function("LanguageModelTrainer.parameter_registry", _NO_TYPES)
+const _F_SmallByteLanguageModelTrainer_parameter_registry = _Function("SmallByteLanguageModelTrainer.parameter_registry", _NO_TYPES; texts = String["registry"])
+const _F_LanguageModelTrainer_parameter_registry = _Function("LanguageModelTrainer.parameter_registry", _NO_TYPES; texts = String["registry"])
 const _F_lm_corpus_prepare = _Function("lm_corpus.prepare", Dict{String,String}("vocab" => "str|tuple|estimator|None"))
 const _F_lm_corpus_require_vocabulary = _Function("lm_corpus.require_vocabulary", Dict{String,String}("model" => "dict|estimator"))
 const _F_lm_corpus_tokenizer_for = _Function("lm_corpus.tokenizer_for", Dict{String,String}("model" => "dict|estimator", "vocabulary" => "str|tuple|estimator"))
-const _F_models_plan_for = _Function("models.plan_for", _NO_TYPES)
-const _F_models_catalog = _Function("models.catalog", _NO_TYPES)
-const _F_models_verify_catalog_entry = _Function("models.verify_catalog_entry", _NO_TYPES; lists = String["inputs"])
-const _F_models_tokenizer_pattern_name = _Function("models.tokenizer.pattern_name", Dict{String,String}("regex" => "None|array|list|float|int|str|bool|dict|tuple"))
+const _F_models_plan_for = _Function("models.plan_for", _NO_TYPES; texts = String["value"])
+const _F_models_catalog = _Function("models.catalog", _NO_TYPES; texts = String["value"])
+const _F_models_verify_catalog_entry = _Function("models.verify_catalog_entry", _NO_TYPES; lists = String["inputs"], texts = String["value"])
+const _F_models_tokenizer_pattern_name = _Function("models.tokenizer.pattern_name", Dict{String,String}("regex" => "None|array|list|float|int|str|bool|dict|tuple"); texts = String["value"])
 const _F_models_tokenizer_pretokenize = _Function("models.tokenizer.pretokenize", _NO_TYPES)
 const _F_lowbit_pack = _Function("lowbit.pack", _NO_TYPES; lists = String["weights"], named = String["weights"], nested = String["weights"])
 const _F_lowbit_unpack = _Function("lowbit.unpack", _NO_TYPES; lists = String["weights"], named = String["weights"], nested = String["weights"])
@@ -259,8 +259,8 @@ const _F_mcrisk_value_at_risk = _Function("mcrisk.value_at_risk", _NO_TYPES)
 const _F_mcrisk_expected_shortfall = _Function("mcrisk.expected_shortfall", _NO_TYPES)
 const _F_mcrisk_monte_carlo_var = _Function("mcrisk.monte_carlo_var", _NO_TYPES)
 const _F_mcrisk_stress_test = _Function("mcrisk.stress_test", _NO_TYPES)
-const _F_adapters_medimage_read_image = _Function("adapters.medimage.read_image", Dict{String,String}("source" => "str|list"))
-const _F_adapters_medimage_read_mask = _Function("adapters.medimage.read_mask", Dict{String,String}("source" => "str|list"))
+const _F_adapters_medimage_read_image = _Function("adapters.medimage.read_image", Dict{String,String}("source" => "str|list"); texts = String["header"])
+const _F_adapters_medimage_read_mask = _Function("adapters.medimage.read_mask", Dict{String,String}("source" => "str|list"); texts = String["header"])
 const _F_adapters_medimage_one_hot = _Function("adapters.medimage.one_hot", _NO_TYPES)
 const _F_adapters_medimage_read_pairs = _Function("adapters.medimage.read_pairs", Dict{String,String}("images" => "str|list", "masks" => "str|list"))
 const _F_adapters_medimage_write_nifti = _Function("adapters.medimage.write_nifti", _NO_TYPES)
@@ -365,13 +365,13 @@ const _F_model_selection_train_test_split = _Function("model_selection.train_tes
 const _F_model_selection_get_scorer_names = _Function("model_selection.get_scorer_names", _NO_TYPES)
 const _F_model_selection_get_scorer = _Function("model_selection.get_scorer", _NO_TYPES; handles = Dict{String,Tuple{Int64,String}}("scorer" => (57, "scoring")))
 const _F_model_selection_scorer_call = _Function("model_selection.scorer_call", _NO_TYPES)
-const _F_model_selection_cross_validate = _Function("model_selection.cross_validate", _NO_TYPES; nested = String["indices_train", "indices_test"], sizes = String["estimator_family", "indices_test_ends", "indices_train_ends"], families = Dict{String,String}("estimator" => "estimator_family"))
+const _F_model_selection_cross_validate = _Function("model_selection.cross_validate", _NO_TYPES; nested = String["indices_train", "indices_test"], sizes = String["estimator_family", "indices_test_ends", "indices_train_ends"], state_rows = String["estimator"])
 const _F_model_selection_cross_val_predict = _Function("model_selection.cross_val_predict", _NO_TYPES)
 const _F_model_selection_validation_curve = _Function("model_selection.validation_curve", Dict{String,String}("param_range" => "list|tuple|array"))
 const _F_model_selection_learning_curve = _Function("model_selection.learning_curve", Dict{String,String}("train_sizes" => "list|tuple|array"))
 const _F_model_selection_permutation_test_score = _Function("model_selection.permutation_test_score", Dict{String,String}("fit_params" => "dict|None", "params" => "dict|None"))
 const _F_cross_val_score = _Function("cross_val_score", _NO_TYPES)
-const _F_verify_model = _Function("verify_model", _NO_TYPES)
+const _F_verify_model = _Function("verify_model", _NO_TYPES; texts = String["value"])
 const _F_neuralops_gcn_conv = _Function("neuralops.gcn_conv", _NO_TYPES)
 const _F_neuralops_gcn_conv_backward = _Function("neuralops.gcn_conv_backward", _NO_TYPES)
 const _F_neuralops_sage_conv = _Function("neuralops.sage_conv", _NO_TYPES)
@@ -391,7 +391,7 @@ const _F_neuralops_deeponet_backward = _Function("neuralops.deeponet_backward", 
 const _F_import_model = _Function("import_model", Dict{String,String}("shapes" => "dict|None"))
 const _F_importers_supported_ops = _Function("importers.supported_ops", _NO_TYPES)
 const _F_importers_onnx_read = _Function("importers.onnx.read", Dict{String,String}("binding" => "int|float|bool|str|None|tuple|list|dict"))
-const _F_ops_gradcheck = _Function("ops.gradcheck", Dict{String,String}("saved" => "list"); lists = String["inputs"])
+const _F_ops_gradcheck = _Function("ops.gradcheck", Dict{String,String}("saved" => "list"); lists = String["inputs"], texts = String["report"])
 const _F_ops_BatchSource_seal = _Function("ops.BatchSource.seal", _NO_TYPES)
 const _F_training_linear_forward = _Function("training.linear_forward", _NO_TYPES)
 const _F_training_linear_backward = _Function("training.linear_backward", _NO_TYPES)
@@ -399,7 +399,7 @@ const _F_training_rms_norm_forward = _Function("training.rms_norm_forward", _NO_
 const _F_training_rms_norm_backward = _Function("training.rms_norm_backward", _NO_TYPES)
 const _F_training_embedding_forward = _Function("training.embedding_forward", _NO_TYPES)
 const _F_training_embedding_backward = _Function("training.embedding_backward", _NO_TYPES)
-const _F_training_accumulation_is_aligned = _Function("training.accumulation_is_aligned", _NO_TYPES)
+const _F_training_accumulation_is_aligned = _Function("training.accumulation_is_aligned", _NO_TYPES; texts = String["aligned"])
 const _F_training_accumulate_grads = _Function("training.accumulate_grads", _NO_TYPES; lists = String["microbatch_grads"], named = String["microbatch_grads"], nested = String["combined"])
 const _F_training_chunked_lm_head_loss = _Function("training.chunked_lm_head_loss", _NO_TYPES)
 const _F_training_mlp_inference_sessions = _Function("training.mlp_inference_sessions", _NO_TYPES; lists = String["inputs"])
@@ -412,8 +412,8 @@ const _F_cross_entropy = _Function("cross_entropy", _NO_TYPES)
 const _F_layer_norm_forward = _Function("layer_norm_forward", Dict{String,String}("normalized_shape" => "int|tuple|list|None"))
 const _F_layer_norm_backward = _Function("layer_norm_backward", Dict{String,String}("normalized_shape" => "int|tuple|list|None"))
 const _F_optimize_solve_qp = _Function("optimize.solve_qp", _NO_TYPES)
-const _F_optimize_linprog = _Function("optimize.linprog", Dict{String,String}("options" => "dict|None"))
-const _F_optimize_minimize = _Function("optimize.minimize", Dict{String,String}("options" => "dict|None"))
+const _F_optimize_linprog = _Function("optimize.linprog", Dict{String,String}("options" => "dict|None"); texts = String["success"])
+const _F_optimize_minimize = _Function("optimize.minimize", Dict{String,String}("options" => "dict|None"); texts = String["success"])
 const _F_parallel_classical_fit_logistic = _Function("parallel_classical.fit_logistic", Dict{String,String}("devices" => "list|tuple"))
 const _F_parallel_classical_fit_exponential_smoothing = _Function("parallel_classical.fit_exponential_smoothing", Dict{String,String}("devices" => "list|tuple"))
 const _F_parallel_classical_fit_gram_estimator = _Function("parallel_classical.fit_gram_estimator", Dict{String,String}("devices" => "list|tuple"))
@@ -467,10 +467,10 @@ const _F_pharmacometrics_vpc = _Function("pharmacometrics.vpc", Dict{String,Stri
 const _F_pharmacometrics_npde = _Function("pharmacometrics.npde", _NO_TYPES)
 const _F_pharmacometrics_expm = _Function("pharmacometrics.expm", _NO_TYPES)
 const _F_pharmacometrics_expm_multiply = _Function("pharmacometrics.expm_multiply", Dict{String,String}("t" => "float|array|None"))
-const _F_pharmacometrics_read_nmtran = _Function("pharmacometrics.read_nmtran", _NO_TYPES)
+const _F_pharmacometrics_read_nmtran = _Function("pharmacometrics.read_nmtran", _NO_TYPES; texts = String["value"])
 const _F_pharmadev_nca = _Function("pharmadev.nca", _NO_TYPES)
-const _F_pharmadev_bioequivalence = _Function("pharmadev.bioequivalence", _NO_TYPES)
-const _F_pharmadev_drm = _Function("pharmadev.drm", _NO_TYPES)
+const _F_pharmadev_bioequivalence = _Function("pharmadev.bioequivalence", _NO_TYPES; texts = String["bioequivalent"])
+const _F_pharmadev_drm = _Function("pharmadev.drm", _NO_TYPES; texts = String["converged"])
 const _F_pharmadev_pbpk_simulate = _Function("pharmadev.pbpk_simulate", _NO_TYPES)
 const _F_portfolio_min_variance = _Function("portfolio.min_variance", _NO_TYPES)
 const _F_portfolio_mean_variance = _Function("portfolio.mean_variance", _NO_TYPES)
@@ -488,32 +488,32 @@ const _F_mutual_info_classif = _Function("mutual_info_classif", Dict{String,Stri
 const _F_mutual_info_regression = _Function("mutual_info_regression", Dict{String,String}("discrete_features" => "str|bool|array|list"))
 const _F_rankdata = _Function("rankdata", _NO_TYPES)
 const _F_rank_genes_groups = _Function("rank_genes_groups", Dict{String,String}("groups" => "str|list|array"))
-const _F_verify_recipe = _Function("verify_recipe", _NO_TYPES)
+const _F_verify_recipe = _Function("verify_recipe", _NO_TYPES; texts = String["value"])
 const _F_resample_bootstrap = _Function("resample.bootstrap", _NO_TYPES; lists = String["data"])
 const _F_resample_permutation_test = _Function("resample.permutation_test", _NO_TYPES)
 const _F_resample_monte_carlo_integrate = _Function("resample.monte_carlo_integrate", Dict{String,String}("lower" => "list|tuple|array", "upper" => "list|tuple|array"))
 const _F_resample_resample_indices = _Function("resample.resample_indices", _NO_TYPES; positions = String["indices"])
 const _F_resample_resample = _Function("resample.resample", Dict{String,String}("stratify" => "array|None", "sample_weight" => "array|None"); lists = String["arrays"], named = String["arrays"], nested = String["resampled"])
-const _F_numeric_mode = _Function("numeric_mode", _NO_TYPES)
-const _F_vendor = _Function("vendor", _NO_TYPES)
-const _F_gpu_arch = _Function("gpu_arch", _NO_TYPES)
-const _F_gpu_arch_how = _Function("gpu_arch_how", _NO_TYPES)
-const _F_runtime_report = _Function("runtime_report", _NO_TYPES)
-const _F_numeric_profile = _Function("numeric_profile", _NO_TYPES)
-const _F_set_numeric_profile = _Function("set_numeric_profile", _NO_TYPES)
-const _F_numeric_profiles = _Function("numeric_profiles", _NO_TYPES)
-const _F_numeric_profile_measured = _Function("numeric_profile_measured", _NO_TYPES)
-const _F_digest = _Function("digest", _NO_TYPES; lists = String["items"])
-const _F_set_numeric_mode = _Function("set_numeric_mode", _NO_TYPES)
-const _F_activity_begin = _Function("activity_begin", _NO_TYPES)
-const _F_activity_end = _Function("activity_end", _NO_TYPES)
-const _F_check_verdict = _Function("check_verdict", _NO_TYPES; lists = String["gpu", "cpu"])
-const _F_mode_policy_mask = _Function("mode_policy_mask", _NO_TYPES)
-const _F_cite = _Function("cite", _NO_TYPES)
-const _F_resident_open = _Function("resident_open", _NO_TYPES)
-const _F_resident_close = _Function("resident_close", _NO_TYPES)
-const _F_resident_stats = _Function("resident_stats", _NO_TYPES)
-const _F_array_reduce = _Function("array_reduce", _NO_TYPES)
+const _F_numeric_mode = _Function("numeric_mode", _NO_TYPES; texts = String["value"])
+const _F_vendor = _Function("vendor", _NO_TYPES; texts = String["value"])
+const _F_gpu_arch = _Function("gpu_arch", _NO_TYPES; texts = String["value"])
+const _F_gpu_arch_how = _Function("gpu_arch_how", _NO_TYPES; texts = String["value"])
+const _F_runtime_report = _Function("runtime_report", _NO_TYPES; texts = String["value"])
+const _F_numeric_profile = _Function("numeric_profile", _NO_TYPES; texts = String["value"])
+const _F_set_numeric_profile = _Function("set_numeric_profile", _NO_TYPES; texts = String["value"])
+const _F_numeric_profiles = _Function("numeric_profiles", _NO_TYPES; texts = String["value"])
+const _F_numeric_profile_measured = _Function("numeric_profile_measured", _NO_TYPES; texts = String["value"])
+const _F_digest = _Function("digest", _NO_TYPES; lists = String["items"], texts = String["value"])
+const _F_set_numeric_mode = _Function("set_numeric_mode", _NO_TYPES; texts = String["value"])
+const _F_activity_begin = _Function("activity_begin", _NO_TYPES; texts = String["value"])
+const _F_activity_end = _Function("activity_end", _NO_TYPES; texts = String["value"])
+const _F_check_verdict = _Function("check_verdict", _NO_TYPES; lists = String["gpu", "cpu"], texts = String["value"])
+const _F_mode_policy_mask = _Function("mode_policy_mask", _NO_TYPES; texts = String["value"])
+const _F_cite = _Function("cite", _NO_TYPES; texts = String["value"])
+const _F_resident_open = _Function("resident_open", _NO_TYPES; texts = String["value"])
+const _F_resident_close = _Function("resident_close", _NO_TYPES; texts = String["value"])
+const _F_resident_stats = _Function("resident_stats", _NO_TYPES; texts = String["value"])
+const _F_array_reduce = _Function("array_reduce", _NO_TYPES; texts = String["value"])
 const _F_models_safetensors_widen_f16 = _Function("models.safetensors.widen_f16", _NO_TYPES)
 const _F_woe_binning = _Function("woe_binning", Dict{String,String}("dtype" => "str|None|list", "user_splits" => "list|array|None", "class_weight" => "str|dict|None", "outlier_params" => "dict|None", "user_splits_fixed" => "list|array|None"); nested = String["splits", "categories", "category_bins"], sizes = String["n_categories", "n_splits"])
 const _F_woe_transform = _Function("woe_transform", _NO_TYPES)
@@ -563,9 +563,9 @@ const _F_signal_lombscargle_model = _Function("signal.lombscargle_model", _NO_TY
 const _F_signal_lombscargle_false_alarm_probability = _Function("signal.lombscargle_false_alarm_probability", _NO_TYPES)
 const _F_signal_psd_array_multitaper = _Function("signal.psd_array_multitaper", _NO_TYPES)
 const _F_signal_multitaper_ftest = _Function("signal.multitaper_ftest", _NO_TYPES)
-const _F_adapters_single_cell_single_cell_plan = _Function("adapters.single_cell.single_cell_plan", _NO_TYPES)
+const _F_adapters_single_cell_single_cell_plan = _Function("adapters.single_cell.single_cell_plan", _NO_TYPES; texts = String["value"])
 const _F_adapters_single_cell_name_positions = _Function("adapters.single_cell.name_positions", Dict{String,String}("index" => "list", "names" => "list|None"))
-const _F_adapters_single_cell_intersect_names = _Function("adapters.single_cell.intersect_names", Dict{String,String}("names" => "list"))
+const _F_adapters_single_cell_intersect_names = _Function("adapters.single_cell.intersect_names", Dict{String,String}("names" => "list"); texts = String["keep", "subset"])
 const _F_adapters_single_cell_long_frame = _Function("adapters.single_cell.long_frame", _NO_TYPES)
 const _F_mannwhitneyu = _Function("mannwhitneyu", _NO_TYPES)
 const _F_ranksums = _Function("ranksums", _NO_TYPES)
@@ -586,26 +586,26 @@ const _F_brier_score = _Function("brier_score", _NO_TYPES)
 const _F_integrated_brier_score = _Function("integrated_brier_score", _NO_TYPES)
 const _F_kpss_test = _Function("kpss_test", _NO_TYPES)
 const _F_select_d = _Function("select_d", _NO_TYPES)
-const _F_verify_lanes = _Function("verify_lanes", _NO_TYPES)
-const _F_verify_tamper_test = _Function("verify_tamper_test", _NO_TYPES)
-const _F_verify_cross_check = _Function("verify_cross_check", _NO_TYPES)
-const _F_verify_compare = _Function("verify_compare", _NO_TYPES)
-const _F_verify_commitment = _Function("verify_commitment", _NO_TYPES)
-const _F_verify_challenge = _Function("verify_challenge", _NO_TYPES)
-const _F_verify_report = _Function("verify_report", _NO_TYPES)
-const _F_verify_env = _Function("verify_env", _NO_TYPES)
-const _F_verify_check_fixture = _Function("verify_check_fixture", _NO_TYPES)
-const _F_verify_install_reference = _Function("verify_install_reference", _NO_TYPES)
-const _F_verify_identity = _Function("verify_identity", _NO_TYPES)
-const _F_verify_generation = _Function("verify_generation", _NO_TYPES)
-const _F_verify_causal_lm = _Function("verify_causal_lm", _NO_TYPES)
-const _F_verify_graph = _Function("verify_graph", _NO_TYPES)
-const _F_verify_distributed_program = _Function("verify_distributed_program", _NO_TYPES)
-const _F_verify_partitioned_program = _Function("verify_partitioned_program", _NO_TYPES)
-const _F_conformance_export = _Function("conformance_export", _NO_TYPES)
-const _F_conformance_validate = _Function("conformance_validate", _NO_TYPES)
-const _F_conformance_diff = _Function("conformance_diff", _NO_TYPES)
-const _F_verify_show_paths = _Function("verify_show_paths", _NO_TYPES)
+const _F_verify_lanes = _Function("verify_lanes", _NO_TYPES; texts = String["value"])
+const _F_verify_tamper_test = _Function("verify_tamper_test", _NO_TYPES; texts = String["value"])
+const _F_verify_cross_check = _Function("verify_cross_check", _NO_TYPES; texts = String["value"])
+const _F_verify_compare = _Function("verify_compare", _NO_TYPES; texts = String["value"])
+const _F_verify_commitment = _Function("verify_commitment", _NO_TYPES; texts = String["value"])
+const _F_verify_challenge = _Function("verify_challenge", _NO_TYPES; texts = String["value"])
+const _F_verify_report = _Function("verify_report", _NO_TYPES; texts = String["value"])
+const _F_verify_env = _Function("verify_env", _NO_TYPES; texts = String["value"])
+const _F_verify_check_fixture = _Function("verify_check_fixture", _NO_TYPES; texts = String["value"])
+const _F_verify_install_reference = _Function("verify_install_reference", _NO_TYPES; texts = String["value"])
+const _F_verify_identity = _Function("verify_identity", _NO_TYPES; texts = String["value"])
+const _F_verify_generation = _Function("verify_generation", _NO_TYPES; texts = String["value"])
+const _F_verify_causal_lm = _Function("verify_causal_lm", _NO_TYPES; texts = String["value"])
+const _F_verify_graph = _Function("verify_graph", _NO_TYPES; texts = String["value"])
+const _F_verify_distributed_program = _Function("verify_distributed_program", _NO_TYPES; texts = String["value"])
+const _F_verify_partitioned_program = _Function("verify_partitioned_program", _NO_TYPES; texts = String["value"])
+const _F_conformance_export = _Function("conformance_export", _NO_TYPES; texts = String["value"])
+const _F_conformance_validate = _Function("conformance_validate", _NO_TYPES; texts = String["value"])
+const _F_conformance_diff = _Function("conformance_diff", _NO_TYPES; texts = String["value"])
+const _F_verify_show_paths = _Function("verify_show_paths", _NO_TYPES; texts = String["value"])
 # every function slot, found once by __init__ (src/Mojolearn.jl)
 const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_compute_propensity_score, _F_trim_propensity, _F_overlap_diagnostics, _F_uplift_curve, _F_qini_curve, _F_perfect_uplift_curve, _F_perfect_qini_curve, _F_uplift_auc_score, _F_qini_auc_score, _F_check, _F_recipe, _F_verify_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_cross_vendor_ordered_fold, _F_cross_vendor_fold_pair, _F_cross_vendor_state_hash, _F_cross_vendor_trainer_state_hash, _F_lu_factor, _F_lu_solve, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_host_model, _F_host_predict, _F_host_predict_proba, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_matmul_fused, _F_linalg_fast_has_fused, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_SmallByteLanguageModelTrainer_parameter_registry, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_model_selection_scorer_call, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_cross_val_score, _F_verify_model, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_training_numeric_mode_used, _F_training_vendor_used, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_parallel_classical_fit_logistic, _F_parallel_classical_fit_exponential_smoothing, _F_parallel_classical_fit_gram_estimator, _F_parallel_classical_fit_arima, _F_parallel_classical_fit_kmeans, _F_parallel_classical_fit_coordinate_descent, _F_parallel_classical_fit_svm, _F_parallel_classical_predict_svm, _F_parallel_classical_fit_gaussian_process, _F_parallel_classical_predict_gaussian_process, _F_parallel_classical_fit_dbscan, _F_parallel_classical_fit_gaussian_mixture, _F_parallel_classical_predict_gaussian_mixture, _F_parallel_classical_bootstrap, _F_parallel_classical_permutation_test, _F_parallel_classical_monte_carlo_integrate, _F_parallel_classical_fit_hdbscan, _F_parallel_classical_fit_cholesky, _F_parallel_classical_solve_cholesky, _F_parallel_classical_fit_kernel_method, _F_parallel_classical_apply_kernel_method, _F_parallel_classical_transform_rbf_sampler, _F_parallel_classical_device_plan_log, _F_parallel_ensemble_fit_boosting, _F_parallel_ensemble_fit_forest, _F_parallel_ensemble_fit_isolation_forest, _F_parallel_ensemble_score_isolation_forest, _F_parallel_ensemble_fit_ordered_rmse, _F_parallel_ensemble_fit_feature_freq, _F_parallel_forecasting_predict_arima, _F_parallel_forecasting_forecast_arima, _F_parallel_forecasting_predict_exponential_smoothing, _F_parallel_forecasting_forecast_exponential_smoothing, _F_parallel_gaussian_process_fit_gaussian_process_classifier, _F_parallel_gaussian_process_predict_gaussian_process_classifier, _F_parallel_graph_fit_graph, _F_parallel_graph_transform_umap, _F_parallel_model_selection_cross_val_score, _F_parallel_preprocessing_fit_scaler, _F_parallel_preprocessing_transform_scaler, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_verify_recipe, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_activity_begin, _F_activity_end, _F_check_verdict, _F_mode_policy_mask, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d, _F_verify_lanes, _F_verify_tamper_test, _F_verify_cross_check, _F_verify_compare, _F_verify_commitment, _F_verify_challenge, _F_verify_report, _F_verify_env, _F_verify_check_fixture, _F_verify_install_reference, _F_verify_identity, _F_verify_generation, _F_verify_causal_lm, _F_verify_graph, _F_verify_distributed_program, _F_verify_partitioned_program, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_verify_show_paths]
 
@@ -835,7 +835,7 @@ Run one method of a fitted estimator on the GPU and on the CPU and compare the t
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-check(X; estimator, method = Mojolearn._UNSET, fit = nothing, fit_both = Mojolearn._UNSET, max_rows = Mojolearn._UNSET, library = Mojolearn._UNSET, result_class = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_check, (X = X, fit = fit), (estimator = estimator, method = method, fit_both = fit_both, max_rows = max_rows, library = library, result_class = result_class), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+check(X; estimator, method = Mojolearn._UNSET, fit = nothing, fit_both = Mojolearn._UNSET, max_rows = Mojolearn._UNSET, library = Mojolearn._UNSET, result_class = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_check, (X = X, fit = fit), (estimator = estimator, method = method, fit_both = fit_both, max_rows = max_rows, library = library, result_class = result_class), kwargs)
 
 export check
 
@@ -859,7 +859,7 @@ Describe how a model is made, as a recipe that verify fits from scratch on every
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-recipe(; model, X = nothing, y = nothing, data = Mojolearn._UNSET, fit_params = Mojolearn._UNSET, X_test = nothing, method = Mojolearn._UNSET, predict_on = Mojolearn._UNSET, score = Mojolearn._UNSET, digest = Mojolearn._UNSET, parameters = Mojolearn._UNSET, path = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_recipe, (X = X, y = y, X_test = X_test), (model = model, data = data, fit_params = fit_params, method = method, predict_on = predict_on, score = score, digest = digest, parameters = parameters, path = path), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+recipe(; model, X = nothing, y = nothing, data = Mojolearn._UNSET, fit_params = Mojolearn._UNSET, X_test = nothing, method = Mojolearn._UNSET, predict_on = Mojolearn._UNSET, score = Mojolearn._UNSET, digest = Mojolearn._UNSET, parameters = Mojolearn._UNSET, path = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_recipe, (X = X, y = y, X_test = X_test), (model = model, data = data, fit_params = fit_params, method = method, predict_on = predict_on, score = score, digest = digest, parameters = parameters, path = path), kwargs)
 
 export recipe
 
@@ -877,7 +877,7 @@ Check a saved model file on this machine: its bytes are hashed (SHA-256) and, gi
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_check_model(; path, inputs = Mojolearn._UNSET, method = Mojolearn._UNSET, estimator = Mojolearn._UNSET, library = Mojolearn._UNSET, sha256 = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_check_model, NamedTuple(), (path = path, inputs = inputs, method = method, estimator = estimator, library = library, sha256 = sha256), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_check_model(; path, inputs = Mojolearn._UNSET, method = Mojolearn._UNSET, estimator = Mojolearn._UNSET, library = Mojolearn._UNSET, sha256 = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_check_model, NamedTuple(), (path = path, inputs = inputs, method = method, estimator = estimator, library = library, sha256 = sha256), kwargs)
 
 export verify_check_model
 
@@ -1378,7 +1378,7 @@ Name, shape, offset and size of every parameter tensor of a model shape, in the 
 
 Returns its output, or a NamedTuple of its outputs by name (registry).
 """
-SmallByteLanguageModelTrainer_parameter_registry(; shape = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_SmallByteLanguageModelTrainer_parameter_registry, NamedTuple(), (shape = shape,), kwargs); texts = Dict{String,String}("registry" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+SmallByteLanguageModelTrainer_parameter_registry(; shape = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_SmallByteLanguageModelTrainer_parameter_registry, NamedTuple(), (shape = shape,), kwargs)
 
 export SmallByteLanguageModelTrainer_parameter_registry
 
@@ -1391,7 +1391,7 @@ Name, shape, offset and size of every parameter tensor of a model shape, in the 
 
 Returns its output, or a NamedTuple of its outputs by name (registry).
 """
-LanguageModelTrainer_parameter_registry(; shape = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_LanguageModelTrainer_parameter_registry, NamedTuple(), (shape = shape,), kwargs); texts = Dict{String,String}("registry" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+LanguageModelTrainer_parameter_registry(; shape = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_LanguageModelTrainer_parameter_registry, NamedTuple(), (shape = shape,), kwargs)
 
 export LanguageModelTrainer_parameter_registry
 
@@ -1430,7 +1430,7 @@ Run a saved model (a Program file, a Sequential checkpoint or a Sequential expor
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_model(; path, inputs = Mojolearn._UNSET, expect = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, no_sidecar = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_model, NamedTuple(), (path = path, inputs = inputs, expect = expect, numeric_mode = numeric_mode, device = device, no_sidecar = no_sidecar), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_model(; path, inputs = Mojolearn._UNSET, expect = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, no_sidecar = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_model, NamedTuple(), (path = path, inputs = inputs, expect = expect, numeric_mode = numeric_mode, device = device, no_sidecar = no_sidecar), kwargs)
 
 export verify_model
 
@@ -1446,7 +1446,7 @@ Import an exported ONNX model for native inference: an ImportedProgram with inpu
 
 Returns its output, or a NamedTuple of its outputs by name (program).
 """
-import_model(; source, shapes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_import_model, NamedTuple(), (source = source, shapes = shapes, numeric_mode = numeric_mode, device = device), kwargs); texts = Dict{String,String}(), states = Dict{String,String}("program" => "ImportedProgram"), parts = Pair{String,Vector{Pair{String,String}}}[])
+import_model(; source, shapes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_import_model, NamedTuple(), (source = source, shapes = shapes, numeric_mode = numeric_mode, device = device), kwargs); states = Dict{String,String}("program" => "ImportedProgram"), parts = Pair{String,Vector{Pair{String,String}}}[])
 
 export import_model
 
@@ -1689,7 +1689,7 @@ Verify your algorithm: make the model a recipe describes (an estimator and its p
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_recipe(; recipe, against = Mojolearn._UNSET, record_out = Mojolearn._UNSET, tamper_test = Mojolearn._UNSET, save = Mojolearn._UNSET, library = Mojolearn._UNSET, result_only = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_recipe, NamedTuple(), (recipe = recipe, against = against, record_out = record_out, tamper_test = tamper_test, save = save, library = library, result_only = result_only), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_recipe(; recipe, against = Mojolearn._UNSET, record_out = Mojolearn._UNSET, tamper_test = Mojolearn._UNSET, save = Mojolearn._UNSET, library = Mojolearn._UNSET, result_only = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_recipe, NamedTuple(), (recipe = recipe, against = against, record_out = record_out, tamper_test = tamper_test, save = save, library = library, result_only = result_only), kwargs)
 
 export verify_recipe
 
@@ -1701,7 +1701,7 @@ The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-numeric_mode(; kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_numeric_mode, NamedTuple(), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+numeric_mode(; kwargs...) = Mojolearn._function_call(Mojolearn._F_numeric_mode, NamedTuple(), NamedTuple(), kwargs)
 
 export numeric_mode
 
@@ -1713,7 +1713,7 @@ The GPU programming interface this core library was compiled for ('metal', 'cuda
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-vendor(; kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_vendor, NamedTuple(), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+vendor(; kwargs...) = Mojolearn._function_call(Mojolearn._F_vendor, NamedTuple(), NamedTuple(), kwargs)
 
 export vendor
 
@@ -1725,7 +1725,7 @@ The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-gpu_arch(; kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_gpu_arch, NamedTuple(), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+gpu_arch(; kwargs...) = Mojolearn._function_call(Mojolearn._F_gpu_arch, NamedTuple(), NamedTuple(), kwargs)
 
 export gpu_arch
 
@@ -1737,7 +1737,7 @@ How the GPU architecture of this core library was chosen, as a sentence; null fo
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-gpu_arch_how(; kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_gpu_arch_how, NamedTuple(), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+gpu_arch_how(; kwargs...) = Mojolearn._function_call(Mojolearn._F_gpu_arch_how, NamedTuple(), NamedTuple(), kwargs)
 
 export gpu_arch_how
 
@@ -1749,7 +1749,7 @@ What this core library is, as a JSON object with the keys of the Python package'
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-runtime_report(; kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_runtime_report, NamedTuple(), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+runtime_report(; kwargs...) = Mojolearn._function_call(Mojolearn._F_runtime_report, NamedTuple(), NamedTuple(), kwargs)
 
 export runtime_report
 
@@ -1762,7 +1762,7 @@ The numeric profile used when a call names none: the number format the matrix pr
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-numeric_profile(; use = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_numeric_profile, NamedTuple(), (use = use,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+numeric_profile(; use = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_numeric_profile, NamedTuple(), (use = use,), kwargs)
 
 export numeric_profile
 
@@ -1776,7 +1776,7 @@ Set the process-wide default numeric profile for 'inference' or 'training' and r
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-set_numeric_profile(; name, use = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_set_numeric_profile, NamedTuple(), (name = name, use = use), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+set_numeric_profile(; name, use = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_set_numeric_profile, NamedTuple(), (name = name, use = use), kwargs)
 
 export set_numeric_profile
 
@@ -1788,7 +1788,7 @@ Every registered numeric profile, the baseline first: one record per profile wit
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-numeric_profiles(; kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_numeric_profiles, NamedTuple(), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+numeric_profiles(; kwargs...) = Mojolearn._function_call(Mojolearn._F_numeric_profiles, NamedTuple(), NamedTuple(), kwargs)
 
 export numeric_profiles
 
@@ -1802,7 +1802,7 @@ Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an o
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-numeric_profile_measured(; profile, vendor = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_numeric_profile_measured, NamedTuple(), (profile = profile, vendor = vendor), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+numeric_profile_measured(; profile, vendor = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_numeric_profile_measured, NamedTuple(), (profile = profile, vendor = vendor), kwargs)
 
 export numeric_profile_measured
 
@@ -1815,7 +1815,7 @@ The hash of a value, as 64 lower-case hex digits (JSON text): the same string as
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-digest(value; kwargs...) = Mojolearn._function_finish(Mojolearn._digest_call(Mojolearn._F_digest, value, "value", "structure", "items", kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+digest(value; kwargs...) = Mojolearn._digest_call(Mojolearn._F_digest, value, "value", "structure", "items", kwargs)
 
 export digest
 
@@ -1828,7 +1828,7 @@ Set the default numeric mode ('identical' or 'fast'; None keeps it) and return t
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-set_numeric_mode(; mode, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_set_numeric_mode, NamedTuple(), (mode = mode,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+set_numeric_mode(; mode, kwargs...) = Mojolearn._function_call(Mojolearn._F_set_numeric_mode, NamedTuple(), (mode = mode,), kwargs)
 
 export set_numeric_mode
 
@@ -1840,7 +1840,7 @@ Start this library's activity record: from now on it counts the GPU launches, th
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-activity_begin(; kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_activity_begin, NamedTuple(), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+activity_begin(; kwargs...) = Mojolearn._function_call(Mojolearn._F_activity_begin, NamedTuple(), NamedTuple(), kwargs)
 
 export activity_begin
 
@@ -1852,7 +1852,7 @@ Stop this library's activity record and return what it counted since activity_be
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-activity_end(; kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_activity_end, NamedTuple(), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+activity_end(; kwargs...) = Mojolearn._function_call(Mojolearn._F_activity_end, NamedTuple(), NamedTuple(), kwargs)
 
 export activity_end
 
@@ -1866,7 +1866,7 @@ The verdict of check(): compares the outputs of the same call on the GPU library
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-check_verdict(; gpu = nothing, cpu = nothing, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_check_verdict, (gpu = gpu, cpu = cpu), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+check_verdict(; gpu = nothing, cpu = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_check_verdict, (gpu = gpu, cpu = cpu), NamedTuple(), kwargs)
 
 export check_verdict
 
@@ -1878,7 +1878,7 @@ The numeric relaxations this core library was compiled with, as JSON text (an in
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-mode_policy_mask(; kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_mode_policy_mask, NamedTuple(), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+mode_policy_mask(; kwargs...) = Mojolearn._function_call(Mojolearn._F_mode_policy_mask, NamedTuple(), NamedTuple(), kwargs)
 
 export mode_policy_mask
 
@@ -1890,7 +1890,7 @@ How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-cite(; kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_cite, NamedTuple(), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+cite(; kwargs...) = Mojolearn._function_call(Mojolearn._F_cite, NamedTuple(), NamedTuple(), kwargs)
 
 export cite
 
@@ -1903,7 +1903,7 @@ Open a resident scope on the calling thread and return its handle (a JSON intege
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-resident_open(; min_words = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_resident_open, NamedTuple(), (min_words = min_words,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+resident_open(; min_words = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resident_open, NamedTuple(), (min_words = min_words,), kwargs)
 
 export resident_open
 
@@ -1916,7 +1916,7 @@ Close the resident scope `scope` (a handle resident_open returned on this thread
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-resident_close(; scope, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_resident_close, NamedTuple(), (scope = scope,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+resident_close(; scope, kwargs...) = Mojolearn._function_call(Mojolearn._F_resident_close, NamedTuple(), (scope = scope,), kwargs)
 
 export resident_close
 
@@ -1929,7 +1929,7 @@ What a resident scope kept: for each family's cache, [uploads, hits] (the upload
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-resident_stats(; scope = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_resident_stats, NamedTuple(), (scope = scope,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+resident_stats(; scope = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resident_stats, NamedTuple(), (scope = scope,), kwargs)
 
 export resident_stats
 
@@ -1943,7 +1943,7 @@ A reduction of an array of any rank over its elements in storage order, as JSON 
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-array_reduce(a; what, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_array_reduce, (a = a,), (what = what,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+array_reduce(a; what, kwargs...) = Mojolearn._function_call(Mojolearn._F_array_reduce, (a = a,), (what = what,), kwargs)
 
 export array_reduce
 
@@ -2547,7 +2547,7 @@ Verify this library's bits: run the core verify's lanes (every lane, the lanes n
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_lanes(; lanes = Mojolearn._UNSET, profile = Mojolearn._UNSET, quick = Mojolearn._UNSET, repeats = Mojolearn._UNSET, tamper = Mojolearn._UNSET, smoke = Mojolearn._UNSET, out = Mojolearn._UNSET, as_json = Mojolearn._UNSET, units = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_lanes, NamedTuple(), (lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_lanes(; lanes = Mojolearn._UNSET, profile = Mojolearn._UNSET, quick = Mojolearn._UNSET, repeats = Mojolearn._UNSET, tamper = Mojolearn._UNSET, smoke = Mojolearn._UNSET, out = Mojolearn._UNSET, as_json = Mojolearn._UNSET, units = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_lanes, NamedTuple(), (lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units), kwargs)
 
 export verify_lanes
 
@@ -2561,7 +2561,7 @@ Show the verify catches a change: run each lane named (default: the first lane) 
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_tamper_test(; lanes = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_tamper_test, NamedTuple(), (lanes = lanes, as_json = as_json), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_tamper_test(; lanes = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_tamper_test, NamedTuple(), (lanes = lanes, as_json = as_json), kwargs)
 
 export verify_tamper_test
 
@@ -2577,7 +2577,7 @@ Compare this GPU against this machine's CPU: the lanes (quick: one per family; d
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_cross_check(; scope = Mojolearn._UNSET, lanes = Mojolearn._UNSET, library = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_cross_check, NamedTuple(), (scope = scope, lanes = lanes, library = library, as_json = as_json), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_cross_check(; scope = Mojolearn._UNSET, lanes = Mojolearn._UNSET, library = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_cross_check, NamedTuple(), (scope = scope, lanes = lanes, library = library, as_json = as_json), kwargs)
 
 export verify_cross_check
 
@@ -2596,7 +2596,7 @@ Compare two evidence documents without running anything: every lane's digests ag
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_compare(; a, b, commitment_a = Mojolearn._UNSET, commitment_b = Mojolearn._UNSET, challenge_commitment_a = Mojolearn._UNSET, challenge_commitment_b = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_compare, NamedTuple(), (a = a, b = b, commitment_a = commitment_a, commitment_b = commitment_b, challenge_commitment_a = challenge_commitment_a, challenge_commitment_b = challenge_commitment_b, as_json = as_json), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_compare(; a, b, commitment_a = Mojolearn._UNSET, commitment_b = Mojolearn._UNSET, challenge_commitment_a = Mojolearn._UNSET, challenge_commitment_b = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_compare, NamedTuple(), (a = a, b = b, commitment_a = commitment_a, commitment_b = commitment_b, challenge_commitment_a = challenge_commitment_a, challenge_commitment_b = challenge_commitment_b, as_json = as_json), kwargs)
 
 export verify_compare
 
@@ -2609,7 +2609,7 @@ Commit to your own evidence document before you see the other party's: a random 
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_commitment(; doc, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_commitment, NamedTuple(), (doc = doc,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_commitment(; doc, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_commitment, NamedTuple(), (doc = doc,), kwargs)
 
 export verify_commitment
 
@@ -2624,7 +2624,7 @@ Answer a challenge neither party chose: the challenge is the two published commi
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_challenge(; doc, challenge_from_a, challenge_from_b, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_challenge, NamedTuple(), (doc = doc, challenge_from_a = challenge_from_a, challenge_from_b = challenge_from_b), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_challenge(; doc, challenge_from_a, challenge_from_b, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_challenge, NamedTuple(), (doc = doc, challenge_from_a = challenge_from_a, challenge_from_b = challenge_from_b), kwargs)
 
 export verify_challenge
 
@@ -2637,7 +2637,7 @@ The references this library carries, without running anything: the lanes backed 
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_report(; as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_report, NamedTuple(), (as_json = as_json,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_report(; as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_report, NamedTuple(), (as_json = as_json,), kwargs)
 
 export verify_report
 
@@ -2650,7 +2650,7 @@ What this library is, without touching a device: its version, numeric mode and h
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_env(; as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_env, NamedTuple(), (as_json = as_json,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_env(; as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_env, NamedTuple(), (as_json = as_json,), kwargs)
 
 export verify_env
 
@@ -2664,7 +2664,7 @@ Rebuild every verify lane's input bytes and hash them, with no fit and no device
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_check_fixture(; expect = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_check_fixture, NamedTuple(), (expect = expect, as_json = as_json), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_check_fixture(; expect = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_check_fixture, NamedTuple(), (expect = expect, as_json = as_json), kwargs)
 
 export verify_check_fixture
 
@@ -2679,7 +2679,7 @@ Install an agreed pair of evidence documents as references: the CPU column's doc
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_install_reference(; produced, confirmed, out, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_install_reference, NamedTuple(), (produced = produced, confirmed = confirmed, out = out), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_install_reference(; produced, confirmed, out, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_install_reference, NamedTuple(), (produced = produced, confirmed = confirmed, out = out), kwargs)
 
 export verify_install_reference
 
@@ -2696,7 +2696,7 @@ Run identity checks on this machine against the references this library carries:
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_identity(; lanes = Mojolearn._UNSET, keep = Mojolearn._UNSET, repeats = Mojolearn._UNSET, check = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_identity, NamedTuple(), (lanes = lanes, keep = keep, repeats = repeats, check = check, as_json = as_json), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_identity(; lanes = Mojolearn._UNSET, keep = Mojolearn._UNSET, repeats = Mojolearn._UNSET, check = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_identity, NamedTuple(), (lanes = lanes, keep = keep, repeats = repeats, check = check, as_json = as_json), kwargs)
 
 export verify_identity
 
@@ -2711,7 +2711,7 @@ Verify native generation on this library: four tiny causal models (Llama in floa
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_generation(; device = Mojolearn._UNSET, out, expect = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_generation, NamedTuple(), (device = device, out = out, expect = expect), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_generation(; device = Mojolearn._UNSET, out, expect = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_generation, NamedTuple(), (device = device, out = out, expect = expect), kwargs)
 
 export verify_generation
 
@@ -2728,7 +2728,7 @@ Verify loaded causal language models on this library: eight tiny architectures (
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_causal_lm(; device = Mojolearn._UNSET, formats = Mojolearn._UNSET, output = Mojolearn._UNSET, compare_left = Mojolearn._UNSET, compare_right = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_causal_lm, NamedTuple(), (device = device, formats = formats, output = output, compare_left = compare_left, compare_right = compare_right), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_causal_lm(; device = Mojolearn._UNSET, formats = Mojolearn._UNSET, output = Mojolearn._UNSET, compare_left = Mojolearn._UNSET, compare_right = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_causal_lm, NamedTuple(), (device = device, formats = formats, output = output, compare_left = compare_left, compare_right = compare_right), kwargs)
 
 export verify_causal_lm
 
@@ -2744,7 +2744,7 @@ Qualify this library's captured graph execution: the core verify's graph lanes (
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_graph(; vendor = Mojolearn._UNSET, expect = Mojolearn._UNSET, out = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_graph, NamedTuple(), (vendor = vendor, expect = expect, out = out, as_json = as_json), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_graph(; vendor = Mojolearn._UNSET, expect = Mojolearn._UNSET, out = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_graph, NamedTuple(), (vendor = vendor, expect = expect, out = out, as_json = as_json), kwargs)
 
 export verify_graph
 
@@ -2758,7 +2758,7 @@ Verify captured-program distribution on one device: the core verify's distribute
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_distributed_program(; compare = Mojolearn._UNSET, output = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_distributed_program, NamedTuple(), (compare = compare, output = output), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_distributed_program(; compare = Mojolearn._UNSET, output = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_distributed_program, NamedTuple(), (compare = compare, output = output), kwargs)
 
 export verify_distributed_program
 
@@ -2772,7 +2772,7 @@ Verify captured-program partitioning on one device: the core verify's partitione
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_partitioned_program(; compare = Mojolearn._UNSET, output = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_partitioned_program, NamedTuple(), (compare = compare, output = output), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_partitioned_program(; compare = Mojolearn._UNSET, output = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_partitioned_program, NamedTuple(), (compare = compare, output = output), kwargs)
 
 export verify_partitioned_program
 
@@ -2787,7 +2787,7 @@ Package the identity claim as a portable artifact: every verify lane's input byt
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-conformance_export(; out, from_card = Mojolearn._UNSET, force = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_conformance_export, NamedTuple(), (out = out, from_card = from_card, force = force), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+conformance_export(; out, from_card = Mojolearn._UNSET, force = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformance_export, NamedTuple(), (out = out, from_card = from_card, force = force), kwargs)
 
 export conformance_export
 
@@ -2801,7 +2801,7 @@ Check a conformance bundle: every listed file present and SHA-256-clean and ever
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-conformance_validate(; bundle, report = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_conformance_validate, NamedTuple(), (bundle = bundle, report = report), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+conformance_validate(; bundle, report = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformance_validate, NamedTuple(), (bundle = bundle, report = report), kwargs)
 
 export conformance_validate
 
@@ -2817,7 +2817,7 @@ Localize the first divergence between a conformance bundle and an implementation
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-conformance_diff(; bundle, report = Mojolearn._UNSET, self_check = Mojolearn._UNSET, all_lanes = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_conformance_diff, NamedTuple(), (bundle = bundle, report = report, self_check = self_check, all_lanes = all_lanes), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+conformance_diff(; bundle, report = Mojolearn._UNSET, self_check = Mojolearn._UNSET, all_lanes = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformance_diff, NamedTuple(), (bundle = bundle, report = report, self_check = self_check, all_lanes = all_lanes), kwargs)
 
 export conformance_diff
 
@@ -2833,7 +2833,7 @@ Show what this library did for each verify lane: its GPU launches, the bytes it 
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_show_paths(; lanes = Mojolearn._UNSET, out = Mojolearn._UNSET, from_doc = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_show_paths, NamedTuple(), (lanes = lanes, out = out, from_doc = from_doc, as_json = as_json), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_show_paths(; lanes = Mojolearn._UNSET, out = Mojolearn._UNSET, from_doc = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_verify_show_paths, NamedTuple(), (lanes = lanes, out = out, from_doc = from_doc, as_json = as_json), kwargs)
 
 export verify_show_paths
 
@@ -5039,7 +5039,7 @@ The ModelPlan of a Hugging Face config, as JSON text: the model kind, its sizes,
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-plan_for(; config, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_models_plan_for, NamedTuple(), (config = config,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+plan_for(; config, kwargs...) = Mojolearn._function_call(Mojolearn._F_models_plan_for, NamedTuple(), (config = config,), kwargs)
 
 """
     catalog(; kwargs...)
@@ -5049,7 +5049,7 @@ The records of the shipped model catalog, as JSON text (a list of objects: each 
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-catalog(; kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_models_catalog, NamedTuple(), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+catalog(; kwargs...) = Mojolearn._function_call(Mojolearn._F_models_catalog, NamedTuple(), NamedTuple(), kwargs)
 
 """
     verify_catalog_entry(; name, source, inputs, numeric_mode, cache, device, kwargs...)
@@ -5065,7 +5065,7 @@ Verify an exported catalog model on explicit check inputs: the input and output 
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_catalog_entry(; name, source = Mojolearn._UNSET, inputs = nothing, numeric_mode = Mojolearn._UNSET, cache = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_models_verify_catalog_entry, (inputs = inputs,), (name = name, source = source, numeric_mode = numeric_mode, cache = cache, device = device), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_catalog_entry(; name, source = Mojolearn._UNSET, inputs = nothing, numeric_mode = Mojolearn._UNSET, cache = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_models_verify_catalog_entry, (inputs = inputs,), (name = name, source = source, numeric_mode = numeric_mode, cache = cache, device = device), kwargs)
 
 end # @eval Models
 
@@ -5080,7 +5080,7 @@ The name of a known pre-tokenization pattern spelling ('gpt2', 'llama3' or 'qwen
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-pattern_name(; regex, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_models_tokenizer_pattern_name, NamedTuple(), (regex = regex,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+pattern_name(; regex, kwargs...) = Mojolearn._function_call(Mojolearn._F_models_tokenizer_pattern_name, NamedTuple(), (regex = regex,), kwargs)
 
 """
     pretokenize(data; pattern, device, kwargs...)
@@ -5667,7 +5667,7 @@ Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz
 
 Returns its output, or a NamedTuple of its outputs by name (array, affine, spacing, orientation, slice_axis, format, header, files, dtype).
 """
-read_image(; source, slice_axis = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_adapters_medimage_read_image, NamedTuple(), (source = source, slice_axis = slice_axis), kwargs); texts = Dict{String,String}("header" => "uint8"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+read_image(; source, slice_axis = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_medimage_read_image, NamedTuple(), (source = source, slice_axis = slice_axis), kwargs)
 
 """
     read_mask(; source, slice_axis, kwargs...)
@@ -5679,7 +5679,7 @@ Read a label map as 2-D slices: a volume file or a DICOM series, as for read_ima
 
 Returns its output, or a NamedTuple of its outputs by name (array, affine, spacing, orientation, slice_axis, format, header, files, dtype).
 """
-read_mask(; source, slice_axis = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_adapters_medimage_read_mask, NamedTuple(), (source = source, slice_axis = slice_axis), kwargs); texts = Dict{String,String}("header" => "uint8"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+read_mask(; source, slice_axis = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_medimage_read_mask, NamedTuple(), (source = source, slice_axis = slice_axis), kwargs)
 
 """
     one_hot(labels; classes, device, kwargs...)
@@ -7785,7 +7785,7 @@ Read an ONNX model file into the import graph: its inputs and outputs, its nodes
 
 Returns its output, or a NamedTuple of its outputs by name (graph).
 """
-read(; path, binding = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_importers_onnx_read, NamedTuple(), (path = path, binding = binding), kwargs); texts = Dict{String,String}(), states = Dict{String,String}("graph" => "GraphIR"), parts = Pair{String,Vector{Pair{String,String}}}[])
+read(; path, binding = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_importers_onnx_read, NamedTuple(), (path = path, binding = binding), kwargs); states = Dict{String,String}("graph" => "GraphIR"), parts = Pair{String,Vector{Pair{String,String}}}[])
 
 end # @eval ImportersOnnx
 
@@ -7812,7 +7812,7 @@ Check a backward rule for Session.custom_op against its forward: the rule's vect
 
 Returns its output, or a NamedTuple of its outputs by name (passed, report).
 """
-gradcheck(inputs; forward, backward, saved = Mojolearn._UNSET, outputs = Mojolearn._UNSET, expected = Mojolearn._UNSET, eps = Mojolearn._UNSET, atol = Mojolearn._UNSET, rtol = Mojolearn._UNSET, seed = Mojolearn._UNSET, raise_exception = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_ops_gradcheck, (inputs = inputs,), (forward = forward, backward = backward, saved = saved, outputs = outputs, expected = expected, eps = eps, atol = atol, rtol = rtol, seed = seed, raise_exception = raise_exception, numeric_mode = numeric_mode, device = device), kwargs); texts = Dict{String,String}("report" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+gradcheck(inputs; forward, backward, saved = Mojolearn._UNSET, outputs = Mojolearn._UNSET, expected = Mojolearn._UNSET, eps = Mojolearn._UNSET, atol = Mojolearn._UNSET, rtol = Mojolearn._UNSET, seed = Mojolearn._UNSET, raise_exception = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ops_gradcheck, (inputs = inputs,), (forward = forward, backward = backward, saved = saved, outputs = outputs, expected = expected, eps = eps, atol = atol, rtol = rtol, seed = seed, raise_exception = raise_exception, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     BatchSource_seal(; path, kwargs...)
@@ -7929,7 +7929,7 @@ Whether accumulation_steps microbatches over tokens tokens, combined by accumula
 
 Returns its output, or a NamedTuple of its outputs by name (aligned).
 """
-accumulation_is_aligned(; tokens, accumulation_steps, numeric_mode = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_training_accumulation_is_aligned, NamedTuple(), (tokens = tokens, accumulation_steps = accumulation_steps, numeric_mode = numeric_mode), kwargs); texts = Dict{String,String}("aligned" => "bool"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+accumulation_is_aligned(; tokens, accumulation_steps, numeric_mode = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_training_accumulation_is_aligned, NamedTuple(), (tokens = tokens, accumulation_steps = accumulation_steps, numeric_mode = numeric_mode), kwargs)
 
 """
     accumulate_grads(microbatch_grads; tokens, numeric_mode, device, kwargs...)
@@ -8067,7 +8067,7 @@ The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's 
 
 Returns its output, or a NamedTuple of its outputs by name (x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate).
 """
-solve_qp(P, q; A = nothing, l = nothing, u = nothing, rho = Mojolearn._UNSET, sigma = Mojolearn._UNSET, alpha = Mojolearn._UNSET, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, eps_prim_inf = Mojolearn._UNSET, eps_dual_inf = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, scaling = Mojolearn._UNSET, adaptive_rho = Mojolearn._UNSET, adaptive_rho_interval = Mojolearn._UNSET, adaptive_rho_tolerance = Mojolearn._UNSET, check_termination = Mojolearn._UNSET, polish = Mojolearn._UNSET, verbose = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_optimize_solve_qp, (P = P, q = q, A = A, l = l, u = u), (rho = rho, sigma = sigma, alpha = alpha, eps_abs = eps_abs, eps_rel = eps_rel, eps_prim_inf = eps_prim_inf, eps_dual_inf = eps_dual_inf, max_iter = max_iter, scaling = scaling, adaptive_rho = adaptive_rho, adaptive_rho_interval = adaptive_rho_interval, adaptive_rho_tolerance = adaptive_rho_tolerance, check_termination = check_termination, polish = polish, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs); texts = Dict{String,String}(), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}["info" => Pair{String,String}["status" => "status", "status_val" => "status_val", "iter" => "iter", "obj_val" => "obj_val", "pri_res" => "pri_res", "dua_res" => "dua_res", "rho_estimate" => "rho_estimate"]])
+solve_qp(P, q; A = nothing, l = nothing, u = nothing, rho = Mojolearn._UNSET, sigma = Mojolearn._UNSET, alpha = Mojolearn._UNSET, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, eps_prim_inf = Mojolearn._UNSET, eps_dual_inf = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, scaling = Mojolearn._UNSET, adaptive_rho = Mojolearn._UNSET, adaptive_rho_interval = Mojolearn._UNSET, adaptive_rho_tolerance = Mojolearn._UNSET, check_termination = Mojolearn._UNSET, polish = Mojolearn._UNSET, verbose = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_optimize_solve_qp, (P = P, q = q, A = A, l = l, u = u), (rho = rho, sigma = sigma, alpha = alpha, eps_abs = eps_abs, eps_rel = eps_rel, eps_prim_inf = eps_prim_inf, eps_dual_inf = eps_dual_inf, max_iter = max_iter, scaling = scaling, adaptive_rho = adaptive_rho, adaptive_rho_interval = adaptive_rho_interval, adaptive_rho_tolerance = adaptive_rho_tolerance, check_termination = check_termination, polish = polish, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs); states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}["info" => Pair{String,String}["status" => "status", "status_val" => "status_val", "iter" => "iter", "obj_val" => "obj_val", "pri_res" => "pri_res", "dua_res" => "dua_res", "rho_estimate" => "rho_estimate"]])
 
 """
     linprog(c; A_ub, b_ub, A_eq, b_eq, bounds, method, callback, options, x0, integrality, numeric_mode, device, kwargs...)
@@ -8090,7 +8090,7 @@ The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and 
 
 Returns its output, or a NamedTuple of its outputs by name (x, fun, status, success, message, nit, slack, con, ineqlin_marginals, eqlin_marginals).
 """
-linprog(c; A_ub = nothing, b_ub = nothing, A_eq = nothing, b_eq = nothing, bounds = nothing, method = Mojolearn._UNSET, callback = Mojolearn._UNSET, options = Mojolearn._UNSET, x0 = Mojolearn._UNSET, integrality = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_optimize_linprog, (c = c, A_ub = A_ub, b_ub = b_ub, A_eq = A_eq, b_eq = b_eq, bounds = bounds), (method = method, callback = callback, options = options, x0 = x0, integrality = integrality, numeric_mode = numeric_mode, device = device), kwargs); texts = Dict{String,String}("success" => "bool"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}["ineqlin" => Pair{String,String}["residual" => "slack", "marginals" => "ineqlin_marginals"], "eqlin" => Pair{String,String}["residual" => "con", "marginals" => "eqlin_marginals"]])
+linprog(c; A_ub = nothing, b_ub = nothing, A_eq = nothing, b_eq = nothing, bounds = nothing, method = Mojolearn._UNSET, callback = Mojolearn._UNSET, options = Mojolearn._UNSET, x0 = Mojolearn._UNSET, integrality = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_optimize_linprog, (c = c, A_ub = A_ub, b_ub = b_ub, A_eq = A_eq, b_eq = b_eq, bounds = bounds), (method = method, callback = callback, options = options, x0 = x0, integrality = integrality, numeric_mode = numeric_mode, device = device), kwargs); states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}["ineqlin" => Pair{String,String}["residual" => "slack", "marginals" => "ineqlin_marginals"], "eqlin" => Pair{String,String}["residual" => "con", "marginals" => "eqlin_marginals"]])
 
 """
     minimize(x0; fun, args_0, args_1, args_2, method, jac, bounds, tol, options, constraints, user_objective, user_objective_int_words, user_objective_float_words, user_objective_parameters, numeric_mode, device, kwargs...)
@@ -8117,7 +8117,7 @@ Minimize a built-in objective or a user objective (a saved mojolearn.ops program
 
 Returns its output, or a NamedTuple of its outputs by name (x, jac, fun, status, success, message, nit, nfev).
 """
-minimize(x0; fun, args_0 = nothing, args_1 = nothing, args_2 = Mojolearn._UNSET, method = Mojolearn._UNSET, jac = Mojolearn._UNSET, bounds = nothing, tol = Mojolearn._UNSET, options = Mojolearn._UNSET, constraints = nothing, user_objective = Mojolearn._UNSET, user_objective_int_words = nothing, user_objective_float_words = nothing, user_objective_parameters = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_optimize_minimize, (x0 = x0, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), (fun = fun, args_2 = args_2, method = method, jac = jac, tol = tol, options = options, user_objective = user_objective, numeric_mode = numeric_mode, device = device), kwargs); texts = Dict{String,String}("success" => "bool"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+minimize(x0; fun, args_0 = nothing, args_1 = nothing, args_2 = Mojolearn._UNSET, method = Mojolearn._UNSET, jac = Mojolearn._UNSET, bounds = nothing, tol = Mojolearn._UNSET, options = Mojolearn._UNSET, constraints = nothing, user_objective = Mojolearn._UNSET, user_objective_int_words = nothing, user_objective_float_words = nothing, user_objective_parameters = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_minimize, (x0 = x0, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), (fun = fun, args_2 = args_2, method = method, jac = jac, tol = tol, options = options, user_objective = user_objective, numeric_mode = numeric_mode, device = device), kwargs)
 
 end # @eval Optimize
 
@@ -9012,7 +9012,7 @@ Read a NONMEM control stream (NM-TRAN) into the estimator's model specification,
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-read_nmtran(; control_stream, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_pharmacometrics_read_nmtran, NamedTuple(), (control_stream = control_stream,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+read_nmtran(; control_stream, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmacometrics_read_nmtran, NamedTuple(), (control_stream = control_stream,), kwargs)
 
 end # @eval Pharmacometrics
 
@@ -9057,7 +9057,7 @@ Average bioequivalence by two one-sided tests on the log scale (2x2 crossover, p
 
 Returns its output, or a NamedTuple of its outputs by name (point_estimate, ci_lower, ci_upper, p_lower, p_upper, p_value, log_difference, se, df, mse, cv, bioequivalent).
 """
-bioequivalence(test, reference; sequence = nothing, design = Mojolearn._UNSET, alpha = Mojolearn._UNSET, theta1 = Mojolearn._UNSET, theta2 = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_pharmadev_bioequivalence, (test = test, reference = reference, sequence = sequence), (design = design, alpha = alpha, theta1 = theta1, theta2 = theta2, device = device), kwargs); texts = Dict{String,String}("bioequivalent" => "uint8"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+bioequivalence(test, reference; sequence = nothing, design = Mojolearn._UNSET, alpha = Mojolearn._UNSET, theta1 = Mojolearn._UNSET, theta2 = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmadev_bioequivalence, (test = test, reference = reference, sequence = sequence), (design = design, alpha = alpha, theta1 = theta1, theta2 = theta2, device = device), kwargs)
 
 """
     drm(dose, response; curveid, fct, weights, start, max_it, rel_tol, numeric_mode, device, kwargs...)
@@ -9077,7 +9077,7 @@ Fit dose-response curves by nonlinear least squares (drc's LL.4 and LL.5, the Em
 
 Returns its output, or a NamedTuple of its outputs by name (coefficients, standard_errors, rss, sigma, status, n_iter, df, converged, curveid).
 """
-drm(dose, response; curveid = nothing, fct = Mojolearn._UNSET, weights = nothing, start = nothing, max_it = Mojolearn._UNSET, rel_tol = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_pharmadev_drm, (dose = dose, response = response, curveid = curveid, weights = weights, start = start), (fct = fct, max_it = max_it, rel_tol = rel_tol, numeric_mode = numeric_mode, device = device), kwargs); texts = Dict{String,String}("converged" => "uint8"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+drm(dose, response; curveid = nothing, fct = Mojolearn._UNSET, weights = nothing, start = nothing, max_it = Mojolearn._UNSET, rel_tol = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmadev_drm, (dose = dose, response = response, curveid = curveid, weights = weights, start = start), (fct = fct, max_it = max_it, rel_tol = rel_tol, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     pbpk_simulate(time; amt, id, evid, cmt, rate, ii, ss, addl, volumes, flows, partition_coefficients, blood_to_plasma, fraction_unbound, hepatic_clint, renal_clearance, ka, vmax, km, bioavailability, lag, initial, method, rtol, atol, max_step, first_step, dense_output, max_steps, ss_rtol, ss_atol, max_ss_iter, numeric_mode, device, kwargs...)
@@ -10091,7 +10091,7 @@ The plan of one call of a single-cell front-end function on a container (an AnnD
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-single_cell_plan(; var"function", arguments, contents, container, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_adapters_single_cell_single_cell_plan, NamedTuple(), (var"function" = var"function", arguments = arguments, contents = contents, container = container), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+single_cell_plan(; var"function", arguments, contents, container, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_single_cell_single_cell_plan, NamedTuple(), (var"function" = var"function", arguments = arguments, contents = contents, container = container), kwargs)
 
 """
     name_positions(; index, names, mask, missing_text, kwargs...)
@@ -10117,7 +10117,7 @@ The names common to every list, as muon's pp.intersect_obs finds the cells prese
 
 Returns its output, or a NamedTuple of its outputs by name (keep, starts, subset).
 """
-intersect_names(counts; names, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_adapters_single_cell_intersect_names, (counts = counts,), (names = names,), kwargs); texts = Dict{String,String}("keep" => "bool", "subset" => "bool"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+intersect_names(counts; names, kwargs...) = Mojolearn._function_call(Mojolearn._F_adapters_single_cell_intersect_names, (counts = counts,), (names = names,), kwargs)
 
 """
     long_frame(values, bins; kwargs...)

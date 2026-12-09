@@ -7,7 +7,7 @@ import Mojolearn.Runtime
 namespace Mojolearn
 
 /-- Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs. Python's `verify_show_paths`; returns its output. -/
-def verifyShowPaths (lanes : Arg := .unset) (out : Arg := .unset) (fromDoc : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 560 "verify_show_paths" (#[]) (Runtime.given #[("lanes", lanes), ("out", out), ("from_doc", fromDoc), ("as_json", asJson)] kwargs))
+def verifyShowPaths (lanes : Arg := .unset) (out : Arg := .unset) (fromDoc : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 560 "verify_show_paths" (#[]) (Runtime.given #[("lanes", lanes), ("out", out), ("from_doc", fromDoc), ("as_json", asJson)] kwargs)
 
 end Mojolearn

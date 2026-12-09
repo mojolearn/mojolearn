@@ -32,7 +32,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LeavePOut := do
   return ⟨← Runtime.construct "LeavePOut" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-/-- Python's `LeavePOut.split`, lazily: `for w in ← m.split X do`, each `w` one window of at most 4096 splits read from the core (`split_window`), the count read once (`get_n_splits`). -/
+/-- Python's `LeavePOut.split`, lazily: `for (train, test) in ← m.split X do`, each one (train, test) split, read from the core 4096 at a time (`split_window`), the count read once (`get_n_splits`). -/
 def split (m : LeavePOut) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Runtime.Windows := do
   let total_ ← Runtime.countOf (← Runtime.call m.model 1652 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs))
   let window_ : Nat → Nat → IO Value := fun start_ size_ => Runtime.call m.model 1651 "split_window" X Option.none Option.none (Runtime.given #[("start", Runtime.intArg start_), ("count", Runtime.intArg size_)] #[])

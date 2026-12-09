@@ -913,6 +913,7 @@ from mojo_api.member import (
     Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,
     text_values,
     apply_int32, apply_float64, query_float32, query_float64, query_int32,
+    list_float32, list_float64,
     named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, put,
     named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,
     named_tensors, named_bytes,
@@ -924,7 +925,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 992435162037107693
+comptime MOJO_API_SCHEMA_HASH = 793820894157888962
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -9209,8 +9210,7 @@ struct MultiOutputClassifier(Movable):
 
     def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
-        var answer = self.member.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
-        return answer.list_f64(String("predict_proba"))
+        return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -11943,8 +11943,7 @@ struct RandomForestClassifier(Movable):
 
     def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
-        var answer = self.member.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
-        return answer.list_f32(String("predict_proba"))
+        return list_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -23051,8 +23050,7 @@ struct KNeighborsClassifier(Movable):
 
     def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
-        var answer = self.member.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
-        return answer.list_f32(String("predict_proba"))
+        return list_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -23505,8 +23503,7 @@ struct RadiusNeighborsClassifier(Movable):
 
     def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
-        var answer = self.member.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
-        return answer.list_f32(String("predict_proba"))
+        return list_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -47497,7 +47494,7 @@ struct LeavePOut(Movable):
         return self.member.call_named(MEMBER_OP_TRANSFORM, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def split(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Windows:
-        """Python's `split`, lazily: a `Windows` of at most 4096 splits read from the core at a time (`split_window`), the count read once (`get_n_splits`). Walk it with `while w.has_next(): var window = w.next(model.member, f32_matrix(x, rows, cols, "X"))`, `x` kept alive while walking."""
+        """Python's `split`, lazily: a `Windows` of at most 4096 splits read from the core at a time (`split_window`), the count read once (`get_n_splits`). Walk it with `while w.has_next(): var splits = w.next(model.member, f32_matrix(x, rows, cols, "X"))`, each a (train, test) `Split` of the core's, `x` kept alive while walking."""
         var answer = self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue](), MemberMatrix(), MemberMatrix())
         return Windows(count_value(answer, String("n_splits")), 4096, MEMBER_OP_TRANSFORM, 1)
 
@@ -50348,8 +50345,7 @@ struct DecisionTreeClassifier(Movable):
 
     def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
-        var answer = self.member.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
-        return answer.list_f32(String("predict_proba"))
+        return list_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""

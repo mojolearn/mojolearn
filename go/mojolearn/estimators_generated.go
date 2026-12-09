@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 992435162037107693
+const schemaHash int64 = 793820894157888962
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -72334,7 +72334,7 @@ func (e *LeavePOut) splitAll(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(leavePOutSplitMethod, x, y, opts)
 }
 
-// Split returns the Python method split lazily: a *Windows whose Next answers one window of at most 4096 splits read from the core at a time (split_window), its train / test lists nested.
+// Split returns the Python method split lazily: a *Windows whose Next answers one window of at most 4096 splits read from the core at a time (split_window), each item one (train, test) split.
 func (e *LeavePOut) Split(x Array, opts ...CallOption) (*Windows, error) {
 	n, err := e.base().callResult(leavePOutGetNSplitsMethod, x, nil, opts)
 	if err != nil {

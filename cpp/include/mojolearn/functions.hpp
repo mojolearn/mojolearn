@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(992435162037107693LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(793820894157888962LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -1997,7 +1997,7 @@ struct trim_propensity_params {
 /// Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 /// Python: trim_propensity(propensity, *, method='crump', bounds=(0.1, 0.9), device=None). Returns the outputs by name: keep (array), band (array).
 inline Outputs trim_propensity(const Input &propensity, const trim_propensity_params &params = trim_propensity_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("causal.trim_propensity", {}, {}, {{"band", "float", false, 0, false, "", false, 0, "", false, false}});  // found once per process
+    static const detail::FunctionTable table("causal.trim_propensity", {}, false, {{"band", "float", false, 0, false, false, false, 0, "", false, false}});  // found once per process
     static const char *const names[] = {"propensity"};
     const Input arrays[] = {propensity};
     detail::Pack values = params.pack();
@@ -2285,7 +2285,7 @@ struct trim_propensity_params {
 /// Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 /// Python: trim_propensity(propensity, *, method='crump', bounds=(0.1, 0.9), device=None). Returns the outputs by name: keep (array), band (array).
 inline Outputs trim_propensity(const Input &propensity, const trim_propensity_params &params = trim_propensity_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("trim_propensity", {}, {}, {{"band", "float", false, 0, false, "", false, 0, "", false, false}});  // found once per process
+    static const detail::FunctionTable table("trim_propensity", {}, false, {{"band", "float", false, 0, false, false, false, 0, "", false, false}});  // found once per process
     static const char *const names[] = {"propensity"};
     const Input arrays[] = {propensity};
     detail::Pack values = params.pack();
@@ -2528,8 +2528,8 @@ struct check_params {
 };
 
 /// Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
-/// Python: check(estimator, X, *, method=None, fit=None, fit_both=False, max_rows=None, library=None, result_class=None). Returns the array value (U8 [m]).
-inline AnyArray check(const Input &X, const std::vector<Input> &fit = {}, const check_params &params = check_params(), const Keywords &keywords = Keywords()) {
+/// Python: check(estimator, X, *, method=None, fit=None, fit_both=False, max_rows=None, library=None, result_class=None). Returns the JSON text value.
+inline std::string check(const Input &X, const std::vector<Input> &fit = {}, const check_params &params = check_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("check");  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
@@ -2547,7 +2547,7 @@ inline AnyArray check(const Input &X, const std::vector<Input> &fit = {}, const 
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -2599,15 +2599,15 @@ struct recipe_params {
 };
 
 /// Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.
-/// Python: recipe(model, X=None, y=None, *, data=None, fit_params=None, X_test=None, method='predict', predict_on=None, score=False, digest=True, parameters=False, path=None). Returns the array value (U8 [m]).
-inline AnyArray recipe(const Input &X = Input(), const Input &y = Input(), const Input &X_test = Input(), const recipe_params &params = recipe_params(), const Keywords &keywords = Keywords()) {
+/// Python: recipe(model, X=None, y=None, *, data=None, fit_params=None, X_test=None, method='predict', predict_on=None, score=False, digest=True, parameters=False, path=None). Returns the JSON text value.
+inline std::string recipe(const Input &X = Input(), const Input &y = Input(), const Input &X_test = Input(), const recipe_params &params = recipe_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("recipe");  // found once per process
     static const char *const names[] = {"X", "y", "X_test"};
     const Input arrays[] = {X, y, X_test};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 3, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -2642,13 +2642,13 @@ struct verify_check_model_params {
 };
 
 /// Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
-/// Python: verify_check_model(path, *, inputs=None, method=None, estimator=None, library=None, sha256=None). Returns the array value (U8 [m]).
-inline AnyArray verify_check_model(const verify_check_model_params &params = verify_check_model_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_check_model(path, *, inputs=None, method=None, estimator=None, library=None, sha256=None). Returns the JSON text value.
+inline std::string verify_check_model(const verify_check_model_params &params = verify_check_model_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_check_model");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -2828,7 +2828,7 @@ struct butina_clustering_params {
 /// Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 /// Python: butina_clustering(fingerprints, dist_thresh, *, reordering=False, metric='tanimoto', device=None). Returns the outputs by name: members (array, nested: Outputs::nested).
 inline Outputs butina_clustering(const Input &fingerprints, const butina_clustering_params &params = butina_clustering_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("chem.butina_clustering", {}, {}, {{"members", "", false, 0, false, "", false, 0, "", true, false}, {"offsets", "", false, 0, false, "", false, 0, "", false, true}});  // found once per process
+    static const detail::FunctionTable table("chem.butina_clustering", {}, false, {{"members", "", false, 0, false, false, false, 0, "", true, false}, {"offsets", "", false, 0, false, false, false, 0, "", false, true}});  // found once per process
     static const char *const names[] = {"fingerprints"};
     const Input arrays[] = {fingerprints};
     detail::Pack values = params.pack();
@@ -5159,7 +5159,7 @@ struct matmul_params {
 /// Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
 /// Python: matmul(a, b, *, transpose_a=False, transpose_b=False, out=None, identical=True, device=None). Returns the array product (F32 [m,n]) (given out=, it is written there and the array returned is empty).
 inline AnyArray matmul(const Input &a, const Input &b, const matmul_params &params = matmul_params(), const Output *out = nullptr, const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg.matmul", {}, {{"product", "a"}});  // found once per process
+    static const detail::FunctionTable table("linalg.matmul", {}, true);  // found once per process
     static const char *const names[] = {"a", "b"};
     const Input arrays[] = {a, b};
     detail::Pack values = params.pack();
@@ -5759,7 +5759,7 @@ namespace linalg_fast {
 /// Whether this library carries the fused-epilogue GEMM (matmul_fused).
 /// Python: has_fused(). Returns the number available.
 inline double has_fused(const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg_fast.has_fused", {}, {}, {{"available", "", false, 0, true, "", false, 0, "", false, false}});  // found once per process
+    static const detail::FunctionTable table("linalg_fast.has_fused", {}, false, {{"available", "", false, 0, true, false, false, 0, "", false, false}});  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -5773,7 +5773,7 @@ namespace linalg_fast {
 /// Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
 /// Python: has_bf16(). Returns the number available.
 inline double has_bf16(const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg_fast.has_bf16", {}, {}, {{"available", "", false, 0, true, "", false, 0, "", false, false}});  // found once per process
+    static const detail::FunctionTable table("linalg_fast.has_bf16", {}, false, {{"available", "", false, 0, true, false, false, 0, "", false, false}});  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -5900,13 +5900,13 @@ struct SmallByteLanguageModelTrainer_parameter_registry_params {
 };
 
 /// Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
-/// Python: SmallByteLanguageModelTrainer.parameter_registry(shape=None). Returns the array registry (U8 [m]). Its core name is `SmallByteLanguageModelTrainer.parameter_registry`.
-inline AnyArray SmallByteLanguageModelTrainer_parameter_registry(const SmallByteLanguageModelTrainer_parameter_registry_params &params = SmallByteLanguageModelTrainer_parameter_registry_params(), const Keywords &keywords = Keywords()) {
+/// Python: SmallByteLanguageModelTrainer.parameter_registry(shape=None). Returns the JSON text registry. Its core name is `SmallByteLanguageModelTrainer.parameter_registry`.
+inline std::string SmallByteLanguageModelTrainer_parameter_registry(const SmallByteLanguageModelTrainer_parameter_registry_params &params = SmallByteLanguageModelTrainer_parameter_registry_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("SmallByteLanguageModelTrainer.parameter_registry");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -5926,13 +5926,13 @@ struct LanguageModelTrainer_parameter_registry_params {
 };
 
 /// Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry).
-/// Python: LanguageModelTrainer.parameter_registry(shape=None). Returns the array registry (U8 [m]). Its core name is `LanguageModelTrainer.parameter_registry`.
-inline AnyArray LanguageModelTrainer_parameter_registry(const LanguageModelTrainer_parameter_registry_params &params = LanguageModelTrainer_parameter_registry_params(), const Keywords &keywords = Keywords()) {
+/// Python: LanguageModelTrainer.parameter_registry(shape=None). Returns the JSON text registry. Its core name is `LanguageModelTrainer.parameter_registry`.
+inline std::string LanguageModelTrainer_parameter_registry(const LanguageModelTrainer_parameter_registry_params &params = LanguageModelTrainer_parameter_registry_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("LanguageModelTrainer.parameter_registry");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -6070,13 +6070,13 @@ struct plan_for_params {
 };
 
 /// The ModelPlan of a Hugging Face config, as JSON text: the model kind, its sizes, the block options, the checkpoint tensor names of every layer; or UnsupportedModel naming the unsupported model type or field.
-/// Python: plan_for(config). Returns the array value (U8 [m]).
-inline AnyArray plan_for(const plan_for_params &params = plan_for_params(), const Keywords &keywords = Keywords()) {
+/// Python: plan_for(config). Returns the JSON text value.
+inline std::string plan_for(const plan_for_params &params = plan_for_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("models.plan_for");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 } // namespace models
@@ -6084,13 +6084,13 @@ inline AnyArray plan_for(const plan_for_params &params = plan_for_params(), cons
 namespace models {
 
 /// The records of the shipped model catalog, as JSON text (a list of objects: each model's name, kind, import, inputs, outputs, check input and recorded output digests, status).
-/// Python: catalog(). Returns the array value (U8 [m]).
-inline AnyArray catalog(const Keywords &keywords = Keywords()) {
+/// Python: catalog(). Returns the JSON text value.
+inline std::string catalog(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("models.catalog");  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 } // namespace models
@@ -6124,8 +6124,8 @@ struct verify_catalog_entry_params {
 };
 
 /// Verify an exported catalog model on explicit check inputs: the input and output digests, the run time and whether the output digest matches the recorded one.
-/// Python: verify_catalog_entry(name, *, source=None, inputs=None, numeric_mode=None, cache=None, device=None). Returns the array value (U8 [m]).
-inline AnyArray verify_catalog_entry(const std::vector<Input> &inputs = {}, const verify_catalog_entry_params &params = verify_catalog_entry_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_catalog_entry(name, *, source=None, inputs=None, numeric_mode=None, cache=None, device=None). Returns the JSON text value.
+inline std::string verify_catalog_entry(const std::vector<Input> &inputs = {}, const verify_catalog_entry_params &params = verify_catalog_entry_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("models.verify_catalog_entry");  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
@@ -6141,7 +6141,7 @@ inline AnyArray verify_catalog_entry(const std::vector<Input> &inputs = {}, cons
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 } // namespace models
@@ -6164,13 +6164,13 @@ struct pattern_name_params {
 };
 
 /// The name of a known pre-tokenization pattern spelling ('gpt2', 'llama3' or 'qwen2'), or None for any other value, as JSON text.
-/// Python: pattern_name(regex). Returns the array value (U8 [m]).
-inline AnyArray pattern_name(const pattern_name_params &params = pattern_name_params(), const Keywords &keywords = Keywords()) {
+/// Python: pattern_name(regex). Returns the JSON text value.
+inline std::string pattern_name(const pattern_name_params &params = pattern_name_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("models.tokenizer.pattern_name");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 } // namespace tokenizer
@@ -6233,7 +6233,7 @@ struct pack_params {
 /// Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
 /// Python: pack(weights=None, fmt, *, device=None). Returns the array weights (as_item None).
 inline AnyArray pack(const std::vector<std::pair<std::string, Input>> &weights = {}, const pack_params &params = pack_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lowbit.pack", {}, {}, {{"weights", "", false, 0, false, "", false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("lowbit.pack", {}, false, {{"weights", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -6276,7 +6276,7 @@ struct unpack_params {
 /// Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
 /// Python: unpack(weights=None, what='weights', *, device=None). Returns the outputs by name: weights (data, nested: Outputs::nested), format (data).
 inline Outputs unpack(const std::vector<std::pair<std::string, Input>> &weights = {}, const unpack_params &params = unpack_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lowbit.unpack", {}, {}, {{"weights", "", false, 0, false, "", false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("lowbit.unpack", {}, false, {{"weights", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -6319,7 +6319,7 @@ struct materialize_params {
 /// lowbit.unpack under its other name (the same function).
 /// Python: materialize(weights=None, what='weights', *, device=None). Returns the outputs by name: weights (data, nested: Outputs::nested), format (data).
 inline Outputs materialize(const std::vector<std::pair<std::string, Input>> &weights = {}, const materialize_params &params = materialize_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lowbit.materialize", {}, {}, {{"weights", "", false, 0, false, "", false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("lowbit.materialize", {}, false, {{"weights", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -6371,7 +6371,7 @@ namespace lowbit {
 /// Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
 /// Python: is_packed(value). Returns the number packed.
 inline double is_packed(const Input &value, const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lowbit.is_packed", {}, {}, {{"packed", "", false, 0, true, "", false, 0, "", false, false}});  // found once per process
+    static const detail::FunctionTable table("lowbit.is_packed", {}, false, {{"packed", "", false, 0, true, false, false, 0, "", false, false}});  // found once per process
     static const char *const names[] = {"value"};
     const Input arrays[] = {value};
     detail::Pack values;
@@ -11313,7 +11313,7 @@ struct split_descriptor_params {
 /// Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
 /// Python: split_descriptor(X, y, *, estimator=None, cv=None, groups=None, device=None). Returns the outputs by name: schema (data), n_rows (scalar), n_features (scalar), X_sha256 (data), y_sha256 (data), groups_sha256 (data), fold_assignment_sha256 (data), n_folds (scalar), fold_sizes (data), sha256 (data).
 inline Outputs split_descriptor(const Input &X, const Input &y, const Input &groups = Input(), const split_descriptor_params &params = split_descriptor_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.split_descriptor", {}, {}, {{"fold_sizes", "int", true, 0, false, "", false, 0, "", false, false}});  // found once per process
+    static const detail::FunctionTable table("model_selection.split_descriptor", {}, false, {{"fold_sizes", "int", true, 0, false, false, false, 0, "", false, false}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
     const Input arrays[] = {X, y, groups};
     detail::Pack values = params.pack();
@@ -11349,7 +11349,7 @@ struct default_folds_params {
 /// The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
 /// Python: default_folds(y, n_splits=5, *, classifier=False, device=None). Returns the outputs by name: train (data, nested: Outputs::nested), test (data, nested: Outputs::nested).
 inline Outputs default_folds(const Input &y, const default_folds_params &params = default_folds_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.default_folds", {}, {}, {{"train", "", false, 0, false, "", false, 0, "", true, false}, {"train_ends", "", false, 0, false, "", false, 0, "", false, true}, {"test", "", false, 0, false, "", false, 0, "", true, false}, {"test_ends", "", false, 0, false, "", false, 0, "", false, true}});  // found once per process
+    static const detail::FunctionTable table("model_selection.default_folds", {}, false, {{"train", "", false, 0, false, false, false, 0, "", true, false}, {"train_ends", "", false, 0, false, false, false, 0, "", false, true}, {"test", "", false, 0, false, false, false, 0, "", true, false}, {"test_ends", "", false, 0, false, false, false, 0, "", false, true}});  // found once per process
     static const char *const names[] = {"y"};
     const Input arrays[] = {y};
     detail::Pack values = params.pack();
@@ -11391,7 +11391,7 @@ struct check_cv_params {
 /// Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
 /// Python: check_cv(cv=5, y=None, *, classifier=False, shuffle=False, random_state=None, device=None). Returns the number cv.
 inline double check_cv(const Input &y = Input(), const check_cv_params &params = check_cv_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.check_cv", {}, {}, {{"cv", "", false, 0, false, "", true, 57, "cv", false, false}});  // found once per process
+    static const detail::FunctionTable table("model_selection.check_cv", {}, false, {{"cv", "", false, 0, false, false, true, 57, "cv", false, false}});  // found once per process
     static const char *const names[] = {"y"};
     const Input arrays[] = {y};
     detail::Pack values = params.pack();
@@ -11433,7 +11433,7 @@ struct train_test_split_params {
 /// Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
 /// Python: train_test_split(arrays, *, test_size=None, train_size=None, random_state=None, shuffle=True, stratify=None, device=None). Returns the outputs by name: train (data, nested: Outputs::nested), test (data, nested: Outputs::nested).
 inline Outputs train_test_split(const std::vector<Input> &arrays_, const Input &stratify = Input(), const train_test_split_params &params = train_test_split_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.train_test_split", {}, {}, {{"train", "", false, 0, false, "", false, 0, "", true, false}, {"test", "", false, 0, false, "", false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("model_selection.train_test_split", {}, false, {{"train", "", false, 0, false, false, false, 0, "", true, false}, {"test", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -11488,7 +11488,7 @@ struct get_scorer_params {
 /// The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
 /// Python: get_scorer(scoring). Returns the number scorer.
 inline double get_scorer(const get_scorer_params &params = get_scorer_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.get_scorer", {}, {}, {{"scorer", "", false, 0, false, "", true, 57, "scoring", false, false}});  // found once per process
+    static const detail::FunctionTable table("model_selection.get_scorer", {}, false, {{"scorer", "", false, 0, false, false, true, 57, "scoring", false, false}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -11576,7 +11576,7 @@ struct cross_validate_params {
 /// Evaluate one or more scores by cross-validation, with fit and score times.
 /// Python: cross_validate(estimator, X, y=None, *, groups=None, scoring=None, cv=None, n_jobs=None, return_train_score=False, return_estimator=False, return_indices=False, error_score=None, device=None). Returns the outputs by name: fit_time (data), score_time (data), test_score (data), train_score (data), estimator (data), indices_train (data, nested: Outputs::nested), indices_test (data, nested: Outputs::nested).
 inline Outputs cross_validate(const Input &X, const Input &y = Input(), const Input &groups = Input(), const cross_validate_params &params = cross_validate_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.cross_validate", {}, {}, {{"estimator", "", false, 0, false, "estimator_family", false, 0, "", false, false}, {"estimator_family", "", false, 0, false, "", false, 0, "", false, true}, {"indices_train", "", false, 0, false, "", false, 0, "", true, false}, {"indices_train_ends", "", false, 0, false, "", false, 0, "", false, true}, {"indices_test", "", false, 0, false, "", false, 0, "", true, false}, {"indices_test_ends", "", false, 0, false, "", false, 0, "", false, true}});  // found once per process
+    static const detail::FunctionTable table("model_selection.cross_validate", {}, false, {{"estimator", "", false, 0, false, true, false, 0, "", false, false}, {"estimator_family", "", false, 0, false, false, false, 0, "", false, true}, {"indices_train", "", false, 0, false, false, false, 0, "", true, false}, {"indices_train_ends", "", false, 0, false, false, false, 0, "", false, true}, {"indices_test", "", false, 0, false, false, false, 0, "", true, false}, {"indices_test_ends", "", false, 0, false, false, false, 0, "", false, true}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
     const Input arrays[] = {X, y, groups};
     detail::Pack values = params.pack();
@@ -11868,13 +11868,13 @@ struct verify_model_params {
 };
 
 /// Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
-/// Python: verify_model(path, *, inputs=None, expect=None, numeric_mode=None, device=None, no_sidecar=False). Returns the array value (U8 [m]).
-inline AnyArray verify_model(const verify_model_params &params = verify_model_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_model(path, *, inputs=None, expect=None, numeric_mode=None, device=None, no_sidecar=False). Returns the JSON text value.
+inline std::string verify_model(const verify_model_params &params = verify_model_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_model");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -12257,7 +12257,7 @@ struct mpnn_backward_params {
 /// The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict).
 /// Python: mpnn_backward(grad_out, graph, params, *, steps=3, processing_steps=3, aggr='mean', device=None). Returns the array grads (F32 [...]).
 inline AnyArray mpnn_backward(const Input &grad_out, const std::vector<std::pair<std::string, Input>> &graph, const std::vector<std::pair<std::string, Input>> &params_, const mpnn_backward_params &params = mpnn_backward_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("neuralops.mpnn_backward", {}, {}, {{"grads", "", false, 0, false, "", false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("neuralops.mpnn_backward", {}, false, {{"grads", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -12491,7 +12491,7 @@ struct deeponet_backward_params {
 /// The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
 /// Python: deeponet_backward(grad_out, u, y, branch_weights, branch_biases, trunk_weights, trunk_biases, bias=0.0, *, activation='relu', device=None). Returns the outputs by name: branch_weights (data, nested: Outputs::nested), branch_biases (data, nested: Outputs::nested), trunk_weights (data, nested: Outputs::nested), trunk_biases (data, nested: Outputs::nested), grad_bias (data).
 inline Outputs deeponet_backward(const Input &grad_out, const Input &u, const Input &y, const std::vector<Input> &branch_weights, const std::vector<Input> &branch_biases, const std::vector<Input> &trunk_weights, const std::vector<Input> &trunk_biases, const deeponet_backward_params &params = deeponet_backward_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("neuralops.deeponet_backward", {}, {}, {{"branch_weights", "", false, 0, false, "", false, 0, "", true, false}, {"branch_biases", "", false, 0, false, "", false, 0, "", true, false}, {"trunk_weights", "", false, 0, false, "", false, 0, "", true, false}, {"trunk_biases", "", false, 0, false, "", false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("neuralops.deeponet_backward", {}, false, {{"branch_weights", "", false, 0, false, false, false, 0, "", true, false}, {"branch_biases", "", false, 0, false, false, false, 0, "", true, false}, {"trunk_weights", "", false, 0, false, false, false, 0, "", true, false}, {"trunk_biases", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -12977,7 +12977,7 @@ struct accumulate_grads_params {
 /// Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
 /// Python: accumulate_grads(microbatch_grads, tokens, numeric_mode=None, *, device=None). Returns the array combined (F32 [...]).
 inline AnyArray accumulate_grads(const std::vector<std::pair<std::string, Input>> &microbatch_grads, const accumulate_grads_params &params = accumulate_grads_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("training.accumulate_grads", {}, {}, {{"combined", "", false, 0, false, "", false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("training.accumulate_grads", {}, false, {{"combined", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -14995,7 +14995,7 @@ struct ordered_sum_gradients_params {
 /// Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
 /// Python: ordered_sum_gradients(parts=None, *, device=None, shard_tensors=None). Returns the outputs by name: total (data, nested: Outputs::nested).
 inline Outputs ordered_sum_gradients(const std::vector<Input> &parts = {}, const ordered_sum_gradients_params &params = ordered_sum_gradients_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_training.ordered_sum_gradients", {}, {}, {{"total", "", false, 0, false, "", false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("parallel_training.ordered_sum_gradients", {}, false, {{"total", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -15608,13 +15608,13 @@ struct read_nmtran_params {
 };
 
 /// Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.
-/// Python: read_nmtran(control_stream). Returns the array value (U8 None).
-inline AnyArray read_nmtran(const read_nmtran_params &params = read_nmtran_params(), const Keywords &keywords = Keywords()) {
+/// Python: read_nmtran(control_stream). Returns the JSON text value.
+inline std::string read_nmtran(const read_nmtran_params &params = read_nmtran_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("pharmacometrics.read_nmtran");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 } // namespace pharmacometrics
@@ -16540,13 +16540,13 @@ struct verify_recipe_params {
 };
 
 /// Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
-/// Python: verify_recipe(recipe, *, against=None, record_out=None, tamper_test=False, save=None, library=None, result_only=False). Returns the array value (U8 [m]).
-inline AnyArray verify_recipe(const verify_recipe_params &params = verify_recipe_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_recipe(recipe, *, against=None, record_out=None, tamper_test=False, save=None, library=None, result_only=False). Returns the JSON text value.
+inline std::string verify_recipe(const verify_recipe_params &params = verify_recipe_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_recipe");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -16799,7 +16799,7 @@ struct resample_params {
 /// Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
 /// Python: resample(arrays=None, *, replace=True, n_samples=None, random_state=0, stratify=None, sample_weight=None, numeric_mode=None, device=None). Returns the array resampled (as_item None).
 inline AnyArray resample(const std::vector<std::pair<std::string, Input>> &arrays_ = {}, const resample_params &params = resample_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("resample.resample", {}, {}, {{"resampled", "", false, 0, false, "", false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("resample.resample", {}, false, {{"resampled", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -16822,61 +16822,61 @@ inline AnyArray resample(const std::vector<std::pair<std::string, Input>> &array
 
 
 /// The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.
-/// Python: numeric_mode(). Returns the array value (U8 [m]).
-inline AnyArray numeric_mode(const Keywords &keywords = Keywords()) {
+/// Python: numeric_mode(). Returns the JSON text value.
+inline std::string numeric_mode(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("numeric_mode");  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
 
 /// The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.
-/// Python: vendor(). Returns the array value (U8 [m]).
-inline AnyArray vendor(const Keywords &keywords = Keywords()) {
+/// Python: vendor(). Returns the JSON text value.
+inline std::string vendor(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("vendor");  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
 
 /// The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text.
-/// Python: gpu_arch(). Returns the array value (U8 [m]).
-inline AnyArray gpu_arch(const Keywords &keywords = Keywords()) {
+/// Python: gpu_arch(). Returns the JSON text value.
+inline std::string gpu_arch(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("gpu_arch");  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
 
 /// How the GPU architecture of this core library was chosen, as a sentence; null for Apple GPUs. JSON text.
-/// Python: gpu_arch_how(). Returns the array value (U8 [m]).
-inline AnyArray gpu_arch_how(const Keywords &keywords = Keywords()) {
+/// Python: gpu_arch_how(). Returns the JSON text value.
+inline std::string gpu_arch_how(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("gpu_arch_how");  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
 
 /// What this core library is, as a JSON object with the keys of the Python package's runtime_report (version, vendor, numeric_mode, default_mode, code_mode, code_kind, cpu_only, gpu_arch, gpu_arch_how, vendor_how, and the file keys, which a core library answers as null or empty), plus library and schema_hash.
-/// Python: runtime_report(). Returns the array value (U8 [m]).
-inline AnyArray runtime_report(const Keywords &keywords = Keywords()) {
+/// Python: runtime_report(). Returns the JSON text value.
+inline std::string runtime_report(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("runtime_report");  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -16896,13 +16896,13 @@ struct numeric_profile_params {
 };
 
 /// The numeric profile used when a call names none: the number format the matrix products of the neural models compute in. The inference default is 'fixed15_v1' (or MOJOLEARN_NUMERIC_PROFILE, or what set_numeric_profile set) and the training default 'fp32_v1'. JSON text.
-/// Python: numeric_profile(use='inference'). Returns the array value (U8 [m]).
-inline AnyArray numeric_profile(const numeric_profile_params &params = numeric_profile_params(), const Keywords &keywords = Keywords()) {
+/// Python: numeric_profile(use='inference'). Returns the JSON text value.
+inline std::string numeric_profile(const numeric_profile_params &params = numeric_profile_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("numeric_profile");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -16925,25 +16925,25 @@ struct set_numeric_profile_params {
 };
 
 /// Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name is checked at once: a profile that is not registered, or not available for that use, is refused here. Only 'fp32_v1' is available for training. JSON text.
-/// Python: set_numeric_profile(name, use='inference'). Returns the array value (U8 [m]).
-inline AnyArray set_numeric_profile(const set_numeric_profile_params &params = set_numeric_profile_params(), const Keywords &keywords = Keywords()) {
+/// Python: set_numeric_profile(name, use='inference'). Returns the JSON text value.
+inline std::string set_numeric_profile(const set_numeric_profile_params &params = set_numeric_profile_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("set_numeric_profile");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
 
 /// Every registered numeric profile, the baseline first: one record per profile with its name, default and training_default flags, inference and training availability, products, computes, default_for, the measured quality, a note and the measured speed rows per vendor. JSON text (an array of objects).
-/// Python: numeric_profiles(). Returns the array value (U8 [m]).
-inline AnyArray numeric_profiles(const Keywords &keywords = Keywords()) {
+/// Python: numeric_profiles(). Returns the JSON text value.
+inline std::string numeric_profiles(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("numeric_profiles");  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -16966,21 +16966,21 @@ struct numeric_profile_measured_params {
 };
 
 /// Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text.
-/// Python: numeric_profile_measured(profile, vendor=None). Returns the array value (U8 [m]).
-inline AnyArray numeric_profile_measured(const numeric_profile_measured_params &params = numeric_profile_measured_params(), const Keywords &keywords = Keywords()) {
+/// Python: numeric_profile_measured(profile, vendor=None). Returns the JSON text value.
+inline std::string numeric_profile_measured(const numeric_profile_measured_params &params = numeric_profile_measured_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("numeric_profile_measured");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
 
-inline AnyArray digest(const Value &, const Keywords &);
+inline std::string digest(const Value &, const Keywords &);
 /// The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
-/// Python: digest(value=None). Returns the array value (U8 [m]).
-inline AnyArray digest(const Input &value, const Keywords &keywords = Keywords()) {
+/// Python: digest(value=None). Returns the JSON text value.
+inline std::string digest(const Input &value, const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("digest");  // found once per process
     if (value.dtype() != MOJOLEARN_DTYPE_F32 && value.dtype() != MOJOLEARN_DTYPE_F64 && value.dtype() != MOJOLEARN_DTYPE_I32 && value.dtype() != MOJOLEARN_DTYPE_I64) {
         return digest(Value::array_item(value), keywords);
@@ -16990,12 +16990,12 @@ inline AnyArray digest(const Input &value, const Keywords &keywords = Keywords()
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 /// The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
-/// Python: digest(value=None). Returns the array value (U8 [m]).
-inline AnyArray digest(const Value &value, const Keywords &keywords = Keywords()) {
+/// Python: digest(value=None). Returns the JSON text value.
+inline std::string digest(const Value &value, const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("digest");  // found once per process
     const Value tree_ = Value::tree_of(value);
     std::vector<const char *> names;
@@ -17013,7 +17013,7 @@ inline AnyArray digest(const Value &value, const Keywords &keywords = Keywords()
     values.add_all(keywords);
     values.add("structure", tree_);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -17033,44 +17033,44 @@ struct set_numeric_mode_params {
 };
 
 /// Set the default numeric mode ('identical' or 'fast'; None keeps it) and return the previous one, as JSON text. A C library is one column and one mode, so its default is its own mode: the mode it serves is accepted ('fast' of an identical library is answered by its identical kernels), 'identical' asked of a fast library is refused naming the identical one, and the previous default returned is this library's mode.
-/// Python: set_numeric_mode(mode). Returns the array value (U8 [m]).
-inline AnyArray set_numeric_mode(const set_numeric_mode_params &params = set_numeric_mode_params(), const Keywords &keywords = Keywords()) {
+/// Python: set_numeric_mode(mode). Returns the JSON text value.
+inline std::string set_numeric_mode(const set_numeric_mode_params &params = set_numeric_mode_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("set_numeric_mode");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
 
 /// Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.
-/// Python: activity_begin(). Returns the array value (U8 [m]).
-inline AnyArray activity_begin(const Keywords &keywords = Keywords()) {
+/// Python: activity_begin(). Returns the JSON text value.
+inline std::string activity_begin(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("activity_begin");  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
 
 /// Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.
-/// Python: activity_end(). Returns the array value (U8 [m]).
-inline AnyArray activity_end(const Keywords &keywords = Keywords()) {
+/// Python: activity_end(). Returns the JSON text value.
+inline std::string activity_end(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("activity_end");  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
 
 /// The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text.
-/// Python: check_verdict(gpu=None, cpu=None). Returns the array value (U8 [m]).
-inline AnyArray check_verdict(const std::vector<Input> &gpu = {}, const std::vector<Input> &cpu = {}, const Keywords &keywords = Keywords()) {
+/// Python: check_verdict(gpu=None, cpu=None). Returns the JSON text value.
+inline std::string check_verdict(const std::vector<Input> &gpu = {}, const std::vector<Input> &cpu = {}, const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("check_verdict");  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
@@ -17090,31 +17090,31 @@ inline AnyArray check_verdict(const std::vector<Input> &gpu = {}, const std::vec
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
 
 /// The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
-/// Python: mode_policy_mask(). Returns the array value (U8 [m]).
-inline AnyArray mode_policy_mask(const Keywords &keywords = Keywords()) {
+/// Python: mode_policy_mask(). Returns the JSON text value.
+inline std::string mode_policy_mask(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("mode_policy_mask");  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
 
 /// How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
-/// Python: cite(). Returns the array value (U8 [m]).
-inline AnyArray cite(const Keywords &keywords = Keywords()) {
+/// Python: cite(). Returns the JSON text value.
+inline std::string cite(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cite");  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -17134,13 +17134,13 @@ struct resident_open_params {
 };
 
 /// Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle) on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by every later call, instead of being copied again per call, and the results are the same bits with and without the scope. A buffer is known by its address and length: until the close, do not write into a buffer you have passed inside the scope, and keep it allocated (a constant-time sample of its values is checked at each call, and a buffer whose sample changed is uploaded again, but a change the sample misses is not seen). Opening a scope on a thread that has one nests in it (the same handle; close it as many times). Keep the scope to one OS thread (in Go, runtime.LockOSThread, or WithResident). On the CPU library the scope keeps nothing and changes nothing.
-/// Python: resident_open(min_words=65536). Returns the array value (U8 [m]).
-inline AnyArray resident_open(const resident_open_params &params = resident_open_params(), const Keywords &keywords = Keywords()) {
+/// Python: resident_open(min_words=65536). Returns the JSON text value.
+inline std::string resident_open(const resident_open_params &params = resident_open_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("resident_open");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -17160,13 +17160,13 @@ struct resident_close_params {
 };
 
 /// Close the resident scope `scope` (a handle resident_open returned on this thread): the outermost close frees every device copy the scope kept. Returns true (JSON text). A handle that is not this thread's open scope is refused.
-/// Python: resident_close(scope). Returns the array value (U8 [m]).
-inline AnyArray resident_close(const resident_close_params &params = resident_close_params(), const Keywords &keywords = Keywords()) {
+/// Python: resident_close(scope). Returns the JSON text value.
+inline std::string resident_close(const resident_close_params &params = resident_close_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("resident_close");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -17186,13 +17186,13 @@ struct resident_stats_params {
 };
 
 /// What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope.
-/// Python: resident_stats(scope=-1). Returns the array value (U8 [m]).
-inline AnyArray resident_stats(const resident_stats_params &params = resident_stats_params(), const Keywords &keywords = Keywords()) {
+/// Python: resident_stats(scope=-1). Returns the JSON text value.
+inline std::string resident_stats(const resident_stats_params &params = resident_stats_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("resident_stats");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -17212,15 +17212,15 @@ struct array_reduce_params {
 };
 
 /// A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0.
-/// Python: array_reduce(a, what). Returns the array value (U8 [m]).
-inline AnyArray array_reduce(const Input &a, const array_reduce_params &params = array_reduce_params(), const Keywords &keywords = Keywords()) {
+/// Python: array_reduce(a, what). Returns the JSON text value.
+inline std::string array_reduce(const Input &a, const array_reduce_params &params = array_reduce_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("array_reduce");  // found once per process
     static const char *const names[] = {"a"};
     const Input arrays[] = {a};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -17364,7 +17364,7 @@ struct woe_binning_params {
 /// Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 /// Python: woe_binning(X, y, *, dtype='numerical', prebinning_method='cart', max_n_prebins=20, min_prebin_size=0.05, min_n_bins=None, max_n_bins=None, min_bin_size=None, max_bin_size=None, min_bin_n_nonevent=None, max_bin_n_nonevent=None, min_bin_n_event=None, max_bin_n_event=None, monotonic_trend='auto', min_event_rate_diff=0, special_codes=None, cat_cutoff=None, divergence='iv', solver='cp', max_pvalue=None, gamma=0, user_splits=None, cat_unknown=None, class_weight=None, outlier_detector=None, split_digits=None, outlier_params=None, user_splits_fixed=None, max_pvalue_policy='consecutive', mip_solver='bop', time_limit=100, verbose=False, device=None). Returns the outputs by name: n_features (data), max_n_bins (data), dtype (data), n_bins (data), n_prebins (data), n_valid (data), splits (data, nested: Outputs::nested), categories (data, nested: Outputs::nested), category_bins (data, nested: Outputs::nested), status (data), monotonic_trend (data), count (data), event (data), non_event (data), event_rate (data), woe (data), iv (data), js (data), total_iv (data), total_js (data), _binning (data).
 inline Outputs woe_binning(const Input &X, const Input &y, const Input &special_codes = Input(), const woe_binning_params &params = woe_binning_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("woe_binning", {}, {}, {{"splits", "", false, 0, false, "", false, 0, "", true, false}, {"n_splits", "", false, 0, false, "", false, 0, "", false, true}, {"categories", "", false, 0, false, "", false, 0, "", true, false}, {"category_bins", "", false, 0, false, "", false, 0, "", true, false}, {"n_categories", "", false, 0, false, "", false, 0, "", false, true}});  // found once per process
+    static const detail::FunctionTable table("woe_binning", {}, false, {{"splits", "", false, 0, false, false, false, 0, "", true, false}, {"n_splits", "", false, 0, false, false, false, 0, "", false, true}, {"categories", "", false, 0, false, false, false, 0, "", true, false}, {"category_bins", "", false, 0, false, false, false, 0, "", true, false}, {"n_categories", "", false, 0, false, false, false, 0, "", false, true}});  // found once per process
     static const char *const names[] = {"X", "y", "special_codes"};
     const Input arrays[] = {X, y, special_codes};
     detail::Pack values = params.pack();
@@ -17592,7 +17592,7 @@ struct characteristic_stability_index_params {
 /// Characteristic stability index (CSI) of every column: the PSI of each feature.
 /// Python: characteristic_stability_index(expected, actual, *, bins=10, strategy='quantile', eps=0.0001, device=None). Returns the outputs by name: csi (data), edges (data, nested: Outputs::nested), expected_count (data), actual_count (data), expected_pct (data), actual_pct (data), contribution (data).
 inline Outputs characteristic_stability_index(const Input &expected, const Input &actual, const characteristic_stability_index_params &params = characteristic_stability_index_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("characteristic_stability_index", {}, {}, {{"n_bins", "", false, 0, false, "", false, 0, "", false, true}, {"edges", "", false, 0, false, "", false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("characteristic_stability_index", {}, false, {{"n_bins", "", false, 0, false, false, false, 0, "", false, true}, {"edges", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"expected", "actual"};
     const Input arrays[] = {expected, actual};
     detail::Pack values = params.pack();
@@ -18737,7 +18737,7 @@ struct wavedec_params {
 /// Multilevel discrete wavelet decomposition (pywt.wavedec): the list [cA_n, cD_n, ..., cD_1].
 /// Python: wavedec(data, wavelet, mode='symmetric', level=None, axis=-1, *, device=None). Returns the outputs by name: coeffs (data, nested: Outputs::nested).
 inline Outputs wavedec(const Input &data, const wavedec_params &params = wavedec_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("signal.wavedec", {}, {}, {{"coeffs", "", false, 0, false, "", false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("signal.wavedec", {}, false, {{"coeffs", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"data"};
     const Input arrays[] = {data};
     detail::Pack values = params.pack();
@@ -19478,13 +19478,13 @@ struct single_cell_plan_params {
 };
 
 /// The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.
-/// Python: single_cell_plan(function, arguments, contents, *, container). Returns the array value (U8 [m]).
-inline AnyArray single_cell_plan(const single_cell_plan_params &params = single_cell_plan_params(), const Keywords &keywords = Keywords()) {
+/// Python: single_cell_plan(function, arguments, contents, *, container). Returns the JSON text value.
+inline std::string single_cell_plan(const single_cell_plan_params &params = single_cell_plan_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.single_cell.single_cell_plan");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 } // namespace single_cell
@@ -20333,13 +20333,13 @@ struct verify_lanes_params {
 };
 
 /// Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-/// Python: verify_lanes(*, lanes=None, profile=None, quick=False, repeats=1, tamper=False, smoke=False, out=None, as_json=False, units=None). Returns the array value (U8 [m]).
-inline AnyArray verify_lanes(const verify_lanes_params &params = verify_lanes_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_lanes(*, lanes=None, profile=None, quick=False, repeats=1, tamper=False, smoke=False, out=None, as_json=False, units=None). Returns the JSON text value.
+inline std::string verify_lanes(const verify_lanes_params &params = verify_lanes_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_lanes");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20362,13 +20362,13 @@ struct verify_tamper_test_params {
 };
 
 /// Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
-/// Python: verify_tamper_test(*, lanes=None, as_json=False). Returns the array value (U8 [m]).
-inline AnyArray verify_tamper_test(const verify_tamper_test_params &params = verify_tamper_test_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_tamper_test(*, lanes=None, as_json=False). Returns the JSON text value.
+inline std::string verify_tamper_test(const verify_tamper_test_params &params = verify_tamper_test_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_tamper_test");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20397,13 +20397,13 @@ struct verify_cross_check_params {
 };
 
 /// Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
-/// Python: verify_cross_check(scope='default', *, lanes=None, library=None, as_json=False). Returns the array value (U8 [m]).
-inline AnyArray verify_cross_check(const verify_cross_check_params &params = verify_cross_check_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_cross_check(scope='default', *, lanes=None, library=None, as_json=False). Returns the JSON text value.
+inline std::string verify_cross_check(const verify_cross_check_params &params = verify_cross_check_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_cross_check");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20441,13 +20441,13 @@ struct verify_compare_params {
 };
 
 /// Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker).
-/// Python: verify_compare(a, b, *, commitment_a=None, commitment_b=None, challenge_commitment_a=None, challenge_commitment_b=None, as_json=False). Returns the array value (U8 [m]).
-inline AnyArray verify_compare(const verify_compare_params &params = verify_compare_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_compare(a, b, *, commitment_a=None, commitment_b=None, challenge_commitment_a=None, challenge_commitment_b=None, as_json=False). Returns the JSON text value.
+inline std::string verify_compare(const verify_compare_params &params = verify_compare_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_compare");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20467,13 +20467,13 @@ struct verify_commitment_params {
 };
 
 /// Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged.
-/// Python: verify_commitment(doc). Returns the array value (U8 [m]).
-inline AnyArray verify_commitment(const verify_commitment_params &params = verify_commitment_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_commitment(doc). Returns the JSON text value.
+inline std::string verify_commitment(const verify_commitment_params &params = verify_commitment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_commitment");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20499,13 +20499,13 @@ struct verify_challenge_params {
 };
 
 /// Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment).
-/// Python: verify_challenge(doc, challenge_from_a, challenge_from_b). Returns the array value (U8 [m]).
-inline AnyArray verify_challenge(const verify_challenge_params &params = verify_challenge_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_challenge(doc, challenge_from_a, challenge_from_b). Returns the JSON text value.
+inline std::string verify_challenge(const verify_challenge_params &params = verify_challenge_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_challenge");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20525,13 +20525,13 @@ struct verify_report_params {
 };
 
 /// The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by.
-/// Python: verify_report(*, as_json=False). Returns the array value (U8 [m]).
-inline AnyArray verify_report(const verify_report_params &params = verify_report_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_report(*, as_json=False). Returns the JSON text value.
+inline std::string verify_report(const verify_report_params &params = verify_report_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_report");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20551,13 +20551,13 @@ struct verify_env_params {
 };
 
 /// What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's.
-/// Python: verify_env(*, as_json=False). Returns the array value (U8 [m]).
-inline AnyArray verify_env(const verify_env_params &params = verify_env_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_env(*, as_json=False). Returns the JSON text value.
+inline std::string verify_env(const verify_env_params &params = verify_env_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_env");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20580,13 +20580,13 @@ struct verify_check_fixture_params {
 };
 
 /// Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs.
-/// Python: verify_check_fixture(*, expect=None, as_json=False). Returns the array value (U8 [m]).
-inline AnyArray verify_check_fixture(const verify_check_fixture_params &params = verify_check_fixture_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_check_fixture(*, expect=None, as_json=False). Returns the JSON text value.
+inline std::string verify_check_fixture(const verify_check_fixture_params &params = verify_check_fixture_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_check_fixture");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20612,13 +20612,13 @@ struct verify_install_reference_params {
 };
 
 /// Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
-/// Python: verify_install_reference(produced, confirmed, out). Returns the array value (U8 [m]).
-inline AnyArray verify_install_reference(const verify_install_reference_params &params = verify_install_reference_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_install_reference(produced, confirmed, out). Returns the JSON text value.
+inline std::string verify_install_reference(const verify_install_reference_params &params = verify_install_reference_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_install_reference");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20650,13 +20650,13 @@ struct verify_identity_params {
 };
 
 /// Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing.
-/// Python: verify_identity(*, lanes=None, keep=None, repeats=1, check=False, as_json=False). Returns the array value (U8 [m]).
-inline AnyArray verify_identity(const verify_identity_params &params = verify_identity_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_identity(*, lanes=None, keep=None, repeats=1, check=False, as_json=False). Returns the JSON text value.
+inline std::string verify_identity(const verify_identity_params &params = verify_identity_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_identity");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20682,13 +20682,13 @@ struct verify_generation_params {
 };
 
 /// Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given.
-/// Python: verify_generation(*, device=None, out, expect=None). Returns the array value (U8 [m]).
-inline AnyArray verify_generation(const verify_generation_params &params = verify_generation_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_generation(*, device=None, out, expect=None). Returns the JSON text value.
+inline std::string verify_generation(const verify_generation_params &params = verify_generation_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_generation");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20720,13 +20720,13 @@ struct verify_causal_lm_params {
 };
 
 /// Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything.
-/// Python: verify_causal_lm(*, device=None, formats=None, output=None, compare_left=None, compare_right=None). Returns the array value (U8 [m]).
-inline AnyArray verify_causal_lm(const verify_causal_lm_params &params = verify_causal_lm_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_causal_lm(*, device=None, formats=None, output=None, compare_left=None, compare_right=None). Returns the JSON text value.
+inline std::string verify_causal_lm(const verify_causal_lm_params &params = verify_causal_lm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_causal_lm");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20755,13 +20755,13 @@ struct verify_graph_params {
 };
 
 /// Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect).
-/// Python: verify_graph(*, vendor=None, expect=None, out=None, as_json=False). Returns the array value (U8 [m]).
-inline AnyArray verify_graph(const verify_graph_params &params = verify_graph_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_graph(*, vendor=None, expect=None, out=None, as_json=False). Returns the JSON text value.
+inline std::string verify_graph(const verify_graph_params &params = verify_graph_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_graph");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20784,13 +20784,13 @@ struct verify_distributed_program_params {
 };
 
 /// Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare).
-/// Python: verify_distributed_program(*, compare=None, output=None). Returns the array value (U8 [m]).
-inline AnyArray verify_distributed_program(const verify_distributed_program_params &params = verify_distributed_program_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_distributed_program(*, compare=None, output=None). Returns the JSON text value.
+inline std::string verify_distributed_program(const verify_distributed_program_params &params = verify_distributed_program_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_distributed_program");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20813,13 +20813,13 @@ struct verify_partitioned_program_params {
 };
 
 /// Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare).
-/// Python: verify_partitioned_program(*, compare=None, output=None). Returns the array value (U8 [m]).
-inline AnyArray verify_partitioned_program(const verify_partitioned_program_params &params = verify_partitioned_program_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_partitioned_program(*, compare=None, output=None). Returns the JSON text value.
+inline std::string verify_partitioned_program(const verify_partitioned_program_params &params = verify_partitioned_program_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_partitioned_program");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20845,13 +20845,13 @@ struct conformance_export_params {
 };
 
 /// Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run).
-/// Python: conformance_export(out, *, from_card=None, force=False). Returns the array value (U8 [m]).
-inline AnyArray conformance_export(const conformance_export_params &params = conformance_export_params(), const Keywords &keywords = Keywords()) {
+/// Python: conformance_export(out, *, from_card=None, force=False). Returns the JSON text value.
+inline std::string conformance_export(const conformance_export_params &params = conformance_export_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("conformance_export");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20874,13 +20874,13 @@ struct conformance_validate_params {
 };
 
 /// Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared).
-/// Python: conformance_validate(bundle, *, report=None). Returns the array value (U8 [m]).
-inline AnyArray conformance_validate(const conformance_validate_params &params = conformance_validate_params(), const Keywords &keywords = Keywords()) {
+/// Python: conformance_validate(bundle, *, report=None). Returns the JSON text value.
+inline std::string conformance_validate(const conformance_validate_params &params = conformance_validate_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("conformance_validate");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20909,13 +20909,13 @@ struct conformance_diff_params {
 };
 
 /// Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
-/// Python: conformance_diff(bundle, *, report=None, self_check=False, all_lanes=False). Returns the array value (U8 [m]).
-inline AnyArray conformance_diff(const conformance_diff_params &params = conformance_diff_params(), const Keywords &keywords = Keywords()) {
+/// Python: conformance_diff(bundle, *, report=None, self_check=False, all_lanes=False). Returns the JSON text value.
+inline std::string conformance_diff(const conformance_diff_params &params = conformance_diff_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("conformance_diff");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 
@@ -20944,13 +20944,13 @@ struct verify_show_paths_params {
 };
 
 /// Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
-/// Python: verify_show_paths(lanes=None, *, out=None, from_doc=None, as_json=False). Returns the array value (U8 [m]).
-inline AnyArray verify_show_paths(const verify_show_paths_params &params = verify_show_paths_params(), const Keywords &keywords = Keywords()) {
+/// Python: verify_show_paths(lanes=None, *, out=None, from_doc=None, as_json=False). Returns the JSON text value.
+inline std::string verify_show_paths(const verify_show_paths_params &params = verify_show_paths_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_show_paths");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.take_text(0);
 }
 
 

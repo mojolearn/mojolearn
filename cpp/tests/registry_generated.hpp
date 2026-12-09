@@ -7,6 +7,8 @@
 #define MOJOLEARN_CPP_REGISTRY_GENERATED_HPP
 
 #include <array>
+#include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "mojolearn/estimators.hpp"
@@ -2723,12 +2725,14 @@ inline constexpr std::array<const char *, 546> functions = {{
 }};
 
 /// A list-form method's per-output call (the generated `<method>_outputs`), by (class, method): the class made
-/// from `params`, fitted on (X, y); `refused` says whether the one-array form refused the same model.
+/// from `params`, fitted on (X, y), each part's (rows, cols); `refused` says whether the one-array form
+/// refused the same model.
+using Shape = std::pair<std::int64_t, std::int64_t>;
 struct SplitCall {
     const char *estimator;
     const char *method;
-    std::vector<mojolearn::Matrix<double>> (*call)(const mojolearn::Keywords &params, const mojolearn::Input &X,
-                                                   const mojolearn::Input &y, bool &refused);
+    std::vector<Shape> (*call)(const mojolearn::Keywords &params, const mojolearn::Input &X,
+                               const mojolearn::Input &y, bool &refused);
 };
 
 inline const std::array<SplitCall, 5> splits = {{
@@ -2736,66 +2740,71 @@ inline const std::array<SplitCall, 5> splits = {{
               [](const mojolearn::Keywords &params, const mojolearn::Input &X, const mojolearn::Input &y, bool &refused) {
                   mojolearn::MultiOutputClassifier m(mojolearn::detail::made_by_name("MultiOutputClassifier", params));
                   m.fit(X, y);
-                  std::vector<mojolearn::Matrix<double>> parts = m.predict_proba_outputs<double>(X);
+                  std::vector<Shape> shapes;
+                  for (const auto &p : m.predict_proba_outputs(X)) shapes.emplace_back(p.rows(), p.cols());
                   refused = false;
                   try {
                       (void)m.predict_proba(X);
                   } catch (const mojolearn::Error &) {
                       refused = true;
                   }
-                  return parts;
+                  return shapes;
               }},
     SplitCall{"RandomForestClassifier", "predict_proba",
               [](const mojolearn::Keywords &params, const mojolearn::Input &X, const mojolearn::Input &y, bool &refused) {
                   mojolearn::RandomForestClassifier m(mojolearn::detail::made_by_name("RandomForestClassifier", params));
                   m.fit(X, y);
-                  std::vector<mojolearn::Matrix<double>> parts = m.predict_proba_outputs<double>(X);
+                  std::vector<Shape> shapes;
+                  for (const auto &p : m.predict_proba_outputs(X)) shapes.emplace_back(p.rows(), p.cols());
                   refused = false;
                   try {
                       (void)m.predict_proba(X);
                   } catch (const mojolearn::Error &) {
                       refused = true;
                   }
-                  return parts;
+                  return shapes;
               }},
     SplitCall{"KNeighborsClassifier", "predict_proba",
               [](const mojolearn::Keywords &params, const mojolearn::Input &X, const mojolearn::Input &y, bool &refused) {
                   mojolearn::KNeighborsClassifier m(mojolearn::detail::made_by_name("KNeighborsClassifier", params));
                   m.fit(X, y);
-                  std::vector<mojolearn::Matrix<double>> parts = m.predict_proba_outputs<double>(X);
+                  std::vector<Shape> shapes;
+                  for (const auto &p : m.predict_proba_outputs(X)) shapes.emplace_back(p.rows(), p.cols());
                   refused = false;
                   try {
                       (void)m.predict_proba(X);
                   } catch (const mojolearn::Error &) {
                       refused = true;
                   }
-                  return parts;
+                  return shapes;
               }},
     SplitCall{"RadiusNeighborsClassifier", "predict_proba",
               [](const mojolearn::Keywords &params, const mojolearn::Input &X, const mojolearn::Input &y, bool &refused) {
                   mojolearn::RadiusNeighborsClassifier m(mojolearn::detail::made_by_name("RadiusNeighborsClassifier", params));
                   m.fit(X, y);
-                  std::vector<mojolearn::Matrix<double>> parts = m.predict_proba_outputs<double>(X);
+                  std::vector<Shape> shapes;
+                  for (const auto &p : m.predict_proba_outputs(X)) shapes.emplace_back(p.rows(), p.cols());
                   refused = false;
                   try {
                       (void)m.predict_proba(X);
                   } catch (const mojolearn::Error &) {
                       refused = true;
                   }
-                  return parts;
+                  return shapes;
               }},
     SplitCall{"DecisionTreeClassifier", "predict_proba",
               [](const mojolearn::Keywords &params, const mojolearn::Input &X, const mojolearn::Input &y, bool &refused) {
                   mojolearn::DecisionTreeClassifier m(mojolearn::detail::made_by_name("DecisionTreeClassifier", params));
                   m.fit(X, y);
-                  std::vector<mojolearn::Matrix<double>> parts = m.predict_proba_outputs<double>(X);
+                  std::vector<Shape> shapes;
+                  for (const auto &p : m.predict_proba_outputs(X)) shapes.emplace_back(p.rows(), p.cols());
                   refused = false;
                   try {
                       (void)m.predict_proba(X);
                   } catch (const mojolearn::Error &) {
                       refused = true;
                   }
-                  return parts;
+                  return shapes;
               }}
 }};
 

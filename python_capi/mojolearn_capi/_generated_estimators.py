@@ -55,7 +55,7 @@
 from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401
                        _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,
                        _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,
-                       _x_items, _ragged, _ragged_labels, _record_class,
+                       _x_items, _ragged_items, _ragged_labels, _record_class,
                        _DictAttribute, _PropertySetter,
                        _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,
                        _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,
@@ -21422,8 +21422,7 @@ class BpeTokenizer(_Estimator):
         tuple (ids, counts)
             Also readable by name (`result.ids`).
         """
-        _x, _y = _ragged(documents, 'U8')
-        return self._named(_M_BpeTokenizer_encode_batch, _x, _y, None, _given(_D_M_BpeTokenizer_encode_batch, (allow_endoftext,), _K_M_BpeTokenizer_encode_batch))
+        return self._named(_M_BpeTokenizer_encode_batch, _ragged_items(documents, 'U8'), None, None, _given(_D_M_BpeTokenizer_encode_batch, (allow_endoftext,), _K_M_BpeTokenizer_encode_batch))
 
     def decode_bytes(self, ids):
         """The fitted estimator's `decode_bytes`: the core runs it and returns its output.
@@ -21465,8 +21464,7 @@ class BpeTokenizer(_Estimator):
         tuple (bytes, lengths)
             Also readable by name (`result.bytes`).
         """
-        _x, _y = _ragged(batch, 'I64')
-        return self._named(_M_BpeTokenizer_decode_bytes_batch, _x, _y, None, None)
+        return self._named(_M_BpeTokenizer_decode_bytes_batch, _ragged_items(batch, 'I64'), None, None, None)
 
     def decode_batch(self, batch, errors=_D_M_BpeTokenizer_decode_batch[0]):
         """The fitted estimator's `decode_batch`: the core runs it and returns its output.
@@ -21482,8 +21480,7 @@ class BpeTokenizer(_Estimator):
         tuple (text, lengths)
             Also readable by name (`result.text`).
         """
-        _x, _y = _ragged(batch, 'I64')
-        return self._named(_M_BpeTokenizer_decode_batch, _x, _y, None, _given(_D_M_BpeTokenizer_decode_batch, (errors,), _K_M_BpeTokenizer_decode_batch))
+        return self._named(_M_BpeTokenizer_decode_batch, _ragged_items(batch, 'I64'), None, None, _given(_D_M_BpeTokenizer_decode_batch, (errors,), _K_M_BpeTokenizer_decode_batch))
 
     n_vocab = _Attribute('n_vocab', 0, 3, 'Number of ids: the ranks plus <|endoftext|>.')
     eot_token = _Attribute('eot_token', 0, 3, 'The id of <|endoftext|>, n_vocab - 1.')
@@ -21546,8 +21543,7 @@ class BpeVocabularyTrainer(_Estimator):
         -------
         vocabulary
         """
-        _x, _y = _ragged(documents, 'U8')
-        return self._named(_M_BpeVocabularyTrainer_train, _x, _y, None, None)
+        return self._named(_M_BpeVocabularyTrainer_train, _ragged_items(documents, 'U8'), None, None, None)
 
     vocab_size = _LiveAttribute('vocab_size', _Attribute('vocab_size', 0, 3, 'Number of ranks to train.'))
     min_frequency = _LiveAttribute('min_frequency', _Attribute('min_frequency', 0, 3, 'Minimum pair count for a merge.'))
@@ -54829,7 +54825,7 @@ class DiffusionMap(_Estimator):
 
 # ---- KFold
 
-_M_KFold_split = _Method('KFold', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_KFold_split = _Method('KFold', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_KFold_split = (None,)
 _K_M_KFold_split = ((b'groups', 'array|list|str|None'),)
 _M_KFold_get_n_splits = _Method('KFold', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -54908,7 +54904,7 @@ class KFold(_Estimator):
 
 # ---- StratifiedKFold
 
-_M_StratifiedKFold_split = _Method('StratifiedKFold', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_StratifiedKFold_split = _Method('StratifiedKFold', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_StratifiedKFold_split = (None,)
 _K_M_StratifiedKFold_split = ((b'groups', 'array|list|str|None'),)
 _M_StratifiedKFold_get_n_splits = _Method('StratifiedKFold', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -54987,7 +54983,7 @@ class StratifiedKFold(_Estimator):
 
 # ---- GroupKFold
 
-_M_GroupKFold_split = _Method('GroupKFold', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_GroupKFold_split = _Method('GroupKFold', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_GroupKFold_split = (None,)
 _K_M_GroupKFold_split = ((b'groups', 'array|list|str|None'),)
 _M_GroupKFold_get_n_splits = _Method('GroupKFold', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -55066,7 +55062,7 @@ class GroupKFold(_Estimator):
 
 # ---- StratifiedGroupKFold
 
-_M_StratifiedGroupKFold_split = _Method('StratifiedGroupKFold', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_StratifiedGroupKFold_split = _Method('StratifiedGroupKFold', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_StratifiedGroupKFold_split = (None,)
 _K_M_StratifiedGroupKFold_split = ((b'groups', 'array|list|str|None'),)
 _M_StratifiedGroupKFold_get_n_splits = _Method('StratifiedGroupKFold', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -55145,7 +55141,7 @@ class StratifiedGroupKFold(_Estimator):
 
 # ---- TimeSeriesSplit
 
-_M_TimeSeriesSplit_split = _Method('TimeSeriesSplit', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_TimeSeriesSplit_split = _Method('TimeSeriesSplit', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_TimeSeriesSplit_split = (None,)
 _K_M_TimeSeriesSplit_split = ((b'groups', 'array|list|str|None'),)
 _M_TimeSeriesSplit_get_n_splits = _Method('TimeSeriesSplit', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -55225,7 +55221,7 @@ class TimeSeriesSplit(_Estimator):
 
 # ---- LeaveOneOut
 
-_M_LeaveOneOut_split = _Method('LeaveOneOut', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_LeaveOneOut_split = _Method('LeaveOneOut', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_LeaveOneOut_split = (None,)
 _K_M_LeaveOneOut_split = ((b'groups', 'array|list|str|None'),)
 _M_LeaveOneOut_get_n_splits = _Method('LeaveOneOut', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -55297,7 +55293,7 @@ class LeaveOneOut(_Estimator):
 
 # ---- LeavePOut
 
-_M_LeavePOut_split = _Method('LeavePOut', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_LeavePOut_split = _Method('LeavePOut', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_LeavePOut_split = (None,)
 _K_M_LeavePOut_split = ((b'groups', 'array|list|str|None'),)
 _M_LeavePOut_split_window = _Method('LeavePOut', 'split_window', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat=True)
@@ -55406,7 +55402,7 @@ class LeavePOut(_Estimator):
 
 # ---- LeaveOneGroupOut
 
-_M_LeaveOneGroupOut_split = _Method('LeaveOneGroupOut', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_LeaveOneGroupOut_split = _Method('LeaveOneGroupOut', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_LeaveOneGroupOut_split = (None,)
 _K_M_LeaveOneGroupOut_split = ((b'groups', 'array|list|str|None'),)
 _M_LeaveOneGroupOut_get_n_splits = _Method('LeaveOneGroupOut', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -55478,7 +55474,7 @@ class LeaveOneGroupOut(_Estimator):
 
 # ---- LeavePGroupsOut
 
-_M_LeavePGroupsOut_split = _Method('LeavePGroupsOut', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_LeavePGroupsOut_split = _Method('LeavePGroupsOut', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_LeavePGroupsOut_split = (None,)
 _K_M_LeavePGroupsOut_split = ((b'groups', 'array|list|str|None'),)
 _M_LeavePGroupsOut_get_n_splits = _Method('LeavePGroupsOut', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -55552,7 +55548,7 @@ class LeavePGroupsOut(_Estimator):
 
 # ---- PredefinedSplit
 
-_M_PredefinedSplit_split = _Method('PredefinedSplit', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_PredefinedSplit_split = _Method('PredefinedSplit', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_PredefinedSplit_split = (None,)
 _K_M_PredefinedSplit_split = ((b'groups', 'array|list|str|None'),)
 _M_PredefinedSplit_get_n_splits = _Method('PredefinedSplit', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -55627,7 +55623,7 @@ class PredefinedSplit(_Estimator):
 
 # ---- _IterableCV
 
-_M__IterableCV_split = _Method('_IterableCV', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M__IterableCV_split = _Method('_IterableCV', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M__IterableCV_split = (None,)
 _K_M__IterableCV_split = ((b'groups', 'array|list|str|None'),)
 _M__IterableCV_get_n_splits = _Method('_IterableCV', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -55702,7 +55698,7 @@ class _IterableCV(_Estimator):
 
 # ---- ShuffleSplit
 
-_M_ShuffleSplit_split = _Method('ShuffleSplit', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_ShuffleSplit_split = _Method('ShuffleSplit', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_ShuffleSplit_split = (None,)
 _K_M_ShuffleSplit_split = ((b'groups', 'array|list|str|None'),)
 _M_ShuffleSplit_get_n_splits = _Method('ShuffleSplit', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -55785,7 +55781,7 @@ class ShuffleSplit(_Estimator):
 
 # ---- GroupShuffleSplit
 
-_M_GroupShuffleSplit_split = _Method('GroupShuffleSplit', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_GroupShuffleSplit_split = _Method('GroupShuffleSplit', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_GroupShuffleSplit_split = (None,)
 _K_M_GroupShuffleSplit_split = ((b'groups', 'array|list|str|None'),)
 _M_GroupShuffleSplit_get_n_splits = _Method('GroupShuffleSplit', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -55867,7 +55863,7 @@ class GroupShuffleSplit(_Estimator):
 
 # ---- StratifiedShuffleSplit
 
-_M_StratifiedShuffleSplit_split = _Method('StratifiedShuffleSplit', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_StratifiedShuffleSplit_split = _Method('StratifiedShuffleSplit', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_StratifiedShuffleSplit_split = (None,)
 _K_M_StratifiedShuffleSplit_split = ((b'groups', 'array|list|str|None'),)
 _M_StratifiedShuffleSplit_get_n_splits = _Method('StratifiedShuffleSplit', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -55949,7 +55945,7 @@ class StratifiedShuffleSplit(_Estimator):
 
 # ---- RepeatedKFold
 
-_M_RepeatedKFold_split = _Method('RepeatedKFold', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_RepeatedKFold_split = _Method('RepeatedKFold', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_RepeatedKFold_split = (None,)
 _K_M_RepeatedKFold_split = ((b'groups', 'array|list|str|None'),)
 _M_RepeatedKFold_get_n_splits = _Method('RepeatedKFold', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)
@@ -56028,7 +56024,7 @@ class RepeatedKFold(_Estimator):
 
 # ---- RepeatedStratifiedKFold
 
-_M_RepeatedStratifiedKFold_split = _Method('RepeatedStratifiedKFold', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
+_M_RepeatedStratifiedKFold_split = _Method('RepeatedStratifiedKFold', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat='iter', x_optional=True)
 _D_M_RepeatedStratifiedKFold_split = (None,)
 _K_M_RepeatedStratifiedKFold_split = ((b'groups', 'array|list|str|None'),)
 _M_RepeatedStratifiedKFold_get_n_splits = _Method('RepeatedStratifiedKFold', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)

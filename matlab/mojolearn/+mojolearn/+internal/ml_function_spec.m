@@ -491,7 +491,7 @@ switch path
     'separate_z_anisotropy_threshold', 'channel_axis', 'numeric_mode', 'device'}}, 'param_types', {{'int|float|list|tuple', 'int|float|list|tuple', 'bool', 'int', 'int', 'bool|None', 'int|float', 'int|None', ...
     'str|None', 'str|None'}}, 'output_names', {{'out'}})}, 'name', 'mojolearn.image.resample_to_spacing', 'positions', {cell(1, 0)}, 'required', 1);
     case 'linalg.matmul'
-        out = struct('spec', {struct('positional', {{'a', 'b'}}, 'array_names', {{'a', 'b'}}, 'array_ranks', [2, 2], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'transpose_a', 'transpose_b', 'identical', 'device'}}, 'param_types', {{'bool', 'bool', 'bool', 'str|None'}}, 'output_names', {{'product'}}, 'follows', {{'product'; 'a'}})}, 'name', 'mojolearn.linalg.matmul', 'positions', {cell(1, 0)}, 'required', 2);
+        out = struct('spec', {struct('positional', {{'a', 'b'}}, 'array_names', {{'a', 'b'}}, 'array_ranks', [2, 2], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'transpose_a', 'transpose_b', 'identical', 'device'}}, 'param_types', {{'bool', 'bool', 'bool', 'str|None'}}, 'output_names', {{'product'}})}, 'name', 'mojolearn.linalg.matmul', 'positions', {cell(1, 0)}, 'required', 2);
     case 'linalg.numeric_mode'
         out = struct('spec', {struct('positional', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_ranks', zeros(1, 0), 'array_lists', logical(zeros(1, 0)), 'array_named', logical(zeros(1, 0)), 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'output_names', {{'numeric_mode'}})}, 'name', 'mojolearn.linalg.numeric_mode', 'positions', {cell(1, 0)}, 'required', 0);
     case 'linalg.profile'
@@ -858,7 +858,7 @@ switch path
     case 'model_selection.cross_validate'
         out = struct('spec', {struct('positional', {{'estimator', 'X', 'y'}}, 'array_names', {{'X', 'y', 'groups'}}, 'array_ranks', [2, 1, 1], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'estimator', 'scoring', 'cv', 'n_jobs', 'return_train_score', 'return_estimator', 'return_indices', ...
     'error_score', 'device'}}, 'param_types', {{'estimator', 'str|estimator|None', 'int|estimator|None', 'int|None', 'bool', 'bool', 'bool', 'str|float|None', ...
-    'str|None'}}, 'output_names', {{'fit_time', 'score_time', 'test_score', 'train_score', 'estimator', 'indices_train', 'indices_test'}}, 'nested_names', {{'indices_train', 'indices_test'}}, 'state_names', {{'estimator'}}, 'state_families', {{'estimator_family'}})}, 'name', 'mojolearn.model_selection.cross_validate', 'positions', {cell(1, 0)}, 'required', 1);
+    'str|None'}}, 'output_names', {{'fit_time', 'score_time', 'test_score', 'train_score', 'estimator', 'indices_train', 'indices_test'}}, 'nested_names', {{'indices_train', 'indices_test'}}, 'state_rows', {{'estimator'}})}, 'name', 'mojolearn.model_selection.cross_validate', 'positions', {cell(1, 0)}, 'required', 1);
     case 'model_selection.cross_val_predict'
         out = struct('spec', {struct('positional', {{'estimator', 'X', 'y'}}, 'array_names', {{'X', 'y', 'groups'}}, 'array_ranks', [2, 1, 1], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'estimator', 'cv', 'n_jobs', 'method', 'device'}}, 'param_types', {{'estimator', 'int|estimator|None', 'int|None', 'str', 'str|None'}}, 'output_names', {{'predictions'}})}, 'name', 'mojolearn.model_selection.cross_val_predict', 'positions', {cell(1, 0)}, 'required', 1);
     case 'model_selection.validation_curve'

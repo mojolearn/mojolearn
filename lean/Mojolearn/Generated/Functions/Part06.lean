@@ -167,16 +167,16 @@ end Mojolearn.Signal
 namespace Mojolearn.Adapters.SingleCell
 
 /-- The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here. Python's `adapters.single_cell.single_cell_plan`; returns its output. -/
-def singleCellPlan (function : Arg) (arguments : Arg) (contents : Arg) (container : Arg) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 518 "adapters.single_cell.single_cell_plan" (#[]) (Runtime.given #[("function", function), ("arguments", arguments), ("contents", contents), ("container", container)] kwargs))
+def singleCellPlan (function : Arg) (arguments : Arg) (contents : Arg) (container : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 518 "adapters.single_cell.single_cell_plan" (#[]) (Runtime.given #[("function", function), ("arguments", arguments), ("contents", contents), ("container", container)] kwargs)
 
 /-- The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given. Arrays: `mask` (U8, optional). Python's `adapters.single_cell.name_positions`; returns its output. -/
 def namePositions (index : Arg) (names : Arg := .unset) (mask : Option NDArray := Option.none) (missingText : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 519 "adapters.single_cell.name_positions" (#[("mask", mask)]) (Runtime.given #[("index", index), ("names", names), ("missing_text", missingText)] kwargs)
 
 /-- The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names. Arrays: `counts` (I64). Python's `adapters.single_cell.intersect_names`; returns its output (several: `Value.fields` by name: keep, starts, subset). -/
-def intersectNames (names : Arg) (counts : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("keep", 64), ("subset", 64)] (← Runtime.function 520 "adapters.single_cell.intersect_names" (#[("counts", (Option.some counts))]) (Runtime.given #[("names", names)] kwargs))
+def intersectNames (names : Arg) (counts : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 520 "adapters.single_cell.intersect_names" (#[("counts", (Option.some counts))]) (Runtime.given #[("names", names)] kwargs)
 
 /-- A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order. Arrays: `values` (F32/F64), `bins` (F32/F64). Python's `adapters.single_cell.long_frame`; returns its output (several: `Value.fields` by name: bins, rows, values). -/
 def longFrame (values : NDArray) (bins : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -263,79 +263,79 @@ def selectD (y : NDArray) (D : Arg := .unset) (s : Arg := .unset) (dMax : Arg :=
   Runtime.function 540 "select_d" (#[("y", (Option.some y))]) (Runtime.given #[("D", D), ("s", s), ("d_max", dMax), ("pval_threshold", pvalThreshold), ("device", device)] kwargs)
 
 /-- Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document. Python's `verify_lanes`; returns its output. -/
-def verifyLanes (lanes : Arg := .unset) (profile : Arg := .unset) (quick : Arg := .unset) (repeats : Arg := .unset) (tamper : Arg := .unset) (smoke : Arg := .unset) (out : Arg := .unset) (asJson : Arg := .unset) (units : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 541 "verify_lanes" (#[]) (Runtime.given #[("lanes", lanes), ("profile", profile), ("quick", quick), ("repeats", repeats), ("tamper", tamper), ("smoke", smoke), ("out", out), ("as_json", asJson), ("units", units)] kwargs))
+def verifyLanes (lanes : Arg := .unset) (profile : Arg := .unset) (quick : Arg := .unset) (repeats : Arg := .unset) (tamper : Arg := .unset) (smoke : Arg := .unset) (out : Arg := .unset) (asJson : Arg := .unset) (units : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 541 "verify_lanes" (#[]) (Runtime.given #[("lanes", lanes), ("profile", profile), ("quick", quick), ("repeats", repeats), ("tamper", tamper), ("smoke", smoke), ("out", out), ("as_json", asJson), ("units", units)] kwargs)
 
 /-- Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs. Python's `verify_tamper_test`; returns its output. -/
-def verifyTamperTest (lanes : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 542 "verify_tamper_test" (#[]) (Runtime.given #[("lanes", lanes), ("as_json", asJson)] kwargs))
+def verifyTamperTest (lanes : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 542 "verify_tamper_test" (#[]) (Runtime.given #[("lanes", lanes), ("as_json", asJson)] kwargs)
 
 /-- Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side. Python's `verify_cross_check`; returns its output. -/
-def verifyCrossCheck (scope : Arg := .unset) (lanes : Arg := .unset) (library : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 543 "verify_cross_check" (#[]) (Runtime.given #[("scope", scope), ("lanes", lanes), ("library", library), ("as_json", asJson)] kwargs))
+def verifyCrossCheck (scope : Arg := .unset) (lanes : Arg := .unset) (library : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 543 "verify_cross_check" (#[]) (Runtime.given #[("scope", scope), ("lanes", lanes), ("library", library), ("as_json", asJson)] kwargs)
 
 /-- Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker). Python's `verify_compare`; returns its output. -/
-def verifyCompare (a : Arg) (b : Arg) (commitmentA : Arg := .unset) (commitmentB : Arg := .unset) (challengeCommitmentA : Arg := .unset) (challengeCommitmentB : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 544 "verify_compare" (#[]) (Runtime.given #[("a", a), ("b", b), ("commitment_a", commitmentA), ("commitment_b", commitmentB), ("challenge_commitment_a", challengeCommitmentA), ("challenge_commitment_b", challengeCommitmentB), ("as_json", asJson)] kwargs))
+def verifyCompare (a : Arg) (b : Arg) (commitmentA : Arg := .unset) (commitmentB : Arg := .unset) (challengeCommitmentA : Arg := .unset) (challengeCommitmentB : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 544 "verify_compare" (#[]) (Runtime.given #[("a", a), ("b", b), ("commitment_a", commitmentA), ("commitment_b", commitmentB), ("challenge_commitment_a", challengeCommitmentA), ("challenge_commitment_b", challengeCommitmentB), ("as_json", asJson)] kwargs)
 
 /-- Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged. Python's `verify_commitment`; returns its output. -/
-def verifyCommitment (doc : Arg) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 545 "verify_commitment" (#[]) (Runtime.given #[("doc", doc)] kwargs))
+def verifyCommitment (doc : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 545 "verify_commitment" (#[]) (Runtime.given #[("doc", doc)] kwargs)
 
 /-- Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment). Python's `verify_challenge`; returns its output. -/
-def verifyChallenge (doc : Arg) (challengeFromA : Arg) (challengeFromB : Arg) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 546 "verify_challenge" (#[]) (Runtime.given #[("doc", doc), ("challenge_from_a", challengeFromA), ("challenge_from_b", challengeFromB)] kwargs))
+def verifyChallenge (doc : Arg) (challengeFromA : Arg) (challengeFromB : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 546 "verify_challenge" (#[]) (Runtime.given #[("doc", doc), ("challenge_from_a", challengeFromA), ("challenge_from_b", challengeFromB)] kwargs)
 
 /-- The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by. Python's `verify_report`; returns its output. -/
-def verifyReport (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 547 "verify_report" (#[]) (Runtime.given #[("as_json", asJson)] kwargs))
+def verifyReport (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 547 "verify_report" (#[]) (Runtime.given #[("as_json", asJson)] kwargs)
 
 /-- What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's. Python's `verify_env`; returns its output. -/
-def verifyEnv (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 548 "verify_env" (#[]) (Runtime.given #[("as_json", asJson)] kwargs))
+def verifyEnv (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 548 "verify_env" (#[]) (Runtime.given #[("as_json", asJson)] kwargs)
 
 /-- Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs. Python's `verify_check_fixture`; returns its output. -/
-def verifyCheckFixture (expect : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 549 "verify_check_fixture" (#[]) (Runtime.given #[("expect", expect), ("as_json", asJson)] kwargs))
+def verifyCheckFixture (expect : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 549 "verify_check_fixture" (#[]) (Runtime.given #[("expect", expect), ("as_json", asJson)] kwargs)
 
 /-- Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step. Python's `verify_install_reference`; returns its output. -/
-def verifyInstallReference (produced : Arg) (confirmed : Arg) (out : Arg) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 550 "verify_install_reference" (#[]) (Runtime.given #[("produced", produced), ("confirmed", confirmed), ("out", out)] kwargs))
+def verifyInstallReference (produced : Arg) (confirmed : Arg) (out : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 550 "verify_install_reference" (#[]) (Runtime.given #[("produced", produced), ("confirmed", confirmed), ("out", out)] kwargs)
 
 /-- Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing. Python's `verify_identity`; returns its output. -/
-def verifyIdentity (lanes : Arg := .unset) (keep : Arg := .unset) (repeats : Arg := .unset) (check : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 551 "verify_identity" (#[]) (Runtime.given #[("lanes", lanes), ("keep", keep), ("repeats", repeats), ("check", check), ("as_json", asJson)] kwargs))
+def verifyIdentity (lanes : Arg := .unset) (keep : Arg := .unset) (repeats : Arg := .unset) (check : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 551 "verify_identity" (#[]) (Runtime.given #[("lanes", lanes), ("keep", keep), ("repeats", repeats), ("check", check), ("as_json", asJson)] kwargs)
 
 /-- Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given. Python's `verify_generation`; returns its output. -/
-def verifyGeneration (device : Arg := .unset) (out : Arg) (expect : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 552 "verify_generation" (#[]) (Runtime.given #[("device", device), ("out", out), ("expect", expect)] kwargs))
+def verifyGeneration (device : Arg := .unset) (out : Arg) (expect : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 552 "verify_generation" (#[]) (Runtime.given #[("device", device), ("out", out), ("expect", expect)] kwargs)
 
 /-- Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything. Python's `verify_causal_lm`; returns its output. -/
-def verifyCausalLm (device : Arg := .unset) (formats : Arg := .unset) (output : Arg := .unset) (compareLeft : Arg := .unset) (compareRight : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 553 "verify_causal_lm" (#[]) (Runtime.given #[("device", device), ("formats", formats), ("output", output), ("compare_left", compareLeft), ("compare_right", compareRight)] kwargs))
+def verifyCausalLm (device : Arg := .unset) (formats : Arg := .unset) (output : Arg := .unset) (compareLeft : Arg := .unset) (compareRight : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 553 "verify_causal_lm" (#[]) (Runtime.given #[("device", device), ("formats", formats), ("output", output), ("compare_left", compareLeft), ("compare_right", compareRight)] kwargs)
 
 /-- Qualify this library's captured graph execution: the core verify's graph lanes (dynamic shapes, variable rank, a saved and loaded program, a lazy conditional, bounded and shape-growing while loops, duplicate elimination) and the Session and Program lanes, each with its digest, its analytic answer and its equalities; compared output by output with another vendor's report (expect). Python's `verify_graph`; returns its output. -/
-def verifyGraph (vendor : Arg := .unset) (expect : Arg := .unset) (out : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 554 "verify_graph" (#[]) (Runtime.given #[("vendor", vendor), ("expect", expect), ("out", out), ("as_json", asJson)] kwargs))
+def verifyGraph (vendor : Arg := .unset) (expect : Arg := .unset) (out : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 554 "verify_graph" (#[]) (Runtime.given #[("vendor", vendor), ("expect", expect), ("out", out), ("as_json", asJson)] kwargs)
 
 /-- Verify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the DistributedProgram lane; the report written to output and compared case by case with another install's (compare). Python's `verify_distributed_program`; returns its output. -/
-def verifyDistributedProgram (compare : Arg := .unset) (output : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 555 "verify_distributed_program" (#[]) (Runtime.given #[("compare", compare), ("output", output)] kwargs))
+def verifyDistributedProgram (compare : Arg := .unset) (output : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 555 "verify_distributed_program" (#[]) (Runtime.given #[("compare", compare), ("output", output)] kwargs)
 
 /-- Verify captured-program partitioning on one device: the core verify's partitioned lanes (an analytic tensor-sharded SGD step, a pipelined forward, a checkpoint saved, restored and resumed to the same state as an uninterrupted run) and the PartitionedProgram lane; the report written to output and compared case by case with another install's (compare). Python's `verify_partitioned_program`; returns its output. -/
-def verifyPartitionedProgram (compare : Arg := .unset) (output : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 556 "verify_partitioned_program" (#[]) (Runtime.given #[("compare", compare), ("output", output)] kwargs))
+def verifyPartitionedProgram (compare : Arg := .unset) (output : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 556 "verify_partitioned_program" (#[]) (Runtime.given #[("compare", compare), ("output", output)] kwargs)
 
 /-- Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run). Python's `conformance_export`; returns its output. -/
-def conformanceExport (out : Arg) (fromCard : Arg := .unset) (force : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 557 "conformance_export" (#[]) (Runtime.given #[("out", out), ("from_card", fromCard), ("force", force)] kwargs))
+def conformanceExport (out : Arg) (fromCard : Arg := .unset) (force : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 557 "conformance_export" (#[]) (Runtime.given #[("out", out), ("from_card", fromCard), ("force", force)] kwargs)
 
 /-- Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared). Python's `conformance_validate`; returns its output. -/
-def conformanceValidate (bundle : Arg) (report : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 558 "conformance_validate" (#[]) (Runtime.given #[("bundle", bundle), ("report", report)] kwargs))
+def conformanceValidate (bundle : Arg) (report : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 558 "conformance_validate" (#[]) (Runtime.given #[("bundle", bundle), ("report", report)] kwargs)
 
 /-- Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane. Python's `conformance_diff`; returns its output. -/
-def conformanceDiff (bundle : Arg) (report : Arg := .unset) (selfCheck : Arg := .unset) (allLanes : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 559 "conformance_diff" (#[]) (Runtime.given #[("bundle", bundle), ("report", report), ("self_check", selfCheck), ("all_lanes", allLanes)] kwargs))
+def conformanceDiff (bundle : Arg) (report : Arg := .unset) (selfCheck : Arg := .unset) (allLanes : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 559 "conformance_diff" (#[]) (Runtime.given #[("bundle", bundle), ("report", report), ("self_check", selfCheck), ("all_lanes", allLanes)] kwargs)
 
 end Mojolearn

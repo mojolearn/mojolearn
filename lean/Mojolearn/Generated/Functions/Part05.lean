@@ -123,8 +123,8 @@ def expmMultiply (A : NDArray) (B : NDArray) (start : Arg := .unset) (stop : Arg
   Runtime.function 421 "pharmacometrics.expm_multiply" (#[("A", (Option.some A)), ("B", (Option.some B)), ("u", u)]) (Runtime.given #[("start", start), ("stop", stop), ("num", num), ("endpoint", endpoint), ("traceA", traceA), ("t", t), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text. Python's `pharmacometrics.read_nmtran`; returns its output. -/
-def readNmtran (controlStream : Arg) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 422 "pharmacometrics.read_nmtran" (#[]) (Runtime.given #[("control_stream", controlStream)] kwargs))
+def readNmtran (controlStream : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 422 "pharmacometrics.read_nmtran" (#[]) (Runtime.given #[("control_stream", controlStream)] kwargs)
 
 end Mojolearn.Pharmacometrics
 
@@ -219,8 +219,8 @@ def rankGenesGroups (X : NDArray) (groupby : NDArray) (method : Arg := .unset) (
   Runtime.function 442 "rank_genes_groups" (#[("X", (Option.some X)), ("groupby", (Option.some groupby))]) (Runtime.given #[("method", method), ("reference", reference), ("tie_correct", tieCorrect), ("corr_method", corrMethod), ("device", device), ("n_genes", nGenes), ("rankby_abs", rankbyAbs), ("pts", pts), ("groups", groups), ("estimator", estimator)] kwargs)
 
 /-- Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code. Python's `verify_recipe`; returns its output. -/
-def verifyRecipe (recipe : Arg) (against : Arg := .unset) (recordOut : Arg := .unset) (tamperTest : Arg := .unset) (save : Arg := .unset) (library : Arg := .unset) (resultOnly : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 443 "verify_recipe" (#[]) (Runtime.given #[("recipe", recipe), ("against", against), ("record_out", recordOut), ("tamper_test", tamperTest), ("save", save), ("library", library), ("result_only", resultOnly)] kwargs))
+def verifyRecipe (recipe : Arg) (against : Arg := .unset) (recordOut : Arg := .unset) (tamperTest : Arg := .unset) (save : Arg := .unset) (library : Arg := .unset) (resultOnly : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 443 "verify_recipe" (#[]) (Runtime.given #[("recipe", recipe), ("against", against), ("record_out", recordOut), ("tamper_test", tamperTest), ("save", save), ("library", library), ("result_only", resultOnly)] kwargs)
 
 end Mojolearn
 
@@ -251,84 +251,84 @@ end Mojolearn.Resample
 namespace Mojolearn
 
 /-- The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in. Python's `numeric_mode`; returns its output. -/
-def numericMode (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 449 "numeric_mode" (#[]) kwargs)
+def numericMode (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 449 "numeric_mode" (#[]) kwargs
 
 /-- The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text. Python's `vendor`; returns its output. -/
-def vendor (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 450 "vendor" (#[]) kwargs)
+def vendor (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 450 "vendor" (#[]) kwargs
 
 /-- The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text. Python's `gpu_arch`; returns its output. -/
-def gpuArch (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 451 "gpu_arch" (#[]) kwargs)
+def gpuArch (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 451 "gpu_arch" (#[]) kwargs
 
 /-- How the GPU architecture of this core library was chosen, as a sentence; null for Apple GPUs. JSON text. Python's `gpu_arch_how`; returns its output. -/
-def gpuArchHow (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 452 "gpu_arch_how" (#[]) kwargs)
+def gpuArchHow (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 452 "gpu_arch_how" (#[]) kwargs
 
 /-- What this core library is, as a JSON object with the keys of the Python package's runtime_report (version, vendor, numeric_mode, default_mode, code_mode, code_kind, cpu_only, gpu_arch, gpu_arch_how, vendor_how, and the file keys, which a core library answers as null or empty), plus library and schema_hash. Python's `runtime_report`; returns its output. -/
-def runtimeReport (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 453 "runtime_report" (#[]) kwargs)
+def runtimeReport (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 453 "runtime_report" (#[]) kwargs
 
 /-- The numeric profile used when a call names none: the number format the matrix products of the neural models compute in. The inference default is 'fixed15_v1' (or MOJOLEARN_NUMERIC_PROFILE, or what set_numeric_profile set) and the training default 'fp32_v1'. JSON text. Python's `numeric_profile`; returns its output. -/
-def numericProfile (use : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 454 "numeric_profile" (#[]) (Runtime.given #[("use", use)] kwargs))
+def numericProfile (use : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 454 "numeric_profile" (#[]) (Runtime.given #[("use", use)] kwargs)
 
 /-- Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name is checked at once: a profile that is not registered, or not available for that use, is refused here. Only 'fp32_v1' is available for training. JSON text. Python's `set_numeric_profile`; returns its output. -/
-def setNumericProfile (name : Arg) (use : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 455 "set_numeric_profile" (#[]) (Runtime.given #[("name", name), ("use", use)] kwargs))
+def setNumericProfile (name : Arg) (use : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 455 "set_numeric_profile" (#[]) (Runtime.given #[("name", name), ("use", use)] kwargs)
 
 /-- Every registered numeric profile, the baseline first: one record per profile with its name, default and training_default flags, inference and training availability, products, computes, default_for, the measured quality, a note and the measured speed rows per vendor. JSON text (an array of objects). Python's `numeric_profiles`; returns its output. -/
-def numericProfiles (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 456 "numeric_profiles" (#[]) kwargs)
+def numericProfiles (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 456 "numeric_profiles" (#[]) kwargs
 
 /-- Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text. Python's `numeric_profile_measured`; returns its output. -/
-def numericProfileMeasured (profile : Arg) (vendor : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 457 "numeric_profile_measured" (#[]) (Runtime.given #[("profile", profile), ("vendor", vendor)] kwargs))
+def numericProfileMeasured (profile : Arg) (vendor : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 457 "numeric_profile_measured" (#[]) (Runtime.given #[("profile", profile), ("vendor", vendor)] kwargs)
 
 /-- The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest. Arrays: `value` (any value: none, a bool, an int, a float, a text, bytes, a list, a map, a record, arrays inside). Python's `digest`; returns its output. -/
-def digest (value : Value) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.functionFilled 458 "digest" "value" "items" "structure" value kwargs)
+def digest (value : Value) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.functionFilled 458 "digest" "value" "items" "structure" value kwargs
 
 /-- Set the default numeric mode ('identical' or 'fast'; None keeps it) and return the previous one, as JSON text. A C library is one column and one mode, so its default is its own mode: the mode it serves is accepted ('fast' of an identical library is answered by its identical kernels), 'identical' asked of a fast library is refused naming the identical one, and the previous default returned is this library's mode. Python's `set_numeric_mode`; returns its output. -/
-def setNumericMode (mode : Arg) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 459 "set_numeric_mode" (#[]) (Runtime.given #[("mode", mode)] kwargs))
+def setNumericMode (mode : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 459 "set_numeric_mode" (#[]) (Runtime.given #[("mode", mode)] kwargs)
 
 /-- Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran. Python's `activity_begin`; returns its output. -/
-def activityBegin (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 460 "activity_begin" (#[]) kwargs)
+def activityBegin (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 460 "activity_begin" (#[]) kwargs
 
 /-- Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object. Python's `activity_end`; returns its output. -/
-def activityEnd (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 461 "activity_end" (#[]) kwargs)
+def activityEnd (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 461 "activity_end" (#[]) kwargs
 
 /-- The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text. Arrays: `gpu` (a list of arrays, F32/F64/I32/I64/U8), `cpu` (a list of arrays, F32/F64/I32/I64/U8). Python's `check_verdict`; returns its output. -/
-def checkVerdict (gpu : Array NDArray) (cpu : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 462 "check_verdict" (#[] ++ gpu.map (fun a => ("gpu", Option.some a)) ++ cpu.map (fun a => ("cpu", Option.some a))) kwargs)
+def checkVerdict (gpu : Array NDArray) (cpu : Array NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 462 "check_verdict" (#[] ++ gpu.map (fun a => ("gpu", Option.some a)) ++ cpu.map (fun a => ("cpu", Option.some a))) kwargs
 
 /-- The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library. Python's `mode_policy_mask`; returns its output. -/
-def modePolicyMask (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 463 "mode_policy_mask" (#[]) kwargs)
+def modePolicyMask (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 463 "mode_policy_mask" (#[]) kwargs
 
 /-- How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string). Python's `cite`; returns its output. -/
-def cite (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 464 "cite" (#[]) kwargs)
+def cite (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 464 "cite" (#[]) kwargs
 
 /-- Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle) on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by every later call, instead of being copied again per call, and the results are the same bits with and without the scope. A buffer is known by its address and length: until the close, do not write into a buffer you have passed inside the scope, and keep it allocated (a constant-time sample of its values is checked at each call, and a buffer whose sample changed is uploaded again, but a change the sample misses is not seen). Opening a scope on a thread that has one nests in it (the same handle; close it as many times). Keep the scope to one OS thread (in Go, runtime.LockOSThread, or WithResident). On the CPU library the scope keeps nothing and changes nothing. Python's `resident_open`; returns its output. -/
-def residentOpen (minWords : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 465 "resident_open" (#[]) (Runtime.given #[("min_words", minWords)] kwargs))
+def residentOpen (minWords : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 465 "resident_open" (#[]) (Runtime.given #[("min_words", minWords)] kwargs)
 
 /-- Close the resident scope `scope` (a handle resident_open returned on this thread): the outermost close frees every device copy the scope kept. Returns true (JSON text). A handle that is not this thread's open scope is refused. Python's `resident_close`; returns its output. -/
-def residentClose (scope : Arg) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 466 "resident_close" (#[]) (Runtime.given #[("scope", scope)] kwargs))
+def residentClose (scope : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 466 "resident_close" (#[]) (Runtime.given #[("scope", scope)] kwargs)
 
 /-- What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope. Python's `resident_stats`; returns its output. -/
-def residentStats (scope : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 467 "resident_stats" (#[]) (Runtime.given #[("scope", scope)] kwargs))
+def residentStats (scope : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 467 "resident_stats" (#[]) (Runtime.given #[("scope", scope)] kwargs)
 
 /-- A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0. Arrays: `a` (F32/F64/F16/I8/I32/I64/U8/U32/BF16). Python's `array_reduce`; returns its output. -/
-def arrayReduce (a : NDArray) (what : Arg) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("value", 32)] (← Runtime.function 468 "array_reduce" (#[("a", (Option.some a))]) (Runtime.given #[("what", what)] kwargs))
+def arrayReduce (a : NDArray) (what : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 468 "array_reduce" (#[("a", (Option.some a))]) (Runtime.given #[("what", what)] kwargs)
 
 end Mojolearn
 
