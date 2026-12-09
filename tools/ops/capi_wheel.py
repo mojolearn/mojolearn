@@ -22,6 +22,10 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         closure (the Mojo runtime libraries and, on Linux, the archive codecs the core opens by name), RUNPATH `$ORIGIN`
         (Linux, patchelf) or LC_RPATH `@loader_path` (macOS, install_name_tool + an ad-hoc re-sign), and
         mojolearn/lib/columns.json naming each library's column. Writes SHA256SUMS beside the wheels.
+        THE OWNED HOST MATH (tools/ops/host_math.py, switch MOJOLEARN_HOST_MATH_OWNED, default on): libMojolearnMath
+        (built beside the libraries by capi_build.sh / capi_split.py) ships in the package's wheel, and every bundled
+        Mojo runtime library has its libm imports renamed to it (stage OWNED HOST MATH; host_math.json beside the
+        wheels records each rename); a runtime library left importing a C99 math function refuses the pack.
         The package's wheel also carries the adapter's subpackages (adapters/), its data (models/: the MNIST ONNX model
         and its notice, as origin/main shipped them), mojolearn_diagnostics.py beside the package with the console
         script `mojolearn = mojolearn_diagnostics:main`, and libmojolearn_select (adapters/select/mojolearn_select.c:
@@ -32,7 +36,10 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         RECORD (every file once, its sha256 and size), METADATA (project, version, Requires-Python), WHEEL (tag,
         Root-Is-Purelib), the adapter's version, columns.json against lib/, every core library's dependencies closed
         within the audited wheels (system and GPU-driver libraries excepted; no libpython; no absolute RUNPATH), the
-        PyPI file limit, and NOTHING of the old package. Pure Python: runs anywhere.
+        PyPI file limit, NOTHING of the old package, and the owned host math (tools/ops/host_math.py audit_shipped: no
+        identical library, unit, selector or bundled runtime library imports a C99 math function or depends on libm;
+        the shipped libMojolearnMath exports what they import; `fast` libraries recorded, not refused). Pure Python:
+        runs anywhere.
     capi_wheel.py smoke --wheels DIR --out DIR [--column NAME]... [--python PY] [--full] [--verify-must-pass]
         the INSTALLED wheels: a fresh venv, `pip install --no-index --find-links DIR mojolearn`, then per column
         (MOJOLEARN_LIB_NAME; default the CPU column) `import mojolearn` and `python -m mojolearn verify --quick
@@ -420,6 +427,35 @@ def relocate(platform, src, dst, tools):
         subprocess.run(["codesign", "--force", "--sign", "-", str(dst)], check=True)
 
 
+#: the owned host math library (tools/ops/host_math.py HELPER), shipped in the package's wheel beside the libraries
+HOST_MATH_HELPER = {"linux": "libMojolearnMath.so", "macos": "libMojolearnMath.dylib"}
+
+
+def runtime_files(platform, runtime, stage, tools, hm_py, rows):
+    """{arcname: bytes} of bundled runtime libraries ({basename: source path}): each copied into `stage` and relocated
+    (one thread per library: patchelf / install_name_tool and codesign are separate processes), then STAGE "OWNED HOST
+    MATH" over all of them at once (tools/ops/host_math.py pin, a process per library inside it; the old
+    bindings/portable_math/stage.py ran on the wheel's runtime directory): their libm imports renamed to
+    libMojolearnMath's, the rename recorded in `rows`. `hm_py` None (MOJOLEARN_HOST_MATH_OWNED=0): nothing renamed, and
+    the wheel audit refuses a runtime library that still imports libm. A runtime library left importing a C99 math
+    function (a name tools/ops/host_math.py NAMES does not rename) refuses the pack, every (library: symbol) named."""
+    items = sorted(runtime.items())
+    if not items:
+        return {}
+    dsts = [stage / name for name, _src in items]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(items))) as pool:
+        list(pool.map(lambda pair: relocate(platform, pair[0][1], pair[1], tools), zip(items, dsts)))
+    if hm_py:
+        r = subprocess.run([hm_py, str(ROOT / "tools" / "ops" / "host_math.py"), "pin"] + [str(d) for d in dsts],
+                           capture_output=True, text=True)
+        rows.extend(json.loads(line) for line in r.stdout.splitlines() if line.strip().startswith("{"))
+        if r.returncode != 0:
+            raise SystemExit("capi_wheel: REFUSING: a bundled runtime library still imports the platform's math after "
+                             "the OWNED HOST MATH stage (tools/ops/host_math.py NAMES; each (library: symbol) below):\n"
+                             + r.stderr)
+    return {LIBDIR + "/" + d.name: d.read_bytes() for d in dsts}
+
+
 def metadata(project, version, role, meta, requires, extras):
     lines = ["Metadata-Version: 2.1", "Name: " + project, "Version: " + version,
              "Summary: " + meta["description"]]
@@ -496,8 +532,30 @@ def pack(args):
         raise SystemExit("capi_wheel: python_capi/pyproject.toml names %r, not mojolearn" % meta["name"])
     found = core_libraries(platform, libs, modes)
     tag = PLATFORM_TAG[platform]
+    # THE OWNED HOST MATH (tools/ops/host_math.py): the helper the identical libraries were staged against, from the
+    # libraries' directory; with the stage on it must be there (it ships) and LIEF must be at hand (the runtime
+    # libraries are renamed here), both refused in words before anything is written
+    sys.path.insert(0, str(ROOT / "tools" / "ops"))
+    import host_math  # noqa: E402
+    helper = libs / HOST_MATH_HELPER[platform]
+    hm_py = None
+    if host_math.owned_enabled():
+        if not helper.is_file():
+            raise SystemExit("capi_wheel: %s is missing (tools/ops/capi_build.sh builds it beside an identical library; "
+                             "tools/ops/host_math.py helper DIR; MOJOLEARN_HOST_MATH_OWNED=0 packs without the owned host "
+                             "math, and the audit then refuses every runtime library that imports libm)" % helper)
+        hm_py = host_math.lief_python()
+        if not hm_py:
+            raise SystemExit("capi_wheel: REFUSING: no Python with LIEF for the OWNED HOST MATH stage of the runtime "
+                             "libraries (pixi install --locked -e pkg; or MOJOLEARN_HOST_MATH_PYTHON)")
+    host_math_rows = []
     stage = Path(tempfile.mkdtemp(prefix="capi-wheel-", dir=str(out)))
     try:
+        shipped_helper = None
+        if helper.is_file():
+            # beside every library in the staging directory before any runtime library is renamed against it
+            shipped_helper = stage / helper.name
+            relocate(platform, helper, shipped_helper, tools)
         # the closure: the host library's runtime goes with the package (core / full); what a vendor library needs
         # beyond it goes with that vendor
         roots = {t: ps for t, ps in found.items()}
@@ -516,7 +574,9 @@ def pack(args):
                 built_units[row["file"]] = row
         unit_rows = []
         base_roots = [p for t in package_targets for p in roots.get(t, [])]
-        base = closure(platform, base_roots + extra_roots, runtime_dir)
+        # libMojolearnMath is shipped from the libraries' directory (above), never looked up in the runtime directory
+        own = {helper.name}
+        base = closure(platform, base_roots + extra_roots, runtime_dir, already=own)
         for r in extra_roots:
             base.setdefault(r.name, r.resolve())
         per_project, columns = {}, []
@@ -533,16 +593,13 @@ def pack(args):
                 dst = stage / select.name
                 relocate(platform, select, dst, tools)
                 files[LIBDIR + "/" + select.name] = dst.read_bytes()
-                for name, src in sorted(base.items()):
-                    dst = stage / name
-                    relocate(platform, src, dst, tools)
-                    files[LIBDIR + "/" + name] = dst.read_bytes()
+                if shipped_helper is not None:
+                    files[LIBDIR + "/" + shipped_helper.name] = shipped_helper.read_bytes()
+                files.update(runtime_files(platform, base, stage, tools, hm_py, host_math_rows))
             mine = [p for t in targets for p in roots.get(t, [])]
             if role not in ("full", "core") and mine:
-                for name, src in sorted(closure(platform, mine, runtime_dir, already=base).items()):
-                    dst = stage / name
-                    relocate(platform, src, dst, tools)
-                    files[LIBDIR + "/" + name] = dst.read_bytes()
+                files.update(runtime_files(platform, closure(platform, mine, runtime_dir, already=set(base) | own),
+                                           stage, tools, hm_py, host_math_rows))
             for p in mine:
                 dst = stage / p.name
                 relocate(platform, p, dst, tools)
@@ -558,6 +615,12 @@ def pack(args):
                 row["file"] = p.name
                 columns.append(row)
             per_project[project] = (role, files)
+        # the stage's record beside the wheels: each runtime library's renames, removed dependencies and audit row
+        (out / "host_math.json").write_text(json.dumps(
+            {"schema": "mojolearn.host-math.v1", "switch": "on" if hm_py else "off",
+             "helper": helper.name if shipped_helper is not None else None,
+             "runtime_libraries": sorted(host_math_rows, key=lambda r: r.get("file", ""))},
+            indent=1, sort_keys=True) + "\n")
         if unit_rows:
             # units.json, one unit per line (as columns.json), in the package's wheel beside columns.json
             per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/" + UNITS_FILE] = (
@@ -806,6 +869,13 @@ def audit_set(infos):
                 if p.startswith("/"):
                     problems.append("%s searches the absolute path %s" % (name, p))
         problems += device_code_problems(shipped)
+        # THE OWNED HOST MATH, re-read from the packed bytes (the old wheel.py audit_tree; tools/ops/host_math.py
+        # audit_shipped, the libraries read in a process pool): no identical library, unit, selector or bundled runtime
+        # library imports a C99 math function or depends on libm, every (library: symbol) pair named; the shipped
+        # libMojolearnMath exports what they import and imports nothing; `fast` libraries recorded, not refused
+        sys.path.insert(0, str(ROOT / "tools" / "ops"))
+        import host_math  # noqa: E402
+        problems += ["wheel audit: host math: " + p for p in host_math.audit_shipped(shipped)]
         cores = {n for n in shipped if LIB_RE.match(n)}
         docs = [i["columns"] for i in group if i["columns"]]
         if len(docs) != 1:
