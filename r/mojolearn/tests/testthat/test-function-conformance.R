@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Replays the public functions' conformance cases (capi/tests/function_conformance.json, their cases INLINE since lane
-# P3-W1B; as R data in helper-function_conformance_generated.R, lane A2-R): per function, the unknown keyword in
+# Replays the public functions' conformance cases (the X records of src/capi/tests/conformance.cases, read by
+# helper-conformance_cases.R; lane adapters-thin Layer 3): per function, the unknown keyword in
 # Python's words, the refusal the schema states, every inline case (refused with its exact text, or each expected
 # output by name within its tolerance, 0 meaning the same bits, as capi/tests/function_smoke.c compares them), and the
 # same call twice giving the same outputs. A function the C library does not serve, or R does not offer, is a skip
