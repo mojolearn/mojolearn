@@ -9,12 +9,13 @@ reads as NOT FOUND. tools/ops/capi_build.sh's export check (`printf ... | grep -
 after 114 minutes that way; the scripts that rent, extend, archive and delete boxes had the same pattern.
 
 What is checked: every *.sh under tools/ (tools/ops/ and tools/tests/ included) that sets pipefail (a `set ... -o
-pipefail` line, `set -euo pipefail` and the like). In it, outside comments, single-quoted strings, the literal text
-of double-quoted strings and here-document bodies (text another shell runs: a remote script, a generated file), each
-command after a single `|` that is
+pipefail` line, `set -euo pipefail` and the like), and every file such a script sources (`. FILE` / `source FILE`
+naming a *.sh, followed transitively), which runs under its caller's pipefail and set -e. In it, outside comments,
+single-quoted strings, the literal text of double-quoted strings and here-document bodies (text another shell runs: a
+remote script, a generated file), each command after a single `|` that is
 
   * grep / egrep / fgrep with -q, --quiet or --silent: always a finding (its status is its only output);
-  * head, grep with -m / --max-count, sed with a q command, awk with exit, or read (not `while read`): a finding when
+  * head, grep with -m / --max-count / -l / -L, sed with a q command, awk with exit, or read (not `while read`): a finding when
     the pipeline's status is used: it is not the last element of its && / || list (other than before `|| true` or
     `|| :`); its list is a condition (if, elif, while, until, !, or followed by `then` / `do`); or, in a script that
     also sets errexit (set -e), its list is a whole statement or the whole of a `NAME=$(...)` assignment (not
@@ -58,6 +59,9 @@ GREP_ARG_SHORT = set("efmABCD")
 GREP_ARG_LONG = {"regexp", "file", "max-count", "after-context", "before-context", "context", "label", "binary-files",
                  "devices", "directories", "exclude", "include", "exclude-dir", "color", "colour"}
 MARK = "pipefail-ok"
+# `. FILE` / `source FILE` at the start of a code line, and the literal *.sh name in FILE
+SOURCE_RE = re.compile(r"^[ \t]*(?:\.|source)[ \t]+", re.M)
+SOURCED_SH_RE = re.compile(r"[A-Za-z0-9_./-]*\.sh\b")
 
 
 def code_view(text):
@@ -242,7 +246,7 @@ def reader_kind(text, v, start, word):
                 name = tok[2:].split("=", 1)[0]
                 if name in ("quiet", "silent"):
                     return "quiet", word + " " + tok
-                if name == "max-count":
+                if name in ("max-count", "files-with-matches", "files-without-match"):
                     kind = kind or ("early", word + " " + tok)
                 if name in GREP_ARG_LONG and "=" not in tok:
                     skip = True
@@ -251,7 +255,7 @@ def reader_kind(text, v, start, word):
             for k, ch in enumerate(letters):
                 if ch == "q":
                     return "quiet", word + " " + tok
-                if ch == "m":
+                if ch in "mlL":   # -m N, and -l / -L, which stop at the first match too
                     kind = kind or ("early", word + " " + tok)
                 if ch in GREP_ARG_SHORT:
                     skip = k == len(letters) - 1
@@ -264,12 +268,16 @@ def reader_kind(text, v, start, word):
     return None, word
 
 
-def findings_for_text(text):
-    """[(line, reader, why)] for one script's text; [] when it does not set pipefail."""
+def findings_for_text(text, errexit=None):
+    """[(line, reader, why)] for one script's text. errexit None: the script's own options decide ([] when it does not
+    set pipefail). errexit True/False: the script runs under pipefail because a pipefail script sources it, with set -e
+    in effect when it is True (or the script sets it itself)."""
     v = code_view(text)
-    if not PIPEFAIL_RE.search(v):
-        return []
-    errexit = bool(ERREXIT_RE.search(v))
+    if errexit is None:
+        if not PIPEFAIL_RE.search(v):
+            return []
+        errexit = False
+    errexit = errexit or bool(ERREXIT_RE.search(v))
     lines = text.split("\n")
     found = []
     for pm in PIPE_RE.finditer(v):
@@ -322,17 +330,63 @@ def findings_for_text(text):
     return found
 
 
-def pipefail_scripts(root):
-    """Every *.sh under tools/ that sets pipefail, repository-relative, sorted."""
+def sourced_by(path, text, v, root):
+    """The existing files that `path` sources: `. FILE` or `source FILE` at the start of a code line, FILE named by its
+    literal *.sh tail: `.../tools/<rest>.sh` from the root, any other `<name>.sh` beside `path` (`$HERE/x.sh`,
+    `$(dirname "$0")/x.sh`). A FILE with no literal *.sh name (`. "$f"`, an .env) is not followed."""
     out = []
-    for path in sorted((root / "tools").rglob("*.sh")):
-        try:
-            text = path.read_text(errors="replace")
-        except OSError:
+    for m in SOURCE_RE.finditer(v):
+        e = v.find("\n", m.end())
+        e = len(v) if e < 0 else e
+        stop = re.search(r"[;&|]", v[m.end():e])   # the source command ends at its first ; & or | (in code)
+        arg = text[m.end():m.end() + stop.start() if stop else e]
+        sm = SOURCED_SH_RE.search(arg)
+        if not sm:
             continue
-        if PIPEFAIL_RE.search(code_view(text)):
-            out.append(path)
+        name = sm.group(0)
+        tm = re.search(r"(?:^|/)(tools/.*)$", name)
+        cand = root / tm.group(1) if tm else path.parent / Path(name).name
+        if cand.is_file():
+            out.append(cand.resolve())
     return out
+
+
+def pipefail_files(root, paths=None):
+    """{path: errexit} for every script that runs under pipefail: each of `paths` (default every *.sh under tools/)
+    that sets it, errexit when it sets set -e; and, followed transitively, every file one of them sources, which runs
+    under its caller's options (lane pipefail-scripts audit, 2026-12-09: tools/ops/box_job_lib.sh sets no pipefail
+    but runs under paper_compare_job.sh's): errexit when any caller has it in effect or the file sets it."""
+    cache = {}
+
+    def load(p):
+        if p not in cache:
+            try:
+                t = p.read_text(errors="replace")
+            except OSError:
+                t = None
+            cache[p] = (t, code_view(t) if t is not None else None)
+        return cache[p]
+
+    eff = {}
+    work = []
+    for p in (paths if paths is not None else sorted((root / "tools").rglob("*.sh"))):
+        p = p.resolve()
+        t, v = load(p)
+        if t is not None and PIPEFAIL_RE.search(v):
+            eff[p] = bool(ERREXIT_RE.search(v))
+            work.append(p)
+    while work:
+        p = work.pop()
+        t, v = load(p)
+        for q in sourced_by(p, t, v, root):
+            qt, qv = load(q)
+            if qt is None:
+                continue
+            e = eff[p] or bool(ERREXIT_RE.search(qv))
+            if q not in eff or (e and not eff[q]):
+                eff[q] = e
+                work.append(q)
+    return eff
 
 
 def main(argv=None):
@@ -341,20 +395,18 @@ def main(argv=None):
     ap.add_argument("files", nargs="*")
     args = ap.parse_args(argv)
     root = Path(args.root).resolve()
-    paths = [Path(f) if Path(f).is_absolute() else root / f for f in args.files] if args.files \
-        else pipefail_scripts(root)
+    paths = [Path(f) if Path(f).is_absolute() else root / f for f in args.files] if args.files else None
+    eff = pipefail_files(root, paths)
     scripts = 0
     total = 0
-    for path in paths:
+    for path in sorted(eff):
         text = path.read_text(errors="replace")
-        if not PIPEFAIL_RE.search(code_view(text)):
-            continue
         scripts += 1
         try:
-            rel = path.resolve().relative_to(root)
+            rel = path.relative_to(root)
         except ValueError:
             rel = path
-        for line, label, why in findings_for_text(text):
+        for line, label, why in findings_for_text(text, eff[path]):
             total += 1
             print("PIPEFAIL %s:%d: %s: %s" % (rel, line, label, why))
     print("check_pipefail_pipes: %d scripts with pipefail, %d findings" % (scripts, total))

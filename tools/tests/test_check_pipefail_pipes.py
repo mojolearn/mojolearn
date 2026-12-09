@@ -98,5 +98,29 @@ def test_main_counts_and_fails(tmp_path, capsys):
     assert "check_pipefail_pipes: 2 scripts with pipefail, 1 findings" in out
 
 
+def test_a_sourced_file_runs_under_its_callers_options(tmp_path, capsys):
+    # audit of lane pipefail-scripts (2026-12-09): tools/ops/box_job_lib.sh sets no pipefail but runs under its callers'
+    ops = tmp_path / "tools" / "ops"
+    ops.mkdir(parents=True)
+    (tmp_path / "tools" / "lib.sh").write_text('f() { a | grep -q x; }\ng() { x=$(a | head -1); }\n')
+    (ops / "lib2.sh").write_text('h() { a | grep -q y; }\n. "$(dirname "${BASH_SOURCE[0]}")/lib3.sh"\n')
+    (ops / "lib3.sh").write_text('k() { y=$(a | head -1); }\n')
+    (ops / "job.sh").write_text(E + '. "$ROOT/tools/lib.sh"\n')
+    (ops / "pjob.sh").write_text(P + 'source "$(dirname "$0")/lib2.sh"\n. "$f"\n')
+    (tmp_path / "tools" / "plain.sh").write_text(U + '. "$ROOT/tools/ops/lib3.sh"\n')
+    assert cpp.main(["--root", str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert "PIPEFAIL tools/lib.sh:1: grep -q:" in out
+    assert "PIPEFAIL tools/lib.sh:2: head: the whole of an assignment under set -e" in out   # job.sh's set -e
+    assert "PIPEFAIL tools/ops/lib2.sh:1: grep -q:" in out
+    assert "lib3.sh" not in out    # pjob.sh has no set -e; plain.sh no pipefail
+    assert "check_pipefail_pipes: 5 scripts with pipefail, 3 findings" in out
+
+
+def test_grep_l_is_an_early_reader():
+    assert found(P + 'if a | grep -l x; then :; fi\n') == [(3, "grep -l")]
+    assert found(P + 'x=$(a | grep -l x)\n') == []
+
+
 def test_the_repository_tools_are_clean(capsys):
     assert cpp.main(["--root", str(ROOT)]) == 0, capsys.readouterr().out
