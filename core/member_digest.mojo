@@ -95,10 +95,12 @@ from core.member_families import MEMBER_FAMILY_LM_BYTE  # lane wire-core (lane L
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CONFORMAL
 from core.member_abi import MEMBER_OP_FREE, MEMBER_BLOCK_FAMILY
 from core.member_state_table import member_state_find
-from ensemble.ensemble_member import (
-    meta_state_view, META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR,
-    META_ITERIMP,
+# audit verify-parts (2026-12-09; lane untangle-front OWED 2): the META words from core/meta_words.mojo, the view through
+# the existing seam (core/seam_meta.mojo; once per digest of a META state, never per member): no family import
+from core.meta_words import (
+    META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_ITERIMP,
 )
+from core.seam_meta import seam_meta_state_view
 from core.member_host_door import member_host_new_named
 from core.member_schema_types import (
     SchemaValue, SCHEMA_ESTIMATOR, SCHEMA_PACK_WORD_BITS, SCHEMA_VALUE_ESTIMATOR_LIST,
@@ -110,7 +112,8 @@ from core.member_families import MEMBER_FAMILY_PARALLEL
 from core.member_state_table import member_state_find_held
 from core.member_schema_types import SCHEMA_IGNORED, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_CALLABLE
 from core.member_lent import lent_len, lent_f64_ptr
-from x_prep.meta_iterimp_owner import meta_iterimp_steps
+# audit verify-parts (lane untangle-front OWED 3): through core/seam_verify.mojo, once per digest of an IterativeImputer
+from core.seam_verify import seam_meta_iterimp_steps
 from core.seam_language import seam_byte_lm_member_digest  # lane split-build round 2 (training/byte_lm_member.mojo)
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.member_schema_state import MemberSchemaRecord
@@ -633,6 +636,100 @@ def member_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     var members = List[NativeArchiveMember]()
     _attributes(plan, record, state, e, _ANSWER, members)
     _settings(e, record, members)
+    _answer_rest(plan, e, record, state, members)
+    var digest = fitted_digest_hex(e.name, members)
+    return digest^
+
+
+struct MemberFileDigest(Movable):
+    """lane verify-parts (2026-12-09): what a model file must carry of a fitted state (`member_file_digest`): `whole`
+    the 64 hex digits over the members below, and (asked with `parts`) each member's name and its own 64 hex digits,
+    in the digest's order, for a refusal that names the attributes a file lost."""
+    var whole: String
+    var names: List[String]
+    var parts: List[String]
+
+    def __init__(out self, var whole: String):
+        self.whole = whole^
+        self.names = List[String]()
+        self.parts = List[String]()
+
+
+def _base_name(member: String) -> String:
+    """An attribute member's attribute name: `coef_` of `coef_`, `estimators_[3]` and `kernel_.spec`."""
+    var cut = member.byte_length()
+    var at = member.find("[")
+    if at >= 0 and at < cut:
+        cut = at
+    at = member.find(".")
+    if at >= 0 and at < cut:
+        cut = at
+    return String(member[byte=0:cut])
+
+
+def member_file_digest(plan: MemberPlan, record: MemberSchemaRecord, state: Int, skip: List[String],
+                       parts: Bool) raises -> MemberFileDigest:
+    """lane verify-parts (2026-12-09): THE MODEL FILE'S DIGEST of a fitted state: `digest_`'s rules 1 and 3 (the
+    fitted attributes that decide its answers, its held and nested states), WITHOUT rule 2 (`~settings.*`) and
+    without the attributes named in `skip` (a loaded state's `absent_attributes`: the public attributes its file does
+    not hold, which the loaded state refuses in Python's words).
+
+    WHY (the core verify's model file check, core/verify_run.mojo `_roundtrip_check`): a model file holds the fitted
+    arrays and the hyperparameters its format names, RESOLVED (PCA's file holds n_components_ and its load makes the
+    state with n_components=<that int>, never the None the fit was made with; a format that holds no `tol` loads the
+    default). So the settings of a loaded state are never those of the fitted one, and `digest_` (which hashes them)
+    differed for every lane of a class with a model file and a non-default or resolved setting: 258 lanes of the
+    smoke at 2afcec3334 refused "the model file's save and load answer digest X, the fitted state Y". The old Python
+    harness's model part compared the loaded model's ANSWERS with the fitted one's; the attributes that decide them
+    are what this digest hashes. A file that loses or corrupts a fitted array, a held state or a nested member still
+    moves it (the check can fail). Settings the file carries are checked by the file's own load (its reader refuses
+    a value it cannot read), not here.
+
+    `parts`: also each member's own digest (once per member, only on a check's failure path). The byte LM's state is
+    hashed by its own walk (`digest_`'s, no attribute walk to filter): `whole` only. Cost: as `digest_`, less the
+    settings packing; never on a fit or a call."""
+    if plan.family == MEMBER_FAMILY_LM_BYTE and record.kind != 2:
+        return MemberFileDigest(seam_byte_lm_member_digest(state, False))
+    _admit(plan, record, state)
+    ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE)
+    var members = List[NativeArchiveMember]()
+    _attributes(plan, record, state, e, _ANSWER, members)
+    if len(skip) > 0:
+        # the members are Movable only (an owned member's address is its own list's buffer, which a move keeps):
+        # moved out from the end and back in, the skipped ones dropped, the name order kept
+        var kept = List[NativeArchiveMember]()
+        while len(members) > 0:  # small-loop(the state's fitted attributes, once per check)
+            var m = members.pop()
+            var base = _base_name(m.name)
+            var dropped = False
+            for s in range(len(skip)):  # small-loop(the attributes a file does not hold: a handful)
+                if skip[s] == base:
+                    dropped = True
+                    break
+            if not dropped:
+                kept.append(m^)
+        while len(kept) > 0:  # small-loop(the kept attributes, back in name order)
+            members.append(kept.pop())
+    _answer_rest(plan, e, record, state, members)
+    var out = MemberFileDigest(fitted_digest_hex(e.name, members))
+    if parts:
+        var names = List[String]()
+        var hexes = List[String]()
+        while len(members) > 0:  # small-loop(one digest per member, on a check's failure path only)
+            var one = List[NativeArchiveMember]()
+            one.append(members.pop())
+            names.append(one[0].name.copy())
+            hexes.append(fitted_digest_hex(e.name, one))
+        while len(names) > 0:  # small-loop(back in the digest's order)
+            out.names.append(names.pop())
+            out.parts.append(hexes.pop())
+    return out^
+
+
+def _answer_rest(plan: MemberPlan, e: SchemaEstimator, record: MemberSchemaRecord, state: Int,
+                 mut members: List[NativeArchiveMember]) raises:
+    """`digest_`'s rule 3 (module note): the held states, a META's nested members and labels, an IterativeImputer's
+    supplied steps, a conformal class's held models; shared by `member_digest_hex` and `member_file_digest`."""
     _held_states(plan, e, record, members)  # rt4r2-rest: the states a member answers from by handle
     var iterimp = len(plan.params) > 0 and Int(plan.params[0]) == META_ITERIMP
     if plan.family == MEMBER_FAMILY_ENSEMBLE and not iterimp:
@@ -644,9 +741,7 @@ def member_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
         _iterimp_steps(record, state, members)  # rt4r2-rest: a supplied estimator's fitted steps
     elif plan.family == MEMBER_FAMILY_CONFORMAL:
         _conformal_held(plan, state, members)  # rt4r2-walk: the held fitted models
-    # the views read the state's own words, which no call changes before the hash (one call, the caller's state)
-    var digest = fitted_digest_hex(e.name, members)
-    return digest^
+    # the views read the state's own words, which no call changes before the caller's hash (one call, its state)
 
 
 def _meta_nested(record: MemberSchemaRecord, state: Int, mut members: List[NativeArchiveMember]) raises:
@@ -659,7 +754,7 @@ def _meta_nested(record: MemberSchemaRecord, state: Int, mut members: List[Nativ
     core/meta_admit_result.mojo C_PENDING) and THE BATCHED Bagging route (one forest: the tree lane's). Cost: one
     construction by name and one digest per nested member, once per digest read; never on a fit or a call. Not
     recursive (`_nested_digest` hashes no nested member of its own)."""
-    var view = meta_state_view(state)
+    var view = seam_meta_state_view(state)  # once per digest (audit verify-parts: was the family import)
     if view.batched:
         # rt4r2-rest (2026-12-08): THE BATCHED Bagging route's one forest child (core/ensemble_member.mojo: states[0],
         # a FOREST member) hashed by its model arrays, the forest member's FAMILY .. FAMILY + 4 (offsets, colid,
@@ -831,7 +926,7 @@ def _iterimp_steps(record: MemberSchemaRecord, state: Int, mut members: List[Nat
     supplied estimator's record made by name from the values the imputer keeps (`_nested_digest`, as `_meta_nested`),
     a classifier step's plan with its class count (`_held_steps`), as `~step[s]`. The built-in ridge's steps are the
     `_steps` attribute. Before, the supplied steps were a RESULT attribute and hashed nothing. Not recursive."""
-    var steps = meta_iterimp_steps(state)
+    var steps = seam_meta_iterimp_steps(state)  # once per digest, never per step (audit verify-parts)
     if not steps.member:
         return
     var index = steps.index

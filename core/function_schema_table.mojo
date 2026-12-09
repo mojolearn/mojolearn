@@ -15114,6 +15114,12 @@ comptime SCHEMA_TEXT_FNVERIFYLANES_OUT_KIND7: StaticString = "TypeError: {estima
 comptime SCHEMA_TEXT_FNVERIFYLANES_AS_JSON_KIND5: StaticString = "TypeError: {estimator}: as_json takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNVERIFYLANES_AS_JSON_KIND6: StaticString = "TypeError: {estimator}: as_json takes bool, not an array"
 comptime SCHEMA_TEXT_FNVERIFYLANES_AS_JSON_KIND7: StaticString = "TypeError: {estimator}: as_json takes bool, not a dict"
+comptime SCHEMA_TEXT_FNVERIFYLANES_UNITS_KIND0: StaticString = "TypeError: verify_lanes: units is comma-separated unit names (str) or None"
+comptime SCHEMA_TEXT_FNVERIFYLANES_UNITS_KIND1: StaticString = "TypeError: verify_lanes: units is comma-separated unit names (str) or None"
+comptime SCHEMA_TEXT_FNVERIFYLANES_UNITS_KIND2: StaticString = "TypeError: verify_lanes: units is comma-separated unit names (str) or None"
+comptime SCHEMA_TEXT_FNVERIFYLANES_UNITS_KIND5: StaticString = "TypeError: {estimator}: units takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNVERIFYLANES_UNITS_KIND6: StaticString = "TypeError: {estimator}: units takes str or None, not an array"
+comptime SCHEMA_TEXT_FNVERIFYLANES_UNITS_KIND7: StaticString = "TypeError: {estimator}: units takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNVERIFYTAMPERTEST_LANES_KIND0: StaticString = "TypeError: verify_tamper_test: lanes is comma-separated lane names (str) or None"
 comptime SCHEMA_TEXT_FNVERIFYTAMPERTEST_LANES_KIND1: StaticString = "TypeError: verify_tamper_test: lanes is comma-separated lane names (str) or None"
 comptime SCHEMA_TEXT_FNVERIFYTAMPERTEST_LANES_KIND2: StaticString = "TypeError: verify_tamper_test: lanes is comma-separated lane names (str) or None"
@@ -82245,6 +82251,18 @@ def _params_532() -> SchemaEstimator:
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
+    # units
+    var p8 = SchemaParam("units", SCHEMA_IGNORED)
+    p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p8.kind_texts[0] = String(SCHEMA_TEXT_FNVERIFYLANES_UNITS_KIND0)
+    p8.kind_texts[1] = String(SCHEMA_TEXT_FNVERIFYLANES_UNITS_KIND1)
+    p8.kind_texts[2] = String(SCHEMA_TEXT_FNVERIFYLANES_UNITS_KIND2)
+    p8.kind_texts[5] = String(SCHEMA_TEXT_FNVERIFYLANES_UNITS_KIND5)
+    p8.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYLANES_UNITS_KIND6)
+    p8.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYLANES_UNITS_KIND7)
+    p8.stage = SCHEMA_STAGE_CONSTRUCT
+    p8.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p8^)
     return e^
 
 
@@ -82264,6 +82282,7 @@ def _layout_532() -> FunctionLayout:
     lay.texts.append(FunctionTextSpec(String("lanes"), 1, 1))
     lay.texts.append(FunctionTextSpec(String("profile"), 2, 2))
     lay.texts.append(FunctionTextSpec(String("out"), 3, 3))
+    lay.texts.append(FunctionTextSpec(String("units"), 4, 4))
     lay.process_state = True
     return lay^
 

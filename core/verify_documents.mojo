@@ -266,10 +266,12 @@ def verdict_of(c: _Counts) -> Tuple[String, Int]:
 
 
 struct VerifyRun(Movable):
-    """A run of the core verify over a selection: the lanes (indexes), their outcomes, and the selection's words."""
+    """A run of the core verify over a selection: the lanes (indexes), their outcomes, and the selection's words
+    (`units`: the units asked for, lane verify-parts; empty: none)."""
     var lanes: List[Int]
     var outcomes: List[VerifyOutcome]
     var requested: List[String]
+    var units: List[String]
     var profile: String
     var quick: Bool
     var repeats: Int
@@ -280,6 +282,7 @@ struct VerifyRun(Movable):
         self.lanes = List[Int]()
         self.outcomes = List[VerifyOutcome]()
         self.requested = List[String]()
+        self.units = List[String]()
         self.profile = String("")
         self.quick = False
         self.repeats = 1
@@ -291,14 +294,22 @@ def run_selection(lanes_text: String, profile: String, quick: Bool, repeats: Int
                   bump: Int = 1) raises -> VerifyRun:
     """The core verify over the lanes named (comma-separated; "" every lane, or `profile`'s), `quick` one lane per
     family, each `repeats` times, untouched or tampered by `bump` units."""
+    return run_selection_units(lanes_text, String(""), profile, quick, repeats, tamper, bump)
+
+
+def run_selection_units(lanes_text: String, units_text: String, profile: String, quick: Bool, repeats: Int,
+                        tamper: Bool, bump: Int) raises -> VerifyRun:
+    """`run_selection` of the lanes of the units named too (comma-separated; "" every unit: lane verify-parts,
+    `verify --units`), from the index alone (core/core_verify.mojo `verify_select`)."""
     var r = VerifyRun()
     r.requested = _csv(lanes_text)
+    r.units = _csv(units_text)
     r.profile = profile.copy()
     r.quick = quick
     r.repeats = repeats
     r.tamper = tamper
     r.bump = bump
-    r.lanes = verify_select(r.requested, profile, quick)
+    r.lanes = verify_select(r.requested, profile, quick, r.units)
     r.outcomes = verify_outcomes_selected(r.lanes, VERIFY_FLAG_TAMPER if tamper else 0, repeats, bump)
     return r^
 
@@ -333,6 +344,11 @@ def evidence_document(r: VerifyRun) raises -> String:
     for k in range(len(r.requested)):  # small-loop(the lanes asked for)
         json_push(doc, asked, json_add_string(doc, r.requested[k]))
     json_put(doc, sel, String("lanes"), asked)
+    # lane verify-parts: the units asked for (`--units`; empty: none), so a part's document says which part it is
+    var parts = json_add_array(doc)
+    for k in range(len(r.units)):  # small-loop(the units asked for)
+        json_push(doc, parts, json_add_string(doc, r.units[k]))
+    json_put(doc, sel, String("units"), parts)
     json_put(doc, sel, String("profile"), json_add_string(doc, r.profile))
     json_put(doc, sel, String("quick"), json_add_bool(doc, r.quick))
     json_put(doc, sel, String("repeats"), json_add_int(doc, r.repeats))
@@ -431,20 +447,22 @@ def _refusal_answer(error: Error) raises -> String:
     lines.append(text)
     if text.find("fast mode promises no identical bits") >= 0:
         return _answer(lines, EXIT_REFUSED, String(""))
-    if text.find("no lane named") >= 0 or text.find("repeats is") >= 0 or text.find("no lane's name") >= 0:
+    if (text.find("no lane named") >= 0 or text.find("repeats is") >= 0 or text.find("no lane's name") >= 0
+            or text.find("no unit named") >= 0 or text.find("in the units asked for") >= 0):
         return _answer(lines, EXIT_USAGE, String(""))
     return _answer(lines, EXIT_CANNOT_RUN, String(""))
 
 
 def verify_lanes(lanes_text: String, profile: String, quick: Bool, repeats: Int, tamper: Bool, smoke: Bool,
-                 out_path: String, as_json: Bool) raises -> String:
+                 out_path: String, as_json: Bool, units_text: String) raises -> String:
     """THE RUN (the old `verify` with --lanes, --quick, --repeats, --smoke, --json and --json-out over the core
-    verify's lanes; a profile prefix selects one family's lanes): the evidence document, written to `out_path` when
-    given; the lines (the document itself with `as_json`) and the verdict's exit code. --smoke runs every selected lane
-    twice (repeats at least 2): a lane with no reference that gives the same bits both times is SMOKE, never
-    VERIFIED."""
+    verify's lanes; a profile prefix selects one family's lanes; lane verify-parts: --units the lanes of whole units):
+    the evidence document, written to `out_path` when given; the lines (the document itself with `as_json`) and the
+    verdict's exit code. --smoke runs every selected lane twice (repeats at least 2): a lane with no reference that
+    gives the same bits both times is SMOKE, never VERIFIED."""
     try:
-        var r = run_selection(lanes_text, profile, quick, max(repeats, 2) if smoke else repeats, tamper)
+        var r = run_selection_units(lanes_text, units_text, profile, quick, max(repeats, 2) if smoke else repeats,
+                                    tamper, 1)
         var text = evidence_document(r)
         if out_path.byte_length() > 0:
             _write_text(out_path, text)
@@ -650,7 +668,7 @@ def verify_cross_check(scope: String, lanes_text: String, library: String, as_js
                 asked += lane_names[k]
         # the selection first (nothing run), then the CPU column's answer, then this column's run: a missing or wrong
         # CPU library is said before any lane runs here
-        var chosen = verify_select(_csv(asked), String(""), scope == "quick")
+        var chosen = verify_select(_csv(asked), String(""), scope == "quick", List[String]())
         var names = String("")
         for i in range(len(chosen)):  # small-loop(the lanes compared)
             if i > 0:
