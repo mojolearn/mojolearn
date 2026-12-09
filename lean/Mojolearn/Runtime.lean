@@ -210,7 +210,8 @@ fields); a `list`, `tuple` or `map` of nested values given as a parameter is sen
 tensor of a neural session (the session model and the core's id: the session's operations take and return them; a
 list of tensors goes as the core's tensor list); `record` is an object for the digest functions (its class name and
 every field); `folds` is scikit-learn's explicit cross-validation folds, a `cv` given as (train, test) row-index pairs
-counted from 0 (`Value.ofFolds`). The C file reads this layout: do not reorder the constructors. -/
+counted from 0 (`Value.ofFolds`), sent as one nested value (a list of (train, test) pairs) the core recognises. The C
+file reads this layout: do not reorder the constructors. -/
 inductive Value where
   | none
   | int (v : Int64)
@@ -313,8 +314,8 @@ partial def render : Value → String
 
 instance : ToString Value := ⟨render⟩
 
-/-- Explicit cross-validation folds (scikit-learn's `cv` as (train, test) index pairs, rows counted from 0), as the
-core's FOLD_PAIRS value: `cv := Value.ofFolds #[(#[0, 1, 2], #[3, 4]), (#[3, 4], #[0, 1, 2])]`. -/
+/-- Explicit cross-validation folds (scikit-learn's `cv` as (train, test) index pairs, rows counted from 0), sent as one
+nested value: `cv := Value.ofFolds #[(#[0, 1, 2], #[3, 4]), (#[3, 4], #[0, 1, 2])]`. -/
 def ofFolds (pairs : Array (Array Nat × Array Nat)) : Value :=
   .folds (pairs.map fun (train, test) => (train.map Int64.ofNat, test.map Int64.ofNat))
 
@@ -400,16 +401,15 @@ opaque load : IO String
 
 /-- THE ONE-CALL CONSTRUCTION: `name` (a class, or a named constructor's entry "Class.method") from named values, the
 construction's array `block`, the arrays the model keeps (`held`, the value of param `heldName`; `lift`: param groups,
-one nested value whose arrays are the block's), the data of a class that fits on it, and the params lent at any size
-(`lent`). -/
+one nested value whose arrays are the block's) and the data of a class that fits on it. Every array value is lent (the
+core decides view or copy; the model keeps the arrays). -/
 @[extern "ml_lean_construct"]
 opaque constructWith (name : @& String) (values : @& Kwargs) (data : @& Option NDArray)
-    (block : @& Array (String × NDArray)) (held : @& Value) (heldName : @& String) (lift : UInt8)
-    (lent : @& Array String) : IO Estimator
+    (block : @& Array (String × NDArray)) (held : @& Value) (heldName : @& String) (lift : UInt8) : IO Estimator
 
 /-- A construction from named values (and the data of a class that fits on it). -/
 def construct (name : String) (values : Kwargs) (data : Option NDArray) : IO Estimator :=
-  constructWith name values data #[] .none "" 0 #[]
+  constructWith name values data #[] .none "" 0
 
 @[extern "ml_lean_call"]
 opaque call (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& Option NDArray)
@@ -438,12 +438,8 @@ def heldOf : Arg → IO (Array NDArray)
 @[extern "ml_lean_attribute"]
 opaque attr (e : @& Estimator) (name : @& String) (result : UInt8) : IO Value
 
-/-- A split method's answer (lane adapter-split-key: the manifest's `split_by_attribute`; plan.py SPLIT rule, one for
-every adapter): `v` itself for a fit on one output (the fitted integer attribute `name` is None), else a `Value.list` of
-one rows x k_j array per output, k_j the values of `name` read from the core once. Only the offsets are computed
-(c/mojolearn_lean.c `ml_lean_split`). -/
-@[extern "ml_lean_split"]
-opaque split (e : @& Estimator) (v : @& Value) (name : @& String) : IO Value
+-- (Deleted, lane adapters-thin K2: `split`, the per-output cut of a split method's answer. The core answers a fit of
+-- several outputs in THE LIST FORM and `call` answers its `Value.list` of arrays as it is.)
 
 @[extern "ml_lean_set_params"]
 opaque setParams (e : @& Estimator) (values : @& Kwargs) : IO Unit
@@ -501,9 +497,9 @@ linalg.matmul's product). -/
 opaque functionShaped (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
     (values : @& Kwargs) (byKey : @& String) (follows : @& Array (String × String)) : IO Value
 
-/-- A function whose arrays and structure text the adapter fills from ONE value (the digest of any value): a numeric
-array goes whole as `source`; any other value as its structure text (`paramKey`) and the arrays inside it (the list
-`arrayKey`). -/
+/-- A function whose one argument travels as ONE TREE (the digest of any value; plan `tree_filled`): a numeric array
+goes whole as `source`; any other value as one nested value under `paramKey` (the core writes its structure) and the
+arrays inside it as the list `arrayKey`. -/
 @[extern "ml_lean_function_filled"]
 opaque functionFilled (slot : UInt32) (path source arrayKey paramKey : @& String) (value : @& Value)
     (values : @& Kwargs) : IO Value
@@ -535,19 +531,17 @@ def asTree (a : Arg) : Arg :=
   | .given v => .given (.tree v)
   | .unset => .unset
 
-/-- A dict-delivered parameter (its dict form of named arrays, or one array): the value sent at construction names each
-array's element count, and the arrays go in the construction's block under their names. Any other value is sent as it
-is. Layout only: names and sizes. -/
+/-- A dict-delivered parameter (its dict form of named arrays, or one array): the arrays go in the construction's block
+under their names, and the core takes them from the named block (lane adapters-thin, row 35: no counts are sent; the
+core decides). Any other value is sent as it is. -/
 def delivered (key : String) (a : Arg) : Arg × Array (String × NDArray) :=
   match a with
-  | .given (.array x) => (.given (.map #[(.text key, .int (Int64.ofNat x.size))]), #[(key, x)])
+  | .given (.array x) => (.unset, #[(key, x)])
   | .given (.map kv) =>
     let named := kv.filterMap fun (k, v) => match k, v with
       | .text n, .array x => some (n, x)
       | _, _ => Option.none
-    if named.size == kv.size && named.size > 0 then
-      (.given (.map (named.map fun (n, x) => (.text n, .int (Int64.ofNat x.size)))), named)
-    else (a, #[])
+    if named.size == kv.size && named.size > 0 then (.unset, named) else (a, #[])
   | other => (other, #[])
 
 /-- The integer `i` as an argument (an index). -/
@@ -601,11 +595,12 @@ def columnInts (v : Value) (name : String) : Array Int64 :=
   | some (.int i) => #[i]
   | _ => #[]
 
-/-! THE CONTAINERS (lane forms-b; tools/ops/adapter_templates/plan.py `container_of`): where Python answers a tuple, a
-list, a dict or a sparse matrix, the generated reads put the core's answer into Lean's form: a `Value.tuple` / `.list` of
-the items in their stated Python types, one per row with `rows`, a `.map` keyed by another read's values, a sparse
-`NDArray.csr`, or a function output cut into a list of arrays by its lengths output. Layout only: each element read
-once in its stated type, nothing computed. -/
+/-! THE CONTAINERS (lane adapters-thin, THE CORE FORMS of tools/ops/adapter_templates/plan.py): the core answers a
+tuple, a list, rows of a flat read, a CSR matrix and a function output cut by its sizes as a NESTED RESULT, which the C
+file's one reader (c/mojolearn_lean.c `ml_result_read`) answers as `Value.tuple` / `.list` / `.fields` / a CSR
+`NDArray`; nothing here casts, pairs, zips or squares. (Deleted: typedItems, contain, natOf, csrRecord, slice,
+lengthsOf, shapeOutputs.) What stays is the one map an adapter still builds from two reads: a STATE attribute keyed by
+another (plan `keyed_states`: SurvivalX's fitters_ by causes_, `containDict`). -/
 
 /-- The items of a read in Python's row-major order: an array's elements (an integer dtype as `.int`, a bool as
 `.bool`, text as `.text`, any other dtype as `.float`), a list's or tuple's items, a number alone as one item. -/
@@ -635,30 +630,8 @@ def typedItem (t : String) (v : Value) : Value :=
   | "bool", .float f => .bool (f != 0.0)
   | _, other => other
 
-/-- The items in their stated types, the types cycled (none: as read). -/
-def typedItems (types : Array String) (xs : Array Value) : Array Value :=
-  if types.isEmpty then xs
-  else (Array.range xs.size).map fun k => typedItem types[k % types.size]! xs[k]!
-
-/-- A read as a tuple / list of its items (`container` "tuple" or "list"), each in its stated type; with `rows` one
-container per row (a flat read of pairs: one per pair). Python's None stays `.none`. -/
-def contain (container : String) (types : Array String) (rows : Bool) (v : Value) : Value :=
-  let make := fun (xs : Array Value) =>
-    let ys := typedItems types xs
-    if container == "tuple" then Value.tuple ys else Value.list ys
-  match v with
-  | .none => .none
-  | .array a =>
-    if rows then
-      let width := if a.shape.size ≥ 2 then a.shape[1]! else 2
-      let all := items v
-      let n := if width == 0 then 0 else all.size / width
-      .list ((Array.range n).map fun r => make (all.extract (r * width) (r * width + width)))
-    else make (items v)
-  | other => make (items other)
-
-/-- A read as a map keyed by `keys` (another read's values, typed by the first stated type): Python's dict built from
-the two reads, in their order. -/
+/-- A STATE read (a list of models) as a map keyed by `keys` (another read's values, typed by the first stated type):
+Python's dict built from the two reads, in their order (plan `keyed_states`). -/
 def containDict (types : Array String) (keys v : Value) : Value :=
   match v with
   | .none => .none
@@ -669,67 +642,12 @@ def containDict (types : Array String) (keys v : Value) : Value :=
     let vs := items v
     .map ((Array.range (min ks.size vs.size)).map fun j => (ks[j]!, vs[j]!))
 
-/-- A count read as a `Nat` (an int or a whole float), for a record's shape. -/
-def natOf (v : Value) : Option Nat :=
+/-- A function's answer without its `sizes` outputs (plan `sizes_outputs`: the outputs the core cuts another output by,
+which it leaves out of the RESULT; never offered). -/
+def withoutOutputs (sizes : Array String) (v : Value) : Value :=
   match v with
-  | .int i => some i.toInt.toNat
-  | .float f => some f.toUInt64.toNat
-  | _ => Option.none
-
-/-- A CSR record (the core's list indptr, indices, data) as a sparse `NDArray.csr` of `rows` x `cols` (`rows` none: the
-row count indptr gives; `cols` none: the same as the rows). -/
-def csrRecord (rows cols : Option Nat) (v : Value) : Value :=
-  match v.items? with
-  | some xs =>
-    if xs.size ≥ 3 then
-      match xs[0]!, xs[1]!, xs[2]! with
-      | .array indptr, .array indices, .array data =>
-        let r := rows.getD (indptr.size - 1)
-        .array (NDArray.csr r (cols.getD r) (some data) indices indptr)
-      | _, _, _ => v
-    else v
-  | Option.none => v
-
-/-- Elements `start .. start + len` of a dense array as a vector of its dtype (one copy of those bytes). -/
-def slice (a : NDArray) (start len : Nat) : NDArray :=
-  let es := a.dtype.size
-  ⟨.bytes (a.bytes.extract (start * es) ((start + len) * es)), #[len], a.dtype⟩
-
-/-- The item lengths a lengths output gives: `marks` 0 each length less `minus`; 1 each item's END (lane forms-b round
-2, wiring-core's "split_ends": the step from the last end); 2 CSR offsets (a leading 0, then each end). -/
-def lengthsOf (marks : Nat) (minus : Int) (lens : Value) : Array Nat :=
-  let raw := (items lens).map fun n => (natOf n).getD 0
-  if marks == 0 then raw.map fun (n : Nat) => (Int.ofNat n - minus).toNat
-  else
-    let ends := if marks == 2 then raw.extract 1 raw.size else raw
-    (ends.foldl (init := ((#[] : Array Nat), 0)) fun (acc, last) n => (acc.push (n - last), n)).1
-
-/-- A function's answer with each `(output, lengths, minus, marks)` output cut into a list of arrays by its lengths
-output (`lengthsOf`), the lengths outputs then left out; every other `(output, container, types, rows)` output in its
-container. -/
-def shapeOutputs (splits : Array (String × String × Int × Nat))
-    (containers : Array (String × String × Array String × Bool)) (v : Value) : Value :=
-  match v with
-  | .fields fs =>
-    let cut := splits.map fun (_, b, _, _) => b
-    let one : String → Value → Value := fun k x =>
-      match splits.find? (·.1 == k) with
-      | some (_, b, minus, marks) =>
-        match x, fs.find? (·.1 == b) with
-        | .array a, some (_, lens) =>
-          let ns := lengthsOf marks minus lens
-          let starts := ns.foldl (init := ((#[] : Array Nat), 0)) fun (acc, pos) n => (acc.push pos, pos + n)
-          .list ((Array.range ns.size).map fun j => Value.array (slice a starts.1[j]! ns[j]!))
-        | _, _ => x
-      | Option.none =>
-        match containers.find? (·.1 == k) with
-        | some (_, c, types, rows) => contain c types rows x
-        | Option.none => x
-    .fields ((fs.filter fun (k, _) => !cut.contains k).map fun (k, x) => (k, one k x))
-  | other =>
-    match containers[0]? with
-    | some (_, c, types, rows) => contain c types rows other
-    | Option.none => other
+  | .fields fs => .fields (fs.filter fun (k, _) => !sizes.contains k)
+  | other => other
 
 -- (Deleted, lane runtime-decisions: seriesOfNd, seriesOf, exogRows and exogFrom, the regressors' layout by the series
 -- count; the core takes exog in any rank: core/member_call_forms.mojo member_call_exog, tsa/forecast_member.mojo
@@ -807,7 +725,7 @@ namespace Estimator
 /-- Makes estimator `name` (its Python class name, or a named constructor's "Class.method") from named values (and its
 construction's named arrays, `block`): the dynamic form of the generated constructors. -/
 def make (name : String) (args : Kwargs := #[]) (block : Array (String × NDArray) := #[]) : IO Estimator :=
-  Runtime.constructWith name args Option.none block .none "" 0 #[]
+  Runtime.constructWith name args Option.none block .none "" 0
 
 /-- Fits on `X` (and `y`, `sampleWeight` where the estimator takes them): the dynamic form of the generated `fit`. -/
 def fit (e : Estimator) (X : NDArray) (y : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none)

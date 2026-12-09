@@ -170,8 +170,9 @@ def test_named_constructor_and_construction_forms():
     assert "  weights : Array (String × NDArray) := #[]" in text
     assert '#[("param_grid", Runtime.asTree p.paramGrid)]' in text
     assert '  let (d0_, b0_) := Runtime.delivered "parameters" p.parameters' in text
+    # (lane adapters-thin, row 9: no lent params list; every construction array is lent by the runtime)
     assert ('Runtime.constructWith "Toy" (Runtime.given (p.toArgs ++ #[("parameters", d0_)]) kwargs) Option.none '
-            '(Runtime.blockNamed p.weights ++ b0_) .none "" 0 #[]⟩') in text
+            '(Runtime.blockNamed p.weights ++ b0_) .none "" 0⟩') in text
     ctors, cleft = ln.constructors_text(estimators, ["Estimators.Part00"])
     assert not cleft and "import Mojolearn.Generated.Estimators.Part00" in ctors
     assert "namespace Toy" in ctors and "structure FromFileParams where" in ctors
@@ -191,7 +192,8 @@ def test_named_lists_and_filled_functions():
          "signature": [{"name": "value", "array": True}],
          "arrays": [{"name": "value", "dtypes": ["F32"], "optional": True, "none_positional": True},
                     {"name": "items", "dtypes": ["F32"], "list": True, "adapter_filled": "value"}],
-         "params": [{"name": "structure", "value": "str|None", "adapter_filled": "value"}],
+         # (lane adapters-thin, K5: the structure param takes the value as ONE TREE, plan `tree_filled`)
+         "params": [{"name": "structure", "value": "str|None", "adapter_filled": "value", "tree_structure": True}],
          "outputs": [{"name": "value", "kind": "data", "text": "json"}]}
     m = manifest([], functions=[f, d])
     functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
@@ -249,26 +251,25 @@ def test_functions_and_namespaces():
 
 
 def test_container_forms():
-    # lane forms-b (plan.container_of): attribute containers (a typed tuple, a dict keyed by another attribute, a CSR
-    # record), a method's one output, a function output cut by its lengths output, a record argument's parts
+    # lane adapters-thin (THE CORE FORMS): a container attribute (tuple / rows / csr) is read as any attribute (the
+    # core answers it nested); a STATE attribute keyed by another is the one map built from two reads; a method's one
+    # output is the core's answer; a function output the core cuts is read nested and its sizes output not offered
     attrs = [{"name": "fit_loop_", "shape": "[2]", "doc": "L.", "container": "tuple", "item_types": ["int", "float"]},
              {"name": "runs_", "shape": "[r,4]", "doc": "R.", "container": "tuple", "item_types": ["int"],
               "container_rows": True},
              {"name": "fitters_", "shape": "scalar", "doc": "F.", "container": "dict", "item_types": ["int"],
-              "keys_from": "causes_"},
+              "keys_from": "causes_", "state": True},
              {"name": "graph_", "shape": "[n,n]", "doc": "G.", "container": "csr",
               "csr_shape": ["rows", "n_features_in_"]}]
     shape = method("shape", inputs=[], form="result",
                    outputs=[{"name": "shape", "kind": "data", "container": "tuple", "item_types": ["int"]}])
     text, left = offered_text(estimator([fit(), method("predict"), shape], attrs))
-    assert 'return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)' in text
-    assert 'Runtime.contain "tuple" #["int"] true (← Runtime.attr m.model "runs_" 0)' in text
+    assert '(m : Toy) : IO Value := Runtime.attr m.model "fit_loop_" 0' in text
+    assert 'Runtime.attr m.model "runs_" 0' in text and 'Runtime.attr m.model "graph_" 0' in text
     assert ('Runtime.containDict #["int"] (← Runtime.attr m.model "causes_" 0) (← Runtime.attr m.model "fitters_" '
             '0)') in text
-    assert ('Runtime.csrRecord Option.none (Runtime.natOf (← Runtime.attr m.model "n_features_in_" 0)) '
-            '(← Runtime.attr m.model "graph_" 0)') in text
-    if not any(n == "Toy.shape" or (n == "Toy" and w == "shape") for n, w, _ in left):
-        assert 'return Runtime.contain "tuple" #["int"] false (← Runtime.call' in text
+    for gone in ("Runtime.contain ", "Runtime.csrRecord", "Runtime.natOf", "Runtime.split"):
+        assert gone not in text
     f = {"path": "prep.bin_edges", "name": "bin_edges", "module": "prep", "doc": "E.",
          "signature": [{"name": "x", "array": True}, {"name": "molecules", "array": True}],
          "arrays": [{"name": "x", "dtypes": ["F64"], "optional": False},
@@ -286,9 +287,8 @@ def test_container_forms():
     assert "(moleculesParts : Array (String × NDArray) := #[])" in text
     assert "++ Runtime.parts moleculesParts" in text
     assert "atom_ptr, atomic_num" in text
-    assert ('(Runtime.shapeOutputs (#[("edges", "n_bins", -1, 0)] : Array (String × String × Int × Nat)) '
-            '(#[("pair", "tuple", #["float"], false)] : Array (String × String × Array String × Bool)) <$> '
-            'Runtime.function 0 "prep.bin_edges"') in text
+    assert '(Runtime.withoutOutputs #["n_bins"] <$> Runtime.function 0 "prep.bin_edges"' in text
+    assert "Runtime.shapeOutputs" not in text
 
 
 def test_round2_function_output_keys():
@@ -314,7 +314,8 @@ def test_round2_function_output_keys():
             '(#[("splitter", 37, "cv")] : Array (String × Int64 × String)) (Runtime.given #[("cv", cv)] kwargs) =<< '
             'Runtime.function 0 "model_selection.cross_validate"') in text
     assert '(Runtime.boolsOf #["packed"] <$> (Runtime.functionStates' in text
-    assert '("train", "train_ends", 0, 1)' in text and '("members", "offsets", 0, 2)' in text
+    # (lane adapters-thin, K3: the core cuts train / members; their sizes outputs are not offered)
+    assert '(Runtime.withoutOutputs #["offsets", "train_ends"] <$>' in text
     assert "Runtime.textForms" not in text  # (a scalar flag's "bool" is not a U8 text form)
 
 
