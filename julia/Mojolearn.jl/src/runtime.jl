@@ -2237,14 +2237,10 @@ end
 # it is.
 _with_positional(kwargs, given::NamedTuple) = (; kwargs..., (k => v for (k, v) in pairs(given) if !(v isa _Unset))...)
 
-# lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the answer as Julia's LAZY
-# sequence: the count once (`total(model, X; kwargs...)`), then one `window(model, X; start, count)` call per `chunk`
-# items, as each is iterated (the core answers each window's (train, test) pairs; nothing is computed here)
-function _windows(model, X, kwargs, total, window, chunk::Int)
-    count = total(model, X; kwargs...)
-    n = Int(count isa AbstractArray ? first(count) : count)
-    return Iterators.flatten(window(model, X; start = s, count = chunk) for s in 0:chunk:n-1)
-end
+# (thin-g2 audit, OWED: the lazy split over split_window, `_windows`, is undone: the core answers a window's splits
+# FLAT (train, train_ends, test, test_ends), so flattening the windows yielded those four vectors of each window, not
+# (train, test) pairs. A split keeps its whole answer, as at ff270fa293, until the core answers a window's splits as
+# (train, test) pairs.)
 
 # get_feature_names_out's input_features: a list of texts (one String or Symbol given alone is a list of one)
 function _names_keywords(kwargs)

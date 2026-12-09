@@ -1333,8 +1333,6 @@ is_live <- function(model) {
 # every other one keeps mojolearn_member_call (one call, no keyword packing).
 .ml_apply <- function(model, method, X, y = NULL, sample_weight = NULL, keywords = list()) {
   spec <- .ml_spec(model$estimator)$methods[[method]]
-  # (lane adapters-thin: a method answered lazily, the manifest's "iterated": `.ml_windows`)
-  if (!is.null(spec$iterated)) return(.ml_windows(model, X, keywords, spec$iterated))
   if (!is.null(spec$rich_kw) && any(names(keywords) %in% spec$array_kw &
                                     !vapply(keywords, is.null, logical(1)))) {
     # lane wire-gen2 (lack-a2 W10): a fit GIVEN keyword arrays (eval_set, group_id, ...) sends them in the array block
@@ -1391,26 +1389,10 @@ is_live <- function(model) {
   .ml_output(model, method, m[[6L]], out, X)
 }
 
-# lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): R's lazy form, an iterator
-# FUNCTION: each call answers the next (train, test) pair and NULL past the end; the count read once (`total`), the
-# window method called once per `chunk` pairs as they are asked (nothing computed here).
-.ml_windows <- function(model, X, keywords, it) {
-  total <- .ml_apply(model, it$total, X, keywords = keywords)
-  n <- as.integer(if (length(total) > 0L) total[[1L]] else 0L)
-  start <- 0L
-  buffer <- list()
-  function() {
-    if (length(buffer) == 0L) {
-      if (start >= n) return(NULL)
-      buffer <<- as.list(.ml_apply(model, it$window, X, keywords = list(start = start, count = it$chunk)))
-      start <<- start + it$chunk
-      if (length(buffer) == 0L) return(NULL)
-    }
-    item <- buffer[[1L]]
-    buffer <<- buffer[-1L]
-    item
-  }
-}
+# (thin-g2 audit, OWED: the lazy split over split_window, `.ml_windows`, is undone: the core answers a window's splits
+# FLAT (train, train_ends, test, test_ends), so the iterator yielded those four vectors of each window, not (train,
+# test) pairs, and a split asked by name answered an iterator where it answered the flat list. R's split keeps its
+# whole answer, as at ff270fa293, until the core answers a window's splits as (train, test) pairs.)
 
 # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's form, called with
 # the sparse X and its answer kept in a RESULT. The fields: `data` (in X's stored order when the core keeps X's

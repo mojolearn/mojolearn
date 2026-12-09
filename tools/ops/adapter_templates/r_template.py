@@ -473,12 +473,8 @@ def method_data(m):
             json.dumps(m["result_object_class"] if m["result_object_has_class"] else ""))
     # (lane adapters-thin K2: no `split_by`: THE LIST FORM is the core's, MOJOLEARN_CALL_FORM_LIST read nested by
     # R/model.R `.ml_apply`; `.ml_split_outputs` deleted)
-    it = m.get("iterated")
-    if isinstance(it, dict) and it.get("window"):
-        # lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): R/model.R `.ml_apply`
-        # answers R's lazy form (`.ml_windows`: an iterator function, one window call per `chunk` splits)
-        text += ", iterated = list(window = %s, total = %s, chunk = %dL)" % (
-            json.dumps(it["window"]), json.dumps(it["total"]), int(it["chunk"]))
+    # (thin-g2 audit, OWED: no "iterated" data: the lazy split over split_window is undone in R/model.R until the core
+    # answers a window's splits as (train, test) pairs; split keeps its whole answer)
     pos =[q["name"] for q in m.get("params") or [] if q.get("positions")]
     if pos:
         text += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos)
