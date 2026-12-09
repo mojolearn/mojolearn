@@ -27,9 +27,9 @@ from x_prep.blocked import IDN_STATS_BLOCKED, IDN_CLASS_ONEPASS
 from x_prep.select_blocked import IDN_SELECT_BLOCKED
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_abi import XP_OP_COUNT
-from core.prep_encode_prog_run import EncProgram
-from core.prep_encode_cats_run import CatBlock
-from core.prep_select_run import MiProgram, mi_class_count_stage, mi_int_words, mi_class_check, mi_stage
+from x_prep.prep_encode_prog_run import EncProgram
+from x_prep.prep_encode_cats_run import CatBlock
+from x_prep.prep_select_run import MiProgram, mi_class_count_stage, mi_int_words, mi_class_check, mi_stage
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import (

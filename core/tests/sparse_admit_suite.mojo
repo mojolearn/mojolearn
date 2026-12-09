@@ -13,7 +13,7 @@ from core.sparse_admit import (
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.result_store import ResultArray
 from core.sparse_result import sparse_csr_result  # lane sparse2
-from core.hierarchy_connectivity_plan import connectivity_descriptor  # lane sparse2
+from hierarchy.hierarchy_connectivity_plan import connectivity_descriptor  # lane sparse2
 
 comptime _N = 6
 comptime _D = 4

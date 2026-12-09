@@ -332,14 +332,14 @@ from svm.impl.svm_parameter import KernelParams
 
 # ---- resample --------------------------------------------------------------
 from resample.estimator import bootstrap_host
-from core.resample_intervals import ALT_TWO_SIDED, METHOD_PERCENTILE
+from resample.resample_intervals import ALT_TWO_SIDED, METHOD_PERCENTILE
 from resample.checks.resample_fixture import (
     FIX_HASHED,
     build_sample,
     fixture_d as resample_fixture_d,
     fixture_n as resample_fixture_n,
 )
-from core.resample_statistics import STAT_MEAN
+from resample.resample_statistics import STAT_MEAN
 
 # ---- spectral --------------------------------------------------------------
 from spectral.checks.spectral_fixture import blobs_fixture

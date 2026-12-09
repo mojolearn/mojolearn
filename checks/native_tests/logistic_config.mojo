@@ -9,7 +9,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from std.memory import bitcast
 from std.math import isnan
-from core.logistic_config import (
+from glm.logistic_config import (
     LogisticScalar, LogisticPromotion, logistic_scalar_operation,
     logistic_strength_plan, logistic_strengths, logistic_change_tolerance,
     logistic_penalty, logistic_positive, logistic_ratio_valid,

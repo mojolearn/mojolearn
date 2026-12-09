@@ -34,7 +34,7 @@ the check proves it still does (a literal code list there is how 42 to 46 went m
     _CODE_* / _emit           containers: the codes whose reference is renumbered equal model.mojo's and include
                               every code block_reads names
     sequential_layers         `model.layers`: reads the layer-name tuple below (generic)
-  core/sequential_layers_result.mojo
+  autograd/sequential_layers_result.mojo
     sequential_layer_name     code -> the name `model.layers` reports (the core's layer-name table); one non-empty,
                               unique name per code; name -> code is its inverse
   core/schema/nn_sequential.json
@@ -66,7 +66,7 @@ CHECKPOINT = "autograd/model_checkpoint.mojo"
 IMPORT = "autograd/weight_import.mojo"
 WEIGHTS = "bindings/sequential_weights_pack.mojo"
 DESCRIPTION = "bindings/sequential_description_pack.mojo"
-PYMODEL = "core/sequential_layers_result.mojo"
+PYMODEL = "autograd/sequential_layers_result.mojo"
 SCHEMA = "core/schema/nn_sequential.json"
 TABLES = ("block_param_sizes", "block_param_names", "block_init_bounds", "block_tensor_dims")
 NAMED = ("block_shape", "block_forward")
@@ -420,7 +420,7 @@ def check_delegate(path, text, admit, tables, blocks_text):
 
 # ------------------------------------------------------------------ the other files
 def _core_layer_names(text):
-    """The core's code -> name table (core/sequential_layers_result.mojo `sequential_layer_name`, the list literal
+    """The core's code -> name table (autograd/sequential_layers_result.mojo `sequential_layer_name`, the list literal
     `names`), or None when the function or its list is not found."""
     body = "\n".join(function_body(text, "sequential_layer_name", required=False) or [])
     m = re.search(r"var\s+names\s*:\s*List\[String\]\s*=\s*\[(.*?)\]", body, re.S)
@@ -506,7 +506,7 @@ def check_files(read):
                     problems.append(f"{where}: compares a code with the literal {v}; read block codes through "
                                     f"is_block and the model_blocks tables")
 
-    # core/sequential_layers_result.mojo (the layer-name table) and core/schema/nn_sequential.json (the methods)
+    # autograd/sequential_layers_result.mojo (the layer-name table) and core/schema/nn_sequential.json (the methods)
     layer, layer_names, methods = _core_tables(texts[PYMODEL], texts.get(SCHEMA))
     named_codes = {}
     for name, v in layer.items():

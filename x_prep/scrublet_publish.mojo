@@ -6,7 +6,7 @@ which answers the split form's seam with it). Scrublet's RUN (x_prep/scrublet_ru
 (mode, vendor) key; a construction publishes it unless one is published already (a table read, an acquire). Once per
 Scrublet construction; at most one publication in the process's life. Serial by nature: metadata."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.neighbors_entry_table import NeighborsEntryKey
+from neighbors.neighbors_entry_table import NeighborsEntryKey
 from x_prep.scrublet_table import db_ops_publish, db_ops_entry
 from x_prep.host.scrublet_host import SCRUBLET_OPS_HOST_API, scrublet_ops_host_v1
 from x_prep.scrublet_device import SCRUBLET_OPS_DEVICE_API, scrublet_ops_device_v1

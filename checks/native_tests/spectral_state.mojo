@@ -10,8 +10,8 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from std.memory import ArcPointer
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.spectral_native_api import SpectralDriver, SPECTRAL_RELEASE
-from core.spectral_native_state import SpectralResidentState
+from spectral.spectral_native_api import SpectralDriver, SPECTRAL_RELEASE
+from spectral.spectral_native_state import SpectralResidentState
 
 comptime SPECTRAL_STATE_FIXTURES = 6
 

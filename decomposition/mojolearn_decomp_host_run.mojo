@@ -11,7 +11,7 @@ Lane binding-split-2 (2026-11-28): `tsvd_transform_host_words` and
 `glm/mojolearn_estimators_host_run.mojo` with the entries that call them,
 character for character; the door releases the GIL around each exactly where
 the estimators host binding did."""
-from core.estimators_host_positive import _positive
+from glm.estimators_host_positive import _positive
 from core.classical_host_predict import host_inverse_transform_into, host_tsvd_transform_into
 from core.host_finite_scan import host_finite_status
 from core.host_predict_threads import host_predict_task_count

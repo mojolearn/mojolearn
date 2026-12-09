@@ -27,16 +27,16 @@ from std.testing import TestSuite
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.msel_entry_table import MselEntryKey
-from core.msel_helpers_host import publish_msel_helpers_host
-from core.msel_helpers_calls import msel_helpers_ref
+from model_selection.msel_entry_table import MselEntryKey
+from model_selection.msel_helpers_host import publish_msel_helpers_host
+from model_selection.msel_helpers_calls import msel_helpers_ref
 from core.base_entry_table import BaseEntryKey
 from core.base_helpers_host import publish_base_helpers_host
 from core.base_helpers_calls import base_helpers_ref
 from core.native_archive_scalar_text import archive_float_text
 from x_metrics.descriptor_host import metrics_program_host_v1
-from core.msel_split_plan_run import MselSeed, MselSplitRoute, MselSizeWord, MSEL_SIZE_INT
-from core.msel_split_spec_run import (
+from model_selection.msel_split_plan_run import MselSeed, MselSplitRoute, MselSizeWord, MSEL_SIZE_INT
+from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, msel_spec_sides, msel_joined_row_codes, MSEL_SPEC_STRATIFIED_SHUFFLE,
 )
 

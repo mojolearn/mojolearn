@@ -53,7 +53,7 @@ APPLE, NVIDIA and AMD comptime columns and diffs the cards.
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.os import getenv
 
-from core.gemm import gemm_nt, gemm_tn, gemv_n
+from gemm.gemm import gemm_nt, gemm_tn, gemv_n
 from core.gram_splitk import gram_splitk_applies, gram_splitk_chunk_count
 from core.identity_trace import IdentityTrace
 from checks.kernel_matrix import TARGET_COLUMN, column_name

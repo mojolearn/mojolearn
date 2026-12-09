@@ -74,7 +74,7 @@ the core verify (core/schema/verify_lanes*.json; the old tools/identity_break.py
 lanes are at 838ad63a2e) on the ivf and ivf-euclidean lanes is the
 measurement.
 """
-from core.classical_distance import direct_squared_distance, direct_distance_step
+from neighbors.classical_distance import direct_squared_distance, direct_distance_step
 from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632

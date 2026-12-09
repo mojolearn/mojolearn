@@ -35,7 +35,7 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN
-from core.householder_qr import qr_slice_count
+from x_decomp.householder_qr import qr_slice_count
 from core.step_gate import StepI32
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.moves import order_key

@@ -89,7 +89,7 @@ from core.resample_index_map import (
     resample_key,
     validate_positions,
 )
-from core.resample_intervals import (
+from resample.resample_intervals import (
     ALT_TWO_SIDED,
     Interval,
     METHOD_BASIC,
@@ -107,7 +107,7 @@ from core.resample_intervals import (
     percentile_interval,
     permutation_pvalue,
 )
-from core.resample_statistics import (
+from resample.resample_statistics import (
     MC_DIMS,
     MC_F_CONST,
     MC_F_SUM,

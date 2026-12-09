@@ -1,5 +1,5 @@
---- a/core/cross_vendor_fn_entry.mojo
-+++ b/core/cross_vendor_fn_entry.mojo
+--- a/training/cross_vendor_fn_entry.mojo
++++ b/training/cross_vendor_fn_entry.mojo
 @@ -188,7 +188,7 @@
      var table = a[_A_STATE]
      var items = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0

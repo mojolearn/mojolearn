@@ -8,7 +8,7 @@ through it; before it existed the door found no typed transport on this
 binding and every host-model GaussianMixture score refused."""
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.mixture_native_api import MIXTURE_NATIVE_ABI
+from mixture.mixture_native_api import MIXTURE_NATIVE_ABI
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from mixture.gmm_native_dispatch import GmmNativeBackend, gmm_native_dispatch
 from mixture.host.gmm_native_host_score import gmm_native_host_score, gmm_native_host_sample

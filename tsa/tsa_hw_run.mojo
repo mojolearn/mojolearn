@@ -3,7 +3,7 @@
 component gather of `hw_component`, typed Mojo only. Imports no Python
 (tools/python_free_dirs.sh). The loop is the former door loop unchanged (lane
 rs-sequence-tokenizer, 2026-11-12)."""
-from core.xseq_marshal import xseq_column_copy_f32
+from sequence.xseq_marshal import xseq_column_copy_f32
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 

@@ -19,7 +19,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.prep_classify_prog_run import ClsRunPlan, ClsBorrowed
+from x_prep.prep_classify_prog_run import ClsRunPlan, ClsBorrowed
 from core.naive_bayes_member import (
     naive_bayes_route_image_flags, NB_ROUTE_OUT, NB_ROUTE_SCRATCH, NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE,
     NB_ROUTE_TAKE_ROWS,

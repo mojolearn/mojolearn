@@ -15,10 +15,10 @@ from core.member_abi import MemberPlan, MemberRef
 from core.member_families import MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.member_route_rows import scaler_route_row, kmeans_route_row, member_route_row_device
-from core.linear_route import linear_route_slots, linear_route_weighted_slot, linear_route_tsqr_slot
+from glm.linear_route import linear_route_slots, linear_route_weighted_slot, linear_route_tsqr_slot
 # StandardScaler / MinMaxScaler
-from core.scaler_member import scaler_member_v2
-from core.scaler_native_api import SCALER_OP_COUNT
+from preprocessing.scaler_member import scaler_member_v2
+from preprocessing.scaler_native_api import SCALER_OP_COUNT
 # the prep stack's entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import (
     seam_scaler_native_host, seam_scaler_native_device, seam_scaler_host_direct, seam_scaler_device_direct,

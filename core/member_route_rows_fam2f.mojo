@@ -81,7 +81,7 @@ from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal, member_route_column_name,
 )
 from core.member_route_rows import member_route_row_device
-from core.prep_x_record import (
+from x_prep.prep_x_record import (
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
     PREP_ROUTE_MAXABS_DIRECT,
 )
@@ -92,9 +92,9 @@ from core.prep_member import (
     PREP_KIND_LABEL,
 )
 from core.select_member import select_member_v2, SELECT_KIND_VARIANCE, SELECT_KIND_KBEST
-from core.x_prep_native_owner_run import xprep_r3
-from core.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
-from core.prep_encode_imputer_run import IMP_MEDIAN
+from x_prep.x_prep_native_owner_run import xprep_r3
+from x_prep.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
+from x_prep.prep_encode_imputer_run import IMP_MEDIAN
 # the transport and the Scrublet table (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a
 # split build)
 from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device, seam_scrublet_ops_publish
@@ -108,12 +108,14 @@ from x_prep.image_words import (
 )
 # Scrublet (Prep kind 19, lane M-PREP): the three tables its RUN reads, published by this library once
 from core.prep_member import PREP_KIND_SCRUBLET
-from core.neighbors_entry_table import NeighborsEntryKey, neighbors_ops_publish, neighbors_ops_entry
-from core.decomp_entry_table_pca import pca_ops_publish, pca_ops_entry
+from neighbors.neighbors_entry_table import NeighborsEntryKey, neighbors_ops_publish, neighbors_ops_entry
+from x_decomp.decomp_entry_table_pca import pca_ops_publish, pca_ops_entry
 from decomposition.pca_ops_entry_host import PCA_OPS_HOST_API, pca_ops_host_v1
 from decomposition.pca_ops_entry_device import PCA_OPS_DEVICE_API, pca_ops_device_v1
-from neighbors.ops_entry_host import NEIGHBORS_OPS_HOST_API, neighbors_ops_host_v1
-from neighbors.ops_entry_device import NEIGHBORS_OPS_DEVICE_API, neighbors_ops_device_v1
+# the neighbors ops table, handed out by the nbr stack (inlined in the single library; the nbr unit's in a split build)
+from neighbors.seam_entries import (
+    nbr_neighbors_host_entry, nbr_neighbors_device_entry, nbr_neighbors_host_publisher, nbr_neighbors_device_publisher,
+)
 
 #: The families this file routes, for the resolver's refusal words (core/member_route_resolve.mojo
 #: MEMBER_ROUTE_FAMILIES gains them: RESULT "wiring").
@@ -381,8 +383,8 @@ def fam2f_scrublet_tables() raises:
             _ = neighbors_ops_entry(key)
         except error:
             _ = error
-            var api = NEIGHBORS_OPS_HOST_API.get_or_create_ptr()
-            neighbors_ops_publish(key, Int(api[].entries.unsafe_ptr()), neighbors_ops_host_v1)
+            # the neighbors table's publisher word and entry from the nbr stack (neighbors/seam_entries.mojo)
+            neighbors_ops_publish(key, nbr_neighbors_host_publisher(), nbr_neighbors_host_entry())
     else:
         var key = NeighborsEntryKey(m, MEMBER_ROUTE_VENDOR)
         try:
@@ -395,5 +397,4 @@ def fam2f_scrublet_tables() raises:
             _ = neighbors_ops_entry(key)
         except error:
             _ = error
-            var api = NEIGHBORS_OPS_DEVICE_API.get_or_create_ptr()
-            neighbors_ops_publish(key, Int(api[].entries.unsafe_ptr()), neighbors_ops_device_v1)
+            neighbors_ops_publish(key, nbr_neighbors_device_publisher(), nbr_neighbors_device_entry())

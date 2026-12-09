@@ -51,10 +51,10 @@ from std.testing import TestSuite
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
-from core.msel_entry_table import MselEntryKey, msel_entry_vendor
-from core.msel_helpers_host import publish_msel_helpers_host
-from core.msel_helpers_device import publish_msel_helpers_device
-from core.msel_helpers_calls import (
+from model_selection.msel_entry_table import MselEntryKey, msel_entry_vendor
+from model_selection.msel_helpers_host import publish_msel_helpers_host
+from model_selection.msel_helpers_device import publish_msel_helpers_device
+from model_selection.msel_helpers_calls import (
     msel_helpers_ref, msel_store_put, msel_store_free, msel_first_seen_res, msel_strat_fold_assign_res,
     msel_select_folds_res,
 )
@@ -64,9 +64,9 @@ from x_metrics.descriptor_schema import MP_MODE, MP_VENDOR
 from x_prep.transport_abi import XP_DEV_LIVE
 from x_prep.transport_device import publish_x_prep_transport_device
 from core.store_transport_device import publish_store_transport_device
-from core.prep_entry_table import PrepEntryKey, xp_transport_ref, xp_transport_call
+from x_prep.prep_entry_table import PrepEntryKey, xp_transport_ref, xp_transport_call
 from core.native_descriptor_call import native_descriptor_call
-from core.msel_split_plan_run import (
+from model_selection.msel_split_plan_run import (
     MSEL_LABELS_SORTED, MselCodes, MselSeed, MselSplitPlan, MselSplitRoute, msel_plan_stratified,
     msel_plan_default_folds, msel_plan_repeat, msel_plan_strat_shuffle, msel_plan_strat_group, msel_split_fill,
 )

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """NUMPY'S ZIGGURAT TABLES AND THE RECIPE DATA ORACLE FOR THE CORE (lane recipe-core, 2026-12-07).
 
-The core makes a recipe's built-in data (core/recipe_data.mojo) with NumPy's own `default_rng(seed)` stream
+The core makes a recipe's built-in data (recipe/recipe_data.mojo) with NumPy's own `default_rng(seed)` stream
 (randstreams/numpy_pcg64.mojo: SeedSequence, PCG64, the 256-level ziggurat, Lemire's bounded integers). The ziggurat's
 three tables (ki_double, wi_double, fi_double: NumPy's numpy/random/src/distributions/ziggurat_constants.h, 768 words)
 are NOT typed by hand: this tool reads them out of the installed NumPy's compiled random module, PROVES them by drawing

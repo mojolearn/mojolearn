@@ -8,9 +8,9 @@ from x_decomp.pca_randomized import RDev
 from x_decomp.ipca_owner import (
     IPCA_STATE_WORDS, IpcaDev, ipca_fit_run, ipca_partial_step, ipca_transform_run, ipca_inverse_run,
 )
-from core.pca_native_api import pca_vendor_code
+from x_decomp.pca_native_api import pca_vendor_code
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.ipca_native_api import (
+from x_decomp.ipca_native_api import (
     IPCA_NATIVE_ABI, IPCA_CAP_FIT, IPCA_CAP_PARTIAL, IPCA_CAP_QUERY, IPCA_CAP_RESIDENT,
     IPCANativeKernels, IPCAFitRequest, IPCAPartialRequest, IPCAQueryRequest,
     IPCAFitResult, IPCAStateIds, ipca_native_dispatch,

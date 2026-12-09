@@ -75,54 +75,13 @@ from x_decomp.qr_bounded import QRB_CELLS
 from x_decomp.jacobi_par import PJ_TPB, sym_from_triangle_kernel
 from decomposition.linalg_types import _validate_shape
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
-
-comptime POOL_KEEP_BYTES = 1 << 30
-comptime POOL_CLASSES = 40
-#: at most this many free buffers wait in the pool: every live Metal buffer
-#: costs each later dispatch (measured: after MinCovDet's tens of thousands
-#: of small matrices, an unrelated lu(512) went 0.05 -> 0.2 s), so the pool
-#: holds a fit's working set, not its history
-comptime POOL_KEEP_COUNT = 128
-
-
-def _class_of(n: Int) -> Int:
-    """The power-of-two size class holding n floats (capacity 2^c >= n)."""
-    var c = 0
-    while (1 << c) < n:
-        c += 1
-    return c
-
-
-struct _Pool(Defaultable, Movable):
-    """Device buffers by id. A freed buffer waits in its power-of-two class
-    for the next request of that class (O(1) either way); a released id is
-    reused. Free capacity past POOL_KEEP_BYTES is released after a sync, so
-    the number of live buffers stays near what a fit holds at once."""
-    var bufs: List[DeviceBuffer[DType.float32]]
-    var cls: List[Int]          # the size class, -1 for a released id
-    var live: List[Bool]
-    var free_by_class: List[List[Int]]
-    var released: List[Int]
-    var free_floats: Int
-    var free_count: Int
-    var metadata_lock: List[Int64]
-    var trimming: Bool
-
-    def __init__(out self):
-        self.bufs = List[DeviceBuffer[DType.float32]]()
-        self.cls = List[Int]()
-        self.live = List[Bool]()
-        self.free_by_class = List[List[Int]]()
-        for _ in range(POOL_CLASSES):
-            self.free_by_class.append(List[Int]())
-        self.released = List[Int]()
-        self.free_floats = 0
-        self.free_count = 0
-        self.metadata_lock = List[Int64](length=1, fill=0)
-        self.trimming = False
-
-
-comptime X_DECOMP_POOL = SharedSlot[_Pool, "MojolearnXDecompPoolV2", 2]
+# split-stack-linalg (2026-12-08): two LEAVES moved out of this module unchanged and imported back (every importer of
+# these names from x_decomp.resident reads the same values): the pool's layout, slot and reader, and the resident-route
+# switches
+from x_decomp.pool_slot import POOL_KEEP_BYTES, POOL_CLASSES, POOL_KEEP_COUNT, _class_of, _Pool, X_DECOMP_POOL, pool_buffer
+from x_decomp.resident_flags import (
+    IDN_CD_RESIDENT, IDN_SVD_RESIDENT, IDN_LU_RESIDENT, IDN_CODE_RESIDENT, IDN_EIGH_RESIDENT,
+)
 
 
 def pool_alloc(n: Int) raises -> Int:
@@ -250,23 +209,7 @@ def pool_live_count() raises -> Int:
         shared_slot_unlock(lock)
 
 
-def pool_buffer(id: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
-    """An owned buffer reference, independent of pool List reallocations.
-
-    The caller owns its live ID until its last enqueue. Copies pin storage;
-    they do not grant use of an ID after pool_free or prevent its reuse.
-    """
-    var p = X_DECOMP_POOL.get_or_create_ptr()
-    var lock = p[].metadata_lock.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-    shared_slot_lock(lock)
-    try:
-        if id < 0 or id >= len(p[].cls) or not p[].live[id] or p[].cls[id] < 0:
-            raise Error("x_decomp: a device matrix id that is not live")
-        if (1 << p[].cls[id]) < n:
-            raise Error("x_decomp: a device matrix smaller than the call reads")
-        return p[].bufs[id]
-    finally:
-        shared_slot_unlock(lock)
+# pool_buffer: x_decomp/pool_slot.mojo (moved unchanged, split-stack-linalg 2026-12-08; imported at the top)
 
 
 def _ptr(id: Int, n: Int) raises -> F32Ptr:
@@ -545,7 +488,7 @@ def dev_lda_bound_run(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CD_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
 # lane fast-2-classical (2026-12-02): `or CF_IDN_CD_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
 # than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime IDN_CD_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_CD_RESIDENT
+# IDN_CD_RESIDENT: x_decomp/resident_flags.mojo (moved unchanged, split-stack-linalg 2026-12-08; imported at the top)
 
 
 # TOMBSTONE: the dead x_decomp exports (registrations only where the body stays live in the decomp owners; see docs/TOMBSTONES.md) deleted 2026-10-26 by 25b5daca2; code recoverable at a88745022.
@@ -567,7 +510,7 @@ comptime IDN_CD_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SVD_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
 # lane fast-2-classical (2026-12-02): `or CF_IDN_SVD_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
 # than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime IDN_SVD_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_SVD_RESIDENT
+# IDN_SVD_RESIDENT: x_decomp/resident_flags.mojo (moved unchanged, split-stack-linalg 2026-12-08; imported at the top)
 
 
 def dev_svd_run(ia: Int, ps: F32Ptr, pv: F32Ptr, m: Int, n: Int) raises -> Int:
@@ -609,7 +552,7 @@ def dev_svd_run(ia: Int, ps: F32Ptr, pv: F32Ptr, m: Int, n: Int) raises -> Int:
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LU_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
 # lane fast-2-classical (2026-12-02): `or CF_IDN_LU_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
 # than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime IDN_LU_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_LU_RESIDENT
+# IDN_LU_RESIDENT: x_decomp/resident_flags.mojo (moved unchanged, split-stack-linalg 2026-12-08; imported at the top)
 
 
 def dev_lu_run(ia: Int, il: Int, pp: I32Ptr, pi: F32Ptr, n: Int) raises -> Int:
@@ -734,7 +677,7 @@ def dev_qr_r_run(ia: Int, pr: F32Ptr, m: Int, n: Int, consume: Bool) raises -> I
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CODE_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
 # lane fast-2-classical (2026-12-02): `or CF_IDN_CODE_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
 # than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime IDN_CODE_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_CODE_RESIDENT
+# IDN_CODE_RESIDENT: x_decomp/resident_flags.mojo (moved unchanged, split-stack-linalg 2026-12-08; imported at the top)
 
 
 def dev_code_rows_run(
@@ -807,7 +750,7 @@ def dev_code_rows_run(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_EIGH_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
 # lane fast-2-classical (2026-12-02): `or CF_IDN_EIGH_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
 # than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime IDN_EIGH_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_EIGH_RESIDENT
+# IDN_EIGH_RESIDENT: x_decomp/resident_flags.mojo (moved unchanged, split-stack-linalg 2026-12-08; imported at the top)
 
 
 def dev_eigh_run(ia: Int, pw: F32Ptr, pv: F32Ptr, n: Int, uplo: Int) raises -> Int:

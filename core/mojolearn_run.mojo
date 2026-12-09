@@ -12,11 +12,11 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.labels_native_api import LABELS_NATIVE_ABI_NAME
 from core.labels_native_device import LabelsDeviceKernels, labels_device_native_v2 as labels_native_entry
 from glm.logistic_fold_native import LOGISTIC_FOLD_API, logistic_fold_v1
-from core.estimators_entry_table import EstimatorsEntryKey, estimators_table_publish, estimators_vendor_word, ESTIMATORS_TABLE_QN_FOLD, decomp_fold_table_publish
-from core.pca_native_fold import PCA_FOLD_API, pca_fold_native_v1
-from core.tsvd_native_fold import tsvd_fold_native_v1
-from core.msel_fold_transport import msel_fold_store_v1
-from core.parallel_base_entry_device import CORE_DEVCTX_SLOT
+from glm.estimators_entry_table import EstimatorsEntryKey, estimators_table_publish, estimators_vendor_word, ESTIMATORS_TABLE_QN_FOLD, decomp_fold_table_publish
+from x_decomp.pca_native_fold import PCA_FOLD_API, pca_fold_native_v1
+from x_decomp.tsvd_native_fold import tsvd_fold_native_v1
+from model_selection.msel_fold_transport import msel_fold_store_v1
+from parallel.parallel_base_entry_device import CORE_DEVCTX_SLOT
 from core.shared_slot import SharedSlot
 from core.kmeans_native_api import KMEANS_NATIVE_ABI
 from core.kmeans_native_device import kmeans_device_native_v1

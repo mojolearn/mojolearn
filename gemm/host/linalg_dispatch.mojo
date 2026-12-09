@@ -13,7 +13,7 @@ from cholesky.host.chol_oracle import CholHostFactor, chol_host_jitter_pinned
 from core.hostptr import f64_ptr
 from std.memory import bitcast, alloc
 
-comptime LINALG_NATIVE_ABI_NAME = "mojolearn.linalg.v1"
+from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the leaf (moved unchanged, split-stack-linalg)
 comptime LINALG_NATIVE_OPERATION_COUNT = 38  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free
 
 

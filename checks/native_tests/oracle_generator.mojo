@@ -17,7 +17,7 @@ from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
 )
 from training.mojolearn_training_host_impl import neural_rng_host_into
-from core.generator_draw_run import (
+from training.generator_draw_run import (
     generator_kaiming_uniform_bound, generator_xavier_scale, generator_kaiming_normal_std, generator_stream_next,
     generator_index_check,
 )

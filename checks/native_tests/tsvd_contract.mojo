@@ -11,8 +11,8 @@ from core.native_string import unsafe_string_from_utf8_cstr
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
-from core.pca_native_api import PCAFoldStore
-from core.tsvd_native_api import (
+from x_decomp.pca_native_api import PCAFoldStore
+from x_decomp.tsvd_native_api import (
     TSVD_NATIVE_COUNT, TSVD_MODE, TSVD_VENDOR, TSVD_CAPABILITIES, TSVD_QFIX,
     TSVD_FIT, TSVD_QUERY, TSVD_OPEN, TSVD_CLOSE, TSVDNativeKernels,
     TSVDNativeDriver, TSVDFitRequest, TSVDFitResult, TSVDQueryRequest, tsvd_native_dispatch,

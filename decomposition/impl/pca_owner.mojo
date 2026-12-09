@@ -38,13 +38,13 @@ from decomposition.estimator import (
     pca_whiten_transform_x,
 )
 from decomposition.impl.linalg.detail.pca import pca_transform
-from x_decomp.resident import pool_buffer
+# split-stack-linalg (2026-12-08): the pool's reader is the leaf x_decomp/pool_slot.mojo (one locked lookup per
+# projection), the randomized fit the linalg stack's coarse entry (a whole fit, once per fit)
+from x_decomp.pool_slot import pool_buffer
 from decomposition.impl.linalg.detail.svd_full import pca_full_validate
 from decomposition.impl.pca_rank import pca_rank_finish
 from x_decomp.cells import F32Ptr
-from x_decomp.device import DevExec
-from x_decomp.pca_randomized import pca_randomized_fit_run
-from x_decomp.pca_randomized_dev import DevRDev
+from x_decomp.seam_linalg import seam_pca_randomized_fit_device
 from x_decomp.pca_mle import (
     MLE_P,
     mle_base_kernel,
@@ -332,9 +332,8 @@ def pca_randomized_owned(
     `x_dev` (lane vdf-scope-neural6): X as a resident x_decomp pool id (a
     model-selection fold taken on the device; `x_ptr` unused), read in place
     by the driver and projected through `pca_project_pool`; -1: host X."""
-    var noise = pca_randomized_fit_run[DevExec, DevRDev, True](
-        _f32_at(Int(x_ptr)), _f32_at(Int(components_ptr)), _f32_at(Int(mean_ptr)),
-        _f32_at(Int(explained_ptr)), _f32_at(Int(ratio_ptr)), _f32_at(Int(singular_ptr)),
+    var noise = seam_pca_randomized_fit_device(
+        Int(x_ptr), Int(components_ptr), Int(mean_ptr), Int(explained_ptr), Int(ratio_ptr), Int(singular_ptr),
         n_rows, n_features, n_components, oversamples, iterations, auto_iterations, seed, finite_word, x_dev,
     )
     if finite_word != 0 and MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] != 0:

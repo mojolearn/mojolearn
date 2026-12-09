@@ -7,7 +7,7 @@ releases the GIL once for the run and publishes the result. Nothing here imports
 admitted storage the boundary keeps alive through the call; the outputs are native scratch of this module. Each
 statistic is one x_neighbors operation (x_neighbors/spatial_stats.mojo).
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_i32
 from neighbors.neighbors_graph_run import XnOpRequest, xn_i32_word
 from x_neighbors.spatial_stats_words import SA_R_COLS, SA_INFO_WORDS

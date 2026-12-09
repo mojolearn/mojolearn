@@ -18,7 +18,7 @@ from tsa.mojolearn_tsa_host_impl import holtwinters_fit_host_into
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.tsa_entry_table import (
+from tsa.tsa_entry_table import (
     TSA_OP_FLAGS, TSA_OP_VENDOR, TSA_OP_MODE, TSA_OP_HW_FIT, TSA_OP_HW_RESIDENT_COUNT, TSA_HAS_FIT, TSA_TABLE_TSA, tsa_ops_check_spans, tsa_ops_publish,
 )
 from holtwinters.impl.tsa.holtwinters_params import seasonal_name

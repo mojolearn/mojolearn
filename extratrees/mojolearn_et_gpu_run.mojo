@@ -37,8 +37,8 @@ from ensemble.forest_inference_run import (
     forest_predict_resident_labels_gpu_native, forest_gpu_resident_caps,
     forest_resident_rows_native,
 )
-from core.forest_fit_request import ForestFitArgs, XF_CAP_DEVICE_SCAN, XF_CAP_DEV_ROWS, XF_CAP_ET_CODES, fit_loop_put
-from core.forest_store_transport import forest_store_words, forest_store_admit
+from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_DEVICE_SCAN, XF_CAP_DEV_ROWS, XF_CAP_ET_CODES, fit_loop_put
+from ensemble.forest_store_transport import forest_store_words, forest_store_admit
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_abi import NativeDescriptorError
 from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE

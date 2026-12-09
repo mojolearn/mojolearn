@@ -17,7 +17,7 @@ from std.math import ceildiv
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.neighbors_entry_table_umap import (
+from umap.neighbors_entry_table_umap import (
     UMAP_OP_FIT, UMAP_OP_FIT_EX, UMAP_OP_TRANSFORM, UMAP_OP_ROWS_READ, UMAP_OP_GRAPH, UMAP_OP_FIT_GRAPH, umap_ops_check_layout, umap_ops_check_spans,
     UMAP_OP_FIT_KNN,
 )

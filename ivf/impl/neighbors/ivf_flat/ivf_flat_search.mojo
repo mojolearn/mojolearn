@@ -82,7 +82,7 @@ from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.expand_distances import expand_distances_kernel
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from core.identity_trace import IdentityTrace
 from ivf.impl.neighbors.ivf_flat.identical_ivf_scan import (
     identical_ivf_scan_grouped_kernel,

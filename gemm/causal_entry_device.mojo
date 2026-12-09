@@ -9,7 +9,7 @@ vendor ("none") publishes nothing: its callers refuse with the table's
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.causal_lm_entry_table import CausalEntryKey, causal_entry_vendor, causal_table_publish, CAUSAL_TABLE_LINALG
+from transformer.causal_lm_entry_table import CausalEntryKey, causal_entry_vendor, causal_table_publish, CAUSAL_TABLE_LINALG
 from gemm.linalg_dispatch import LINALG_NATIVE_TABLE
 
 

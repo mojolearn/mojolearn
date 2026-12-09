@@ -34,7 +34,7 @@ from std.memory import bitcast
 from autograd.block_step_ops import OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
-from core.mamba_state_entry_table import mamba_host_state_ref
+from mamba.mamba_state_entry_table import mamba_host_state_ref
 from mamba.host.neural_entry_host import publish_neural_mamba_host
 from mamba.mamba_decode_session_run import MambaDecodeSessionRun
 from mamba.impl.mamba_block_program import MambaBlockProgram

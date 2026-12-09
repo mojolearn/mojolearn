@@ -1725,7 +1725,7 @@ def check_sign_flip_reaches_the_fit() raises:
 # fourth is the only one that can see a last-bit decision, which is why all
 # four are here.
 
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from core.column_stats import (
     TRANSPOSE_TILE,
     shift_columns_kernel,

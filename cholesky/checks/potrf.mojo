@@ -312,7 +312,7 @@ from std.sys import llvm_intrinsic
 from std.sys.info import is_apple_gpu
 from cholesky.logdet_fold import logdet_blocks, logdet_part, logdet_pair, logdet_double
 
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from core.identity_trace import IdentityTrace
 from cholesky.checks.chol_sabotage import (
     CHOL_SAB_JITTER_RELATIVE,

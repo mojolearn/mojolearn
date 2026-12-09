@@ -26,14 +26,14 @@ in Python with the public label, shape and refusal checks.
 """
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.linear_svc_native_api import (
+from glm.linear_svc_native_api import (
     LinearSvcDriver,
     LinearSvcOptions,
     LinearSvcFitRequest,
     LinearSvcFitPlan,
     linear_svc_pack,
 )
-from core.logistic_native_api import (
+from glm.logistic_native_api import (
     QnFitRequest,
     QnQueryRequest,
     QN_NATIVE_DECISION,
@@ -41,7 +41,7 @@ from core.logistic_native_api import (
     QN_NATIVE_MULTICLASS,
     QN_NATIVE_MULTICLASS_AVAILABLE,
 )
-from core.qn_single_fit import QnSingleFitPlan
+from glm.qn_single_fit import QnSingleFitPlan
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from glm.host.linear_svc_native_host import linear_svc_host_v1
 from glm.linear_svc_native_device import linear_svc_device_v1

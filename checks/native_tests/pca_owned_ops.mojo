@@ -12,8 +12,8 @@ from std.sys.compile import is_defined
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.entry_table import entry_table_same_call
 from core.native_descriptor_call import native_descriptor_call
-from core.neighbors_entry_table import NeighborsEntryKey, neighbors_vendor_word
-from core.decomp_entry_table_pca import PCA_OP_FIT_OWNED, pca_ops_publish, pca_ops_entry, pca_fit_owned_call
+from neighbors.neighbors_entry_table import NeighborsEntryKey, neighbors_vendor_word
+from x_decomp.decomp_entry_table_pca import PCA_OP_FIT_OWNED, pca_ops_publish, pca_ops_entry, pca_fit_owned_call
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from decomposition.pca_ops_entry_host import pca_ops_host_v1, PCA_OPS_HOST_API
 from checks.vendor import COMPILED_VENDOR

@@ -17,7 +17,7 @@ it before the split, so the release points are unchanged.
 """
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef, entry_ref_call
-from core.xcnn_entry_table import XC_RES_UPLOAD
+from x_cnn.xcnn_entry_table import XC_RES_UPLOAD
 
 comptime XCNN_F_ADAPT = 1
 comptime XCNN_F_GRAPH = 2

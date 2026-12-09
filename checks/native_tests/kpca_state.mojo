@@ -10,7 +10,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from core.kpca_native_plan import (
     KPCAKernelOptions, KPCAFitRoute, KPCAScratch, KPCAEigenRoom, KPCAAlphaRequest,
     KPCAQueryRequest, KPCANeighborDriver, KPCA_PRECOMPUTED, kpca_shape,

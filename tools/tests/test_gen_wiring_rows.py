@@ -103,7 +103,7 @@ def test_g06_w1_columns_is_a_bools_mask_hook():
     tcn = _estimator(_schema("prep.json"), "TotalCountNormalizer")
     cols = _param(tcn, "columns")
     assert cols["type"] == "hook" and cols["bools_mask"] is True
-    assert cols["hook"] == "core/prep_schema_hooks.mojo rowtotal_columns_hook"
+    assert cols["hook"] == "x_prep/prep_schema_hooks.mojo rowtotal_columns_hook"
     entry = gen.manifest_param(cols, True)
     assert entry.get("bools_mask") is True
     from adapter_templates import plan, python_template, julia_template, r_template, matlab_template

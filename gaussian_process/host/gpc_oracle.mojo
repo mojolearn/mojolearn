@@ -58,7 +58,7 @@ from gaussian_process.host.gpr_oracle import (
     gpr_host_validate_kernel,
 )
 from gemm.host.identical_gemm import OP_TN, gemm_oracle
-from core.host_gemm_simd import host_gemm_identical
+from gemm.host_gemm_simd import host_gemm_identical
 
 
 def gpc_host_fit(

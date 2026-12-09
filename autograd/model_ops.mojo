@@ -10,7 +10,7 @@ from std.memory import bitcast
 from sequence.lengths import recurrent_length_valid
 from sequence.ops import Args, FP, ld, st, mul, recurrent_step_padded
 from core.philox import philox4x32_10
-from core.half_round import half_round_bits  # lane fp16-infer-1
+from autograd.half_round import half_round_bits  # lane fp16-infer-1
 
 comptime OP_AGM_INIT_UNIFORM = 1040
 comptime OP_AGM_ROW_ARGMAX = 1041

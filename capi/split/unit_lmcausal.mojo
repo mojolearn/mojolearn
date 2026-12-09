@@ -14,7 +14,7 @@ from core.split_unit_map import SPLIT_UNIT_LMCAUSAL
 from core.split_unit_fn import split_put_function_route
 from core.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
 from core.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route
-from core.verify_lm_capture import verify_generation, verify_causal_lm
+from transformer.verify_lm_capture import verify_generation, verify_causal_lm
 
 comptime _SP = MutPointer[String, MutUntrackedOrigin]
 

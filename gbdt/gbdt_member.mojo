@@ -124,7 +124,7 @@ from std.memory import unsafe_memcpy, bitcast
 from std.math import isfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
-from core.gbdt_entry_table import gbdt_vendor_word
+from gbdt.gbdt_entry_table import gbdt_vendor_word
 from gbdt.fit_request import GbdtFitArgs, gbdt_string_at
 from gbdt.fit_calls import (
     xg_row_major, xg_model_dim, xg_fit, xg_fit_words, xg_resident, xg_resident_prepare, xg_resident_predict, xg_predict,
@@ -153,13 +153,13 @@ from std.collections import Optional
 from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
 from core.sha256 import Sha256
 from core.seed_u64 import seed_of_word
-from core.host_entry_table_calls import fh_gbdt_expand_ctr, fh_gbdt_predict, fh_gbdt_sigmoid_pair
+from ensemble.host_entry_table_calls import fh_gbdt_expand_ctr, fh_gbdt_predict, fh_gbdt_sigmoid_pair
 from core.host_helpers_impl import argmax_rows_f64, argmax_rows_f32
 from core.label_words_impl import id_words_coded, group_runs_scan
-from core.gbdt_config_run import (
+from gbdt.gbdt_config_run import (
     GbdtConfig, gbdt_config_of_words, gbdt_fit_words, gbdt_fit_options, gbdt_pad_tail, gbdt_push_int,
 )
-from core.trees_public_inputs_run import trees_finite_f32
+from xtrees.trees_public_inputs_run import trees_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import (
@@ -174,11 +174,11 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.trees_gbdt_metadata import gbdt_tree_metadata
+from gbdt.trees_gbdt_metadata import gbdt_tree_metadata
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
-from core.metrics_entry_table import MR_R2
+from metrics.metrics_entry_table import MR_R2
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
 

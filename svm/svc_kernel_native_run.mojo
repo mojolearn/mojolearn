@@ -6,7 +6,7 @@ each run. Every launch is the one the door always made, with the same
 operands in the same order: one query per fitted machine (the cross-kernel's
 support columns gathered first for kernel='precomputed'), then one per-row
 epilogue. Buffers are addresses whose owners the caller holds."""
-from core.svc_native_api import SvcDrivers, SvcQueryRequest
+from svm.svc_native_api import SvcDrivers, SvcQueryRequest
 from core.hostptr import i32_ptr
 from svm.operation_metadata import SvcOperationSettings
 

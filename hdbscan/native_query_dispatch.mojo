@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.hdbscan_query_api import (
+from hdbscan.hdbscan_query_api import (
     HdbscanQueryState, HDBSCAN_QUERY_MODE, HDBSCAN_QUERY_HOST,
     HDBSCAN_QUERY_APPROXIMATE, HDBSCAN_QUERY_MEMBERSHIP, HDBSCAN_QUERY_ALL_POINTS,
     HDBSCAN_QUERY_PREPARE, HDBSCAN_QUERY_RELEASE,

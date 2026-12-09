@@ -26,7 +26,7 @@ scikit-learn on random data: checks/native_tests/oracle_finance.mojo.
 from std.math import log
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.prep_classify_prog_run import ClsBorrowed
+from x_prep.prep_classify_prog_run import ClsBorrowed
 from covariance.body import lw_lambda, oas_lambda, shrunk_value
 from covariance.words import (
     COV_KIND_EMPIRICAL, COV_KIND_SHRUNK, COV_KIND_LEDOIT_WOLF, COV_KIND_OAS, COV_NORM_FROBENIUS, COV_NORM_SPECTRAL,

@@ -13,7 +13,7 @@ from core.neural_context import process_ctx
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.neighbors_entry_table import (
+from neighbors.neighbors_entry_table import (
     NB_OP_INDEX_PREPARE, NB_OP_INDEX_RELEASE, NB_OP_FOLD_READY, NB_OP_INDEX_PREPARE_FOLD, NB_OP_CLASSIFY, NB_OP_REGRESS,
     NB_OP_CLASSIFY_RESIDENT, NB_OP_REGRESS_RESIDENT, NB_CLASSIFY_FIXED, NB_CLASSIFY_RESIDENT_FIXED,
     NB_OP_RADIUS_COUNT, NB_OP_RADIUS_FILL,
@@ -34,11 +34,11 @@ from neighbors.estimator import (
 # lane sc-scrublet-2: the device-view search (NB_OP_SEARCH_DEVICE) reads the caller's buffers on the x_prep context
 from max.gpu.host import DeviceBuffer
 from core.identity_trace import IdentityTrace
-from core.neighbors_entry_table import NB_OP_SEARCH_DEVICE
+from neighbors.neighbors_entry_table import NB_OP_SEARCH_DEVICE
 from neighbors.estimator import knn_search_device_resident
 from x_prep.store_slot import x_prep_ctx
 # lane radius-est-1: the radius vote / average over the radius search's CSR
-from core.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY
+from neighbors.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY
 from neighbors.radius_vote import rn_request_from_words
 from neighbors.radius_vote_device import radius_vote_device
 

@@ -21,7 +21,7 @@ the operation code, no data work.
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from ensemble.forest_host_groves import HostGroveForest, HostGroveRegistry
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, read_i32
-from core.host_entry_table import (
+from ensemble.host_entry_table import (
     HostEntryKey, host_table_publish, HOST_TABLE_FOREST_HOST, FOREST_HOST_ABI, FH_OP_COUNT,
     FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT, FH_GROVES_PREPARE, FH_GROVES_PREDICT,
     FH_GBDT_EXPAND_CTR, FH_GBDT_SIGMOID_PAIR, FH_GROVES_RELEASE,

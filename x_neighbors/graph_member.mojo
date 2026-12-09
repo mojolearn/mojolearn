@@ -93,8 +93,8 @@ from core.cast_in import CAST_KIND_FLOAT
 from core.tensor_view import shape_text
 # THE ONE CSR FORM (lane M-MANI, core/member_csr_input.mojo, on the design's descriptor after its audit): called by name
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_given, MEMBER_SPARSE_ONE_BASED
-from core.neighbors_native_driver import XnDriver
-from core.xneighbors_member import (
+from neighbors.neighbors_native_driver import XnDriver
+from x_neighbors.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_PAGERANK, XNEIGHBORS_KIND_LOUVAIN, XNEIGHBORS_KIND_LEIDEN,
     XNEIGHBORS_KIND_PAGA, XNEIGHBORS_KIND_PHENOGRAPH, LV_BLOCK_LABELS, PH_BLOCK_LABELS,
 )

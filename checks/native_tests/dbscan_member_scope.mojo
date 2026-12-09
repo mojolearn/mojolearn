@@ -30,7 +30,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX, MEMBER_BLOCK_BY_INDEX,
 )
 from dbscan.density_member import density_member_v2
-from core.dbscan_native_api import DBSCANNativeDriver, dbscan_native_v1, DBSCAN_CAPABILITIES, DBSCAN_CAP_DEV_STORE
+from dbscan.dbscan_native_api import DBSCANNativeDriver, dbscan_native_v1, DBSCAN_CAPABILITIES, DBSCAN_CAP_DEV_STORE
 from dbscan.dbscan_native_host import DBSCANHostKernels
 from dbscan.dbscan_native_device import DBSCANDeviceKernels
 from glm.estimators_store import estimators_store_v1

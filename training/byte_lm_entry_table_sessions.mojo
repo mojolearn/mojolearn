@@ -37,7 +37,7 @@ from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call_spans
 from core.state_registry import StateHandle
-from core.byte_lm_entry_table import ByteLmEntryKey
+from training.byte_lm_entry_table import ByteLmEntryKey
 
 comptime BYTE_LM_SESSIONS_ABI = "mojolearn.training.byte_lm.sessions.v1"
 comptime BS_CREATE = 0

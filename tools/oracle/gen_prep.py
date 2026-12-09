@@ -32,7 +32,7 @@ The family's words (the check maps them onto the native entries):
   edges (x_prep/scorecard.mojo SC_PSI_*), NGIVEN, the float EPS; slots expected (NE x D), actual (NA x D), the given
   edges (one word when none); outputs: the index per column, then (closed-form cases) the expected and the actual
   counts of the NB bins and the missing row per column (SC_OP_PSI through the host table entry).
-- PREP_OP_MEMBER: the class's member (core/prep_member.mojo `prep_member_v2`, MEMBER 0; core/scaler_member.mojo
+- PREP_OP_MEMBER: the class's member (core/prep_member.mojo `prep_member_v2`, MEMBER 0; preprocessing/scaler_member.mojo
   `scaler_member_v2`, MEMBER 1) on the host column's x_prep transport: slot 0 (in64) the MEMBER_OP_NEW parameter
   words the public UNPACK writes, slot 1 the fit rows (N x D), slot 2 the held-out rows (M x D), slot 3 the
   sample weights when WEIGHTED; FAM_AT >= 0 names the parameter word the check sets from the host image's

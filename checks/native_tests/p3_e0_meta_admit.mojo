@@ -38,7 +38,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.ensemble_member import META_VOTE_CLASSIFIER, meta_plan_clone
+from ensemble.ensemble_member import META_VOTE_CLASSIFIER, meta_plan_clone
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
@@ -50,16 +50,16 @@ from core.member_families import (
 )
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_route_rows_meta import meta_route, meta_route_entries, meta_route_glue
-from core.meta_admit import (
+from ensemble.meta_admit import (
     MetaNested, meta_nested_of_plan, meta_nested_serves, meta_admit_cap, meta_admit_plan, meta_admit_handle,
     meta_admit_release,
 )
 from core.native_unit_os_threads_run import native_unit_cores
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from glm.logistic_member import logistic_member_v2
 from glm.host.logistic_native_host import qn_host_native_v1
-from core.logistic_native_api import QnNativeDriver
-from core.logistic_route import LogisticRoute, logistic_route_pack
+from glm.logistic_native_api import QnNativeDriver
+from glm.logistic_route import LogisticRoute, logistic_route_pack
 from xtrees.glue_abi import XT_OP_COUNT
 from xtrees.glue_calls import xt_ref
 from xtrees.trees_meta_vote_run import VoteMember, VoteRows, vote_soft_run, vote_codes_run

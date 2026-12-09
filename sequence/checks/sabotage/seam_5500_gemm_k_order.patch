@@ -2,7 +2,7 @@ diff --git a/sequence/exec_device.mojo b/sequence/exec_device.mojo
 index 4403329fc0..3dd1c5c52e 100644
 --- a/sequence/exec_device.mojo
 +++ b/sequence/exec_device.mojo
-@@ -105,7 +105,7 @@ from core.neural_fast_nvamd import NF_SEQ_COOP  # lane fast-2-neural: the NVIDIA
+@@ -105,7 +105,7 @@ from autograd.neural_fast_nvamd import NF_SEQ_COOP  # lane fast-2-neural: the NVIDIA
  comptime SEQ_COOP_NVAMD = (
      (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SEQ_COOP)
  )

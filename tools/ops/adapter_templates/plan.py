@@ -142,7 +142,7 @@ def method_reason(m):
         return "C path: %s" % m["c_pending"]
     if public_name(m) == "check":
         # genfix2 (leftovers2 W-LO7, misc-b2 W-CHECK): an estimator's check(X, *, method=None) is the package's
-        # top-level check FUNCTION with the estimator first (core/check_entry.mojo, the core's check driver; it serves
+        # top-level check FUNCTION with the estimator first (recipe/check_entry.mojo, the core's check driver; it serves
         # admit methods over one array, CausalLM.forward(ids)), never the member's own query, which refuses naming the
         # function. Python's runtime defines `check` on every estimator over that function (python_template
         # RUNTIME_METHODS); every other language calls the generated top-level check.

@@ -13,7 +13,7 @@ partial_fit with numeric classes [0, 1, 2] and an int64 label vector takes the d
 (`ClsLabels(True, ...)`, lab_load kind 3: two int32 words per label) against the class words [0.0, 1.0, 2.0].
 """
 from std.memory import bitcast
-from core.prep_classify_prog_run import (
+from x_prep.prep_classify_prog_run import (
     ClsProgram, ClsLabels, CLS_NONE, CLS_KIND_GNB, CLS_KIND_MNB, CLS_KIND_BNB, CLS_KIND_CNB, CLS_KIND_CAT,
     CLS_PRIOR_FIT, CLS_W_PROBA, CLS_W_PREDICT, CLS_W_LOG,
     cls_gnb_partial_program, cls_dnb_partial_program, cls_dnb_params, cls_cat_count_program, cls_cat_categories,

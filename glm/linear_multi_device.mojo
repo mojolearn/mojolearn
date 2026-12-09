@@ -12,8 +12,8 @@ crosses; the entry is called with the GIL released by its caller.
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
 from core.hostptr import f32_ptr, f64_ptr
-from core.linear_entry_table import LinearEntryKey
-from core.linear_entry_table_multi import (
+from glm.linear_entry_table import LinearEntryKey
+from glm.linear_entry_table_multi import (
     RIDGE_MULTI_ABI, RM_OP_COUNT, RM_COL_SUMS, RM_MEANS_FINISH, RM_CENTER, RM_FIT, RM_PREDICT, RM_FIT_SLOT,
     RM_PREDICT_SLOT, ridge_multi_table_publish, ridge_multi_check_spans,
 )

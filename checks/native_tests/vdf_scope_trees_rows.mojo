@@ -14,7 +14,7 @@ repeats; Gini / MSE.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require as _require
-from core.forest_fit_request import ForestFitArgs
+from ensemble.forest_fit_request import ForestFitArgs
 from ensemble.mojolearn_rf_run import (
     _rf_classifier_fit_forest, _rf_regressor_fit_forest, RF_STORE, rf_store_ctx,
 )

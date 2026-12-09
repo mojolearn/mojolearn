@@ -1,7 +1,7 @@
-diff --git a/core/estimators_impl.mojo b/core/estimators_impl.mojo
+diff --git a/glm/estimators_impl.mojo b/glm/estimators_impl.mojo
 index d9f858419f..d60ef8dbb6 100644
---- a/core/estimators_impl.mojo
-+++ b/core/estimators_impl.mojo
+--- a/glm/estimators_impl.mojo
++++ b/glm/estimators_impl.mojo
 @@ -72,6 +72,15 @@ def ridge_multi_icpt_kernel(
      )
  

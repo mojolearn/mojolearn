@@ -1,5 +1,5 @@
---- a/core/linear_boundary_types.mojo
-+++ b/core/linear_boundary_types.mojo
+--- a/glm/linear_boundary_types.mojo
++++ b/glm/linear_boundary_types.mojo
 @@ -62,7 +62,7 @@
          raise Error("linear prediction ABI: invalid request spans")
      if not a[0] or not a[1] or not a[2]:

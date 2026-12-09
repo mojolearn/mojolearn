@@ -47,9 +47,9 @@ from core.member_families import MEMBER_FAMILY_CHOLESKY
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.gp_native_api import GPDriver, GPCholFactorRequest, GPCholSolveRequest
+from gaussian_process.gp_native_api import GPDriver, GPCholFactorRequest, GPCholSolveRequest
 from core.neural_descriptor_run import neural_descriptor_record_call
-from core.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE, LIN_OP_ON_LOADED, LIN_OP_CHOL_JITTER
+from x_decomp.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE, LIN_OP_ON_LOADED, LIN_OP_CHOL_JITTER
 
 comptime CHOLESKY_KIND = 0
 comptime CHOLESKY_PARAM_COUNT = 4

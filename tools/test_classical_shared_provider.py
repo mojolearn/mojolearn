@@ -16,7 +16,7 @@ BOUNDARY = (ROOT / 'bindings/member_kernel_svm_boundary_door.mojo').read_text()
 MEMBER = (ROOT / 'svm/kernel_svm_member.mojo').read_text()
 RUN = (ROOT / 'svm/svc_kernel_native_run.mojo').read_text()
 FIT = (ROOT / 'svm/svc_kernel_fit_run.mojo').read_text()
-TRANSPORT = (ROOT / 'core/svc_native_api.mojo').read_text()
+TRANSPORT = (ROOT / 'svm/svc_native_api.mojo').read_text()
 DEVICE = (ROOT / 'svm/svc_native_device.mojo').read_text()
 NATIVE = (ROOT / 'svm/native_descriptor_dispatch.mojo').read_text()
 SETTINGS = (ROOT / 'svm/operation_metadata.mojo').read_text()
@@ -99,7 +99,7 @@ def test_all_solve_and_machine_call_sites_receive_operation_snapshot():
 
 def test_pair_fold_and_calibration_calls_use_same_native_provider():
     # No by-name entry is called through CPython by the kernel SVM door: every pair, fold, calibration and
-    # epilogue launch goes through the one typed driver record (core/svc_native_api.mojo SvcDrivers).
+    # epilogue launch goes through the one typed driver record (svm/svc_native_api.mojo SvcDrivers).
     for operation in ('svc_pair_epilogue', 'svc_platt_train', 'svc_splitmix_perm', 'svc_fit', 'svc_predict',
                       'svc_predict_resident', 'svc_ovo_layout', 'svc_dual_gemv', 'scale_gamma_limbs'):
         assert f'"{operation}"' not in PUBLIC

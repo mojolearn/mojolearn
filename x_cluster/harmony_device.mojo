@@ -3,7 +3,7 @@
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.harmony_api import HARMONY_ABI, HARMONY_MODE
+from x_cluster.harmony_api import HARMONY_ABI, HARMONY_MODE
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cluster.device_ops import DeviceOps
 from x_cluster.harmony_dispatch import harmony_check, harmony_answer, harmony_run

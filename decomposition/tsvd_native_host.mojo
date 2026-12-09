@@ -7,11 +7,11 @@ from core.host_finite_scan import host_finite_status
 from core.host_predict_threads import host_predict_task_count
 from core.classical_host_predict import host_tsvd_transform_into, host_inverse_transform_into
 # lane binding-split-2: the bodies left glm/estimators_host_impl.mojo whole.
-from core.estimators_host_positive import _positive
+from glm.estimators_host_positive import _positive
 from decomposition.decomp_host_impl import host_pca_validate_first, tsvd_fit_host_run, tsvd_fit_explained_host_run
 from decomposition.host.pca_oracle import host_tsvd_explained
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.tsvd_native_api import (
+from x_decomp.tsvd_native_api import (
     TSVD_NATIVE_ABI, TSVD_CAP_FUSED, TSVD_CAP_HOST, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
     TSVDNativeKernels, TSVDFitRequest, TSVDFitResult, TSVDQueryRequest, tsvd_native_dispatch,
 )

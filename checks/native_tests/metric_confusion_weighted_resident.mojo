@@ -33,11 +33,11 @@ from std.sys.compile import is_defined
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
-from core.mcls_classify_run import mc_confusion_weighted_stages
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.mcls_classify_run import mc_confusion_weighted_stages
+from metrics.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.metrics_cluster_table import cluster_union_codes
+from metrics.metrics_cluster_table import cluster_union_codes
 from core.cast_in import CAST_KIND_SIGNED
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1

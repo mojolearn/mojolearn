@@ -22,7 +22,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from core.entry_table import entry_ref_same
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.prep_entry_table import PrepEntryKey, prep_table_entry, xp_transport_ref, xp_transport_call, PREP_TABLE_X_PREP
+from x_prep.prep_entry_table import PrepEntryKey, prep_table_entry, xp_transport_ref, xp_transport_call, PREP_TABLE_X_PREP
 from x_prep.transport_abi import (
     XP_TRANSPORT_ABI, XP_OP_COUNT, XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_DEV_PUT, XP_DEV_FREE,
     XP_DEV_TAKE_ROWS,

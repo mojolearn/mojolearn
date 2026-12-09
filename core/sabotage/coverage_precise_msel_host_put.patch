@@ -1,7 +1,7 @@
-diff --git a/core/msel_host.mojo b/core/msel_host.mojo
+diff --git a/model_selection/msel_host.mojo b/model_selection/msel_host.mojo
 index d0e6a6295e..e339f1bcda 100644
---- a/core/msel_host.mojo
-+++ b/core/msel_host.mojo
+--- a/model_selection/msel_host.mojo
++++ b/model_selection/msel_host.mojo
 @@ -139,7 +139,8 @@ struct MselHostStore(Defaultable, Movable):
              raise Error("msel store: put needs at least one byte at a non-null address")
          var buf = List[UInt8](unsafe_uninit_length=n)

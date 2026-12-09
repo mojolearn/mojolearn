@@ -34,9 +34,9 @@ from x_linear.door_run import (
     ALGO_ENETCV, ALGO_LOGCV, XlFitSizes, xl_fit_sizes, xl_sgd_sizes, xl_ridge_class_sizes, xl_ridge_cv_sizes,
     xl_enetcv_sizes, xl_logcv_sizes,
 )
-from core.solver_entry_table import solver_cd_fit_call
+from solver.solver_entry_table import solver_cd_fit_call
 from solver.ops_entry_host import solver_ops_host_v1
-from core.logistic_native_api import QnFitRequest, QnNativeDriver
+from glm.logistic_native_api import QnFitRequest, QnNativeDriver
 from glm.host.logistic_native_host import qn_host_native_v1
 from x_linear.x_linear_host_impl import x_linear_fit_host
 

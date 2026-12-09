@@ -28,11 +28,11 @@ from std.memory import bitcast
 from core.entry_table import EntryRef
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_abi import MemberCall, MemberMatrix, MemberRef, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, member_call
-from core.xdecomp_member import (
+from x_decomp.xdecomp_member import (
     xdecomp_member_v2, XDECOMP_KIND_ICA, XDECOMP_KIND_ISOMAP, XDECOMP_KIND_LLE, XDECOMP_ICA_PARAM_COUNT,
     XDECOMP_ISOMAP_PARAM_COUNT, XDECOMP_LLE_PARAM_COUNT, XDECOMP_LLE_HELPER_WORD,
 )
-from core.manifold_member import (
+from umap.manifold_member import (
     manifold_member_v2, MANIFOLD_KIND_UMAP, MANIFOLD_PARAM_COUNT, MANIFOLD_INIT_RANDOM, MANIFOLD_INIT_ARRAY,
     MF_INIT_WORD, MF_EXACT_WORD,
 )

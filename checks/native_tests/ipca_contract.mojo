@@ -13,7 +13,7 @@ from std.memory import bitcast
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
-from core.ipca_native_api import (
+from x_decomp.ipca_native_api import (
     IPCANativeKernels, IPCANativeDriver, IPCAStateIds, IPCAOutputs, IPCAPrevious,
     IPCAFitRequest, IPCAPartialRequest, IPCAQueryRequest, IPCAFitResult,
     ipca_native_dispatch, IPCA_NATIVE_COUNT, IPCA_MODE, IPCA_VENDOR,

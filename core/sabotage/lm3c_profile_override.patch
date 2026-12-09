@@ -1,6 +1,6 @@
-diff --git a/core/numeric_profile_spec.mojo b/core/numeric_profile_spec.mojo
---- a/core/numeric_profile_spec.mojo
-+++ b/core/numeric_profile_spec.mojo
+diff --git a/transformer/numeric_profile_spec.mojo b/transformer/numeric_profile_spec.mojo
+--- a/transformer/numeric_profile_spec.mojo
++++ b/transformer/numeric_profile_spec.mojo
 @@ -163,8 +163,8 @@
          if formats[i].byte_length() == 0:
              continue

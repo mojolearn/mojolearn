@@ -17,7 +17,7 @@ from core.pinned_reduce import (
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
 
-from core.gemm import gemm_nt, gemm_tn
+from gemm.gemm import gemm_nt, gemm_tn
 from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_MATRIX_UNITS (NOISE, A/B abf2 NVIDIA L40S: pca, tsvd, svd 8 cells 0.93-1.00, median 1.00)
 # deleted 2026-11-20 by lane/fx-verdicts6; code recoverable at 06d1e8ff34.

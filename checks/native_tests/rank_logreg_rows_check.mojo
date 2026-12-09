@@ -11,7 +11,7 @@
              [1, 0.5, 0.5, -2]; by |score| [1, 3, 0, 2] with the signed scores [-2, 1, 0.5, 0.5]; width 2 keeps the
              first two.
 """
-from core.rank_logreg_rows import rank_tested_rows, rank_csr_dense, rank_rows_sorted
+from x_prep.rank_logreg_rows import rank_tested_rows, rank_csr_dense, rank_rows_sorted
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 

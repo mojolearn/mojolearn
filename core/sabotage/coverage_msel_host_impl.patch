@@ -1,5 +1,5 @@
---- a/core/msel_host_impl.mojo
-+++ b/core/msel_host_impl.mojo
+--- a/model_selection/msel_host_impl.mojo
++++ b/model_selection/msel_host_impl.mojo
 @@ -12,6 +12,6 @@
          if l < 1:
              raise Error("msel_rebase_offsets_i32: every part holds its leading offset")

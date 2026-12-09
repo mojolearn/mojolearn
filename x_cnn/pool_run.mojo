@@ -14,7 +14,7 @@ releases the GIL around the entry calls here, and writes the fields back.
 """
 from core.hotpath_impl import _cast_from, HP_I32
 from core.entry_table import EntryRef
-from core.xcnn_entry_table import (
+from x_cnn.xcnn_entry_table import (
     XC_MAXPOOL2D_FORWARD, XC_MAXPOOL2D_FORWARD_M, XC_AVGPOOL2D_FORWARD, XC_AVGPOOL2D_FORWARD_M,
     XC_MAXPOOL2D_BACKWARD, XC_MAXPOOL2D_BACKWARD_M, XC_AVGPOOL2D_BACKWARD, XC_AVGPOOL2D_BACKWARD_M, XC_DROPOUT2D,
     XC_DROPOUT2D_M, XC_RES_DOWNLOAD, XC_ADAPTIVE_POOL, XC_ADAPTIVE_POOL_M, XC_MAP2_M, XC_MUL, XC_RES_ALLOC,

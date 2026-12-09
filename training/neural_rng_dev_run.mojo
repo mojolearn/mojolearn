@@ -25,7 +25,7 @@ from core.philox_neural import (
     neural_rng_admit, neural_rng_kernel, NRNG_TPB, NRNG_DROPOUT_FORWARD, NRNG_DROPOUT_BACKWARD,
 )
 from core.train_dev_pool import train_dev_view
-from core.generator_draw_run import generator_index_check
+from training.generator_draw_run import generator_index_check
 
 # The training binding's context (bindings/_mojolearn_training.mojo
 # _NEURAL_CTX): the train_dev handles live on it (as residual_dropout_dev_run's).

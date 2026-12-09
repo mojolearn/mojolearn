@@ -10,8 +10,8 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.ipca_native_api import IPCANativeDriver
-from core.ipca_native_state import IPCAOutputRoom, IPCAResidentState, ipca_output_shape
+from x_decomp.ipca_native_api import IPCANativeDriver
+from x_decomp.ipca_native_state import IPCAOutputRoom, IPCAResidentState, ipca_output_shape
 
 comptime IPCA_STATE_FIXTURES = 26
 

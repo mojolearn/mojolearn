@@ -13,7 +13,7 @@ call through it, with no table read. The refusal text of a run is the text its
 former Python entry raised.
 """
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
-from core.trees_entry_table import TreesEntryKey, trees_table_entry, TREES_TABLE_X_TREES
+from xtrees.trees_entry_table import TreesEntryKey, trees_table_entry, TREES_TABLE_X_TREES
 from xtrees.glue_abi import (
     XT_GLUE_ABI, XT_OP_COUNT, XT_ACCUMULATE_COLS_MANY, XT_OVR_ASSEMBLE, XT_CALIBRATED_PROBA,
     XT_STACK_W64, XT_ACCUMULATE, XT_ACCUMULATE_COLS, XT_ACCUMULATE_ONEHOT, XT_ACCUMULATE_ROWS, XT_APPLY,

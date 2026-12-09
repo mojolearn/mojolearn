@@ -4,7 +4,7 @@
 program entry table at module init. Typed Mojo only, no Python import
 (tools/python_free_dirs.sh); moved byte for byte from the binding (lane
 rs-metrics-estimators, 2026-11-12)."""
-from core.linear_entry_table import LinearEntryKey, linear_table_publish, LINEAR_TABLE_METRICS
+from glm.linear_entry_table import LinearEntryKey, linear_table_publish, LINEAR_TABLE_METRICS
 from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_metrics.descriptor_device import metrics_program_device_v1, METRICS_PROGRAM_DEVICE_API

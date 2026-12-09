@@ -1,0 +1,338 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""AN ANNDATA .h5ad FILE, READ IN CORE (lane hdf5, 2026-12-07; brief item 3): every language reads an .h5ad file's
+elements through the one C library, with no Python library (the old package left the file to anndata's own reader;
+core/schema/adapters/anndata.json names the slots the framework adapters map). On core/hdf5_*.mojo.
+
+THE ELEMENTS (AnnData's on-disk format, its `encoding-type` attributes; anndata 0.7 and later, and the older forms
+named below). An element's KEY is its path in the file ("X", "obs", "obs/cell_type", "obsm/X_pca", "layers/counts",
+"uns/neighbors/params/n_neighbors", "raw/X"). Each element read adds its key to the RESULT's `keys` and its kind to
+`kinds` (its encoding-type; "array" for a dataset that names none), and its values as RESULT fields named by the key:
+  array, string-array, numeric-scalar, string   the dataset as field KEY: numbers in their natural word (float16 /
+                    float32 -> float32, float64, int8 / int16 / int32 / uint16 -> int32, uint8 and bool -> uint8,
+                    uint32, int64 / uint64 -> int64), the dataset's shape (a scalar rank 0); strings as a TEXT field
+                    (one value per element, C order; a string array's shape is its element count)
+  csr_matrix, csc_matrix   KEY.data, KEY.indices (int64), KEY.indptr (int64), KEY.shape (int64, 2); the older
+                    h5sparse form (attributes h5sparse_format / h5sparse_shape) the same way, its kind
+                    "csr_matrix" / "csc_matrix"
+  categorical       KEY.codes (int64; -1 a missing value), KEY.categories (TEXT or numbers), KEY.ordered (int64
+                    scalar 0 / 1)
+  nullable-integer, nullable-boolean, nullable-string-array   KEY (the values) and KEY.mask (uint8)
+  dataframe         KEY.index (the `_index` attribute's dataset: TEXT or numbers), KEY.columns (TEXT: the
+                    `column-order` attribute), then each column in that order as its own element KEY/<column>
+  dict (and the file's root, "raw")   kind "dict", then each member in name order as its own element
+  a compound dataset (AnnData before 0.7 wrote obs / var as one): kind "dataframe", KEY.index from its member
+                    "index", KEY.columns its other members, each member as the element KEY/<member> (its codes as
+                    stored: the old form kept categories in uns, read as their own elements)
+REFUSED BY NAME: awkward-array, any other encoding-type, an AnnData 0.7 categorical whose categories are an HDF5
+object reference, a dataset of a datatype the HDF5 reader refuses (references, variable-length sequences of numbers),
+a key the file does not hold (h5py's KeyError).
+
+THE REQUEST: `keys` None reads every element of the file (the root's members in name order, each in full); a list of
+keys reads those elements (each in full: a dataframe with its columns, a dict with its members).
+
+CARE: the file is read from disk ONCE per call (core/hdf5_file.mojo h5_open) and every element is decoded once,
+straight into its RESULT field: numbers converted in parallel, strings placed in parallel, a chunked dataset's chunks
+inflated in parallel. Nothing is kept between calls. State: none."""
+from core.fn_entry_kit import FnResult, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32, FN_TEXT, field_text
+from core.result_store import ResultArray
+from formats.hdf5_file import H5File, H5_UNDEF, h5_open, H5T_COMPOUND, H5T_STRING, H5T_VLEN
+from formats.hdf5_read import (
+    H5Object, H5Attr, H5Link, h5_object, h5_root, h5_path, h5_links, h5_attributes, h5_find_attr,
+)
+from formats.hdf5_data import (
+    H5Data, h5_read_data, h5_attr_data, h5_numbers_into, h5_text_bytes, h5_texts, h5_f64_values, h5_natural,
+    h5_is_text,
+)
+
+
+def _attr_text(f: H5File, attrs: List[H5Attr], name: String) raises -> String:
+    """A string attribute's (first) value; "" when the object has no such attribute."""
+    var k = h5_find_attr(attrs, name)
+    if k < 0:
+        return String("")
+    var d = h5_attr_data(f, attrs[k])
+    if not h5_is_text(f, attrs[k].type_index):
+        return String("")
+    var texts = h5_texts(f, d, attrs[k].type_index)
+    return texts[0].copy() if len(texts) > 0 else String("")
+
+
+def _attr_texts(f: H5File, attrs: List[H5Attr], name: String) raises -> List[String]:
+    """A string array attribute's values (an empty numeric array, as anndata writes an empty column-order: none)."""
+    var k = h5_find_attr(attrs, name)
+    if k < 0:
+        return List[String]()
+    var d = h5_attr_data(f, attrs[k])
+    if not h5_is_text(f, attrs[k].type_index):
+        return List[String]()
+    return h5_texts(f, d, attrs[k].type_index)
+
+
+def _attr_numbers(f: H5File, attrs: List[H5Attr], name: String) raises -> List[Float64]:
+    var k = h5_find_attr(attrs, name)
+    if k < 0:
+        return List[Float64]()
+    var d = h5_attr_data(f, attrs[k])
+    return h5_f64_values(f, d, attrs[k].type_index)
+
+
+def _child(path: String, name: String) -> String:
+    if path.byte_length() == 0:
+        return name.copy()
+    return path + "/" + name
+
+
+struct H5adRead(Movable):
+    """One call's RESULT under construction: the fixed fields `keys` / `kinds` (schema order 0, 1) and every
+    element's fields, added by name (core/fn_entry_kit.mojo FnResult.named)."""
+    var r: FnResult
+    var keys: List[String]
+    var kinds: List[String]
+    var trail: List[Int]  # audit-dist: the object headers of the element being read and its ancestors (cycle guard)
+
+    def __init__(out self):
+        var names: List[String] = [String("keys"), String("kinds")]
+        var dtypes: List[Int] = [FN_TEXT, FN_TEXT]
+        self.r = FnResult(names^, dtypes^)
+        self.keys = List[String]()
+        self.kinds = List[String]()
+        self.trail = List[Int]()
+
+    def element(mut self, var key: String, var kind: String):
+        self.keys.append(key^)
+        self.kinds.append(kind^)
+
+    def text_field(mut self, var name: String, var bytes: List[UInt8], count: Int):
+        var which = self.r.named(name.copy(), FN_TEXT)
+        var field = ResultArray(name^, FN_TEXT, 1, count, 0, bytes^)
+        self.r.fields.append(field^)
+        self.r.taken[which] = True
+
+    def finish(mut self) raises -> Int:
+        var k = field_text("keys", self.keys)
+        self.r.fields.append(k^)
+        self.r.taken[0] = True
+        var t = field_text("kinds", self.kinds)
+        self.r.fields.append(t^)
+        self.r.taken[1] = True
+        return self.r.mint()
+
+
+def _values(mut out: H5adRead, f: H5File, d: H5Data, type_index: Int, name: String, as_i64: Bool) raises:
+    """One dataset's (or member's) elements as the field `name` (module note, array)."""
+    if h5_is_text(f, type_index):
+        var bytes = h5_text_bytes(f, d, type_index, f.types[type_index].size, 0)
+        out.text_field(name.copy(), bytes^, d.count)
+        return
+    var code = FN_I64 if as_i64 else h5_natural(f, type_index)
+    if code < 0:
+        var t = f.types[type_index].cls
+        raise Error("NotImplementedError: " + f.path + ": element '" + name + "' holds " + (
+            String("variable-length sequences (a ragged array)") if t == H5T_VLEN else String(
+            "elements of HDF5 datatype class " + String(t))) + ", which Mojolearn's .h5ad reader does not read")
+    var which = out.r.named(name.copy(), code)
+    var dst = out.r.alloc(which, d.dims)
+    h5_numbers_into(f, d, type_index, f.types[type_index].size, 0, dst, code)
+
+
+def _missing(path: String) -> Error:
+    return Error("KeyError: \"Unable to synchronously open object (object '" + path + "' doesn't exist)\"")
+
+
+def _member(links: List[H5Link], name: String, path: String) raises -> Int:
+    """A group member's object header, from the group's links listed once."""
+    for k in range(len(links)):  # small-loop(the group's members)
+        if links[k].name == name and links[k].kind == 0:
+            return links[k].addr
+    raise _missing(path)
+
+
+def _dataset(mut f: H5File, mut out: H5adRead, links: List[H5Link], key: String, member: String, name: String,
+             as_i64: Bool) raises:
+    """The group element `key`'s member dataset `member` as the field `name`."""
+    var path = _child(key, member)
+    var o = h5_object(f, _member(links, member, path))
+    var d = h5_read_data(f, o, path)
+    _values(out, f, d, o.type_index, name, as_i64)
+
+
+def h5ad_element(mut f: H5File, mut out: H5adRead, key: String) raises:
+    """The element at `key` with everything under it (module note, THE ELEMENTS): its path resolved once."""
+    var addr = h5_path(f, key)
+    if addr == H5_UNDEF:
+        raise _missing(key)
+    _element_at(f, out, key, addr)
+
+
+def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises:
+    """The element at `key` whose object header is at `addr`: the header parsed once, a group's links listed once,
+    each member reached through them (no path walked again). audit-dist (2026-12-07): a hard link back to a group on
+    the element's own path recursed without end (a stack overflow); it is refused by name (`out.trail` holds the
+    groups whose members are being read). An object reached by two separate paths (two hard links to one dataset)
+    is read under each, as h5py lists it."""
+    for k in range(len(out.trail)):  # small-loop(the element's ancestors: the file's nesting depth)
+        if out.trail[k] == addr:
+            raise Error("ValueError: " + f.path + ": '" + key + "' is a hard link back to a group that holds it (a "
+                + "cycle), which Mojolearn's .h5ad reader does not follow")
+    var o = H5Object(addr)
+    if key.byte_length() == 0:
+        o = h5_root(f)  # the root: a version 0 / 1 superblock's cached symbol table when its header names none
+    else:
+        o = h5_object(f, addr)
+    var attrs = h5_attributes(f, o)
+    var enc = _attr_text(f, attrs, "encoding-type")
+    if o.is_dataset():
+        if f.types[o.type_index].cls == H5T_COMPOUND:
+            _legacy_frame(f, out, o, key)
+            return
+        var cat = h5_find_attr(attrs, "categories")
+        if cat >= 0 and attrs[cat].type_index < 0:
+            raise Error("NotImplementedError: " + f.path + ": '" + key + "' is an AnnData 0.7 categorical whose "
+                + "categories are an HDF5 object reference, which Mojolearn's .h5ad reader does not read")
+        if not (enc.byte_length() == 0 or enc == "array" or enc == "string-array" or enc == "numeric-scalar"
+                or enc == "string"):
+            raise _refuse(f, key, enc)
+        out.element(key.copy(), enc.copy() if enc.byte_length() > 0 else String("array"))
+        var d = h5_read_data(f, o, key)
+        _values(out, f, d, o.type_index, key, False)
+        return
+    var legacy = _attr_text(f, attrs, "h5sparse_format")
+    var links = h5_links(f, o)
+    if enc == "csr_matrix" or enc == "csc_matrix" or legacy == "csr" or legacy == "csc":
+        var kind = enc.copy() if enc.byte_length() > 0 else legacy + "_matrix"
+        out.element(key.copy(), kind^)
+        var shape = _attr_numbers(f, attrs, "shape" if enc.byte_length() > 0 else "h5sparse_shape")
+        if len(shape) != 2:
+            raise Error("ValueError: " + f.path + ": sparse matrix '" + key + "' has no two-value shape attribute")
+        _dataset(f, out, links, key, "data", key + ".data", False)
+        _dataset(f, out, links, key, "indices", key + ".indices", True)
+        _dataset(f, out, links, key, "indptr", key + ".indptr", True)
+        var which = out.r.named(key + ".shape", FN_I64)
+        var dims: List[Int] = [2]
+        var dst = out.r.alloc(which, dims)
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[0] = Int64(shape[0])
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[1] = Int64(shape[1])
+        return
+    if enc == "categorical":
+        out.element(key.copy(), String("categorical"))
+        _dataset(f, out, links, key, "codes", key + ".codes", True)
+        _dataset(f, out, links, key, "categories", key + ".categories", False)
+        var ordered = _attr_numbers(f, attrs, "ordered")
+        var which = out.r.named(key + ".ordered", FN_I64)
+        var dims = List[Int]()
+        var dst = out.r.alloc(which, dims)
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[0] = Int64(
+            1 if len(ordered) > 0 and ordered[0] != 0.0 else 0)
+        return
+    if enc == "nullable-integer" or enc == "nullable-boolean" or enc == "nullable-string-array":
+        out.element(key.copy(), enc.copy())
+        _dataset(f, out, links, key, "values", key.copy(), False)
+        _dataset(f, out, links, key, "mask", key + ".mask", False)
+        return
+    if enc == "dataframe":
+        out.element(key.copy(), String("dataframe"))
+        var index = _attr_text(f, attrs, "_index")
+        if index.byte_length() == 0:
+            raise Error("KeyError: \"Unable to synchronously open attribute (can't locate attribute: '_index')\" ("
+                + f.path + ", dataframe '" + key + "')")
+        _dataset(f, out, links, key, index, key + ".index", False)
+        var columns = _attr_texts(f, attrs, "column-order")
+        var bytes = List[UInt8]()
+        for c in range(len(columns)):  # small-loop(the frame's column names)
+            var b = columns[c].as_bytes()
+            for k in range(len(b)):  # small-loop(one name's bytes)
+                bytes.append(b[k])
+            bytes.append(UInt8(0))
+        out.text_field(key + ".columns", bytes^, len(columns))
+        out.trail.append(addr)
+        for c in range(len(columns)):  # driver-loop: over the frame's columns (each its own element)
+            var path = _child(key, columns[c])
+            _element_at(f, out, path, _member(links, columns[c], path))
+        _ = out.trail.pop()
+        return
+    if enc.byte_length() == 0 or enc == "dict" or enc == "anndata" or enc == "raw":
+        if key.byte_length() > 0:
+            out.element(key.copy(), String("dict"))
+        out.trail.append(addr)
+        for k in range(len(links)):  # driver-loop: over the group's members (each its own element)
+            var path = _child(key, links[k].name)
+            if links[k].kind != 0:
+                raise Error("NotImplementedError: " + f.path + ": '" + path + "' is a soft or external link, which "
+                    + "Mojolearn's .h5ad reader does not follow")
+            _element_at(f, out, path, links[k].addr)
+        _ = out.trail.pop()
+        return
+    raise _refuse(f, key, enc)
+
+
+def _refuse(f: H5File, key: String, enc: String) -> Error:
+    return Error("NotImplementedError: " + f.path + ": element '" + key + "' has AnnData encoding-type '" + enc
+        + "', which Mojolearn's .h5ad reader does not read")
+
+
+def _legacy_frame(mut f: H5File, mut out: H5adRead, o: H5Object, key: String) raises:
+    """A dataframe stored as one compound dataset (AnnData before 0.7): module note."""
+    out.element(key.copy(), String("dataframe"))
+    var d = h5_read_data(f, o, key)
+    var t = o.type_index
+    var names = f.types[t].names.copy()
+    var offsets = f.types[t].offsets.copy()
+    var members = f.types[t].members.copy()
+    var stride = f.types[t].size
+    var columns = List[String]()
+    for m in range(len(names)):  # small-loop(the compound's members)
+        if names[m] == "index":
+            if h5_is_text(f, members[m]):
+                var bytes = h5_text_bytes(f, d, members[m], stride, offsets[m])
+                out.text_field(key + ".index", bytes^, d.count)
+            else:
+                _member_numbers(f, out, d, members[m], stride, offsets[m], key + ".index")
+        else:
+            columns.append(names[m].copy())
+    var bytes = List[UInt8]()
+    for c in range(len(columns)):  # small-loop(the frame's column names)
+        var b = columns[c].as_bytes()
+        for k in range(len(b)):  # small-loop(one name's bytes)
+            bytes.append(b[k])
+        bytes.append(UInt8(0))
+    out.text_field(key + ".columns", bytes^, len(columns))
+    for m in range(len(names)):  # driver-loop: over the compound's members (each its own element)
+        if names[m] == "index":
+            continue
+        var ck = _child(key, names[m])
+        out.element(ck.copy(), String("array"))
+        if h5_is_text(f, members[m]):
+            var tb = h5_text_bytes(f, d, members[m], stride, offsets[m])
+            out.text_field(ck^, tb^, d.count)
+        else:
+            _member_numbers(f, out, d, members[m], stride, offsets[m], ck)
+    _ = d.owned.unsafe_ptr()
+
+
+def _member_numbers(f: H5File, mut out: H5adRead, d: H5Data, member: Int, stride: Int, offset: Int,
+                    name: String) raises:
+    var code = h5_natural(f, member)
+    if code < 0:
+        raise Error("NotImplementedError: " + f.path + ": compound member '" + name + "' is not a number or a "
+            + "string, which Mojolearn's .h5ad reader does not read")
+    var which = out.r.named(name.copy(), code)
+    var dst = out.r.alloc(which, d.dims)
+    h5_numbers_into(f, d, member, stride, offset, dst, code)
+
+
+def h5ad_read(path: String, keys: List[String], every: Bool) raises -> Int:
+    """The RESULT handle of an .h5ad file's elements (module note, THE REQUEST): every element when `every`, else
+    the elements `keys` names."""
+    var f = h5_open(path)
+    var out = H5adRead()
+    if every:
+        h5ad_element(f, out, String(""))
+    else:
+        for k in range(len(keys)):  # driver-loop: over the keys asked for
+            var key = keys[k].copy()
+            while key.startswith("/"):  # small-loop(a leading slash)
+                var rest = String(key[byte=1:key.byte_length()])
+                key = rest^
+            h5ad_element(f, out, key)
+    return out.finish()

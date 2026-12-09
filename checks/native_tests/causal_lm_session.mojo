@@ -22,8 +22,8 @@ Run in a fresh process.
 from std.testing import TestSuite
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.causal_lm_entry_table import CausalEntryKey, causal_entry_vendor
-from core.causal_lm_entry_table_sessions import (
+from transformer.causal_lm_entry_table import CausalEntryKey, causal_entry_vendor
+from transformer.causal_lm_entry_table_sessions import (
     causal_sessions_ref,
     causal_sessions_call,
     causal_session_handle_of,
@@ -44,7 +44,7 @@ from core.causal_lm_entry_table_sessions import (
     CAUSAL_SESSION_PROGRAM_READ,
     CAUSAL_SESSION_PROGRAM_RELEASE,
 )
-from core.causal_session_handles import CausalSessionHandles
+from transformer.causal_session_handles import CausalSessionHandles
 from core.entry_table import entry_ref_same
 from transformer.causal_entry_device import publish_causal_transformer_device
 from mamba.causal_entry_device import publish_causal_mamba_device

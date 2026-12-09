@@ -11,8 +11,8 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_call
 from core.state_registry import StateRegistry, StateHandle
 from core.host_parallel import host_parallelize
-from core.linear_model_state import LinearModelState, linear_state_predict_request
-from core.linear_boundary_run import linear_predict_run
+from glm.linear_model_state import LinearModelState, linear_state_predict_request
+from glm.linear_boundary_run import linear_predict_run
 from glm.host.linear_predict_native import linear_predict_host_v1
 
 comptime ENTRY_TABLE_CONTRACT_CASES = 21

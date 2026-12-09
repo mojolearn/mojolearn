@@ -9,7 +9,7 @@
       "doc": "Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.",
       "signature": ["gradients", "*", "prefix", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 0, "host": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
+      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 0, "host": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "gradients", "role": "data", "list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32"], "shape": "[...]", "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn core C API: ordered_fold(): {name} takes float32 arrays (Python reads a buffer's bytes as float32: give those bytes as a float32 array), got {dtype_name}", "doc": "The shard gradients in logical order, each float32 and of the prefix's (or the first gradient's) element count; the key repeated once per shard."},
@@ -30,7 +30,7 @@
       "doc": "Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).",
       "signature": ["total", "shard", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 1, "host": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
+      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 1, "host": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "total", "role": "data", "dtypes": ["F32"], "shape": "[...]", "any_rank": true, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 18}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn core C API: fold_pair(): {name} takes a float32 array (Python reads a buffer's bytes as float32: give those bytes as a float32 array), got {dtype_name}", "doc": "The running total."},
@@ -51,7 +51,7 @@
       "doc": "SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.",
       "signature": ["state"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 2, "host": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
+      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 2, "host": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "state", "role": "parameter", "list": true, "named": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64", "U8"], "shape": "[...]", "pack": {"address": 3}, "min_text": "TypeError: state_hash() missing 1 required positional argument: 'state'", "doc": "The state dict as a named list: state.parameters, state.m, state.v (float32) and state.flags (int32), each hashed as its raw bytes in its own dtype (never cast)."}
@@ -69,7 +69,7 @@
       "doc": "SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.",
       "signature": ["trainer"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 3, "host": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
+      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 3, "host": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
       "dims": {}, "entry_result": true,
       "takes_estimator": true,
       "arrays": [],

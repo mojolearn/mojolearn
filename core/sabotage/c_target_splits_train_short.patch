@@ -1,6 +1,6 @@
-diff --git a/core/prep_target_splits.mojo b/core/prep_target_splits.mojo
---- a/core/prep_target_splits.mojo
-+++ b/core/prep_target_splits.mojo
+diff --git a/x_prep/prep_target_splits.mojo b/x_prep/prep_target_splits.mojo
+--- a/x_prep/prep_target_splits.mojo
++++ b/x_prep/prep_target_splits.mojo
 @@ -110,7 +110,7 @@
          var tr_n = len(held.sides.train[s])
          var te_n = len(held.sides.test[s])

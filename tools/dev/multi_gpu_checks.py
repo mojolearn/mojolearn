@@ -26,7 +26,7 @@ and exits 1 unless every selected unit is OK, 2 when it cannot run at all (fewer
 FAIL CLOSED: a unit that raises, times out or returns no digest is FAIL with a one-line reason, never a skip.
 
 THE FAULT ARM, two kinds (the `fault` column of UNITS):
-  shift   the drivers' own native negative control (core/parallel_shard_common_run.mojo `shard_read_shift`):
+  shift   the drivers' own native negative control (parallel/parallel_shard_common_run.mojo `shard_read_shift`):
           with MOJOLEARN_PAR_DRIVER_SABOTAGE=1 and MOJOLEARN_HOST_ALLOW_SABOTAGE=1 every shard on an owner above
           rank 0 reads one position early while its block is still placed at its true offset. Inert at one device,
           so a differing digest also proves the multi arm really used a second owner. The entries that honour it:
@@ -39,7 +39,7 @@ THE FAULT ARM, two kinds (the `fault` column of UNITS):
 
 PLACEMENT WITNESS (the `witness` column): `plan` units read the core library's device-plan work counter
 (`mojolearn_capi.parallel_classical.device_plan_log()` -> (plan_sizes, plan_devices, ranks), served by
-core/parallel_classical_fn_entry.mojo `_device_plan_log` over core/device_plan.mojo `used`; one plan table per library,
+parallel/parallel_classical_fn_entry.mojo `_device_plan_log` over core/device_plan.mojo `used`; one plan table per library,
 so it covers every multi-GPU entry) after the multi arm; fewer than two ranks is a
 FAIL ("spread"), as in tools/logical_shard_identity.py. `seen` units record the count and print it but are judged
 only under --strict-spread, because their split rule against these fixture sizes has not been read. `none` units

@@ -24,7 +24,7 @@ Python.
 from std.memory import bitcast
 from std.math import isfinite
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.neighbors_entry_table_umap import (
+from umap.neighbors_entry_table_umap import (
     UmapConfigWords,
     umap_fit_call,
     umap_transform_call,
