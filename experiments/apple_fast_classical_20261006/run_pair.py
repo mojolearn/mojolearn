@@ -4,6 +4,12 @@
 Uses existing board builders, public estimator operations and independent
 quality functions. Requires audited real or established synthetic full inputs. No compile,
 identity rerun, dataset download, opponent fitting or board publication occurs.
+
+Rewritten 2026-12-08 (lane old-python-core r3 E) over the core C library: an arm is ONE core library
+(build_pair.py, tools/ops/capi_arms.sh); each arm's worker is its own process running the shipped adapter
+(`mojolearn_capi`) with the arm's arm.env (MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME), and checks that the library
+it loaded is the arm's (tools/capi_ab_arm.py loaded_library). The old text put a copied old package per arm on
+PYTHONPATH and checked its binding and dylib hashes.
 """
 from pathlib import Path
 import sys
@@ -46,6 +52,15 @@ def catalog_document():
 
 def catalog_sha256():
     return _cards().digest(CATALOG, REPO)
+ADAPTER = 'mojolearn_capi'  # the shipped adapter; a declared `mojolearn.X` call resolves to its X
+LIBRARY_TARGET, LIBRARY_MODE = 'metal', 'fast'
+
+
+def _arms():
+    if str(REPO / 'tools') not in sys.path:
+        sys.path.append(str(REPO / 'tools'))
+    import capi_ab_arm
+    return capi_ab_arm
 HARNESS = {
     'classical': 'tools/classical_two_datasets.py',
     'classical2': 'tools/bench_board_more.py',
@@ -120,16 +135,16 @@ def resolve_callable(target, reference=False):
                 value = getattr(value, name)
             return value
         raise ValueError('Reference callable could not be resolved: '+target)
-    if parts[0] == 'mojolearn':
+    if parts[0] in ('mojolearn', ADAPTER):
         parts = parts[1:]
     if not parts or parts[-1] not in CLASSICAL_CONSTRUCTORS | CLASSICAL_FUNCTIONS:
         raise ValueError('Public operation is not in the classical AFCL allowlist: '+target)
-    value = importlib.import_module('mojolearn')
+    value = importlib.import_module(ADAPTER)
     for index, name in enumerate(parts):
         try:
             value = getattr(value, name)
         except AttributeError:
-            value = importlib.import_module('mojolearn.'+'.'.join(parts[:index+1]))
+            value = importlib.import_module(ADAPTER+'.'+'.'.join(parts[:index+1]))
     return value
 
 
@@ -341,7 +356,7 @@ def lane_entries():
     return entries
 
 
-def arm_environment(arm, package_root, entries, shared):
+def arm_environment(arm, arm_dir, entries, shared):
     env = os.environ.copy()
     # Clear *every* AFCL card's runtime controls before adding this arm's
     # prerequisites. Otherwise an inherited B-only flag can silently reach A.
@@ -360,12 +375,13 @@ def arm_environment(arm, package_root, entries, shared):
         env.pop(key, None)
     env.update({str(k): str(v) for k, v in shared.items()})
     env.update({str(k): str(v) for k, v in arm.get('runtime_environment', {}).items()})
-    env.update(MOJOLEARN_NUMERIC_MODE='fast', MOJOLEARN_VENDOR='metal',
-               MOJOLEARN_BENCH_INSTALLED='1', MOJOLEARN_BENCH_WHOLE_OPERATION='1',
+    # The column and the mode are the arm's library's (its arm.env names it); the old MOJOLEARN_NUMERIC_MODE /
+    # MOJOLEARN_VENDOR choices are cleared, not set
+    env.update(MOJOLEARN_BENCH_INSTALLED='1', MOJOLEARN_BENCH_WHOLE_OPERATION='1',
                MOJOLEARN_SPEED_SIZE='shipped', MOJOLEARN_SPEED_ROUNDS='1',
                MOJOLEARN_SPEED_EXPECTED_VENDOR='metal', PYTHONNOUSERSITE='1',
                PYTHONDONTWRITEBYTECODE='1')
-    env['PYTHONPATH'] = os.pathsep.join((str(package_root), str(REPO / 'tools')))
+    env = _arms().arm_env(arm_dir, base=env, pythonpath=[REPO / 'tools'])
     if os.environ.get('MOJOLEARN_AFCL_RECIPE_SHA256'):
         env['MOJOLEARN_AFCL_RECIPE_SHA256'] = os.environ['MOJOLEARN_AFCL_RECIPE_SHA256']
     return env
@@ -626,15 +642,16 @@ def worker(task_path, output):
         workload = task['workload']
         family = workload['adapter']
         arrays, record, actual = load_lane_inputs(task)
-        import mojolearn
-        package_path = Path(mojolearn.__file__).resolve()
-        if not package_path.is_relative_to(Path(task['package_root']).resolve()):
-            raise RuntimeError('An unintended mojolearn package was imported: ' + str(package_path))
+        import mojolearn_capi as mojolearn
+        loaded = _arms().loaded_library(vendor='metal', mode=LIBRARY_MODE)
+        if Path(loaded['path']).parent != Path(task['library_dir']).resolve() or loaded['sha256'] != task['library_sha256']:
+            raise RuntimeError('An unintended core library was loaded: ' + loaded['path'])
+        package_path = Path(loaded['path'])
         ctd = load_module('_afcl_ctd', REPO / HARNESS['classical'])
         module = (None if family == 'public' else ctd if family == 'classical' else
                   load_module('_afcl_workload', REPO / HARNESS[family]))
         traced=install_call_traces(mojolearn,workload.get('trace_calls',[]),arrays)
-        result.update(actual_arrays=actual, package_path=str(package_path), rounds=[],
+        result.update(actual_arrays=actual, package_path=str(package_path), loaded_library=loaded, rounds=[],
                       source_sha=task['source_sha'], workload_id=workload['id'], stage='operations')
         # One excluded first/cold operation, one scored repeated operation.
         # No competing arm/model stays live on the GPU when the next arm starts.
@@ -718,22 +735,20 @@ def quality_gates(workload, baseline, candidate):
     return {'status':status,'metrics':details}
 
 
-def resolve_package(build_root, arm):
-    relative = arm.get('package_relative')
-    package = (build_root / relative if relative else Path(arm['package_root'])).resolve()
-    for name, receipt in arm.get('artifacts', {}).items():
-        path = package / 'mojolearn' / name
-        if sha256(path) != receipt['sha256']:
-            raise ValueError('Paired staged binary changed: ' + str(path))
-    if not arm.get('artifacts'):
-        raise ValueError('Paired package has no retained binary receipts')
-    for name, receipt in arm.get('runtime_libraries', {}).items():
-        if sha256(package / 'mojolearn' / name) != receipt['sha256']:
-            raise ValueError('Paired runtime library changed: ' + name)
-    for name, digest in arm.get('python_sources_sha256', {}).items():
-        if sha256(package / 'mojolearn' / name) != digest:
-            raise ValueError('Paired Python API source changed: ' + name)
-    return package
+def resolve_library(build_root, arm):
+    """The arm's directory and its one core library's hash, after checking the built bytes are unchanged."""
+    directory = (build_root / arm['library_relative']).resolve()
+    name = _arms().library_name(LIBRARY_TARGET, LIBRARY_MODE)
+    artifacts = arm.get('artifacts', {})
+    expected = _arms().library_path(directory, name).name
+    if set(artifacts) != {expected}:
+        raise ValueError('Paired arm must hold exactly its core library ' + expected)
+    path = directory / expected
+    if sha256(path) != artifacts[expected]['sha256']:
+        raise ValueError('Paired core library changed: ' + str(path))
+    if not (directory / 'arm.env').is_file():
+        raise ValueError('Paired arm has no arm.env: ' + str(directory))
+    return directory, artifacts[expected]['sha256']
 
 
 def proof_context(summary, idea):
@@ -1015,7 +1030,7 @@ def run(args):
                     wanted_environment[key]=str(value)
             if {key:str(value) for key,value in arm.get('runtime_environment',{}).items()}!=wanted_environment:
                 raise ValueError('Paired runtime controls differ from exact arm prerequisites: '+name)
-            packages[name] = resolve_package(build_path.parent, arm)
+            packages[name] = resolve_library(build_path.parent, arm)
         summary.update(
             source_catalog_sha256=catalog_sha256(), status='running',
             unresolved_catalog={idea:by_id[idea]['pending_callers_or_settings'] for idea in selected},
@@ -1036,11 +1051,12 @@ def run(args):
             for name in ('baseline','candidate'):
                 directory=output / workload['id'] / name
                 directory.mkdir(parents=True,exist_ok=False)
-                task={'workload':workload,'source_sha':args.source_sha,'package_root':str(packages[name])}
+                task={'workload':workload,'source_sha':args.source_sha,'library_dir':str(packages[name][0]),
+                      'library_sha256':packages[name][1]}
                 task_path=directory/'task.json'
                 worker_output=directory/'worker.json'
                 write_json(task_path,task)
-                environment=arm_environment(build['arms'][name],packages[name],entries,shared)
+                environment=arm_environment(build['arms'][name],packages[name][0],entries,shared)
                 command=[args.python,str(Path(__file__).resolve()),'--worker',str(task_path),'--worker-output',str(worker_output)]
                 started=time.monotonic()
                 with (directory/'worker.log').open('wb') as log:
