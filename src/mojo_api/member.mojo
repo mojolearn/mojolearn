@@ -48,11 +48,15 @@ admission, refusal texts and fixes every other adapter gets:
               (core/member_state_ops.mojo `member_state_new_named`, `member_state_fit`, `member_state_fit_result`,
               `member_state_mint_made`, `member_state_free`); its entry is resolved once at construction.
 
-THREADS (capi/mojolearn_core.h "THREADS", ABI 10): one Member is used from one thread at a time (Movable, not
-Copyable: its owner's); different Members of a kind without MOJOLEARN_GIL_FREE, and every function call, are the
-caller's to serialize under ONE process-wide lock (decision (b): the core's registries such a kind touches are
-process-wide, so a lock per family does not protect them); the core's device lock covers the device. This file holds
-no lock and starts no thread (the state table's mint and free take its own lock word, as for a C caller).
+THREADS (capi/mojolearn_core.h "THREADS"; decided item 5, 2026-12-09: the process lock is the core's,
+core/process_lock.mojo): one Member is used from one thread at a time (Movable, not Copyable: its owner's). THE CORE
+takes the one process-wide lock itself, re-entrant, for every call naming a state of a kind without
+MOJOLEARN_GIL_FREE, a meta-estimator's construction, a load, a function call (core/function_route.mojo
+`function_run`) and the verify; an adapter takes no process-wide lock and decides nothing about it. This file holds
+no lock of its own and starts no thread (the state table's mint and free take its own lock word, as for a C caller);
+the core's device lock covers the device. (Lane thin6-g3: the C entries and `function_run` are the core's take sites;
+a Member's calls reach the core's bodies below those entries, so until they take it too (FOR orchestrator in
+thin6-g3-RESULT.md) a Mojo program calling Members of such kinds from several threads serializes those calls itself.)
 
 Ownership: `Member` is Movable and not Copyable, so exactly one value owns a state; its `__del__` frees its table
 handle once (`member_state_free`: a state another state holds is freed by its last holder; a refusal there is
