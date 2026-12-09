@@ -581,7 +581,29 @@ def _method_blocks(m, fit_params):
                        '        """`%s` of a fit on TEXT labels: the core writes each row\'s class index, mapped through '
                        'classes_ (read once after the fit)."""' % m["name"],
                        '        return self.member.predict_text(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))' % m["op"]])
+    if mojo_split_offered(m):
+        # lane adapter-split-key (plan.split_by_attribute): Python's list of one (n, k_j) array per output, k_j read
+        # from the core (Member.split_counts); the whole-answer method above is unchanged
+        sb = m["split_by_attribute"]
+        elem = ELEMENTS[m["output_dtype"]][0]
+        blocks.append(["    def %s_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[%s]]:"
+                       % (m["name"], elem),
+                       '        """`%s` as one row-major rows x k_j List per output of the fit (Python\'s list of '
+                       'arrays; a one-output fit: one part, the whole answer), k_j read from the core (%s)."""' % (
+                           m["name"], sb["attribute"]),
+                       "        var whole = self.%s(x, rows, cols)" % m["name"],
+                       "        return split_columns_%s(whole, rows, self.member.split_counts(String(%s), %d))" % (
+                           elem.lower(), json.dumps(sb["attribute"]), sb["word"])])
     return blocks
+
+
+def mojo_split_offered(m):
+    """Lane adapter-split-key: True when a rows method's per-output form `<method>_outputs(x, rows, cols)` is written
+    (plan split_by_attribute on a plain X-only rows method answering float32 or float64); the conformance's split cases
+    call only such a method."""
+    return bool(m.get("split_by_attribute") and m["output_form"] == "rows" and m.get("query") is None
+                and m["output_dtype"] in ("F32", "F64") and not m["output_dtype_from_block"]
+                and [i["name"] for i in m["inputs"]] == ["X"] and m["op"] not in ("FIT", "PARTIAL_FIT"))
 
 
 def mojo_forms_doc(m):
@@ -2073,6 +2095,8 @@ def render(manifest, conformance, function_conformance=None):
              "    lend_f32, CSRRecord,",
              # lane forms-c: THE TABLE X (the table overloads of a text_x estimator's x_table methods)
              "    Table,",
+             # lane adapter-split-key: a split method's per-output form
+             "    split_columns_float32, split_columns_float64,",
              ")",
              "from std.memory import ArcPointer",
              "",
@@ -2083,6 +2107,7 @@ def render(manifest, conformance, function_conformance=None):
                  "comptime MOJO_API_PACKAGE_VERSION = %s" % json.dumps(plans["words"]["package_version"])]
     for cls in records:
         head += records[cls][1]
+    out += split_cases_text(conformance, estimators)
     files = {OUT: "\n".join(head + out) + "\n", FUNCTIONS_OUT: functions_text(plans),
              FUNCTION_CASES_OUT: function_cases_text(function_conformance, plans)}
     verify = verify_text(plans["verify"])
@@ -2093,6 +2118,57 @@ def render(manifest, conformance, function_conformance=None):
 
 #: ABI 12 (lane CORE-VERIFY): the Mojo adapter's verify (core-side: it calls the core verify directly, as the C library's
 #: mojolearn_verify_run does, and reads its RESULT through core/result_store.mojo)
+def split_cases_text(conformance, estimators):
+    """Lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute) as one generated
+    function, `run_split_conformance() raises -> Int`: each case fits its struct on the rows x outputs y (the Member's
+    fit with the y matrix as given: the generated fit takes one label column) and calls the method's per-output form
+    (`<method>_outputs`), raising on a wrong part count or shape; a one-output fit must give one part, the whole. Its
+    answer is the cases replayed; mojo_api/tests/mojo_api_smoke.mojo calls it."""
+    by_name = {e["name"]: e for e in estimators}
+    out = ["", "", "def run_split_conformance() raises -> Int:",
+           '    """The per-output cut of a split method (split_by_attribute, lane adapter-split-key), replayed through the',
+           '    generated structs: the cases replayed (a wrong part raises in words)."""',
+           "    var replayed = 0"]
+    for c in conformance.get("split_outputs") or []:
+        e = by_name.get(c["estimator"])
+        m = None
+        if e is not None:
+            m = next((x for x in e.get("offered_methods", e.get("methods", []))
+                      if x["name"] == c["method"] and mojo_split_offered(x)), None)
+        if m is None:
+            out.append("    # LEFT: %s.%s: no Mojo per-output form" % (c["estimator"], c["method"]))
+            continue
+        rows, cols, t = int(c["rows"]), int(c["cols"]), int(c["outputs"])
+        what = json.dumps("%s.%s" % (c["estimator"], c["method"]))
+        first = [c["y"][i * t] for i in range(rows)]
+        out += ["    if True:",
+                "        var x: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in c["x"]),
+                "        var y: List[Float64] = [%s]" % ", ".join(repr(float(v)) for v in c["y"]),
+                "        var first: List[Float64] = [%s]" % ", ".join(repr(float(v)) for v in first),
+                "        var counts: List[Int] = [%s]" % ", ".join(str(int(k)) for k in c["counts"]),
+                "        var m = %s()" % e["name"],
+                "        m.member.fit(f32_matrix(x, %d, %d, \"X\"), MemberMatrix(Int(y.unsafe_ptr()), %d, %d, MEMBER_F64),"
+                % (rows, cols, rows, t),
+                "                     MemberMatrix(), MEMBER_CLASSES_GIVEN)",
+                "        _ = len(y)  # (y is read through its address above: kept alive past the fit)",
+                "        var parts = m.%s_outputs(x, %d, %d)" % (c["method"], rows, cols),
+                "        if len(parts) != len(counts):",
+                "            raise Error(String(%s) + \": \" + String(len(parts)) + \" parts, want \" + String(len(counts)))"
+                % what,
+                "        for j in range(len(parts)):  # small-loop(the fit's outputs)",
+                "            if len(parts[j]) != %d * counts[j]:" % rows,
+                "                raise Error(String(%s) + \": part \" + String(j) + \" holds \" + String(len(parts[j]))"
+                " + \" values\")" % what,
+                "        var one = %s()" % e["name"],
+                "        one.fit(x, first, %d, %d)" % (rows, cols),
+                "        var whole = one.%s_outputs(x, %d, %d)" % (c["method"], rows, cols),
+                "        if len(whole) != 1 or len(whole[0]) != %d * counts[0]:" % rows,
+                "            raise Error(String(%s) + \": one output gives \" + String(len(whole)) + \" parts\")" % what,
+                "        replayed += 1"]
+    out += ["    return replayed"]
+    return out
+
+
 VERIFY_OUT = "mojo_api/verify_generated.mojo"
 
 

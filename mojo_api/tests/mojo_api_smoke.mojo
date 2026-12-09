@@ -34,6 +34,8 @@ from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
     LinearDiscriminantAnalysis, SGD, ConstantLR,
 )
+# lane adapter-split-key: the per-output cut of a split method (split_by_attribute), replayed through the structs
+from mojo_api.estimators_generated import run_split_conformance
 from mojo_api.function_conformance_generated import run_function_conformance, FUNCTION_CONFORMANCE_SCHEMA_HASH
 from core.member_schema_table import SCHEMA_HASH
 from core.member_route_rule import MEMBER_ROUTE_MODE
@@ -687,4 +689,5 @@ def main() raises:
     # the core's size rule for a query of another op's shape (a2-r RESULT, SHARED NEEDS 1) is on lane/pass3 (lane
     # AUDIT-W1B: core/schema "size_as": predict_log_proba as predict_proba): this case is expected to pass
     sizing_case()
+    print("mojo_api_smoke: split cases replayed: " + String(run_split_conformance()))
     print("mojo_api_smoke: PASS")
