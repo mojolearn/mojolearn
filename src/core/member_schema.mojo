@@ -94,9 +94,9 @@ from core.member_schema_types import (
     SCHEMA_COND_GE_PARAM, SCHEMA_COND_LT, SCHEMA_COND_LE, SCHEMA_COND_GT, SCHEMA_COND_GE, SCHEMA_COND_BELOW_ROWS,
     SCHEMA_COND_ALL, SCHEMA_COND_ANY, SCHEMA_COND_INPUT_Y,
     SCHEMA_ACCEPT_NONE, SCHEMA_ACCEPT_BOOL, SCHEMA_ACCEPT_INT, SCHEMA_ACCEPT_FLOAT, SCHEMA_ACCEPT_NUMBER,
-    SCHEMA_ACCEPT_TEXT, SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_ARRAY, SCHEMA_ACCEPT_DICT,
+    SCHEMA_ACCEPT_TEXT, SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_ARRAY, SCHEMA_ACCEPT_DICT, SCHEMA_ACCEPT_ESTIMATOR,
     SCHEMA_FORM_WORD_VALUE, SCHEMA_FORM_WORD_CODE, SCHEMA_FORM_WORD_COUNT, SCHEMA_FORM_WORD_FRACTION,
-    SCHEMA_FORM_WORD_CONSTANT, SCHEMA_FORM_WORD_BITS,
+    SCHEMA_FORM_WORD_CONSTANT, SCHEMA_FORM_WORD_BITS, SCHEMA_FORM_WORD_HANDLE,
     SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
     SCHEMA_ESTIMATOR, SCHEMA_ESTIMATOR_LIST, SCHEMA_PARAM_GRID, SCHEMA_SCORER, SCHEMA_CV, SCHEMA_PROGRAM,
     SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER, schema_role_name,
@@ -1179,6 +1179,8 @@ def _form_accepts(f: SchemaForm, value: SchemaValue) -> Bool:
         return k == SCHEMA_VALUE_ARRAY or k == SCHEMA_VALUE_NUMBERS
     if a == SCHEMA_ACCEPT_DICT:
         return k == SCHEMA_VALUE_DICT
+    if a == SCHEMA_ACCEPT_ESTIMATOR:
+        return k == SCHEMA_VALUE_ESTIMATOR  # parity-api: a state handle (minimize's fun = a UserObjective)
     return False
 
 
@@ -1206,6 +1208,12 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
             sink.fit_flags |= p.forms[i].fit_flag
             return False
         if _dict_unserved(p, value, validate, c_path):
+            return True
+        if p.forms[i].accept == SCHEMA_ACCEPT_ESTIMATOR and _nested_one(e, p, value, 0, finals, at, validate,
+                                                                         p.est_roles):
+            # parity-api (2026-12-09): an ESTIMATOR form takes a live state of this library (its class is the
+            # entry's to check, in its words: optimize/optimize_fn_entry.mojo `_objective_plan`); its "handle" word
+            # receives the handle below. One compare for every other form
             return True
         var code = 0.0
         if p.forms[i].accept == SCHEMA_ACCEPT_SPELLING:
@@ -1283,6 +1291,9 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
             elif what == SCHEMA_FORM_WORD_BITS:
                 # (parity-wiring, lane seeds W9) the exact integer's int64 bits (core/seed_u64.mojo seed_of_word)
                 word = bitcast[DType.float64](value.integer if value.kind == SCHEMA_VALUE_INT else _int64_of(x))
+            elif what == SCHEMA_FORM_WORD_HANDLE:
+                # parity-api: an ESTIMATOR form's state handle as its int64 bits (as `_put_handle` packs one)
+                word = bitcast[DType.float64](value.handles[0] if len(value.handles) > 0 else Int64(0))
             if value.kind == SCHEMA_VALUE_NONE and (what == SCHEMA_FORM_WORD_VALUE or what == SCHEMA_FORM_WORD_COUNT
                                                     or what == SCHEMA_FORM_WORD_FRACTION):
                 word = p.none_number
@@ -1293,6 +1304,8 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
                 # writes them; core/fn_entry_kit.mojo `fn_word_int` reads both forms. One compare per form word
                 var whole = value.integer if ((what == SCHEMA_FORM_WORD_VALUE or what == SCHEMA_FORM_WORD_BITS)
                                               and value.kind == SCHEMA_VALUE_INT) else _int64_of(word)
+                if what == SCHEMA_FORM_WORD_HANDLE:
+                    whole = value.handles[0] if len(value.handles) > 0 else Int64(0)  # parity-api: already its bits
                 word = bitcast[DType.float64](whole)
             _put_at(sink, at_word, word)
         # an array / dict form's value itself goes by the param's own pack beside the form's words (FILE FIX
@@ -1809,6 +1822,13 @@ def _takes_estimators(p: SchemaParam) -> Bool:
     """The parameter's reading takes a nested estimator value (an ESTIMATOR or an ESTIMATOR_LIST); a hook with roles
     reads the nested value itself (lane N-MIXBAYES R1-B: mixedmodels' family / cov_struct, a name or a specification's
     handle: value.nested[0]'s family, kind, words)."""
+    if p.reads == SCHEMA_UNION:
+        # parity-api (2026-12-09): a union with an ESTIMATOR form (minimize's fun) takes one; read only when a nested
+        # value was given (the caller's first test is the value's kind)
+        for i in range(len(p.forms)):  # small-loop(the forms of one union parameter)
+            if p.forms[i].accept == SCHEMA_ACCEPT_ESTIMATOR:
+                return True
+        return False
     return (p.reads == SCHEMA_ESTIMATOR or p.reads == SCHEMA_ESTIMATOR_LIST or p.reads == SCHEMA_SCORER
             or p.reads == SCHEMA_CV or (p.reads == SCHEMA_HOOK and len(p.est_roles) > 0))
 

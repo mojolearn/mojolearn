@@ -177,14 +177,19 @@ COND_CODES = {"SCHEMA_COND_IN": 0, "SCHEMA_COND_NOT_IN": 1, "SCHEMA_COND_CODES":
               "SCHEMA_COND_ANY": 22, "SCHEMA_COND_INPUT_Y": 23}
 ACCEPTS = {"none": "SCHEMA_ACCEPT_NONE", "bool": "SCHEMA_ACCEPT_BOOL", "int": "SCHEMA_ACCEPT_INT",
            "float": "SCHEMA_ACCEPT_FLOAT", "number": "SCHEMA_ACCEPT_NUMBER", "text": "SCHEMA_ACCEPT_TEXT",
-           "spelling": "SCHEMA_ACCEPT_SPELLING", "array": "SCHEMA_ACCEPT_ARRAY", "dict": "SCHEMA_ACCEPT_DICT"}
+           "spelling": "SCHEMA_ACCEPT_SPELLING", "array": "SCHEMA_ACCEPT_ARRAY", "dict": "SCHEMA_ACCEPT_DICT",
+           # parity-api (2026-12-09): a state handle (SCHEMA_VALUE_ESTIMATOR) a union also takes (minimize's fun: a
+           # UserObjective as Python's first positional); its "handle" word receives the handle's int64 bits
+           "estimator": "SCHEMA_ACCEPT_ESTIMATOR"}
 ACCEPT_CODES = {"SCHEMA_ACCEPT_NONE": 0, "SCHEMA_ACCEPT_BOOL": 1, "SCHEMA_ACCEPT_INT": 2, "SCHEMA_ACCEPT_FLOAT": 3,
                 "SCHEMA_ACCEPT_NUMBER": 4, "SCHEMA_ACCEPT_TEXT": 5, "SCHEMA_ACCEPT_SPELLING": 6,
-                "SCHEMA_ACCEPT_ARRAY": 7, "SCHEMA_ACCEPT_DICT": 8}
+                "SCHEMA_ACCEPT_ARRAY": 7, "SCHEMA_ACCEPT_DICT": 8, "SCHEMA_ACCEPT_ESTIMATOR": 9}
 FORM_WORDS = {"value": 0, "code": 1, "count": 2, "fraction": 3,  # a number: 4 (the constant itself)
               # parity-wiring (lane seeds W9): an INT form's exact integer as its int64 BITS in the float64 word (a seed:
               # core/seed_u64.mojo seed_of_word reads it back), never its float64 value, which rounds above 2**53
-              "bits": 5}
+              "bits": 5,
+              # parity-api: an "estimator" form's state handle as its int64 bits (an INT slot of a function request)
+              "handle": 6}
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
        "PREDICT_STD", "SCORE_SAMPLES"}
 #: decision (a) (W1C-CORE's SCHEMA_OP_NAMES): get_feature_names_out, no member call; the core builds the names from
@@ -1322,7 +1327,7 @@ def accepts(p, what):
 
 
 FORM_KINDS = {"none": {4}, "bool": {2}, "int": {0}, "float": {1}, "number": {0, 1}, "text": {3}, "spelling": {3},
-              "array": {6}, "dict": {7}}
+              "array": {6}, "dict": {7}, "estimator": {8}}
 
 
 def union_kinds(p):
@@ -1949,6 +1954,10 @@ def check_param(e, p, j, where, ctx):
                 problem(w, "a \"code\" word is a spelling form's")
             if what == "bits" and f.get("accept") != "int":
                 problem(w, "a \"bits\" word is an int form's (the exact integer's int64 bits)")
+            if what == "handle" and f.get("accept") != "estimator":
+                problem(w, "a \"handle\" word is an estimator form's (the state handle's int64 bits)")
+            if f.get("accept") == "estimator" and what != "handle" and not _is_number_word(what):
+                problem(w, "an estimator form writes its handle (\"handle\") and constants only")
         if "fit_flag" in f:
             flag_ref(f["fit_flag"], w, "fit_flag")
         if "integral_only" in f and f["integral_only"] is not True:

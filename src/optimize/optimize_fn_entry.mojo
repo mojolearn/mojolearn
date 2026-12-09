@@ -44,7 +44,7 @@ THE REQUEST (descriptor; all words borrowed for the call):
   ints (OPTIMIZE_FN_INTS): 0..7 the arrays' ranks, 8 + 8 k .. 15 + 8 k array k's extents, 72 max_iter (solve_qp)
     or the UserObjective state handle (minimize: 0 none), 73 scaling, 74 adaptive_rho, 75 adaptive_rho_interval,
     76 check_termination, 77 polish, 78 verbose, 79 method, 80 integrality, 81 integrality given, 82 the options'
-    count, 83 its keys' bytes, 84 unused (was the user_objective text's bytes), 85 args_2 given
+    count, 83 its keys' bytes, 84 the UserObjective given as fun (0 none; parity-api), 85 args_2 given
   floats (OPTIMIZE_FN_FLOATS): solve_qp 0..7 rho, sigma, alpha, eps_abs, eps_rel, eps_prim_inf, eps_dual_inf,
     adaptive_rho_tolerance; minimize 0 tol, 1 tol given, 2 jac, 3 jac given, 4 fun's code (-1: not given), 5 args_2
 
@@ -98,6 +98,9 @@ comptime _A_OPT_VALUES = 8
 comptime _A_OPT_KEYS = 9
 #: minimize's UserObjective state handle (lane misc-a: solve_qp's max_iter slot, unread by minimize; 0: none)
 comptime _I_OBJECTIVE = 72
+#: parity-api (2026-12-09): the UserObjective given as `fun` itself (Python's minimize(UserObjective(...), x0): the
+#: union's estimator form, core/schema/functions/optimize.json; 0: none). Was unused (the user_objective text's bytes)
+comptime _I_FUN_OBJECTIVE = 84
 comptime _A_TABLE = 11
 comptime _I_EXTENTS = 8
 comptime _I_MAX_ITER = 72
@@ -918,11 +921,11 @@ def _objective_plan(handle: Int, where: String) raises -> List[Float32]:
     return member_words_take_f32(Int(w.unsafe_ptr()), BAYES_USER_HEAD, count)
 
 
-def _user_plan(a: F5IntPtr, q: F5IntPtr, program: Bool, where: String) raises -> List[Float32]:
+def _user_plan(a: F5IntPtr, q: F5IntPtr, program: Int, where: String) raises -> List[Float32]:
     """A UserObjective's plan (the door's `optimize_usermodel_buf` -> `usermodel_plan`): a UserObjective state's
     (`_objective_plan`), or its record (int_words, float_words, parameters) from the three arrays."""
-    if program:
-        return _objective_plan(q[_I_OBJECTIVE], where)
+    if program != 0:
+        return _objective_plan(program, where)
     var ni = f5_count(_shape(q, 5))
     var nf = f5_count(_shape(q, 6))
     var np = f5_count(_shape(q, 7))
@@ -946,13 +949,18 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var where = _where("minimize")
     # the objective (the door's `_min_objective`): a built-in name, a UserObjective state, or a program record
     var named = Int(f[_F_FUN])
-    var program = q[_I_OBJECTIVE] != 0
+    var program = q[_I_OBJECTIVE] if q[_I_OBJECTIVE] != 0 else q[_I_FUN_OBJECTIVE]  # user_objective, else fun
+    var states = (1 if q[_I_OBJECTIVE] != 0 else 0) + (1 if q[_I_FUN_OBJECTIVE] != 0 else 0)
     var records = (1 if a[5] != 0 else 0) + (1 if a[6] != 0 else 0) + (1 if a[7] != 0 else 0)
     if records != 0 and records != 3:
         raise Error("TypeError: " + where + ": a program record is the tuple (int_words, float_words, parameters)")
-    var forms = (1 if named >= 0 else 0) + (1 if program else 0) + (1 if records == 3 else 0)
+    var forms = (1 if named >= 0 else 0) + states + (1 if records == 3 else 0)
     if forms == 0:
-        raise Error("TypeError: minimize() missing 1 required positional argument: 'fun'")
+        # parity-api (2026-12-09): the library's words (was Python's "minimize() missing 1 required positional
+        # argument: 'fun'", which a C caller giving fun=None, or no fun, never wrote)
+        raise Error("TypeError: " + where + ": no objective: give fun (a built-in objective's name: 'rosenbrock', "
+                    + "'quadratic', 'least_squares', 'logistic'; or a mojolearn.optimize.UserObjective), "
+                    + "user_objective (a UserObjective) or the user_objective record arrays")
     if forms > 1:
         raise Error("TypeError: " + where + ": fun is one objective: give fun (a built-in objective's name), "
                     + "user_objective (a UserObjective) or the user_objective record arrays, not two")
