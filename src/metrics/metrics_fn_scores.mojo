@@ -62,7 +62,7 @@ from metrics.metrics_fn_text import fn_py_repr
 
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
 comptime _ROC_ONE_CLASS = "Only one class is present in y_true. ROC AUC score is not defined in that case."
-comptime _ROWS_MSG = "Target scores need to be probabilities for multiclass roc_auc, i.e. they should sum up to 1.0 over classes"
+comptime _ROWS_MSG = "ValueError: Target scores need to be probabilities for multiclass roc_auc, i.e. they should sum up to 1.0 over classes"
 
 
 def _targets(a: FnWords, q: FnWords, caller: String) raises -> FnLab:
@@ -79,7 +79,7 @@ def _binary_labels(a: FnWords, q: FnWords) raises -> FnLab:
     fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
     var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], q[FI_N], "y_true")
     if lab.classes.count() > 2:
-        raise Error("binary ranking metrics support at most two observed classes")
+        raise Error("ValueError: binary ranking metrics support at most two observed classes")
     return lab^
 
 
@@ -148,14 +148,14 @@ def _scores(a: FnWords, q: FnWords, caller: String, name: String, ndim: Int) rai
     var rank = q[FI_PRED_RANK]
     var nd = 1 if (rank == 2 and q[FI_COLS] == 1 and ndim == 1) else rank
     if ndim >= 0 and nd != ndim:
-        raise Error("mojolearn " + caller + ": " + name + " must be " + String(ndim) + "-D, got shape "
+        raise Error("ValueError: mojolearn " + caller + ": " + name + " must be " + String(ndim) + "-D, got shape "
                     + fn_shape_text(q, q[FI_PRED_ROWS], FI_PRED_RANK, FI_COLS))
     if q[FI_PRED_ROWS] != q[FI_N]:
-        raise Error("mojolearn " + caller + ": " + name + " has " + String(q[FI_PRED_ROWS]) + " rows for "
+        raise Error("ValueError: mojolearn " + caller + ": " + name + " has " + String(q[FI_PRED_ROWS]) + " rows for "
                     + String(q[FI_N]) + " samples")
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[FA_PRED]),
                                q[FI_PRED_ROWS] * max(q[FI_COLS], 1)):
-        raise Error("mojolearn " + caller + ": " + name + " must be finite")
+        raise Error("ValueError: mojolearn " + caller + ": " + name + " must be finite")
 
 
 def _binary_scores(a: FnWords, q: FnWords, n: Int) raises:
@@ -165,11 +165,11 @@ def _binary_scores(a: FnWords, q: FnWords, n: Int) raises:
     if dtype != MEMBER_F32 and dtype != MEMBER_F64:
         raise Error("TypeError: binary ranking scores must have dtype float32 or float64")
     if q[FI_PRED_RANK] != 1 or q[FI_PRED_ROWS] != n:
-        raise Error("binary ranking scores must be one-dimensional with the same length as y_true")
+        raise Error("ValueError: binary ranking scores must be one-dimensional with the same length as y_true")
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[FA_PRED]), n):
-        raise Error("binary ranking scores must be finite")
+        raise Error("ValueError: binary ranking scores must be finite")
     if n > FN_INT32_MAX:
-        raise Error("binary ranking metrics exceed the native Int32 indexing bound")
+        raise Error("ValueError: binary ranking metrics exceed the native Int32 indexing bound")
 
 
 def _score_dims(q: FnWords, caller: String, name: String, ndim: Int) raises:
@@ -181,7 +181,7 @@ def _score_dims(q: FnWords, caller: String, name: String, ndim: Int) raises:
     if rank == 0:
         nd = 2 if cols > 1 else 1  # a surface without rank_pack: the old reading
     if ndim >= 0 and nd != ndim:
-        raise Error("mojolearn " + caller + ": " + name + " must be " + String(ndim) + "-D, got shape "
+        raise Error("ValueError: mojolearn " + caller + ": " + name + " must be " + String(ndim) + "-D, got shape "
                     + fn_shape_text(q, q[FI_N], FI_PRED_RANK, FI_COLS))
 
 
@@ -212,7 +212,7 @@ def _roc_default(a: FnWords, q: FnWords) raises -> Int:
     var lab = _binary_labels(a, q)
     _binary_scores(a, q, n)
     if lab.classes.count() != 2:
-        raise Error("roc_auc_score requires both positive and negative classes")
+        raise Error("ValueError: roc_auc_score requires both positive and negative classes")
     var pos = FnClasses(lab.classes.text)
     pos.append_from(lab.classes, 1)
     var flags = _flags(lab, pos)
@@ -247,14 +247,14 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var k = q[FI_COLS]
     var multiclass = lab.classes.count() > 2 or (_two_d(q) and k > 2)
     if has_fpr and not (max_fpr > 0 and max_fpr <= 1):
-        raise Error("Expected max_fpr in range (0, 1], got: " + _fpr_text(f))
+        raise Error("ValueError: Expected max_fpr in range (0, 1], got: " + _fpr_text(f))
     var res = FnOut()
     # another average (not None and none of the spellings) is marked in FF_ZD_NUMBER by the schema
     var avg_other = f[FF_ZD_NUMBER] != 0.0
     if not multiclass:
         # `_roc_binary` (bindings/mcls_ranking_door.mojo:209-220): its average words first
         if avg_other:
-            raise Error("average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')")
+            raise Error("ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')")
         if lab.classes.count() != 2:
             res.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
             _put_score(res, _NAN)
@@ -283,24 +283,24 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         _put_score(res, got.value)
         return res.mint()
     if has_fpr and max_fpr != 1:
-        raise Error("Partial AUC computation not available in multiclass setting, 'max_fpr' must be "
+        raise Error("ValueError: Partial AUC computation not available in multiclass setting, 'max_fpr' must be "
                     + "set to `None`, received `max_fpr=" + _fpr_text(f) + "` instead")
     var choice = q[FI_CHOICE]
     if (choice != 1 and choice != 2) or f[FF_ZD] != 0.0:
-        raise Error("multi_class must be in ('ovo', 'ovr')")
+        raise Error("ValueError: multi_class must be in ('ovo', 'ovr')")
     var ovo = choice == 2
     if ovo and avg_other:
-        raise Error("average must be one of ('macro', 'weighted', None) for multiclass problems")
+        raise Error("ValueError: average must be one of ('macro', 'weighted', None) for multiclass problems")
     if not ovo and avg_other:
-        raise Error("average must be one of ('micro', 'macro', 'weighted', None) for multiclass problems")
+        raise Error("ValueError: average must be one of ('micro', 'macro', 'weighted', None) for multiclass problems")
     if ovo and (avg == FN_AVG_MICRO or avg == FN_AVG_SAMPLES):
-        raise Error("average must be one of ('macro', 'weighted', None) for multiclass problems")
+        raise Error("ValueError: average must be one of ('macro', 'weighted', None) for multiclass problems")
     if not ovo and avg == FN_AVG_SAMPLES:
-        raise Error("average must be one of ('micro', 'macro', 'weighted', None) for multiclass problems")
+        raise Error("ValueError: average must be one of ('micro', 'macro', 'weighted', None) for multiclass problems")
     if avg == FN_AVG_NONE and ovo:
         raise Error("NotImplementedError: average=None is not implemented for multi_class='ovo'.")
     if ovo and a[FA_WEIGHTS] != 0:
-        raise Error("sample_weight is not supported for multiclass one-vs-one ROC AUC, "
+        raise Error("ValueError: sample_weight is not supported for multiclass one-vs-one ROC AUC, "
                     + "'sample_weight' must be None in this case.")
     _scores(a, q, "roc_auc_score", "y_score", 2)
     var present = lab.classes.copy()
@@ -309,11 +309,11 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         classes = _labels(a, q, present.text, present)
         if not ovo:
             if not fn_is_sorted(classes):
-                raise Error("Parameter 'labels' must be ordered")
+                raise Error("ValueError: Parameter 'labels' must be ordered")
             if fn_missing(present, classes):
-                raise Error("'y_true' contains labels not in parameter 'labels'")
+                raise Error("ValueError: 'y_true' contains labels not in parameter 'labels'")
     if classes.count() != k:
-        raise Error("Number of classes in y_true not equal to the number of columns in 'y_score'")
+        raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
     if ovo:
         var codes = fn_mapped(lab.codes, fn_index_in(classes, lab.classes))
         var got = roc_ovo_run_slot(fn_route(a, q), a[FA_PRED], Int(codes.unsafe_ptr()), -1, n, k,
@@ -322,7 +322,7 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         if got.status == ROC_OVO_ROWS:
             raise Error(_ROWS_MSG)
         if got.status == ROC_OVO_LABEL:
-            raise Error("mojolearn roc_auc_score: a y_true label is not among the classes")
+            raise Error("ValueError: mojolearn roc_auc_score: a y_true label is not among the classes")
         for _ in range(got.undefined):  # small-loop(the one-class pair directions: one warning each)
             res.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
         _put_score(res, got.value)
@@ -401,17 +401,17 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         # `_pr_options`: `mc_targets`, the multiclass and pos_label rules, `_scores(ndim 1)`, the weights
         var lab = _targets(a, q, caller)
         if lab.classes.count() > 2 and _pos_none(a, q):
-            raise Error("multiclass format is not supported")
+            raise Error("ValueError: multiclass format is not supported")
         var pos = FnClasses(False)
         if _pos_none(a, q):
             if not fn_binary_set(lab.classes):
-                raise Error("y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
+                raise Error("ValueError: y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
                             + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
             pos.append_int(1)
         else:
             pos = _pos(a, q)
             if pos.text != lab.classes.text:
-                raise Error("pos_label must use the same type as y_true")
+                raise Error("ValueError: pos_label must use the same type as y_true")
         _scores(a, q, caller, "y_score", 1)
         var w = _weights(a, n, caller)
         var flags = _flags(lab, pos)
@@ -429,7 +429,7 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         var m = arena.i32(head)
         var status = arena.i32(head + 1)
         if status == _CO_EMPTY:
-            raise Error("mojolearn metrics: an empty curve has no thresholds")
+            raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
         if arena.f64(head + 4) == 0:
             res.notice(FN_NOTICE_USER, "No positive class found in y_true, recall is set to one for all thresholds.")
         if status == _CO_ZERO_CLASS:
@@ -445,12 +445,12 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
     var positive = FnClasses(False)
     if _pos_none(a, q):
         if not fn_binary_set(lab.classes):
-            raise Error("pos_label must be specified for labels outside {0,1} or {-1,1}")
+            raise Error("ValueError: pos_label must be specified for labels outside {0,1} or {-1,1}")
         positive.append_int(1)
     else:
         positive = _pos(a, q)
         if positive.text != lab.classes.text:
-            raise Error("pos_label must use the same type as y_true")
+            raise Error("ValueError: pos_label must use the same type as y_true")
     var flags = _flags(lab, positive)
     # care-classical (2026-12-08): the curve is written straight into the RESULT's three fields at their bounds (n + 1,
     # n + 1, n) and cut to the curve's length, as roc_curve's are (core/metrics_fn_entry.mojo `_curve`): no three
@@ -514,7 +514,7 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         var absent = (not float_pos and a[FA_POS_TEXT] == 0 and q[FI_POS_GIVEN] == 0) or pos.text != lab.classes.text
         absent = absent or lab.classes.find(pos, 0) < 0
         if lab.classes.count() == 2 and absent:
-            raise Error("pos_label=" + pos_words + " is not a valid label. It should be one of "
+            raise Error("ValueError: pos_label=" + pos_words + " is not a valid label. It should be one of "
                         + fn_list_text(lab.classes))
         _score_dims(q, caller, "y_score", 1)
         var w = _weights(a, n, caller)
@@ -529,7 +529,7 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     # `mx_eq(pos_label, 1)`: True == 1 and 1.0 == 1; a str never equals 1
     var is_one = (not float_pos and a[FA_POS_TEXT] == 0 and q[FI_POS] == 1) or (float_pos and pos_value == 1.0)
     if not is_one:
-        raise Error("Parameter pos_label is fixed to 1 for multiclass y_true. Do not set pos_label "
+        raise Error("ValueError: Parameter pos_label is fixed to 1 for multiclass y_true. Do not set pos_label "
                     + "or set pos_label to 1.")
     if avg == FN_AVG_SAMPLES:
         raise Error("NotImplementedError: mojolearn average_precision_score: average='samples' applies to "
@@ -537,7 +537,7 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     _score_dims(q, caller, "y_score", 2)
     var k = q[FI_COLS]
     if lab.classes.count() != k:
-        raise Error("Number of classes in y_true not equal to the number of columns in 'y_score'")
+        raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
     var w = _weights(a, n, caller)
     var codes = _codes(lab, lab.classes, True)
     var word = 0
@@ -570,7 +570,7 @@ def _top_k(a: FnWords, q: FnWords) raises -> Int:
     var caller = String("top_k_accuracy_score")
     var k = q[FI_K]
     if k < 1:
-        raise Error("k must be a positive integer")
+        raise Error("ValueError: k must be a positive integer")
     var n = q[FI_N]
     var lab = _targets(a, q, caller)
     var present = lab.classes.copy()
@@ -580,18 +580,18 @@ def _top_k(a: FnWords, q: FnWords) raises -> Int:
     var binary = present.count() <= 2 and not (labels_given and classes.count() > 2)
     if labels_given:
         if not fn_is_sorted(classes):
-            raise Error("Parameter 'labels' must be ordered.")
+            raise Error("ValueError: Parameter 'labels' must be ordered.")
         if fn_missing(present, classes):
-            raise Error("'y_true' contains labels not in parameter 'labels'.")
+            raise Error("ValueError: 'y_true' contains labels not in parameter 'labels'.")
     # `s.cols if s.ndim == 2 else 2`: an (n, 1) column is two-dimensional with one column
     var two_d = _two_d(q)
     var n_score = cols if two_d else 2
     if binary and two_d and cols != 1:
-        raise Error("`y_true` is binary while y_score is 2d with " + String(cols) + " classes. If `y_true` "
+        raise Error("ValueError: `y_true` is binary while y_score is 2d with " + String(cols) + " classes. If `y_true` "
                     + "does not contain all the labels, `labels` must be provided.")
     var nc = classes.count()
     if nc != n_score:
-        raise Error("Number of classes in 'y_true' (" + String(nc) + ") not equal to the number of "
+        raise Error("ValueError: Number of classes in 'y_true' (" + String(nc) + ") not equal to the number of "
                     + "classes in 'y_score' (" + String(n_score) + ").")
     var res = FnOut()
     if k >= nc:
@@ -635,7 +635,7 @@ def _proba(a: FnWords, q: FnWords, caller: String, mut codes: List[Int32], mut k
     var binary = q[FI_PRED_RANK] == 1 or cols <= 1
     if binary:
         if present.count() > 2:
-            raise Error("The type of the target inferred from y_true is multiclass but should be binary "
+            raise Error("ValueError: The type of the target inferred from y_true is multiclass but should be binary "
                         + "according to the shape of y_prob.")
         var pos = FnClasses(present.text)
         if a[FA_POS_TEXT] == 0 and q[FI_POS_GIVEN] == 0:
@@ -646,21 +646,21 @@ def _proba(a: FnWords, q: FnWords, caller: String, mut codes: List[Int32], mut k
         else:
             pos = _pos(a, q)
             if pos.text != present.text:
-                raise Error("pos_label must use the same type as y_true")
+                raise Error("ValueError: pos_label must use the same type as y_true")
         codes = _flags(lab, pos)
         k = 2
     else:
         var classes = _labels(a, q, present.text, present)
         if a[FA_LABELS] != 0 and fn_missing(present, classes):
-            raise Error("y_true contains values not belonging to the passed labels")
+            raise Error("ValueError: y_true contains values not belonging to the passed labels")
         classes = fn_sorted(classes)
         k = cols
         if classes.count() != k:
-            raise Error("y_true and y_proba contain different number of classes: " + String(classes.count())
+            raise Error("ValueError: y_true and y_proba contain different number of classes: " + String(classes.count())
                         + " vs " + String(k))
         codes = _codes(lab, classes, True)
     if q[FI_PRED_ROWS] != q[FI_N]:
-        raise Error("y_true and y_proba have different numbers of rows")
+        raise Error("ValueError: y_true and y_proba have different numbers of rows")
     return binary
 
 
@@ -721,18 +721,18 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
     var score: Array[Float64, 1] = [0.0]
     if nu > 2:
         if not _two_d(q):
-            raise Error("The shape of pred_decision cannot be 1d array with a multiclass target.")
+            raise Error("ValueError: The shape of pred_decision cannot be 1d array with a multiclass target.")
         if cols != nu:
             if a[FA_LABELS] == 0:
-                raise Error("Please include all labels in y_true or pass labels as third argument")
-            raise Error("The shape of pred_decision is not consistent with the number of classes.")
+                raise Error("ValueError: Please include all labels in y_true or pass labels as third argument")
+            raise Error("ValueError: The shape of pred_decision is not consistent with the number of classes.")
         var codes = _codes(lab, uniq, True)
         rank_request_run(fn_route(a, q), RK_HINGE, a[FA_PRED], Int(codes.unsafe_ptr()), w, n, cols, 1, 0, 0, 0.0,
                          List[Int](), Int(score.unsafe_ptr()))
         _ = len(codes)  # read through its address above
     else:
         if _two_d(q) and cols != 1:
-            raise Error("pred_decision must be 1-D for a binary target")
+            raise Error("ValueError: pred_decision must be 1-D for a binary target")
         var codes = List[Int32]()
         if nu == 2:
             var pos = FnClasses(uniq.text)
