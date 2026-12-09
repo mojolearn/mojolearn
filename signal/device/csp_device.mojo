@@ -654,21 +654,23 @@ struct CspDevice(CspColumn):
         # the column's uploaded X is centred in place (the caller's words are never written)
         var rows = n * c
         var means = self.ctx.enqueue_create_buffer[DType.float32](max(rows, 1))
-        var pooled_means = self.ctx.enqueue_create_buffer[DType.float32](max(c, 1))
         self.ctx.enqueue_function[csp_row_mean_kernel](self._xp(), means.unsafe_ptr(), Int32(rows), Int32(t),
                                                        grid_dim=_grid(rows), block_dim=_TPB)
         if pooled:
+            # audit2-trees: the channel means' buffer only for the pooled (Xdawn) call, not on every centring
+            var pooled_means = self.ctx.enqueue_create_buffer[DType.float32](max(c, 1))
             self.ctx.enqueue_function[csp_pooled_mean_kernel](means.unsafe_ptr(), pooled_means.unsafe_ptr(), Int32(n),
                                                               Int32(c), grid_dim=_grid(c), block_dim=_TPB)
             self.ctx.enqueue_function[csp_center_pooled_kernel](self._xp(), pooled_means.unsafe_ptr(), Int32(rows * t),
                                                                 Int32(t), Int32(c), grid_dim=_grid(rows * t),
                                                                 block_dim=_TPB)
+            self.ctx.synchronize()
+            _ = pooled_means^
         else:
             self.ctx.enqueue_function[csp_center_kernel](self._xp(), means.unsafe_ptr(), Int32(rows * t), Int32(t),
                                                          grid_dim=_grid(rows * t), block_dim=_TPB)
-        self.ctx.synchronize()
+            self.ctx.synchronize()
         _ = means^
-        _ = pooled_means^
 
     def corr(mut self, count: Int, d: Int, m: Int) raises:
         var cells = count * d * d
