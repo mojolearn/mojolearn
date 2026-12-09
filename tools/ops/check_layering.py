@@ -19,9 +19,11 @@ hook module capi_units.json gives a unit (derived). Every direct import edge is 
   leaf  an allowed leaf imports a non-leaf module of its own group (linking the leaf would pull the stack in)
   map   the data does not hold: a directory in no group, a unit in no family or in two, a stale row
 
-A stack's unit root may import the other groups' modules its row lists under "root_serves" (the tables it answers a
-coarse entry with; lane untangle3): those edges are not rule b, and another group's module importing one is a map
-problem.
+A unit root may import its own rows files and hook modules wherever they sit (derived from capi_units.json), and the
+other groups' modules its row lists under "root_serves" (the tables it answers a coarse entry with; lane untangle3)
+when each is that unit's code alone: in no other image's split-view closure (audit untangle3). Those edges are not
+rule b; another group's module importing a listed one, or a listed one another image also compiles, is a map problem
+and the edge stays rule b.
 
 The single forms of the front's overlays (capi_units.json front.overlay, and every core/<path> with a split form at
 capi/split/front/core/<path>) and the data's split_generated modules are the single build's direct calls: they are
@@ -176,9 +178,29 @@ class Layering:
         # names them per unit, {"units": {unit: [...]}} (the language units' rows, members and answers that sit in neural
         # directories). Only that root may import them: its edges to them are not rule b, and any other group's module
         # importing one is a map problem (and still rule b).
+        #
+        # TIGHTENED (audit untangle3, 2026-12-09): what a unit root may import across the line is DERIVED from
+        # capi_units.json, never taken on trust from a list:
+        #   1. the unit's own rows files and hook modules (its member_rows, function_rows, hook_modules), wherever they
+        #      sit: they are that unit's code by the map; nothing needs listing for them;
+        #   2. a listed module (an entry table, member or answer the root answers a seam with) is accepted only when it
+        #      is that unit's code alone: not another unit's rows, hook module or root, listed for one unit only,
+        #      imported by the root, and in NO other image's split-view closure (every other unit root and the front:
+        #      `judge`). A listed module another image also compiles is reported (map) and its edge stays rule b: a
+        #      root importing another unit's code is never hidden.
         self.root_serves = {}
         self.served_by = {}
+        self.serves_listed = {}  # listed module -> (unit root, unit, group): checked against the closures in `judge`
         root_of_unit = {u["unit"]: u["root"] for u in map_units if u.get("root")}
+        owned_by = {}  # rows file / hook module -> the units capi_units.json gives it to
+        for u in map_units:
+            own = list(u.get("member_rows", [])) + list(u.get("function_rows", []))
+            own += [module_path(dotted) for dotted in u.get("hook_modules", [])]
+            for rel in own:
+                owned_by.setdefault(rel, set()).add(u["unit"])
+                unit_root = root_of_unit.get(u["unit"])
+                if unit_root and top_of(rel) not in self.floor_dirs and (root / rel).is_file():
+                    self.root_serves.setdefault(unit_root, set()).add(rel)  # derived (1)
         for row in list(data.get("stacks", [])) + list(data.get("families", [])):
             serves = row.get("root_serves")
             if not serves:
@@ -200,9 +222,20 @@ class Layering:
                         self.problems.append(("map", rel, "(root_serves of %s: no such file)" % group))
                     elif self.group_of_dir.get(top_of(rel)) in (None, group):
                         self.problems.append(("map", rel, "(root_serves of %s: not another group's module)" % group))
+                    elif unit in owned_by.get(rel, set()):
+                        self.problems.append(("map", rel, "(root_serves of %s: unit %s's own rows or hook module, "
+                                              "derived from %s; delete the row)" % (group, unit, UNITS)))
+                    elif rel in owned_by or rel in root_of_unit.values():
+                        self.problems.append(("map", rel, "(root_serves of %s for unit %s: another unit's code (%s))"
+                                              % (group, unit, ",".join(sorted(owned_by.get(rel, set())))
+                                                 or "a unit root")))
+                    elif rel in self.serves_listed:
+                        self.problems.append(("map", rel, "(root_serves of %s for unit %s: also listed for unit %s)"
+                                              % (group, unit, self.serves_listed[rel][1])))
                     else:
                         served.add(rel)
                         self.served_by[rel] = unit_root
+                        self.serves_listed[rel] = (unit_root, unit, group)
         # family code in core/: the rows files and hook modules of each unit (derived), then the data's rows
         self.fam_core = {}
         for u in map_units:
@@ -236,16 +269,19 @@ class Layering:
             self.fam_core[rel] = (group, row.get("reason", ""))
         # the single forms whose split form the front builds instead
         self.exempt = set()
+        self.split_form = {}  # single form -> the split form every image compiles in its place (the closures' view)
         front = units.get("front", {})
         for target, source in front.get("overlay", {}).items():
             if source.startswith(FRONT_SPLIT):
                 self.exempt.add(target)
+                self.split_form[target] = source
         front_dir = root / FRONT_SPLIT
         if front_dir.is_dir():
             for p in sorted(front_dir.rglob("*.mojo")):
                 target = p.relative_to(front_dir).as_posix()
                 if (root / target).is_file():
                     self.exempt.add(target)
+                    self.split_form[target] = p.relative_to(root).as_posix()
         for row in data.get("split_generated", []):
             self.exempt.add(row["module"])
         self.front_root = front.get("root", "capi/mojolearn_core_capi.mojo")
@@ -297,9 +333,55 @@ class Layering:
                 seen.append(rel)
         return seen
 
+    def split_closure(self, edges, start):
+        """Every module the image rooted at `start` compiles in a split build: a single form is replaced by its split
+        form (every image stages it), a generated single form with no split form in the tree is not followed."""
+        seen = set()
+        todo = [start]
+        while todo:
+            rel = todo.pop()
+            if rel in seen:
+                continue
+            seen.add(rel)
+            follow = rel
+            if rel in self.exempt:
+                follow = self.split_form.get(rel)
+                if follow is None:
+                    continue
+                seen.add(follow)
+            for nxt in edges.get(follow, ()):
+                if nxt not in seen:
+                    todo.append(nxt)
+        return seen
+
+    def check_serves(self, edges):
+        """The listed root_serves modules (2. above) against the edges: imported by their root, and in no other
+        image's split-view closure. A failing one is reported (map) and taken out of root_serves, so its edge is judged
+        as any other (rule b)."""
+        if not self.serves_listed:
+            return []
+        out = []
+        # serial on purpose: each closure is an in-memory set walk over the already walked edges (milliseconds for the
+        # ~40 images); shipping the edge map to worker processes would cost more than the walks
+        others = sorted(set(self.unit_root) | {self.front_root})
+        closures = {r: self.split_closure(edges, r) for r in others if r in edges}
+        for rel, (unit_root, unit, group) in sorted(self.serves_listed.items()):
+            also = [r for r in others if r != unit_root and rel in closures.get(r, ())]
+            if rel not in edges.get(unit_root, ()):
+                out.append(("map", rel, "(root_serves of %s for unit %s: not imported by %s; delete the row)"
+                            % (group, unit, unit_root)))
+            elif also:
+                out.append(("map", rel, "(root_serves of %s for unit %s: also compiled by %s, so not this unit's "
+                            "code; delete the row, the edge is rule b)" % (group, unit, ",".join(also))))
+            else:
+                continue
+            self.root_serves.get(unit_root, set()).discard(rel)
+            self.served_by.pop(rel, None)
+        return out
+
     def judge(self, edges):
         """The violations of every edge and of the data: sorted (rule, subject, object) triples."""
-        found = set(self.problems)
+        found = set(self.problems) | set(self.check_serves(edges))
         unmapped = {}
         for src in sorted(edges):
             ks, gs = self.place(src)

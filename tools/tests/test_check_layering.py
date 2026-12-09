@@ -226,6 +226,42 @@ def test_root_serves_of_a_family_row_is_per_unit(tmp_path):
     assert "LAYERING b capi/split/unit_alpha.mojo -> fb/table.mojo" in found, found
 
 
+def test_root_serves_refuses_another_images_code_and_derives_own_rows(tmp_path):
+    # audit untangle3: a listed module that another unit root also compiles (its split-view closure reaches it) is a
+    # map problem and its edge stays rule b; a unit's own rows file sitting in another group's directory is derived
+    # from capi_units.json (no listing); listing it, or another unit's rows, is a map problem
+    clean_tree(tmp_path)
+    mod(tmp_path, "fb/table.mojo", "core.words")
+    mod(tmp_path, "capi/split/unit_stk.mojo", "stk.inner", "fb.table")
+    mod(tmp_path, "fb/model.mojo", "core.words", "fb.table")  # beta's rows reach the table: beta compiles it too
+    data = json.loads((tmp_path / "tools/ops/layering.json").read_text())
+    data["stacks"][0]["root_serves"] = {"reason": "test", "modules": ["fb/table.mojo"]}
+    (tmp_path / "tools/ops/layering.json").write_text(json.dumps(data))
+    found = lines(tmp_path)
+    assert "LAYERING b capi/split/unit_stk.mojo -> fb/table.mojo" in found, found
+    assert any(x.startswith("LAYERING map fb/table.mojo -> (root_serves of stk for unit stk: also compiled by "
+                            "capi/split/unit_beta.mojo") for x in found), found
+    # a single form replaced by its split form in every image does not count: beta reaches the table only through it
+    mod(tmp_path, "fb/model.mojo", "core.words", "core.resolve")
+    mod(tmp_path, "core/resolve.mojo", "fa.rows_alpha", "fb.rows_beta", "fb.table")
+    assert lines(tmp_path) == []
+    # derived: alpha's rows file in fb/ (capi_units.json) needs no listing; listing it, or beta's rows, is refused
+    mod(tmp_path, "fb/rows_alpha2.mojo", "core.words")
+    mod(tmp_path, "capi/split/unit_alpha.mojo", "fa.rows_alpha", "core.words", "fb.rows_alpha2")
+    units = json.loads((tmp_path / "tools/ops/capi_units.json").read_text())
+    units["units"][0]["function_rows"] = ["fb/rows_alpha2.mojo"]
+    (tmp_path / "tools/ops/capi_units.json").write_text(json.dumps(units))
+    assert lines(tmp_path) == []
+    data["families"][0]["root_serves"] = {"reason": "test", "units": {"alpha": ["fb/rows_alpha2.mojo",
+                                                                               "fb/rows_beta.mojo"]}}
+    (tmp_path / "tools/ops/layering.json").write_text(json.dumps(data))
+    found = lines(tmp_path)
+    assert any(x.startswith("LAYERING map fb/rows_alpha2.mojo -> (root_serves of fa: unit alpha's own rows")
+               for x in found), found
+    assert "LAYERING map fb/rows_beta.mojo -> (root_serves of fa for unit alpha: another unit's code (beta))" in found, \
+        found
+
+
 def test_leaf_importing_its_own_stack_non_leaf_fails(tmp_path):
     clean_tree(tmp_path)
     mod(tmp_path, "stk/leaf.mojo", "core.words", "stk.inner")
