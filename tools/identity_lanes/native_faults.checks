@@ -734,7 +734,7 @@ checks/native_tests/optim_member_check.mojo	autograd/sabotage/nn2b2_import_shape
 # ConstantLR / WarmupLinearLR / WarmupCosineLR.from_config
 # C smoke: none; the core verify lanes of the three from_config constructors (lr_values digest moves)
 checks/native_tests/optim_member_check.mojo	training/sabotage/nn2b2_from_config_peak.patch	# column: cpu
-# faults-nn2b2-pgseq-layer-shift: autograd/sequential_compile_admit.mojo:762 every compile group names the next layer
+# faults-nn2b2-pgseq-layer-shift: autograd/sequential_compile_words.mojo:102 (seq_compile_groups_decode, moved there unchanged by lane untangle3) every compile group names the next layer
 # (every column); Sequential.compile(param_groups=)
 # C smoke: none (the smoke compiles no groups)
 checks/native_tests/optim_member_check.mojo	autograd/sabotage/nn2b2_pgseq_layer_shift.patch	# column: cpu

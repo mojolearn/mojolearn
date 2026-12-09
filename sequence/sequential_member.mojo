@@ -184,7 +184,7 @@ from sequence.seq_wide import (
     WIDE_SRC_F16, WIDE_SRC_BF16,
 )
 from autograd.model import FS_MU
-from autograd.sequential_compile_admit import (
+from autograd.sequential_compile_words import (  # lane untangle3: the words leaf (the admission is the schema hook's)
     SEQ_LOSS_MSE, SEQ_LOSS_HUBER, SEQ_LOSS_L1, SEQ_LOSS_SMOOTH_L1, SEQ_LOSS_KL_DIV, SEQ_LOSS_BCE, SEQ_LOSS_POISSON_NLL,
     SEQ_LOSS_SOFT_MARGIN, SEQ_LOSS_MULTILABEL_SOFT_MARGIN, SEQ_LOSS_HINGE_EMBEDDING,
 )
@@ -213,14 +213,14 @@ from autograd.sequential_admit import (
     SEQ_CHECKPOINT_FORM, SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_MHA, SEQ_LM_HEAD, SEQ_MHA_SELF,
     SEQ_MHA_MEMORY_UNSET, SEQ_LINEAR, SEQ_LAYER_NORM, SEQ_CONV2D, SEQ_CONV1D, seq_query_bare_code, SEQ_CONV3D,
 )
-from autograd.sequential_compile_admit import (
+from autograd.sequential_compile_words import (  # lane untangle3: the words leaf (the admission is the schema hook's)
     SEQ_COMPILE_WORDS, SEQ_C_LOSS, SEQ_C_REDUCTION, SEQ_C_OPT, SEQ_C_FLAGS, SEQ_C_SCHED, SEQ_C_STEP_SIZE,
     SEQ_C_NO_CHANGE, SEQ_C_LR, SEQ_C_F1, SEQ_C_F2, SEQ_C_EPS, SEQ_C_WD, SEQ_C_F7, SEQ_C_TOL, SEQ_C_GAMMA, SEQ_C_SCALAR,
     SEQ_C_SCHED_ARGS, SEQ_C_TRAIN, SEQ_C_LOSS_WORDS, SEQ_LOSS_CROSS_ENTROPY, SEQ_LOSS_NLL, SEQ_LOSS_BCE_WITH_LOGITS,
     SEQ_LOSS_MULTI_MARGIN, SEQ_LOSS_TOKEN_CROSS_ENTROPY, SEQ_LOSS_CTC, SEQ_LOSS_DICE, SEQ_LOSS_DICE_CE, SEQ_LM_FORM,
     SEQ_LM_DIMS, SEQ_LM_WORDS, seq_compile_groups_decode,
 )
-from autograd.sequential_compile_admit import seq_compile_amp_at  # lane mixed-precision
+from autograd.sequential_compile_words import seq_compile_amp_at  # lane mixed-precision (lane untangle3: the leaf)
 from autograd.amp_words import NN_AMP_MARK, NN_AMP_WORDS
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT  # lane split-build: the block word in a model-free module
 

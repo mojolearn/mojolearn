@@ -1,7 +1,7 @@
-diff --git a/autograd/sequential_compile_admit.mojo b/autograd/sequential_compile_admit.mojo
---- a/autograd/sequential_compile_admit.mojo
-+++ b/autograd/sequential_compile_admit.mojo
-@@ -759,7 +759,7 @@
+diff --git a/autograd/sequential_compile_words.mojo b/autograd/sequential_compile_words.mojo
+--- a/autograd/sequential_compile_words.mojo
++++ b/autograd/sequential_compile_words.mojo
+@@ -99,7 +99,7 @@
          var nl = Int(words[at])
          at += 1
          for i in range(nl):  # driver-loop: over the group's layers

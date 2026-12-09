@@ -32,7 +32,7 @@ from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_
 from training.optim_member import _optim_member, Q_BIND, Q_STEP, OPTIM_SGD, OPTIM_LION
 from training.schedule_schema import schedule_from_config_hook
 from autograd.import_entry_nn2b2 import _shapes
-from autograd.sequential_compile_admit import SEQ_COMPILE_WORDS, seq_compile_groups_decode
+from autograd.sequential_compile_words import SEQ_COMPILE_WORDS, seq_compile_groups_decode  # lane untangle3: the leaf
 
 
 def _call_address(mut call: MemberCall) -> Int:

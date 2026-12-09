@@ -49,47 +49,17 @@ from autograd.amp_words import (
 from autograd.amp_ops import AMP_OFF, AMP_FLOAT16, AMP_BFLOAT16
 from autograd.nn_optim import NN_OPT_LAMB
 
-# ---- the compile words (module note)
-comptime SEQ_C_LOSS = 0
-comptime SEQ_C_REDUCTION = 1
-comptime SEQ_C_OPT = 2
-comptime SEQ_C_FLAGS = 3
-comptime SEQ_C_SCHED = 4
-comptime SEQ_C_STEP_SIZE = 5
-comptime SEQ_C_NO_CHANGE = 6
-comptime SEQ_C_LR = 7
-comptime SEQ_C_F1 = 8
-comptime SEQ_C_F2 = 9
-comptime SEQ_C_EPS = 10
-comptime SEQ_C_WD = 11
-comptime SEQ_C_F7 = 12
-comptime SEQ_C_TOL = 13
-comptime SEQ_C_GAMMA = 14
-comptime SEQ_C_SCALAR = 15
-comptime SEQ_C_SCHED_ARGS = 16
-comptime SEQ_C_TRAIN = 24
-comptime SEQ_C_LOSS_WORDS = 28
-comptime SEQ_COMPILE_WORDS = 32
-
-# ---- the loss codes (_x_sequence_model.py _LOSS; autograd/model.mojo LOSS_*)
-comptime SEQ_LOSS_MSE = 0
-comptime SEQ_LOSS_CROSS_ENTROPY = 1
-comptime SEQ_LOSS_BCE_WITH_LOGITS = 2
-comptime SEQ_LOSS_HUBER = 3
-comptime SEQ_LOSS_TOKEN_CROSS_ENTROPY = 4
-comptime SEQ_LOSS_L1 = 5
-comptime SEQ_LOSS_SMOOTH_L1 = 6
-comptime SEQ_LOSS_NLL = 7
-comptime SEQ_LOSS_KL_DIV = 8
-comptime SEQ_LOSS_CTC = 9
-comptime SEQ_LOSS_DICE = 10
-comptime SEQ_LOSS_DICE_CE = 11
-comptime SEQ_LOSS_BCE = 12
-comptime SEQ_LOSS_POISSON_NLL = 13
-comptime SEQ_LOSS_SOFT_MARGIN = 14
-comptime SEQ_LOSS_MULTILABEL_SOFT_MARGIN = 15
-comptime SEQ_LOSS_HINGE_EMBEDDING = 16
-comptime SEQ_LOSS_MULTI_MARGIN = 17
+# lane untangle3 (untangle-nn-AUDIT H): the compile words, the loss codes, the group and language-model word layouts and
+# their two readers SPLIT out unchanged into the leaf the Sequential member names (autograd/sequential_compile_words.mojo)
+from autograd.sequential_compile_words import (
+    SEQ_C_LOSS, SEQ_C_REDUCTION, SEQ_C_OPT, SEQ_C_FLAGS, SEQ_C_SCHED, SEQ_C_STEP_SIZE, SEQ_C_NO_CHANGE, SEQ_C_LR,
+    SEQ_C_F1, SEQ_C_F2, SEQ_C_EPS, SEQ_C_WD, SEQ_C_F7, SEQ_C_TOL, SEQ_C_GAMMA, SEQ_C_SCALAR, SEQ_C_SCHED_ARGS,
+    SEQ_C_TRAIN, SEQ_C_LOSS_WORDS, SEQ_COMPILE_WORDS, SEQ_LOSS_MSE, SEQ_LOSS_CROSS_ENTROPY, SEQ_LOSS_BCE_WITH_LOGITS,
+    SEQ_LOSS_HUBER, SEQ_LOSS_TOKEN_CROSS_ENTROPY, SEQ_LOSS_L1, SEQ_LOSS_SMOOTH_L1, SEQ_LOSS_NLL, SEQ_LOSS_KL_DIV,
+    SEQ_LOSS_CTC, SEQ_LOSS_DICE, SEQ_LOSS_DICE_CE, SEQ_LOSS_BCE, SEQ_LOSS_POISSON_NLL, SEQ_LOSS_SOFT_MARGIN,
+    SEQ_LOSS_MULTILABEL_SOFT_MARGIN, SEQ_LOSS_HINGE_EMBEDDING, SEQ_LOSS_MULTI_MARGIN, SEQ_PG_MARK, SEQ_LM_FORM,
+    SEQ_LM_DIMS, SEQ_LM_WORDS,
+)
 
 #: the door's NN_SCALE_FN_WORDS (bindings/sequential_keys_unpack.mojo:19)
 comptime _SCALE_FN_WORDS = "TypeError: scale_fn takes a Python function, which a fit cannot call; use mode='triangular', 'triangular2' or 'exp_range'"
@@ -359,14 +329,6 @@ def _amp_words(o: List[SchemaValue], opt: Int) raises -> List[Float64]:
         w.append(AMP_BACKOFF_FACTOR)
         w.append(Float64(AMP_GROWTH_INTERVAL))
     return w^
-
-
-def seq_compile_amp_at(words: List[Float64]) -> Int:
-    """The position of the mixed-precision words in compile's stored words (SEQ_COMPILE_WORDS, before any group
-    words), or -1 (lane mixed-precision)."""
-    if len(words) >= SEQ_COMPILE_WORDS + NN_AMP_WORDS and words[SEQ_COMPILE_WORDS] == Float64(NN_AMP_MARK):
-        return SEQ_COMPILE_WORDS
-    return -1
 
 
 def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
@@ -643,7 +605,7 @@ def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
 #   user groups', the default group's, then, with suffixes, each of their no-decay twins: the door's "words").
 # The member decodes them once at compile (`seq_compile_groups_decode`) and resolves them against the program's
 # tensors once per program rebuild (autograd/nn_pgseq.mojo pgseq_resolve). Once per compile call.
-comptime SEQ_PG_MARK = 1.0
+# SEQ_PG_MARK and the decoder: autograd/sequential_compile_words.mojo (lane untangle3, moved unchanged), imported above.
 
 
 def _pg_where(g: Int) -> String:
@@ -812,54 +774,6 @@ def seq_compile_groups_encode(o: List[SchemaValue], optimizer: String, sched: In
         w.append(words[k])
 
 
-def _take_text(words: List[Float64], mut at: Int) raises -> String:
-    var n = Int(words[at])
-    at += 1
-    var bytes = List[UInt8](capacity=n)
-    for j in range(n):  # small-loop(one name's bytes, once per compile)
-        bytes.append(UInt8(Int(words[at + j])))
-    at += n
-    return String(from_utf8=Span(bytes))
-
-
-def seq_compile_groups_decode(words: List[Float64], mut layers: List[List[Int]], mut names: List[List[String]],
-                              mut no_decay: List[String], mut pg_words: List[Float64]) raises:
-    """The member's side of `seq_compile_groups_encode`: the groups after the compile words (empty lists: none)."""
-    layers = List[List[Int]]()
-    names = List[List[String]]()
-    no_decay = List[String]()
-    pg_words = List[Float64]()
-    # lane mixed-precision: the mixed-precision words, when present, come first (compile refuses them with groups)
-    var base = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(words) >= 0 else 0)
-    if len(words) <= base or words[base] != SEQ_PG_MARK:
-        return
-    var at = base + 1
-    var U = Int(words[at])
-    at += 1
-    for g in range(U):  # driver-loop: over parameter groups (compile, once)
-        var ls = List[Int]()
-        var nl = Int(words[at])
-        at += 1
-        for i in range(nl):  # driver-loop: over the group's layers
-            ls.append(Int(words[at + i]))
-        at += nl
-        var ns = List[String]()
-        var nn = Int(words[at])
-        at += 1
-        for i in range(nn):  # driver-loop: over the group's names
-            ns.append(_take_text(words, at))
-        layers.append(ls^)
-        names.append(ns^)
-    var S = Int(words[at])
-    at += 1
-    for j in range(S):  # driver-loop: over the no_decay suffixes
-        no_decay.append(_take_text(words, at))
-    var W = Int(words[at])
-    at += 1
-    for k in range(W):  # driver-loop: over the PGSEQ words
-        pg_words.append(words[at + k])
-
-
 def sequential_compile_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                             validate: Bool) raises:
     """compile's admission and words (module note). Once per compile call."""
@@ -882,9 +796,7 @@ def sequential_compile_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValu
 # every other option at compile's default (THE COMPILE WORDS above). The layers are autograd/sequential_describe.mojo
 # `seq_language_model`'s. `parameters=` (initial weights by registry name or one flat vector) is c_pending in the
 # schema: an array given to a constructor has no C form yet that the member reads (lane NN2a RESULT).
-comptime SEQ_LM_FORM = 2
-comptime SEQ_LM_DIMS = 9
-comptime SEQ_LM_WORDS = 1 + SEQ_LM_DIMS + SEQ_COMPILE_WORDS
+# SEQ_LM_FORM, SEQ_LM_DIMS, SEQ_LM_WORDS: autograd/sequential_compile_words.mojo (lane untangle3, moved unchanged).
 #: LanguageModelConfig's limit on the sequence length (training/byte_lm_config.mojo validate; the door's LM_MAX_LENGTH)
 comptime SEQ_LM_MAX_LENGTH = 8192
 #: LM_BYTE's config specification (lane LM2: core/schema/lm_byte.json ByteLanguageModelConfig / LanguageModelConfig):
