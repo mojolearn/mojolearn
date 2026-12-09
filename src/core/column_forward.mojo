@@ -55,6 +55,37 @@ comptime COLUMN_FORWARD_SLOTS = 64
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _AnchorCall = def(Int) thin abi("C") -> Int
+# The C entries' types by arity (every word an int64; the form of core/native_descriptor_abi.mojo NativeDescriptorCall)
+comptime _C0 = def() thin abi("C") -> Int
+comptime _C2 = def(Int, Int) thin abi("C") -> Int
+comptime _C3 = def(Int, Int, Int) thin abi("C") -> Int
+comptime _C4 = def(Int, Int, Int, Int) thin abi("C") -> Int
+comptime _C5 = def(Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime _C6 = def(Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime _C7 = def(Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime _C8 = def(Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime _C9 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime _C10 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime _C11 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime _C13 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime _C20 = def(
+    Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
+) thin abi("C") -> Int
+comptime _C21 = def(
+    Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
+) thin abi("C") -> Int
+comptime _C23 = def(
+    Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
+    Int,
+) thin abi("C") -> Int
+comptime _C27 = def(
+    Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
+    Int, Int, Int, Int, Int,
+) thin abi("C") -> Int
+comptime _C36 = def(
+    Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
+    Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
+) thin abi("C") -> Int
 comptime _NOT_TRIED = 0
 comptime _OPEN = 1
 comptime _REFUSED = 2
@@ -163,7 +194,7 @@ def _symbol(library: OwnedDLHandle, name: String, path: String) raises -> Int:
 
 def _call0(address: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[def() thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C0]()[]
     _ = word
     return callee()
 
@@ -275,49 +306,49 @@ def column_forward_named_cpu(n: Int, keys: Int, kinds: Int, texts: Int) -> Bool:
 
 def column_call2(address: Int, a0: Int, a1: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[def(Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C2]()[]
     _ = word
     return callee(a0, a1)
 
 
 def column_call3(address: Int, a0: Int, a1: Int, a2: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[def(Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C3]()[]
     _ = word
     return callee(a0, a1, a2)
 
 
 def column_call4(address: Int, a0: Int, a1: Int, a2: Int, a3: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[def(Int, Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C4]()[]
     _ = word
     return callee(a0, a1, a2, a3)
 
 
 def column_call5(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[def(Int, Int, Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C5]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4)
 
 
 def column_call6(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[def(Int, Int, Int, Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C6]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5)
 
 
 def column_call7(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[def(Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C7]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6)
 
 
 def column_call8(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int, a7: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[def(Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C8]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6, a7)
 
@@ -325,8 +356,7 @@ def column_call8(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: 
 def column_call9(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int, a7: Int,
                  a8: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[
-        def(Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C9]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8)
 
@@ -334,8 +364,7 @@ def column_call9(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: 
 def column_call10(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int, a7: Int, a8: Int,
                   a9: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[
-        def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C10]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9)
 
@@ -343,8 +372,7 @@ def column_call10(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5:
 def column_call11(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int, a7: Int, a8: Int,
                   a9: Int, a10: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[
-        def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C11]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10)
 
@@ -352,8 +380,7 @@ def column_call11(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5:
 def column_call13(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int, a7: Int, a8: Int,
                   a9: Int, a10: Int, a11: Int, a12: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[
-        def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C13]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)
 
@@ -362,9 +389,7 @@ def column_call20(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5:
                   a9: Int, a10: Int, a11: Int, a12: Int, a13: Int, a14: Int, a15: Int, a16: Int, a17: Int, a18: Int,
                   a19: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[
-        def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
-            Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C20]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19)
 
@@ -373,9 +398,7 @@ def column_call21(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5:
                   a9: Int, a10: Int, a11: Int, a12: Int, a13: Int, a14: Int, a15: Int, a16: Int, a17: Int, a18: Int,
                   a19: Int, a20: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[
-        def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
-            Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C21]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a20)
 
@@ -384,9 +407,7 @@ def column_call23(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5:
                   a9: Int, a10: Int, a11: Int, a12: Int, a13: Int, a14: Int, a15: Int, a16: Int, a17: Int, a18: Int,
                   a19: Int, a20: Int, a21: Int, a22: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[
-        def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
-            Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C23]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a20,
                   a21, a22)
@@ -396,9 +417,7 @@ def column_call27(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5:
                   a9: Int, a10: Int, a11: Int, a12: Int, a13: Int, a14: Int, a15: Int, a16: Int, a17: Int, a18: Int,
                   a19: Int, a20: Int, a21: Int, a22: Int, a23: Int, a24: Int, a25: Int, a26: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[
-        def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
-            Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C27]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a20,
                   a21, a22, a23, a24, a25, a26)
@@ -409,9 +428,7 @@ def column_call36(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5:
                   a19: Int, a20: Int, a21: Int, a22: Int, a23: Int, a24: Int, a25: Int, a26: Int, a27: Int, a28: Int,
                   a29: Int, a30: Int, a31: Int, a32: Int, a33: Int, a34: Int, a35: Int) -> Int:
     var word = address
-    var callee = UnsafePointer(to=word).bitcast[
-        def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
-            Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int]()[]
+    var callee = UnsafePointer(to=word).bitcast[_C36]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a20,
                   a21, a22, a23, a24, a25, a26, a27, a28, a29, a30, a31, a32, a33, a34, a35)
