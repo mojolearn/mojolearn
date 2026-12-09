@@ -1432,10 +1432,12 @@ public:
         if (text == nullptr) throw Error("TypeError: mojolearn: a text parameter value is a null pointer");
         text_ = text;
     }
-    // A text passed to the library is NUL-ended (`const char *`): one holding a NUL byte would be cut there in silence,
-    // so it is refused (the header's rule for every text value; the core cannot see the cut)
-    Value(std::string text) : kind_(MOJOLEARN_VALUE_TEXT), text_(std::move(text)), has_text_(true) { no_nul(text_); }
-    Value(std::string_view text) : kind_(MOJOLEARN_VALUE_TEXT), text_(text), has_text_(true) { no_nul(text_); }
+    // A text PARAMETER is NUL-ended (`const char *`): one holding a NUL byte would be cut there in silence, so Pack::add
+    // refuses it (the header's rule for every text value; the core cannot see the cut). Inside a nested value (digest's
+    // tree, a map's key) a TEXT node carries its byte length (thin2-g1: capi/mojolearn_core.h "A TEXT LEAF WITH ITS
+    // LENGTH"), so there a text holding NUL travels whole.
+    Value(std::string text) : kind_(MOJOLEARN_VALUE_TEXT), text_(std::move(text)), has_text_(true) {}
+    Value(std::string_view text) : kind_(MOJOLEARN_VALUE_TEXT), text_(text), has_text_(true) {}
 
     /// A nested estimator: the model's state handle. The core CLONES its settings when the outer model is made (as
     /// scikit-learn clones at fit), so the model may go away after; a model moved from or reset is refused by the core.
@@ -1855,7 +1857,11 @@ private:
         case MOJOLEARN_VALUE_INT: tree_node(MOJOLEARN_VALUE_INT, x.integer_, x.number_, std::string()); break;
         case MOJOLEARN_VALUE_FLOAT: tree_node(MOJOLEARN_VALUE_FLOAT, 0, x.number_, std::string()); break;
         case MOJOLEARN_VALUE_BOOL: tree_node(MOJOLEARN_VALUE_BOOL, 0, x.number_, std::string()); break;
-        case MOJOLEARN_VALUE_TEXT: tree_node(MOJOLEARN_VALUE_TEXT, 0, 0.0, x.text_); break;
+        case MOJOLEARN_VALUE_TEXT:
+            // thin2-g1 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): word 2 = its UTF-8 byte length + 1, so the
+            // core reads the text whole (a NUL byte inside kept); the NUL tree_node writes after it still ends it
+            tree_node(MOJOLEARN_VALUE_TEXT, static_cast<std::int64_t>(x.text_.size()) + 1, 0.0, x.text_);
+            break;
         case MOJOLEARN_VALUE_NONE: tree_node(MOJOLEARN_VALUE_NONE, 0, 0.0, std::string()); break;
         case MOJOLEARN_VALUE_ESTIMATOR:
             tree_node(MOJOLEARN_VALUE_ESTIMATOR, x.integer_, 0.0, std::string());
@@ -1982,6 +1988,8 @@ public:
     }
 
     void add(const char *key, const Value &v) {
+        // a TEXT parameter travels NUL-ended: one holding a NUL byte is refused here, before the core would cut it
+        if (v.kind_ == MOJOLEARN_VALUE_TEXT) Value::no_nul(v.text_);
         keys_.push_back(key);
         std::int64_t kind = v.kind_;
         numbers_.push_back(v.number_);

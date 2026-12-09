@@ -756,6 +756,17 @@ void second_wave_forms() {
     // thin-g1 audit: the node texts PRE-ORDER, one per node (the header's TREE layout; Go's packer writes the same
     // texts for the same value since its order fix: go/mojolearn/runtime_test.go pins them too)
     CHECK(v.text() == std::string("\0\0\0\0ab\0", 7) + std::string("0001\0", 5) + std::string("\0\0k\0\0", 5));
+    // thin2-g1: a TEXT leaf ("ab", the key "k") carries its byte length + 1 in word 2 (capi/mojolearn_core.h "A TEXT LEAF
+    // WITH ITS LENGTH"); a text and a key holding NUL travel whole; a TEXT parameter holding NUL is still refused
+    CHECK(v.handles()[8] == MOJOLEARN_VALUE_TEXT && v.handles()[9] == 3 && v.handles()[17] == 2);
+    const Value nul = Value::list({Value(std::string("a\0b", 3)), Value::map({{std::string("k\0", 2), Value()}})});
+    CHECK(nul.handles()[3] == 4 && nul.handles()[7] == 3);
+    CHECK(nul.text() == std::string("\0a\0b\0\0k\0\0\0", 10));
+    check::expect_error(__LINE__, [] {
+        mojolearn::detail::Pack bad;
+        bad.add("s", Value(std::string("a\0b", 3)));
+    }, "ValueError: mojolearn: a text value holds a NUL byte, which a text passed to the library cannot hold",
+                        "a TEXT parameter holding a NUL");
     const Value two = Value::list({Value::array_item(Input(raw.data(), {2})), Value::array_item(Input(raw.data(), {1}))});
     CHECK(two.handles()[3] == 0 && two.handles()[5] == 1 && two.tree_items().size() == 2);
     CHECK(Value::tree_of(Value(3)).kind() == MOJOLEARN_VALUE_TREE && Value::tree_of(Value(3)).integer() == 1);

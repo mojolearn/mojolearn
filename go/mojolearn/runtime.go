@@ -953,7 +953,9 @@ func (t *treeData) node(v Value) error {
 	case C.MOJOLEARN_VALUE_FLOAT, C.MOJOLEARN_VALUE_BOOL:
 		number = C.double(v.number)
 	case C.MOJOLEARN_VALUE_TEXT:
-		text = v.text
+		// thin2-g1 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): word 2 = its UTF-8 byte length + 1, so the
+		// core reads it whole (a NUL byte inside kept); the NUL written after it below still ends it
+		text, exact = v.text, C.int64_t(len(v.text)+1)
 	case C.MOJOLEARN_VALUE_NONE:
 	case C.MOJOLEARN_VALUE_ESTIMATOR:
 		h, err := v.model.handle()
@@ -981,7 +983,8 @@ func (t *treeData) node(v Value) error {
 		return newError("TypeError", fmt.Sprintf("mojolearn: a value of kind %d is not taken inside a nested value",
 			v.kind))
 	}
-	if strings.IndexByte(text, 0) >= 0 {
+	// a TEXT leaf travels with its length (above); every other node's text is NUL-ended, so a NUL there is refused
+	if v.kind != C.MOJOLEARN_VALUE_TEXT && strings.IndexByte(text, 0) >= 0 {
 		return newError("ValueError", "mojolearn: a text inside a nested value holds a NUL byte")
 	}
 	t.words = append(t.words, kind|C.int64_t(count)<<8, exact)
@@ -1478,6 +1481,13 @@ func pack(keys []string, values []Value) (*packed, error) {
 		}
 		p.numbers[i] = C.double(v.number)
 		p.integers[i] = C.int64_t(v.integer)
+		if v.kind == C.MOJOLEARN_VALUE_TEXT && strings.IndexByte(v.text, 0) >= 0 {
+			// thin2-g1: a TEXT parameter travels NUL-ended (C.CString would cut it there in silence): refused, as the
+			// C++ and Rust packers do (inside a nested value a TEXT leaf carries its length and travels whole)
+			p.free()
+			return nil, newError("ValueError", "mojolearn: a text value holds a NUL byte, which a text passed to the "+
+				"library cannot hold")
+		}
 		if v.hasText {
 			p.texts[i] = p.cstring(v.text)
 		}

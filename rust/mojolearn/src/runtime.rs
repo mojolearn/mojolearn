@@ -1851,7 +1851,9 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
         Value::Int(i) => (sys::MOJOLEARN_VALUE_INT, 0, *i, *i as f64, ""),
         Value::Float(f) => (sys::MOJOLEARN_VALUE_FLOAT, 0, 0, *f, ""),
         Value::Bool(b) => (sys::MOJOLEARN_VALUE_BOOL, 0, 0, f64::from(u8::from(*b)), ""),
-        Value::Text(s) => (sys::MOJOLEARN_VALUE_TEXT, 0, 0, 0.0, s.as_str()),
+        // thin2-g1 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): word 2 = its UTF-8 byte length + 1, so the
+        // core reads it whole (a NUL byte inside kept); a String's length is at most isize::MAX: `as i64` is exact
+        Value::Text(s) => (sys::MOJOLEARN_VALUE_TEXT, 0, s.len() as i64 + 1, 0.0, s.as_str()),
         Value::Estimator(n) => {
             if let Nested::State(s) = n {
                 nested.push(&s.lock);
@@ -1865,7 +1867,8 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
             return Err(Error::adapter("TypeError", format!("{other:?} is not a value the core takes inside a nested value")));
         }
     };
-    if text.as_bytes().contains(&0) {
+    // a TEXT leaf travels with its length (above); every other node's text is NUL-ended, so a NUL there is refused
+    if kind != sys::MOJOLEARN_VALUE_TEXT && text.as_bytes().contains(&0) {
         return Err(nul_error("a text inside a nested value"));
     }
     words.extend_from_slice(&[kind | ((count as i64) << 8), exact]);
@@ -1885,11 +1888,8 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
         }
         Value::Map(entries) | Value::Record(_, entries) => {
             for (k, x) in entries {
-                // the key node, then its value node
-                if k.as_bytes().contains(&0) {
-                    return Err(nul_error("a dict key"));
-                }
-                words.extend_from_slice(&[sys::MOJOLEARN_VALUE_TEXT, 0]);
+                // the key node (a TEXT leaf with its length, as above: a key holding NUL travels whole), then its value
+                words.extend_from_slice(&[sys::MOJOLEARN_VALUE_TEXT, k.len() as i64 + 1]);
                 nums.push(0.0);
                 texts.extend_from_slice(k.as_bytes());
                 texts.push(0);
@@ -7025,8 +7025,25 @@ mod forms_tests {
         let words = unsafe { std::slice::from_raw_parts(p.handles[0], 12) };
         assert_eq!(words[2], sys::MOJOLEARN_TREE_BYTES);
         assert_eq!(words[4], sys::MOJOLEARN_TREE_RECORD | (1 << 8));
+        // thin2-g1: a TEXT leaf (the key "a") carries its byte length + 1 in word 2
+        assert_eq!((words[6], words[7]), (sys::MOJOLEARN_VALUE_TEXT, 2));
         assert_eq!((words[10], words[11]), (sys::MOJOLEARN_TREE_ARRAY, 1));
         assert_eq!(&p.owned_bytes[0][..6], b"\x000001\x00");
+    }
+
+    #[test]
+    fn a_text_leaf_holding_nul_packs_whole() {
+        // thin2-g1 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a text and a key holding NUL travel whole,
+        // each followed by the NUL that still ends it in the texts buffer
+        let v = Value::List(vec![Value::Text("a\0b".into()), Value::Map(vec![("k\0".into(), Value::None)])]);
+        let p = Packed::values(std::slice::from_ref(&v)).unwrap();
+        // SAFETY: handles[0] points at the pack's 2 x 5 node words
+        let words = unsafe { std::slice::from_raw_parts(p.handles[0], 10) };
+        assert_eq!((words[2], words[3]), (sys::MOJOLEARN_VALUE_TEXT, 4));
+        assert_eq!((words[6], words[7]), (sys::MOJOLEARN_VALUE_TEXT, 3));
+        assert_eq!(&p.owned_bytes[0][..10], b"\0a\0b\0\0k\0\0\0");
+        // a node whose text stays NUL-ended (a big int's digits) is still refused with a NUL
+        assert!(Packed::values(&[Value::List(vec![Value::BigInt("1\0".into())])]).is_err());
     }
 
     #[test]

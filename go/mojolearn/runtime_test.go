@@ -1066,6 +1066,24 @@ func TestTheSecondWaveForms(t *testing.T) {
 	if got, want := string(td.texts), "\x00\x00\x00\x00ab\x000001\x00\x00\x00k\x00\x00\x00a\x00\x00"; got != want {
 		t.Errorf("digestTree texts %q; want %q", got, want)
 	}
+	// thin2-g1: a TEXT leaf ("ab", the keys "k" and "a") carries its byte length + 1 in word 2
+	if td.words[8] != 3 || td.words[9] != 3 || td.words[17] != 2 || td.words[23] != 2 {
+		t.Errorf("digestTree TEXT words %v; want word 2 = byte length + 1", td.words)
+	}
+	// a text and a key holding NUL travel whole (the core reads the stated length); a big int's digits stay NUL-ended
+	nul := &treeData{}
+	if err := nul.node(ValueList(Str("a\x00b"), ValueDict([]string{"k\x00"}, []Value{None()}))); err != nil {
+		t.Fatal(err)
+	}
+	if nul.words[3] != 4 || nul.words[7] != 3 || string(nul.texts) != "\x00a\x00b\x00\x00k\x00\x00\x00" {
+		t.Errorf("NUL texts: words %v texts %q", nul.words, nul.texts)
+	}
+	if err := (&treeData{}).node(treeLeaf(25, "1\x00", 0)); err == nil {
+		t.Errorf("a NUL-ended leaf holding NUL was packed")
+	}
+	if _, err := pack([]string{"s"}, []Value{Str("a\x00b")}); err == nil {
+		t.Errorf("a TEXT parameter holding a NUL byte was packed")
+	}
 	if w, _, _, _ := digestTree(&Matrix[float64]{Rows: 1, Cols: 2, Data: []float64{1, 2}}); w == nil {
 		t.Errorf("a float64 array is digested whole")
 	}
