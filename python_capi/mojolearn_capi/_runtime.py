@@ -2346,10 +2346,11 @@ def _pack(named, key, x, vtype):
             named.push(key, _VALUE["tuple"], number=0.0, integer=len(x),
                        tuple_addr=_doubles(named, [_NONE_NAN if e is None else float(e) for e in x]))
         elif isinstance(x, (tuple, list)) and all(_is_real(e) or (_is_int(e) and not _is_bool(e)) for e in x):
-            # a tuple / list of numbers (MinMaxScaler's feature_range, hidden_layer_sizes); an ARRAY where the
-            # parameter takes one and not a list
-            kind = _VALUE["array"] if _array_only(vtype) else _VALUE["tuple"]
-            named.push(key, kind, number=0.0, integer=len(x), tuple_addr=_doubles(named, [float(e) for e in x]))
+            # a tuple / list of numbers (MinMaxScaler's feature_range, hidden_layer_sizes): NUMBERS; the core takes it
+            # as an ARRAY where the parameter takes one and not a list (lane thin7-core: core/member_schema.mojo
+            # `_kind_phase`; was `_array_only`'s choice here)
+            named.push(key, _VALUE["tuple"], number=0.0, integer=len(x),
+                       tuple_addr=_doubles(named, [float(e) for e in x]))
         elif _is_integer_array(x) and "array" not in (vtype.split("|") if vtype else ()):
             # ABI 10: an integer array where the parameter takes a list (or a method keyword of no stated type):
             # INTEGERS, exact (classes above 2**53, index lists); an "array" parameter keeps its float64 ARRAY form
@@ -2376,28 +2377,22 @@ def _pack(named, key, x, vtype):
     return named
 
 
-def _array_only(vtype):
-    parts = vtype.split("|") if vtype else ()
-    return "array" in parts and "tuple" not in parts and "list" not in parts
-
-
-def _pack_array(named, key, x, vtype):
-    """An ARRAY value (a float64 matrix or vector, row-major: its elements, its column count; 0 for a vector), or a
-    list of numbers when the parameter takes a list and not an array. One float64 copy at most, once per call. An
-    array of rank 3 or more travels in the X_STEPS form (rows its leading axis, cols the rest flattened: a per-filter
-    (n_filters, n, n) state-space model array; audit-p3-n-seqss SN5)."""
+def _pack_array(named, key, x, vtype=None):
+    """An ARRAY value (a float64 matrix or vector, row-major: its elements, its column count; 0 for a vector). The core
+    takes a vector as a list of numbers where the parameter takes a list and not an array (lane thin7-core:
+    core/member_schema.mojo `_kind_phase`; was the manifest-type choice here). One float64 copy at most, once per call.
+    An array of rank 3 or more travels in the X_STEPS form (rows its leading axis, cols the rest flattened: a
+    per-filter (n_filters, n, n) state-space model array; audit-p3-n-seqss SN5)."""
     a = _array_in(x, (DTYPE_F64,), (1, 2), key.decode())
     vector = a.ndim == 1
-    parts = vtype.split("|") if vtype else ()
     if a.dtype & (LAYOUT_COLUMN_MAJOR | LAYOUT_STRIDED) or a.ndim >= 3:
         # ABI 14 (core-admission W-ADM3): another dtype, a Fortran-order or strided array, a rank of 3 or more (the
         # X_STEPS form's per-filter arrays): its descriptor, MOJOLEARN_VALUE_STRIDED; the core converts once
         _push_array_value(named, key, _VALUE["array"], a)
         return
     named.keep.append(a.keep)
-    kind = _VALUE["array"] if (not vector or "array" in parts or not parts) else _VALUE["tuple"]
-    named.push(key, kind, number=0.0 if vector else float(a.cols), integer=a.rows * (1 if vector else a.cols),
-               tuple_addr=a.addr)
+    named.push(key, _VALUE["array"], number=0.0 if vector else float(a.cols),
+               integer=a.rows * (1 if vector else a.cols), tuple_addr=a.addr)
 
 
 def _pack_dict(named, key, x):

@@ -998,6 +998,18 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             value = SchemaValue(SCHEMA_VALUE_FLOAT, element, String(""))
         elif count == 0 and len(value.exact) == 1:
             value = SchemaValue(SCHEMA_VALUE_FLOAT, Float64(value.exact[0]), String(""))
+    if (value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_NUMBERS) and value.lent_data == 0 and (
+            value.cols == 0 and len(p.kind_texts) > SCHEMA_VALUE_ARRAY):
+        # lane thin7-core (item 5; thin6-g2b J2; was python_capi `_array_only` / `_pack_array`'s TUPLE-vs-ARRAY choice
+        # by the manifest type, Julia `_pack!`'s vtype read): a vector given as an ARRAY where the param takes only a
+        # list of numbers is that list, and a list given where it takes only an array is that array. Decided here, once,
+        # for every language; two compares for every other value
+        var takes_array = p.kind_texts[SCHEMA_VALUE_ARRAY].byte_length() == 0
+        var takes_numbers = p.kind_texts[SCHEMA_VALUE_NUMBERS].byte_length() == 0
+        if value.kind == SCHEMA_VALUE_ARRAY and takes_numbers and not takes_array:
+            value.kind = SCHEMA_VALUE_NUMBERS
+        elif value.kind == SCHEMA_VALUE_NUMBERS and takes_array and not takes_numbers:
+            value.kind = SCHEMA_VALUE_ARRAY
     if value.kind == SCHEMA_VALUE_CALLABLE:
         # decision (s): a callable (a Python function, an R closure, a Go func) is no value the core reads: refused in
         # the parameter's own words for a value of no kind it takes (its first kind text, as Python's isinstance chain
