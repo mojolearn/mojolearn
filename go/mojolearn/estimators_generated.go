@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 217569392980794228
+const schemaHash int64 = 781838398443343234
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -19218,7 +19218,7 @@ func RestoreGradientBoostingClassifier(s *SavedState) (*GradientBoostingClassifi
 	return &GradientBoostingClassifier{m}, nil
 }
 
-// LoadGradientBoostingClassifier makes a fitted GradientBoostingClassifier from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words.
+// LoadGradientBoostingClassifier makes a fitted GradientBoostingClassifier from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1.
 func LoadGradientBoostingClassifier(data []byte) (*GradientBoostingClassifier, error) {
 	m, err := loadModel("GradientBoostingClassifier", data)
 	if err != nil {
@@ -19716,7 +19716,7 @@ func RestoreGradientBoostingRegressor(s *SavedState) (*GradientBoostingRegressor
 	return &GradientBoostingRegressor{m}, nil
 }
 
-// LoadGradientBoostingRegressor makes a fitted GradientBoostingRegressor from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words.
+// LoadGradientBoostingRegressor makes a fitted GradientBoostingRegressor from a model file's bytes (MarshalBinary, or the Python package's save): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1.
 func LoadGradientBoostingRegressor(data []byte) (*GradientBoostingRegressor, error) {
 	m, err := loadModel("GradientBoostingRegressor", data)
 	if err != nil {

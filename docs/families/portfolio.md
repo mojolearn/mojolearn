@@ -4,7 +4,7 @@ Plan row "Portfolio construction" of `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PL
 from the QP solver"). A NEW family `portfolio` (not a part of `mcrisk`: the Monte Carlo family has no use for the QP
 solver, and its own binding keeps an edit of either family out of the other's image). Public module
 `mojolearn.portfolio`; bindings `_mojolearn_x_portfolio` (GPU) and `_mojolearn_x_portfolio_host` (CPU column); one
-table "mojolearn.portfolio.v1" (`portfolio/words.mojo`). Registration: `portfolio/REGISTRATION.md`.
+table "mojolearn.portfolio.v1" (`portfolio/words.mojo`).
 
 ## Methods
 

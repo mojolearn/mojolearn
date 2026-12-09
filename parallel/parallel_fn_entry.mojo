@@ -83,7 +83,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_attribute_find, schema_attribute_read, schema_attribute_copy
 from core.result_store import ResultArray
 from core.fn_entry_kit import FnResult
-from ensemble.forest_member_run import FM_FLAG_TREE_START
+from ensemble.forest_member_flags import FM_FLAG_TREE_START  # lane untangle2-meta: the word, not the forest run
 from parallel.parallel_drive import (
     ParIntP, ParF64P, ParF32P, ParU8P, ParStrP, par_devices, par_route_admit, par_state,
     par_class_admit, par_fitted_admit, par_named_admit, par_width, par_coop_enter, par_coop_exit, par_twin_unfitted,
@@ -101,7 +101,7 @@ from model_selection.msel_cv_entry import (
     _Request, _carrier, _free as _cv_free, _explicit_folds, _carrier_fit, _scores, MSEL_CV_ADDRESSES, MSEL_CV_INTS,
 )
 from gaussian_process.gp_member import GP_FIT_CLASS_RANGE, GP_CLASS_RANGE_SPAN
-from sequence.forecast_x_member import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS
+from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from parallel.parallel_shard_common_run import shard_bounds, shard_read_shift

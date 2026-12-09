@@ -106,7 +106,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
 )
 from core.member_state_table import MemberStatePtr, member_state_find
-from ensemble.member_route_rows_meta import meta_route_entries
+from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.arena_prog_run import MetricArenaOwner
 from model_selection.msel_split_run import MselCounterRng
 from model_selection.split_grid import (

@@ -97,6 +97,7 @@ other operation. Serial by nature: the walk is one recursive pass over a tree of
 memcpy.
 """
 from std.memory import bitcast, unsafe_memcpy
+from std.os import getenv  # audit verify-parts K6: MOJOLEARN_VERIFY_TRACE on `_save_template`'s refusal path
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_dtype_bytes,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
@@ -104,6 +105,7 @@ from core.member_abi import (
 )
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
+    MEMBER_FAMILY_NEIGHBORS,
 )
 from core.member_held_block import MEMBER_BLOCK_HELD
 from core.member_host_door import MemberNamed, member_host_nested, member_host_named_refusal
@@ -900,6 +902,23 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         for q in range(len(labels.words)):  # small-loop(the classes of one output)
             w.bits(labels.words[q])
         w.raw(Int(labels.text.unsafe_ptr()), len(labels.text))
+    if (plan.family == MEMBER_FAMILY_NEIGHBORS and len(record.labels) > 0 and plan.classes == 0
+            and len(plan.class_counts) == 0):
+        # lane labels-2d, audit labels-2d D3: a k-NN classifier fitted on labels by name (RadiusNeighborsClassifier,
+        # which has no model file of its own, so its hand-over is this archive): the member's completing import reads
+        # the class count (`call.classes`, one output: cluster/neighbors_member.mojo `_import` refuses 0) or each
+        # output's (`call.class_counts`), which a state made by name does not carry in its plan (no fit sets
+        # plan.classes); the head takes them from the record's tables, as the k-NN file does. Before this a fitted
+        # one-output RadiusNeighborsClassifier's hand-over wrote 0 and did not load. One family compare for every
+        # other save
+        var held = plan.copy()
+        if len(record.labels) == 1:
+            held.classes = record.labels[0].count()
+        else:
+            for j in range(len(record.labels)):  # small-loop(the outputs)
+                held.class_counts.append(record.labels[j].count())
+        _save_member(w, held, state, depth + 1)
+        return
     _save_member(w, plan, state, depth + 1)
 
 
@@ -986,6 +1005,16 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
                 kept.values = record.nested_values[j].copy()
                 _save_named(w, kept, MemberPlan(), 0, False, depth)
                 return
+    # audit verify-parts K6 (2026-12-09; native check core_state_check test_meta_clone_is_made_from_settings, which
+    # reading could not settle): on this refusal path only, with MOJOLEARN_VERIFY_TRACE=1, what the lookup had: `want`
+    # (the value's nested class index; -1 skips the kept copies), the value's nested count, and every kept copy's class
+    # index and whether it was used. Nothing on a save that finds its copy
+    if String(getenv("MOJOLEARN_VERIFY_TRACE", "")) == "1":
+        print("mojolearn trace _save_template: want", want, "value nested", len(v.nested), "handles", len(v.handles),
+              "kept", len(record.nested_index), flush=True)
+        for j in range(len(record.nested_index)):  # small-loop(the kept nested estimators, on a refusal only)
+            print("mojolearn trace _save_template: kept", j, "index", record.nested_index[j], "used",
+                  used[j] if j < len(used) else False, flush=True)
     var shown = v.nested[i].name.copy() if i < len(v.nested) else String("estimator")
     raise Error("ValueError: mojolearn core C API: the nested " + shown + " (state " + String(h) + ") of this "
         + record.name + " was freed and the meta-estimator kept no copy of its settings (a nested meta-estimator's own "

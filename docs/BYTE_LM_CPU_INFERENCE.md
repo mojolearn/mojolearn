@@ -60,27 +60,16 @@ the qualification.
 
 ## The gate
 
-`tools/byte_lm_host_gate.py` (DEVIATION 2613) loads parameters from the retained
-three-vendor capture
-`bench/results/resume/2026-09-07-root-byte-lm-three-vendor/`, checks every file
-against the SHA-256 its own manifest recorded, and requires the CPU loss to
-reproduce the recorded 4 loss bytes for
-
-- 8 held-out batches before training (initial parameters),
-- 8 held-out batches after 128 steps (final parameters),
-- the training batches of the selected steps (parameters before each step).
-
-The capture is Apple's, and its `comparison.json` records that CUDA and HIP
-matched it on every one of these bytes, so a match is a match against all three.
-The gate also records SHA-256 of fixed logits probes so CPUs can be compared at
-full `[batch, length, vocab]` resolution.
+The byte LM's C entries are lanes of the core verify: on the CPU column they run against the references every
+column shares (`pixi run -e test core-verify-column --target host OUT_DIR`), so a match on a CPU is a match against
+the GPU columns.
 
 The negative control (DEVIATION 2612) is a build with
 `-D MOJOLEARN_BYTE_LM_HOST_SABOTAGE=1`, which folds the head product in reverse
-order, inside the GEMM kernel on the threaded path. The gate run on that build
-must find a mismatch on both paths.
+order, inside the GEMM kernel on the threaded path. The verify run on that build
+must find a mismatch.
 
-Two Mojo programs check the kernels where the captures cannot reach.
+Two Mojo programs check the kernels where the verify's lanes cannot reach.
 `training/checks/byte_lm_host_kernels_check.mojo` compares every kernel with
 its oracle by bits. It covers GEMM shapes with scalar tails, eight-chain groups
 and two or three leaves, rows split across calls, and the reversed fold. It
@@ -94,29 +83,15 @@ exponential and SiLU with the scalar seams on all 4294967296 Float32 bit
 patterns. The lanes pass NaNs through by an integer select, as the scalar seams return
 signaling NaNs unchanged.
 
-`tools/byte_lm_host_path_sweep.py` compares the threaded path with the
-reference path through the public surface, byte for byte, at every batch from
-1 to 8 and every length from 1 to 32, including `next_bytes`, and compares
-`loss_bits` on random batches, for three parameter states and thread counts 1,
-2 and 3, with seeded ids that reach all 256 byte values. It records one SHA-256
-per state over the reference logits of the whole sweep, so reports from
-different CPUs can be compared at every shape. CI runs it on every runner.
-
 ## Running it
 
-The default is GitHub's free standard runners. `.github/workflows/byte-lm-cpu-gate.yml`
-runs the shape and capture-witness tests, the seeded-initializer digest and both
-Mojo kernel checks on ARM64 Linux (Azure Cobalt 100), Apple M1 macOS and x86-64
+`.github/workflows/byte-lm-cpu-gate.yml` runs the shape and capture-witness tests, the
+seeded-initializer digest and both Mojo kernel checks on ARM64 Linux (Azure Cobalt 100), Apple M1 macOS and x86-64
 Linux, and uploads the reports. GitHub assigns the x86-64 host, so Intel and AMD
 rows come only from a report that names the CPU. Locally, from the repository
-root (the checks build on their own; no binding is needed):
+root (the checks build on their own; no library is needed):
 
 ```sh
 pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/byte_lm_host_kernels_check.mojo -o kernels_check && ./kernels_check
 pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/byte_lm_host_exp_check.mojo -o exp_check && ./exp_check
 ```
-
-The byte LM's C entries are checked by the core verify on the CPU column
-(`pixi run -e test core-verify-column --target host OUT_DIR`). (lane old-python-core r4, 2026-12-08: the old CPU
-binding build `bindings/build_byte_lm_host.sh`, its gate `tools/byte_lm_host_gate.py` and the droplet leg body
-`tools/byte_lm_host_leg.sh` are deleted with the old Python package.)

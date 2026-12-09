@@ -10,7 +10,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
 from core.split_unit_map import SPLIT_UNIT_NNRT
-from autograd.seam_nnrt_ids import (
+from core.seam_ids_nnrt import (
     SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_MODEL, NNRT_ENTRY_XSEQ_GLUE, NNRT_ENTRY_XCNN, NNRT_ENTRY_MAMBA_STATE,
     NNRT_ENTRY_BYTE_LM_SESSIONS, NNRT_ENTRY_BYTE_LM_TRAINER, NNRT_ENTRY_BYTE_LM_GLUE, NNRT_ENTRY_TRAIN_PRIMITIVE,
     NNRT_ENTRY_OPTIMIZER, NNRT_ENTRY_NN2B_FN, NNRT_ENTRY_NN2B2_IMPORT, NNRT_ENTRY_HF_CATALOG,

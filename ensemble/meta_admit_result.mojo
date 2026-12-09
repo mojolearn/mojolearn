@@ -105,52 +105,14 @@ from ensemble.ensemble_member import (
 from x_prep.meta_iterimp_owner import meta_iterimp_steps
 from core.meta_iterimp_words import MetaIterImpSteps  # audit verify-parts: the type moved to core words
 from xtrees.trees_boost_run import _sub_seed
+from core.meta_fitted_copy import meta_fitted_copy  # lane untangle2-meta: the walk's one body, moved unchanged
 
 comptime _PENDING = "NotImplementedError: mojolearn core C API: "
 
 
 # ------------------------------------------------------------ the walk and the clone (ONE body: every handle attribute)
-
-
-def _derived(block: Int) -> Bool:
-    """A shared PUBLICATION block name a member derives from what it imports (module note)."""
-    return block == MEMBER_BLOCK_COEF or block == MEMBER_BLOCK_INTERCEPT or block == MEMBER_BLOCK_FEATURE_IMPORTANCES
-
-
-def meta_fitted_copy(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state: Int) raises:
-    """THE FITTED STATE COPIED (the save / restore walk of capi/mojolearn_core.h `mojolearn_member_export` /
-    `_import`, in core; lane E1c's `_copy_fitted`, moved here as the one body): every block of `src_state` exported by
-    index and imported by its name into `dst_state` (COPIED in: flags 0, no MEMBER_REFS_LENT), the last with
-    MEMBER_IMPORT_DONE and the fit's class count (`src.classes`); a derived publication block an IMPORT refuses is
-    passed over (module note). Once per clone; one copy of the fitted blocks."""
-    var probe = MemberCall(src.route, src_state)
-    probe.block = 0
-    probe.flags = MEMBER_BLOCK_BY_INDEX
-    _ = member_call(src.member, MEMBER_OP_EXPORT, probe)
-    var count = probe.out_cols
-    if count < 1:
-        raise Error("RuntimeError: mojolearn core C API: the fitted nested estimator exports no fitted block")
-    for i in range(count):  # driver-loop: over the nested state's fitted blocks (once per clone)
-        var out = MemberCall(src.route, src_state)
-        out.block = i
-        out.flags = MEMBER_BLOCK_BY_INDEX
-        _ = member_call(src.member, MEMBER_OP_EXPORT, out)
-        var view = out.dst
-        if view.rows > 1 and (view.stride != view.cols or view.offset != 0):
-            raise Error("RuntimeError: mojolearn core C API: block " + String(i) + " of the fitted nested estimator is "
-                + "not a dense row-major view (stride " + String(view.stride) + ")")
-        var last = i == count - 1
-        var into = MemberCall(dst.route, dst_state)
-        into.block = out.block  # the block's name, as the walk answers it
-        into.flags = MEMBER_IMPORT_DONE if last else 0
-        into.classes = src.classes
-        into.x = MemberMatrix(view.data, view.rows, view.cols, view.dtype)
-        try:
-            _ = member_call(dst.member, MEMBER_OP_IMPORT, into)
-        except error:
-            if last or not _derived(out.block):
-                raise error^
-            # a derived publication block this member's IMPORT does not take (module note): passed over
+# lane untangle2-meta (2026-12-09): `_derived` and `meta_fitted_copy` moved unchanged to core/meta_fitted_copy.mojo
+# (model-free; Parallel's twin names it there too) and imported back above: every caller here calls the same body.
 
 
 def meta_named_state(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:

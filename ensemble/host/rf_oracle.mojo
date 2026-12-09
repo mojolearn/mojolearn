@@ -136,7 +136,7 @@ from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_
 from core.rf_notices import rf_notice, RF_NOTICE_MAX_SAMPLES_IGNORED
 # lane nf-portfolio-rsf (2026-12-01): the random survival forest's log-rank statistic, the body its device
 # objective (survx/rsf_objective.mojo) calls
-from survx.rsf_body import rsf_host_logrank_gain
+from ensemble.rsf_body import rsf_host_logrank_gain  # lane untangle2-meta: the RSF body moved to the trees family
 
 
 #: The gate's negative control (see THE NEGATIVE CONTROL above).

@@ -45,7 +45,8 @@ from sequence.exec import HostExec
 from sequence.ops import FP, OPT_SGD
 from autograd.model import FIT_STATE_WORDS, FS_EPOCH, FS_ARRAY_BATCH, IP64, model_fit_state
 from autograd.model import model_step_state, model_fit_state_source, STEP_PART_STEP
-from autograd.batch_source import BatchSourceSpec, BS_FIELD_STEPS, BS_FIELD_TARGETS, batch_source_open
+from core.batch_source_spec import BatchSourceSpec
+from autograd.batch_source import BS_FIELD_STEPS, BS_FIELD_TARGETS, batch_source_open
 from autograd.model_execution import model_counts_native, model_fit_setup
 from autograd.model_fit_plan import FitPlan, FitCheckpointHook
 

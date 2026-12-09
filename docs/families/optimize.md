@@ -3,7 +3,6 @@
 Plan group 2 of `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PLAN.md`: linear and quadratic programming and general
 minimizers. Public module `mojolearn.optimize`; bindings `_mojolearn_x_optimize` (GPU) and
 `_mojolearn_x_optimize_host` (CPU column); one table "mojolearn.optimize.v1" (`optimize/words.mojo`).
-Registration: `optimize/REGISTRATION.md`.
 
 ## Methods
 

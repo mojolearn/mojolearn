@@ -48,7 +48,7 @@ from tokenizer.impl.tokenizer_host_shell_impl import (
 )
 from tokenizer.tokenizer_text import utf8_decode_into, utf8_policy_code, UTF8_POLICY_TEXT
 from core.py_str_repr import py_str_repr
-from tokenizer.tokenizer_member import _json_value_repr
+from tokenizer.tokenizer_json_repr import _json_value_repr  # lane untangle-nn: the word only, not the member
 from tokenizer.vocab import VocabTokenizer
 from tokenizer.gpu.vocab_gpu import vocab_gpu_load, vocab_gpu_free, vocab_gpu_encode, vocab_gpu_decode
 

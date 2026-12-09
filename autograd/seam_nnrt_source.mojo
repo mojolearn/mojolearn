@@ -8,7 +8,7 @@ build stages capi/split/front/autograd/seam_nnrt_source.mojo over this file: the
 stack unit (capi/split/unit_nnrt.mojo, SEAM_NNRT_SOURCE_*), so the nnmodels and nnlayer units compile no session
 runtime. COARSE: each once per fit call (module notes of the callers); the streamed batches are read from the kept
 source by pointer (autograd/batch_source.mojo, a leaf both sides link), never through a seam."""
-from autograd.batch_source import BatchSourceSpec
+from core.batch_source_spec import BatchSourceSpec
 from autograd.session_member import (
     session_batch_source_open, session_batch_source_moved, session_batch_source_spec, session_batch_source_open_at,
     session_batch_source_position_out,

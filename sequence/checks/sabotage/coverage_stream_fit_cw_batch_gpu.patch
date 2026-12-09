@@ -1,8 +1,8 @@
-diff --git a/sequence/recurrent.mojo b/sequence/recurrent.mojo
+diff --git a/sequence/rnn_fit.mojo b/sequence/rnn_fit.mojo
 index db57384dfc..c9b3e23c17 100644
---- a/sequence/recurrent.mojo
-+++ b/sequence/recurrent.mojo
-@@ -928,7 +928,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
+--- a/sequence/rnn_fit.mojo
++++ b/sequence/rnn_fit.mojo
+@@ -262,7 +262,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
  #:   (and record ids): class and sample weights from the wrong batch.
  #:   VAL_AHEAD: the validation loss of a pass is taken one step late, after the read-ahead batch (the next pass's
  #:   first) has trained.

@@ -19,6 +19,7 @@ every restore is refused, test_fitted_blob_round_trips_bit_for_bit fails) and co
 META to the plain clone: test_meta_clone_is_made_from_settings fails). Cost: one eight-row fit; serial by nature.
 """
 from std.testing import TestSuite
+from std.os import getenv  # audit verify-parts K6: the MOJOLEARN_VERIFY_TRACE print of test_meta_clone_is_made_from_settings
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import (
     MemberCall, MemberMatrix, member_call, member_call_of, member_dtype_bytes, MEMBER_OP_EXPORT,
@@ -175,6 +176,13 @@ def test_meta_clone_is_made_from_settings() raises:
     values.append(est^)
     values.append(SchemaValue(SCHEMA_VALUE_INT, 2.0, Int64(2), String("")))
     var bag = member_state_new_named(schema_find(String("BaggingRegressor")), keys, values)
+    if String(getenv("MOJOLEARN_VERIFY_TRACE", "")) == "1":
+        # audit verify-parts K6: what the construction kept (the copy `_save_template` falls back to once lr is freed)
+        var bp = member_state_find(bag)
+        var kept = len(bp[].record.nested_index)
+        print("mojolearn trace core_state_check: bag nested_index", kept, "first",
+              bp[].record.nested_index[0] if kept > 0 else -1, "lr index", schema_find(String("LinearRegression")),
+              flush=True)
     member_state_free(member_state_find(lr)[].family, lr)  # the meta-estimator holds its own copy
     var twin = 0
     try:

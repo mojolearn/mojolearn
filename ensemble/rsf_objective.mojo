@@ -20,7 +20,7 @@ from ensemble.decisiontree.batched_levelalgo.bins import BinScales, Classificati
 from ensemble.decisiontree.batched_levelalgo.dataset import DatasetView
 from ensemble.decisiontree.batched_levelalgo.split import Split, count_left
 from ensemble.decisiontree.batched_levelalgo.objectives import ObjectiveLike, ClassificationObjectiveFunction
-from survx.rsf_body import RsfLogRank, rsf_lr_step, rsf_lr_value
+from ensemble.rsf_body import RsfLogRank, rsf_lr_step, rsf_lr_value
 
 comptime _RsfCls = ClassificationObjectiveFunction[DType.float32, DType.int32, ClassificationBin]
 

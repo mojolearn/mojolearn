@@ -254,11 +254,8 @@ comptime FM_FLAG_ONE_CLASS = 2097152
 #: flags (core/ensemble_member.mojo `inner.flags = call[].flags`) could set; they moved to the family-local range
 #: (2^47, 2^48), where no shared flag takes a value. FM_FLAG_FIT_LOOP (2^20) and FM_FLAG_ONE_CLASS (2^21) are clear.
 comptime FM_FLAG_FIT_DST = 140737488355328   # 2^47
-#: THE TREE START (lane typed-core-L3, wave 4h): a FIT whose `call.flags` has `FM_FLAG_TREE_START` is a tree-ID
-#: shard (`_fit_with_tree_start`): `call.value` holds the first global tree ID, an integer, passed to the image
-#: as the shard door's ForestFit `tree_start` (the trees' seeds and ids start there). Family-local flag; off (every
-#: older caller), a fit starts at tree 0 as before.
-comptime FM_FLAG_TREE_START = 281474976710656   # 2^48
+# FM_FLAG_TREE_START (2^48): ensemble/forest_member_flags.mojo (lane untangle2-meta, moved unchanged), imported back
+from ensemble.forest_member_flags import FM_FLAG_TREE_START
 #: THE PREDICT SNAPSHOT (wave 5 audit A3b): an EXPORT of `FM_BLOCK_SNAPSHOT`, by name only (never in the index
 #: walk), builds the state's predict route and snapshot if no predict has yet (`_ensure_prepared`: the same one
 #: build a first predict makes, kept in the slot) and returns a view of the slot's snapshot handle word, int64

@@ -61,7 +61,7 @@ from core.member_families import (
 )
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
-from ensemble.member_route_rows_meta import meta_route_entries
+from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from metricsfn.member_route_rows_fam2f import fam2f_route_words
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,

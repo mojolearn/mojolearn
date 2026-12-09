@@ -447,6 +447,9 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a 
                   "devices", "fixture", "note",
                   # spec C42 / C43 (lane AUDIT-READER, after section 2.2)
                   "classes_option", "unlabeled",
+                  # lane labels-2d: a classifier whose fit y may be rows x outputs labels (scikit-learn's k-NN
+                  # classifiers): the core encodes each output's column (SchemaEstimator.y_outputs)
+                  "y_outputs",
                   # spec C29 (lane cfix-shared): the values the generic conformance cases construct with
                   "conformance_construct",
                   # lane SFIX-CORE (audit-p3-n-surv SN-CONF, audit-p3-n-autoarima C): THE ESTIMATOR'S CONFORMANCE
@@ -2411,6 +2414,8 @@ def check_estimator(e, file_doc):
         problem(where, "classes_option is a fit option word index (spec C42)")
     if "unlabeled" in e and e["unlabeled"] is not True:
         problem(where, "unlabeled takes true (spec C43)")
+    if "y_outputs" in e and (e["y_outputs"] is not True or e.get("role") != "classifier"):
+        problem(where, "y_outputs takes true, on a classifier (lane labels-2d: its fit y may be rows x outputs labels)")
     if "aux_lent" in e:
         if e["aux_lent"] is not True:
             problem(where, "aux_lent takes true (pass 3, lane R1 D11)")
@@ -4958,6 +4963,8 @@ def estimator_lines(i, e, texts, hooks, finishes):
         out.append("    e.classes_option = %d" % e["classes_option"])  # C42
     if e.get("unlabeled"):
         out.append("    e.unlabeled = True")  # C43
+    if e.get("y_outputs"):
+        out.append("    e.y_outputs = True")  # lane labels-2d: y may be rows x outputs labels
     if e.get("aux_lent"):
         out.append("    e.aux_lent = True")   # pass 3 (lane R1 D11)
     if e.get("aux_slot") == "eval_x":

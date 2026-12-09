@@ -10,7 +10,7 @@ build only (it imports the device image's store); no Python. Serial by nature: o
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from survx.rsf_device import rsf_resident_release
+from ensemble.rsf_device import rsf_resident_release
 
 
 def survx_rsf_release_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

@@ -236,18 +236,17 @@ One schema entry, zero C symbols, zero adapter code:
 
 1. `core/schema/<family>.json` (a new file for a new family): the estimator's `name`, `kind`, `role`, `python`
    (its class's module), `doc`, `signature` (the Python `__init__` names in order, `"*"` before the keyword-only
-   ones), its NEW word layout, its params in the order the Python door CHECKS them (stage, kind texts, reading,
+   ones), its NEW word layout, its params in the order they are checked (stage, kind texts, reading,
    pack, rules, `value` type, `doc`), its methods (operation, inputs, output, `role`) and attributes (storage,
    shape, dtype, `doc`). `tools/ops/gen_member_schema.py`'s docstring is the format.
 2. `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py`: the core's table, the header's
    estimator section, the manifest, the conformance cases and every language's wrappers are regenerated. The
-   check refuses a JSON whose `signature` or defaults differ from the Python class (DEFAULTS CANNOT DRIFT).
-3. Core work stays per family, never per adapter: the family's route row (`core/member_route_rows.mojo`, filled by
-   the Python door from the published entries and by `core/member_route_resolve.mojo` from the compiled-in tables:
-   one branch per column, the host image's entries and the GPU image's), its `"devices"` / `"modes"` in the schema
-   file (and `MEMBER_ROUTE_FAMILIES`), and its admission rows (`core/member_host_surface.mojo`), and its Python doors
-   switched to the schema and the row in the same pass. A GPU image whose forest / kernel entry lives in
-   its binding is moved Python-free into core first (the RandomForest GPU image: ensemble/mojolearn_rf_gpu_run.mojo).
+   schema is the one source of the signature and the defaults; `--check` refuses a generated file that differs from it.
+3. Core work stays per family, never per adapter: the family's route row (`<family>/member_route_rows_<name>.mojo`,
+   dispatched by `core/member_route_resolve.mojo` from the compiled-in tables: one branch per column), its
+   `"devices"` / `"modes"` in the schema file (and `MEMBER_ROUTE_FAMILIES`), its admission rows
+   (`core/member_host_surface.mojo`) and its unit of the split library (`tools/ops/capi_units.json`). A new family's
+   whole procedure is docs/build/ADDING_A_FAMILY.md.
 
 A parameter whose values the schema's value kinds (int, float, bool, str, None, a tuple of numbers) cannot carry is
 the one case that is not data: a new value kind is core work (core/member_schema_types.mojo SCHEMA_VALUE_*, a

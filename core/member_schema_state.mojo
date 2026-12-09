@@ -437,6 +437,13 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.labels = held^
         self.save_bytes = List[UInt8]()  # a kept model file holds the old class table (audit-p3-s1)
 
+    def keep_labels_outputs(mut self, var labels: List[MemberLabels]):
+        """The classes of a MULTI-OUTPUT fit on numeric labels, one table per output, given back by a load (lane
+        labels-2d: the k-NN file of several outputs); the fit's y was a matrix. Once per load."""
+        self.labels = labels^
+        self.y_matrix = True
+        self.save_bytes = List[UInt8]()
+
     def carry_given(mut self, mut old: MemberSchemaRecord):
         """After set_params swapped a new record in (`old` is the state's previous record): the param_grid entries
         and the explicit folds given AFTER construction (mojolearn_estimator_grid / _folds) are the state's, not its

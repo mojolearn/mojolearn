@@ -208,7 +208,6 @@ Both platforms also support CPU training and inference.
 Optional extras install the libraries of optional front-ends; none changes a numerical result:
 
 ```sh
-pip install "mojolearn[verify]"     # NumPy, for the verifier's fixtures
 pip install "mojolearn[torch]"      # PyTorch and ONNX export, for run_torch
 pip install "mojolearn[anndata]"    # anndata and mudata, for the AnnData and MuData front-ends
 pip install "mojolearn[medimage]"   # nibabel and pydicom, for NIfTI and DICOM files
