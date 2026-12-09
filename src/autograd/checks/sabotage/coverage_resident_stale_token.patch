@@ -1,0 +1,12 @@
+diff --git a/sequence/perf3_seq_resident.mojo b/sequence/perf3_seq_resident.mojo
+--- a/sequence/perf3_seq_resident.mojo
++++ b/sequence/perf3_seq_resident.mojo
+@@ -242,7 +242,7 @@
+     var device = Int(ex.ctx.id())
+     for i in range(len(store[].owners)):  # driver-loop: over resident fitted-model slots (at most _SLOTS), owner lookup
+         if store[].owners[i] == owner:
+-            if store[].tokens[i] == token and store[].counts[i] == n and store[].devices[i] == device:
++            if store[].counts[i] == n and store[].devices[i] == device:  # SABOTAGE coverage-autograd-resident-stale-token: the token is not compared
+                 store[].used[i] = store[].tick
+                 store[].pins[i] += 1  # released by seq_resident_unpin after the launch is queued
+                 return Int(store[].bufs[i].unsafe_ptr())
