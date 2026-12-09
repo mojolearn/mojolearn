@@ -2,9 +2,9 @@
 """THE LINEAR FAMILY UNIT of the split C library (lane split-build round 3, 2026-12-08: the classical unit split by rows
 file after the box measured it over 14 GiB before code generation; core/split_unit.mojo; the form of
 capi/split/unit_neural.mojo): Scaler, Linear (core/member_route_rows_own.mojo) and Logistic, XLinear, Sgd, Cd,
-LinearSvm (fam2a), with core/member_route_resolve.mojo's statements for them (KMeans' row is unit cluster's since lane
-untangle2-map, O4; its model-file body is still answered here: glm/archive_unit_linear.mojo). Exports `mjunit_linear_v1`
-only."""
+LinearSvm (fam2a), with core/member_route_resolve.mojo's statements for them (KMeans' row and its model-file branches
+are unit cluster's since lane untangle2-map, O4: cluster/member_route_rows_kmeans.mojo, cluster/archive_unit_cluster.mojo).
+Exports `mjunit_linear_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
 from core.member_families import member_family_name

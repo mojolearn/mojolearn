@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE CLUSTER / NEIGHBORS FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the
 form of capi/split/unit_neural.mojo): Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral
-(fam2d: their kind rule, kind word and route words), with core/member_route_resolve.mojo's statements for them.
-Exports `mjunit_cluster_v1` only."""
+(fam2d: their kind rule, kind word and route words), Graph (lane untangle2-meta) and KMeans (lane untangle2-map, O4),
+with core/member_route_resolve.mojo's statements for them. Exports `mjunit_cluster_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
 from core.member_families import member_family_name
