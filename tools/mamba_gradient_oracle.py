@@ -32,7 +32,7 @@ import torch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-GEN_PATH = ROOT / "checks" / "native_tests" / "fixtures" / "mamba" / "gen_corpus.py"
+GEN_PATH = ROOT / "src" / "checks" / "native_tests" / "fixtures" / "mamba" / "gen_corpus.py"
 PUBLIC_PREFILL_LEAVES = {
     "mamba1": (
         "x", "norm.weight", "in_proj.weight", "conv1d.weight",

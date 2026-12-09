@@ -187,7 +187,7 @@ def cmd_blocks(args):
         sys.exit(f"neural_fast_quality blocks: the loaded core library ({ml.column()['library']}) is {got!r} "
                  f"but --mode {args.mode}")
     cases = []
-    root = ROOT / "checks" / "native_tests" / "fixtures" / "mamba"
+    root = ROOT / "src" / "checks" / "native_tests" / "fixtures" / "mamba"
     fams = [("mamba1", root, Mamba1Block, _m1_weights, "block.out"),
             ("mamba2", root / "mamba2", Mamba2Block, _m2_weights, "residual.out"),
             ("mamba3", root / "mamba3", Mamba3Block, _m3_weights_corpus, "residual.out")]

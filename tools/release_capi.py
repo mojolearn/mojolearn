@@ -183,12 +183,12 @@ def version_file():
     """The file the version is written in: capi/VERSION.txt, one line, the one tools/ops/gen_member_schema.py reads. (The
     fallback to the old package's bindings/mojolearn/_version.py went with bindings/: lane leftovers-tools,
     2026-12-09.)"""
-    return ROOT / "capi" / "VERSION.txt"
+    return ROOT / "src" / "capi" / "VERSION.txt"
 
 
 def read_versions():
     src = version_file().read_text().strip()
-    manifest = json.loads((ROOT / "capi" / "mojolearn_api.json").read_text()).get("package_version")
+    manifest = json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text()).get("package_version")
     consts = (ROOT / "python_capi" / "mojolearn_capi" / "_generated_constants.py").read_text()
     found = re.search(r"^__version__\s*=\s*['\"]([^'\"]+)['\"]", consts, re.M)
     return {"source": src, "manifest": manifest, "adapter": found.group(1) if found else None}

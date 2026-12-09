@@ -44,7 +44,7 @@ def test_needs_float64_is_a_verify_key():
 
 def test_float64_lanes_of_the_schema():
     # the repository's own lanes: the float64 ones say so, the float16 ones run on every column
-    lanes = {x["lane"]: x for x in json.loads((ROOT / "core" / "schema" / "verify_lanes.json").read_text())["lanes"]}
+    lanes = {x["lane"]: x for x in json.loads((ROOT / "src" / "core" / "schema" / "verify_lanes.json").read_text())["lanes"]}
     for name in ("Sequential.float64", "Sequential.float64.conv1d"):
         assert lanes[name].get("needs_float64") is True, name
     for name in ("Sequential.float16", "Sequential.float16.gru"):
