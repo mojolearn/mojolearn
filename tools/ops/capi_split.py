@@ -58,6 +58,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools" / "ops"))
 sys.path.insert(0, str(REPO / "packaging" / "native"))
 import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk and the host's cores and memory: reused)
+import ptx_contract  # noqa: E402  (identical NVIDIA PTX: the .rn pin and its audit, per library)
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
@@ -543,6 +544,17 @@ def build(m, args):
                     running["gib"] -= need[name]
                     lock.notify_all()
             rc, secs, peak = results[name][1:]
+            if rc == 0 and ptx_contract.pinned(args.target, args.mode):
+                # identical NVIDIA PTX made contraction-proof and audited HERE, in this library's worker and before
+                # units.json hashes it (tools/ops/ptx_contract.py; lane lost-mechanisms: the old build_sets.sh pass)
+                row, errors = ptx_contract.pin_file(out, " ".join(flags))
+                with open(out_dir / "logs" / (name + ".ptx.json"), "w") as rec:
+                    rec.write(json.dumps(row) + "\n")
+                for e in errors:
+                    print("capi_split: REFUSING: " + e, flush=True)
+                if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
             print("capi_split: %-14s rc=%d %5ds peak=%s GiB (est %.1f)" % (name, rc, secs,
                   "%.1f" % peak if peak >= 0 else "?", need[name]), flush=True)
 

@@ -185,6 +185,17 @@ if [ "$check" = 1 ]; then
 fi
 pixi run bash -c 'cd "$1" && mojo build -j "$5" --emit shared-lib $4 -I . -o "$2" "$3"' \
     _ "$stage_dir" "$out" "$root" "$flags" "${MOJOLEARN_COMPILE_JOBS:-1}" || { echo "capi_build: $root did not compile ($target $mode)"; exit 1; }
+# IDENTICAL NVIDIA PTX, ROUNDING PINNED (lane lost-mechanisms, 2026-12-09; the old build_sets.sh pass): the driver JIT
+# compiles the library's PTX with fmad on and may fuse a plain mul feeding a plain add; tools/ops/ptx_contract.py
+# gives every plain f32/f64 mul/add/sub its `.rn` spelling in place (length-preserving; ptxas never contracts it) and
+# refuses a library that still carries a plain float op or an approximate instruction. The split build runs the same
+# pass per library in tools/ops/capi_split.py.
+if [ "$target" = sm_80 ] || [ "$target" = sm_89 ]; then
+    if [ "$mode" = identical ]; then
+        python3 tools/ops/ptx_contract.py pin --defines="$flags" "$out" > "$out_dir/$name.ptx.json" \
+            || { echo "capi_build: REFUSING $out: identical PTX not pinned (tools/ops/ptx_contract.py; $out_dir/$name.ptx.json)"; exit 1; }
+    fi
+fi
 if [ "$ext" = dylib ]; then
     syms=$(nm -gU "$out" | awk '{print $NF}' | sed 's/^_//' | grep '^mojolearn_' | sort -u)
     libs=$(otool -L "$out")

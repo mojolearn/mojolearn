@@ -33,9 +33,12 @@ generation, never a reason to rerun and never a reason for a separate qualificat
 ## Where PTX codegen can differ from the native libraries
 
 The native library is compiled ahead of time; the PTX library is compiled by the user's driver. These are the places
-the two can produce different bits. The old package's PTX rewrite and manifest (`packaging/linux/ptx_contract.py`,
-`ptx_baseline.py`) went with it: the C library's `sm_80` build applies no PTX rewrite of its own, so each item below
-is held by the kernels' source alone.
+the two can produce different bits. Item 1 and item 3 are held by the build: every `identical` NVIDIA library
+(`sm_80` and `sm_89`, single or split) goes through `tools/ops/ptx_contract.py pin` right after its compile
+(`tools/ops/capi_build.sh`, `tools/ops/capi_split.py`), which gives every plain f32/f64 `mul` / `add` / `sub` its
+`.rn` spelling in place and refuses a library that still carries a plain float op or an approximate instruction
+(restored 2026-12-09 from the old package's `bindings/linux/ptx_contract.py`, which went with `bindings/`). Items 2
+and 4 are held by the kernels' source.
 
 1. **Contraction (FMA).** The driver JIT compiles with fmad on, so a plain `mul.f32` feeding a plain `add.f32` may
    become one `fma.rn.f32`. Only instructions spelled `.rn` are never contracted by ptxas. A divergence here means a
