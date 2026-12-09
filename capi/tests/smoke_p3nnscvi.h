@@ -65,11 +65,16 @@ static int64_t nnscvi_query(int64_t family, int64_t state, int64_t query, int64_
     const int64_t *shapes[1] = {extent};
     int64_t dtypes[1] = {MOJOLEARN_DTYPE_F32};
     *result = 0;
+    /* rt4 (smoke 3347bc5613 :233): SCVI.save(dir_path, ...) reads no X (core/schema SCVI save: "inputs": []); the
+       core refuses an array block it does not take, so save is called with none */
+    int with_x = query != NNSCVI_Q_SAVE;
     return mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
                                        0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, nk,
                                        nk ? keys : NULL, nk ? kinds : NULL, nk ? numbers : NULL,
-                                       nk ? integers : NULL, texts, NULL, NULL, 1, names, arrays, ranks, shapes,
-                                       dtypes, 0, NULL, NULL, NULL, NULL, query + 1, value, result);
+                                       nk ? integers : NULL, texts, NULL, NULL, with_x ? 1 : 0,
+                                       with_x ? names : NULL, with_x ? arrays : NULL, with_x ? ranks : NULL,
+                                       with_x ? shapes : NULL, with_x ? dtypes : NULL, 0, NULL, NULL, NULL, NULL,
+                                       query + 1, value, result);
 }
 
 /* get_latent_representation(X) into out (n x k); the call's return */
