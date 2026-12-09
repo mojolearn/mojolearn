@@ -96,7 +96,7 @@ from x_linear.ops_entry_host import x_linear_ops_host_v1
 from x_linear.ops_entry_device import x_linear_ops_device_v1
 # Cd: ElasticNet, Lasso (the coordinate-descent solver entry)
 from x_linear.cd_member import cd_member_v2
-from core.solver_entry_table import SV_OPERATION_COUNT
+from solver.solver_entry_table import SV_OPERATION_COUNT
 from solver.ops_entry_host import solver_ops_host_v1
 from solver.ops_entry_device import solver_ops_device_v1
 # LinearSvm: LinearSVC, LinearSVR

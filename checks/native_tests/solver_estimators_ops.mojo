@@ -14,7 +14,7 @@ another call into the implementation. No Python objects.
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.entry_table import entry_table_same_call
-from core.solver_entry_table import (
+from solver.solver_entry_table import (
     SolverEntryKey,
     SV_OP_CD_FIT,
     solver_ops_publish,

@@ -20,7 +20,7 @@ from x_linear.linear_entry_table_ext import (
     XL_OP_FIT, XL_OP_FIT_FOLD, XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS, XL_OP_SPEARMAN,
     XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_BEST_ALPHA, XL_OP_FLAGS, XL_HAS_FIT_FOLD, XL_HAS_SLOT_X, XL_OP_BAYES_STD,
 )
-from core.solver_entry_table import solver_cd_fit_call, solver_cd_predict_call
+from solver.solver_entry_table import solver_cd_fit_call, solver_cd_predict_call
 from core.admitted_refusals import admitted_finite_refuse
 from core.admitted_f32_plan import admitted_weights_run
 from core.host_finite_scan import host_all_finite_f32
