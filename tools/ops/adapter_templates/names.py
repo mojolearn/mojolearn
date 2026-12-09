@@ -16,8 +16,8 @@ THE RULE, in order (`plain`, then the language's step):
 1. a dot (a scoped core name: `Class.method`, `models.config`) joins the parts with the language's SCOPE_JOIN ("__" in
    Python, the form its generated function already had; "_" elsewhere; R keeps the dot, which R names allow);
 2. every other character outside [A-Za-z0-9_] (a dash, a space, a non-ASCII letter) becomes "_";
-3. a name that starts with a digit (or, where the language needs a letter first, an underscore) takes LEAD[lang] in
-   front ("n3d" for "3d");
+3. a name that starts with a digit (or, where the language needs a letter first, an underscore), or is only
+   underscores (a blank or a hole, not a name), takes LEAD[lang] in front ("n3d" for "3d");
 4. a name that is still a reserved word of the language (RESERVED) is ESCAPED where the language has an escape for
    that kind of name and the escape keeps the caller's name (Julia var"end" for a keyword argument, R `repeat` and
    "repeat" for an argument or a list key, Lean «attribute» for a binder or field), else RENAMED with the language's
@@ -186,7 +186,7 @@ def plain(lang, name):
     s = re.sub(r"[^%s]" % keep, "_", s)
     if not s:
         s = LEAD[lang]
-    if s[0].isdigit() or (lang in LETTER_FIRST and s[0] in "_.") or (lang == "rust" and s == "_"):
+    if s[0].isdigit() or (lang in LETTER_FIRST and s[0] in "_.") or not s.strip("_"):
         s = LEAD[lang] + s
     return s
 
@@ -338,8 +338,8 @@ def legal(lang, text, kind):
         return "%s is Go's predeclared %s: a %s of that name shadows it" % (t, t, kind)
     if lang == "matlab" and len(t) > MATLAB_NAME_MAX:
         return "longer than MATLAB's %d characters" % MATLAB_NAME_MAX
-    if lang == "python" and kind in DEFINITION_KINDS and t.startswith("__") and t.endswith("__"):
-        return "a dunder name is Python's own"
+    if not t.strip("_"):
+        return "%r is no name (only underscores: a blank or a hole)" % t
     return None
 
 
