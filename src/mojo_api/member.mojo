@@ -56,8 +56,9 @@ no lock and starts no thread (the state table's mint and free take its own lock 
 
 Ownership: `Member` is Movable and not Copyable, so exactly one value owns a state; its `__del__` frees its table
 handle once (`member_state_free`: a state another state holds is freed by its last holder; a refusal there is
-dropped: a destructor cannot raise). Buffers lent to the state (`lend_f32`) are pinned by this value and its clones:
-a state another state still holds after this value goes reads them only while the caller keeps them alive. A view a fit or a call reads is the
+dropped: a destructor cannot raise). Buffers lent to the state (`lend_f32`) are pinned by this value and its clones,
+for the STATE's life: a state another state still holds after this value goes keeps them parked until its last
+holder's free has run (`_ParkedPins`, lane thin5-g3). A view a fit or a call reads is the
 caller's for that call only (the lifetime rule copies what a fitted state would read later). A view `export`
 returns is the state's own words: valid until the next operation on this member or its end.
 
@@ -90,7 +91,8 @@ from core.member_host_params import member_host_estimator_value
 # partial fit, the RESULT fit, the free. (Deleted, lane thin5-g3: the imports of MEMBER_OP_NEW / _FREE,
 # member_route_new_kind, member_host_record, member_host_clone, member_state_mint and member_host_apply_pending, used
 # only by the local copies of member_state_new / _clone / the RESULT fit's pending step.)
-from core.member_state_table import MemberStatePtr, member_state_find
+from core.member_state_table import MemberStatePtr, member_state_find, member_state_find_held
+from core.shared_slot import SharedSlot
 from core.member_state_ops import (
     member_state_new_named, member_state_mint_made, member_state_fit, member_state_fit_result, member_state_free,
     member_state_hold_callers, member_state_new, member_state_clone,
@@ -1010,6 +1012,51 @@ def lend_f32(mut pins: List[ArcPointer[List[Float32]]], var values: List[Float32
     return lent_view_f32(address, count, cols)
 
 
+struct _ParkedPins(Defaultable, Movable):
+    """THE LENT BUFFERS OF A STATE WHOSE FREE THE CORE DEFERRED (lane thin5-g3, D2 (d)). A state another state holds
+    (a decode session's block, a conformal class's caller estimator, a C53 "keep" param's state) outlives its `Member`:
+    `member_state_free` only marks it free-pending and the LAST HOLDER's free frees it (core/member_state_table.mojo
+    `member_state_defer_free`, `_let_go`). Until then the state still reads the buffers lent to it (the header's LENT
+    rule: "until the state is freed"), so its `Member`'s pins are parked here under its handle and dropped once the
+    table no longer holds the handle live or free-pending (`member_state_find_held` refuses it)."""
+
+    var handles: List[Int]
+    var pins: List[List[ArcPointer[List[Float32]]]]
+
+    def __init__(out self):
+        self.handles = List[Int]()
+        self.pins = List[List[ArcPointer[List[Float32]]]]()
+
+
+comptime _PARKED = SharedSlot[_ParkedPins, "MojolearnMojoApiParkedPinsV1", 1]
+
+
+def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
+    """Park `pins` under `handle` (none when `pins` is empty) and drop the parked pins of every handle whose deferred
+    free has run since. Once per `Member` destruction: one slot fetch and one length test when nothing is parked; a
+    parked handle pays one `member_state_find_held` (the table's lock when the state is not live). Never raises (a
+    destructor's helper): a failure keeps the pins parked, never drops them early."""
+    try:
+        var parked = _PARKED.get_or_create_ptr()
+        if len(pins) > 0:
+            parked[].handles.append(handle)
+            parked[].pins.append(pins^)
+        var k = 0
+        while k < len(parked[].handles):  # small-loop(the parked states: those still held by another state, a few)
+            var gone = False
+            try:
+                _ = member_state_find_held(parked[].handles[k])
+            except:
+                gone = True  # released by its last holder's free: its lent buffers are free to go
+            if gone:
+                _ = parked[].handles.pop(k)
+                _ = parked[].pins.pop(k)  # the ArcPointers dropped here (a clone sharing them keeps its own)
+            else:
+                k += 1
+    except:
+        pass
+
+
 struct Member(Movable):
     """One member state of a routed family, owned by this value (module note), with its record
     (core/member_schema_state.mojo: its capability mask and class name, and for a state made BY NAME its schema
@@ -1133,13 +1180,20 @@ struct Member(Movable):
         # (core/member_state_ops.mojo `member_state_free`): a state another state holds waits for its last holder, a
         # waiting replacement goes with it, the member FREE, a META's plan store entry, the states it held and kept,
         # the record, a parallel driver's device copies. (Deleted: this file's copy: the pending drop, the
-        # registration's release, the FREE and the META release.) `pins` (the lent buffers) go after this body, after
-        # the FREE.
+        # registration's release, the FREE and the META release.) Lane thin5-g3 (D2 (d)): `pins` (the lent buffers)
+        # go with the STATE, not with this value: a state another state holds (its free deferred) parks them until its
+        # last holder's free has run (`_ParkedPins`); every other state's pins go after this body, after the FREE.
+        var parked = List[ArcPointer[List[Float32]]]()
         if self.handle != 0:
+            # (read before the free, as member_state_free reads it: a holder means the free is deferred)
+            var held = self.entry[].holders > 0
             try:
                 member_state_free(self.entry[].family, self.handle)
             except:
                 pass  # a destructor cannot raise; the table's generation check refuses any later use
+            if held:
+                swap(parked, self.pins)
+        _parked_sweep(self.handle, parked^)
 
     def estimator_value(self) raises -> SchemaValue:
         """This state as an ESTIMATOR value (adapters5, core-asks CA-3: GradScaler.step's `optimizer`), resolved as the
