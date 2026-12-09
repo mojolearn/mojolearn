@@ -37,7 +37,8 @@ COLUMN_CHOICE = {
     "columns_file": "columns.json",
     "env": "MOJOLEARN_LIB_NAME",
     "rule": ("an explicit choice wins: the adapter's argument, else MOJOLEARN_LIB_NAME",
-             "else the installed identical GPU library whose device is present (NVIDIA: the library of the device's "
+             "else the installed GPU library of MOJOLEARN_NUMERIC_MODE's mode (identical when unset), of "
+             "MOJOLEARN_VENDOR's vendor when set (cpu: none), whose device is present (NVIDIA: the library of the device's "
              "compute capability, else the sm_80 PTX library; AMD: the library of the device's gfx architecture; "
              "Apple silicon: Metal)",
              "else the CPU library, mojolearn_core",

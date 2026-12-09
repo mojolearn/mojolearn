@@ -48,6 +48,9 @@
 #             between the data and the code that decides support, or excluded name on the page (lane FORMATS)
 #   layering  tools/ops/check_layering.py   count = violations (shared code never imports family code; lane split-layering)
 #   versions  tools/ops/check_versions.py   count = places whose package version differs from capi/VERSION
+#   guards    tools/experiment_guards.py roots   count = problems (every experiment-guard module is asserted by the C
+#             root and by a split unit root, so a removed or illegal -D MOJOLEARN_* set is refused in every build;
+#             lane lost-mechanisms)
 set -u
 
 if [ $# -ne 1 ]; then
@@ -59,7 +62,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(pyfree imports names hand adapter core capi pypi schema formats layering versions)
+names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -75,6 +78,7 @@ script_of() {
         formats) echo tools/ops/gen_import_formats.py ;;
         layering) echo tools/ops/check_layering.py ;;
         versions) echo tools/ops/check_versions.py ;;
+        guards) echo tools/experiment_guards.py ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -96,6 +100,7 @@ run_one() {
         formats) python3 tools/ops/gen_import_formats.py --check ;;
         layering) python3 tools/ops/check_layering.py ;;
         versions) python3 tools/ops/check_versions.py ;;
+        guards) python3 tools/experiment_guards.py roots ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"
@@ -136,6 +141,7 @@ for name in "${names[@]}"; do
         formats) count=$(sed -n 's/^gen_import_formats: \([0-9][0-9]*\) files differ.*/\1/p' "$log" | tail -n 1) ;;
         layering) count=$(grep -c '^LAYERING ' "$log") ;;
         versions) count=$(grep -c '^VERSION ' "$log") ;;
+        guards) count=$(sed -n 's/^experiment-guards: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
         capi) count=$(sed -n 's/^check_capi_header: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
         pypi) count=$(grep -c '^  ' "$log") ;;
     esac

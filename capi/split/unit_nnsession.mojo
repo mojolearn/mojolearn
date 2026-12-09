@@ -76,9 +76,16 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         raise split_not_here("nnsession", "operation " + String(operation))
 
 
+# the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)
+from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
+from core.experiment_guards_neural import NEURAL_GUARDS_OK
+
+
 @export
 def mjunit_nnsession_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                         context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
+    comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"
     try:
         _answer(operation, aa, na, pp, np, result)
         return 0

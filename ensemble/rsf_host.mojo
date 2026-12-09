@@ -18,7 +18,7 @@ from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from ensemble.host.rf_oracle import rf_host_fit, RfHostParams
-from survx.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row
+from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row
 from survx.rsf_words import (
     FW_N, FW_D, FW_SLOTS, FW_TREES, FW_MAX_DEPTH, FW_MAX_LEAVES, FW_N_BINS, FW_MIN_LEAF, FW_MIN_SPLIT, FW_BOOTSTRAP,
     FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,

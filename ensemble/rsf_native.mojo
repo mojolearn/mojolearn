@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The random survival forest binding's typed operations table ("mojolearn.survx_rsf.v1"), host image (lane nf-portfolio-rsf, 2026-12-01):
-survx/rsf_native.mojo's operations, words and checks (`rsf_native_words`, shared), each run on the host column
-(survx/rsf_host.mojo). HOST ONLY: no GPU import. Its slot name
-differs from the device table's, so a process holding both images (device="cpu" beside a GPU set) keeps one table
-per image."""
+"""The random survival forest binding's typed operations table ("mojolearn.survx_rsf.v1"), device image (lane nf-portfolio-rsf,
+2026-12-01). The operations, their addresses, integer words and Float64 scalars are survx/rsf_words.mojo's; the public
+door (bindings/survx_rsf_door.mojo) hands two List[Int] and one List[Float64] to the table with the GIL released (the
+shared native descriptor transport, core/native_descriptor_abi.mojo). Typed Mojo only, no Python import. The host
+image's table is survx/rsf_host_native.mojo: the same operations, words and checks."""
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
@@ -13,8 +13,10 @@ from survx.rsf_words import (
     RSF_NATIVE_ABI_NAME, RSF_NATIVE_MAX_FLOATS, RSF_OP_NUMERIC_MODE, RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT,
     RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, GI_T, GW_N, rsf_native_words,
 )
-from survx.rsf_grid import rsf_grid
-from survx.rsf_host import rsf_fit_host, rsf_predict_host
+from ensemble.rsf_grid import rsf_grid
+from ensemble.rsf_device import (
+    rsf_fit_device, rsf_predict_device, rsf_resident_device, rsf_predict_resident_device,
+)
 
 
 def rsf_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -27,13 +29,13 @@ def rsf_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
         var t = rsf_grid(a[0], a[1], p[GW_N], a[2], a[3])
         MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])[GI_T] = Float32(t)
     elif op == RSF_OP_FIT:
-        rsf_fit_host(a, p, f)
+        rsf_fit_device(a, p, f)
     elif op == RSF_OP_PREDICT:
-        rsf_predict_host(a, p)
+        rsf_predict_device(a, p)
+    elif op == RSF_OP_RESIDENT:
+        return rsf_resident_device(a, p)
     else:
-        # RSF_OP_RESIDENT / RSF_OP_PREDICT_RESIDENT: the device image's store; the host predict reads the host
-        # arrays in place, and this image exports no `x_survx_rsf_release`, so the door never asks for them here
-        raise Error("survx rsf native ABI: operation " + String(op) + " runs on the device image only")
+        rsf_predict_resident_device(a, p)  # RSF_OP_PREDICT_RESIDENT (rsf_native_words refused every other code)
     return 0
 
 
@@ -68,4 +70,4 @@ struct RsfNativeTable(Defaultable, Movable):
         self.entries.append(rsf_native_v1)
 
 
-comptime RSF_NATIVE_TABLE = SharedSlot[RsfNativeTable, ("MojolearnSurvxRsfHostNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnSurvxRsfHostNativeTableFastV1")]
+comptime RSF_NATIVE_TABLE = SharedSlot[RsfNativeTable, ("MojolearnRsfNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnRsfNativeTableFastV1")]

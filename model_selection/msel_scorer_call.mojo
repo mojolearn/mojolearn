@@ -42,7 +42,7 @@ from core.member_schema_run import schema_method_find
 from core.member_schema_types import SchemaValue
 from core.member_host_door import member_host_call_result
 from core.result_store import ResultArray
-from ensemble.member_route_rows_meta import meta_route_entries
+from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef

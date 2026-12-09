@@ -360,7 +360,19 @@
     {"module": "model_selection/device_query_x.mojo", "reason": "a fitted model's query X on the device (the host words copied once, or a cross-validation fold gathered on the device): device code every kernel / neighbor family's predict links directly (a launch does not cross images); imports only the floor and msel_device_x.mojo"},
     {"module": "model_selection/msel_device_x.mojo", "reason": "the fold store's device gather of a fold's rows, called inside every family's fold fit and query (device code); imports only the floor and msel_device.mojo"},
     {"module": "model_selection/msel_device.mojo", "reason": "the cross-validation fold store's device kernels and slot under msel_device_x.mojo; imports only the floor and msel_convert.mojo"},
-    {"module": "model_selection/msel_convert.mojo", "reason": "the fold store's element conversion words; imports only the floor"}
+    {"module": "model_selection/msel_convert.mojo", "reason": "the fold store's element conversion words; imports only the floor"},
+    {"module": "model_selection/msel_split_spec_run.mojo", "reason": "the splitter spec (KFold / Stratified / Group / ShuffleSplit sides, its process-wide spec store by SharedSlot name, one per process however many units link it): a typed plan piece every family calls once per fit / split on index buffers it holds (the importer's per-fold work stays in the importer); imports only the floor and msel_split_plan_run.mojo (lane untangle2-meta, 2026-12-09)"},
+    {"module": "model_selection/msel_split_plan_run.mojo", "reason": "the splitters' plan (fold sides and the split table through the msel helpers entry the caller hands it), 1,423 lines, no state: called once per split / fit; imports only the floor, msel_helpers_calls.mojo and msel_split_run.mojo (lane untangle2-meta, 2026-12-09)"},
+    {"module": "model_selection/msel_split_run.mojo", "reason": "the split words' typed runs under msel_split_plan_run.mojo (no state); imports only the floor (lane untangle2-meta, 2026-12-09)"},
+    {"module": "model_selection/msel_helpers_calls.mojo", "reason": "the typed calls through the msel helpers EntryRef the caller holds (no table named, no state); imports only the floor and msel_entry_table.mojo (lane untangle2-meta, 2026-12-09)"},
+    {"module": "model_selection/msel_entry_table.mojo", "reason": "the msel helpers entry's ABI words (operation codes, MH_OP_COUNT, the key); imports only the floor (lane untangle2-meta, 2026-12-09)"},
+    {"module": "model_selection/msel_host_run.mojo", "reason": "the parallel forest merge's host offset rebase, once per merge (the parallel family's base table); imports only msel_host.mojo and msel_host_impl.mojo (lane untangle2-meta, 2026-12-09)"},
+    {"module": "model_selection/msel_host_impl.mojo", "reason": "the rebase's part check (one small function, no state); imports nothing (lane untangle2-meta, 2026-12-09)"},
+    {"module": "model_selection/msel_host.mojo", "reason": "the host fold store's type and host kernels (host_take_rows, the rebase, the split table) run inside the importer's fold loops; the store value itself is held by msel_helpers_host.mojo's slot, not here; imports only the floor and msel_convert.mojo (lane untangle2-meta, 2026-12-09)"},
+    {"module": "model_selection/msel_route_entries.mojo", "reason": "the column's store entries of a META / model-selection operation (the trees glue through xtrees/seam_trees_glue.mojo, the prep stack's entries through x_prep/seam_prep.mojo, the msel helpers entry, the Python door's flags), built once per construction or public operation; no state; imports only the floor, exempt single forms and leaves (lane untangle2-meta, 2026-12-09)"},
+    {"module": "model_selection/msel_helpers_host.mojo", "reason": "the msel helpers entry of the host column (the fold store's host kernels behind one abi(C) entry, its store held by a named SharedSlot, one per process however many units link it): model_selection has no unit, so every unit that runs splits links it as it links gemm; imports only the floor and leaves (lane untangle2-meta, 2026-12-09)"},
+    {"module": "model_selection/msel_helpers_device.mojo", "reason": "the msel helpers entry of a GPU column (the fold store's device kernels behind one abi(C) entry, its owner a named SharedSlot): device code a unit links directly (a launch does not cross images); imports only the floor and leaves (lane untangle2-meta, 2026-12-09)"},
+    {"module": "model_selection/msel_device_run.mojo", "reason": "the parallel forest merge's device offset rebase, once per merge on the msel context (device code: a launch does not cross images); imports only the floor, msel_device.mojo and msel_device_x.mojo after its dead PCA fold wrapper went (lane untangle2-meta, 2026-12-09)"}
    ],
    "note": "the cross-validation and search machinery several families use (lane untangle-front, 2026-12-09: was a directory in no group): the SPLIT family's member and rows (unit meta), the model-selection function tables (unit metricsfn), the fold store every fold fit reads; no unit of its own"},
   {"dir": "gemm", "unit": "", "all_leaves": true,
@@ -420,6 +432,10 @@
    "note": "KernelSvm, KernelRidge, KernelApprox, NaiveBayes, Discriminant, Gp"},
   {"family": "trees", "units": ["trees"], "dirs": ["gbdt", "xtrees", "ensemble", "extratrees", "isolation_forest"],
    "leaves": [
+    {"module": "xtrees/glue_calls.mojo", "reason": "the typed calls through the x_trees glue EntryRef the caller holds (xt_device_folds, xt_gather_f32, ...: one indirect call each into whichever unit compiled the glue), no state; imports only the floor, trees_entry_table.mojo and glue_abi.mojo (lane untangle2-meta, 2026-12-09)"},
+    {"module": "xtrees/trees_entry_table.mojo", "reason": "the trees tables' key and publish / read words over core/entry_table.mojo; no state of its own; imports only the floor (lane untangle2-meta, 2026-12-09)"},
+    {"module": "xtrees/glue_abi.mojo", "reason": "the x_trees glue entry's ABI words (operation codes, XT_OP_COUNT): the META store entries name the glue's layout word by it; imports nothing (lane untangle2-meta, 2026-12-09)"},
+    {"module": "ensemble/forest_member_flags.mojo", "reason": "the forest member's tree-start FIT flag (one comptime word, split out of forest_member_run.mojo unchanged) that the Parallel family's tree-ID shards set; imports nothing (lane untangle2-meta, 2026-12-09)"},
     {"module": "ensemble/instruments.mojo", "reason": "a typed RUN / admission / plan piece the importing family calls once per operation on buffers it holds (its loops stay inside it); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "gbdt/gpu_util/copy.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "gbdt/gpu_util/kernel/radix_sort.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
@@ -681,6 +697,7 @@
    "note": "ForecastX, SeqMC, StateSpace, Signal, Fft, SignalSpatial; the image, medimg, signal and neuralops tables"},
   {"family": "stats", "units": ["stats"], "dirs": ["nlme", "survival", "survx", "mixedmodels", "mcrisk", "causal", "bayes", "pkpd", "pharmadev", "chem", "optimize", "portfolio", "astro", "geostat", "randstreams", "covariance", "biomed", "ecg", "pmx", "combat", "pde", "usermodel"],
    "leaves": [
+    {"module": "survx/rsf_words.mojo", "reason": "the random survival forest's ABI words (operation codes, RSF_OPERATIONS, the request layouts) the Survx member and the RSF tables (ensemble/rsf_*.mojo, the trees family's since lane untangle2-meta) both read; imports nothing (lane untangle2-meta, 2026-12-09)"},
     {"module": "astro/geodesy.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "astro/math.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "astro/plan.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
@@ -705,7 +722,7 @@
     {"module": "usermodel/lower.mojo", "reason": "the user-model lowering (a model file to its program, once per fit); imports only arith, words, checks/ and training/checkpoint.mojo, a neural leaf (untangle-series-stats: seqmc's member)"},
     {"module": "usermodel/words.mojo", "reason": "the user-model program words; no imports (untangle-series-stats)"}
    ],
-   "note": "Survival, Survx, MixedModels, Bayes, Nlme, Geostat, Copula, RandStream, Biomed, Covariance, Causal, Graph and the statistics function tables"},
+   "note": "Survival, Survx, MixedModels, Bayes, Nlme, Geostat, Copula, RandStream, Biomed, Covariance, Causal and the statistics function tables (Graph, x_neighbors/ code, is the cluster unit's since lane untangle2-meta O5; the random survival forest's tables are the trees family's ensemble/rsf_*, reached through ensemble/seam_rsf.mojo)"},
   {"family": "meta", "units": ["meta"], "dirs": ["conformal", "resample", "parallel"],
    "leaves": [
     {"module": "parallel/parallel_byte_native_run.mojo", "reason": "a typed RUN piece of the multi-device byte LM (typed values, the session's words) the cross-vendor trainer and its optimizer worker call per training round; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
@@ -716,7 +733,15 @@
     {"module": "resample/resample_statistics.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"}
    ],
    "note": "Ensemble, Split, Conformal, Parallel, CrossVendor (parallel/: the Parallel member and the p1a / p1b tables, all in unit meta; lane untangle-front, 2026-12-09)"},
-  {"family": "tools", "units": ["recipe", "evidence", "formats"], "dirs": ["formats", "recipe"], "note": "check, recipe, model_verify, import formats, medimage and h5ad tables (formats/ and recipe/ hold the formats and recipe units' tables: lane untangle-front, 2026-12-09)"}
+  {"family": "tools", "units": ["recipe", "evidence", "formats"], "dirs": ["formats", "recipe"],
+   "leaves": [
+    {"module": "formats/hdf5_file.mojo", "reason": "the HDF5 file reader's superblock / header words and byte reads (bytes in, typed values out, no state): the series family's MINC reader (medimg/formats_minc.mojo) parses its file with it once per file read; imports only the floor (lane untangle2-meta, 2026-12-09)"},
+    {"module": "formats/hdf5_heap.mojo", "reason": "the HDF5 reader's heap and B-tree words under hdf5_read / hdf5_data (no state); imports only hdf5_file.mojo (lane untangle2-meta, 2026-12-09)"},
+    {"module": "formats/hdf5_read.mojo", "reason": "the HDF5 reader's object / attribute walk (no state), once per file read by the importing family; imports only hdf5_file.mojo and hdf5_heap.mojo (lane untangle2-meta, 2026-12-09)"},
+    {"module": "formats/hdf5_data.mojo", "reason": "the HDF5 reader's dataset decode (its row tasks inside it), once per dataset read by the importing family; no state; imports only the floor and the three reader leaves above (lane untangle2-meta, 2026-12-09)"},
+    {"module": "formats/netcdf_read.mojo", "reason": "the NetCDF classic reader (bytes in, typed values out, no state), once per MINC 1 file read; imports only the floor (lane untangle2-meta, 2026-12-09)"}
+   ],
+   "note": "check, recipe, model_verify, import formats, medimage and h5ad tables (formats/ and recipe/ hold the formats and recipe units' tables: lane untangle-front, 2026-12-09)"}
  ],
  "family_in_core": []
 }

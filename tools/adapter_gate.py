@@ -50,7 +50,8 @@ LEGACY_PHASES = ("torch-compile", "torch-training", "max-training")
 MAX_ERA_PHASES = ("run-torch", "max-training")
 #: THE FRONT-ENDS (lane adapter-smoke-1, 2026-11-30): the AnnData, MuData and medical image front-ends ship in every
 #: wheel and are qualified like the framework adapters, from the installed wheel on each vendor with their extras
-#: (`[anndata]` installs anndata and mudata, `[medimage]` nibabel and pydicom). The smoke installs and requires them
+#: (`[anndata]` installs anndata and mudata; medimage has no extra since 2026-12-09, the core reads NIfTI and DICOM
+#: itself, and the smoke installs its checker's oracles nibabel and pydicom as test packages). The smoke installs and requires them
 #: beside the frameworks, so a front-end that does not install or whose check fails makes the receipt FAILED (the
 #: judge passes only PASSED). PHASES, the receipt's recorded phase set, holds the frameworks' phases only: the
 #: front-ends' phases are in the receipt's own `phases` and `frontends`.

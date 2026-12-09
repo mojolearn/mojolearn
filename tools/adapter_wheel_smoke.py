@@ -159,6 +159,11 @@ def _requirement_key(text):
     return re.sub(r"[-_.]+", "-", name).lower(), frozenset(p.replace(" ", "") for p in spec.split(",") if p.strip())
 
 
+#: the medical image checker's oracles (tools/check_medimage_adapter.py writes and re-reads its files with them): test
+#: packages, at the floors the old `[medimage]` extra had (bindings/pyproject.toml at e8b04101e1^)
+MEDIMAGE_ORACLES = ["nibabel>=5.3", "pydicom>=3.0"]
+
+
 def install_commands(python, wanted, extras, test_deps=None, torch_index=None):
     """The pip commands that install what `pip install "mojolearn[<extra>]"` installs: the installed wheel's
     own extra (EXTRAS, the probe's `extras`), plus TEST_DEPS[extra] (test-only packages such as torchvision) in
@@ -170,7 +175,10 @@ def install_commands(python, wanted, extras, test_deps=None, torch_index=None):
     for w in ("torch", "anndata", "medimage"):
         if w not in wanted:
             continue
-        listed = list((extras or {}).get(w) or [])
+        # medimage is no extra any more (lane lost-mechanisms, 2026-12-09: NIfTI and DICOM are the core's own readers,
+        # medimg/formats_*.mojo): its checker's independent oracles, nibabel and pydicom, are installed as test
+        # packages (MEDIMAGE_ORACLES), never through the product's metadata
+        listed = list((extras or {}).get(w) or (MEDIMAGE_ORACLES if w == "medimage" else []))
         if not listed:
             raise ValueError(f"the installed wheel declares no [{w}] extra; a user cannot install {w} through it")
         cmd = [python, "-m", "pip", "install", "--disable-pip-version-check", *listed, *test_deps.get(w, ())]

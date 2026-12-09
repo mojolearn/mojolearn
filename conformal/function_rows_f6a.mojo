@@ -15,32 +15,32 @@ names by address as its companion, as core/function_rows_f1.mojo names the x_met
 The companion on each column is the entry the Python door reaches on that column (the host bodies on the CPU column,
 the GPU image's table on a GPU column), with the same request words: the same bits as the door on the same column.
 The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route` (p3-f6a-RESULT.md WIRING
-LINES). No state (a plan holds the row it returns)."""
+LINES). No state (a plan holds the row it returns).
+
+Lane untangle2-meta (2026-12-09, OWED O6 of untangle-series-stats): the causal table's row moved unchanged to
+causal/function_rows_f6c.mojo (the stats unit's rows); this file routes the conformal and resample tables (the meta
+unit's). The table above keeps the causal line for the record."""
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from conformal.fn_entry import conformal_fn_entry_v1, CONF_FN_ABI, CONF_FN_OPERATION_COUNT
 from conformal.host_entry import conformal_host_native_v1
 from conformal.native_entry import conformal_native_v1
-from causal.fn_entry import causal_fn_entry_v1, CAUSAL_FN_ABI, CAUSAL_FN_OPERATION_COUNT
-from causal.host_entry import causal_host_native_v1
-from causal.native_entry import causal_native_v1
 from resample.fn_entry import resample_fn_entry_v1, RS_FN_ABI, RS_FN_OPERATION_COUNT
 from resample.host.resample_native import resample_native_v1 as resample_host_native_v1
 from resample.resample_native import resample_native_v1 as resample_device_native_v1
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F6A_ROUTE_TABLES = "mojolearn.conformal.functions.v1, mojolearn.causal.functions.v1, mojolearn.resample.functions.v1"
+comptime FN_F6A_ROUTE_TABLES = "mojolearn.conformal.functions.v1, mojolearn.resample.functions.v1"
 
-#: The companion slots of the three entries' requests (each entry file's module note).
+#: The companion slots of the two entries' requests (each entry file's module note).
 comptime _CONFORMAL_RUN_SLOT = 8
-comptime _CAUSAL_RUN_SLOT = 17
 comptime _RESAMPLE_TABLE_SLOT = 11
 
 
 def fn_f6a_route_serves(table: String) -> Bool:
-    """Three compares at most; no state."""
-    return table == CONF_FN_ABI or table == CAUSAL_FN_ABI or table == RS_FN_ABI
+    """Two compares at most; no state."""
+    return table == CONF_FN_ABI or table == RS_FN_ABI
 
 
 def fn_f6a_route(table: String) raises -> FunctionRoute:
@@ -53,13 +53,6 @@ def fn_f6a_route(table: String) raises -> FunctionRoute:
             route.companion(_CONFORMAL_RUN_SLOT, conformal_host_native_v1)
         else:
             route.companion(_CONFORMAL_RUN_SLOT, conformal_native_v1)
-        return route^
-    if table == CAUSAL_FN_ABI:
-        var route = FunctionRoute(EntryRef(causal_fn_entry_v1, entry_ref_word(m, v, CAUSAL_FN_OPERATION_COUNT)))
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.companion(_CAUSAL_RUN_SLOT, causal_host_native_v1)
-        else:
-            route.companion(_CAUSAL_RUN_SLOT, causal_native_v1)
         return route^
     if table == RS_FN_ABI:
         var route = FunctionRoute(EntryRef(resample_fn_entry_v1, entry_ref_word(m, v, RS_FN_OPERATION_COUNT)))

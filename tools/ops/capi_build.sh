@@ -80,6 +80,15 @@ case "$target" in
     host)
         [ "$mode" = identical ] || { echo "capi_build: the host column is identical only (as the host wheel set)" >&2; exit 2; }
         flags="-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1"
+        # THE HOST CPU IS A TARGET TOO (lane lost-mechanisms, 2026-12-09; the old build scripts' pin, lost with
+        # bindings/): `mojo build` defaults --target-cpu to the chip that runs the compiler, so an unpinned host
+        # library carries that chip's features (0.3.0's Linux wheel shipped AVX-512 host code and died with SIGILL on
+        # a Zen 3 host; an M2/M4 build carries bf16/i8mm/SME an M1 lacks). The same pins as the GPU columns' host code
+        # below; the ISA baseline gates after the compile check the result.
+        case "$(uname -s)/$(uname -m)" in
+            Darwin/*) flags="--target-cpu apple-m1 $flags" ;;
+            Linux/x86_64) flags="--target-cpu ${MOJOLEARN_LINUX_CPU:-x86-64-v3} --target-features ${MOJOLEARN_LINUX_CPU_FEATURES:-+avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave} $flags" ;;
+        esac
         name=libmojolearn_core ;;
     metal)
         [ "$plat" = darwin ] || { echo "capi_build: --target metal builds on macOS" >&2; exit 2; }
@@ -127,6 +136,17 @@ else
     out_dir="$PWD/build/capi"
 fi
 out="$out_dir/$name.$ext"
+# the AMD identical machine-code audit (below, and per unit in capi_split.py) needs an LLVM disassembler that knows
+# amdgcn: refused BEFORE the compile, as the old build_sets.sh did (lane lost-mechanisms)
+if [ "$check" = 0 ] && [ "$mode" = identical ]; then
+    case "$target" in gfx*)
+        python3 tools/ops/hip_contract.py find-disassembler > /dev/null \
+            || { echo "capi_build: REFUSING: no llvm-objdump with the amdgcn target for the AMD identical audit (set MOJOLEARN_LLVM_OBJDUMP)" >&2; exit 2; } ;;
+        metal)
+        python3 tools/ops/air_contract.py find-disassembler > /dev/null \
+            || { echo "capi_build: REFUSING: no llvm-dis for the Metal identical AIR audit (set MOJOLEARN_LLVM_DIS; brew install llvm)" >&2; exit 2; } ;;
+    esac
+fi
 # The generated sources the closure imports, written before staging (lanes lm3 / lm3b, wired by wire-gen2): the
 # Unicode class and NFC tables of the tokenizers (gitignored, from the pinned unicodedata; tools/generated_sources.py
 # proves them) and the model catalog the core embeds (transformer/model_catalog_data.mojo, written by tools/ops/embed_model_catalog.py). Both
@@ -185,6 +205,83 @@ if [ "$check" = 1 ]; then
 fi
 pixi run bash -c 'cd "$1" && mojo build -j "$5" --emit shared-lib $4 -I . -o "$2" "$3"' \
     _ "$stage_dir" "$out" "$root" "$flags" "${MOJOLEARN_COMPILE_JOBS:-1}" || { echo "capi_build: $root did not compile ($target $mode)"; exit 1; }
+# STAGE "PTX .rn PIN" (switch MOJOLEARN_PTX_RN_PIN, default 1 = on, as the old build had it; lane lost-mechanisms,
+# 2026-12-09; the old build_sets.sh pass): the driver JIT compiles the library's PTX with fmad on and may fuse a plain
+# mul feeding a plain add; tools/ops/ptx_contract.py gives every plain f32/f64 mul/add/sub its `.rn` spelling in place
+# (length-preserving; ptxas never contracts it), then refuses a library that still carries a plain float op or an
+# approximate instruction. It rewrites compiler output, which AGENTS.md "Wait for Mojo and Modular" otherwise forbids:
+# the decision is Andrew's (docs/NVIDIA_PTX_IDENTITY.md "The .rn pin"). With MOJOLEARN_PTX_RN_PIN=0 nothing is
+# rewritten and the AUDIT alone runs: an `identical` NVIDIA library whose PTX carries a contractable op then FAILS the
+# build here, never ships unprotected. `fast` libraries are never rewritten. The split build runs the same stage per
+# library in tools/ops/capi_split.py.
+if [ "$target" = sm_80 ] || [ "$target" = sm_89 ]; then
+    if [ "$mode" = identical ]; then
+        if [ "${MOJOLEARN_PTX_RN_PIN:-1}" = 1 ]; then ptx_step=pin; else ptx_step=audit; fi
+        python3 tools/ops/ptx_contract.py "$ptx_step" --defines="$flags" "$out" > "$out_dir/$name.ptx.json" \
+            || { echo "capi_build: REFUSING $out: identical PTX not pinned (stage PTX .rn PIN, step $ptx_step; tools/ops/ptx_contract.py; $out_dir/$name.ptx.json)"; exit 1; }
+    fi
+fi
+# ARCHITECTURE READ-BACK and CPU ISA BASELINE (lane lost-mechanisms; the old build_sets.sh gates, lost with bindings/):
+# a GPU library must carry device code for its own target (2026-08-30: a set built on an H100 carried sm_90a only and
+# failed 27 of 29 lanes on an A40 with CUDA_ERROR_NO_BINARY_FOR_GPU), and Linux x86-64 host code must stay at the
+# pinned x86-64-v3 (0.3.0 shipped AVX-512 host code that died with SIGILL on a Zen 3 host)
+case "$target" in sm_*|gfx*)
+    # read from the DEVICE CODE's own markers (audit of lane lost-mechanisms): the PTX `.target sm_NN` line and the
+    # AMD code object's `amdgcn-amd-amdhsa--gfxNNN` triple, not any `sm_` / `gfx` word (the core's own refusal texts
+    # name sm_80, sm_89 and gfx942, so a bare-word read passed a library with no device code for its target); and, as
+    # the old build_sets.sh required, exactly ONE architecture, the target
+    archs=$({ strings -a "$out" 2>/dev/null || tr -c '[:print:]' '\n' < "$out"; } \
+        | grep -oE '(\.target[[:space:]]+sm_[0-9]+[a-z]*|amdgcn-amd-amdhsa-[a-z]*-gfx[0-9a-f]+)' \
+        | grep -oE '(sm_[0-9]+[a-z]*|gfx[0-9a-f]+)$' | sort -u | tr '\n' ',' | sed 's/,$//' || true)
+    [ "$archs" = "$target" ] || {
+        echo "capi_build: REFUSING $out: device code for '${archs:-none}', the target is $target (one architecture per library)"; exit 1; } ;;
+esac
+# STAGE "NATIVE CUBIN" (audit of lane lost-mechanisms, item P1; the old build_sets.sh:865-911 pass of every native
+# CUDA set, MOJOLEARN_CUDA_CODE_FORMAT=native its default): the `.rn` PTX above is still compiled by the USER's driver
+# (the Mojo runtime hands the embedded bytes to cuModuleLoadDataEx); tools/ops/cubin_contract.py compiles every module
+# HERE with the pinned ptxas 12.5.82 (--fmad=false), writes a compressed fatbin over the PTX in place (or into freed
+# padding with its lea references repointed, each cross-checked by objdump), and audits that the driver has nothing
+# left to JIT. sm_89 identical only (sm_80 is the PTX column); AFTER the read-back above, which reads the PTX's target.
+if [ "$target" = sm_89 ] && [ "$mode" = identical ]; then
+    cuda_tools=$(python3 tools/ops/cubin_contract.py tools) \
+        || { echo "capi_build: REFUSING $out: the pinned CUDA tools (ptxas + fatbinary 12.5.82) are not available (tools/ops/cubin_contract.py tools)"; exit 1; }
+    python3 tools/ops/cubin_contract.py patch --arch "$target" --ptxas "$cuda_tools/bin/ptxas" \
+        --fatbinary "$cuda_tools/bin/fatbinary" --diagnostics-dir "$out_dir/cubin-failures" "$out" > "$out_dir/$name.cubin.jsonl" \
+        || { echo "capi_build: REFUSING $out: an identical module could not be given its fatbin (\"unplaced\" in $out_dir/$name.cubin.jsonl)"; exit 1; }
+    python3 tools/ops/cubin_contract.py audit --arch "$target" "$out" > "$out_dir/$name.cubin_audit.jsonl" \
+        || { echo "capi_build: REFUSING $out: identical CUDA code the driver would still JIT ($out_dir/$name.cubin_audit.jsonl)"; exit 1; }
+fi
+# THE HOST ISA BASELINE needs objdump: a skipped check on the column recorded first is refused, not warned (audit of
+# lane lost-mechanisms; the box bootstrap installs binutils). The -O0 compile check exited above and runs none of this.
+if [ "$plat" = linux ] && [ "$(uname -m)" = x86_64 ]; then
+    command -v objdump > /dev/null 2>&1 \
+        || { echo "capi_build: REFUSING $out: no objdump on this box for the x86-64-v3 CPU baseline (install binutils)"; exit 1; }
+    python3 tools/ops/isa_baseline_linux.py "$out" --json "$out_dir/$name.isa.json" > "$out_dir/$name.isa.txt" 2>&1 \
+        || { echo "capi_build: REFUSING $out: above the x86-64-v3 CPU baseline ($out_dir/$name.isa.txt)"; grep -m 6 -E '^  FAIL|first' "$out_dir/$name.isa.txt"; exit 1; }
+fi
+if [ "$target" = metal ]; then
+    # the Metal library embeds its AIR (the old check_gpu_embedded.py), and an identical one carries fast math off and
+    # no approximate intrinsic (tools/ops/air_contract.py, the old Apple half of the kernel audits; lane lost-mechanisms)
+    python3 tools/ops/air_contract.py embedded "$out" \
+        || { echo "capi_build: REFUSING $out: no Metal kernel in it"; exit 1; }
+    if [ "$mode" = identical ]; then
+        python3 tools/ops/air_contract.py audit --defines="$flags" "$out" > "$out_dir/$name.air.json" \
+            || { echo "capi_build: REFUSING $out: identical AIR not clean (tools/ops/air_contract.py; $out_dir/$name.air.json)"; exit 1; }
+    fi
+fi
+if [ "$plat" = darwin ]; then
+    # the Apple silicon baseline (M1): no bf16 / i8mm / SME instruction (tools/ops/isa_baseline_macos.py, otool)
+    python3 tools/ops/isa_baseline_macos.py "$out" > "$out_dir/$name.isa.txt" 2>&1 \
+        || { echo "capi_build: REFUSING $out: above the Apple M1 baseline ($out_dir/$name.isa.txt)"; grep -m 6 -E '^FAIL|^BROKEN|SELFTEST' "$out_dir/$name.isa.txt"; exit 1; }
+fi
+# IDENTICAL AMD MACHINE CODE, NO APPROXIMATE INSTRUCTION (the old build_sets.sh hip_contract.py audit): every code
+# object disassembled, one worker per object on every core
+case "$target" in gfx*)
+    if [ "$mode" = identical ]; then
+        python3 tools/ops/hip_contract.py audit --mcpu "$target" --defines="$flags" "$out" > "$out_dir/$name.hip.json" \
+            || { echo "capi_build: REFUSING $out: identical AMD kernels carry an approximate instruction (tools/ops/hip_contract.py; $out_dir/$name.hip.json)"; exit 1; }
+    fi ;;
+esac
 if [ "$ext" = dylib ]; then
     syms=$(nm -gU "$out" | awk '{print $NF}' | sed 's/^_//' | grep '^mojolearn_' | sort -u)
     libs=$(otool -L "$out")

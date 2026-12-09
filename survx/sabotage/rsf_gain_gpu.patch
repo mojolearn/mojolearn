@@ -1,7 +1,7 @@
-diff --git a/survx/rsf_objective.mojo b/survx/rsf_objective.mojo
+diff --git a/ensemble/rsf_objective.mojo b/ensemble/rsf_objective.mojo
 index bae6bd88e8..99fbdae186 100644
---- a/survx/rsf_objective.mojo
-+++ b/survx/rsf_objective.mojo
+--- a/ensemble/rsf_objective.mojo
++++ b/ensemble/rsf_objective.mojo
 @@ -130,6 +130,8 @@ struct RsfObjective(ObjectiveLike):
                      )
                      s -= 1

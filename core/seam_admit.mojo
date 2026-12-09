@@ -13,6 +13,16 @@ naive_bayes/member_admit_prob.mojo, the unit that holds them since round 3).
 
 COST (Care): the surface calls these only for the families whose old branch called family code (its own compare,
 unchanged), once per public call or shape read, never per row; here one more compare chain picks the unit."""
+# DECIDED (orchestrator, 2026-12-09, audit of lane untangle2-meta item 4; do not reopen without a new reason): the
+# admission seams (SEAM_ADMIT_SHAPE / _VALUE / _SETTINGS / _AFTER_XY / _WEIGHTS 62-66, SEAM_HOST_SHAPE 68,
+# SEAM_KSVM_FP_SHAPE / _FIT 71-72) stay separate crossings and are NOT folded into the unit's work entry. Folding would
+# make the split build refuse a multi-fault input in a different order from the single library (the door interleaves
+# these admissions with its own raising stage checks, label encoding and flag merges: core/member_host_door.mojo
+# `_fit_steps`, `_apply`), and the cost today is one unit call per admission per public call (or per fitted-shape
+# read), never per row, per fold row or per iteration: every call site was read (core/member_host_surface.mojo's
+# member_host_admit* / member_host_shape, core/member_host_door.mojo's fit / apply / transform paths and the shape
+# readers in member_names*, member_schema_run, member_host_params, archive_member_common, parallel_fn_entry,
+# mojolearn_core_capi): none sits in a loop over rows, folds' rows, iterations or trees.
 from core.member_abi import MemberMatrix, MemberPlan
 from core.seam_family_map import (
     seam_admit_module, ADMIT_AT_LINEAR, ADMIT_AT_PREPSEL, ADMIT_AT_KERNEL, ADMIT_AT_TREES, ADMIT_AT_CLUSTER,

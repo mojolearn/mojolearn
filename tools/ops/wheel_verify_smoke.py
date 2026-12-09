@@ -93,7 +93,7 @@ and device memory (GPU MEMORY).
 ADAPTERS (lane adapter-smoke-1, 2026-11-30; AGENTS.md "Framework adapters are the same API in another format": an
 adapter is qualified by loading and running from the INSTALLED wheel): every adapter and front-end is exercised in the
 environment its own install option gives, never in the smoke's main venv (core + NumPy + test packages, where the
-imports step lists them as environment). Per extra of ADAPTER_EXTRAS (torch, anndata, medimage):
+imports step lists them as environment). Per extra of ADAPTER_EXTRAS (torch, anndata):
   install   `adapters-install` (the shell starts it in the background at once; the extras in parallel, network-bound):
             a fresh venv and `pip install '<core wheel>[<extra>]' [<GPU plugin wheel>]` and nothing else, torch from
             the vendor's index (adapter_gate.TORCH_INDEX: PyPI CUDA on NVIDIA, PyTorch's ROCm index on AMD; the CPU
@@ -176,9 +176,9 @@ CRASH_RERUN_TIMEOUT = 600.0
 #: ENVIRONMENT, not a fault (smoke-triage 2026-11-15): public modules that cannot import on this CPU-only Linux
 #: install by design, each with the EXACT refusal its log must carry. A unit is marked `env` (listed in SUMMARY.txt,
 #: not failed) only when it exits nonzero AND its log matches; any other failure of the same module stays a failure.
-#: - adapters.anndata / adapters.mudata / adapters.medimage: optional dependencies
-#:   (`mojolearn[anndata]`, which installs anndata and mudata, and
-#:   `mojolearn[medimage]`) that the smoke venv does not install; the adapter refuses by name. Each is imported and
+#: - adapters.anndata / adapters.mudata: optional dependencies
+#:   (`mojolearn[anndata]`, which installs anndata and mudata) that the smoke venv does not install; the adapter
+#:   refuses by name. Each is imported and
 #:   run WITH its extra, in that extra's own venv, by the adapters step (ADAPTER_EXTRAS), where absence fails.
 #: (linalg_fast left this table 2026-11-24, vdf2-public: its BF16 entries resolve at first access and the host
 #: binding answers fast_bf16_available False, so the module imports on a CPU-only install.)
@@ -196,9 +196,8 @@ IMPORT_ENVIRONMENT = {
     # the MuData front-end (mudata-1, 2026-11-28): mudata comes with optional `mojolearn[anndata]`, refused by name
     "mojolearn.adapters.mudata": (r"ImportError: mojolearn\.adapters\.mudata needs mudata\.",
                                   "optional dependency mudata absent"),
-    # the medical image front-end (med-image-io-1, 2026-11-28): optional `mojolearn[medimage]`, refused by name
-    "mojolearn.adapters.medimage": (r"ImportError: mojolearn\.adapters\.medimage needs nibabel and pydicom\.",
-                                    "optional dependency nibabel or pydicom absent"),
+    # (mojolearn.adapters.medimage left this table 2026-12-09, lane lost-mechanisms: the core reads NIfTI and DICOM
+    # itself, so the module imports on every install and a failure of it is a failure)
 }
 
 
@@ -1079,7 +1078,19 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #: python_capi/tests) has no adapter extra and no adapter test file; the entries of the old package's extras (torch,
 #: anndata, medimage: bindings/pyproject.toml and bindings/mojolearn/tests, deleted with the old package) are gone
 #: (recoverable at 838ad63a2e). An extra the shipped pyproject declares gets its entry here with its tests.
-ADAPTER_EXTRAS = {}
+#: lane lost-mechanisms (2026-12-09): python_capi/pyproject.toml declares `torch` and `anndata` again (the old floors);
+#: their entries are back, with the installed-wheel checkers that survive (tools/check_anndata_adapter.py,
+#: check_mudata_adapter.py). Their old Python test files went with the old package and have no successor in
+#: python_capi/tests yet (tests=(): the extra still installs, imports and runs its checkers; the test files are the
+#: planned item "adapter tests" of ~/mojolearn-evidence/briefs-20261209/lost-mechanisms-RESULT.md). No `medimage`:
+#: NIfTI and DICOM are the core's own readers now (medimg/formats_*.mojo), with no third-party package.
+ADAPTER_EXTRAS = {
+    "torch": dict(modules=(), imports=("torch", "onnx", "onnxscript"), tests=(), checkers=()),
+    # one extra for both front-ends: `mojolearn[anndata]` installs anndata and mudata (python_capi/pyproject.toml)
+    "anndata": dict(modules=("mojolearn.adapters.anndata", "mojolearn.adapters.mudata"),
+                    imports=("anndata", "mudata"), tests=(),
+                    checkers=(("check-anndata", "check_anndata_adapter.py"), ("check-mudata", "check_mudata_adapter.py"))),
+}
 #: what the tests and checkers need beyond each extra (pytest pinned like the tests step), installed after the imports
 ADAPTER_TEST_DEPS = ("pytest==8.3.5", "numpy")
 #: an install phase's bound (adapter_gate.INSTALL_SECONDS: a CUDA torch is about 3 GB of wheels; slow is not broken)

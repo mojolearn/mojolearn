@@ -103,3 +103,33 @@ def test_grid_guards_read_every_module():
     assert [str(p.relative_to(G.ROOT)) for p in G.GUARD_FILES] == eg.guard_files()
     for rel, text in eg.guard_texts():   # each module stands alone: every comptime name it uses is its own
         assert G.Guards(text).problems([]) == [], rel
+
+
+def test_repository_roots_assert_every_guard_module():
+    """Lane lost-mechanisms (2026-12-09): the C root and the split units compile every guard module."""
+    assert eg.root_problems() == []
+
+
+def test_roots_check_fails_when_no_root_asserts_a_module(tmp_path):
+    import json
+    core = tmp_path / 'core'
+    core.mkdir()
+    (core / 'six_lane_experiment_guards.mojo').write_text(module([]))
+    (core / 'experiment_guards_trees.mojo').write_text(module([], 'TREES_GUARDS_OK'))
+    (tmp_path / 'capi' / 'split').mkdir(parents=True)
+    (tmp_path / 'tools' / 'ops').mkdir(parents=True)
+    (tmp_path / 'tools' / 'ops' / 'capi_units.json').write_text(json.dumps(
+        {'units': [{'unit': 'trees', 'root': 'capi/split/unit_trees.mojo'}]}))
+    shared = ('from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK\n'
+              'def f():\n    comptime assert SIX_LANE_CONFIGURATION_OK, "x"\n')
+    trees = ('from core.experiment_guards_trees import TREES_GUARDS_OK\n'
+             'def g():\n    comptime assert TREES_GUARDS_OK, "x"\n')
+    (tmp_path / 'capi' / 'mojolearn_core_capi.mojo').write_text(shared)
+    (tmp_path / 'capi' / 'split' / 'unit_trees.mojo').write_text(shared)
+    problems = eg.root_problems(tmp_path)
+    assert any('TREES_GUARDS_OK' in p for p in problems)          # the C root misses the family module
+    assert any('asserts no family guard' in p for p in problems)   # the unit asserts only the shared one
+    assert any('asserted by no split unit' in p for p in problems)
+    (tmp_path / 'capi' / 'mojolearn_core_capi.mojo').write_text(shared + trees)
+    (tmp_path / 'capi' / 'split' / 'unit_trees.mojo').write_text(shared + trees)
+    assert eg.root_problems(tmp_path) == []
