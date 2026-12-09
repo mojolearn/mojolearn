@@ -103,7 +103,8 @@ def test_result_object_struct_and_its_reader():
 def test_load_and_save_only_where_the_model_file_serves_the_class():
     on = render(manifest([estimator(model_file=True)]))[OUT]
     assert "    def load(bytes: List[UInt8]) raises -> Self:" in on and "def save(self)" in on
-    assert "        return Self(wrapped=member^)" in on
+    # (thin6-g3, fixed at the merge: the class is checked by the core through Member.load_as)
+    assert "        return Self(wrapped=Member.load_as(bytes, String(" in on
     assert "        return Self(wrapped=self.member.clone())" in on
     off = render(manifest([estimator(model_file=False)]))[OUT]
     assert "def load(" not in off and "def save(self)" not in off
