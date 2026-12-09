@@ -51,8 +51,11 @@ from x_prep.preprocessing_program import prep_program_stage
 from x_prep.prep_encode_prog_run import EncProgram, enc_col_stats, enc_floats_of
 from x_prep.prep_encode_cats_run import CatBlock, cat_codes_stage, cat_i2f_stage
 from x_prep.prep_classify_prog_run import (
-    ClsProgram, CLS_IN_BUFFER, CLS_IN_CONST_F, ClsRunPlan, ClsBorrowed, ClsBorrowedDone, cls_borrowed_run,
+    ClsProgram, CLS_IN_BUFFER, CLS_IN_CONST_F, ClsRunPlan, ClsBorrowed, ClsBorrowedDone,
 )
+# the program run, direct (lane untangle2-map: the run moved to x_prep/prep_classify_run.mojo; this module is the prep
+# stack's own and runs one program per RFE elimination round, so it takes no seam: no call added to that loop)
+from x_prep.prep_classify_run import cls_borrowed_run_body as cls_borrowed_run
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_own,
     MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32,

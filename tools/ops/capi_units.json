@@ -46,7 +46,8 @@
    "core/seam_schema_finish.mojo": "capi/split/front/core/seam_schema_finish.mojo",
    "core/seam_door_family.mojo": "capi/split/front/core/seam_door_family.mojo",
    "core/seam_capi_results.mojo": "capi/split/front/core/seam_capi_results.mojo",
-   "pkpd/seam_pkpd.mojo": "capi/split/front/pkpd/seam_pkpd.mojo"
+   "pkpd/seam_pkpd.mojo": "capi/split/front/pkpd/seam_pkpd.mojo",
+   "x_prep/seam_cls_run.mojo": "capi/split/front/x_prep/seam_cls_run.mojo"
   },
   "function_rows": ["core/function_rows_verify_commands.mojo"]
  },

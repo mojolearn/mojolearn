@@ -45,6 +45,9 @@ from metrics.cluster_entry_device import metrics_cluster_device_v1
 from x_prep.scaler_native_host import ScalerHostKernels
 from x_prep.scaler_native_device import ScalerDeviceKernels
 from x_prep.prep_member_store import prep_member_store_v1
+from core.seam_ids_map import SEAM_PREP_CLS_RUN
+from x_prep.prep_classify_prog_run import ClsRunPlan, ClsProgram, ClsBorrowed, ClsBorrowedDone
+from x_prep.prep_classify_run import cls_borrowed_run_body
 
 
 def _host_entry(which: Int) raises -> NativeDescriptorCall:
@@ -115,6 +118,15 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
             split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4))
     elif seam == SEAM_PREP_SCRUBLET_PUBLISH:
         scrublet_ops_publish_column()
+    elif seam == SEAM_PREP_CLS_RUN:
+        # lane untangle2-map (502): one whole classifier program run, x_prep/seam_prep.mojo's single form's statement
+        MutPointer[Optional[ClsBorrowedDone], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))[] = (
+            Optional[ClsBorrowedDone](cls_borrowed_run_body(
+                MutPointer[ClsRunPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[],
+                MutPointer[ClsProgram, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[],
+                MutPointer[List[ClsBorrowed], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[],
+                split_int(pp, np, 1),
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[])))
     else:
         raise split_not_here("prep", "seam " + String(seam))
 

@@ -40,8 +40,10 @@ is serial by nature (a handful of stage records).
 from std.memory import unsafe_memcpy
 from x_prep.prep_classify_prog_run import (
     ClsProgram, ClsBorrowed, ClsBorrowedDone, ClsRunPlan, ClsDaMode, CLS_NONE, cls_buffer, cls_scalar,
-    cls_da_stats, cls_qda_cov, cls_borrowed_run, CLS_OP_EIGH, CLS_OP_SYM_FN, CLS_OP_DA_POOL,
+    cls_da_stats, cls_qda_cov, CLS_OP_EIGH, CLS_OP_SYM_FN, CLS_OP_DA_POOL,
 )
+# the program run: the prep stack's (seam 502, once per program run; lane untangle2-map)
+from x_prep.cls_run_seam import cls_borrowed_run
 from naive_bayes.discriminant_member import DA_MODE_STATS_BLOCKED, DA_MODE_CLASS_ONEPASS, DA_MODE_GRAM
 from covariance.words import (
     COV_OP_ROWS, COV_OP_BLOCK_SUM, COV_OP_SHRINK, COV_OP_SHRINK_APPLY, COV_OP_LOGLIK, COV_OP_ERROR,
