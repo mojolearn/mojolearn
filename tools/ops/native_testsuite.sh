@@ -73,7 +73,13 @@ column_flags() {
     # The wheel's Linux x86-64 baseline (bindings/build_mamba.sh TARGET_FLAGS): without it the binary targets the
     # build machine's chip and traps on an older one (native_checks_steps.sh build, run 43722561124).
     local t="--target-cpu x86-64-v3 --target-features +avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave"
-    [ "$(uname -m)" = x86_64 ] || t=""
+    # macOS: apple-m1, as the C library (tools/ops/capi_build.sh host and metal; audit of lane lost-mechanisms: every
+    # artifact of a column is built for one CPU); other Linux machines: the host CPU, as the old build scripts
+    case "$(uname -s)/$(uname -m)" in
+        Linux/x86_64) ;;
+        Darwin/*) t="--target-cpu apple-m1" ;;
+        *) t="" ;;
+    esac
     TS_DEFINES=${NC_DEFINES-$d}; TS_TARGET=${NC_TARGET-$t}
 }
 
