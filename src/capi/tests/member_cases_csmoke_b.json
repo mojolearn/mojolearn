@@ -188,6 +188,73 @@
         "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
                    {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 10.0, 10.25, 10.5, 10.75, 11.0, 11.25, 11.5, 11.75]}],
         "refusal": {"contains": "loss must be one of ('linear', 'square', 'exponential'), got 'huber'"}}
+     ]},
+
+    {"name": "p3digest_properties_normalizer_norm",
+     "fixture": "capi/tests/smoke_p3digest.h:176-179 p3digest_properties (via p3digest_x_fit :122-141, X of p3digest_rows :114-120 scale 1): a setting no fitted array carries moves digest_: Normalizer(norm='l1') and Normalizer(norm='l2') fitted on X have different digests (identical libraries only: smoke_p3digest returns before the properties on a fast one)",
+     "estimator": "Normalizer",
+     "construct": [{"param": "norm", "kind": "str", "value": "l1"}],
+     "column": "identical",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0.0, -2.0, 10.0, 0.5, 1.0, 14.0, 1.0, -1.0, 10.0, 1.5, 2.0, 14.0, 2.0, 0.0, 10.0, 2.5, -2.0, 14.0, 3.0, 1.0, 10.0, 3.5, -1.0, 14.0, 4.0, 2.0, 10.0, 4.5, 0.0, 14.0, 5.0, -2.0, 10.0, 5.5, 1.0, 14.0]}]},
+       {"digest": true, "as": "$l1"},
+       {"make": {"estimator": "Normalizer", "construct": [{"param": "norm", "kind": "str", "value": "l2"}]}, "as": "$n2"},
+       {"method": "fit", "on": "$n2", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0.0, -2.0, 10.0, 0.5, 1.0, 14.0, 1.0, -1.0, 10.0, 1.5, 2.0, 14.0, 2.0, 0.0, 10.0, 2.5, -2.0, 14.0, 3.0, 1.0, 10.0, 3.5, -1.0, 14.0, 4.0, 2.0, 10.0, 4.5, 0.0, 14.0, 5.0, -2.0, 10.0, 5.5, 1.0, 14.0]}]},
+       {"digest": true, "on": "$n2", "expect": [{"of": "digest", "differs_from": "$l1.digest"}]}
+     ]},
+
+    {"name": "p3digest_properties_standard_scaler_twice_x",
+     "fixture": "capi/tests/smoke_p3digest.h:180-183 p3digest_properties: StandardScaler() fitted on X and on 2 X (p3digest_rows scale 1 and 2: mean_ and scale_ double) have different digests (identical libraries only)",
+     "estimator": "StandardScaler",
+     "column": "identical",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0.0, -2.0, 10.0, 0.5, 1.0, 14.0, 1.0, -1.0, 10.0, 1.5, 2.0, 14.0, 2.0, 0.0, 10.0, 2.5, -2.0, 14.0, 3.0, 1.0, 10.0, 3.5, -1.0, 14.0, 4.0, 2.0, 10.0, 4.5, 0.0, 14.0, 5.0, -2.0, 10.0, 5.5, 1.0, 14.0]}]},
+       {"digest": true, "as": "$s1"},
+       {"make": {"estimator": "StandardScaler", "construct": []}, "as": "$twice"},
+       {"method": "fit", "on": "$twice", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0.0, -4.0, 20.0, 1.0, 2.0, 28.0, 2.0, -2.0, 20.0, 3.0, 4.0, 28.0, 4.0, 0.0, 20.0, 5.0, -4.0, 28.0, 6.0, 2.0, 20.0, 7.0, -2.0, 28.0, 8.0, 4.0, 20.0, 9.0, 0.0, 28.0, 10.0, -4.0, 20.0, 11.0, 2.0, 28.0]}]},
+       {"digest": true, "on": "$twice", "expect": [{"of": "digest", "differs_from": "$s1.digest"}]}
+     ]},
+
+    {"name": "p3digest_properties_device_cpu",
+     "fixture": "capi/tests/smoke_p3digest.h:184-189 p3digest_properties, on the CPU column: StandardScaler(device='cpu') (this column's own name) and StandardScaler() (device=None) fitted on X are the same model, one digest (on a fast library digest_ is refused in its words: smoke_p3digest.h:243-246)",
+     "estimator": "StandardScaler",
+     "column": "cpu",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0.0, -2.0, 10.0, 0.5, 1.0, 14.0, 1.0, -1.0, 10.0, 1.5, 2.0, 14.0, 2.0, 0.0, 10.0, 2.5, -2.0, 14.0, 3.0, 1.0, 10.0, 3.5, -1.0, 14.0, 4.0, 2.0, 10.0, 4.5, 0.0, 14.0, 5.0, -2.0, 10.0, 5.5, 1.0, 14.0]}]},
+       {"digest": true, "as": "$none", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}},
+       {"make": {"estimator": "StandardScaler", "construct": [{"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$named"},
+       {"method": "fit", "on": "$named", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0.0, -2.0, 10.0, 0.5, 1.0, 14.0, 1.0, -1.0, 10.0, 1.5, 2.0, 14.0, 2.0, 0.0, 10.0, 2.5, -2.0, 14.0, 3.0, 1.0, 10.0, 3.5, -1.0, 14.0, 4.0, 2.0, 10.0, 4.5, 0.0, 14.0, 5.0, -2.0, 10.0, 5.5, 1.0, 14.0]}]},
+       {"digest": true, "on": "$named", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"},
+        "expect": [{"of": "digest", "same_as": "$none.digest"}]}
+     ]},
+
+    {"name": "p3digest_properties_device_gpu",
+     "fixture": "capi/tests/smoke_p3digest.h:184-189 p3digest_properties, on an identical GPU column: StandardScaler(device='gpu') (this column's own name) and StandardScaler() (device=None) fitted on X are the same model, one digest",
+     "estimator": "StandardScaler",
+     "column": "gpu_identical",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0.0, -2.0, 10.0, 0.5, 1.0, 14.0, 1.0, -1.0, 10.0, 1.5, 2.0, 14.0, 2.0, 0.0, 10.0, 2.5, -2.0, 14.0, 3.0, 1.0, 10.0, 3.5, -1.0, 14.0, 4.0, 2.0, 10.0, 4.5, 0.0, 14.0, 5.0, -2.0, 10.0, 5.5, 1.0, 14.0]}]},
+       {"digest": true, "as": "$none"},
+       {"make": {"estimator": "StandardScaler", "construct": [{"param": "device", "kind": "str", "value": "gpu"}]}, "as": "$named"},
+       {"method": "fit", "on": "$named", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0.0, -2.0, 10.0, 0.5, 1.0, 14.0, 1.0, -1.0, 10.0, 1.5, 2.0, 14.0, 2.0, 0.0, 10.0, 2.5, -2.0, 14.0, 3.0, 1.0, 10.0, 3.5, -1.0, 14.0, 4.0, 2.0, 10.0, 4.5, 0.0, 14.0, 5.0, -2.0, 10.0, 5.5, 1.0, 14.0]}]},
+       {"digest": true, "on": "$named", "expect": [{"of": "digest", "same_as": "$none.digest"}]}
+     ]},
+
+    {"name": "p3digest_properties_text_labels",
+     "fixture": "capi/tests/smoke_p3digest.h:190-192 p3digest_properties (via p3digest_text_fit :143-169): RandomForestClassifier(n_estimators=4) fitted on TEXT labels (rows 0 .. 5 'a', 6 .. 11 'b'; classes MOJOLEARN_CLASSES_LABELS) has a digest, and the same codes under the labels 'c' / 'd' give another one (classes_ is hashed as its text; identical libraries only)",
+     "estimator": "RandomForestClassifier",
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 4}],
+     "column": "identical",
+     "calls": [
+       {"method": "fit", "classes": -1,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0.0, -2.0, 10.0, 0.5, 1.0, 14.0, 1.0, -1.0, 10.0, 1.5, 2.0, 14.0, 2.0, 0.0, 10.0, 2.5, -2.0, 14.0, 3.0, 1.0, 10.0, 3.5, -1.0, 14.0, 4.0, 2.0, 10.0, 4.5, 0.0, 14.0, 5.0, -2.0, 10.0, 5.5, 1.0, 14.0]},
+                   {"key": "y", "dtype": "TEXT", "shape": [12], "data": ["a", "a", "a", "a", "a", "a", "b", "b", "b", "b", "b", "b"]}]},
+       {"digest": true, "as": "$ab"},
+       {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}]}, "as": "$other"},
+       {"method": "fit", "on": "$other", "classes": -1,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0.0, -2.0, 10.0, 0.5, 1.0, 14.0, 1.0, -1.0, 10.0, 1.5, 2.0, 14.0, 2.0, 0.0, 10.0, 2.5, -2.0, 14.0, 3.0, 1.0, 10.0, 3.5, -1.0, 14.0, 4.0, 2.0, 10.0, 4.5, 0.0, 14.0, 5.0, -2.0, 10.0, 5.5, 1.0, 14.0]},
+                   {"key": "y", "dtype": "TEXT", "shape": [12], "data": ["c", "c", "c", "c", "c", "c", "d", "d", "d", "d", "d", "d"]}]},
+       {"digest": true, "on": "$other", "expect": [{"of": "digest", "differs_from": "$ab.digest"}]}
      ]}
   ]
 }
