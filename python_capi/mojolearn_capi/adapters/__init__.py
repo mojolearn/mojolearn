@@ -8,7 +8,8 @@ Each is imported by name and needs its framework installed; importing ``mojolear
 - ``adapters.max``: MAX ``Buffer`` objects in and out, without a copy where the memory allows it.
 - ``adapters.torch``: names the Torch entry points (tensors are accepted by every estimator directly).
 
-They compute nothing: every default, keyword mapping and refusal text comes from the core's tables.
+They compute and decide nothing: every default, keyword mapping, input choice, refusal and output key comes from
+the core (its tables, and for AnnData / MuData the core's plan of each call, ``mojolearn.adapters.single_cell``).
 """
 # lane old-python-core (2026-12-08): the old package's mojolearn.adapters (bindings/mojolearn/adapters/, last held at
 # 78147d0095) moved here as front-ends over the generated package; the AnnData / MuData words are read from
