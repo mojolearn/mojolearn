@@ -23,8 +23,8 @@ python -m mojolearn verify             # the classic lanes, base fixture
 python -m mojolearn verify --all       # every classic and neural lane on all nine fixtures
 ```
 
-The verifier selects the `identical` mode itself when `MOJOLEARN_NUMERIC_MODE` is unset. A mode you
-set explicitly is respected. If the loaded kernels use fast arithmetic, the verifier exits with code 3.
+The verifier checks the `identical` mode. If the loaded library is a `fast` one (`MOJOLEARN_LIB_NAME`
+names it), the verifier refuses to run, because `fast` promises no identical bits.
 
 ## Scopes
 

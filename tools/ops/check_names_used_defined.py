@@ -35,8 +35,8 @@ methods); the module scope holds every module-level definition and every importe
 binds `b`; `import M.N as D` binds `D`; `import M.N` binds `M`; `from M import *` binds every name module M
 defines or imports, and a `*` import of a module this tool cannot read turns kind (a) off for that file). A
 use is a name token that is not an attribute (`.name`), not a keyword argument (`f(name=...)`), not a
-decorator and not in a binding position. Module files resolve as the builds do (`-I . -I bindings`) plus the
-importer's own directory, and leading dots are relative; a module that resolves to several files counts a
+decorator and not in a binding position. Module files resolve as the C library build does (`-I .`; the old
+second root `-I bindings` went with the old package, 2026-12-08) plus the importer's own directory, and leading dots are relative; a module that resolves to several files counts a
 name as defined if ANY of them defines it. Every shortcut errs toward FEWER findings: a name bound anywhere
 in a block is taken as bound in all of it, so a use that a local of the same name shadows elsewhere in the
 block is not seen (`--stats` counts those shadowed uses).
@@ -610,7 +610,7 @@ def parse_file(path, text):
 # ---------------------------------------------------------------------------------------------- resolution
 
 def module_files(module, importer, known):
-    """Tracked files MODULE can mean from IMPORTER (as tools/metal_float64_lint.py: roots `.`, `bindings/`, the
+    """Tracked files MODULE can mean from IMPORTER (as tools/metal_float64_lint.py: roots `.`, the
     importer's directory; leading dots are relative)."""
     if module.startswith('.'):
         dots = len(module) - len(module.lstrip('.'))
@@ -622,7 +622,7 @@ def module_files(module, importer, known):
     else:
         parts = module.split('.')
         d = os.path.dirname(importer)
-        bases = ['', 'bindings/'] + ([d + '/'] if d else [])
+        bases = [''] + ([d + '/'] if d else [])
     out = []
     for b in bases:
         stem = b + '/'.join(parts)
@@ -971,11 +971,12 @@ def _check_job(path):
 
 
 def build_closure(root, parsed, known):
-    """Files some build compiles: the import closure of every image entry binding (bindings/_mojolearn_*.mojo)
+    """Files some build compiles: the import closure of the C library's root (capi/mojolearn_core_capi.mojo; the old
+    Python package's image entry bindings, bindings/_mojolearn_*.mojo, were the roots until old-python-core r3)
     and of every native check file (checks/ and checks/native_tests/ files whose second line is
     `# native-check: ...`, as tools/ops/native_checks_report.py lists them). A finding outside it is marked:
     no build compiles that file (it is still a break of that file)."""
-    roots = [f for f in known if re.match(r'^bindings/_mojolearn_[^/]*\.mojo$', f)]
+    roots = [f for f in known if f == 'capi/mojolearn_core_capi.mojo']
     for f in known:
         if re.match(r'^checks/(native_tests/)?[^/]*\.mojo$', f):
             try:

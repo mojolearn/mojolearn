@@ -13,7 +13,7 @@
 # and the leg, after the source is unpacked on the box, extracts it over the
 # source tree and records every file's sha256 before and after in
 # <leg out>/route-overlay.txt. Nothing in the build's source inventory may be
-# in it (a Mojo file, bindings/, packaging/, python/, tokenizer/, pixi.toml,
+# in it (a Mojo file, capi/, python_capi/, bindings/, packaging/, tokenizer/, pixi.toml,
 # pixi.lock, tools/linux_surface_qualification.sh): ro_prepare refuses such a
 # tarball before anything is rented, and the source inventory the build proof
 # binds is therefore the frozen commit's, byte for byte.
@@ -42,7 +42,7 @@ ro_prepare() {
     [ -n "$RO_FILES" ] || { echo "route overlay: empty"; return 1; }
     for f in $RO_FILES; do
         case "$f" in
-            *.mojo|*.mojopkg|bindings/*|packaging/*|bindings/*|tokenizer/*|pixi.toml|pixi.lock|tools/linux_surface_qualification.sh|/*|*..*)
+            *.mojo|*.mojopkg|capi/*|python_capi/*|bindings/*|packaging/*|tokenizer/*|pixi.toml|pixi.lock|tools/linux_surface_qualification.sh|/*|*..*)
                 echo "route overlay: REFUSING $f, it is in the build's source inventory"; return 1 ;;
         esac
     done

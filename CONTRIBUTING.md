@@ -21,9 +21,9 @@ Cross-vendor certification is a maintainer job. **Mark the columns you did
 not run `cross-vendor-pending`.** That is a complete contribution. Never infer
 a column you did not execute.
 
-Build scripts do not target any one machine. `bindings/build_linalg.sh` pins
-`--target-cpu apple-m1` and the Linux builds pin `x86-64-v3`, so wheels run on
-other people's hardware. A source build with no `MOJOLEARN_GPU_ARCHS` set
+Build scripts do not target any one machine. The C library's build
+(`tools/ops/capi_build.sh`) pins `--target-cpu apple-m1` on macOS and
+`x86-64-v3` on Linux, so wheels run on other people's hardware. A source build with no `MOJOLEARN_GPU_ARCHS` set
 targets your GPU.
 
 ## Before opening a pull request

@@ -217,6 +217,8 @@ One public call is one member operation (serial by nature; the member's RUN is p
    AutoARIMA.forecast: its keywords level have no Mojo form here (the core's defaults hold)
    GradientBoosting.predict_classes: an output of dtype I64 has no Mojo form here
    GradientBoosting: the aliases its Python **kwargs take: Mojo offers the named parameters only
+   GradientBoostingClassifier: the aliases its Python **kwargs take: Mojo offers the named parameters only
+   GradientBoostingRegressor: the aliases its Python **kwargs take: Mojo offers the named parameters only
    OrderedRMSE.predict_classes: an output of dtype I64 has no Mojo form here
    ExperimentalTwoLevelFeatureFreq.predict_classes: an output of dtype I64 has no Mojo form here
    SimpleKriging.execute: its keywords xpoints, ypoints, mask have no Mojo form here (the core's defaults hold)
@@ -900,7 +902,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1093449585099977346
+comptime MOJO_API_SCHEMA_HASH = 423197716306012223
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"

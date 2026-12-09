@@ -1,9 +1,0 @@
-{
- "_doc": [
-  "DECLARED (lane verify-new-api, 2026-12-02): the lane of the old tools/identity_lanes/new_api_seqmc.py (deleted; at 838ad63a2e). fn-seqmc-user runs",
-  "mojolearn.seqmc.UserStateSpace through the particle filter's door, which lowers the user programs in the seqmc",
-  "bindings themselves (usermodel/*.mojo is compiled into them): it loads only _mojolearn_x_seqmc_host and",
-  "_mojolearn_x_seqmc."
- ],
- "fn-seqmc-user": "seqmc"
-}

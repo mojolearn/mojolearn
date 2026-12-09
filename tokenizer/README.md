@@ -50,7 +50,7 @@ pixi run check-tokenizer
 ```
 
 The task writes `build/tokenizer_synthetic/` with
-`bindings/mojolearn/_tokenizer_synthetic.py`: a synthetic vocabulary mojolearn
+`tokenizer/checks/_tokenizer_synthetic.py`: a synthetic vocabulary mojolearn
 trains itself (the 256 byte tokens plus 256 merges learned from a
 deterministic corpus) and 22 cases whose ids come from that module's second,
 pure Python encoder of the same algorithm. The check asserts EXACT id-sequence
@@ -80,6 +80,7 @@ the one stated.
 | `impl/bpe.mojo` | the merge loop: repeatedly merge the adjacent pair of lowest rank |
 | `checks/tokenizer_check.mojo` | THE GATE |
 | `checks/json_lite.mojo` | just enough JSON to read the fixture. Not a JSON library |
+| `checks/_tokenizer_synthetic.py`, `checks/_bpe_trainer.py` | the standalone Python oracles the two gates hold the Mojo encoder and trainer to (standard library only; test tooling, never product code) |
 | `tools/gen_unicode_table.sh`, `tools/gen_unicode_categories.py` | generate `impl/unicode_table_generated.mojo` (not tracked) at build time |
 
 `NOT_IMPLEMENTED.tsv` lists what is deliberately absent.
@@ -115,7 +116,7 @@ float anywhere in the selection.
 
 **How it is held.** `pixi run check-bpe-trainer` trains the same corpora in
 Mojo and in an independent Python implementation of the same stated algorithm
-(`bindings/mojolearn/tests/_bpe_trainer.py`) and requires **identical bytes** in both
+(`tokenizer/checks/_bpe_trainer.py`) and requires **identical bytes** in both
 formats. `pixi run check-bpe-trainer-sabotage` reverses the tie-break and must
 FAIL — and the gate also asserts `n_ties_broken > 0`, because a tie-break the
 fixture never reaches cannot be broken and the sabotage would be inert.

@@ -84,10 +84,4 @@ MOJOLEARN_LIB_DIR=... MOJOLEARN_RUNTIME_LIB_DIR=... python -m pytest -n auto pyt
 ```
 
 `test_conformance.py` replays the language-neutral conformance cases of every served estimator and function;
-`test_runtime.py` covers the runtime itself; `test_against_existing.py` runs when the existing `mojolearn` is importable
-too.
-
-## Comparing with the existing package
-
-`python_capi/tests/test_against_existing.py` fits every served estimator with both packages on the conformance
-fixture and requires every output and fitted attribute to be byte-equal.
+`test_runtime.py` covers the runtime itself.

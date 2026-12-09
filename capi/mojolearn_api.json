@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 1093449585099977346,
+  "schema_hash": 423197716306012223,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -31885,6 +31885,7 @@
           "doc": "As on GradientBoosting."
         }
       ],
+      "kwargs": true,
       "sklearn_tags": {
         "input_tags.allow_nan": true,
         "classifier_tags.multi_class": false
@@ -32511,6 +32512,7 @@
           "doc": "As on GradientBoosting."
         }
       ],
+      "kwargs": true,
       "sklearn_tags": {
         "input_tags.allow_nan": true
       },
@@ -46024,7 +46026,8 @@
                 1
               ]
             }
-          ]
+          ],
+          "python_result": "names_dict"
         },
         {
           "name": "parameters",
@@ -46053,7 +46056,8 @@
                 1
               ]
             }
-          ]
+          ],
+          "python_result": "names_values"
         },
         {
           "name": "named_parameters",
@@ -46082,7 +46086,8 @@
                 1
               ]
             }
-          ]
+          ],
+          "python_result": "names_items"
         },
         {
           "name": "load_state_dict",
@@ -47376,7 +47381,8 @@
                 1
               ]
             }
-          ]
+          ],
+          "python_result": "names_dict"
         },
         {
           "name": "parameters",
@@ -47405,7 +47411,8 @@
                 1
               ]
             }
-          ]
+          ],
+          "python_result": "names_values"
         },
         {
           "name": "named_parameters",
@@ -47434,7 +47441,8 @@
                 1
               ]
             }
-          ]
+          ],
+          "python_result": "names_items"
         },
         {
           "name": "load_state_dict",
@@ -261493,6 +261501,7 @@
     "DTYPE_F16": 6,
     "DTYPE_BOOL": 16,
     "STRIDED_EPOCH_RATA_DIE": 2,
+    "STRIDED_INT_NA": 4,
     "DTYPE_I16": 17,
     "DTYPE_U16": 18,
     "DTYPE_U64": 19,

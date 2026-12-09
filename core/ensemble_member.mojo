@@ -291,6 +291,8 @@ from xtrees.glue_calls import (
 )
 from core.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
 from core.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
+from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_scope_finalize
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from xtrees.trees_ada_fit_run import (
     ADA_MEMBER_SEED_WORD, AdaFitPlan, AdaFitResult, ada_fit_run, ada_release_handles, ada_release_members,
     ada_target_extreme,
@@ -4714,7 +4716,65 @@ def _search_groups_end(words: List[Float64], count: Int) raises -> Int:
     return at
 
 
+#: THE CALL'S OWN RESIDENT SCOPE (lane old-python-core r3 RES, 2026-12-08). The old package's model selection opened a
+#: `resident()` scope on the caller's behalf around every search and cv tool (bindings/mojolearn/_arena_io.py,
+#: bindings/msel_member_units_door.mojo), so X crossed the bus ONCE per search and every fold and candidate read that
+#: copy. The C library offers no scope (capi/mojolearn_core.h: no scope entry; core/member_host_door.mojo leaves
+#: `call.scope` MEMBER_SCOPE_NONE), so a search fitted through it took THE RESIDENT ROUTE never and re-uploaded X per
+#: unit. The search kind now opens that scope itself when its caller gives none: one scope state per search fit (a
+#: registry insert and a close, never per unit), freed before the fit returns or raises. Its floor is the old scope's
+#: RESIDENT_MIN_WORDS. Its pin token is `_SEARCH_LENT_PIN`: a C caller lends X for the whole call (the header's
+#: borrowed-for-the-call rule), so the scope's caches may keep X until the scope closes at the end of this fit; the
+#: token is opaque (core/arena_state.mojo: RUN never interprets pins) and the pins the close returns are dropped here,
+#: there being no CPython reference to give back. Same rows, same bytes either way (core/member_scope_rows.mojo):
+#: no bit changes.
+comptime _SEARCH_SCOPE_MIN_WORDS = 1 << 16
+comptime _SEARCH_LENT_PIN = 1
+
+
+def _search_scope_end(scope: Int) -> String:
+    """Close the call's own scope (every cache freed into its store) and release its state; the first failure's text
+    (empty: none). Never raises, so a fit's own error is the one that propagates."""
+    var failure = String("")
+    try:
+        var closed = arena_scope_close(scope)
+        failure = closed.failure
+    except error:
+        failure = String(error)
+    _ = arena_scope_finalize(scope)  # best effort on whatever a failed free left, then the state and the live count
+    return failure^
+
+
 def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE SEARCH KIND's fit with THE CALL'S OWN RESIDENT SCOPE (above): a caller without a scope (every C caller) gets
+    one for this fit only, on a device column where the fold rows may stay on the device (`slot[].flag`)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _fit_search_body(slot, call)
+        return
+    if not slot[].flag or call[].scope != MEMBER_SCOPE_NONE or call[].x.data == 0:
+        _fit_search_body(slot, call)
+        return
+    var scope = arena_scope_new(_SEARCH_SCOPE_MIN_WORDS)
+    call[].scope = scope
+    call[].pin = _SEARCH_LENT_PIN
+    call[].pin_kept = 0
+    try:
+        _fit_search_body(slot, call)
+    except error:
+        call[].scope = MEMBER_SCOPE_NONE
+        call[].pin = 0
+        call[].pin_kept = 0
+        _ = _search_scope_end(scope)
+        raise error^
+    call[].scope = MEMBER_SCOPE_NONE
+    call[].pin = 0
+    call[].pin_kept = 0
+    var failure = _search_scope_end(scope)
+    if failure.byte_length() > 0:
+        raise Error(failure)
+
+
+def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     """THE SEARCH KIND's fit (`_BaseSearch.fit` over native member units):
     core/msel_search_run.mojo `msel_search_run` over the entry's candidates;
     the refitted best is the state's one nested member, the tables are the

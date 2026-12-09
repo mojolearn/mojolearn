@@ -95,6 +95,8 @@ comptime MOJO_API_STATE_ABI = 15
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 # lane wire-gen2 (contract A10.3): the late-bound member entries (PARALLEL, NN_SCVI), published before a construction
 from core.member_state_ops import member_state_publish_late, member_state_schema_of, member_state_route_y
+# lane old-python-core r3 MY: the column-vector y's ravel and DataConversionWarning, the C fit's one body
+from core.member_state_ops import member_state_y_column, member_state_y_column_notice
 # lane AUDIT-W2-CAPI: the one construction dispatch, a specification's fit-stage checks and a META's plan release, as the
 # C entries (no second copy here)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
@@ -134,7 +136,7 @@ from core.result_store import ResultArray, result_copy, RESULT_DTYPE_TEXT
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.device_route import DEVICE_INSTALL
 # ABI 14 (lane adapters2): the presented form of an attribute (NOT_IN_CORE rows 8, 9)
-from core.member_present import member_present_attribute, PRESENT_NONE
+from core.member_present import member_present_attribute, PRESENT_NONE, member_present_take_y_matrix
 # adapters3 (item 4, NOT_IN_CORE rows 4, 5, 7 in the in-process API): y's role routed by the core (MEMBER_CLASSES_GIVEN),
 # the presented form of an output (its call form: TEXT labels answered in a RESULT field), the one-call construction
 from core.member_present_entry import member_present_output, PRESENT_CALL_RESULT
@@ -1154,7 +1156,8 @@ struct Member(Movable):
     def fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
         """Admit and fit on host views (y, weights: `MemberMatrix()` when not given; classes 0 unless a
         classifier: its class count with int32 codes, or MEMBER_CLASSES_LABELS with numeric labels the core
-        encodes)."""
+        encodes). A y whose dtype word carries MEMBER_Y_MATRIX (core/member_present.mojo) is a matrix even of one
+        column: a fit whose y is a vector ravels it and leaves the DataConversionWarning in `notices`, as the C fit."""
         self.fit(x, y, weights, classes, List[String](), List[SchemaValue]())
 
     def fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
@@ -1194,6 +1197,15 @@ struct Member(Movable):
         # first (one compare when none waits); the call then runs on the state it leaves
         self._take_pending(False)
         call.state = self.state
+        # lane old-python-core r3 MY (the C path's `member_state_fit` steps, its one body): y's RANK (MEMBER_Y_MATRIX
+        # taken off its dtype word) and THE COLUMN-VECTOR y (core/member_state_ops.mojo `member_state_y_column`: an
+        # (n, 1) matrix y of a fit whose schema y is a vector is raveled, scikit-learn's DataConversionWarning after the
+        # fit, read by `notices`). CARE: one AND and one Bool test for every fit not given a matrix y
+        var y_matrix = member_present_take_y_matrix(call.y)
+        var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+        var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_FIT)
+        if y_column:
+            y_matrix = False
         self._route_y(call, MEMBER_OP_FIT)  # (adapters3, row 4: y as given, routed by the core)
         var tables = List[UInt64]()
         table_x_in(call, self.plan.family, tables)  # lane forms-c: THE TABLE X (one bit test otherwise)
@@ -1204,7 +1216,13 @@ struct Member(Movable):
         except error:
             self.record.keep_fit(kept)
             raise error^
+        kept.y_matrix_set = True  # the fit's y rank and dtype, as the C path keeps them (lane core-labels-out)
+        kept.y_matrix = y_matrix
+        kept.y_dtype = y_word
         self.record.keep_fit(kept)
+        if y_column:
+            # after keep_fit, which clears the last call's warnings (the C path's order)
+            member_state_y_column_notice(self.record, self.plan, self.state)
         _ = len(tables)  # (read through call.x during the fit: alive past it, AGENTS.md part 6)
 
     def fit_text(mut self, x: MemberMatrix, y: List[String], weights: MemberMatrix, fit_keys: List[String],
@@ -1320,6 +1338,12 @@ struct Member(Movable):
             # ABI 14 (core-params W5): a waiting set_params is refused before a partial_fit, in the core's words
             self._take_pending(True)
             call.state = self.state
+            # lane old-python-core r3 MY: y's rank and the column-vector y of a step, as `partial_fit`
+            var y_matrix = member_present_take_y_matrix(call.y)
+            var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+            var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_PARTIAL_FIT)
+            if y_column:
+                y_matrix = False
             self._route_y(call, MEMBER_OP_PARTIAL_FIT)  # (adapters3, row 4)
             var kept = MemberFitKept()  # kept on both paths, as `_fit` (lane AUDIT-STATE)
             try:
@@ -1327,7 +1351,13 @@ struct Member(Movable):
             except error:
                 self.record.keep_fit(kept)
                 raise error^
+            if y_word >= 0:  # a step given y keeps its rank and dtype (the C path's rule)
+                kept.y_matrix_set = True
+                kept.y_matrix = y_matrix
+                kept.y_dtype = y_word
             self.record.keep_fit(kept)
+            if y_column:
+                member_state_y_column_notice(self.record, self.plan, self.state)
         else:
             if call.classes == MEMBER_CLASSES_GIVEN:
                 call.classes = 0  # (adapters3: a non-fit call reads y as the core's door reads it; no role word)
@@ -1922,6 +1952,12 @@ struct Member(Movable):
         # place first; one compare when none waits)
         self._take_pending(False)
         call.state = self.state
+        # lane old-python-core r3 MY: y's rank and the column-vector y, as `_fit` (the C RESULT fit's same steps)
+        var y_matrix = member_present_take_y_matrix(call.y)
+        var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+        var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_FIT)
+        if y_column:
+            y_matrix = False
         self._route_y(call, MEMBER_OP_FIT)
         var tables = List[UInt64]()
         table_x_in(call, self.plan.family, tables)  # lane forms-c
@@ -1932,7 +1968,12 @@ struct Member(Movable):
         except error:
             self.record.keep_fit(kept)
             raise error^
+        kept.y_matrix_set = True
+        kept.y_matrix = y_matrix
+        kept.y_dtype = y_word
         self.record.keep_fit(kept)
+        if y_column:
+            member_state_y_column_notice(self.record, self.plan, self.state)
         _ = len(tables)
         return NamedOutputs(call.value, fields^)
 
@@ -1952,6 +1993,12 @@ struct Member(Movable):
         # in the core's words; one compare when none waits)
         self._take_pending(True)
         call.state = self.state
+        # lane old-python-core r3 MY: y's rank and the column-vector y of a step, as `_fit` (the C path's one body)
+        var y_matrix = member_present_take_y_matrix(call.y)
+        var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+        var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_PARTIAL_FIT)
+        if y_column:
+            y_matrix = False
         self._route_y(call, MEMBER_OP_PARTIAL_FIT)
         var tables = List[UInt64]()
         table_x_in(call, self.plan.family, tables)  # lane forms-c
@@ -1961,7 +2008,13 @@ struct Member(Movable):
         except error:
             self.record.keep_fit(kept)
             raise error^
+        if y_word >= 0:  # a step given y keeps its rank and dtype (the C path's rule)
+            kept.y_matrix_set = True
+            kept.y_matrix = y_matrix
+            kept.y_dtype = y_word
         self.record.keep_fit(kept)
+        if y_column:
+            member_state_y_column_notice(self.record, self.plan, self.state)
         _ = len(tables)
 
     def _schema(self, name: String) raises -> SchemaEstimatorPtr:

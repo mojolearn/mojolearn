@@ -72,25 +72,14 @@ def test_is_guard_file_and_family_of():
 
 
 def test_layout_problems_on_a_synthetic_tree(tmp_path):
+    # (the per-binding checks went with the old package's bindings; the guard modules' own checks stay)
     (tmp_path / 'core').mkdir()
-    (tmp_path / 'bindings').mkdir()
     (tmp_path / eg.SHARED).write_text(module(['comptime assert True, "x"']))
     (tmp_path / 'core/experiment_guards_neural.mojo').write_text(
         'from core.device_plan import X\n' + module(['comptime assert True, "x"'], 'NEURAL_GUARDS_OK'))
-    good = ('from core.experiment_guards_neural import NEURAL_GUARDS_OK\n\n'
-            'def build__mojolearn_a() -> PythonObject:\n'
-            '    comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"\n'
-            '    try:\n        pass\n')
-    (tmp_path / 'bindings/_mojolearn_a.mojo').write_text(good)
-    (tmp_path / 'bindings/_mojolearn_b.mojo').write_text(
-        'def build__mojolearn_b() -> PythonObject:\n    try:\n        pass\n')
-    (tmp_path / 'bindings/_mojolearn_c.mojo').write_text(good.replace('_mojolearn_a', '_mojolearn_c').replace(
-        '    comptime assert NEURAL', '    var x = 1\n    comptime assert NEURAL'))
-    problems = eg.layout_problems(tmp_path, ['_mojolearn_a', '_mojolearn_b', '_mojolearn_c'])
+    problems = eg.layout_problems(tmp_path)
     assert any('core/experiment_guards_neural.mojo imports' in p for p in problems)
-    assert any('_mojolearn_b.mojo imports 0 family' in p for p in problems)
-    assert any('_mojolearn_c.mojo: build__mojolearn_c() does not assert' in p for p in problems)
-    assert not any('_mojolearn_a.mojo' in p for p in problems)
+    assert not any(eg.SHARED + ' imports' in p for p in problems)
 
 
 def test_repository_layout():

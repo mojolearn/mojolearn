@@ -22,22 +22,10 @@ def test_tape_consumption_and_original_numerical_owners_are_preserved():
     assert 'tape[].owner.usable = False' in backward and 'tape[].owner.release()' in backward
 
 
-def test_provider_retains_tape_origin_instead_of_rereading_replaced_bindings():
-    source = (ROOT/'bindings/neural_prefill_native_door.mojo').read_text()
-    assert 'native, PythonObject(opaque), PythonObject(tape_base)' in source
-    assert source.count('neural_descriptor_reserved_execute(') == 3
-    backward = source.split('def neural_prefill_backward')[1].split('def neural_prefill_close')[0]
-    assert 'var base = Int(py=tape[6])' in backward
-    assert 'immutable tape belongs to another block family' in backward
-    assert 'neural_descriptor_reserved_execute(tape[4], tape[1], Int(py=tape[5])' in backward
-    assert 'neural_descriptor_handle(' not in backward
-    shell = (ROOT/'bindings/_mojolearn_mamba.mojo').read_text()
-    assert 'tape.downcast_value_ptr[Mamba3ForwardTape]()' in shell
-    # The transformer forward tape (transformer_forward_tape and its owner) is gone
-    # (TRANSFORMER_FORWARD_TAPE_API, docs/TOMBSTONES.md): a TransformerBlock prefill
-    # keeps no tape.
-    assert '"transformer_forward_tape"' not in source and 'kind + "_forward_tape"' not in source
-    assert 'downcast_value_ptr[TransformerForwardTape]' not in (ROOT/'bindings/_mojolearn_transformer.mojo').read_text()
+# (The checks of the old package's prefill door and its mamba / transformer bindings went with them.)
+# The transformer forward tape (transformer_forward_tape and its owner) is gone
+# (TRANSFORMER_FORWARD_TAPE_API, docs/TOMBSTONES.md): a TransformerBlock prefill
+# keeps no tape.
 
 
 def test_transformer_resident_table_preserves_packed_and_plain_native_owners():

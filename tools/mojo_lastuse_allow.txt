@@ -2,20 +2,8 @@
 # A line needs a reason. A real site is fixed in code (`_ = name^` after the pointer's last use), never listed here.
 # An `own-copy` finding (a check under checks/native_tests/ that enqueues a host-to-device copy itself) is listed here
 # only for a check whose subject is the queue or the copy itself, with that reason; every other check calls the kit.
-bindings/native_worker_inventory_door.mojo:native_worker_inventory:name  # stack array (Array[Int8, 256]) with a trivial destructor: no heap free at its last use
-bindings/tokenizer_public_native_door.mojo:decode:empty_byte  # stack UInt8 scalar, trivial destructor; its address is only taken when count == 0 (nothing is read)
-bindings/tokenizer_public_native_door.mojo:decode:name  # a C-string view of self.name: the bytes belong to self, which outlives the call
 checks/native_tests/archive_parser.mojo:_unicode:bytes  # a byte view of `text`; `text` is kept alive after the call (`_ = text^`)
 checks/native_tests/query_x_held.mojo:_lease_holds:q_x  # a shared handle to q's buffer; q is handed to the store (resident_query_x_done) that keeps the buffer
 cluster/checks/kmeans_check.mojo:check_fused_policy_dispatch:probe_c  # fused_veclen_for reads only the address's alignment, never the memory
 cluster/checks/kmeans_check.mojo:check_fused_policy_dispatch:probe_x  # fused_veclen_for reads only the address's alignment, never the memory
 core/device_store.mojo:ptr:held  # lane nn-integrate (linalg-owner merge): `held` is a shared reference to the slot's buffer; the store keeps its own reference until free(), so the returned address outlives this local
-bindings/boundary_read_door.mojo:_pack_room:store  # lane lastuse-addr-arg: classical_wrap_layout sets it as the returned Array's `_store` slot, and PackedArray holds that Array with the address
-bindings/byte_lm_trainer_native_door.mojo:byte_lm_logits:lengths  # lane lastuse-addr-arg: `row_lengths = lengths` holds the same object and is named after the native calls (`_ = row_lengths`)
-bindings/host_tree_native_door.mojo:host_tree_fitted_operation:value  # lane lastuse-addr-arg: host_tree_array returns fields[name] itself (it refuses, never converts); the fields dict holds it through the hash update
-bindings/neural_block_admission_door.mojo:_block_destination:scratch  # lane lastuse-addr-arg: `store` (a memoryview of scratch, an argument of the same call) holds scratch, and the Array the call builds keeps `store`
-bindings/x_prep_native_owner_door.mojo:xprep_run_records:value  # lane lastuse-addr-arg: value is record[1] of owners[...], the caller's borrowed list that holds every record through the run
-bindings/prep_metadata_pyapi_unpack.mojo:prep_numeric_vector:output  # lane lastuse-addr-arg: `pin = ArrayPin(output, ...)` (the caller's pin) holds output before the address is taken
-bindings/prep_transform_pyapi_unpack.mojo:_pandas_snapshot:output  # lane lastuse-addr-arg: `pin = ArrayPin(output, owner)` (the caller's pin) holds output before the address is read back
-bindings/prep_transform_pyapi_unpack.mojo:_rows_snapshot:output  # lane lastuse-addr-arg: `pin = ArrayPin(output, owner)` (the caller's pin) holds output before the address is read back
-bindings/member_ensemble_boundary_door.mojo:_admit_search:addresses  # lane member-fits-5: a PythonObject; `proba_addresses = addresses` holds the same array and is appended to owner.pins (the plan pin) after `dst` is written into the words

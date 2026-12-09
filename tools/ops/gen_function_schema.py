@@ -29,7 +29,8 @@ nothing) and writes:
 
     python3 tools/ops/gen_function_schema.py            write them
     python3 tools/ops/gen_function_schema.py --check    rc 1 when a file differs from what the JSON gives, a JSON
-                                                        breaks rule zero, or a Python signature differs
+                                                        breaks rule zero, or a command-line function names a
+                                                        command or flag the shipped adapter lacks
 
 RULE ZERO (as tools/ops/gen_member_schema.py): every unknown key at every level, every unknown value of an enumerated
 key, every unknown {placeholder} and every value of the wrong JSON shape is refused, naming file, function, param /
@@ -52,7 +53,6 @@ The files are independent units but the outputs are four small files: serial by 
 """
 import argparse
 import ast
-import copy
 import importlib.util
 import json
 import re
@@ -353,10 +353,9 @@ FUNCTION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_
 PUBLIC_PATH_RE = re.compile(r"^(mojolearn\.)?([a-z_][a-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*$")
 #: genfix3 (lane core-verify-commands, its doubt D2): THE COMMAND-LINE FORM of a function whose old public operation is a
 #: `python -m mojolearn` command, not a Python def ("python -m mojolearn verify --tamper-test", "python -m mojolearn
-#: conformance export"): its subcommand words and its flag. Its argparse function (`cmd_x(args)`) has no signature to
-#: read, so `signature_problems` checks instead that each subcommand is an `add_parser("<word>"` and the flag an
-#: `add_argument("<flag>"` of the old package's source (bindings/mojolearn/*.py): a command that does not exist is
-#: a problem. The params' names are the C form's (`unchecked` lists the function).
+#: conformance export"): its subcommand words and its flag. `cli_problems` checks that each subcommand and the flag
+#: are the shipped adapter's (`_cli_words`): a command that does not exist is a problem. The params' names are the C
+#: form's.
 PYTHON_CLI_RE = re.compile(r"^python -m mojolearn((?: [a-z][a-z0-9-]*)+)( --[a-z][a-z0-9-]*)?$")
 MODULE_RE = re.compile(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$")
 # the lanes' conformance cases (F0 SHARED NEEDS "R2": capi/tests/function_smoke.c `mojolearn_function_case`)
@@ -3190,16 +3189,17 @@ def estimator_cases_c_lines(gen, cases):
     return out
 
 
-# ---- DEFAULTS CANNOT DRIFT: the Python signatures
+# ---- THE COMMAND LINE CANNOT DRIFT: a command-line function against the shipped adapter's commands
+# (lane old-python-core r3 G, 2026-12-08: the comparison of each function's signature and defaults with the old
+# package's Python def (bindings/mojolearn/*.py, read with ast) is gone with that package; the schema is the one
+# source of the signature, and a "python" naming a .py file is provenance text only)
 
 
-def signature_problems(gen, functions):
-    """Each function whose `python` names its defining file: the def's argument names, order, keyword-only mark,
-    an optional array's default None and each param's default against the JSON. A `python` given as a public path
-    is not checked (listed by `unchecked`)."""
+def cli_problems(functions):
+    """Each function whose `python` is a command line ("python -m mojolearn <words> [--flag]"): its words and flag
+    are the shipped adapter's (`_cli_words`); one text per difference."""
     problems = []
-    trees = {}
-    commands = None  # genfix3: the old package's argparse words (`_cli_words`), read once when a CLI form needs them
+    commands = None  # genfix3: the shipped adapter's command words (`_cli_words`), read once when a CLI form needs them
     for f in functions:
         cli = PYTHON_CLI_RE.match(f["python"])
         if cli:
@@ -3217,131 +3217,6 @@ def signature_problems(gen, functions):
             if cli.group(2) and cli.group(2).strip() not in flags:
                 problems.append("%s: python %r: no flag %r in the shipped adapter's CLI_SELECTORS (%s)" % (
                     f["_path"], f["python"], cli.group(2).strip(), CLI_TEMPLATE.relative_to(REPO)))
-            continue
-        found = PYTHON_FILE_RE.match(f["python"])
-        if not found:
-            continue
-        rel, fn_name = found.group(1), found.group(2) or f["name"]
-        path = REPO / rel
-        if not path.exists():
-            problems.append("%s: python module %s does not exist" % (f["_path"], rel))
-            continue
-        if rel not in trees:
-            trees[rel] = ast.parse(path.read_text())
-        tree = trees[rel]
-        if "." in fn_name:
-            # lane wire-gen (nn1's ops.BatchSource.seal): a class's classmethod / staticmethod; its cls is no argument
-            cls_name, meth = fn_name.split(".")
-            cls = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls_name), None)
-            fn = next((n for n in (cls.body if cls is not None else []) if isinstance(n, ast.FunctionDef)
-                       and n.name == meth), None)
-            if fn is None:
-                problems.append("%s: no method %s in %s" % (f["_path"], fn_name, rel))
-                continue
-            decorators = {d.id for d in fn.decorator_list if isinstance(d, ast.Name)}
-            if "staticmethod" not in decorators and "classmethod" not in decorators:
-                problems.append("%s: %s is no classmethod / staticmethod (a function takes no instance)" % (
-                    f["_path"], fn_name))
-                continue
-            args = copy.deepcopy(fn.args)
-            if "classmethod" in decorators and args.args:
-                args.args = args.args[1:]
-        else:
-            fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn_name), None)
-            if fn is None:
-                problems.append("%s: no module-level def %s in %s" % (f["_path"], fn_name, rel))
-                continue
-            args = fn.args
-        if args.vararg is not None or args.kwarg is not None or args.posonlyargs:
-            problems.append("%s: the Python def takes *args / **kwargs / positional-only arguments: the schema "
-                            "cannot state it" % f["_path"])
-            continue
-        names = [a.arg for a in args.args] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
-        # (W2-GEN: a part_of array is a C-only part of another argument, p3-f3a N3: not in Python's signature)
-        # (genfix round 8, W-LO2: a "c_only" param is the C form's addition with no Python argument: verify_model's
-        # no_sidecar, which Python sets only from its CLI flag)
-        expected = [n for n in f["signature"] if n not in {a["name"] for a in f["arrays"] if "part_of" in a}
-                    and n not in {p["name"] for p in f["params"] if p.get("c_only")}]
-        # (lane wire-gen2: a python_pair's two arrays are ONE Python argument, at the first's place (lack-b2 W7); the
-        # arrays that are items of a Python tuple are that tuple argument, at the first item's place (p1b2 W-TUPLE))
-        folded = {}
-        for pname, pair in (f.get("python_pair") or {}).items():
-            for n in pair:
-                folded[n] = pname
-        for a in f["arrays"]:
-            if isinstance(a.get("python_tuple"), dict):
-                folded[a["name"]] = a["python_tuple"]["param"]
-        for p in f["params"]:
-            # (genfix round 7: parity-classic W8, a PARAM that is an item of a Python tuple too: minimize's args_2)
-            if isinstance(p, dict) and isinstance(p.get("python_tuple"), dict):
-                folded[p["name"]] = p["python_tuple"]["param"]
-        if folded:
-            seen, regrouped = set(), []
-            for n in expected:
-                p = folded.get(n, n)
-                if p in seen and n in folded:
-                    continue
-                seen.add(p)
-                regrouped.append(p)
-            expected = regrouped
-        if names != expected:
-            problems.append("%s: Python signature %s, schema %s" % (f["_path"], names, expected))
-            continue
-        defaults = {}
-        first = len(args.args) - len(args.defaults)
-        for k, a in enumerate(args.args):
-            if k >= first:
-                defaults[a.arg] = args.defaults[k - first]
-        for a, d in zip(args.kwonlyargs, args.kw_defaults):
-            if d is not None:
-                defaults[a.arg] = d
-        consts = gen._module_constants(tree)
-        for a in f["arrays"]:
-            if "part_of" in a:
-                continue
-            if "default_python" in a:
-                # (W2-GEN: an optional array whose Python default is a value: its text compared as Python reads it)
-                node = defaults.get(a["name"])
-                try:
-                    want = ast.dump(ast.parse(a["default_python"], mode="eval").body)
-                except SyntaxError:
-                    want = None
-                if node is None or want != ast.dump(node):
-                    problems.append("%s(%s): Python default %s, schema default_python %r" % (
-                        f["_path"], a["name"], ast.unparse(node) if node is not None else "none",
-                        a["default_python"]))
-                continue
-            if a["name"] in folded:
-                continue  # (lane wire-gen2: a part of a Python pair / tuple argument: its default is that argument's)
-            has_none = isinstance(defaults.get(a["name"]), ast.Constant) and defaults[a["name"]].value is None
-            # (lane GENFIX: an optional ARRAY LIST with min_items 0 is optional because an EMPTY list / dict lends no
-            # table, lowbit's weight dicts: Python takes it with no default)
-            empty_list = a.get("list") is True and a.get("min_items", 1) == 0 and a["name"] not in defaults
-            if bool(a.get("optional")) != has_none and not empty_list and not (
-                    a.get("optional") and a.get("none_positional") and a["name"] not in defaults):
-                # (audit-p3-f4 SN-NP: an optional array Python takes positionally with no default, accepting None)
-                problems.append("%s(%s): optional %s, Python default %s" % (
-                    f["_path"], a["name"], bool(a.get("optional")),
-                    ast.unparse(defaults[a["name"]]) if a["name"] in defaults else "none"))
-        for p in f["params"]:
-            if p.get("adapter_filled") or p.get("c_only"):
-                continue  # (lane misc-b2 W-DIGEST: a value the ADAPTER fills from another argument; Python has no such name;
-                # genfix round 8: a c_only keyword has no Python argument at all)
-            if p["name"] in folded:
-                continue  # (genfix round 7: an item of a Python tuple argument (W8): its default is that argument's)
-            node = defaults.get(p["name"])
-            if node is None:
-                if not p.get("required"):
-                    problems.append("%s(%s): no default in Python: the schema states it with \"required\": true" % (
-                        f["_path"], p["name"]))
-                continue
-            if p.get("required"):
-                problems.append("%s(%s): schema required, Python gives a default" % (f["_path"], p["name"]))
-                continue
-            ok, shown = gen._default_matches(node, p, consts)
-            if not ok:
-                problems.append("%s(%s): Python default %s, schema %r" % (f["_path"], p["name"], shown,
-                                                                          p.get("default")))
     return problems
 
 
@@ -3373,11 +3248,6 @@ def _cli_words():
     return parsers, flags
 
 
-def unchecked(functions):
-    """The functions whose `python` is a public path or a command line: their signature is not read."""
-    return [f["_path"] for f in functions if not PYTHON_FILE_RE.match(f["python"])]
-
-
 def outputs_of(gen, functions, abi, digest, estimators=None):
     """Every generated file's text; the lanes' cases are loaded (rule zero) here (raises SchemaError on a problem)."""
     del gen._PROBLEMS[:]
@@ -3402,12 +3272,9 @@ def main():
     except (gen.SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_function_schema: %s" % e)
         return 1
-    drift = signature_problems(gen, functions)
+    drift = cli_problems(functions)
     for text in drift:
-        print("SIGNATURE %s" % text)
-    for path in unchecked(functions):
-        print("gen_function_schema: %s: python is a public path or a command line, its signature is not checked"
-              % path)
+        print("CLI %s" % text)
     differ = 0
     for path, text in outputs.items():
         old = path.read_text() if path.exists() else None
@@ -3419,8 +3286,8 @@ def main():
         elif old != text:
             path.write_text(text)
             print("gen_function_schema: wrote %s" % path.relative_to(REPO))
-    print("gen_function_schema: %d functions, %d files differ, %d signature problems" % (len(functions), differ,
-                                                                                       len(drift)))
+    print("gen_function_schema: %d functions, %d files differ, %d command-line problems" % (len(functions), differ,
+                                                                                          len(drift)))
     return 1 if differ or drift else 0
 
 

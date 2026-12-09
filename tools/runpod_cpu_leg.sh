@@ -20,12 +20,17 @@
 #                        commit and the dirty count are recorded.
 #   --include PATH       also ship this tracked path (repeatable). bench/results,
 #                        checks/native_tests/fixtures/mamba and bench/oracle_* are left out by default.
-#   --build a,b          host families built BEFORE the command, through the
-#                        R2 binding cache: bindings/build_<family>_host.sh
-#   --sabotage-build a,b the same families built with --sabotage-defines into
-#                        bindings/mojolearn/host-sabotage (the negative control,
-#                        cached under its own key namespace)
-#   --sabotage-defines S default "-D MOJOLEARN_HOST_SABOTAGE=1"
+#   --build host         the CPU column's core C library built BEFORE the command
+#                        (tools/ops/capi_arms.sh -> tools/ops/capi_build.sh --target host)
+#                        into build/capi-arms/host; the command gets MOJOLEARN_LIB_DIR /
+#                        MOJOLEARN_LIB_NAME of it. (The old per-family host bindings,
+#                        bindings/build_<family>_host.sh, went with the old package.)
+#   --sabotage-build host the same library built with --sabotage-defines into
+#                        build/capi-arms/sabotage (the negative control); the
+#                        command gets its directory as MOJOLEARN_SABOTAGE_LIB_DIR.
+#                        Both arms build side by side when the pod's memory admits.
+#   --sabotage-defines S comma list of NAME[=VALUE] (a "-D NAME" form is accepted);
+#                        default MOJOLEARN_HOST_SABOTAGE=1
 #   --envs a,b           pixi environments installed (default: default)
 #   --vcpu N             vCPUs (default 8)       --flavors cpu3c,cpu5c
 #   --lease MIN          on-pod self-delete after MIN minutes (default 60)
@@ -35,9 +40,6 @@
 #   --image IMG          default runpod/base:1.3.1-ubuntu2204 (keyed)
 #   --disk GB            container disk (default 40)
 #   --out DIR            results (default <worktree>/bench/results/runpod_cpu/<stamp>-<lane>)
-#   --no-bincache        build from source
-#   --release-bincache   stage the binding cache map for a command that builds
-#                        through it itself (tools/release_linux_build.sh)
 #   --envcache           restore and upload .pixi/envs from R2 (default OFF: measured
 #                        slower than a locked install on RunPod, 37 s against 12 s)
 #   --max-pods N         refuse when N mojolearn-cpu pods are live (default 8, MOJOLEARN_RUNPOD_CPU_MAX_PODS)
@@ -58,17 +60,15 @@
 # 200. Ship the tracked source as a tarball (sha256 checked on both ends).
 # Hand the box presigned R2 URLs over ssh stdin (never argv, never the
 # credential). On the box: restore or install the pixi binary and envs, build
-# the host bindings through tools/bincache.py, run the command, then upload
-# whatever was a cache miss. Fetch $LEG_OUT, promote binding uploads, DELETE
+# the core C library (tools/ops/capi_arms.sh), run the command, then upload
+# whatever was a cache miss. Fetch $LEG_OUT, DELETE
 # the pod and ask the API until it is gone. The dead-man is cancelled only
 # after that verified delete. timings.tsv splits create, arm, stage, env,
 # build, run, fetch and teardown.
 #
 # CACHES (docs/RUNPOD_CPU_LEG.md): the pixi binary and each pixi env
-# (tools/runpod_cpu_cache.py), and the host bindings (tools/bincache.py,
-# partition none/<image>; production under bincache/v1, sabotage under
-# bincache/sabotage-v1). The Mac never uses any of them: nothing on the Mac
-# stages a URL map, so tools/bincache.py stays a pass-through there.
+# (tools/runpod_cpu_cache.py). The Mac never uses them: nothing on the Mac
+# stages a URL map.
 #
 # Keys: ~/.mojolearn_runpod_key (or MOJOLEARN_RUNPOD_KEY_FILE), ~/.mojolearn_r2.
 set -u
@@ -86,9 +86,9 @@ case "$SSH_CONNECT_TIMEOUT" in ''|*[!0-9]*) echo "SSH connect timeout must be an
 SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=$SSH_CONNECT_TIMEOUT -o ServerAliveInterval=30 -o BatchMode=yes"
 
 LANE=""; CMD=""; CMD_FILE=""; WORKTREE=""; INCLUDES=""; BUILD=""; SAB_BUILD=""
-SAB_DEFINES="-D MOJOLEARN_HOST_SABOTAGE=1"; ENVS="default"; VCPU=8; FLAVORS="cpu3c,cpu5c"
-LEASE=60; JOBS=auto; IMAGE="runpod/base:1.3.1-ubuntu2204"; DISK=40; OUT=""; BINCACHE=1; ENVCACHE=0
-STAGE_KEYS=""; RELEASE_BINCACHE=0
+SAB_DEFINES="MOJOLEARN_HOST_SABOTAGE=1"; ENVS="default"; VCPU=8; FLAVORS="cpu3c,cpu5c"
+LEASE=60; JOBS=auto; IMAGE="runpod/base:1.3.1-ubuntu2204"; DISK=40; OUT=""; ENVCACHE=0
+STAGE_KEYS=""
 MAX_PODS=${MOJOLEARN_RUNPOD_CPU_MAX_PODS:-8}; RENT=0
 
 say() { printf '[%s cpu-leg] %s\n' "$(date +%T)" "$*"; }
@@ -162,14 +162,12 @@ ${1:-}" ;;
         --image) shift; IMAGE="${1:-}" ;;
         --disk) shift; DISK="${1:-}" ;;
         --out) shift; OUT="${1:-}" ;;
-        --no-bincache) BINCACHE=0 ;;
-        --release-bincache) RELEASE_BINCACHE=1 ;;
         --envcache) ENVCACHE=1 ;;
         --no-envcache) ENVCACHE=0 ;;
         --max-pods) shift; MAX_PODS="${1:-}" ;;
         --stage) shift; STAGE_KEYS="${1:-}" ;;
         --rent) RENT=1 ;;
-        -h|--help) sed -n '2,68p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,65p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) die "unknown argument '$1' (see --help)" ;;
     esac
     shift
@@ -198,9 +196,14 @@ case ",$ENVS," in *,default,*) ;; *) die "--envs must include default (the build
 [ -n "$WORKTREE" ] || WORKTREE=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a git checkout; pass --worktree"
 WORKTREE=$(cd "$WORKTREE" && pwd) || die "--worktree $WORKTREE is not a directory"
 for _f in $(printf '%s' "$BUILD,$SAB_BUILD" | tr , ' '); do
-    printf '%s' "$_f" | grep -Eq '^[a-z_]+$' || die "family '$_f' is not [a-z_]+"
-    [ -f "$WORKTREE/bindings/build_${_f}_host.sh" ] || die "no bindings/build_${_f}_host.sh in $WORKTREE"
+    # the old per-family host bindings went with the old package: the CPU column is one core C library
+    [ "$_f" = host ] || die "--build / --sabotage-build take 'host' (the CPU column's core C library), not '$_f': the per-family host bindings are gone"
 done
+# "-D NAME[=V] -D ..." (the old form) -> "NAME[=V],..." (tools/ops/capi_arms.sh)
+SAB_DEFINES=$(printf '%s' "$SAB_DEFINES" | tr ' ' '\n' | grep -v '^-D$' | grep . | paste -sd, -)
+printf '%s' "$SAB_DEFINES" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.-]+)?(,[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.-]+)?)*$' \
+    || die "--sabotage-defines '$SAB_DEFINES' is not a comma list of NAME[=VALUE]"
+[ -z "$BUILD$SAB_BUILD" ] || [ -f "$WORKTREE/tools/ops/capi_arms.sh" ] || die "no tools/ops/capi_arms.sh in $WORKTREE"
 COMMIT=$(git -C "$WORKTREE" rev-parse HEAD) || die "cannot read HEAD of $WORKTREE"
 DIRTY=$(git -C "$WORKTREE" status --porcelain --untracked-files=no | wc -l | tr -d ' ')
 STAMP=$(date -u +%Y%m%d-%H%M%S)
@@ -351,10 +354,8 @@ ph env_end
 ph build_start
 PY="$R/.pixi/envs/default/bin/python3"
 export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_BUILD_JOBS=@JOBS@ MOJOLEARN_LINUX_CPU=x86-64-v3
-export MOJOLEARN_BINCACHE_OUT="$OUT/bincache"
-[ "@BINCACHE@" = 1 ] || export MOJOLEARN_BINCACHE=0
-# ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (Andrew 2026-12-06): each family build below compiles with one
-# thread (bindings/compile_jobs.sh), so the builds run UNITS at a time: --jobs, else tools/build_sizing.py on this
+# ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (Andrew 2026-12-06): each build below compiles with one
+# thread, so the builds run UNITS at a time: --jobs, else tools/build_sizing.py on this
 # pod (every usable core, cgroup quota respected, bounded by memory per unit).
 UNITS=@JOBS@
 if [ "$UNITS" = auto ]; then
@@ -363,71 +364,38 @@ if [ "$UNITS" = auto ]; then
     UNITS=${BUILD_JOBS:-1}
 fi
 echo "build units at once: $UNITS, compiler threads per unit: ${MOJOLEARN_COMPILE_JOBS:-1}" | tee -a "$OUT/build_units.txt"
-running=0
-for f in $(echo "@BUILD@" | tr , ' '); do
-    ( t=$(date +%s)
-      "$PY" tools/bincache.py build "bindings/build_${f}_host.sh" > "$OUT/build_$f.log" 2>&1
-      printf 'build\t%s\t%s\t%s\n' "$f" "$?" "$(( $(date +%s) - t ))" >> "$OUT/status.tsv" ) &
-    running=$((running + 1))
-    if [ "$running" -ge "$UNITS" ]; then wait -n; running=$((running - 1)); fi
-done
-wait
-running=0
-for f in $(echo "@SABBUILD@" | tr , ' '); do
-    ( t=$(date +%s)
-      env MOJOLEARN_BUILD_EXTRA_DEFINES="@SABDEFINES@" MOJOLEARN_HOST_OUTDIR=bindings/mojolearn/host-sabotage \
-          MOJOLEARN_FOREST_HOST_OUTDIR=bindings/mojolearn/host-sabotage MOJOLEARN_BYTE_LM_HOST_OUTDIR=bindings/mojolearn/host-sabotage \
-          MOJOLEARN_BINCACHE_NEGATIVE=1 "$PY" tools/bincache.py build "bindings/build_${f}_host.sh" > "$OUT/build_sabotage_$f.log" 2>&1
-      printf 'sabotage-build\t%s\t%s\t%s\n' "$f" "$?" "$(( $(date +%s) - t ))" >> "$OUT/status.tsv" ) &
-    running=$((running + 1))
-    if [ "$running" -ge "$UNITS" ]; then wait -n; running=$((running - 1)); fi
-done
-wait
-sha256sum bindings/mojolearn/host/*.so bindings/mojolearn/host-sabotage/*.so > "$OUT/so_sha256.txt" 2>/dev/null
+# THE CPU COLUMN'S CORE C LIBRARY (lane old-python-core r3 S, 2026-12-08; the per-family host bindings and their R2
+# binding cache went with the old package): --build host and --sabotage-build host are two arms of ONE
+# tools/ops/capi_arms.sh call (tools/ops/capi_build.sh --target host, its --define and --out-dir per arm), side by
+# side when the pod's memory admits them (tools/ops/box_mem_sched.sh; a full library peaked at 93 GiB), else one after
+# the other. The command gets the production arm as MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME and the sabotage arm's
+# directory as MOJOLEARN_SABOTAGE_LIB_DIR.
+ARMS=()
+[ -z "@BUILD@" ] || ARMS+=(host)
+[ -z "@SABBUILD@" ] || ARMS+=("sabotage=@SABDEFINES@")
+if [ ${#ARMS[@]} -gt 0 ]; then
+    t=$(date +%s)
+    env MOJOLEARN_SCHED_HOME="$R/build/.sched" bash tools/ops/capi_arms.sh --target host --mode identical \
+        --out-root "$R/build/capi-arms" "${ARMS[@]}" > "$OUT/build_capi_arms.log" 2>&1
+    rc=$?
+    printf 'build\tcapi-arms:%s\t%s\t%s\n' "${ARMS[*]}" "$rc" "$(( $(date +%s) - t ))" >> "$OUT/status.tsv"
+    cp "$R/build/capi-arms/arms.tsv" "$OUT/capi_arms.tsv" 2> /dev/null
+    for a in host sabotage; do cp "$R/build/capi-arms/$a/build.log" "$OUT/build_capi_$a.log" 2> /dev/null; done
+fi
+[ -f "$R/build/capi-arms/host/arm.env" ] && while IFS= read -r kv; do export "$kv"; done < "$R/build/capi-arms/host/arm.env"
+[ -f "$R/build/capi-arms/sabotage/arm.env" ] && export MOJOLEARN_SABOTAGE_LIB_DIR="$R/build/capi-arms/sabotage"
+sha256sum "$R"/build/capi-arms/*/libmojolearn_core.so > "$OUT/so_sha256.txt" 2>/dev/null
 ph build_end
 
-# THE HOST MATH LIBRARY, OR NOTHING IMPORTS (2026-09-20).
-# `bindings/mojolearn/_portable_math.py` dlopens .libs/libMojolearnMath.so, and
-# `_training_impl.py`'s `def kaiming_uniform(self, shape, fan_in,
-# a=math.sqrt(5.0))` evaluates it as a DEFAULT ARGUMENT at class definition
-# time, so `import mojolearn` needs it unconditionally. It is not lazy and no
-# command can avoid it. Nothing under bindings/ builds it, `.libs/` is
-# gitignored so the shipped tarball carries nothing, and the only thing in the
-# tree that compiles it is bindings/macos/build_release_wheel.sh, which does
-# not run on Linux. A developer Mac has it sitting in the checkout from some
-# past wheel build and never notices; a freshly rented box cannot import the
-# package at all.
-#
-# MEASURED ON THREE PODS TODAY -- zaho1l0oqoy2hh, g60mkatgi6epm4 and
-# epn4g2y79weyad -- every host binding built, both arms differing on all 32,
-# `missing_bindings.txt` EMPTY, and all three commands dead one second in at
-# `OSError: .../libMojolearnMath.so: cannot open shared object file`, having
-# recorded not one cell. $0.34 for three builds and no column.
-#
-# tools/gap_column_leg.sh learned this on 2026-09-19 and builds it; this
-# runner did not, so the lesson sat in one leg body while every CPU leg that
-# imports the package kept walking into it. It lands here instead, once, for
-# every command this runner will ever run.
-#
-# This calls the tree's OWN recipe, bindings/portable_math/stage.py's
-# build(), rather than retyping its compiler flags: -ffp-contract=off,
-# -fno-fast-math, -march=x86-64-v3 and -nostdlib ARE the arithmetic contract,
-# and a second copy of them here would be a second answer to it.
-ph portable_math_start
-t=$(date +%s)
-env PYTHONPATH="$R/bindings/portable_math" "$PY" -c \
-    "import pathlib, stage; stage.build(pathlib.Path('$R/bindings/mojolearn/.libs/libMojolearnMath.so'))" \
-    > "$OUT/portable_math.log" 2>&1
-printf 'portable-math\t%s\t%s\n' "$?" "$(( $(date +%s) - t ))" >> "$OUT/status.tsv"
-ls -l "$R/bindings/mojolearn/.libs/" >> "$OUT/portable_math.log" 2>&1
-ph portable_math_end
+# (The host math library step, libMojolearnMath.so built by bindings/portable_math/stage.py for the old package's
+# import, went with the old package, lane old-python-core r3 DEL 2026-12-08: the command loads the core C library
+# through the Python adapter python_capi/.)
 
 ph run_start
-export MOJOLEARN_COMMIT=@COMMIT@ PYTHONPATH="$R/bindings" LEG_OUT="$OUT"
-unset MOJOLEARN_BINCACHE_OUT
+export MOJOLEARN_COMMIT=@COMMIT@ PYTHONPATH="$R/python_capi" LEG_OUT="$OUT"
 # busy cores of total while the command runs (Andrew's rule: every report on a rented host states it): one sample per
 # minute, "<epoch>\t<busy cores x10>\t<cores>" lines in $OUT/busy.tsv. rel-fix-3: busy is the pod's own CPU time per
-# wall second and the total its allocation (bindings/mojolearn/_allocation.py `usage` and `cores`: the cgroup v2/v1
+# wall second and the total its allocation (tools/ops/allocation.py `usage` and `cores`: the cgroup v2/v1
 # counter and quota); it was the host's /proc/stat share times nproc, the host's visible CPUs.
 ( exec > /dev/null 2>&1 < /dev/null; AP="$R/tools/ops/allocation.py"; n=$(python3 -I "$AP" cores || nproc)
   a=$(python3 -I "$AP" usage)
@@ -468,7 +436,7 @@ BOX_EOF
         case "$_v" in *'|'*|*'&'*|*'\'*) die "a value contains | & or backslash: $_v" ;; esac
     done
     sed -e "s|@BOXREPO@|$BOX_REPO|g" -e "s|@PIXIVER@|$PIXI_VERSION|g" -e "s|@ENVCACHE@|$ENVCACHE|g" \
-        -e "s|@BINCACHE@|$BINCACHE|g" -e "s|@ENVS@|$ENVS|g" -e "s|@JOBS@|$JOBS|g" -e "s|@BUILD@|$BUILD|g" \
+        -e "s|@ENVS@|$ENVS|g" -e "s|@JOBS@|$JOBS|g" -e "s|@BUILD@|$BUILD|g" \
         -e "s|@SABBUILD@|$SAB_BUILD|g" -e "s|@SABDEFINES@|$SAB_DEFINES|g" -e "s|@COMMIT@|$COMMIT|g" \
         "$TMPD/box.sh.in" > "$TMPD/box.sh"
     if grep -n '@[A-Z]*@' "$TMPD/box.sh"; then die "unsubstituted placeholder in the box script"; fi
@@ -503,7 +471,7 @@ span("create (POST to ssh up)", post, ssh)
 span("arm (on-pod watchdog)", ssh, armed)
 span("stage (source + R2 URL maps)", armed, staged)
 span("env (pixi binary + envs)", ph.get("env_start"), ph.get("env_end"))
-span("build (host bindings)", ph.get("build_start"), ph.get("build_end"))
+span("build (core C library)", ph.get("build_start"), ph.get("build_end"))
 span("run (command)", ph.get("run_start"), ph.get("run_end"))
 span("create to first result (POST to command end)", post, ph.get("run_end"))
 span("cache upload (misses only)", ph.get("upload_start"), ph.get("upload_end"))
@@ -531,9 +499,9 @@ PYEOF
 }
 
 # Retain the leg's RESULTS BUNDLE before deletion (AGENTS.md "What a run keeps", Andrew 2026-12-04): results JSON/TSV,
-# cmd.exit, the phase and busy-cores records, the bincache upload lists, log tails with their first error block; never
+# cmd.exit, the phase and busy-cores records, log tails with their first error block; never
 # native libraries, source copies, compiler caches or full logs (tools/box_persist_run.sh --bundle-tar, streamed to the
-# box on ssh stdin; the binding archives reach R2 through the bincache inbox, which promote reads). Symbolic links are
+# box on ssh stdin). Symbolic links are
 # not followed, so a fault-arm checkout's .pixi link to the shared compiler cache is never walked.
 retain_results() {
     [ "${RESULTS_RETAINED:-0}" = 1 ] && return 0
@@ -560,7 +528,7 @@ teardown() {
     if [ -n "$POD_ID" ]; then
         echo
         echo "== teardown (exit $_rc) =="
-        bssh 'rm -f /root/.mojolearn_cache/urls.tsv /root/.mojolearn_bincache/urls.tsv' > /dev/null 2>&1 || true
+        bssh 'rm -f /root/.mojolearn_cache/urls.tsv' > /dev/null 2>&1 || true
         if retain_results; then
             T_DEL0=$(now)
             delete_pod "$POD_ID"
@@ -607,7 +575,7 @@ teardown() {
 echo "== runpod_cpu_leg: lane $LANE, $([ "$RENT" = 1 ] && echo RENT || echo 'DRY RUN') =="
 echo "  worktree $WORKTREE  commit $(printf '%s' "$COMMIT" | cut -c1-12)  dirty tracked files: $DIRTY"
 echo "  pod $POD_NAME  image $IMAGE  flavors $FLAVORS  vCPU $VCPU  disk ${DISK}GB  lease ${LEASE}m"
-echo "  envs $ENVS  build [$BUILD]  sabotage-build [$SAB_BUILD]  jobs $JOBS  bincache=$BINCACHE envcache=$ENVCACHE"
+echo "  envs $ENVS  build [$BUILD]  sabotage-build [$SAB_BUILD]  jobs $JOBS  envcache=$ENVCACHE"
 SRC=$(make_source) || die "the source tarball did not build"
 echo "  source: $(echo "$SRC" | cut -f1) files, $(echo "$SRC" | cut -f2) bytes gz, sha256 $(echo "$SRC" | cut -f3 | cut -c1-16)"
 [ "$(echo "$SRC" | cut -f2)" -le 100000000 ] || die "the source tarball is over 100 MB (2026-12-03: 50 -> 100, the tree ships 59 MB); the uplink is the rental's bottleneck (leg-archive-uplink-limit)"
@@ -751,15 +719,9 @@ say "$(tail -1 "$OUT/cache_plan.log")"
   printf 'CACHE_MAP_EOF\necho CACHE_MAP_OK\n'
 } | bssh 'sh -s' | grep -q CACHE_MAP_OK || die "the cache URL map did not land"
 rm -f "$TMPD/cachemap"
-# --release-bincache (tools/release_linux_build.sh): the command itself builds
-# through the cache (bindings/linux/build_sets.sh), so the map is staged with
-# no --build families, and with enough upload slots for three full sets.
-if [ "$BINCACHE" = 1 ] && { [ -n "$BUILD$SAB_BUILD" ] || [ "$RELEASE_BINCACHE" = 1 ]; }; then
-    _neg=0; [ -n "$SAB_BUILD" ] && _neg=1
-    _slots=64; [ "$RELEASE_BINCACHE" = 1 ] && _slots=192
-    MOJOLEARN_BINCACHE_SLOTS=$_slots MOJOLEARN_BINCACHE_NEGATIVE=$_neg sh "$ROOT/tools/bincache_leg.sh" stage "$SSH_TARGET" "runpod-cpu:$IMAGE" > "$OUT/bincache_stage.log" 2>&1 || true
-    say "$(tail -1 "$OUT/bincache_stage.log")"
-fi
+# (The binding cache map, tools/bincache_leg.sh stage / promote for the old per-family host bindings and the
+# --release-bincache / --no-bincache flags, went with the old package, lane old-python-core r3 DEL 2026-12-08: the
+# core C library is built by tools/ops/capi_arms.sh.)
 if [ -n "$STAGE_KEYS" ]; then
     say "staging R2 keys: $STAGE_KEYS"
     # shellcheck disable=SC2086
@@ -798,12 +760,7 @@ say "fetching \$LEG_OUT"
 mkdir -p "$OUT/remote"
 retain_results || die "result retention failed; teardown will retry and refuses deletion on failure"
 T_FETCHED=$(now)
-if [ -f "$OUT/remote/leg_out/bincache/uploads.tsv" ]; then
-    sh "$ROOT/tools/bincache_leg.sh" promote "$OUT/remote/leg_out/bincache" > "$OUT/bincache_promote.log" 2>&1 || true
-    say "$(tail -1 "$OUT/bincache_promote.log")"
-fi
 [ -f "$OUT/remote/leg_out/cache.tsv" ] && sed 's/^/    cache: /' "$OUT/remote/leg_out/cache.tsv"
-[ -f "$OUT/remote/leg_out/bincache/provenance.tsv" ] && cut -f2,3,5 "$OUT/remote/leg_out/bincache/provenance.tsv" | sed 's/^/    bincache: /'
 _cmd_exit=$(cat "$OUT/remote/leg_out/cmd.exit" 2>/dev/null || echo missing)
 say "command exit: $_cmd_exit   results: $OUT"
 [ "$_cmd_exit" = 0 ]

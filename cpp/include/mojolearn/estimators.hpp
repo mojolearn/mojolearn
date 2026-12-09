@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1093449585099977346LL;
+inline constexpr std::int64_t schema_hash = 423197716306012223LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -10485,11 +10485,13 @@ public:
         std::optional<Value> numeric_mode;
         /// str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
+        /// Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which refuses an unknown one in its words).
+        Keywords kwargs;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(42);
+            pack_values.reserve(43);
             if (n_estimators) pack_values.add("n_estimators", *n_estimators);
             if (max_depth) pack_values.add("max_depth", *max_depth);
             if (learning_rate) pack_values.add("learning_rate", *learning_rate);
@@ -10532,6 +10534,7 @@ public:
             if (monotone_penalty) pack_values.add("monotone_penalty", *monotone_penalty);
             if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
             if (device) pack_values.add("device", *device);
+            pack_values.add_all(kwargs);
             return pack_values;
         }
     };
@@ -10729,11 +10732,13 @@ public:
         std::optional<Value> numeric_mode;
         /// str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
+        /// Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which refuses an unknown one in its words).
+        Keywords kwargs;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(42);
+            pack_values.reserve(43);
             if (n_estimators) pack_values.add("n_estimators", *n_estimators);
             if (max_depth) pack_values.add("max_depth", *max_depth);
             if (learning_rate) pack_values.add("learning_rate", *learning_rate);
@@ -10776,6 +10781,7 @@ public:
             if (monotone_penalty) pack_values.add("monotone_penalty", *monotone_penalty);
             if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
             if (device) pack_values.add("device", *device);
+            pack_values.add_all(kwargs);
             return pack_values;
         }
     };

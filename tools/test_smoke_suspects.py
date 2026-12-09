@@ -20,7 +20,8 @@ def test_changed_files_map_to_families_or_everything():
     why, fams, _ = S.families_for_changes(["tools/bench_board_extra.py"])
     assert why is None and set(fams) == {"algos"}
     for shared in ("tools/bench_board_params.py", "tools/race_fairness.py", "tools/smoke_worker.py",
-                   "tools/bench_board.py", "bindings/mojolearn/ensemble.py", "bindings/x.mojo"):
+                   "tools/bench_board.py", "python_capi/mojolearn_capi/_runtime.py", "capi/mojolearn_core.h",
+                   "bindings/x.mojo"):
         assert S.families_for_changes([shared])[0], shared
     assert S.families_for_changes(["docs/a.md"]) == (None, {}, {"docs/a.md": "test, doc or result file"})
 

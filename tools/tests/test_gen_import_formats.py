@@ -20,7 +20,7 @@ _spec = importlib.util.spec_from_file_location("gen_import_formats", ROOT / "too
 gen = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gen)
 
-OUTPUTS = (gen.MOJO_OUT, gen.API_OUT, gen.PY_OUT, gen.DOC_OUT, gen.RD_OUT)
+OUTPUTS = (gen.MOJO_OUT, gen.API_OUT, gen.DOC_OUT, gen.RD_OUT)
 #: every file the generator reads or writes (a copy of them is a tree it runs on)
 TREE = ([gen.DATA_DIR + "/" + kind + ".json" for kind in gen.KINDS] + list(OUTPUTS)
         + [gen.LOWERING, gen.PLANNER, gen.PRETOKENIZE, gen.EXCLUDE])

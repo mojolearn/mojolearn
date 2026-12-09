@@ -58,21 +58,17 @@ def user_chose_workers(pytest_args):
 
 
 #: THE INSTALLED-RUNTIME BOOTSTRAP: `python -I -c INSTALLED_BOOTSTRAP <tests root> <pytest args>`. It preloads
-#: the installed runtime under isolated Python, then attaches ONLY its test namespace (mojolearn.tests) to the
-#: source tests root, so relative fixtures keep their package names and Path(__file__).resolve() still sees
-#: repository evidence. Shared with tools/ops/wheel_verify_smoke.py (one process per test file).
-INSTALLED_BOOTSTRAP = '''import importlib.util, pathlib, sys
+#: the installed runtime (the shipped wheel's package, `mojolearn`) under isolated Python and refuses a runtime from
+#: the source tree, then runs pytest. The shipped adapter's tests (python_capi/tests) are not a package, so no test
+#: namespace is attached (the old package's `mojolearn.tests` namespace went with it). Shared with
+#: tools/ops/wheel_verify_smoke.py (one process per test file).
+INSTALLED_BOOTSTRAP = '''import pathlib, sys
 import mojolearn, pytest
 root = pathlib.Path(sys.argv.pop(1)).resolve()
 runtime = pathlib.Path(mojolearn.__file__).resolve()
 if root.parent in runtime.parents:
     raise SystemExit('refusing source runtime in installed qualification')
 print('Installed runtime:', runtime, flush=True)
-spec = importlib.util.spec_from_file_location('mojolearn.tests', root/'__init__.py', submodule_search_locations=[str(root)])
-tests = importlib.util.module_from_spec(spec)
-sys.modules['mojolearn.tests'] = tests
-mojolearn.tests = tests
-spec.loader.exec_module(tests)
 raise SystemExit(pytest.main(sys.argv[1:]))
 '''
 
@@ -92,7 +88,7 @@ def heaviest_first(files, order_tsv):
             name = parts[2].split('::', 1)[0]
             totals[name] = totals.get(name, 0.0) + float(parts[0])
     def total(path):
-        # nodeids are relative to bindings/ (the rootdir; python/ until lane SPLIT); match on that suffix
+        # nodeids are relative to the pytest rootdir; match on that suffix
         text = Path(path).as_posix()
         for name, seconds in totals.items():
             if text == name or text.endswith('/' + name):
@@ -160,7 +156,7 @@ def main(argv=None):
         pytest_args = pytest_args[1:]
     if args.installed:
         # Stays one process: xdist workers are fresh interpreters and would not
-        # carry the mojolearn.tests namespace INSTALLED_BOOTSTRAP attaches.
+        # carry the isolated installed preload INSTALLED_BOOTSTRAP makes.
         return subprocess.call([sys.executable, '-I', '-c', INSTALLED_BOOTSTRAP, str(args.tests_root),
                                 '-q', '--import-mode=importlib',
                                 *map(str, suites['pytest']), *pytest_args])

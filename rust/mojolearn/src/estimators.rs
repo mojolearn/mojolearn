@@ -209,7 +209,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1093449585099977346;
+pub const SCHEMA_HASH: i64 = 423197716306012223;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -26399,7 +26399,7 @@ impl GradientBoostingClassifierBuilder {
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
-    /// words).
+    /// words; its **kwargs alias names pass through to the core).
     pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.params.set(name, value);
         self
@@ -26931,7 +26931,7 @@ impl GradientBoostingRegressorBuilder {
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
-    /// words).
+    /// words; its **kwargs alias names pass through to the core).
     pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.params.set(name, value);
         self

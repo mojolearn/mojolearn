@@ -199,9 +199,12 @@ def test_workflow_shape():
     assert set(on) == {"workflow_dispatch"}  # manual only (light-checks.yml)
     inputs = on["workflow_dispatch"]["inputs"]
     assert inputs["filter"]["default"] == "*" and inputs["column"]["default"] == "cpu" and "ref" in inputs
-    assert set(wf["jobs"]) == {"plan", "host-parse", "device-parse", "apple-parse", "device-parse-triage",
-                               "device-parse-retry", "device-parse-verdict", "build", "check", "summary"}
-    assert inputs["suite"]["default"] == "all"
+    # (lane old-python-core r3, 2026-12-08: host-parse, device-parse (triage, retry, verdict) and apple-parse elaborated
+    # the old package's merged binding groups; they are deleted with them, and so are their assertions here)
+    assert set(wf["jobs"]) == {"plan", "build", "check", "summary"}
+    assert inputs["suite"]["default"] == "all" and not any(k.startswith("apple_") for k in inputs)
+    assert "PARSE_LIMIT_SECONDS" not in wf.get("env", {})
+    assert set(wf["jobs"]["plan"]["outputs"]) == {"matrix", "count", "sha"}
     # every job body is a step of tools/ops/native_checks_steps.sh (lane fx-cpu-box-checks, 2026-11-19), checked out from
     # the workflow's own commit at .wf/ so the workflow on main runs on any older ref; the CPU box runs the same steps
     steps_sh = (ROOT / "tools/ops/native_checks_steps.sh").read_text()
@@ -215,42 +218,10 @@ def test_workflow_shape():
         return st[0]
     runs("plan", "plan")
     plan = body("plan")
-    assert "merged_bindings.py plan --dir host --platform linux --byte-lm 0 --layout release" in plan
-    # one parse script for every parse job (lane fx-trees-device-parse, 2026-11-19)
-    assert "PARSE_GROUP_SH" not in wf.get("env", {})
-    script = body("parse_group")
-    assert "--emit llvm --no-optimization" in script and "MOJOLEARN_COLUMN_CPU" in script  # parse only, no codegen
-    assert "merged_bindings.py root" in script and wf["jobs"]["host-parse"]["strategy"]["fail-fast"] is False
-    # a limit, never a lowered -j (`limited` is `timeout -k 60`, or the same rule in Python on macOS, which has none)
-    assert 'limited "$limit" pixi run mojo build -j "$cores"' in script and 'timeout -k 60 "$@"' in script
-    assert "cores=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)" in script
-    assert "memory.peak" in script and 'result-$KEY.txt' in script
-    for job in ("host-parse", "device-parse", "device-parse-retry"):
-        step = runs(job, "parse-group")
-        assert step["timeout-minutes"] <= 30 and step["env"]["KIND"] == ("host" if job == "host-parse" else "device")
-        upload = wf["jobs"][job]["steps"][-1]
-        assert upload["if"] == "always()" and "out/*.txt" in upload["with"]["path"]
-    assert wf["jobs"]["device-parse"]["continue-on-error"] is True  # the verdict decides from the last attempt
-    assert "PARSE_SPLIT" in plan and "_mojolearn_native_trees" in plan
-    assert wf["jobs"]["host-parse"]["name"].startswith("host-parse")
-    # device-parse (lane fx-build-tools, 2026-11-18): the identical device groups with the sm_89 column's flags
-    assert "merged_bindings.py plan --dir identical --platform linux --byte-lm 1 --layout release" in plan
-    assert "--target-accelerator sm_89" in script
-    assert "MOJOLEARN_COLUMN_NVIDIA" in script and "MOJOLEARN_NUMERIC_IDENTICAL=1" in script
-    assert wf["jobs"]["device-parse"]["name"].startswith("device-parse")
-    assert wf["jobs"]["device-parse-retry"]["name"].startswith("device-parse retry ")
-    assert not wf["jobs"]["device-parse-verdict"]["name"].startswith(("host-parse", "device-parse"))
-    # apple-parse (lane fx-apple-fast-ci, 2026-11-20): the Apple sets cross-elaborated on Linux; its own suite, never `all`
-    step = runs("apple-parse", "parse-group")
-    assert step["env"]["KIND"] == "${{ matrix.kind }}" and step["env"]["CLS"] == "${{ matrix.cls }}"
-    assert wf["jobs"]["apple-parse"]["runs-on"] == "ubuntu-latest"  # no job of this workflow runs on a Mac
-    assert all("macos" not in str(job.get("runs-on")) for job in wf["jobs"].values())
-    assert wf["jobs"]["apple-parse"]["strategy"]["fail-fast"] is False
-    assert 'if [ "$IN_SUITE" = apple-parse ]; then' in plan and "apple_fast_check.py\" plan" in plan
-    assert "--target-triple arm64-apple-macosx11.0 --target-cpu apple-m1" in script
-    assert 'apple-fast) flags="$accel_flags" ;;' in script  # the legacy fast set: no MOJOLEARN_NUMERIC_IDENTICAL
-    assert 'metal1) accel_flags="--target-accelerator metal:1" ;;' in script
-    runs("build", "build"), runs("check", "shard"), runs("summary", "summary"), runs("device-parse-verdict", "verdict")
+    assert "native_checks_report.py plan" in plan and "merged_bindings" not in plan
+    assert "step_parse_group" not in steps_sh and "step_verdict" not in steps_sh
+    assert all("macos" not in str(job.get("runs-on")) for job in wf["jobs"].values())  # no job runs on a Mac
+    runs("build", "build"), runs("check", "shard"), runs("summary", "summary")
     build = body("build")
     # the column's TestSuite group programs (lane ts-build): their defines and target come from native_testsuite.sh
     assert 'native_testsuite.sh build "$IN_COLUMN"' in build and "native_checks_report.py result" in build

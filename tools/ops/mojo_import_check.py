@@ -3,9 +3,9 @@
 
 For each `from X import a, b as c`, `import X` and `import X as Y` (plus the
 `Y.name` uses of a module alias), resolve X the way the build does
-(tools/bincache.py `parse_imports` and `resolve`, import roots: the repo root
-and `bindings/`, the two `-I` roots of every build line, plus the importer's
-own directory) and report:
+(tools/bincache.py `parse_imports` and `resolve`, import roots: the repo root,
+the C library build's `-I` root (the old second root `bindings/` went with the
+old package, 2026-12-08), plus the importer's own directory) and report:
 
   MISSING_MODULE  <file>:<line>  <module>            module X names this tree and no file matches
   MISSING_NAME    <file>:<line>  <module>  <name>    X resolves but defines / re-exports no `name`
@@ -55,17 +55,13 @@ KNOWN_DEAD = {
         "its arms MOJOLEARN_IDN_TSQR_REUSE and MOJOLEARN_IDN_TSQR_STRIP_UPDATE are tombstoned",
     "experiments/performance_ideas/I22/reuse_check.mojo":
         "as I22/check.mojo",
-    "tests/boundary/classical_owner_lifetime_compile.mojo":
-        "imports bindings.classical_metadata/_ridge/_ols, replaced by typed owners in 257da15ef9, fc1ae0c62e, a209b57325",
-    "tests/boundary/metrics_program_fields_compile.mojo":
-        "imports _metrics_run, replaced by the typed plan runner (_metrics_run_plan) in 09b2e394c0",
 }
 
 
 def _init(root):
     global ROOT, INCS
     ROOT = Path(root).resolve()
-    INCS = [ROOT, ROOT / "bindings"]
+    INCS = [ROOT]
     bincache.cache_directory_listings(True)
 
 

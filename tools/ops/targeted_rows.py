@@ -15,15 +15,10 @@ SELECT (the Mac, seconds; writes the rows file the job reads as PC_ROWS):
     slower         any of its compare rows (recipe, extra or internal) is slower than --slower against the on-box
                    0.8.55 column of the given compare (never the stored or best-ever columns: those never flag);
     paper          a paper recipe row flagged REGRESSION in the given compare;
-    changed        its lane's source closure changed between --changed-since and HEAD: the lane's public estimator
-                   (the race's recorded call, else the lane's ours_class) -> the module that defines it
-                   (mojolearn/__init__.py _LAZY_NAMES) -> the bindings that module names (`_mojolearn_<x>`) -> each
-                   binding's build-script closure digest from tools/release_reuse.py facts_for_commit (the build
-                   reuse's own identity code: a binding whose digest differs between the two commits is changed),
-                   plus the module file itself. The Python side stops at the defining module: every module reaches
-                   all 127 package files through the package's shared imports, so a deeper walk would select every
-                   row for any Python edit. A race whose mapping is uncertain (no recorded call, no module, no binding
-                   with a build script, a lane the stored board never ran) is included ("changed?");
+    changed        its source closure changed between --changed-since and HEAD: every race runs through the one C
+                   library (capi/mojolearn_core_capi.mojo), so a changed file of that library's Mojo import closure
+                   (tools/bincache.py import_closure over each commit's `git archive`) selects every race the stored
+                   board ran; a race the stored board never ran is included ("changed?");
     internal       the one internal call-overhead row (tools/race_fairness.py INTERNAL_CALL_OVERHEAD_LANE).
   Rows go in that order (paper, slower worst first, changed, internal): the job times them in file order, so a cap
   kill loses the least wanted rows. It prints the count per reason, rows the compare had that the board no longer
@@ -73,13 +68,11 @@ BOX HELPERS (tools/ops/paper_compare_job.sh, CPU, seconds):
              verdict, then the direction reading (cells faster/flat/slower on the raw ratio, min and max, ONE-WAY), and
              every cell or race without a time with its reason).
 
-PARALLEL PLAN (HARD RULE, 2026-11-07): the two commits' closure facts (git archive + the Mojo import walk, about two
-minutes each) are computed at once in two processes; everything else is a pass over JSON in one process (seconds,
+PARALLEL PLAN (HARD RULE, 2026-11-07): the two commits' C library closures (git archive + the Mojo import walk) are computed at once in two processes; everything else is a pass over JSON in one process (seconds,
 nothing worth a core). On the box the timed races are serial by nature (one process on the GPU); the job's installs,
 smokes and compare use every cgroup core.
 """
 import argparse
-import ast
 import json
 import os
 import re
@@ -130,8 +123,8 @@ PREP_S = 260
 DEFAULT_CAP_MIN = 230       # under tools/nvidia_central.sh's 240-minute cap, with the job's own teardown
 DEFAULT_CHUNK_S = 600
 DEFAULT_SEED = 20261117
-BINDING_RE = re.compile(r"_mojolearn_[a-z0-9_]+")
-CALL_RE = re.compile(r"^\s*(mojolearn(?:\.[A-Za-z_][A-Za-z0-9_]*)+)")
+#: the C library's root (tools/ops/capi_build.sh root=): every race's estimator is reached through it
+CAPI_ROOT = "capi/mojolearn_core_capi.mojo"
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -266,128 +259,49 @@ def compare_rows(doc):
     return out
 
 
-def lazy_names(pkg):
-    """mojolearn/__init__.py _LAZY_NAMES: {public name: '.module' or None (a submodule)}."""
-    tree = ast.parse((Path(pkg) / "__init__.py").read_text())
-    for n in tree.body:
-        if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "_LAZY_NAMES":
-            return ast.literal_eval(n.value)
-    return {}
+def _library_closure(args):
+    """{rel: sha256} of the C library's Mojo import closure (CAPI_ROOT, include root the tree) at one revision, read
+    from `git archive` (tools/bincache.py revision_tree / import_closure: the build cache's own walk), never a
+    checkout."""
+    root, revision = args
+    import bincache as BC
+    tree = BC.revision_tree(root, revision)
+    files, _ = BC.import_closure(tree, [tree / CAPI_ROOT], [tree])
+    return files
 
 
-def module_file(pkg, dotted):
-    """The file of a package module ('.x.y' or 'x.y'), or None."""
-    rel = [p for p in dotted.lstrip(".").split(".") if p]
-    base = Path(pkg).joinpath(*rel) if rel else Path(pkg)
-    if (base / "__init__.py").is_file():
-        return base / "__init__.py"
-    f = base.with_suffix(".py")
-    return f if f.is_file() else None
-
-
-def race_module(race, lazy, pkg):
-    """(module file relative to the repo, why not) of a stored board race: its recorded call (`mojolearn.X(...)`),
-    else its lane's ours_class."""
-    names = []
-    for c in (race.get("cells") or []) + (race.get("infer_cells") or []):
-        call = c.get("call") if str(c.get("arm", "")).startswith("ours") else None
-        if isinstance(call, str):
-            names.append(call)
-    lc = race.get("lane_config") if isinstance(race.get("lane_config"), dict) else {}
-    if isinstance(lc.get("ours_class"), str):
-        names.append(lc["ours_class"])
-    for text in names:
-        m = CALL_RE.match(text)
-        if not m:
-            continue
-        parts = m.group(1).split(".")[1:]
-        if len(parts) == 1 and parts[0] in lazy:
-            mod = lazy[parts[0]] or "." + parts[0]
-        elif parts and parts[0] in lazy and lazy[parts[0]] is None:
-            mod = "." + parts[0]                        # mojolearn.<submodule>.<name>
-        else:
-            continue
-        f = module_file(pkg, mod)
-        if f is not None:
-            return f, None
-    return None, "no public estimator recorded" if not names else "no module for %s" % names[0][:60]
-
-
-def module_bindings(path):
-    return sorted(set(BINDING_RE.findall(Path(path).read_text(errors="replace"))))
-
-
-def script_of(binding):
-    return "build.sh" if binding == "_mojolearn" else "build_" + binding[len("_mojolearn_"):] + ".sh"
-
-
-def _facts(args):
-    commit, cache = args
-    import release_reuse as RR
-    return RR.facts_for_commit(commit, cache)
-
-
-def closure_change(since, head, cache_dir, root=ROOT):
-    """({build script: changed?}, [changed files]) between two commits, from tools/release_reuse.py's facts (the
-    build reuse's closure digests): both commits' facts at once (two processes)."""
+def closure_change(since, head, root=ROOT):
+    """[the C library closure's files that differ between two commits]: both commits' closures at once (two
+    processes)."""
     with ProcessPoolExecutor(2) as ex:
-        old, new = list(ex.map(_facts, [(since, cache_dir), (head, cache_dir)]))
-    oc, nc = old.get("closures") or {}, new.get("closures") or {}
-    changed = {s: (oc.get(s) or {}).get("digest") != (nc.get(s) or {}).get("digest") or nc.get(s) is None
-               for s in set(oc) | set(nc)}
-    files = subprocess.run(["git", "-C", str(root), "diff", "--name-only", since, head], capture_output=True,
-                           text=True, check=True).stdout.split()
-    return changed, files, nc
+        old, new = list(ex.map(_library_closure, [(str(root), since), (str(root), head)]))
+    return sorted(f for f in set(old) | set(new) if old.get(f) != new.get(f))
 
 
-def changed_races(plan_ids, board, since, head="HEAD", cache_dir=None, root=ROOT):
-    """({race id: 'changed' | 'changed?'}, notes) for the planned races whose lane closure changed (module docstring)."""
+def changed_races(plan_ids, board, since, head="HEAD", root=ROOT):
+    """({race id: 'changed' | 'changed?'}, notes) for the planned races whose closure changed (module docstring).
+
+    old-python-core r3 L (2026-12-08): every race runs through ONE C library (libmojolearn_core, root CAPI_ROOT), so
+    its closure is every race's closure: a change to any of its files selects every race the stored board ran
+    ("changed"); a race the stored board never ran is still included ("changed?"). The old map (public estimator ->
+    the old package's module -> its `_mojolearn_<x>` bindings -> each binding's build-script closure digest from
+    tools/release_reuse.py) went with the old package (bindings/, deleted); when the library is built in split units
+    (lane split-build), key this on the unit of the race's estimator."""
     head_sha = subprocess.run(["git", "-C", str(root), "rev-parse", head], capture_output=True, text=True,
                               check=True).stdout.strip()
-    cache = cache_dir or str(Path.home() / "mojolearn-evidence" / "targeted" / "facts-cache")
-    scripts, files, closures = closure_change(since, head_sha, cache, root)
-    files = set(files)
-    pkg = root / "bindings" / "mojolearn"
-    lazy = lazy_names(pkg)
+    files = closure_change(since, head_sha, root)
     races = (board or {}).get("races") or {}
-    out, why_uncertain, mod_cache = {}, {}, {}
+    out, never_ran = {}, 0
     for rid in plan_ids:
-        race = races.get(rid)
-        if race is None:
+        if rid not in races:
             out[rid] = "changed?"
-            why_uncertain[rid] = "the stored board never ran it"
-            continue
-        f, why = race_module(race, lazy, pkg)
-        if f is None:
-            out[rid] = "changed?"
-            why_uncertain[rid] = why
-            continue
-        if f not in mod_cache:
-            binds = [b for b in module_bindings(f) if script_of(b) in closures]
-            mod_cache[f] = binds
-        binds = mod_cache[f]
-        if not binds:
-            out[rid] = "changed?"
-            why_uncertain[rid] = "%s names no binding with a build script" % f.relative_to(root)
-            continue
-        if str(f.relative_to(root)) in files or any(scripts.get(script_of(b)) for b in binds):
+            never_ran += 1
+        elif files:
             out[rid] = "changed"
-    n_changed = sum(1 for s, c in scripts.items() if c)
-    shared = {}
-    for s, c in scripts.items():
-        for src in (closures.get(s) or {}).get("sources") or []:
-            if src in files:
-                shared[src] = shared.get(src, 0) + 1
-    widest = sorted(shared.items(), key=lambda kv: -kv[1])[:5]
-    notes = ["closures changed %d of %d build scripts (tools/release_reuse.py digests %s..%s)"
-             % (n_changed, len(scripts), since[:10], head_sha[:10]),
-             "widest changed closure files: " + ", ".join("%s (%d scripts)" % kv for kv in widest)]
-    if why_uncertain:
-        kinds = {}
-        for w in why_uncertain.values():
-            k = re.sub(r" for .*| names no .*", "", w)
-            kinds[k] = kinds.get(k, 0) + 1
-        notes.append("uncertain mapping (included): " + ", ".join("%s %d" % kv for kv in sorted(kinds.items())))
+    notes = ["C library closure (%s): %d files changed %s..%s%s"
+             % (CAPI_ROOT, len(files), since[:10], head_sha[:10], (": " + ", ".join(files[:5])) if files else "")]
+    if never_ran:
+        notes.append("uncertain mapping (included): the stored board never ran it %d" % never_ran)
     return out, notes
 
 
@@ -713,7 +627,7 @@ def cmd_select(a):
     prior = PC.load_json(a.prior_board or os.path.join(d, "board-all-prior-%s" % PC.PAPER_VERSION, "board.json"))
     changed, notes = ({}, [])
     if a.changed_since:
-        changed, notes = changed_races(plan_ids, board, a.changed_since, cache_dir=a.facts_cache)
+        changed, notes = changed_races(plan_ids, board, a.changed_since)
     rows, counts, gone, guessed = select(doc, plan_ids, a.slower, board, prior, changed)
     head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short=12", "HEAD"], capture_output=True,
                           text=True).stdout.strip()
@@ -1325,7 +1239,6 @@ def build_select_parser():
     p.add_argument("--out", default=None, help="the rows file (default ~/mojolearn-evidence/targeted/rows-<head>.tsv)")
     p.add_argument("--cap-min", type=float, default=DEFAULT_CAP_MIN)
     p.add_argument("--chunk-s", type=int, default=DEFAULT_CHUNK_S)
-    p.add_argument("--facts-cache", default=None, help="tools/release_reuse.py facts cache dir")
     p.add_argument("--own-only", action="store_true",
                    help="the rows a MERGED fix covers (the lanes' per-row result files, --results-dir) plus the "
                         "internal call-overhead row, timed on our new wheel only against the stored baseline")

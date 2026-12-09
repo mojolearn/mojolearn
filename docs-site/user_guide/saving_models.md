@@ -82,7 +82,7 @@ came from. `host_model` also opens linear, ridge, logistic, PCA, truncated SVD, 
 lasso, elastic net, kernel ridge, Nystroem and random Fourier feature files. A format it does not serve
 is refused with the format tag the file carries.
 
-The CPU bindings compute `identical` bits only. They return the same dtypes the GPU estimators return
+The CPU column computes `identical` bits only. They return the same dtypes the GPU estimators return
 for the same file. On a CPU-only install, `Estimator.load(path)` followed by `predict` also runs on the
 CPU for the families listed under "Prediction from a saved model" in
 [Devices and the CPU](devices.md#the-cpu-surface).

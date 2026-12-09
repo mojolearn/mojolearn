@@ -10,8 +10,8 @@ from support import capture_main,binding_check,consumed
 
 def exercise(args):
     import numpy as np
-    from mojolearn.training import chunked_lm_head_loss,linear_forward,linear_backward,cross_entropy,SGD
-    from mojolearn import _mojolearn_training as binding
+    # through the shipped adapter (2026-12-08, lane old-python-core r3 E)
+    from mojolearn_capi.training import chunked_lm_head_loss,linear_forward,linear_backward,cross_entropy,SGD
     cases={}
     for vocabulary,logit_scale in ((1031,1),(4099,1),(1031,128)):
         rng=np.random.default_rng(619);rows,width=31,37
@@ -56,5 +56,5 @@ def exercise(args):
              metrics=dict(final_loss=dict(value=final,rtol=1e-3,atol=1e-5),oracle_error=dict(value=abs(final-ref),rtol=.1,atol=1e-5),gradient_error=dict(value=grad_error,rtol=.1,atol=1e-5)),
              train_step_ms=times,gradient_check_ms=gradient_check_ms,learning_curve=curve,requested_logits_ms=logits_ms,
              nominal_logits_bytes=rows*vocabulary*4,candidate_workspace_policy='vocabulary tiles with required gradients')
-    return dict(binding=binding_check(binding,'training'),cases=cases)
+    return dict(binding=binding_check(),cases=cases)
 if __name__=='__main__':capture_main(exercise)

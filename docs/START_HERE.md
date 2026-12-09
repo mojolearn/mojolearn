@@ -31,10 +31,10 @@ The test tools live in a separate pixi environment, used as
 
 ## 3. Build
 
-Each Python extension is built by its own script under `bindings/`. For
-example, `sh bindings/build_gbdt.sh` builds the gradient boosting binding
-and `sh bindings/build_gbdt_host.sh` builds its CPU counterpart. Build only
-the bindings for the code you are changing.
+Everything is one C library, `libmojolearn_core`, built by
+`pixi run capi-build` (`tools/ops/capi_build.sh`) into `build/capi/`. Every
+language package, Python included (`python_capi/`), is an adapter over that
+library and needs no build of its own.
 
 ## 4. Run a check
 
@@ -48,14 +48,13 @@ tasks named `check-*`, for example `pixi run check-hist` or
 `pixi run check-bootstrap`. Each prints the numeric mode it compiled in, the
 device it ran on and what it compared.
 
-For one algorithm on the CPU, with a bounded time budget, use the iteration
-runner.
+The verification runs in the core. One column of it, on the CPU:
 
 ```sh
-pixi run -e test test-algo --lane transformer --plan
+pixi run -e test core-verify-column --target host OUT
 ```
 
-[TEST_RUNTIME.md](TEST_RUNTIME.md) explains its options. The installed-wheel
+The Python adapter's tests run with `pixi run -e test test-python`. The installed-wheel
 verifier is described in [VERIFY.md](VERIFY.md).
 
 ## 5. Good first contributions

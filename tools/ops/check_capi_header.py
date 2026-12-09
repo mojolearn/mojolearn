@@ -234,6 +234,8 @@ def mojo_name(define):
              "MOJOLEARN_STRIDED_SWAP": ("admission", "ADMIT_STRIDED_SWAP"),
              # lane adapters-cost round 2: the Rata Die epoch flag of a strided date-time
              "MOJOLEARN_STRIDED_EPOCH_RATA_DIE": ("admission", "ADMIT_STRIDED_EPOCH_RATA_DIE"),
+             # lane old-python-core r3 NA: int32 elements with R's NA (INT32_MIN read as NaN)
+             "MOJOLEARN_STRIDED_INT_NA": ("admission", "ADMIT_STRIDED_INT_NA"),
              "MOJOLEARN_LAYOUT_Y_MATRIX": ("present", "MEMBER_Y_MATRIX"),
              "MOJOLEARN_CALL_FORM_DST": ("present_entry", "PRESENT_CALL_DST"),
              "MOJOLEARN_CALL_FORM_RESULT": ("present_entry", "PRESENT_CALL_RESULT"),

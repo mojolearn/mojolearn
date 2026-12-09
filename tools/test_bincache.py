@@ -846,145 +846,18 @@ if __name__ == "__main__":
 # closure-v2 for bindings/merged_build.sh (2026-11-04)
 # ---------------------------------------------------------------------------
 
-MERGED_SCRIPT = """#!/bin/sh
-. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"
-PY=${MOJOLEARN_MERGED_PYTHON:-python3}
-plan=$("$PY" tools/merged_bindings.py plan --dir x)
-# `mojo build` of a generated root: script_plan cannot read it literally
-"$@" build -j "${MOJOLEARN_COMPILE_JOBS:-2}" ${MOJOLEARN_MOJO_BUILD_FLAGS:-} -I . -I bindings "$root" -o x
-mkdir -p bindings/mojolearn/identical
-printf 'merged %s\\n' "$*" > bindings/mojolearn/identical/.tmp.so
-mv bindings/mojolearn/identical/.tmp.so bindings/mojolearn/identical/_mojolearn_native_a.so
-"""
+# (lane old-python-core r3, 2026-12-08: MergedClosureTests keyed merged binding groups through a copy of
+# tools/merged_bindings.py, deleted with the old package's binding groups; its merged-group tests are deleted with it,
+# recoverable at 59f6732427. The generated-table test, which is not about merged groups, stays below.)
 
 
-def make_merged_repo(root):
-    root = Path(root)
-    make_repo(root)
-    (root / "tools").mkdir(exist_ok=True)
-    shutil.copy(Path(__file__).resolve().parent / "merged_bindings.py", root / "tools" / "merged_bindings.py")
-    (root / "bindings" / "merged_build.sh").write_text(MERGED_SCRIPT)
-    (root / "bindings" / "build_defines.sh").write_text("MOJOLEARN_BUILD_DEFINE_FLAGS=${MOJOLEARN_BUILD_DEFINES:-}\n")
-    (root / "kernels").mkdir()
-    for name, imports in (("_mojolearn_a1", "from kernels import ka\nfrom core import g\n"),
-                          ("_mojolearn_a2", "from kernels import ka\n"),
-                          ("_mojolearn_b1", "from kernels import kb\nfrom core import g\n"),
-                          ("_mojolearn_t", "from tokenizer.impl.unicode_table_generated import TABLE\n"
-                                           "from tokenizer.impl import unicode_class\n")):
-        (root / "bindings" / (name + ".mojo")).write_text(
-            imports + "from std.python import PythonObject\n\n\ndef build_%s() -> PythonObject:\n    pass\n" % name)
-    (root / "kernels" / "ka.mojo").write_text("fn ka(): pass\n")
-    (root / "kernels" / "kb.mojo").write_text("fn kb(): pass\n")
-    (root / "tokenizer" / "impl").mkdir(parents=True)
-    (root / "tokenizer" / "tools").mkdir()
-    (root / "tokenizer" / "__init__.mojo").write_text("")
-    (root / "tokenizer" / "impl" / "__init__.mojo").write_text("")
-    (root / "tokenizer" / "impl" / "unicode_class.mojo").write_text('comptime UNICODE_VERSION_PINNED = "15"\n')
-    (root / "tokenizer" / "tools" / "gen_unicode_categories.py").write_text("print('gen')\n")
-    (root / "bindings" / "merged_groups.json").write_text(json.dumps({
-        "index_file": "_mojolearn_merged.json",
-        "dirs": {"identical": {"path": "bindings/mojolearn/identical", "optional": {},
-                               "groups": {"_mojolearn_native_a": ["_mojolearn_a1", "_mojolearn_a2"],
-                                          "_mojolearn_native_b": ["_mojolearn_b1"],
-                                          "_mojolearn_native_t": ["_mojolearn_t"]}},
-                 "host": {"path": "bindings/mojolearn/host", "optional": {}, "groups": {}}},
-        "darwin_metal1": [], "darwin_metal1_suffix": "_m1"}))
-    return root
-
-
-class MergedClosureTests(unittest.TestCase):
-    def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
-        self.addCleanup(self.td.cleanup)
-        self.repo = make_merged_repo(Path(self.td.name) / "repo").resolve()
-
-    def key(self, group, env=None, plat="linux"):
-        env = dict({"MOJOLEARN_GPU_ARCHS": "sm_89"}, **(env or {}))
-        return bc.key_fields(self.repo, self.repo / "bindings/merged_build.sh", ["gpu", "--group", group], env,
-                             "img", dev_arch="sm_89", os_info=dict(OS), plat=plat)
-
-    def test_a_merged_group_keys_its_own_members_closure(self):
-        f = self.key("_mojolearn_native_a")
-        self.assertEqual(f["source"]["scope"], "closure")
-        self.assertEqual(f["merged"][0]["members"], ["_mojolearn_a1", "_mojolearn_a2"])
-        self.assertNotIn("device_arch", f, "a merged GPU build names its target; the box GPU is not an input")
-        _, closure = bc.key_fields_closure(self.repo, self.repo / "bindings/merged_build.sh",
-                                           ["gpu", "--group", "_mojolearn_native_a"],
-                                           {"MOJOLEARN_GPU_ARCHS": "sm_89"}, "img", os_info=dict(OS), plat="linux")
-        self.assertIn("kernels/ka.mojo", closure)
-        self.assertNotIn("kernels/kb.mojo", closure)
-        self.assertNotIn("core/unrelated.mojo", closure)
-
-    def test_an_edit_in_one_group_leaves_the_other_groups_keys(self):
-        a, b = bc.key_of(self.key("_mojolearn_native_a")), bc.key_of(self.key("_mojolearn_native_b"))
-        (self.repo / "kernels" / "kb.mojo").write_text("fn kb(): return\n")
-        self.assertEqual(bc.key_of(self.key("_mojolearn_native_a")), a)
-        self.assertNotEqual(bc.key_of(self.key("_mojolearn_native_b")), b)
-        # a shared file moves both
-        (self.repo / "core" / "g.mojo").write_text("fn g(): return\n")
-        self.assertNotEqual(bc.key_of(self.key("_mojolearn_native_a")), a)
-
-    def test_membership_and_root_text_are_keyed_per_group(self):
-        a, b = bc.key_of(self.key("_mojolearn_native_a")), bc.key_of(self.key("_mojolearn_native_b"))
-        m = json.loads((self.repo / "bindings/merged_groups.json").read_text())
-        m["dirs"]["identical"]["groups"]["_mojolearn_native_b"] = ["_mojolearn_b1", "_mojolearn_t"]
-        del m["dirs"]["identical"]["groups"]["_mojolearn_native_t"]
-        (self.repo / "bindings/merged_groups.json").write_text(json.dumps(m))
-        self.assertEqual(bc.key_of(self.key("_mojolearn_native_a")), a, "another group's edit")
-        self.assertNotEqual(bc.key_of(self.key("_mojolearn_native_b")), b)
-        # A generator edit that does not change the root text moves nothing.
-        mb = self.repo / "tools" / "merged_bindings.py"
-        mb.write_text(mb.read_text() + "\n# a new subcommand would go here\n")
-        self.assertEqual(bc.key_of(self.key("_mojolearn_native_a")), a)
-
-    def test_the_slot_token_and_merged_key_do_not_split_a_group(self):
-        base = bc.key_of(self.key("_mojolearn_native_a"))
-        moved = self.key("_mojolearn_native_a", {"MOJOLEARN_SLOT_TOKEN": "18ecb160", "MOJOLEARN_MERGED_KEY": "a4",
-                                                 "MOJOLEARN_MERGED_PYTHON": "/x/python3",
-                                                 "MOJOLEARN_CUDA_CODE_FORMAT": "ptx"})
-        self.assertEqual(bc.key_of(moved), base)
-        self.assertNotEqual(bc.key_of(self.key("_mojolearn_native_a", {"MOJOLEARN_COMPILE_JOBS": "8"})), base)
-        self.assertNotEqual(bc.key_of(self.key("_mojolearn_native_a", {"MOJOLEARN_BUILD_DEFINES": "X=1"})), base)
-
-    def test_a_generated_source_is_keyed_by_its_generator_not_its_bytes(self):
-        before = bc.key_of(self.key("_mojolearn_native_t"))
-        (self.repo / "tokenizer/impl/unicode_table_generated.mojo").write_text("comptime TABLE = 1\n")
-        self.assertEqual(bc.key_of(self.key("_mojolearn_native_t")), before, "the first generator run")
-        (self.repo / "tokenizer/tools/gen_unicode_categories.py").write_text("print('gen2')\n")
-        self.assertNotEqual(bc.key_of(self.key("_mojolearn_native_t")), before)
-        a = bc.key_of(self.key("_mojolearn_native_a"))
-        (self.repo / "tokenizer/tools/gen_unicode_categories.py").write_text("print('gen3')\n")
-        self.assertEqual(bc.key_of(self.key("_mojolearn_native_a")), a, "only groups that import the table")
-
+class GeneratedTableTests(unittest.TestCase):
     def test_the_generated_table_matches_generated_sources(self):
         import generated_sources as gs
         self.assertEqual(set(bc.GENERATED_SOURCES), set(gs.GENERATED))
         for rel, (directory, pin) in bc.GENERATED_SOURCES.items():
             self.assertEqual(directory, gs.GENERATOR_DIRS[rel])
             self.assertIn(pin, gs.GENERATED[rel])
-
-    def test_an_unknown_group_or_argument_is_unkeyable(self):
-        with self.assertRaises(bc.UnkeyableBuild):
-            self.key("_mojolearn_native_nope")
-        with self.assertRaises(bc.UnkeyableBuild):
-            bc.key_fields(self.repo, self.repo / "bindings/merged_build.sh", ["gpu", "--bogus"], {}, "i",
-                          dev_arch="x", os_info=dict(OS), plat="linux")
-
-    def test_the_real_tree_keys_every_merged_group_without_a_fallback(self):
-        repo = Path(__file__).resolve().parents[1]
-        import merged_bindings as mb
-        for d in ("identical", "host"):
-            for plat in ("linux", "darwin"):
-                for stem, _, _ in mb.plan(d, plat, True):
-                    env = {"MOJOLEARN_PACKAGE_BYTE_LM": "1"}
-                    if d == "identical" and plat == "linux":
-                        env["MOJOLEARN_GPU_ARCHS"] = "sm_89"
-                    with self.subTest((d, plat, stem)):
-                        f = bc.key_fields(repo, repo / "bindings/merged_build.sh",
-                                          ["host" if d == "host" else "gpu", "--group", stem], env, "i",
-                                          dev_arch="none", os_info=dict(OS), plat=plat)
-                        self.assertEqual(f["source"]["scope"], "closure")
-                        self.assertLess(f["source"]["files"], len(bc.tree_sources(repo)))
 
 
 class ExplainSeedHotTests(unittest.TestCase):

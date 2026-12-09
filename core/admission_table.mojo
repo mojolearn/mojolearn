@@ -6,7 +6,9 @@ An X whose columns are not all numbers (text, Python cells, fixed-width text, Ar
 handed to the C library as ONE borrowed `mojolearn_table` descriptor listing its column PIECES (a chunked column is
 several pieces of one feature, in row order). Each piece is one of:
 
-  NUMBERS     a `mojolearn_strided` descriptor of rank 1 (any dtype core/admission_array.mojo admits)
+  NUMBERS     a `mojolearn_strided` descriptor of rank 1 (any dtype core/admission_array.mojo admits; R's integer and
+              logical columns as their own int32 with ADMIT_STRIDED_INT_NA, NA read as NaN there: lane
+              old-python-core r3 NA, no adapter converts them)
   CELLS       per-row cells as their exact kind says (a Python object column, list rows, a pandas object or Python
               string column): one tag byte per row (TABLE_CELL_*), one int64 word per row (an integer's value, a real's
               float64 bits) and the text cells' UTF-8 bytes with rows + 1 int64 offsets

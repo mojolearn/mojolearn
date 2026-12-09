@@ -522,7 +522,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1093449585099977346
+const schemaHash int64 = 423197716306012223
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -18685,7 +18685,7 @@ func (e *GradientBoostingClassifier) base() *Model {
 	return e.Model
 }
 
-// NewGradientBoostingClassifier makes a GradientBoostingClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+// NewGradientBoostingClassifier makes a GradientBoostingClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with With.
 func NewGradientBoostingClassifier(opts ...Option) (*GradientBoostingClassifier, error) {
 	m_, err_ := newModel("GradientBoostingClassifier", opts)
 	if err_ != nil {
@@ -19183,7 +19183,7 @@ func (e *GradientBoostingRegressor) base() *Model {
 	return e.Model
 }
 
-// NewGradientBoostingRegressor makes a GradientBoostingRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+// NewGradientBoostingRegressor makes a GradientBoostingRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with With.
 func NewGradientBoostingRegressor(opts ...Option) (*GradientBoostingRegressor, error) {
 	m_, err_ := newModel("GradientBoostingRegressor", opts)
 	if err_ != nil {

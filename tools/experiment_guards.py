@@ -26,7 +26,6 @@ SHARED = "core/six_lane_experiment_guards.mojo"
 FAMILY_PREFIX = "core/experiment_guards_"
 #: The commit whose core/six_lane_experiment_guards.mojo was split (integ/tooling-20261104 head).
 SPLIT_BASE = "9ee5208756e69c518660c387c84fd54fdc317da4"
-IMPORT_RE = re.compile(r"^from core\.experiment_guards_(\w+) import (\w+)_GUARDS_OK$", re.M)
 
 
 def family_files(root=ROOT):
@@ -78,25 +77,11 @@ def body_lines(text):
     return lines[start + 1:end]
 
 
-def binding_families(root=ROOT, names=None):
-    """{binding: [families it imports]} over bindings/<name>.mojo."""
-    if names is None:
-        sys.path.insert(0, str(Path(root) / "tools"))
-        import merged_bindings
-        names = merged_bindings.binding_names(root)
-    out = {}
-    for n in names:
-        text = (Path(root) / "bindings" / (n + ".mojo")).read_text()
-        out[n] = [m.group(1) for m in IMPORT_RE.finditer(text) if m.group(2) == m.group(1).upper()]
-    return out
-
-
-def layout_problems(root=ROOT, names=None):
+def layout_problems(root=ROOT):
     """Why the layout is wrong, or []: each guard module is a leaf (std imports only) defining
-    _check_configuration and its constant; each binding imports exactly one family module and asserts its
-    constant on the first line of build_<name>()."""
+    _check_configuration and its constant. (The per-binding check, one family module imported and asserted first
+    in build_<name>(), went with the old Python package's bindings, old-python-core r3.)"""
     out = []
-    fams = {family_of(f) for f in family_files(root)}
     for rel, text in guard_texts(root):
         for line in text.split("\n"):
             if re.match(r"(from|import) ", line) and not re.match(r"(from|import) std\.", line):
@@ -108,20 +93,6 @@ def layout_problems(root=ROOT, names=None):
             body_lines(text)
         except StopIteration:
             out.append("%s has no _check_configuration body" % rel)
-    for name, imported in binding_families(root, names).items():
-        if len(imported) != 1:
-            out.append("bindings/%s.mojo imports %d family guard modules %s (exactly one)" % (name, len(imported), imported))
-            continue
-        fam = imported[0]
-        if fam not in fams:
-            out.append("bindings/%s.mojo imports core/experiment_guards_%s.mojo, which does not exist" % (name, fam))
-        lines = (Path(root) / "bindings" / (name + ".mojo")).read_text().split("\n")
-        try:
-            d = lines.index("def build_%s() -> PythonObject:" % name)
-        except ValueError:
-            out.append("bindings/%s.mojo has no build_%s()" % (name, name)); continue
-        if not lines[d + 1].startswith("    comptime assert %s_GUARDS_OK, " % fam.upper()):
-            out.append("bindings/%s.mojo: build_%s() does not assert %s_GUARDS_OK first" % (name, name, fam.upper()))
     return out
 
 

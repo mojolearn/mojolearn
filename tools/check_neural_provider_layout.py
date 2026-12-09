@@ -2,10 +2,9 @@
 """Reject Python/provider dependencies from the six neural native source trees.
 
 Source architecture guard only: it does not establish runtime callback freedom
-for Python-facing orchestration that remains in bindings/providers.
+for the Python adapter's orchestration.
 """
 from pathlib import Path
-from check_admitted_call import moved_core_files
 from check_generation_native_boundary import audit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +12,16 @@ NATIVE_TREES = ('autograd', 'sequence', 'training', 'transformer', 'mamba', 'cor
 # The three training checks that once imported Python (cross_vendor_resume,
 # peer_copy_check, train_gradient_capture) are native now, so the testing
 # exclusion list they needed is gone.
+
+
+def moved_core_files(repo=ROOT):
+    """Files that left core/ for their family (tools/ops/core_move_map.tsv, 2026-11-28). (Moved here from
+    tools/check_admitted_call.py, deleted with the old Python package's doors, old-python-core r3.)"""
+    table = repo / "tools" / "ops" / "core_move_map.tsv"
+    if not table.is_file():
+        return []
+    rows = (line.split("\t") for line in table.read_text().splitlines()[1:])
+    return sorted(repo / r[2] for r in rows if len(r) > 2 and r[1] == "move" and (repo / r[2]).is_file())
 
 
 def native_roots(root=ROOT):
