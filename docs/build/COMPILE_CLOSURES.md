@@ -12,9 +12,9 @@ them (`tools/compile_closures.py`, `tools/merged_bindings.py`, `tools/developmen
 `tools/box_merged_verify.sh`, `tools/lane_select.py`) are deleted with the old Python package
 (`bindings/`, last held at 216b2387dc). The tables below stay as the measurement they were; nothing
 here is run any more. Today the product is one C library over the core,
-`capi/mojolearn_core_capi.mojo`'s import closure, built per column and mode by
+`src/capi/mojolearn_core_capi.mojo`'s import closure, built per column and mode by
 `tools/ops/capi_build.sh` (`--target host|metal|sm_80|sm_89|gfx942`, `--compile-check` for the local
-`-O0` check), split into compile units by `tools/ops/capi_split.py` (`capi/split/`), and packed into
+`-O0` check), split into compile units by `tools/ops/capi_split.py` (`src/capi/split/`), and packed into
 the wheels by `tools/ops/capi_wheel.py`.
 
 ## Summary
@@ -24,20 +24,20 @@ the wheels by `tools/ops/capi_wheel.py`.
   92 to 564 files on macOS (identical set), 421 to 739 (host set) and 486 to 660 on Linux
   (identical set). Per-binding scripts: 81, none unresolved; the fallback fired only for
   `bindings/merged_build.sh`, whose compile line names a generated root.
-- **Shared by every group:** 11 files on macOS (13 groups; `core/six_lane_experiment_guards.mojo`,
-  `checks/*`, `core/identity_trace.mojo`, ...) and 40 on Linux (9 groups; also `core/device_plan.mojo`,
-  `gemm/checks/gemm_identical.mojo`, `gemm/scoped_dispatch.mojo` and the
-  Apple-fast GEMM files `gemm/afn_apple_fast*.mojo`).
+- **Shared by every group:** 11 files on macOS (13 groups; `src/core/six_lane_experiment_guards.mojo`,
+  `src/checks/*`, `src/core/identity_trace.mojo`, ...) and 40 on Linux (9 groups; also `src/core/device_plan.mojo`,
+  `src/gemm/checks/gemm_identical.mojo`, `src/gemm/scoped_dispatch.mojo` and the
+  Apple-fast GEMM files `src/gemm/afn_apple_fast*.mojo`).
 - **0.8.64 -> 0.8.65.** All 13 macOS v1 keys differed in `MOJOLEARN_SLOT_TOKEN`, `repo_path` and
   the whole-tree `source`; the two 0.8.65 runs of one commit differed in the slot token alone. The
   exact closures show that every one of the 13 groups also really changed (the multi-GPU
-  encapsulation's `core/device_plan.mojo` reaches 12 of 13), so that particular pair recompiles
+  encapsulation's `src/core/device_plan.mojo` reaches 12 of 13), so that particular pair recompiles
   everything under any correct key. A tooling-only range (`0814836ffb..6519a54c65`, 13 commits)
   is 22 of 22 hits under closure-v2.
-- **The costliest file:** `core/six_lane_experiment_guards.mojo`, in all 9 Linux groups and changed
+- **The costliest file:** `src/core/six_lane_experiment_guards.mojo`, in all 9 Linux groups and changed
   in 203 commits since 2026-10-04: 1,827 group rebuilds per Linux leg, about as many as the next 14
   files together (2,068). No regrouping can help it; giving each family its own guards module (and taking
-  `gemm/checks/` and `experiments/` files out of production closures) is the largest available
+  `src/gemm/checks/` and `experiments/` files out of production closures) is the largest available
   saving after the key fix.
 - **Regrouping by closure overlap** (proposal, same full-build size): mean closure files recompiled
   per changed file falls 24% (Linux identical, 4 -> 8 groups), 25% (macOS identical, 8 -> 13) and
@@ -68,7 +68,7 @@ Three separate causes, each enough on its own to miss every group:
    and the repository path is a key field (absolute paths are embedded in the binaries).
 
 Between 0.8.64 and 0.8.65 specifically, the precise closures show the misses were also *real*:
-the multi-GPU encapsulation changed `core/device_plan.mojo` and its neighbours, which reach 12 of
+the multi-GPU encapsulation changed `src/core/device_plan.mojo` and its neighbours, which reach 12 of
 the 13 macOS groups and all 9 Linux groups, and every group's closure changed (the table below
 lists the files). The fix does not make that pair hit; it makes every rerun, every tooling-only
 range and every family-local change hit. Measured: from `0814836ffb` to `6519a54c65` (13 commits,
@@ -359,12 +359,12 @@ closure-v2 compiles everything once.
 
 | change | where | before | after | regrouped | identity record re-records |
 |---|---|---|---|---|---|
-| one family's kernel (`cluster/impl/detail/kmeans.mojo`) | Mac release | 13 of 13 | 4 of 13 (1,482 files) | 4 of 32 (1,164) | 94 of 513 lanes |
+| one family's kernel (`src/cluster/impl/detail/kmeans.mojo`) | Mac release | 13 of 13 | 4 of 13 (1,482 files) | 4 of 32 (1,164) | 94 of 513 lanes |
 | | each verifier box (NVIDIA, AMD) | 9 of 9 | 2 of 9 | 2 of 27 | (same lanes, per column) |
 | | Linux legs (3) | 27 | 6 (2 per leg; host 0) | 6 | |
-| same, `x_decomp/device.mojo` | Mac / box / legs | 13 / 9 / 27 | 3 / 2 / 6 | 2 / 1 / 3 | 427 of 513 lanes |
-| same, `gbdt/methods/doc_parallel_boosting.mojo` | Mac / box / legs | 13 / 9 / 27 | 1 / 1 / 3 | 1 / 1 / 3 (229 files instead of 564-609) | 418 of 513 lanes |
-| `core/device_plan.mojo` | Mac release | 13 of 13 | 12 of 13 | 20 of 32 | 513 of 513 lanes |
+| same, `src/x_decomp/device.mojo` | Mac / box / legs | 13 / 9 / 27 | 3 / 2 / 6 | 2 / 1 / 3 | 427 of 513 lanes |
+| same, `src/gbdt/methods/doc_parallel_boosting.mojo` | Mac / box / legs | 13 / 9 / 27 | 1 / 1 / 3 | 1 / 1 / 3 (229 files instead of 564-609) | 418 of 513 lanes |
+| `src/core/device_plan.mojo` | Mac release | 13 of 13 | 12 of 13 | 20 of 32 | 513 of 513 lanes |
 | | each verifier box | 9 of 9 | 9 of 9 | 16 of 27 | |
 | | Linux legs (3) | 27 | 17 (4 per leg, the 5 host groups once) | 21 + 9 host once = 30 compiles of smaller groups | |
 | a Python route (`bindings/mojolearn/_expansion_decomp.py`) | Mac release | 13 of 13 | 0 of 13 | 0 | 427 of 513 lanes (418 of them only through unresolved native dispatch, a lane_select precision limit) |
@@ -377,7 +377,7 @@ verifier box was 9 of 9: it compiled both sets from source on every job with no 
 
 What still dominates after this lane:
 
-- **Shared files.** `core/device_plan.mojo` and `core/six_lane_experiment_guards.mojo` reach (nearly)
+- **Shared files.** `src/core/device_plan.mojo` and `src/core/six_lane_experiment_guards.mojo` reach (nearly)
   every group, so an edit to either is a full rebuild everywhere and a full identity re-record
   (513 lanes). Per-family modules for the guards and the device plan's per-family parts are the
   next saving; regrouping reduces the files per rebuilt group but not the number of rebuilds.

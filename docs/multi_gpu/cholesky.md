@@ -2,8 +2,8 @@
 
 Design note for `mojolearn.parallel_classical.fit_cholesky` and
 `solve_cholesky`, and for `MOJOLEARN_CHOLESKY_DEVICE_COUNT` inside
-`cholesky/checks/potrf.mojo::potrf_lower` and
-`cholesky/checks/trsm.mojo::cho_solve`. IDENTICAL mode only; a multi-device
+`src/cholesky/checks/potrf.mojo::potrf_lower` and
+`src/cholesky/checks/trsm.mojo::cho_solve`. IDENTICAL mode only; a multi-device
 factor or solution must have the exact bits of the one-device one.
 
 ## The factorization
@@ -27,7 +27,7 @@ rows share a launch or which plan the dispatcher picks for the launch shape.
 So contiguous output-row ranges of `G` run on owners that hold their rows of
 `L21` (left operand) and all of `L21` (right operand), and the rows are
 copied back as bytes into `G`. Those copies go through
-`core/multi_gpu.mojo::transfer_bytes`, which stages them through host memory
+`src/core/multi_gpu.mojo::transfer_bytes`, which stages them through host memory
 on AMD: with device copies, a two-MI300X factor at n=4500 (output rows of
 about 40 MiB per owner) differed from one device while two H100s were exact
 (`bench/results/multi_gpu/2026-09-15/transport-audit/`). The subtraction, the panel factor, the panel
@@ -49,7 +49,7 @@ cholesky-mi300x-diag/`). The cause is a platform behavior, not this code: on
 those SR-IOV MI300X a kernel on the target device, launched after the copy and
 `synchronize()` on both contexts, can read the previous contents of the
 target memory (`bench/results/multi_gpu/2026-09-15/peer-copy-mi300x/`; the
-repro is `training/checks/peer_copy_check.mojo`, PEERSOLVE `l_first` at
+repro is `src/training/checks/peer_copy_check.mojo`, PEERSOLVE `l_first` at
 n=513). Two H100s never show it. The `chol.solve.forward` and `chol.solve.back`
 card stages are recorded on the root after each gather, so a traced
 multi-device solve writes the same card.
@@ -58,7 +58,7 @@ multi-device solve writes the same card.
 
 Because the switch lives inside `potrf_lower` and `cho_solve`, any caller in
 a process with the variable set gets the same partition: `Cholesky`,
-`KernelRidge` (`kernel_methods/impl/kernel_ridge/kernel_ridge.mojo`) and the
+`KernelRidge` (`src/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo`) and the
 GaussianMixture precision Cholesky. The pool does not set it globally; the
 `cholesky_fit` and `cholesky_solve` worker operations set it for their own
 call only, so the already-qualified GP and GaussianMixture drivers keep
@@ -66,7 +66,7 @@ their root factorization path.
 
 ## Gates
 
-- `training/checks/cholesky_parallel_check.mojo`: shapes 1 to 513 across the
+- `src/training/checks/cholesky_parallel_check.mojo`: shapes 1 to 513 across the
   panel boundaries, 1 to 7 right-hand sides, pinned ridge and no ridge;
   equal identity traces for the factor (every panel stage) and the solve,
   equal factor, `info`, `nb` and `logdet` bits; two non-positive-definite

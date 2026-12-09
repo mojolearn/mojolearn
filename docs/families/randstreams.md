@@ -2,7 +2,7 @@
 
 Lane nf-randstreams, 2026-12-01. Plan: `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PLAN.md`, group 2, first row
 ("Counter-based random streams exposed as a public interface"). The contract other families code against is
-[randstreams/INTERFACE.md](../../randstreams/INTERFACE.md).
+[src/randstreams/INTERFACE.md](../../src/randstreams/INTERFACE.md).
 
 ## Methods
 
@@ -17,9 +17,9 @@ Lane nf-randstreams, 2026-12-01. Plan: `~/CascadeProjects/mlsys/FUTURE_FAMILIES_
 | `Halton(d, *, scramble, optimization, seed, device)` | `scipy.stats.qmc.Halton` | d <= 10000, `random`, `reset`, `fast_forward` | both |
 
 "Both": a batched GPU kernel (one thread per Philox block or per point) and the host column (the same unit body over
-the host cores), from one source (`randstreams/fill.mojo`, `randstreams/qmc.mojo`). No cpu-only method.
+the host cores), from one source (`src/randstreams/fill.mojo`, `src/randstreams/qmc.mojo`). No cpu-only method.
 
-The generator is the tree's Philox4x32-10 (`core/philox.mojo`, the forests', the bootstrap's and
+The generator is the tree's Philox4x32-10 (`src/core/philox.mojo`, the forests', the bootstrap's and
 `mojolearn.Generator`'s); the family adds one layout over it (key = seed, counter = (block, stream)), so draw i of
 stream s is a pure function of (seed, s, i). No second generator was written.
 
@@ -61,13 +61,13 @@ filters, Monte Carlo, MCMC) from diverging.
 
 ## Files
 
-- Mojo: `randstreams/stream.mojo` (layout, draw bodies), `randstreams/fill.mojo` (batched fills, kernels),
-  `randstreams/qmc.mojo` (Sobol, Halton), `randstreams/run.mojo` (request words, host column),
-  `randstreams/device.mojo` (device column).
-- Interfaces: the C library (`capi/`, schema entries in `core/schema/`) and the adapters generated over it. (The old
+- Mojo: `src/randstreams/stream.mojo` (layout, draw bodies), `src/randstreams/fill.mojo` (batched fills, kernels),
+  `src/randstreams/qmc.mojo` (Sobol, Halton), `src/randstreams/run.mojo` (request words, host column),
+  `src/randstreams/device.mojo` (device column).
+- Interfaces: the C library (`src/capi/`, schema entries in `src/core/schema/`) and the adapters generated over it. (The old
   bindings, door, build scripts and Python modules, `bindings/*randstreams*` and `python/mojolearn/*randstreams*`,
   are deleted with the old Python package, 2026-12-08.)
-- Verify: the core verify, `core/schema/verify_lanes.d/G7.json` (the old `tools/identity_lanes/randstreams.py`
+- Verify: the core verify, `src/core/schema/verify_lanes.d/G7.json` (the old `tools/identity_lanes/randstreams.py`
   lanes `fn-randstreams-draws`, `fn-randstreams-qmc` and `bindings/lane_tests/randstreams.json` are deleted),
-  `randstreams/sabotage/*.patch`.
-- Tests: `randstreams/checks/randstreams_suite.mojo` (+ `randstreams_main.mojo`).
+  `src/randstreams/sabotage/*.patch`.
+- Tests: `src/randstreams/checks/randstreams_suite.mojo` (+ `randstreams_main.mojo`).

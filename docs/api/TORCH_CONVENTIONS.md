@@ -10,7 +10,7 @@ Lane `api-torch`, 2026-11-21. "Owed" rows name the native entry they need; nothi
 
 ## Device names
 
-The device is `None`, `"gpu"` or `"cpu"` only (Andrew, 2026-11-21): `core/device_route.mojo` admits these three
+The device is `None`, `"gpu"` or `"cpu"` only (Andrew, 2026-11-21): `src/core/device_route.mojo` admits these three
 values at construction, on every class that takes `device=`, and `to(device)` takes the same two words. PyTorch's
 words (`"cuda"`, `"cuda:0"`, `"mps"`, `torch.device(...)`) are refused like any unknown value
 (`device must be 'gpu', 'cpu' or None`). Round 1 of this lane mapped them onto the GPU route; that mapping was
@@ -52,7 +52,7 @@ The neural models run float32 only, in both modes; `identical` defines its bits 
 | PyTorch | Mojolearn | Note |
 |---|---|---|
 | `load_state_dict(sd)` | yes | existing: `nn.Sequential` names (`"<i>.weight"`, `"<i>.bias"`), torch layouts, float16/bfloat16/float64 converted to float32 |
-| `state_dict()` | new (round 2) | `{"<i>.weight"/"<i>.bias": array}` in torch's layouts, a copy: one native transfer (`MODEL_EXPORT_PARAMS`, `autograd/weight_import.mojo` `model_export_params`: params_ uploaded once, each linear weight cast through its transposed view, one download); loads back with `load_state_dict` and into `torch.nn.Sequential` |
+| `state_dict()` | new (round 2) | `{"<i>.weight"/"<i>.bias": array}` in torch's layouts, a copy: one native transfer (`MODEL_EXPORT_PARAMS`, `src/autograd/weight_import.mojo` `model_export_params`: params_ uploaded once, each linear weight cast through its transposed view, one download); loads back with `load_state_dict` and into `torch.nn.Sequential` |
 | `parameters()`, `named_parameters()` | new (round 2) | iterators over the same export (copies: params_ is one flat vector, not per-tensor arrays) |
 | `train()`, `eval()` | no | `fit` always trains (dropout on) and `predict` never does: the mode is the method, so a flag would have no effect |
 | `to(device=None, dtype=None)` | new (round 2) | `"gpu"`/`"cpu"`: the route is forgotten and resolved on the new device at the next call (params_ is host memory on every route); dtype float32 only; returns the model |

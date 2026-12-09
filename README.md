@@ -147,7 +147,7 @@ free, so each backend can be tuned for its own hardware without changing a
 bit. The kernels are Mojolearn's own, written in Mojo, and replace vendor
 math routines wherever their results would depend on the backend. Everything
 runs in one core library written in Mojo, behind a plain C interface
-(`capi/mojolearn_core.h`); each language package passes its arrays to that
+(`src/capi/mojolearn_core.h`); each language package passes its arrays to that
 library and returns its results, and computes nothing itself.
 
 ## Numeric modes
@@ -223,7 +223,7 @@ The AMD wheel includes `gfx942` kernels for MI300X and MI325X. See [NVIDIA PTX](
 The other language packages load the core library of one device and mode:
 `libmojolearn_core` (the CPU, `identical`) or
 `libmojolearn_core_<target>_<identical|fast>` for a GPU (`metal`, `sm_80`,
-`sm_89`, `gfx942`). Each package's README in this repository ([C](capi/README.md),
+`sm_89`, `gfx942`). Each package's README in this repository ([C](src/capi/README.md),
 [C++](cpp/README.md), [R](r/README.md), [Rust](rust/README.md),
 [Go](go/mojolearn/README.md), [Julia](julia/Mojolearn.jl/README.md),
 [MATLAB and Octave](matlab/README.md), [Python over C](python_capi/README.md))

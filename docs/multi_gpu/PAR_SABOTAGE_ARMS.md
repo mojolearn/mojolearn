@@ -6,7 +6,7 @@ A sabotage nobody has watched fail is indistinguishable from no sabotage. On
 2026-09-16 a sabotage audit found
 that **no `par-*` lane had an arm that reached its CELLS**: the four defines
 that existed (Cholesky, GMM, hierarchy, resample) defended the native
-multi-GPU CHECKS under `training/checks/`, never an `identity_break` column.
+multi-GPU CHECKS under `src/training/checks/`, never an `identity_break` column.
 On 2026-09-20 `lane/broken-par-sabotage-arms` closed eight of them on a CPU
 column. This file is the rest: **thirteen new defines**, one per cooperative
 partition no host binding restates, plus the Python-side switch for the
@@ -39,28 +39,28 @@ parts)`, which `_run_reference` catches and hashes.
 
 | define | module(s) | lanes it is for |
 |---|---|---|
-| `MOJOLEARN_GBDT_PARALLEL_SABOTAGE` | `gbdt/methods/pointwise_multi_gpu.mojo`, `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo` | `par-boosting`, `par-boosting-clf`, `par-boosting-reg`, `par-boosting-pointwise`, `par-border-types`, `par-feature-freq`, `par-ordered`, `par-ordered-rmse` |
-| `MOJOLEARN_GRAM_PARALLEL_SABOTAGE` | `core/gram_multi_gpu.mojo`, `core/gram_splitk.mojo` | `par-gram`, `par-gram-ols`, `par-gram-pca`, `par-gram-tsvd` |
-| `MOJOLEARN_QR_PARALLEL_SABOTAGE` | `core/householder_qr.mojo` | `par-gram-pca`, `par-gram-tsvd` (the tall-QR arm) |
-| `MOJOLEARN_SVM_PARALLEL_SABOTAGE` | `svm/impl/distance/kernel_matrices.mojo` | `par-svm`, `par-svm-svr`, `par-kernel-ridge`, `par-nystroem` |
-| `MOJOLEARN_SOLVER_PARALLEL_SABOTAGE` | `solver/multi_gpu.mojo` | `par-cd`, `par-cd-elasticnet` |
-| `MOJOLEARN_NEIGHBORS_PARALLEL_SABOTAGE` | `neighbors/impl/multi_gpu.mojo` | `par-graph-agglomerative`, `par-graph-spectral`, `par-graph-umap` |
-| `MOJOLEARN_KMEANS_PARALLEL_SABOTAGE` | `cluster/multi_gpu.mojo` | `par-kmeans` |
-| `MOJOLEARN_GLM_PARALLEL_SABOTAGE` | `glm/impl/qn/multi_gpu.mojo` | `par-logistic` |
-| `MOJOLEARN_DBSCAN_PARALLEL_SABOTAGE` | `dbscan/impl/multi_gpu.mojo` | `par-dbscan` |
-| `MOJOLEARN_GP_PARALLEL_SABOTAGE` | `gaussian_process/checks/kernels.mojo` | `par-gp` |
-| `MOJOLEARN_ISOLATION_FOREST_PARALLEL_SABOTAGE` | `isolation_forest/impl/isolation_forest.mojo` | `par-iforest` |
-| `MOJOLEARN_FOREST_POOL_PARALLEL_SABOTAGE` | `core/forest_inference_pool.mojo` | `par-forest-pool` |
-| `MOJOLEARN_BYTE_LM_PARALLEL_SABOTAGE` | `training/byte_lm_parallel.mojo` | `par-byte-lm`, `par-byte-lm-model-pool`, `par-byte-lm-offload` |
-| `MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE` (existed) | `cholesky/multi_gpu.mojo`, `cholesky/checks/trsm.mojo` | `par-cholesky`, `par-kernel-ridge` |
-| `MOJOLEARN_GMM_PARALLEL_SABOTAGE` (existed) | `mixture/multi_gpu.mojo` | `par-gmm` |
-| `MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE` (existed) | `hierarchy/impl/cluster/detail/multi_gpu.mojo` | `par-hdbscan` |
-| `MOJOLEARN_RESAMPLE_PARALLEL_SABOTAGE` (existed) | `resample/estimator.mojo` | `par-resample` |
+| `MOJOLEARN_GBDT_PARALLEL_SABOTAGE` | `src/gbdt/methods/pointwise_multi_gpu.mojo`, `src/gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo` | `par-boosting`, `par-boosting-clf`, `par-boosting-reg`, `par-boosting-pointwise`, `par-border-types`, `par-feature-freq`, `par-ordered`, `par-ordered-rmse` |
+| `MOJOLEARN_GRAM_PARALLEL_SABOTAGE` | `src/core/gram_multi_gpu.mojo`, `src/core/gram_splitk.mojo` | `par-gram`, `par-gram-ols`, `par-gram-pca`, `par-gram-tsvd` |
+| `MOJOLEARN_QR_PARALLEL_SABOTAGE` | `src/core/householder_qr.mojo` | `par-gram-pca`, `par-gram-tsvd` (the tall-QR arm) |
+| `MOJOLEARN_SVM_PARALLEL_SABOTAGE` | `src/svm/impl/distance/kernel_matrices.mojo` | `par-svm`, `par-svm-svr`, `par-kernel-ridge`, `par-nystroem` |
+| `MOJOLEARN_SOLVER_PARALLEL_SABOTAGE` | `src/solver/multi_gpu.mojo` | `par-cd`, `par-cd-elasticnet` |
+| `MOJOLEARN_NEIGHBORS_PARALLEL_SABOTAGE` | `src/neighbors/impl/multi_gpu.mojo` | `par-graph-agglomerative`, `par-graph-spectral`, `par-graph-umap` |
+| `MOJOLEARN_KMEANS_PARALLEL_SABOTAGE` | `src/cluster/multi_gpu.mojo` | `par-kmeans` |
+| `MOJOLEARN_GLM_PARALLEL_SABOTAGE` | `src/glm/impl/qn/multi_gpu.mojo` | `par-logistic` |
+| `MOJOLEARN_DBSCAN_PARALLEL_SABOTAGE` | `src/dbscan/impl/multi_gpu.mojo` | `par-dbscan` |
+| `MOJOLEARN_GP_PARALLEL_SABOTAGE` | `src/gaussian_process/checks/kernels.mojo` | `par-gp` |
+| `MOJOLEARN_ISOLATION_FOREST_PARALLEL_SABOTAGE` | `src/isolation_forest/impl/isolation_forest.mojo` | `par-iforest` |
+| `MOJOLEARN_FOREST_POOL_PARALLEL_SABOTAGE` | `src/core/forest_inference_pool.mojo` | `par-forest-pool` |
+| `MOJOLEARN_BYTE_LM_PARALLEL_SABOTAGE` | `src/training/byte_lm_parallel.mojo` | `par-byte-lm`, `par-byte-lm-model-pool`, `par-byte-lm-offload` |
+| `MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE` (existed) | `src/cholesky/multi_gpu.mojo`, `src/cholesky/checks/trsm.mojo` | `par-cholesky`, `par-kernel-ridge` |
+| `MOJOLEARN_GMM_PARALLEL_SABOTAGE` (existed) | `src/mixture/multi_gpu.mojo` | `par-gmm` |
+| `MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE` (existed) | `src/hierarchy/impl/cluster/detail/multi_gpu.mojo` | `par-hdbscan` |
+| `MOJOLEARN_RESAMPLE_PARALLEL_SABOTAGE` (existed) | `src/resample/estimator.mojo` | `par-resample` |
 
 Native drivers (2026-10-24, plan NATIVE_PARALLEL_DRIVER_20261024 (git history)).
 `fit_kernel_method` and `apply_kernel_method` no longer start a cooperative
 worker: one native call binds a thread-scoped device plan
-(`core/device_plan.mojo`) around the plain owners. The `MOJOLEARN_SVM_` and
+(`src/core/device_plan.mojo`) around the plain owners. The `MOJOLEARN_SVM_` and
 `MOJOLEARN_CHOLESKY_PARALLEL_SABOTAGE` arms are unchanged and remain the
 negative controls of `par-kernel-ridge` and `par-nystroem`: both shift on the
 owner RANK (`rank > 0`), never on the device the plan maps the rank to, so they
@@ -99,7 +99,7 @@ every one of these scripts appends verbatim to its `mojo build` line.
 | `build_arima.sh`, `build_embedding.sh`, `build_mamba.sh`, `build_preprocessing.sh`, `build_training.sh`, `build_transformer.sh`, `build_tsa.sh` | none |
 
 `MOJOLEARN_GRAM_PARALLEL_SABOTAGE` has the widest blast radius: eleven of the
-twenty-three scripts reach `core/gram_multi_gpu.mojo` and `core/gram_splitk.mojo`
+twenty-three scripts reach `src/core/gram_multi_gpu.mojo` and `src/core/gram_splitk.mojo`
 together. A leg that wants one lane's arm in isolation should build ONE script
 with ONE define; a leg that wants the whole set in one pass should build all
 sixteen scripts with every define at once and accept that a moved cell names
@@ -118,7 +118,7 @@ read or poison the production cache.
 (`bindings/build*.sh`), `tools/identity_break.py` and its `par-*` lanes are deleted with the old Python package
 and its verify; the commands below are the record of how the arms were watched. The two-device comparison today
 is `tools/two_device_checks.sh` (run on a box with two GPUs through `tools/nvidia_central.sh submit --gpus 2`): the
-`training/checks/*_parallel_check.mojo` one-device / two-device checks, then the core's multi-GPU evidence
+`src/training/checks/*_parallel_check.mojo` one-device / two-device checks, then the core's multi-GPU evidence
 (`tools/ops/multi_gpu_evidence.py run`) over the C library `tools/ops/capi_build.sh` builds. An arm's define is
 passed to that build with `capi_build.sh --define NAME=1`.
 

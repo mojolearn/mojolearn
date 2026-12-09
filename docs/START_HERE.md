@@ -46,7 +46,7 @@ pixi run probe
 the quickest answer to "does this still work". Individual checks are pixi
 tasks named `check-*`, for example `pixi run check-device-zero`. One native check
 file runs with `pixi run check-native-cpu <name>` (or `check-native-gpu`), where
-`<name>` is a file of `checks/native_tests/` without its `.mojo`.
+`<name>` is a file of `src/checks/native_tests/` without its `.mojo`.
 
 The verification runs in the core. One column of it, on the CPU:
 

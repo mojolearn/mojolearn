@@ -303,7 +303,7 @@ and a RunPod environment marker and should only be invoked on the pod:
 
 - `tools/byte_lm_parallel_check.py`: K1, odd logical K replay, replica equality,
   invalid-shard atomicity, group post-update rollback and checkpoint migration.
-- `training/checks/ordered_gradient_check.mojo`: cancellation, zero and FTZ seams.
+- `src/training/checks/ordered_gradient_check.mojo`: cancellation, zero and FTZ seams.
 - `tools/parallel_training_check.py --lane mlp|samba|forest`.
 - `tools/parallel_kmeans_check.py`: feature widths 7/8/32 and all three init modes.
 - `tools/parallel_boosting_check.py`: greedy tree policies, mixed packing widths,
@@ -311,17 +311,17 @@ and a RunPod environment marker and should only be invoked on the pod:
 - `tools/parallel_arima_check.py`: independent-series fits, forecasts and rollback.
 - `tools/parallel_preprocessing_check.py`: column fits, transforms, inverse and refusal.
 - `tools/parallel_gram_check.py`: OLS/Ridge/covariance PCA/SVD fitted state and outputs, and that each two-device fit spread its work over both devices.
-- `training/checks/gram_parallel_check.mojo`: every original Gram partial and final result.
+- `src/training/checks/gram_parallel_check.mojo`: every original Gram partial and final result.
 - `tools/parallel_logistic_check.py`: binary/multiclass QN and failed-fit publication.
 - `tools/parallel_holtwinters_check.py`: additive/multiplicative fits and forecasts.
 - `tools/parallel_solver_check.py`: Lasso/ElasticNet fits and predictions.
-- `training/checks/dot_parallel_check.mojo`: distributed dots against the FP32-v1 oracle.
+- `src/training/checks/dot_parallel_check.mojo`: distributed dots against the FP32-v1 oracle.
 - `tools/parallel_iforest_check.py`: bootstrap/features/contamination, scores, labels and failed-fit publication.
-- `training/checks/iforest_parallel_check.mojo`: all eight native tree buffers.
+- `src/training/checks/iforest_parallel_check.mojo`: all eight native tree buffers.
 - `tools/parallel_svm_check.py`: SVC/SVR fitted state, predictions and failed-fit publication.
-- `training/checks/svm_parallel_check.mojo`: linear/RBF kernel cells across feature-leaf boundaries.
+- `src/training/checks/svm_parallel_check.mojo`: linear/RBF kernel cells across feature-leaf boundaries.
 - `tools/parallel_gp_check.py`: GP factors, duals, likelihood, mean/std and clamp diagnostics.
-- `training/checks/gp_parallel_check.mojo`: covariance cells and structural diagonal indexing.
+- `src/training/checks/gp_parallel_check.mojo`: covariance cells and structural diagonal indexing.
 - Existing `tools/byte_lm_session_check.py --run` for the refactored step.
 
 Every report's scope is limited to the hardware, inputs and configurations
@@ -643,7 +643,7 @@ to publish a successful native result restores the retained host snapshot.
 The checkpoint contract is shared with both resident byte-LM trainers.
 
 Cloud gates are `tools/byte_lm_offload_check.py`,
-`training/checks/byte_lm_offload_check.mojo` and
+`src/training/checks/byte_lm_offload_check.mojo` and
 `tools/byte_lm_offload_capacity_check.py`. Qualification receipts are in
 `bench/results/multi_gpu/2026-09-14/byte-offload-h100/`.
 
@@ -855,7 +855,7 @@ never show (`bench/results/multi_gpu/2026-09-15/peer-copy-mi300x/`). The same
 audit found the byte-LM replica pools (at 2.1 million parameters) and the
 Cholesky trailing-update rows (at n=4500) reading wrong on two MI300X; their
 cross-device copies are now staged through host memory on AMD by
-`core/multi_gpu.mojo::transfer_bytes`
+`src/core/multi_gpu.mojo::transfer_bytes`
 (`bench/results/multi_gpu/2026-09-15/transport-audit/`). Final receipts on
 two H100s and two MI300X at one commit
 (`bench/results/multi_gpu/2026-09-15/kernel-methods-cholesky-final/`) pass the
