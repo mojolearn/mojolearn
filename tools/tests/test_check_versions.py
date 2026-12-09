@@ -55,7 +55,7 @@ def test_each_differing_place_is_named(tmp_path):
     for path in FORMS:
         root = tree(tmp_path / path.replace("/", "_"), **{path: "0.9.1"})
         bad = CV.problems(root)
-        assert len(bad) == 1 and bad[0].startswith("VERSION %s says 0.9.1, capi/VERSION.txt 0.9.2" % path), (path, bad)
+        assert len(bad) == 1 and bad[0].startswith("VERSION %s says 0.9.1, src/capi/VERSION.txt 0.9.2" % path), (path, bad)
     root = tree(tmp_path / "missing")
     (root / "r" / "mojolearn" / "DESCRIPTION").unlink()
     assert CV.problems(root) == ["VERSION r/mojolearn/DESCRIPTION is missing (hand place)"]

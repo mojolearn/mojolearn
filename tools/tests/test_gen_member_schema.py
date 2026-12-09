@@ -1721,6 +1721,7 @@ def test_public_layout_and_admit_docs(tmp_path, monkeypatch):
     monkeypatch.setattr(gen, "PUBLIC_MODULES_FILE", layout_dir / "public_modules.json")
     monkeypatch.setattr(gen, "ADMIT_DOCS_FILE", layout_dir / "admit_param_docs.json")
     monkeypatch.setattr(gen, "REPO", tmp_path)
+    monkeypatch.setattr(gen, "SRC", tmp_path, raising=False)  # the layout files' messages are relative to the source root
     monkeypatch.setattr(gen, "_LAYOUT_TABLES", {})
     assert gen.public_layout() == {} and gen.admit_param_doc({"name": "S"}, {"name": "run"}, "k") == ""
     (layout_dir / "public_modules.json").write_text(json.dumps({"source": "s", "modules": {"KMeans": ["cluster"]}}))
