@@ -23,7 +23,7 @@ the labels were three process-wide stores (`MojolearnMemberSchemaStatesV2`, `Moj
 `member_state_at` read below reaches it: no lock, no scan, no copy. A fit writes what it changed into the entry
 (`MemberSchemaRecord.keep_fit`), an import forgets the fit (`forget_fit`), release drops the record.
 
-THE STORE: one process-wide named slot (`MojolearnMemberStateTableV10`,core/shared_slot.mojo) of fixed chunks of 256
+THE STORE: one process-wide named slot (`MojolearnMemberStateTableV15`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move (the member stores' form: hdbscan/hdbscan_member.mojo "a process-wide store of fixed chunks"),
 found through `addresses`, a list of _CHUNKS chunk addresses sized once at creation and never grown, so a reader takes
 no lock: the slot index picks the chunk word, the entry is compared by generation and family. One lock word, taken
@@ -136,7 +136,7 @@ struct MemberStateTable(Defaultable, Movable):
 # V12 (lane wiring-core, 2026-12-08): the entry gained `index_base`; name and version move together
 # V13 (merges of 2026-12-09: lanes doors-device, doors-meta, runtime-decisions and their audits changed the record /
 # plan layouts the entry holds); name and version move together
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV14", 14]  # V14: MemberPlan gained call_options, cw_given and the lent words (lane nested-meta, 2026-12-09)
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV15", 15]  # V15: the layout moved in the closing adapter pass (thin5 lanes; check_hand_numbers); V14: MemberPlan gained call_options, cw_given and the lent words (lane nested-meta, 2026-12-09)
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 
