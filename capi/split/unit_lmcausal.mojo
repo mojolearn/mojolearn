@@ -17,6 +17,7 @@ from core.split_unit_fn import split_put_function_route
 from transformer.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
 from transformer.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route
 from transformer.verify_lm_capture import verify_generation, verify_causal_lm
+from transformer.front_seam_answer import front_seam_lmcausal_answer  # lane untangle-front: core/seam_capi_results.mojo
 
 comptime _SP = MutPointer[String, MutUntrackedOrigin]
 
@@ -32,6 +33,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
             _SP(unsafe_from_address=split_int(aa, na, 0))[], _SP(unsafe_from_address=split_int(aa, na, 1))[],
             _SP(unsafe_from_address=split_int(aa, na, 2))[], _SP(unsafe_from_address=split_int(aa, na, 3))[],
             _SP(unsafe_from_address=split_int(aa, na, 4))[])
+    elif front_seam_lmcausal_answer(seam, aa, na, pp, np):  # lane untangle-front: CausalLM.blocks (415)
+        pass
     else:
         raise split_not_here("lmcausal", "seam " + String(seam))
 

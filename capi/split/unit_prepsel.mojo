@@ -15,6 +15,7 @@ from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_prepsel import verify_prepsel_answer
 from core.split_unit import SPLIT_OP_SEAM
 from x_prep.member_admit_prepsel import member_admit_prepsel_answer
+from x_prep.front_seam_answer import front_seam_prepsel_answer  # lane untangle-front: TargetEncoder's cv (411-412)
 from x_prep.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
 
 
@@ -23,6 +24,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         # the front's admission calls (split-seams-b: core/seam_admit.mojo)
         var seam = split_int(pp, np, 0)
         if member_admit_prepsel_answer(seam, aa, na, pp, np):
+            return
+        if front_seam_prepsel_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_door_family.mojo
             return
         raise split_not_here("prepsel", "seam " + String(seam))
     if operation == SPLIT_OP_VERIFY:
