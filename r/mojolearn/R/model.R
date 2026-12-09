@@ -996,6 +996,11 @@ is_live <- function(model) {
   if (!(is.numeric(y) || is.logical(y)) || (!is.null(dim(y)) && length(dim(y)) != 2L)) {
     stop("y must be a numeric or logical vector or matrix, a character vector or a factor", call. = FALSE)
   }
+  # thin5-g2 (thin4-core D2): a logical y goes as R holds it, its 4-byte storage as MOJOLEARN_DTYPE_BOOL32 (the glue's
+  # ml_y, no copy): a classifier keeps logical labels (classes_ and predict answer logical), a regressor's targets are
+  # cast to 0 / 1 by the core, an NA is refused in the core's words. (Was: a double copy, and the logical answer mapped
+  # back here, `logical_labels`.)
+  if (is.logical(y)) return(y)
   storage.mode(y) <- "double"
   y
 }
@@ -1091,11 +1096,8 @@ is_live <- function(model) {
     names(f) <- rn
     return(f)
   }
-  if (role == .ml_roles[["class_codes"]] && isTRUE(model$logical_labels)) {
-    v <- as.vector(out) != 0
-    names(v) <- rn
-    return(v)
-  }
+  # (thin5-g2: the `logical_labels` branch, `as.vector(out) != 0`, is deleted: a fit on logical labels answers R's
+  # logical itself, MOJOLEARN_DTYPE_BOOL32 into an R logical, the glue's ml_result)
   if (role == .ml_roles[["cluster_labels"]]) {
     v <- as.vector(out) + 1L
     names(v) <- rn
@@ -1169,7 +1171,6 @@ is_live <- function(model) {
   # MOJOLEARN_CLASSES_GIVEN (the glue's ml_fit): the core routes it by the method's schema (labels encoded, targets
   # cast, a y taken as given kept, a forecaster's series, a fixed column count) and refuses in its words. A method that
   # takes no y sends none (scikit-learn's convention: a y given to it is ignored).
-  logical_labels <- !is.null(y) && is.logical(y)
   y <- if (.ml_bit(inputs, .ml_inputs[["y"]]) && !is.null(y)) .ml_y(y) else NULL
   if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
   # X's column names go to the core (reserved keyword "feature_names_by_name", through mojolearn_member_call_named) for a fit
@@ -1227,7 +1228,6 @@ is_live <- function(model) {
   model$classes <- if (is.character(y) && "classes_" %in% .ml_spec(model$estimator)$attributes) {
     .Call(C_ml_attribute, state, "classes_")
   } else if (.partial) model$classes else NULL
-  model$logical_labels <- logical_labels || (.partial && isTRUE(model$logical_labels))
   model$in_place <- .partial
   # (thin4-g2: a vector X's rows are the method's form, the core's: NA here)
   model$n_samples_fit <- if (is.null(X)) NROW(y) else if (is.atomic(X) && is.null(dim(X))) NA_integer_ else nrow(X)
@@ -1729,7 +1729,6 @@ attribute <- function(model, name) {
     m <- if (!is.na(at)) nested[[at]] else .ml_wrap_state(state, cls)
     m$state <- state
     m$classes <- model$classes
-    m$logical_labels <- model$logical_labels
     m$n_features_in <- model$n_features_in
     m$feature_names <- model$feature_names
     m

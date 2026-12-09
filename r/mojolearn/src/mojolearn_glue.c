@@ -558,11 +558,24 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
         *dtype = MOJOLEARN_DTYPE_TEXT;
         return ml_text(y, "y", n);
     }
-    if (TYPEOF(y) != REALSXP) Rf_error("mojolearn: y must be a double vector or matrix (R/model.R converts it)");
+    if (TYPEOF(y) != REALSXP && TYPEOF(y) != LGLSXP) {
+        Rf_error("mojolearn: y must be a double or logical vector or matrix (R/model.R converts it)");
+    }
     SEXP dim = Rf_getAttrib(y, R_DimSymbol);
     if (TYPEOF(dim) == INTSXP && XLENGTH(dim) == 2) {
         *n = INTEGER(dim)[0];
         *cols = INTEGER(dim)[1];
+    }
+    if (TYPEOF(y) == LGLSXP) {
+        /* thin5-g2 (thin4-core D2, ABI 15 MOJOLEARN_DTYPE_BOOL32): R's logical AS R HOLDS IT, its 4-byte storage by
+         * pointer (no copy): a classifier's labels (classes_ and predict answer BOOL32, an R logical), a regressor's
+         * targets (cast once by the core); NA (INT_MIN) or any other word refused by the core in its words */
+        *dtype = MOJOLEARN_DTYPE_BOOL32 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        if (*n == 0) {
+            static const int ml_no_labels = 0;
+            return (const void *)&ml_no_labels;
+        }
+        return (const void *)LOGICAL(y);
     }
     *dtype = ML_R_MATRIX; /* a vector's layout is the same either way */
     /* A GIVEN EMPTY y (numeric(0): Python's y=[]) is passed as a non-NULL pointer with 0 rows, so the core can tell it
@@ -576,7 +589,10 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
 }
 
 static size_t ml_elem(int64_t dtype) {
-    return (dtype == MOJOLEARN_DTYPE_F64 || dtype == MOJOLEARN_DTYPE_I64) ? 8 : (dtype == MOJOLEARN_DTYPE_U8 ? 1 : 4);
+    /* (thin5-g2: BOOL one byte, as the header states; BOOL32 4) */
+    return (dtype == MOJOLEARN_DTYPE_F64 || dtype == MOJOLEARN_DTYPE_I64)
+               ? 8
+               : ((dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) ? 1 : 4);
 }
 
 /* The R result of an output of `dtype` (the member's or the labels'): an integer matrix for int32 (cluster
@@ -591,6 +607,11 @@ static SEXP ml_result(int64_t rows, int64_t cols, int64_t dtype, int64_t *dst_dt
         out = PROTECT(Rf_allocMatrix(INTSXP, (int)rows, (int)cols));
         *dst_dtype = ML_R_INTEGERS;
         *dst = (void *)INTEGER(out);
+    } else if (dtype == MOJOLEARN_DTYPE_BOOL32) {
+        /* thin5-g2 (thin4-core D2): the labels of a fit on R logicals, written by the core as R's 4-byte logical */
+        out = PROTECT(Rf_allocMatrix(LGLSXP, (int)rows, (int)cols));
+        *dst_dtype = MOJOLEARN_DTYPE_BOOL32 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        *dst = (void *)LOGICAL(out);
     } else {
         out = PROTECT(Rf_allocMatrix(REALSXP, (int)rows, (int)cols));
         *dst_dtype = ML_R_MATRIX;
@@ -1844,8 +1865,10 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
         return ml_split_text(buf, cols);
     }
     int64_t width = cols > 0 ? cols : 1;
-    /* (audit doors-data I: a BOOL field, resample's rows of a logical column taken as given, is R's logical too) */
-    if (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) {
+    /* (audit doors-data I: a BOOL field, resample's rows of a logical column taken as given, is R's logical too.
+     * thin5-g2 (thin4-core: "@read_dtype" and the item fields state U8 4 and BOOL 16 apart): only a BOOL field is R's
+     * logical; a U8 field is R's integer (the core widens it into the int32 dst, below; was logical too) */
+    if (dtype == MOJOLEARN_DTYPE_BOOL) {
         unsigned char *buf = (unsigned char *)ml_alloc(rows * width > 0 ? rows * width : 1, 1);
         if (rows * width > 0) rc = mojolearn_result_get(result, name, buf, rows * width, -1, &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
@@ -1883,8 +1906,10 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
     } else {
         void *dst = NULL;
         int64_t dst_dtype = 0;
-        int whole = dtype == MOJOLEARN_DTYPE_I32 || (ints && dtype == MOJOLEARN_DTYPE_I64);
-        obj = ml_result(rows, width, whole ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64, &dst_dtype, &dst);
+        int whole = dtype == MOJOLEARN_DTYPE_I32 || dtype == MOJOLEARN_DTYPE_U8 || (ints && dtype == MOJOLEARN_DTYPE_I64);
+        /* (thin5-g2: a BOOL32 field, classes_ of a fit on R logicals, is R's logical, read in its own 4 bytes) */
+        obj = ml_result(rows, width, dtype == MOJOLEARN_DTYPE_BOOL32 ? MOJOLEARN_DTYPE_BOOL32
+                                     : whole ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64, &dst_dtype, &dst);
         if (rank < 2) Rf_setAttrib(obj, R_DimSymbol, R_NilValue); /* a vector (or one number) */
         if (rows * width > 0) {
             rc = mojolearn_result_get(result, name, dst, rows * width * (int64_t)ml_elem(dst_dtype & 255), dst_dtype,
@@ -2340,6 +2365,13 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
         for (int a = 0; a < 3; a++) INTEGER(dims)[a] = (int)extents[a];
         Rf_setAttrib(out, Rf_install("ml_row_major_dims"), dims);
         UNPROTECT(1); /* dims: held by out */
+    } else if (dtype == MOJOLEARN_DTYPE_BOOL32) {
+        /* thin5-g2 (thin4-core D2): classes_ of a fit on R logicals, BOOL32: R's logical, written in its 4 bytes */
+        out = PROTECT(rank == 2 ? Rf_allocMatrix(LGLSXP, (int)rows, (int)cols)
+                                : Rf_allocVector(LGLSXP, (R_xlen_t)(rows * cols)));
+        dst = (void *)LOGICAL(out);
+        want = MOJOLEARN_DTYPE_BOOL32 | (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0);
+        bytes = rows * cols * 4;
     } else if (rank == 2) {
         out = PROTECT(Rf_allocMatrix(REALSXP, (int)rows, (int)cols));
         dst = (void *)REAL(out);
