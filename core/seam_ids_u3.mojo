@@ -22,3 +22,20 @@ comptime SEAM_META_ADA_FIT = 600
 #: (List[Float32]), cbs (AnnStages)]; ints after the id [use_rows (1/0), n_train, rot_dim, pq_dim, pq_len, n_codes,
 #: pq_iters, seed, cb_len]; no answer word.
 comptime SEAM_PQ_CODEBOOKS = 601
+
+# ---- spectral/seam_umap_spectral.mojo: UMAP's spectral start, solved by the cluster family (spectral/umap_spectral_init.mojo,
+# spectral/host/umap_spectral_components_host.mojo), asked by the UMAP family once per UMAP fit's init (the device
+# sparse starts of umap/sparse_estimator.mojo and the dense start of umap/spectral_init_dense.mojo; the host starts of
+# umap/host/umap_oracle.mojo); answered by the cluster unit (the device two in a GPU build, the host two on every column).
+#: device whole graph: addresses [ctx, rows (int32 DeviceBuffer), cols (int32), vals (float32), seed (UInt64), the caller's
+#: List[Float32] (assigned the embedding)]; ints after the id [n_samples, nnz, n_components, n_neighbors]; no answer
+#: word.
+comptime SEAM_UMAP_SPECTRAL_COO = 602
+#: device components report: SEAM_UMAP_SPECTRAL_COO's layout, the sixth address the caller's SpectralInitReport.
+comptime SEAM_UMAP_SPECTRAL_COO_REPORT = 603
+#: host whole graph: addresses [the caller's CooGraph, the caller's List[Float32] (assigned the embedding), seed (UInt64)];
+#: ints after the id [n_samples, n_components]; no answer word.
+comptime SEAM_UMAP_SPECTRAL_WHOLE_HOST = 604
+#: host components report: addresses [the caller's CooGraph, the caller's SpectralInitReport, seed (UInt64)]; ints
+#: after the id [n_components]; no answer word.
+comptime SEAM_UMAP_SPECTRAL_REPORT_HOST = 605

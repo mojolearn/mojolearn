@@ -1,7 +1,7 @@
-diff --git a/umap/spectral_init.mojo b/umap/spectral_init.mojo
---- a/umap/spectral_init.mojo
-+++ b/umap/spectral_init.mojo
-@@ -416,6 +416,6 @@ def sc_meta_kernel(meta: _SC_F32P, n_comp_in: Int32, dim_in: Int32, seed_lo: UIn
+diff --git a/spectral/umap_spectral_init.mojo b/spectral/umap_spectral_init.mojo
+--- a/spectral/umap_spectral_init.mojo
++++ b/spectral/umap_spectral_init.mojo
+@@ -360,6 +360,6 @@ def sc_meta_kernel(meta: _SC_F32P, n_comp_in: Int32, dim_in: Int32, seed_lo: UIn
      var n_comp = Int(n_comp_in)
      if i >= n_comp * dim:
          return

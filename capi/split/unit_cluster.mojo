@@ -33,6 +33,15 @@ from cluster.seam_kmeans_ivf_answer import kmeans_ivf_seam_answer  # audit untan
 from core.seam_ids_u3 import SEAM_PQ_CODEBOOKS
 from x_ann.stage_timer import AnnStages
 from cluster.pq_codebooks_device import pq_codebooks_subspaces
+# lane untangle3 (untangle2-map-AUDIT I): UMAP's spectral start, once per UMAP fit's init (seams 602-605,
+# spectral/seam_umap_spectral.mojo): the device solves in a GPU build, the host solves on every column
+from core.seam_ids_u3 import (
+    SEAM_UMAP_SPECTRAL_COO, SEAM_UMAP_SPECTRAL_COO_REPORT, SEAM_UMAP_SPECTRAL_WHOLE_HOST, SEAM_UMAP_SPECTRAL_REPORT_HOST,
+)
+from spectral.impl.sparse.coo import CooGraph
+from umap.spectral_components_math import SpectralInitReport
+from spectral.umap_spectral_init import spectral_initialize_device_coo, spectral_initialize_device_coo_report
+from spectral.host.umap_spectral_components_host import host_spectral_initialize_report, host_spectral_initialize_whole
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
@@ -63,6 +72,19 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     # audit untangle2-map I (503-505): the IVF-Flat device build's k-means steps, once per build or extend (a GPU build
     # only: the answer's column guard)
     if kmeans_ivf_seam_answer(seam, aa, na, pp, np):
+        return
+    # lane untangle3 (ids 604-605; core/seam_ids_u3.mojo's layouts): UMAP's host spectral start, once per fit's init,
+    # after the per-call seams above; host code, so on every column
+    if seam == SEAM_UMAP_SPECTRAL_WHOLE_HOST or seam == SEAM_UMAP_SPECTRAL_REPORT_HOST:
+        var graph = MutPointer[CooGraph, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var seed_at = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+        if seam == SEAM_UMAP_SPECTRAL_WHOLE_HOST:
+            var embedding = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+            embedding[] = host_spectral_initialize_whole(graph[], split_int(pp, np, 1), split_int(pp, np, 2),
+                                                         seed_at[])
+        else:
+            var report = MutPointer[SpectralInitReport, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+            report[] = host_spectral_initialize_report(graph[], split_int(pp, np, 1), seed_at[])
         return
     # audit untangle2-map G (THE COLUMN GUARD of capi/split/unit_nbr.mojo `_entry_code`): the resident fit launches
     # device kernels, so it is referenced only in a GPU build, as its caller seqmc/hmm_device.mojo is reached only there
@@ -98,6 +120,29 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
                                    split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 5),
                                    split_int(pp, np, 6), split_int(pp, np, 7), split_int(pp, np, 8),
                                    split_int(pp, np, 9), codebooks[], cbs[])
+            return
+        if seam == SEAM_UMAP_SPECTRAL_COO or seam == SEAM_UMAP_SPECTRAL_COO_REPORT:
+            # lane untangle3 (ids 602-603): UMAP's device spectral start, once per fit's init. The caller's buffers are
+            # handed on as retained handles (`.copy()`: the same allocation, as the caller's own `coo.rows.copy()`)
+            var ctx = MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+            var rows = MutPointer[DeviceBuffer[DType.int32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+            var cols = MutPointer[DeviceBuffer[DType.int32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+            var vals = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](
+                unsafe_from_address=split_int(aa, na, 3))
+            var seed_at = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
+            if seam == SEAM_UMAP_SPECTRAL_COO:
+                var embedding = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 5))
+                embedding[] = spectral_initialize_device_coo(
+                    ctx[], split_int(pp, np, 1), split_int(pp, np, 2), rows[].copy(), cols[].copy(), vals[].copy(),
+                    split_int(pp, np, 3), split_int(pp, np, 4), seed_at[],
+                )
+            else:
+                var report = MutPointer[SpectralInitReport, MutUntrackedOrigin](
+                    unsafe_from_address=split_int(aa, na, 5))
+                report[] = spectral_initialize_device_coo_report(
+                    ctx[], split_int(pp, np, 1), split_int(pp, np, 2), rows[].copy(), cols[].copy(), vals[].copy(),
+                    split_int(pp, np, 3), split_int(pp, np, 4), seed_at[],
+                )
             return
     raise split_not_here("cluster", "seam " + String(seam))
 

@@ -33,7 +33,7 @@ EXACT_OPTIMIZATIONS = {
     "neighbors/impl/detail/knn_brute_force.mojo": "knn",
     "neighbors/impl/detail/fused_l2_knn.mojo": "knn",
     "umap/optimizer.mojo": "umap", "umap/optimizer_fast.mojo": "umap",
-    "umap/spectral_init.mojo": "umap", "umap/transform.mojo": "umap",
+    "spectral/umap_spectral_init.mojo": "umap", "umap/spectral_init_dense.mojo": "umap", "umap/transform.mojo": "umap",
 }
 IMPLEMENTATION_PREFIXES = {"mamba/impl/": "mamba", "transformer/impl/": "transformer"}
 RECIPES = {

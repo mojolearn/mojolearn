@@ -114,9 +114,10 @@ from umap.host.sparse_graph_host import (
     host_general_intersection,
     sparse_fuzzy_simplicial_graph,
 )
-from umap.host.spectral_components_host import host_spectral_initialize_report
+# lane untangle3: the spectral start's solve is the cluster family's (spectral/host/umap_spectral_components_host.mojo),
+# reached once per fit's start through its seam
+from spectral.seam_umap_spectral import seam_umap_spectral_whole_host_at, seam_umap_spectral_report_host_at
 from umap.host.spectral_post_pass_host import host_spectral_post_pass
-from spectral.host.spectral_oracle import oracle_embedding
 from umap.spectral_components_math import SpectralInitReport
 from umap.transform_rows import (
     TR_F32P,
@@ -381,15 +382,14 @@ def host_umap_spectral_initialize(
     connected-component labelling."""
     var coo = _host_spectral_coo(graph, n_components)
     var n_samples = graph.n_samples
-    var res = oracle_embedding[DType.float32](
-        coo, n_components + 1, True, True, Float32(1e-5), seed
-    )
-    var n_out = res.n_out
+    # lane untangle3 (untangle2-map-AUDIT I): the whole graph's solve (`oracle_embedding`, the embedding's copy and its
+    # shape check: these statements, moved unchanged to spectral/host/umap_spectral_components_host.mojo
+    # `host_spectral_initialize_whole`) once per fit's start through the cluster family's seam, the graph and the
+    # embedding by address
     var embedding = List[Float32]()
-    for i in range(len(res.embedding)):
-        embedding.append(res.embedding[i])
-    if n_out != n_components or len(embedding) != n_samples * n_components:
-        raise Error("UMAP spectral solver returned the wrong shape")
+    seam_umap_spectral_whole_host_at(Int(UnsafePointer(to=coo)), Int(UnsafePointer(to=embedding)), n_samples,
+                                     n_components, seed)
+    _ = coo.n  # the solve read the graph through its address
     # The device post-pass's host column (identical_div / identical_mul + ftz,
     # lane cpu4-umap 2026-10-04): umap/host/spectral_post_pass_host.mojo.
     host_spectral_post_pass(embedding, n_samples, n_components)
@@ -409,7 +409,12 @@ def host_umap_spectral_initialize_report(
     its errors). Nothing is printed from native code: the fit publishes the
     fallback count for its caller's UserWarning (umap/graph_out.mojo)."""
     var coo = _host_spectral_coo(graph, n_components)
-    return host_spectral_initialize_report(coo, n_components, seed)
+    # lane untangle3: the components report's solve (spectral/host/umap_spectral_components_host.mojo, moved there
+    # unchanged) once per fit's start through the cluster family's seam, the graph and the report by address
+    var report = SpectralInitReport(List[Float32](), 0, 0, 0, 0, 0, String())
+    seam_umap_spectral_report_host_at(Int(UnsafePointer(to=coo)), Int(UnsafePointer(to=report)), n_components, seed)
+    _ = coo.n  # the solve read the graph through its address
+    return report^
 
 
 def _host_spectral_coo(graph: SparseFuzzySimplicialGraph, n_components: Int) raises -> CooGraph:

@@ -25,7 +25,7 @@ from umap.sparse_optimizer import (
     optimize_sparse_layout, optimize_sparse_layout_identical_reference,
     optimize_sparse_layout_fast, validate_sparse_weights,
 )
-from umap.spectral_init import spectral_initialize
+from umap.spectral_init_dense import spectral_initialize  # lane untangle3: split out with the module's move
 
 
 def bits(a: List[Float32], b: List[Float32], tag: String) raises:

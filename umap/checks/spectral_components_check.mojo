@@ -43,9 +43,9 @@ from core.identity_trace import IdentityTrace
 from spectral.checks.device_io import upload_f32, upload_i32
 from spectral.impl.sparse.coo import CooGraph
 from spectral.impl.preprocessing.detail.spectral_embedding import transform_device_coo_device
-from umap.host.spectral_components_host import host_spectral_initialize_report, _host_components
+from spectral.host.umap_spectral_components_host import host_spectral_initialize_report, _host_components  # lane untangle3: moved
 from umap.spectral_components_math import SC_SABOTAGE_SOLVE
-from umap.spectral_init import (
+from spectral.umap_spectral_init import (  # lane untangle3: moved unchanged to the cluster family
     _sc_params,
     _spectral_post_pass_device,
     spectral_initialize_device_coo,

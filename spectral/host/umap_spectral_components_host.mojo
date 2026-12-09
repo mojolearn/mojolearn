@@ -492,3 +492,23 @@ def host_spectral_initialize_report(
     if n_fallback > 0:
         msg = sc_fallback_message(n_fallback, n_comp)
     return SpectralInitReport(out^, n_comp, n_solved, n_small, n_fallback, max_restarts, msg^)
+
+
+def host_spectral_initialize_whole(
+    coo: CooGraph, n_samples: Int, n_components: Int, seed: UInt64
+) raises -> List[Float32]:
+    """THE DEFAULT START's solve on the host (UMAP_SPECTRAL_WHOLE; lane untangle3, 2026-12-09: the statements of
+    umap/host/umap_oracle.mojo `host_umap_spectral_initialize` between the graph's COO and the post-pass, moved here
+    unchanged with the module): one eigen solve of the whole graph (`oracle_embedding` at cuVS's default tolerance),
+    its embedding copied out and its shape checked. The caller runs the post-pass (umap/host/spectral_post_pass_host.mojo).
+    Reached from UMAP once per fit's start through spectral/seam_umap_spectral.mojo."""
+    var res = oracle_embedding[DType.float32](
+        coo, n_components + 1, True, True, Float32(1e-5), seed
+    )
+    var n_out = res.n_out
+    var embedding = List[Float32]()
+    for i in range(len(res.embedding)):
+        embedding.append(res.embedding[i])
+    if n_out != n_components or len(embedding) != n_samples * n_components:
+        raise Error("UMAP spectral solver returned the wrong shape")
+    return embedding^

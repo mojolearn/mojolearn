@@ -26,7 +26,10 @@ from umap.ivf_neighbors import umap_ivf_self_knn_device, umap_knn_strip_kernel
 from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice,
 )
-from umap.spectral_init import spectral_initialize_device_coo, spectral_initialize_device_coo_report
+# lane untangle3 (untangle2-map-AUDIT I): the spectral start's solve is the cluster family's
+# (spectral/umap_spectral_init.mojo, moved there unchanged), reached once per fit's start through its seam
+from spectral.seam_umap_spectral import seam_umap_spectral_coo as spectral_initialize_device_coo
+from spectral.seam_umap_spectral import seam_umap_spectral_coo_report_at
 from umap.spectral_components_math import SpectralInitReport
 
 
@@ -278,9 +281,12 @@ def sparse_spectral_initialize_report(
     var nnz = coo.nnz
     # shared handles (DeviceBuffer copies retain the same allocation, no data
     # copy): moving fields out of coo is refused (box-run-2 compile fix)
-    var res = spectral_initialize_device_coo_report(
+    # lane untangle3: the components report through its seam (the same call with the same arguments; the report is
+    # assigned into storage this function owns)
+    var res = SpectralInitReport(List[Float32](), 0, 0, 0, 0, 0, String())
+    seam_umap_spectral_coo_report_at(
         ctx, graph.n_samples, nnz, coo.rows.copy(), coo.cols.copy(), coo.vals.copy(),
-        n_components, graph.n_neighbors, seed,
+        n_components, graph.n_neighbors, seed, Int(UnsafePointer(to=res)),
     )
     _ = coo^
     return res^

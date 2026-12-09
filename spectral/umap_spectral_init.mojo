@@ -55,8 +55,6 @@ from checks.numerics import ftz, identical_div, identical_mul
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_UMAP_INIT_TOL: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 # TOMBSTONE: MOJOLEARN_UMAP_INIT_TOL_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 976872a147.
 # Restore: git apply experiments/removed/MOJOLEARN_UMAP_INIT_TOL_OFF.patch; record in docs/TOMBSTONES.md.
-from umap.graph import FuzzySimplicialGraph
-from umap.optimizer_identical_device import umap_dense_positive_coo_device
 
 
 comptime SPECTRAL_POST_TPB = 256
@@ -195,42 +193,6 @@ def _spectral_post_pass_device(
     _ = d_ws^
     _ = d_out^
     return out^
-
-
-def spectral_initialize_weights(
-    ctx: DeviceContext,
-    weights: List[Float32],
-    n_samples: Int,
-    n_components: Int,
-    n_neighbors: Int,
-    seed: UInt64,
-) raises -> List[Float32]:
-    """Return row-major 2D/3D initialization, canonically signed and scaled.
-
-    The eigensolver and normalized Laplacian are the repository's shipped
-    spectral implementation. IDENTICAL inherits its pinned reductions and
-    seeded Lanczos path. FAST inherits its faster numeric kernels. The
-    device post-pass is ordered in both modes: the largest-magnitude entry in each
-    column is made positive and each column is scaled to max magnitude 10.
-    """
-    if n_components != 2 and n_components != 3:
-        raise Error("UMAP spectral initialization supports only 2D or 3D")
-    # The shipped Lanczos configuration uses k=n_components+1 and requires
-    # ncv=n-k > k+1 at these small shapes.
-    if n_samples < 2 * n_components + 4:
-        raise Error("UMAP spectral initialization has too few samples")
-    # the dense graph's validation and positive COO on the device
-    # (`umap_dense_positive_coo_device`, lane cpu3-neighbors)
-    var coo = umap_dense_positive_coo_device(ctx, weights, n_samples)
-    var nnz = coo.nnz
-    # shared handles (DeviceBuffer copies retain the same allocation, no data
-    # copy): moving fields out of coo is refused (Mojo 1.0 partial move)
-    var res = spectral_initialize_device_coo(
-        ctx, n_samples, nnz, coo.rows.copy(), coo.cols.copy(), coo.vals.copy(),
-        n_components, n_neighbors, seed,
-    )
-    _ = coo^
-    return res^
 
 
 comptime _SC_I32P = MutPointer[Int32, MutAnyOrigin]
@@ -922,15 +884,3 @@ def spectral_initialize_device_coo(
     if n_out != n_components or len(d_emb) != n_samples * n_components:
         raise Error("UMAP spectral solver returned the wrong shape")
     return _spectral_post_pass_device(ctx, d_emb, n_samples, n_components)
-
-
-def spectral_initialize(
-    ctx: DeviceContext,
-    graph: FuzzySimplicialGraph,
-    n_components: Int,
-    seed: UInt64,
-) raises -> List[Float32]:
-    return spectral_initialize_weights(
-        ctx, graph.weights, graph.n_samples, n_components,
-        graph.n_neighbors, seed,
-    )
