@@ -66,7 +66,8 @@ _SUITE_LINE = re.compile(r"^Summary \[ *[\d.]+ *\] (\d+) tests run: (\d+) passed
 # there, at the top of checks/ (lane ts-b9, 2026-11-22). One name in two directories is refused. tests/native/ holds
 # the native checks that import a Python adapter module (an image root's publication): checks/ is the core's own test
 # tree and imports nothing from bindings/ (lane SPLIT, 2026-12-05).
-TESTSUITE_DIRS = ("checks/native_tests", "checks", "tests/native")
+# repository-relative: the core's checks are under the import root src/ (2026-12-09, the move under src/)
+TESTSUITE_DIRS = ("src/checks/native_tests", "src/checks", "tests/native")
 _SUITE_MARK = re.compile(r"\A[^\n]*\n# native-check:((?: (?:cpu|gpu))+)[ \t]*\n")
 
 
@@ -330,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("list", "plan", "testsuite"):
         s = sub.add_parser(name)
-        s.add_argument("--root", default=".", help="repository root (holds checks/native_tests/)")
+        s.add_argument("--root", default=".", help="repository root (holds src/checks/native_tests/)")
         s.add_argument("--column", default="cpu", choices=COLUMNS)
         s.add_argument("--filter", default="*", help="comma separated globs over check names")
         if name == "plan":

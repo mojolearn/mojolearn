@@ -6,8 +6,9 @@ Moved on 2026-12-08 from tools/development_build.py, which was deleted with the 
 recoverable at 926415f6e6^): its import graph (SourceGraph: parse_all, nodes, hash_files, hashes) and its toolchain
 facts, the only parts the check-program cache read. What they produce for a check file is unchanged: the same import
 parser and resolver (tools/bincache.py parse_imports / resolve), the same per-file sha256, the same toolchain fields.
-The old graph also resolved imports under bindings/; that directory no longer exists, so the repository root is the
-one import root (a check never resolved anything there: checks/ imports nothing from bindings/, lane SPLIT 2026-12-05).
+The old graph also resolved imports under bindings/; that directory no longer exists, so one directory is the
+one import root (a check never resolved anything there: checks/ imports nothing from bindings/, lane SPLIT 2026-12-05):
+the caller passes it, the checkout's src/ since the move under src/ (2026-12-09).
 
 Parallel: the import frontier is parsed in chunks across worker processes and files are hashed across threads, the
 worker count taken from the allocation's cores (planner_workers).
