@@ -952,14 +952,14 @@ pub const MOJOLEARN_FEATURES_VECTOR: i64 = -1;
 /// 8, as the caller holds it. The core sizes the output as that call takes X: a method stating "x_vector_row" takes a
 /// vector as one row, "x_vector_column" a vector (or a number) as one column, "x_lead_rows" an X (..., d) as its
 /// (prod(leading), d) rows, "x_any_rank" X's values as one column; a rank-3 X of a steps method its (n, t * f) with its t.
-/// form[MOJOLEARN_OUTPUT_FORM_X_WORDS]: words 0 .. 7 as mojolearn_member_output_form (rows x cols the member writes, the
+/// form[MOJOLEARN_X_FORM_WORDS]: words 0 .. 7 as mojolearn_member_output_form (rows x cols the member writes, the
 /// dtype, the call form), word 8 the ANSWER'S RANK in X's terms (0 .. 8) and words 9 .. 16 its extents: a single value
 /// of a vector X is rank 0 (a scalar), a column method's vector X answers rank 1, an x_lead_rows / x_any_rank answer of
 /// X's size takes X's shape; otherwise word 3 and its extents. Allocate the dst at words 8 .. 16 (the same C-order bytes
 /// as rows x cols) and call with the same X: no adapter reshapes X or an answer. A method stating no form refuses an X
 /// of rank other than 2 (3 for a steps method) in words. mojolearn_member_output_form is unchanged: a caller that sends
 /// no descriptor pays nothing new.
-pub const MOJOLEARN_OUTPUT_FORM_X_WORDS: i64 = 17;
+pub const MOJOLEARN_X_FORM_WORDS: i64 = 17;
 /// ABI 14 (lane core-labels-out, rows 8, 9): THE PRESENTED FORM of a fitted attribute: form[6] = kind
 /// (MOJOLEARN_PRESENT_*), rank, extent0, extent1, extent2, dtype (classes_ of a fit on numeric labels: the fit's y
 /// dtype; read it with that dst_dtype). OPTIONAL items: mojolearn_estimator_attribute_items answers the count,
