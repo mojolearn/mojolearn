@@ -98,6 +98,14 @@ struct Kw(Movable):
         self.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, v^, cols, List[String]()))
 
 
+def fl(*values: Float64) -> List[Float64]:
+    """A float64 list of the given values (an expected answer written inline)."""
+    var out = List[Float64](capacity=len(values))
+    for i in range(len(values)):  # small-loop(a few literal values)
+        out.append(values[i])
+    return out^
+
+
 def has_words(text: String, words: String) -> Bool:
     return text.find(words) >= 0
 
@@ -154,6 +162,19 @@ def pb_fit(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32]
     var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32) if len(y) > 0 else MemberMatrix()
     _fit_call(handle, x, rows, cols, ym, 0, MemberMatrix(), MEMBER_OP_FIT, Kw())
     _ = len(y)
+
+
+def pb_fit_y_rows_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32]) raises -> String:
+    """A fit given a y of its OWN length (len(y) rows, which may differ from X's): the refusal words, "" when it
+    fitted."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), len(y), 1, MEMBER_F32)
+    try:
+        _fit_call(handle, x, rows, cols, ym, 0, MemberMatrix(), MEMBER_OP_FIT, Kw())
+    except error:
+        _ = len(y)
+        return String(error)
+    _ = len(y)
+    return String("")
 
 
 def pb_fit_y2(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], targets: Int) raises:
