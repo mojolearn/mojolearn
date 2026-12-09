@@ -166,14 +166,17 @@ fn parse(toks: &[&str], at: &mut usize) -> Result<Node, String> {
         "s" => Node::Str(unescape(rest)),
         "a" | "o" => {
             let count: usize = rest.parse().map_err(|_| format!("a count token {tok:?}"))?;
+            // (a count past the record's tokens fails below, "the record ends inside a value"; the reservation is
+            // bounded by the tokens left, so a malformed count never asks for more memory than the line holds)
+            let count_cap = count.min(toks.len().saturating_sub(*at));
             if head == "a" {
-                let mut items = Vec::with_capacity(count);
+                let mut items = Vec::with_capacity(count_cap);
                 for _ in 0..count {
                     items.push(parse(toks, at)?);
                 }
                 Node::Array(items)
             } else {
-                let mut entries = Vec::with_capacity(count);
+                let mut entries = Vec::with_capacity(count_cap);
                 for _ in 0..count {
                     let key = toks.get(*at).and_then(|k| k.strip_prefix('k')).ok_or("an object entry without its k<key> token")?;
                     *at += 1;
@@ -271,6 +274,43 @@ fn case_value(kind: &str, v: &Node, cols: usize) -> Result<CaseValue, String> {
         }
         _ => return Err(format!("a conformance value of kind {kind:?} the Rust runner does not map")),
     })
+}
+
+/// The case file's words this runner knows (lane thin3-g1 audit). A word outside them means the file is newer than the
+/// runner: the load fails, never a silent LEFT. (A known word the runner does not replay is LEFT with its reason.)
+const KIND_WORDS: [&str; 14] = [
+    "None", "none", "int", "float", "bool", "str", "numbers", "array", "bytes", "dict", "texts", "integers",
+    "numeric_dict", "tree",
+];
+const FIT_FORM_WORDS: [&str; 6] = ["xy", "y_only", "label_counts", "y_column", "y_pairs", "epochs"];
+const STAGE_WORDS: [&str; 5] = ["construct", "fit", "fit_data", "fit_xy", "call"];
+const SKIP_WORDS: [&str; 5] = ["c_pending", "unrouted", "spec", "nested", "own_smoke"];
+
+/// Err when an item of a {param, kind, value} list names a kind word outside KIND_WORDS.
+fn kinds_known(list: &Node, what: &str) -> Result<(), String> {
+    for item in list.items() {
+        let kind = item.get("kind").str_or("");
+        if !kind.is_empty() && !KIND_WORDS.contains(&kind) {
+            return Err(format!("{what}: the unknown kind word {kind:?}"));
+        }
+    }
+    Ok(())
+}
+
+/// Err when a refusal's kind or stage word is outside the runner's words.
+fn refusal_known(r: &Node, what: &str) -> Result<(), String> {
+    if matches!(r, Node::Null) || !r.truthy() {
+        return Ok(());
+    }
+    let kind = r.get("kind").str_or("");
+    let stage = r.get("stage").str_or("");
+    if !kind.is_empty() && !KIND_WORDS.contains(&kind) {
+        return Err(format!("{what}: its refusal has the unknown kind word {kind:?}"));
+    }
+    if !stage.is_empty() && !STAGE_WORDS.contains(&stage) {
+        return Err(format!("{what}: its refusal has the unknown stage word {stage:?}"));
+    }
+    Ok(())
 }
 
 fn pairs_of(list: &Node) -> Result<Vec<(String, CaseValue)>, String> {
@@ -495,25 +535,37 @@ fn load() -> Result<Cases, String> {
         }
     }
     for e in by_kind.remove(&'E').unwrap_or_default() {
-        member_record(&e, &fixtures_left, &mut out);
+        member_record(&e, &fixtures_left, &mut out)?;
     }
     for f in by_kind.remove(&'X').unwrap_or_default() {
-        function_record(&f, &mut out);
+        function_record(&f, &mut out)?;
     }
     out.splits = by_kind.remove(&'S').unwrap_or_default();
     Ok(out)
 }
 
 /// E record `e`: a whole skip (spec: construct only; c_pending, unrouted: refused by name; nested, own_smoke), a case
-/// the Rust replay leaves (with its reason), or the case.
-fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, String>, out: &mut Cases) {
+/// the Rust replay leaves (with its reason), or the case. Err: a word outside the runner's words (the load fails).
+fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, String>, out: &mut Cases) -> Result<(), String> {
     let name = e.get("name").str_or("").to_owned();
     let skip = match e.get("skip") {
+        Node::Int(0) => String::new(),
         Node::Int(5) => "nested".to_owned(),
         Node::Int(6) => "own_smoke".to_owned(),
+        Node::Int(k) => k.to_string(),
         other => other.str_or("").to_owned(),
     };
-    if ["c_pending", "unrouted", "spec", "nested", "own_smoke"].contains(&skip.as_str()) {
+    if !skip.is_empty() && !SKIP_WORDS.contains(&skip.as_str()) {
+        return Err(format!("{name}: the unknown skip word {skip:?}"));
+    }
+    kinds_known(e.get("construct"), &name)?;
+    kinds_known(e.get("fit_keywords"), &name)?;
+    refusal_known(e.get("refusal"), &name)?;
+    let device_stage = e.get("device").get("stage").str_or("");
+    if !device_stage.is_empty() && !STAGE_WORDS.contains(&device_stage) {
+        return Err(format!("{name}: its device case has the unknown stage word {device_stage:?}"));
+    }
+    if SKIP_WORDS.contains(&skip.as_str()) {
         if skip == "c_pending" || skip == "unrouted" {
             out.refused_by_name.push(name.clone());
         }
@@ -522,32 +574,35 @@ fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, Str
             out.construct_only.push(name.clone());
         }
         out.skipped.push((name, skip));
-        return;
+        return Ok(());
     }
     let fixture = e.get("fixture").str_or("shared").to_owned();
     if let Some(why) = fixtures_left.get(&fixture) {
         out.skipped.push((name, format!("LEFT: its fixture {fixture}: {why}")));
-        return;
+        return Ok(());
     }
-    if !registry::FITS.contains(&name.as_str()) {
-        out.skipped.push((name, "its fit is not offered by the Rust adapter (estimators.rs lists why)".to_owned()));
-        return;
-    }
-    let left = |why: String| (name.clone(), format!("LEFT: the Rust case form: {why}"));
     let form = match e.get("fit_form") {
         Node::Int(k) => ["xy", "y_only", "label_counts", "y_column", "y_pairs"].get(usize::try_from(*k).unwrap_or(9)).map_or_else(|| k.to_string(), |s| (*s).to_owned()),
         other => other.str_or("xy").to_owned(),
     };
-    if !["xy", "y_only", "label_counts", "y_column", "y_pairs"].contains(&form.as_str()) {
+    if !FIT_FORM_WORDS.contains(&form.as_str()) {
+        return Err(format!("{name}: the unknown fit_form word {form:?}"));
+    }
+    if !registry::FITS.contains(&name.as_str()) {
+        out.skipped.push((name, "its fit is not offered by the Rust adapter (estimators.rs lists why)".to_owned()));
+        return Ok(());
+    }
+    let left = |why: String| (name.clone(), format!("LEFT: the Rust case form: {why}"));
+    if form == "epochs" {
         out.skipped.push(left(format!("fit_form {form:?}, which tests/conformance.rs does not replay")));
-        return;
+        return Ok(());
     }
     let before_fit = if e.get("before_fit").truthy() {
         match registry::BEFORE_FIT.iter().find(|(c, _)| *c == name) {
             Some((_, m)) => Some(*m),
             None => {
                 out.skipped.push(left("before_fit names an X-less PARTIAL_FIT method, and the type has none (or two)".to_owned()));
-                return;
+                return Ok(());
             }
         }
     } else {
@@ -557,7 +612,7 @@ fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, Str
         (Ok(c), Ok(k)) => (c, k),
         (Err(why), _) | (_, Err(why)) => {
             out.skipped.push(left(why));
-            return;
+            return Ok(());
         }
     };
     let r = e.get("refusal");
@@ -573,7 +628,7 @@ fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, Str
             }),
             Err(why) => {
                 out.skipped.push(left(format!("its refusal: {why}")));
-                return;
+                return Ok(());
             }
         }
     };
@@ -603,6 +658,7 @@ fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, Str
         fit_keywords,
         before_fit,
     });
+    Ok(())
 }
 
 /// A function case's named value {key, kind, integer | number | text | tuple | texts | integers}.
@@ -708,8 +764,20 @@ fn fn_case(c: &Node) -> Result<FnCase, String> {
     })
 }
 
-fn function_record(f: &Node, out: &mut Cases) {
+fn function_record(f: &Node, out: &mut Cases) -> Result<(), String> {
     let path = f.get("function").str_or("").to_owned();
+    // (lane thin3-g1 audit) every word known before any case is read: a newer file than the runner fails the load
+    refusal_known(f.get("refusal"), &path)?;
+    for k in f.get("cases").items() {
+        kinds_known(k.get("values"), &path)?;
+        for a in k.get("arrays").items().iter().chain(k.get("expect").items()) {
+            if let Some(d) = a.get("dtype").text() {
+                if !ARRAY_DTYPES.contains(&d) && d != "BF16" {
+                    return Err(format!("{path}: the unknown dtype word {d:?}"));
+                }
+            }
+        }
+    }
     let r = f.get("refusal");
     let refusal = if r.truthy() {
         match case_value(r.get("kind").str_or(""), r.get("value"), 0) {
@@ -743,6 +811,7 @@ fn function_record(f: &Node, out: &mut Cases) {
         cases,
         path,
     });
+    Ok(())
 }
 
 // ---- the replay ----------------------------------------------------------------------------------------------------

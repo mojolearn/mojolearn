@@ -388,7 +388,7 @@ bool keywords_of(const Node &list, Keywords &out, std::string &why) {
         bool known = false, left = false;
         for (const char *k : kinds) known = known || kind == k;
         for (const char *k : unpassed) left = left || kind == k;
-        if (!known && !left) {
+        if (!known && !left && !kind.empty()) {
             // a word the case file's grammar does not have: the file is newer than this runner, never a silent skip
             check::fail(__LINE__, param + " has the unknown kind word <" + kind + ">");
         }
