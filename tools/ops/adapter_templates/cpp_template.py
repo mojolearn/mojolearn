@@ -748,6 +748,16 @@ def with_extra(named):
     return ", %s" % named if named else ""
 
 
+def cpp_split_offered(m):
+    """Lane adapter-split-key: True when a rows method's per-output form `<method>_outputs(X)` is written (plan
+    split_by_attribute on a method of X alone: no required y, no keyword argument, a fixed element type); the
+    conformance's split cases call only such a method."""
+    y = input_of(m, "y")
+    return bool(m.get("split_by_attribute") and input_of(m, "X") is not None
+                and (y is None or y.get("optional")) and not value_args(m)[0]
+                and not m.get("output_dtype_from_block"))
+
+
 def value_args(m):
     """(the `const Value &` parameters, the detail::Named list) of a rows method's keyword arguments: its keyword
     inputs (offer.KEYWORD_INPUTS) in its order, then the keywords Python takes by position (offer.positional_keywords)."""
@@ -1064,6 +1074,21 @@ def method_lines(e, cls, m, form, names):
             # (the Output overload takes the keyword arguments' place: with them, `f(X, out)` would be ambiguous)
             out.append("    void %s(%sconst Output &out, const Keywords &keywords = Keywords()) {" % (name, lead))
             out.append("        call_into(%s, %s, out, keywords%s);" % (lit, x_arg, y_arg))
+            out.append("    }")
+        sb = m.get("split_by_attribute")
+        if cpp_split_offered(m):
+            # lane adapter-split-key (plan.split_by_attribute): Python's list of one (n, k_j) array per output, as
+            # PerOutput: one column-major buffer the core writes and one view per output (no copy), k_j read from the
+            # core; the whole-matrix method above is unchanged
+            split = cpp_name(shown_name + "_outputs", "method")
+            claim("class %s" % cls, names, split, "the per-output form of method %s" % m["name"])
+            out.append("    /// %s(X): %s's answer as one (rows, k_j) column-major view per output (Python's list of "
+                       "arrays; a one-output fit: one part, the whole answer), k_j read from the core (%s)." % (
+                           split, shown_name, sb["attribute"]))
+            out.append("    template <class T = %s>" % element_of(e, m))
+            out.append("    PerOutput<T> %s(const Input &X, const Keywords &keywords = Keywords()) {" % split)
+            out.append("        return call_split<T>(%s, X, keywords, %s, %d);" % (lit, cstr(sb["attribute"]),
+                                                                                   sb["word"]))
             out.append("    }")
         if has_x and m["output"].get("role") == "class_codes" and fit_takes_labels(e):
             text = cpp_name(shown_name + "_text", "method")
@@ -2520,6 +2545,8 @@ def conformance_hpp(conformance, plans, function_conformance=None, left_classes=
            "case.", "#ifndef MOJOLEARN_CPP_CONFORMANCE_GENERATED_HPP", "#define MOJOLEARN_CPP_CONFORMANCE_GENERATED_HPP",
            "", "#include <array>", "#include <cstdint>", "#include <limits>", "#include <vector>", "",
            '#include "mojolearn/mojolearn.hpp"',
+           # (lane adapter-split-key: split_cases names the generated classes)
+           '#include "mojolearn/estimators.hpp"',
            "", "namespace conformance {", "",
            "inline constexpr std::int64_t schema_hash = %s;" % cint(conformance["schema_hash"]), "",
            "struct Fixture {", "    const char *name;", "    std::int64_t rows;", "    std::int64_t cols;",
@@ -2702,8 +2729,55 @@ def conformance_hpp(conformance, plans, function_conformance=None, left_classes=
     out.append(",\n".join(method_rows))
     out.append("}};")
     out += function_conformance_lines(function_conformance, plans, left_functions)
+    out += split_case_lines(conformance, estimators, left_classes)
     out += ["", "} // namespace conformance", "", "#endif // MOJOLEARN_CPP_CONFORMANCE_GENERATED_HPP"]
     return "\n".join(out) + "\n"
+
+
+def split_case_lines(conformance, estimators, left_classes=()):
+    """Lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute) as ONE generated
+    function, `split_cases(report)`: each case fits its class on the rows x outputs y and calls the method's per-output
+    form (`<method>_outputs`), reporting (what, passed) for the parts' count and each part's shape, and that a
+    one-output fit gives one part, the whole answer. cpp/tests/conformance.cpp calls it."""
+    by_name = {e["name"]: e for e in estimators}
+    out = ["", "/// lane adapter-split-key: the per-output cut of a split method (split_by_attribute), replayed through the",
+           "/// generated classes; report(what, passed) for each check.", "template <class Report>",
+           "void split_cases(Report report) {"]
+    for k, c in enumerate(conformance.get("split_outputs") or []):
+        e = by_name.get(c["estimator"])
+        split = None
+        if e is not None and c["estimator"] not in left_classes:
+            split = next((m for m, form in e["cpp_methods"] if m["name"] == c["method"] and form == "rows"
+                          and cpp_split_offered(m) and (e["name"], m["name"]) not in left_classes), None)
+        if split is None:
+            out.append("    // LEFT: %s.%s: no C++ per-output form" % (comment(c["estimator"]), comment(c["method"])))
+            continue
+        cls = "mojolearn::" + cpp_name(e["name"], "estimator")
+        fn = cpp_name(split["public"] + "_outputs", "method")
+        what = cstr("%s.%s" % (c["estimator"], c["method"]))
+        rows, cols, t = int(c["rows"]), int(c["cols"]), int(c["outputs"])
+        out += ["    {",
+                "        static const double x%d[] = {%s};" % (k, ", ".join(cdouble(v, "split x") for v in c["x"])),
+                "        static const double y%d[] = {%s};" % (k, ", ".join(cdouble(v, "split y") for v in c["y"])),
+                "        static const double first%d[] = {%s};" % (k, ", ".join(
+                    cdouble(c["y"][i * t], "split y") for i in range(rows))),
+                "        const std::int64_t counts[] = {%s};" % ", ".join(cint(v) for v in c["counts"]),
+                "        const mojolearn::Input X(x%d, %d, %d);" % (k, rows, cols),
+                "        %s m;" % cls,
+                "        m.fit(X, mojolearn::Input(y%d, %d, %d));" % (k, rows, t),
+                "        const auto parts = m.%s(X);" % fn,
+                "        report(%s, parts.size() == %d);" % (what, t),
+                "        for (std::size_t j = 0; j < parts.size() && j < %d; ++j) {" % t,
+                "            report(%s, parts[j].rows() == %d && parts[j].cols() == counts[j]);" % (what, rows),
+                "        }",
+                "        %s one;" % cls,
+                "        one.fit(X, mojolearn::Input(first%d, %d, 1));" % (k, rows),
+                "        const auto whole = one.%s(X);" % fn,
+                "        report(%s, whole.size() == 1 && whole[0].rows() == %d && whole[0].cols() == counts[0]);" % (
+                    what, rows),
+                "    }"]
+    out += ["    (void)report;", "}"]
+    return out
 
 
 # ---- render ----------------------------------------------------------------------------------------------------------

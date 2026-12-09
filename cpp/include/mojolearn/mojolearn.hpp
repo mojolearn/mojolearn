@@ -2213,6 +2213,57 @@ struct ResultGuard {
 
 } // namespace detail
 
+/// A split method's answer (lane adapter-split-key: the manifest's "split_by_attribute", MultiOutputClassifier's and a
+/// multi-output k-NN classifier's predict_proba): ONE column-major buffer of rows x (k_1 + ... + k_t) elements the core
+/// wrote, and one (rows, k_j) column-major view of it per output (output j's columns are contiguous there), k_j the
+/// core's per-output counts. A one-output fit has one part, the whole answer. Move-only; the views stay valid while
+/// it lives.
+template <class T>
+class PerOutput {
+public:
+    PerOutput() = default;
+    PerOutput(std::int64_t rows, std::int64_t cols)
+        : rows_(rows), cols_(cols),
+          data_(detail::checked_count(rows, cols) > 0 ? new T[static_cast<std::size_t>(rows * cols)] : nullptr) {}
+    PerOutput(PerOutput &&) noexcept = default;
+    PerOutput &operator=(PerOutput &&) noexcept = default;
+    PerOutput(const PerOutput &) = delete;
+    PerOutput &operator=(const PerOutput &) = delete;
+
+    /// The number of outputs.
+    std::size_t size() const noexcept { return parts_.size(); }
+    /// Output j's (rows, k_j) column-major view.
+    const MatrixView<const T> &operator[](std::size_t j) const { return parts_.at(j); }
+    typename std::vector<MatrixView<const T>>::const_iterator begin() const noexcept { return parts_.begin(); }
+    typename std::vector<MatrixView<const T>>::const_iterator end() const noexcept { return parts_.end(); }
+    /// The whole answer, rows x (sum k_j), column-major.
+    MatrixView<const T> whole() const { return MatrixView<const T>(data_.get(), rows_, cols_, Layout::column_major); }
+    /// The buffer the core writes (column-major rows x cols).
+    T *data() noexcept { return data_.get(); }
+
+    /// Cuts the buffer by the core's counts (offsets only); refused in words when they do not sum to the columns.
+    void cut(const std::vector<std::int64_t> &counts) {
+        std::int64_t at = 0;
+        parts_.clear();
+        parts_.reserve(counts.size());
+        for (std::int64_t k : counts) {  // (one view per output)
+            if (k < 0 || at + k > cols_) break;
+            parts_.emplace_back(data_.get() + at * rows_, rows_, k, Layout::column_major);
+            at += k;
+        }
+        if (at != cols_ || parts_.size() != counts.size()) {
+            throw Error("RuntimeError: mojolearn: the per-output counts do not cover the answer's " +
+                        std::to_string(cols_) + " columns");
+        }
+    }
+
+private:
+    std::int64_t rows_ = 0;
+    std::int64_t cols_ = 0;
+    std::unique_ptr<T[]> data_;
+    std::vector<MatrixView<const T>> parts_;
+};
+
 // ---- outputs of any rank, by name: a function's, a method's RESULT ------------------------------------------------
 
 /// An owning array of any rank (0 .. 8) in the element type the core gave it (MOJOLEARN_DTYPE_*), row-major: a
@@ -3454,6 +3505,49 @@ protected:
         Matrix<T> result(size.rows, size.cols);
         invoke(m, X, y, Input(), result.data(), size.rows, size.cols, detail::dtype_word<T>(), keywords, nullptr,
                extra);
+        return result;
+    }
+
+    /// lane adapter-split-key (the manifest's "split_by_attribute", plan.split_by_attribute: one rule for every
+    /// adapter): one operation's rows answer as one (n, k_j) view per output (PerOutput: the core writes ONE
+    /// column-major buffer, each output's columns contiguous in it; no copy), k_j read from the core under the same lock:
+    /// counts 0 ("item_sizes") each item's element count of LIST attribute `attribute` (mojolearn_estimator_attribute_form
+    /// kind MOJOLEARN_PRESENT_LIST, then mojolearn_estimator_attribute_item with no dst; any other form, a one-output
+    /// fit: one part, the whole answer), counts 1 ("values") the integer vector attribute's values.
+    template <class T>
+    PerOutput<T> call_split(const detail::Method &m, const Input &X, const Keywords &keywords, const char *attribute,
+                            std::int64_t counts) {
+        require();
+        const std::unique_lock<std::mutex> lock = serial();
+        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, Input(), 0);
+        PerOutput<T> result(size.rows, size.cols);
+        invoke(m, X, Input(), Input(), result.data(), size.rows, size.cols,
+               detail::dtype_word<T>() | MOJOLEARN_LAYOUT_COLUMN_MAJOR, keywords, nullptr, {});
+        std::vector<std::int64_t> ks;
+        std::int64_t rows = 0, cols = 0, dtype = 0;
+        if (counts == 1) {
+            detail::check(mojolearn_estimator_attribute(estimator_, state_, attribute, nullptr, 0, -1, &rows, &cols,
+                                                        &dtype), "attribute");
+            ks.resize(static_cast<std::size_t>(rows * cols > 0 ? rows * cols : 0));
+            if (!ks.empty()) {
+                detail::check(mojolearn_estimator_attribute(estimator_, state_, attribute, ks.data(),
+                                                            static_cast<std::int64_t>(ks.size() * 8), MOJOLEARN_DTYPE_I64,
+                                                            &rows, &cols, &dtype), "attribute");
+            }
+        } else {
+            std::int64_t form[6] = {0, 0, 0, 0, 0, 0};
+            detail::check(mojolearn_estimator_attribute_form(estimator_, state_, attribute, form),
+                          "estimator_attribute_form");
+            if (form[0] == MOJOLEARN_PRESENT_LIST) {
+                for (std::int64_t i = 0; i < form[2]; ++i) {  // (one size ask per output, once per call)
+                    detail::check(mojolearn_estimator_attribute_item(estimator_, state_, attribute, i, nullptr, 0, -1,
+                                                                     &rows, &cols, &dtype), "attribute_item");
+                    ks.push_back(rows * cols);
+                }
+            }
+        }
+        if (ks.empty()) ks.push_back(size.cols);  // (no cut: the whole answer is the one part)
+        result.cut(ks);
         return result;
     }
 
