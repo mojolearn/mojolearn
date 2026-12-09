@@ -97461,6 +97461,11 @@
               {
                 "key": "loss",
                 "ref": "$loss"
+              },
+              {
+                "key": "create_graph",
+                "kind": "bool",
+                "integer": 1
               }
             ]
           },
@@ -99443,12 +99448,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -99468,6 +99486,7 @@
             "as": "$dh"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -99487,6 +99506,7 @@
             "as": "$dx"
           },
           {
+            "on": 0,
             "method": "dropout",
             "values": [
               {
@@ -99512,6 +99532,7 @@
             "as": "$dy"
           },
           {
+            "on": 0,
             "method": "add",
             "values": [
               {
@@ -99526,6 +99547,7 @@
             "as": "$dhy"
           },
           {
+            "on": 0,
             "method": "capture",
             "values": [
               {
@@ -99659,11 +99681,22 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$xt"
+              }
+            ],
+            "as": "$gxa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxa",
+                "field": "array"
               }
             ],
             "as": "$gx"
@@ -99751,12 +99784,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -99776,6 +99822,7 @@
             "as": "$dh"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -99795,6 +99842,7 @@
             "as": "$dx"
           },
           {
+            "on": 0,
             "method": "dropout",
             "values": [
               {
@@ -99820,6 +99868,7 @@
             "as": "$dy"
           },
           {
+            "on": 0,
             "method": "add",
             "values": [
               {
@@ -99834,6 +99883,7 @@
             "as": "$dhy"
           },
           {
+            "on": 0,
             "method": "capture",
             "values": [
               {
@@ -99967,11 +100017,22 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$xt"
+              }
+            ],
+            "as": "$gxa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxa",
+                "field": "array"
               }
             ],
             "as": "$gx"
@@ -104909,12 +104970,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -104932,6 +105006,149 @@
               }
             ],
             "as": "$sx"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  5
+                ],
+                "gen": "hash"
+              }
+            ],
+            "as": "$cw1"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  5,
+                  3
+                ]
+              }
+            ],
+            "as": "$cw2"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$sx"
+              },
+              {
+                "key": "b",
+                "ref": "$cw1"
+              }
+            ],
+            "as": "$sm1"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$sm1"
+              }
+            ],
+            "as": "$sh"
+          },
+          {
+            "on": 0,
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$sh"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 11
+              },
+              {
+                "key": "counter",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$sd"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$sd"
+              },
+              {
+                "key": "b",
+                "ref": "$cw2"
+              }
+            ],
+            "as": "$sm2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$sm2"
+              }
+            ],
+            "as": "$sy"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$sx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$sy"
+              }
+            ],
+            "as": "$seg"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$sx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$sy"
+              },
+              {
+                "key": "outputs",
+                "ref": "$sh"
+              }
+            ],
+            "as": "$seg2"
           },
           {
             "method": "tensor",
@@ -104975,111 +105192,6 @@
               }
             ],
             "as": "$w2"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$sx"
-              },
-              {
-                "key": "b",
-                "ref": "$w1"
-              }
-            ],
-            "as": "$sm1"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$sm1"
-              }
-            ],
-            "as": "$sh"
-          },
-          {
-            "method": "dropout",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$sh"
-              },
-              {
-                "key": "p",
-                "kind": "float",
-                "number": 0.25
-              },
-              {
-                "key": "seed",
-                "kind": "int",
-                "integer": 11
-              },
-              {
-                "key": "counter",
-                "kind": "int",
-                "integer": 0
-              }
-            ],
-            "as": "$sd"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$sd"
-              },
-              {
-                "key": "b",
-                "ref": "$w2"
-              }
-            ],
-            "as": "$sm2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$sm2"
-              }
-            ],
-            "as": "$sy"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$sx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$sy"
-              }
-            ],
-            "as": "$seg"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$sx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$sy"
-              },
-              {
-                "key": "outputs",
-                "ref": "$sh"
-              }
-            ],
-            "as": "$seg2"
           },
           {
             "method": "tensor",
@@ -105353,31 +105465,64 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w1"
               }
             ],
+            "as": "$g1a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$g1a",
+                "field": "array"
+              }
+            ],
             "as": "$g1"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w2"
               }
             ],
+            "as": "$g2a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$g2a",
+                "field": "array"
+              }
+            ],
             "as": "$g2"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$x"
+              }
+            ],
+            "as": "$gxa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxa",
+                "field": "array"
               }
             ],
             "as": "$gx"
@@ -105507,12 +105652,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -105530,6 +105688,149 @@
               }
             ],
             "as": "$sx"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  5
+                ],
+                "gen": "hash"
+              }
+            ],
+            "as": "$cw1"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  5,
+                  3
+                ]
+              }
+            ],
+            "as": "$cw2"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$sx"
+              },
+              {
+                "key": "b",
+                "ref": "$cw1"
+              }
+            ],
+            "as": "$sm1"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$sm1"
+              }
+            ],
+            "as": "$sh"
+          },
+          {
+            "on": 0,
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$sh"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 11
+              },
+              {
+                "key": "counter",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$sd"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$sd"
+              },
+              {
+                "key": "b",
+                "ref": "$cw2"
+              }
+            ],
+            "as": "$sm2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$sm2"
+              }
+            ],
+            "as": "$sy"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$sx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$sy"
+              }
+            ],
+            "as": "$seg"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$sx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$sy"
+              },
+              {
+                "key": "outputs",
+                "ref": "$sh"
+              }
+            ],
+            "as": "$seg2"
           },
           {
             "method": "tensor",
@@ -105573,111 +105874,6 @@
               }
             ],
             "as": "$w2"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$sx"
-              },
-              {
-                "key": "b",
-                "ref": "$w1"
-              }
-            ],
-            "as": "$sm1"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$sm1"
-              }
-            ],
-            "as": "$sh"
-          },
-          {
-            "method": "dropout",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$sh"
-              },
-              {
-                "key": "p",
-                "kind": "float",
-                "number": 0.25
-              },
-              {
-                "key": "seed",
-                "kind": "int",
-                "integer": 11
-              },
-              {
-                "key": "counter",
-                "kind": "int",
-                "integer": 0
-              }
-            ],
-            "as": "$sd"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$sd"
-              },
-              {
-                "key": "b",
-                "ref": "$w2"
-              }
-            ],
-            "as": "$sm2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$sm2"
-              }
-            ],
-            "as": "$sy"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$sx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$sy"
-              }
-            ],
-            "as": "$seg"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$sx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$sy"
-              },
-              {
-                "key": "outputs",
-                "ref": "$sh"
-              }
-            ],
-            "as": "$seg2"
           },
           {
             "method": "tensor",
@@ -105951,31 +106147,64 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w1"
               }
             ],
+            "as": "$g1a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$g1a",
+                "field": "array"
+              }
+            ],
             "as": "$g1"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w2"
               }
             ],
+            "as": "$g2a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$g2a",
+                "field": "array"
+              }
+            ],
             "as": "$g2"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$x"
+              }
+            ],
+            "as": "$gxa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxa",
+                "field": "array"
               }
             ],
             "as": "$gx"
@@ -106106,12 +106335,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -106131,6 +106373,7 @@
             "as": "$ceh"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -106148,6 +106391,172 @@
               }
             ],
             "as": "$cx"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  4
+                ],
+                "gen": "hash"
+              }
+            ],
+            "as": "$cw"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  4
+                ]
+              }
+            ],
+            "as": "$cu"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  1,
+                  4
+                ]
+              }
+            ],
+            "as": "$cb"
+          },
+          {
+            "on": 0,
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$cx"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 13
+              },
+              {
+                "key": "counter",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$cd"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cd"
+              },
+              {
+                "key": "b",
+                "ref": "$cw"
+              }
+            ],
+            "as": "$cm1"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ceh"
+              },
+              {
+                "key": "b",
+                "ref": "$cu"
+              }
+            ],
+            "as": "$cm2"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cm1"
+              },
+              {
+                "key": "b",
+                "ref": "$cm2"
+              }
+            ],
+            "as": "$ca1"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ca1"
+              },
+              {
+                "key": "b",
+                "ref": "$cb"
+              }
+            ],
+            "as": "$ca2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$ca2"
+              }
+            ],
+            "as": "$ceh2"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$ceh"
+              },
+              {
+                "key": "inputs",
+                "ref": "$cx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              }
+            ],
+            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -106212,119 +106621,6 @@
               }
             ],
             "as": "$b"
-          },
-          {
-            "method": "dropout",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$cx"
-              },
-              {
-                "key": "p",
-                "kind": "float",
-                "number": 0.25
-              },
-              {
-                "key": "seed",
-                "kind": "int",
-                "integer": 13
-              },
-              {
-                "key": "counter",
-                "kind": "int",
-                "integer": 0
-              }
-            ],
-            "as": "$cd"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cd"
-              },
-              {
-                "key": "b",
-                "ref": "$w"
-              }
-            ],
-            "as": "$cm1"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ceh"
-              },
-              {
-                "key": "b",
-                "ref": "$u"
-              }
-            ],
-            "as": "$cm2"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cm1"
-              },
-              {
-                "key": "b",
-                "ref": "$cm2"
-              }
-            ],
-            "as": "$ca1"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ca1"
-              },
-              {
-                "key": "b",
-                "ref": "$b"
-              }
-            ],
-            "as": "$ca2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$ca2"
-              }
-            ],
-            "as": "$ceh2"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$ceh"
-              },
-              {
-                "key": "inputs",
-                "ref": "$cx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              }
-            ],
-            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -106569,51 +106865,106 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w"
               }
             ],
+            "as": "$gwa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gwa",
+                "field": "array"
+              }
+            ],
             "as": "$gw"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$u"
               }
             ],
+            "as": "$gua"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gua",
+                "field": "array"
+              }
+            ],
             "as": "$gu"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$b"
               }
             ],
+            "as": "$gba"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gba",
+                "field": "array"
+              }
+            ],
             "as": "$gb"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$xs"
               }
             ],
+            "as": "$gxsa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxsa",
+                "field": "array"
+              }
+            ],
             "as": "$gxs"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$h0"
+              }
+            ],
+            "as": "$gh0a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gh0a",
+                "field": "array"
               }
             ],
             "as": "$gh0"
@@ -106785,12 +107136,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -106810,6 +107174,7 @@
             "as": "$ceh"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -106827,6 +107192,172 @@
               }
             ],
             "as": "$cx"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  4
+                ],
+                "gen": "hash"
+              }
+            ],
+            "as": "$cw"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  4
+                ]
+              }
+            ],
+            "as": "$cu"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  1,
+                  4
+                ]
+              }
+            ],
+            "as": "$cb"
+          },
+          {
+            "on": 0,
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$cx"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 13
+              },
+              {
+                "key": "counter",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$cd"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cd"
+              },
+              {
+                "key": "b",
+                "ref": "$cw"
+              }
+            ],
+            "as": "$cm1"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ceh"
+              },
+              {
+                "key": "b",
+                "ref": "$cu"
+              }
+            ],
+            "as": "$cm2"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cm1"
+              },
+              {
+                "key": "b",
+                "ref": "$cm2"
+              }
+            ],
+            "as": "$ca1"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ca1"
+              },
+              {
+                "key": "b",
+                "ref": "$cb"
+              }
+            ],
+            "as": "$ca2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$ca2"
+              }
+            ],
+            "as": "$ceh2"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$ceh"
+              },
+              {
+                "key": "inputs",
+                "ref": "$cx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              }
+            ],
+            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -106891,119 +107422,6 @@
               }
             ],
             "as": "$b"
-          },
-          {
-            "method": "dropout",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$cx"
-              },
-              {
-                "key": "p",
-                "kind": "float",
-                "number": 0.25
-              },
-              {
-                "key": "seed",
-                "kind": "int",
-                "integer": 13
-              },
-              {
-                "key": "counter",
-                "kind": "int",
-                "integer": 0
-              }
-            ],
-            "as": "$cd"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cd"
-              },
-              {
-                "key": "b",
-                "ref": "$w"
-              }
-            ],
-            "as": "$cm1"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ceh"
-              },
-              {
-                "key": "b",
-                "ref": "$u"
-              }
-            ],
-            "as": "$cm2"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cm1"
-              },
-              {
-                "key": "b",
-                "ref": "$cm2"
-              }
-            ],
-            "as": "$ca1"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ca1"
-              },
-              {
-                "key": "b",
-                "ref": "$b"
-              }
-            ],
-            "as": "$ca2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$ca2"
-              }
-            ],
-            "as": "$ceh2"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$ceh"
-              },
-              {
-                "key": "inputs",
-                "ref": "$cx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              }
-            ],
-            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -107253,51 +107671,106 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w"
               }
             ],
+            "as": "$gwa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gwa",
+                "field": "array"
+              }
+            ],
             "as": "$gw"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$u"
               }
             ],
+            "as": "$gua"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gua",
+                "field": "array"
+              }
+            ],
             "as": "$gu"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$b"
               }
             ],
+            "as": "$gba"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gba",
+                "field": "array"
+              }
+            ],
             "as": "$gb"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$xs"
               }
             ],
+            "as": "$gxsa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxsa",
+                "field": "array"
+              }
+            ],
             "as": "$gxs"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$h0"
+              }
+            ],
+            "as": "$gh0a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gh0a",
+                "field": "array"
               }
             ],
             "as": "$gh0"
@@ -107470,12 +107943,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -107495,6 +107981,7 @@
             "as": "$ceh"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -107512,6 +107999,172 @@
               }
             ],
             "as": "$cx"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  4
+                ],
+                "gen": "hash"
+              }
+            ],
+            "as": "$cw"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  4
+                ]
+              }
+            ],
+            "as": "$cu"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  1,
+                  4
+                ]
+              }
+            ],
+            "as": "$cb"
+          },
+          {
+            "on": 0,
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$cx"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 13
+              },
+              {
+                "key": "counter",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$cd"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cd"
+              },
+              {
+                "key": "b",
+                "ref": "$cw"
+              }
+            ],
+            "as": "$cm1"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ceh"
+              },
+              {
+                "key": "b",
+                "ref": "$cu"
+              }
+            ],
+            "as": "$cm2"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cm1"
+              },
+              {
+                "key": "b",
+                "ref": "$cm2"
+              }
+            ],
+            "as": "$ca1"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ca1"
+              },
+              {
+                "key": "b",
+                "ref": "$cb"
+              }
+            ],
+            "as": "$ca2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$ca2"
+              }
+            ],
+            "as": "$ceh2"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$ceh"
+              },
+              {
+                "key": "inputs",
+                "ref": "$cx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              }
+            ],
+            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -107576,119 +108229,6 @@
               }
             ],
             "as": "$b"
-          },
-          {
-            "method": "dropout",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$cx"
-              },
-              {
-                "key": "p",
-                "kind": "float",
-                "number": 0.25
-              },
-              {
-                "key": "seed",
-                "kind": "int",
-                "integer": 13
-              },
-              {
-                "key": "counter",
-                "kind": "int",
-                "integer": 0
-              }
-            ],
-            "as": "$cd"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cd"
-              },
-              {
-                "key": "b",
-                "ref": "$w"
-              }
-            ],
-            "as": "$cm1"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ceh"
-              },
-              {
-                "key": "b",
-                "ref": "$u"
-              }
-            ],
-            "as": "$cm2"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cm1"
-              },
-              {
-                "key": "b",
-                "ref": "$cm2"
-              }
-            ],
-            "as": "$ca1"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ca1"
-              },
-              {
-                "key": "b",
-                "ref": "$b"
-              }
-            ],
-            "as": "$ca2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$ca2"
-              }
-            ],
-            "as": "$ceh2"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$ceh"
-              },
-              {
-                "key": "inputs",
-                "ref": "$cx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              }
-            ],
-            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -107938,51 +108478,106 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w"
               }
             ],
+            "as": "$gwa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gwa",
+                "field": "array"
+              }
+            ],
             "as": "$gw"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$u"
               }
             ],
+            "as": "$gua"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gua",
+                "field": "array"
+              }
+            ],
             "as": "$gu"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$b"
               }
             ],
+            "as": "$gba"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gba",
+                "field": "array"
+              }
+            ],
             "as": "$gb"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$xs"
               }
             ],
+            "as": "$gxsa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxsa",
+                "field": "array"
+              }
+            ],
             "as": "$gxs"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$h0"
+              }
+            ],
+            "as": "$gh0a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gh0a",
+                "field": "array"
               }
             ],
             "as": "$gh0"
@@ -108155,12 +108750,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -108180,6 +108788,7 @@
             "as": "$ceh"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -108197,6 +108806,172 @@
               }
             ],
             "as": "$cx"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  4
+                ],
+                "gen": "hash"
+              }
+            ],
+            "as": "$cw"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  4
+                ]
+              }
+            ],
+            "as": "$cu"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  1,
+                  4
+                ]
+              }
+            ],
+            "as": "$cb"
+          },
+          {
+            "on": 0,
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$cx"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 13
+              },
+              {
+                "key": "counter",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$cd"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cd"
+              },
+              {
+                "key": "b",
+                "ref": "$cw"
+              }
+            ],
+            "as": "$cm1"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ceh"
+              },
+              {
+                "key": "b",
+                "ref": "$cu"
+              }
+            ],
+            "as": "$cm2"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cm1"
+              },
+              {
+                "key": "b",
+                "ref": "$cm2"
+              }
+            ],
+            "as": "$ca1"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ca1"
+              },
+              {
+                "key": "b",
+                "ref": "$cb"
+              }
+            ],
+            "as": "$ca2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$ca2"
+              }
+            ],
+            "as": "$ceh2"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$ceh"
+              },
+              {
+                "key": "inputs",
+                "ref": "$cx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              }
+            ],
+            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -108261,119 +109036,6 @@
               }
             ],
             "as": "$b"
-          },
-          {
-            "method": "dropout",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$cx"
-              },
-              {
-                "key": "p",
-                "kind": "float",
-                "number": 0.25
-              },
-              {
-                "key": "seed",
-                "kind": "int",
-                "integer": 13
-              },
-              {
-                "key": "counter",
-                "kind": "int",
-                "integer": 0
-              }
-            ],
-            "as": "$cd"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cd"
-              },
-              {
-                "key": "b",
-                "ref": "$w"
-              }
-            ],
-            "as": "$cm1"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ceh"
-              },
-              {
-                "key": "b",
-                "ref": "$u"
-              }
-            ],
-            "as": "$cm2"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cm1"
-              },
-              {
-                "key": "b",
-                "ref": "$cm2"
-              }
-            ],
-            "as": "$ca1"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ca1"
-              },
-              {
-                "key": "b",
-                "ref": "$b"
-              }
-            ],
-            "as": "$ca2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$ca2"
-              }
-            ],
-            "as": "$ceh2"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$ceh"
-              },
-              {
-                "key": "inputs",
-                "ref": "$cx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              }
-            ],
-            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -108623,51 +109285,106 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w"
               }
             ],
+            "as": "$gwa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gwa",
+                "field": "array"
+              }
+            ],
             "as": "$gw"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$u"
               }
             ],
+            "as": "$gua"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gua",
+                "field": "array"
+              }
+            ],
             "as": "$gu"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$b"
               }
             ],
+            "as": "$gba"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gba",
+                "field": "array"
+              }
+            ],
             "as": "$gb"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$xs"
               }
             ],
+            "as": "$gxsa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxsa",
+                "field": "array"
+              }
+            ],
             "as": "$gxs"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$h0"
+              }
+            ],
+            "as": "$gh0a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gh0a",
+                "field": "array"
               }
             ],
             "as": "$gh0"
@@ -108840,12 +109557,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -108865,6 +109595,7 @@
             "as": "$ceh"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -108882,6 +109613,172 @@
               }
             ],
             "as": "$cx"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  4
+                ],
+                "gen": "hash"
+              }
+            ],
+            "as": "$cw"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  4
+                ]
+              }
+            ],
+            "as": "$cu"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  1,
+                  4
+                ]
+              }
+            ],
+            "as": "$cb"
+          },
+          {
+            "on": 0,
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$cx"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 13
+              },
+              {
+                "key": "counter",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$cd"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cd"
+              },
+              {
+                "key": "b",
+                "ref": "$cw"
+              }
+            ],
+            "as": "$cm1"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ceh"
+              },
+              {
+                "key": "b",
+                "ref": "$cu"
+              }
+            ],
+            "as": "$cm2"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cm1"
+              },
+              {
+                "key": "b",
+                "ref": "$cm2"
+              }
+            ],
+            "as": "$ca1"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ca1"
+              },
+              {
+                "key": "b",
+                "ref": "$cb"
+              }
+            ],
+            "as": "$ca2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$ca2"
+              }
+            ],
+            "as": "$ceh2"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$ceh"
+              },
+              {
+                "key": "inputs",
+                "ref": "$cx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              }
+            ],
+            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -108946,119 +109843,6 @@
               }
             ],
             "as": "$b"
-          },
-          {
-            "method": "dropout",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$cx"
-              },
-              {
-                "key": "p",
-                "kind": "float",
-                "number": 0.25
-              },
-              {
-                "key": "seed",
-                "kind": "int",
-                "integer": 13
-              },
-              {
-                "key": "counter",
-                "kind": "int",
-                "integer": 0
-              }
-            ],
-            "as": "$cd"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cd"
-              },
-              {
-                "key": "b",
-                "ref": "$w"
-              }
-            ],
-            "as": "$cm1"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ceh"
-              },
-              {
-                "key": "b",
-                "ref": "$u"
-              }
-            ],
-            "as": "$cm2"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cm1"
-              },
-              {
-                "key": "b",
-                "ref": "$cm2"
-              }
-            ],
-            "as": "$ca1"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ca1"
-              },
-              {
-                "key": "b",
-                "ref": "$b"
-              }
-            ],
-            "as": "$ca2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$ca2"
-              }
-            ],
-            "as": "$ceh2"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$ceh"
-              },
-              {
-                "key": "inputs",
-                "ref": "$cx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              }
-            ],
-            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -109308,51 +110092,106 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w"
               }
             ],
+            "as": "$gwa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gwa",
+                "field": "array"
+              }
+            ],
             "as": "$gw"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$u"
               }
             ],
+            "as": "$gua"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gua",
+                "field": "array"
+              }
+            ],
             "as": "$gu"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$b"
               }
             ],
+            "as": "$gba"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gba",
+                "field": "array"
+              }
+            ],
             "as": "$gb"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$xs"
               }
             ],
+            "as": "$gxsa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxsa",
+                "field": "array"
+              }
+            ],
             "as": "$gxs"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$h0"
+              }
+            ],
+            "as": "$gh0a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gh0a",
+                "field": "array"
               }
             ],
             "as": "$gh0"
@@ -109525,12 +110364,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -109550,6 +110402,7 @@
             "as": "$ceh"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -109567,6 +110420,172 @@
               }
             ],
             "as": "$cx"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  4
+                ],
+                "gen": "hash"
+              }
+            ],
+            "as": "$cw"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  4
+                ]
+              }
+            ],
+            "as": "$cu"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  1,
+                  4
+                ]
+              }
+            ],
+            "as": "$cb"
+          },
+          {
+            "on": 0,
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$cx"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 13
+              },
+              {
+                "key": "counter",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$cd"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cd"
+              },
+              {
+                "key": "b",
+                "ref": "$cw"
+              }
+            ],
+            "as": "$cm1"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ceh"
+              },
+              {
+                "key": "b",
+                "ref": "$cu"
+              }
+            ],
+            "as": "$cm2"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cm1"
+              },
+              {
+                "key": "b",
+                "ref": "$cm2"
+              }
+            ],
+            "as": "$ca1"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ca1"
+              },
+              {
+                "key": "b",
+                "ref": "$cb"
+              }
+            ],
+            "as": "$ca2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$ca2"
+              }
+            ],
+            "as": "$ceh2"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$ceh"
+              },
+              {
+                "key": "inputs",
+                "ref": "$cx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              }
+            ],
+            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -109631,119 +110650,6 @@
               }
             ],
             "as": "$b"
-          },
-          {
-            "method": "dropout",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$cx"
-              },
-              {
-                "key": "p",
-                "kind": "float",
-                "number": 0.25
-              },
-              {
-                "key": "seed",
-                "kind": "int",
-                "integer": 13
-              },
-              {
-                "key": "counter",
-                "kind": "int",
-                "integer": 0
-              }
-            ],
-            "as": "$cd"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cd"
-              },
-              {
-                "key": "b",
-                "ref": "$w"
-              }
-            ],
-            "as": "$cm1"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ceh"
-              },
-              {
-                "key": "b",
-                "ref": "$u"
-              }
-            ],
-            "as": "$cm2"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cm1"
-              },
-              {
-                "key": "b",
-                "ref": "$cm2"
-              }
-            ],
-            "as": "$ca1"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ca1"
-              },
-              {
-                "key": "b",
-                "ref": "$b"
-              }
-            ],
-            "as": "$ca2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$ca2"
-              }
-            ],
-            "as": "$ceh2"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$ceh"
-              },
-              {
-                "key": "inputs",
-                "ref": "$cx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              }
-            ],
-            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -109988,51 +110894,106 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w"
               }
             ],
+            "as": "$gwa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gwa",
+                "field": "array"
+              }
+            ],
             "as": "$gw"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$u"
               }
             ],
+            "as": "$gua"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gua",
+                "field": "array"
+              }
+            ],
             "as": "$gu"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$b"
               }
             ],
+            "as": "$gba"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gba",
+                "field": "array"
+              }
+            ],
             "as": "$gb"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$xs"
               }
             ],
+            "as": "$gxsa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxsa",
+                "field": "array"
+              }
+            ],
             "as": "$gxs"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$h0"
+              }
+            ],
+            "as": "$gh0a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gh0a",
+                "field": "array"
               }
             ],
             "as": "$gh0"
@@ -110204,12 +111165,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -110229,6 +111203,7 @@
             "as": "$ceh"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -110246,6 +111221,172 @@
               }
             ],
             "as": "$cx"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  4
+                ],
+                "gen": "hash"
+              }
+            ],
+            "as": "$cw"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  4
+                ]
+              }
+            ],
+            "as": "$cu"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  1,
+                  4
+                ]
+              }
+            ],
+            "as": "$cb"
+          },
+          {
+            "on": 0,
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$cx"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 13
+              },
+              {
+                "key": "counter",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$cd"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cd"
+              },
+              {
+                "key": "b",
+                "ref": "$cw"
+              }
+            ],
+            "as": "$cm1"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ceh"
+              },
+              {
+                "key": "b",
+                "ref": "$cu"
+              }
+            ],
+            "as": "$cm2"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cm1"
+              },
+              {
+                "key": "b",
+                "ref": "$cm2"
+              }
+            ],
+            "as": "$ca1"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ca1"
+              },
+              {
+                "key": "b",
+                "ref": "$cb"
+              }
+            ],
+            "as": "$ca2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$ca2"
+              }
+            ],
+            "as": "$ceh2"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$ceh"
+              },
+              {
+                "key": "inputs",
+                "ref": "$cx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              }
+            ],
+            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -110310,119 +111451,6 @@
               }
             ],
             "as": "$b"
-          },
-          {
-            "method": "dropout",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$cx"
-              },
-              {
-                "key": "p",
-                "kind": "float",
-                "number": 0.25
-              },
-              {
-                "key": "seed",
-                "kind": "int",
-                "integer": 13
-              },
-              {
-                "key": "counter",
-                "kind": "int",
-                "integer": 0
-              }
-            ],
-            "as": "$cd"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cd"
-              },
-              {
-                "key": "b",
-                "ref": "$w"
-              }
-            ],
-            "as": "$cm1"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ceh"
-              },
-              {
-                "key": "b",
-                "ref": "$u"
-              }
-            ],
-            "as": "$cm2"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cm1"
-              },
-              {
-                "key": "b",
-                "ref": "$cm2"
-              }
-            ],
-            "as": "$ca1"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ca1"
-              },
-              {
-                "key": "b",
-                "ref": "$b"
-              }
-            ],
-            "as": "$ca2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$ca2"
-              }
-            ],
-            "as": "$ceh2"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$ceh"
-              },
-              {
-                "key": "inputs",
-                "ref": "$cx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              }
-            ],
-            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -110672,51 +111700,106 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w"
               }
             ],
+            "as": "$gwa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gwa",
+                "field": "array"
+              }
+            ],
             "as": "$gw"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$u"
               }
             ],
+            "as": "$gua"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gua",
+                "field": "array"
+              }
+            ],
             "as": "$gu"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$b"
               }
             ],
+            "as": "$gba"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gba",
+                "field": "array"
+              }
+            ],
             "as": "$gb"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$xs"
               }
             ],
+            "as": "$gxsa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxsa",
+                "field": "array"
+              }
+            ],
             "as": "$gxs"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$h0"
+              }
+            ],
+            "as": "$gh0a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gh0a",
+                "field": "array"
               }
             ],
             "as": "$gh0"
@@ -110889,12 +111972,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -110914,6 +112010,7 @@
             "as": "$ceh"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -110931,6 +112028,172 @@
               }
             ],
             "as": "$cx"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  4
+                ],
+                "gen": "hash"
+              }
+            ],
+            "as": "$cw"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  4
+                ]
+              }
+            ],
+            "as": "$cu"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  1,
+                  4
+                ]
+              }
+            ],
+            "as": "$cb"
+          },
+          {
+            "on": 0,
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$cx"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 13
+              },
+              {
+                "key": "counter",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$cd"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cd"
+              },
+              {
+                "key": "b",
+                "ref": "$cw"
+              }
+            ],
+            "as": "$cm1"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ceh"
+              },
+              {
+                "key": "b",
+                "ref": "$cu"
+              }
+            ],
+            "as": "$cm2"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cm1"
+              },
+              {
+                "key": "b",
+                "ref": "$cm2"
+              }
+            ],
+            "as": "$ca1"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ca1"
+              },
+              {
+                "key": "b",
+                "ref": "$cb"
+              }
+            ],
+            "as": "$ca2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$ca2"
+              }
+            ],
+            "as": "$ceh2"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$ceh"
+              },
+              {
+                "key": "inputs",
+                "ref": "$cx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              }
+            ],
+            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -110995,119 +112258,6 @@
               }
             ],
             "as": "$b"
-          },
-          {
-            "method": "dropout",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$cx"
-              },
-              {
-                "key": "p",
-                "kind": "float",
-                "number": 0.25
-              },
-              {
-                "key": "seed",
-                "kind": "int",
-                "integer": 13
-              },
-              {
-                "key": "counter",
-                "kind": "int",
-                "integer": 0
-              }
-            ],
-            "as": "$cd"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cd"
-              },
-              {
-                "key": "b",
-                "ref": "$w"
-              }
-            ],
-            "as": "$cm1"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ceh"
-              },
-              {
-                "key": "b",
-                "ref": "$u"
-              }
-            ],
-            "as": "$cm2"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cm1"
-              },
-              {
-                "key": "b",
-                "ref": "$cm2"
-              }
-            ],
-            "as": "$ca1"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ca1"
-              },
-              {
-                "key": "b",
-                "ref": "$b"
-              }
-            ],
-            "as": "$ca2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$ca2"
-              }
-            ],
-            "as": "$ceh2"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$ceh"
-              },
-              {
-                "key": "inputs",
-                "ref": "$cx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              }
-            ],
-            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -111357,51 +112507,106 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w"
               }
             ],
+            "as": "$gwa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gwa",
+                "field": "array"
+              }
+            ],
             "as": "$gw"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$u"
               }
             ],
+            "as": "$gua"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gua",
+                "field": "array"
+              }
+            ],
             "as": "$gu"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$b"
               }
             ],
+            "as": "$gba"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gba",
+                "field": "array"
+              }
+            ],
             "as": "$gb"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$xs"
               }
             ],
+            "as": "$gxsa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxsa",
+                "field": "array"
+              }
+            ],
             "as": "$gxs"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$h0"
+              }
+            ],
+            "as": "$gh0a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gh0a",
+                "field": "array"
               }
             ],
             "as": "$gh0"
@@ -111574,12 +112779,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -111599,6 +112817,7 @@
             "as": "$ceh"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -111616,6 +112835,172 @@
               }
             ],
             "as": "$cx"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  4
+                ],
+                "gen": "hash"
+              }
+            ],
+            "as": "$cw"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  4
+                ]
+              }
+            ],
+            "as": "$cu"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  1,
+                  4
+                ]
+              }
+            ],
+            "as": "$cb"
+          },
+          {
+            "on": 0,
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$cx"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 13
+              },
+              {
+                "key": "counter",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$cd"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cd"
+              },
+              {
+                "key": "b",
+                "ref": "$cw"
+              }
+            ],
+            "as": "$cm1"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ceh"
+              },
+              {
+                "key": "b",
+                "ref": "$cu"
+              }
+            ],
+            "as": "$cm2"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cm1"
+              },
+              {
+                "key": "b",
+                "ref": "$cm2"
+              }
+            ],
+            "as": "$ca1"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ca1"
+              },
+              {
+                "key": "b",
+                "ref": "$cb"
+              }
+            ],
+            "as": "$ca2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$ca2"
+              }
+            ],
+            "as": "$ceh2"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$ceh"
+              },
+              {
+                "key": "inputs",
+                "ref": "$cx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              }
+            ],
+            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -111680,119 +113065,6 @@
               }
             ],
             "as": "$b"
-          },
-          {
-            "method": "dropout",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$cx"
-              },
-              {
-                "key": "p",
-                "kind": "float",
-                "number": 0.25
-              },
-              {
-                "key": "seed",
-                "kind": "int",
-                "integer": 13
-              },
-              {
-                "key": "counter",
-                "kind": "int",
-                "integer": 0
-              }
-            ],
-            "as": "$cd"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cd"
-              },
-              {
-                "key": "b",
-                "ref": "$w"
-              }
-            ],
-            "as": "$cm1"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ceh"
-              },
-              {
-                "key": "b",
-                "ref": "$u"
-              }
-            ],
-            "as": "$cm2"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cm1"
-              },
-              {
-                "key": "b",
-                "ref": "$cm2"
-              }
-            ],
-            "as": "$ca1"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ca1"
-              },
-              {
-                "key": "b",
-                "ref": "$b"
-              }
-            ],
-            "as": "$ca2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$ca2"
-              }
-            ],
-            "as": "$ceh2"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$ceh"
-              },
-              {
-                "key": "inputs",
-                "ref": "$cx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              }
-            ],
-            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -112042,51 +113314,106 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w"
               }
             ],
+            "as": "$gwa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gwa",
+                "field": "array"
+              }
+            ],
             "as": "$gw"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$u"
               }
             ],
+            "as": "$gua"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gua",
+                "field": "array"
+              }
+            ],
             "as": "$gu"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$b"
               }
             ],
+            "as": "$gba"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gba",
+                "field": "array"
+              }
+            ],
             "as": "$gb"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$xs"
               }
             ],
+            "as": "$gxsa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxsa",
+                "field": "array"
+              }
+            ],
             "as": "$gxs"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$h0"
+              }
+            ],
+            "as": "$gh0a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gh0a",
+                "field": "array"
               }
             ],
             "as": "$gh0"
@@ -112259,12 +113586,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -112284,6 +113624,7 @@
             "as": "$ceh"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -112301,6 +113642,172 @@
               }
             ],
             "as": "$cx"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  4
+                ],
+                "gen": "hash"
+              }
+            ],
+            "as": "$cw"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  4
+                ]
+              }
+            ],
+            "as": "$cu"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  1,
+                  4
+                ]
+              }
+            ],
+            "as": "$cb"
+          },
+          {
+            "on": 0,
+            "method": "dropout",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$cx"
+              },
+              {
+                "key": "p",
+                "kind": "float",
+                "number": 0.25
+              },
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 13
+              },
+              {
+                "key": "counter",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "as": "$cd"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cd"
+              },
+              {
+                "key": "b",
+                "ref": "$cw"
+              }
+            ],
+            "as": "$cm1"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ceh"
+              },
+              {
+                "key": "b",
+                "ref": "$cu"
+              }
+            ],
+            "as": "$cm2"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$cm1"
+              },
+              {
+                "key": "b",
+                "ref": "$cm2"
+              }
+            ],
+            "as": "$ca1"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$ca1"
+              },
+              {
+                "key": "b",
+                "ref": "$cb"
+              }
+            ],
+            "as": "$ca2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$ca2"
+              }
+            ],
+            "as": "$ceh2"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$ceh"
+              },
+              {
+                "key": "inputs",
+                "ref": "$cx"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              },
+              {
+                "key": "outputs",
+                "ref": "$ceh2"
+              }
+            ],
+            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -112365,119 +113872,6 @@
               }
             ],
             "as": "$b"
-          },
-          {
-            "method": "dropout",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$cx"
-              },
-              {
-                "key": "p",
-                "kind": "float",
-                "number": 0.25
-              },
-              {
-                "key": "seed",
-                "kind": "int",
-                "integer": 13
-              },
-              {
-                "key": "counter",
-                "kind": "int",
-                "integer": 0
-              }
-            ],
-            "as": "$cd"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cd"
-              },
-              {
-                "key": "b",
-                "ref": "$w"
-              }
-            ],
-            "as": "$cm1"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ceh"
-              },
-              {
-                "key": "b",
-                "ref": "$u"
-              }
-            ],
-            "as": "$cm2"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$cm1"
-              },
-              {
-                "key": "b",
-                "ref": "$cm2"
-              }
-            ],
-            "as": "$ca1"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$ca1"
-              },
-              {
-                "key": "b",
-                "ref": "$b"
-              }
-            ],
-            "as": "$ca2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$ca2"
-              }
-            ],
-            "as": "$ceh2"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$ceh"
-              },
-              {
-                "key": "inputs",
-                "ref": "$cx"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              },
-              {
-                "key": "outputs",
-                "ref": "$ceh2"
-              }
-            ],
-            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -112727,51 +114121,106 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$w"
               }
             ],
+            "as": "$gwa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gwa",
+                "field": "array"
+              }
+            ],
             "as": "$gw"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$u"
               }
             ],
+            "as": "$gua"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gua",
+                "field": "array"
+              }
+            ],
             "as": "$gu"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$b"
               }
             ],
+            "as": "$gba"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gba",
+                "field": "array"
+              }
+            ],
             "as": "$gb"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$xs"
               }
             ],
+            "as": "$gxsa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxsa",
+                "field": "array"
+              }
+            ],
             "as": "$gxs"
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$h0"
+              }
+            ],
+            "as": "$gh0a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gh0a",
+                "field": "array"
               }
             ],
             "as": "$gh0"
@@ -114124,11 +115573,22 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$sx"
+              }
+            ],
+            "as": "$gxa"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$gxa",
+                "field": "array"
               }
             ],
             "as": "$gx"
@@ -114491,11 +115951,22 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$sx2"
+              }
+            ],
+            "as": "$g2a"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$g2a",
+                "field": "array"
               }
             ],
             "as": "$g2"
@@ -114675,11 +116146,22 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$sx"
+              }
+            ],
+            "as": "$ga"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$ga",
+                "field": "array"
               }
             ],
             "as": "$g"
@@ -114937,11 +116419,22 @@
             ]
           },
           {
-            "method": "grad_tensor",
+            "method": "grad",
             "values": [
               {
                 "key": "h",
                 "ref": "$sx"
+              }
+            ],
+            "as": "$ga"
+          },
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "ref": "$ga",
+                "field": "array"
               }
             ],
             "as": "$g"
@@ -115204,6 +116697,11 @@
               {
                 "key": "loss",
                 "ref": "$loss"
+              },
+              {
+                "key": "create_graph",
+                "kind": "bool",
+                "integer": 1
               }
             ]
           },
@@ -116041,7 +117539,18 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                1,
+                3
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
