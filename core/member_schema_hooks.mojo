@@ -4,7 +4,6 @@
 `schema_hook`. Pure functions of their arguments, no state."""
 from core.member_schema_types import SchemaEstimator, SchemaValue
 from autograd.batch_source_schema import batch_source_new_hook
-from autograd.scvi_schema import scvi_load_path_hook
 from autograd.sequential_admit import layer_norm_shape_hook, sequential_add_hook, sequential_checkpoint_hook, sequential_layer_hook, sequential_shape_hook, sequential_spec_hook, sequential_unet_hook
 from autograd.sequential_compile_admit import sequential_compile_hook, sequential_language_model_hook
 from bayes.bayes_schema import bayes_extra_fields_hook, bayes_param_names_hook, bayes_program_hook, bayes_var_names_hook
@@ -19,6 +18,7 @@ from mixedmodels.mixedmodels_schema import mm_cov_hook, mm_family_hook, mm_grid_
 from nlme.nlme_nmtran_schema import nlme_nmtran_hook
 from nlme.nlme_schema import nlme_settings_hook, nlme_value_hook
 from randstreams.stream_schema import rs_seed_hook, rs_state_hook
+from scvi.scvi_schema import scvi_load_path_hook
 from seqmc.seqmc_schema import seqmc_letters_hook, seqmc_pf_model_hook
 from sequence.forecast_seq_schema import ets_spec_hook
 from sequence.sequence_schedule_schema import sequence_lr_schedule_hook
@@ -53,124 +53,124 @@ def schema_hooks_dispatch(code: Int, e: SchemaEstimator, at: Int, finals: List[S
         batch_source_new_hook(e, at, finals, words, validate)
         return
     if code == 2:
-        scvi_load_path_hook(e, at, finals, words, validate)
-        return
-    if code == 3:
         layer_norm_shape_hook(e, at, finals, words, validate)
         return
-    if code == 4:
+    if code == 3:
         sequential_add_hook(e, at, finals, words, validate)
         return
-    if code == 5:
+    if code == 4:
         sequential_checkpoint_hook(e, at, finals, words, validate)
         return
-    if code == 6:
+    if code == 5:
         sequential_layer_hook(e, at, finals, words, validate)
         return
-    if code == 7:
+    if code == 6:
         sequential_shape_hook(e, at, finals, words, validate)
         return
-    if code == 8:
+    if code == 7:
         sequential_spec_hook(e, at, finals, words, validate)
         return
-    if code == 9:
+    if code == 8:
         sequential_unet_hook(e, at, finals, words, validate)
         return
-    if code == 10:
+    if code == 9:
         sequential_compile_hook(e, at, finals, words, validate)
         return
-    if code == 11:
+    if code == 10:
         sequential_language_model_hook(e, at, finals, words, validate)
         return
-    if code == 12:
+    if code == 11:
         bayes_extra_fields_hook(e, at, finals, words, validate)
         return
-    if code == 13:
+    if code == 12:
         bayes_param_names_hook(e, at, finals, words, validate)
         return
-    if code == 14:
+    if code == 13:
         bayes_program_hook(e, at, finals, words, validate)
         return
-    if code == 15:
+    if code == 14:
         bayes_var_names_hook(e, at, finals, words, validate)
         return
-    if code == 16:
+    if code == 15:
         causal_given_hook(e, at, finals, words, validate)
         return
-    if code == 17:
+    if code == 16:
         conformal_levels_hook(e, at, finals, words, validate)
         return
-    if code == 18:
+    if code == 17:
         kde_metric_params_hook(e, at, finals, words, validate)
         return
-    if code == 19:
+    if code == 18:
         kde_name_hook(e, at, finals, words, validate)
         return
-    if code == 20:
+    if code == 19:
         et_max_features_hook(e, at, finals, words, validate)
         return
-    if code == 21:
+    if code == 20:
         gp_kernel_bounds_hook(e, at, finals, words, validate)
         return
-    if code == 22:
+    if code == 21:
         gbdt_feature_freq_hook(e, at, finals, words, validate)
         return
-    if code == 23:
+    if code == 22:
         gbdt_fit_hook(e, at, finals, words, validate)
         return
-    if code == 24:
+    if code == 23:
         gbdt_host_hook(e, at, finals, words, validate)
         return
-    if code == 25:
+    if code == 24:
         gbdt_learner_hook(e, at, finals, words, validate)
         return
-    if code == 26:
+    if code == 25:
         gbdt_names_hook(e, at, finals, words, validate)
         return
-    if code == 27:
+    if code == 26:
         gbdt_ordered_hook(e, at, finals, words, validate)
         return
-    if code == 28:
+    if code == 27:
         geo_drift_hook(e, at, finals, words, validate)
         return
-    if code == 29:
+    if code == 28:
         geo_model_hook(e, at, finals, words, validate)
         return
-    if code == 30:
+    if code == 29:
         geo_nu_hook(e, at, finals, words, validate)
         return
-    if code == 31:
+    if code == 30:
         geo_vparams_hook(e, at, finals, words, validate)
         return
-    if code == 32:
+    if code == 31:
         mm_cov_hook(e, at, finals, words, validate)
         return
-    if code == 33:
+    if code == 32:
         mm_family_hook(e, at, finals, words, validate)
         return
-    if code == 34:
+    if code == 33:
         mm_grid_hook(e, at, finals, words, validate)
         return
-    if code == 35:
+    if code == 34:
         mm_groups_hook(e, at, finals, words, validate)
         return
-    if code == 36:
+    if code == 35:
         mm_link_hook(e, at, finals, words, validate)
         return
-    if code == 37:
+    if code == 36:
         nlme_nmtran_hook(e, at, finals, words, validate)
         return
-    if code == 38:
+    if code == 37:
         nlme_settings_hook(e, at, finals, words, validate)
         return
-    if code == 39:
+    if code == 38:
         nlme_value_hook(e, at, finals, words, validate)
         return
-    if code == 40:
+    if code == 39:
         rs_seed_hook(e, at, finals, words, validate)
         return
-    if code == 41:
+    if code == 40:
         rs_state_hook(e, at, finals, words, validate)
+        return
+    if code == 41:
+        scvi_load_path_hook(e, at, finals, words, validate)
         return
     if code == 42:
         seqmc_letters_hook(e, at, finals, words, validate)
