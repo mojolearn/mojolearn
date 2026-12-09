@@ -73,6 +73,34 @@ def epochs(tag, n_per_class, c, t, gains):
     return f32(np.array(xs)), np.array(ys)
 
 
+def epochs_scaled(tag, n_per_class, c, t, scales):
+    """Epochs of `c` channels mixing `c` sources by a fixed random matrix; class k scales source j by scales[k][j].
+    native-fix2 (2026-12-08): the two-class data of `epochs("two", ..., [4.0, 0.25])` gave sources 0 and 1 the SAME
+    generalized eigenvalue (16 / 17 = 1 / 1.0625) and the four unscaled sources another shared one, so the filters of a
+    degenerate pair rotate inside their plane by (rounding / sampling gap) and the row of the smaller norm moved 0.5%
+    between MNE's float64 and Mojolearn's float32 (oracle_signal_csp two_default row 1, the same row in every case
+    without shrinkage; the shrinkage cases, which split the pair, passed). These scales give every source its own
+    lambda_j = a^2 / (a^2 + b^2) (0.941, 0.735, 0.692, 0.5, 0.372, 0.2; |lambda - 0.5| distinct too, for
+    mutual_info's order) and every class its own source variances, so each filter is a function of the data, not of
+    rounding: float32 rounding of the covariances (~1e-6 relative) over the smallest gap (0.043) is ~1e-4, inside
+    the cases' 2e-3."""
+    r = rng(tag)
+    mixing = r.normal(size=(c, c)) + 2.0 * np.eye(c)
+    xs, ys = [], []
+    for k, gains in enumerate(scales):
+        for _ in range(n_per_class):
+            s = r.normal(size=(c, t))
+            s *= np.asarray(gains, dtype=np.float64)[:, None]
+            xs.append(mixing @ s)
+            ys.append(k)
+    return f32(np.array(xs)), np.array(ys)
+
+
+#: the two-class scales of `epochs_scaled` (rows: class 0, class 1; columns: the six sources)
+TWO_SCALES = [[4.0, 1.0, 1.65, 0.8, 1.1, 1.2],
+              [1.0, 0.6, 1.1, 0.8, 1.43, 2.4]]
+
+
 def refusal(fn):
     """MNE's own refusal of a call, as '<Type>: <message>' (AUDIT, audit-new-csp: the lane typed MNE 1.8's texts
     from memory; every text the product shows is now taken from the library here). Raises if the call is accepted."""
@@ -158,46 +186,6 @@ def case(fix, name, x, y, est, kind, words, regv=0.0, why="", fit_x=None):
            "Jacobi against LAPACK's sygvd) and the band powers agree to float32's accumulated rounding")
 
 
-def case_nulldir(fix, name, x, y, est, kind, words, fit_x, why):
-    """A value case whose covariance C is singular up to rounding along one known direction, the average
-    reference's u = ones / sqrt(C) (word NULLDIR 1), decomposed WITHOUT a rank restriction (SPoC: MNE's restr_type
-    None, scipy.linalg.eigh(Cz, C) on the channels). The generalized eigenproblem then has one component whose
-    eigenvalue and filter are ratios of rounding (its B-normalized filter ~ u / sqrt(u' C u), the largest row by
-    far), and every other filter's u-component is a ratio of rounding too: neither is the same on any two machines,
-    MNE's included. What the data determine is compared: the null component (the largest-norm filter row, on each
-    side its own) is dropped from filters_, patterns_, mean_, std_ and the features; the other filter rows are
-    projected off u (row minus its mean) before the canonical sign. Patterns need no projection: pinv(V) = V' C and
-    C u is rounding-level. n_components is C so the null component's position (its eigenvalue is arbitrary) cannot
-    change which determined components the features hold. The native check applies the same rule."""
-    est.fit(fit_x, y)
-    feats = np.asarray(est.transform(fit_x), dtype=np.float64)
-    f = np.array(est.filters_, dtype=np.float64)
-    p = np.array(est.patterns_, dtype=np.float64)
-    n, c, t = x.shape
-    if f.shape[0] != c or est.n_components != c:
-        raise AssertionError(f"{name}: the null-direction case needs all {c} components, got {f.shape}")
-    norms = np.linalg.norm(f, axis=1)
-    j0 = int(np.argmax(norms))
-    rest = np.sort(norms)[-2]
-    if not norms[j0] > 1e3 * rest:
-        raise AssertionError(f"{name}: no rounding-level null component (norms {norms}): not a null-direction case")
-    keep = [j for j in range(c) if j != j0]
-    f = f[keep]
-    f = f - f.mean(axis=1, keepdims=True)
-    f, p = canonical(f, p[keep])
-    cs = fix.case(name).op("SPOC" if kind == "spoc" else "CSP")
-    cs.word("N", n).word("C", c).word("T", t).word("K", 0 if kind == "spoc" else len(np.unique(y)))
-    for key, value in words.items():
-        cs.word(key, value)
-    cs.word("NULLDIR", 1)
-    cs.float("REGV", 0.0)
-    cs.input(x, 1).input(np.asarray(y, dtype=np.float32), 1)
-    cs.output(f, 1, 2e-3, 2e-4).output(p, 1, 2e-3, 2e-4)
-    cs.output(np.asarray(est.mean_)[keep], 1, 2e-3, 1e-6).output(np.asarray(est.std_)[keep], 1, 2e-3, 1e-6)
-    cs.output(feats[:, keep].ravel(), 1, 2e-3, 2e-4)
-    cs.why(why)
-
-
 def base_words(**kw):
     w = {"NCOMP": 4, "REG": 0, "LOG": -1, "COV_EST": 0, "INTO": 0, "NORM_TRACE": 0, "RANK": -1, "ORDER": 0}
     w.update(kw)
@@ -208,7 +196,7 @@ def gen_csp():
     fix = Fixture(FAMILY, "mojolearn.signal.CSP", f"{MNE} mne.decoding.CSP(n_components, reg, log, cov_est, "
                   "transform_into, norm_trace, rank, component_order).fit(X, y); filters_, patterns_, mean_, std_, "
                   "transform(X)", "mojolearn.signal.CSP(...).fit(X, y)", REGEN)
-    x2, y2 = epochs("two", 12, 6, 128, [4.0, 0.25])
+    x2, y2 = epochs_scaled("two", 12, 6, 128, TWO_SCALES)
     case(fix, "two_default", x2, y2, CSP(n_components=4), "csp", base_words())
     case(fix, "two_alternate_log_false", x2, y2, CSP(n_components=3, log=False, component_order="alternate"), "csp",
          base_words(NCOMP=3, LOG=0, ORDER=1))
@@ -293,14 +281,17 @@ def gen_spoc():
     # 1.13.2 does NOT refuse (csp-fix, 2026-12-06: audit-new-csp reasoned "scipy's eigh(Cz, C) refuses" and wrote a
     # refusal case; MNE returned filters): SPoC's restr_type is None (mne/decoding/csp.py:777), so no restriction
     # (_ged.py:17-18) and scipy.linalg.eigh(Cz, C) on the channels (_ged.py:43-45), whose Cholesky of C met a
-    # rounding-level pivot > 0. OAS does not make C regular: it shrinks inside the rank-5 subspace. The value case
-    # compares what the data determine (case_nulldir).
-    case_nulldir(fix, "avg_ref_oas", f32(x64), y32, SPoC(n_components=c, reg="oas"), "spoc",
-                 base_words(NCOMP=c, REG=3, COV_EST=1), fit_x=x64,
-                 why="SPoC on an average reference: C singular up to rounding along ones, decomposed on the channels "
-                     "as MNE does (restr_type None); the null component and every filter's ones-component are ratios "
-                     "of rounding (MNE's float64, Mojolearn's float32), so they are dropped / projected off on both "
-                     "sides; the rest is float32 against float64 rounding")
+    # rounding-level pivot > 0. OAS does not make C regular: it shrinks inside the rank-5 subspace.
+    # native-fix2 (2026-12-08): that rank-None case (was `case_nulldir`, deleted) is not a fixture: whether scipy's Cholesky of that C
+    # succeeds is the SIGN of its sixth pivot, a rounding-level number (MNE's float64 found it positive, Mojolearn's
+    # float32 C found it negative and refused with LAPACK's words: oracle_signal_csp "raised where an answer was
+    # expected"). Neither side can promise either outcome, so the case is not recorded; the average reference is
+    # fitted with rank="full" instead, where OAS shrinks in all six dimensions, C is regular and every filter is a
+    # function of the data (the plain `case`, no null direction to drop).
+    case(fix, "avg_ref_oas_full", f32(x64), y32, SPoC(n_components=c, reg="oas", rank="full"), "spoc",
+         base_words(NCOMP=c, REG=3, COV_EST=1, RANK=-2), fit_x=x64,
+         why="SPoC on an average reference with rank='full': OAS shrinks C in all six dimensions (regular); float32 "
+             "against float64 rounding")
     # MNE refuses one distinct target value: SPoC.fit -> CSP._validate_params (csp.py:862 -> :230-236), classes_ =
     # np.unique(y); the text ends with y's repr, so the case keeps the head
     const = np.ones(n, dtype=np.float32)

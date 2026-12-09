@@ -737,6 +737,16 @@ def csp_row_mean(x: FP, row: Int, t: Int) -> Float32:
 
 
 @always_inline
+def csp_pooled_mean(means: FP, ch: Int, n: Int, c: Int) -> Float32:
+    """Channel ch's mean over every epoch and time from the row means (`csp_row_mean`, every row t times): the mean
+    over the epochs (ascending) of row (e, ch)'s mean, pyriemann's scm of the epochs concatenated in time."""
+    var s = Float32(0)
+    for e in range(n):  # the epochs, ascending
+        s = add(s, means.unsafe_load(e * c + ch))
+    return div(s, Float32(n))
+
+
+@always_inline
 def csp_corr_entry(f: FP, stage: FP, w: Int, d: Int, m: Int) -> Float32:
     """Word w = (u d + a) d + b of `corr`: C_ab / sqrt(C_aa C_bb) (np.corrcoef: the covariance's divisor cancels),
     read from the stage copy `stage` (the matrices before the call)."""
@@ -923,9 +933,11 @@ trait CspColumn(Movable):
         """`count` arena words into the caller's float32 words at dst_addr (the end of a run)."""
         ...
 
-    def center(mut self, n: Int, c: Int, t: Int) raises:
+    def center(mut self, n: Int, c: Int, t: Int, pooled: Bool) raises:
         """X replaced by its centred copy: every (epoch, channel) row minus its mean over times (`csp_row_mean`), one
-        unit per row for the means and one per word for the copy (the caller's X is never written)."""
+        unit per row for the means and one per word for the copy (the caller's X is never written). pooled: every
+        row minus its CHANNEL's mean over every epoch and time instead (`csp_pooled_mean`, one unit per channel:
+        Xdawn's Cx, the scm of the epochs concatenated in time)."""
         ...
 
     def corr(mut self, count: Int, d: Int, m: Int) raises:
@@ -1119,9 +1131,10 @@ def csp_check_fit(req: CspRequest) raises:
 def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     """pyriemann.spatialfilters.Xdawn(nfilter, classes=None, estimator='scm', baseline_cov=None).fit(X, y) on column
     `col` (audit-new-csp), the same generalized eigen-decomposition as CSP's two-class case:
-      Cx    = scm of the epochs concatenated in time: sum_e X_e X_e' / (N T)  (every epoch's Gram, one launch)
+      Cx    = scm of the epochs concatenated in time: sum_e Z_e Z_e' / (N T), Z = X less each channel's mean over
+              every epoch and time (pyriemann 0.12's scm centres; every epoch's Gram, one launch)
       P_k   = np.mean(X[y == k], axis=0)                                     (the class means, one launch)
-      C_k   = scm(P_k) = P_k P_k' / T
+      C_k   = scm(P_k) = Q_k Q_k' / T, Q_k = P_k less each row's mean over the times
       eigh(C_k, Cx) (Cholesky of Cx once, then per class L^-1 C_k L^-T, Jacobi, L^-T back), the eigenvectors in
             DEScending eigenvalue order, each column divided by its 2-norm (V_k)
       A_k   = pinv(V_k') = Cx V_k diag(1 / (v_j' Cx v_j)) (V_k' Cx V_k is diagonal: the B-orthogonality of the
@@ -1142,11 +1155,13 @@ def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     var kc = kk * c
     var kcc = kk * cc
     var A = _Arena()
-    var ones = A.take(n)
+    var ones = A.take(max(n, t))
     var counts = A.take(kk)
     var g = A.take(n * cc)
     var cx = A.take(cc)
     var pm = A.take(kk * c * t)
+    var prow = A.take(kc)         # each prototype row's mean over the times
+    var pbc = A.take(kk * c * t)  # those means broadcast over the times, then P_k centred
     var cp = A.take(kcc)
     var lf = A.take(cc)
     # every class's generalized eigenproblem in the same launches (care-signal: was a driver loop over the classes,
@@ -1170,14 +1185,22 @@ def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     var pat = A.take(kk * nfl * c)
     var evo = A.take(kk * nfl * t)
     col.begin(A.top)
-    col.put(ones, List[Float32](length=n, fill=Float32(1)))
+    col.put(ones, List[Float32](length=max(n, t), fill=Float32(1)))
     col.fold(ones, 1, n, kk, True, -1, -1, Float32(1), counts)
-    # Cx: every epoch's Gram, summed (epochs ascending), over N T
+    # the prototype responses, from the caller's X before it is centred (evokeds_ = V' P_k reads them as they are)
+    col.class_mean(n, c, t, kk, counts, pm)
+    # Cx: pyriemann 0.12's scm CENTRES (covariance_scm, assume_centered=False): the epochs concatenated in time,
+    # each channel less its mean over every epoch and time (native-fix2: was the uncentred X X' / (N T), Xdawn's
+    # filters 1-15% off the oracle); then every epoch's Gram, summed (epochs ascending), over N T
+    col.center(n, c, t, True)
     col.gram(n, c, t, -1, g)
     col.fold(g, cc, n, 1, False, -1, -1, Float32(n * t), cx)
-    # the prototype responses and their scm
-    col.class_mean(n, c, t, kk, counts, pm)
-    col.gram(kk, c, t, pm, cp)
+    # C_k = scm(P_k): each prototype row less its mean over the times (row sums, over T, broadcast, subtracted)
+    col.matmul(1, kc, 1, t, pm, 0, t, 1, ones, 0, 1, 0, prow, 0)
+    col.scale_rows(kc, 1, prow, -1, 0, Float32(t), prow)
+    col.matmul(1, kc, t, 1, prow, 0, 1, 0, ones, 0, 0, 1, pbc, 0)
+    col.combine(kk * c * t, pm, Float32(1), pbc, Float32(-1), pbc)
+    col.gram(kk, c, t, pbc, cp)
     col.scale_rows(kk, cc, cp, -1, 0, Float32(t), cp)
     var info = col.chol(c, cx, lf)
     if info != 0:
@@ -1669,7 +1692,7 @@ def csp_inverse_host(x: Int, n: Int, k: Int, c: Int, patterns: List[Float32], ds
 # ---------------------------------------------------------------- the epochs' covariances as a function
 
 #: pyriemann.utils.covariance.covariances' estimators served (`estimator=`)
-comptime COVS_SCM = 0    # X X' / T (no centring)
+comptime COVS_SCM = 0    # centred X X' / T (pyriemann 0.12 covariance_scm, assume_centered=False)
 comptime COVS_COV = 1    # np.cov: centred, divisor T - 1 (the default)
 comptime COVS_LWF = 2    # sklearn ledoit_wolf(X.T): centred, divisor T, Ledoit-Wolf shrinkage
 comptime COVS_OAS = 3    # sklearn oas(X.T)
@@ -1679,10 +1702,11 @@ comptime COVS_ESTIMATORS = 5
 
 def csp_covariances_on[B: CspColumn](mut col: B, n: Int, c: Int, t: Int, estimator: Int, dst_addr: Int) raises:
     """pyriemann.utils.covariance.covariances(X, estimator) of N epochs x C channels x T times into the caller's
-    float32 N x C x C words: every epoch's Gram in one launch (CSP's own `gram`), centred first except for 'scm'
-    (`center`), divided by T (T - 1 for 'cov'), the shrinkage of 'lwf' / 'oas' through the one shrinkage body
-    (`shrink`: scikit-learn's estimators on X.T, assume_centered=False), 'corr' normalized (`corr`). The same
-    operations on every column."""
+    float32 N x C x C words: every epoch's Gram in one launch (CSP's own `gram`), centred first for every estimator
+    (`center`; pyriemann 0.12's covariance_scm centres too: assume_centered=False, the weights 1 / T: native-fix2,
+    was no centring for 'scm', 80 words off the oracle), divided by T (T - 1 for 'cov'), the shrinkage of
+    'lwf' / 'oas' through the one shrinkage body (`shrink`: scikit-learn's estimators on X.T,
+    assume_centered=False), 'corr' normalized (`corr`). The same operations on every column."""
     if estimator < 0 or estimator >= COVS_ESTIMATORS:
         raise Error("RuntimeError: covariances: unknown estimator code " + String(estimator))
     var cc = c * c
@@ -1696,8 +1720,7 @@ def csp_covariances_on[B: CspColumn](mut col: B, n: Int, c: Int, t: Int, estimat
     var info = A.take(4 * n)
     var rk = A.take(n)
     col.begin(A.top)
-    if estimator != COVS_SCM:
-        col.center(n, c, t)
+    col.center(n, c, t, False)
     col.gram(n, c, t, -1, g)
     var divisor = Float32(t - 1) if estimator == COVS_COV else Float32(t)
     col.scale_rows(n, cc, g, -1, 0, divisor, g)
