@@ -1202,14 +1202,15 @@ def admit_method_go(names, t, m, var, made, call_options):
         lines += [doc + "; it returns the object.", "func (e *%s) %s(%s) (*%s, error) {" % (t, go, sig, t),
                   "\t" + block, "\tif _, err := %s; err != nil {" % call, "\t\treturn nil, err", "\t}",
                   "\treturn e, nil", "}", ""]
-    elif len(outs) == 1 and kinds[0] == "data" and output_container(outs[0]) is not None:
-        # lane forms-a (plan.container_of): the one data output in its container (Session.shape's tuple of ints)
-        ty, conv = output_container(outs[0])
-        lines += [doc + "; it returns %s as %s." % (outs[0].get("name"), ty),
-                  "func (e *%s) %s(%s) (%s, error) {" % (t, go, sig, ty), "\t" + block,
-                  "\tr, err := " + call, "\tif err != nil {", "\t\treturn nil, err", "\t}",
-                  "\tif o, ok := r.Outputs.Get(%s); ok {" % go_str(outs[0].get("name")),
-                  "\t\treturn %s" % (conv % "o.Array"), "\t}", "\treturn nil, nil", "}", ""]
+    elif len(outs) == 1 and kinds[0] == "data" and method_output_nested(outs[0]):
+        # the one data output the core answers NESTED (a list output; lane thin5-core D3, a method output's tuple /
+        # list: Session.shape, learning_rates, fields "<output>.<i>" with the output a TUPLE / LIST in "@nesting"),
+        # read by the one nested reader by its name. (Deleted, lane thin6-g1: the []int64 / []float64 wrap of the old
+        # plain field, output_container / container_word.)
+        lines += [doc + "; it returns %s as the core nests it (Items; Tuple for a tuple)." % outs[0].get("name"),
+                  "func (e *%s) %s(%s) (Output, error) {" % (t, go, sig), "\t" + block,
+                  "\tr, err := " + call, "\tif err != nil {", "\t\treturn Output{}, err", "\t}",
+                  "\to, _ := r.Outputs.Get(%s)" % go_str(outs[0].get("name")), "\treturn o, nil", "}", ""]
     elif len(outs) == 1 and kinds[0] in ADMIT_SINGLE:
         k, ty = kinds[0], ADMIT_SINGLE[kinds[0]]
         take = {"tensor": "r.Words[0]", "int": "r.Words[0]", "state": "r.States[0]", "scalar": "r.Value"}.get(k)
@@ -1235,21 +1236,11 @@ def admit_method_go(names, t, m, var, made, call_options):
 GO_ITEM = {"int": "int64", "float": "float64", "": "float64"}
 
 
-def container_word(x):
-    """The one item word of an OUTPUT's kept container read (plan output "container_form" item_types): "int" / "float"
-    / "str" / "" (as read), "text" for a text read, "mixed" for several item types, None for a labels read with no item
-    types (Go's Array of labels is already the sequence)."""
-    items = plan.output_container(x)["item_types"]
-    if x.get("dtype") in ("text",) and set(items) <= {"str"}:
-        return "text"
-    if not items and x.get("dtype") == "labels":
-        return None
-    if len(set(items)) > 1:
-        return "mixed"
-    word = items[0] if items else ""
-    if word == "str":
-        return "text"
-    return word if word in GO_ITEM else "mixed"
+def method_output_nested(o):
+    """True when a METHOD's output is answered nested by the core and read by the one nested reader by its name: a
+    split / list output (plan output "nested"), or, lane thin5-core D3 (plan.method_plan), an output with a tuple / list
+    container (Session.shape, learning_rates). A manifest output or its plan both answer the same."""
+    return bool(o.get("nested")) or plan.output_plan(o)["nested"] or plan.output_container(o) is not None
 
 
 def container_width(cf):
@@ -1276,29 +1267,6 @@ def container_parts(a):
                 " Python's %s as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) "
                 "or Sparse (a CSR matrix); Absent for None." % (a.get("container") or "container"))
     return None
-
-
-def output_container(o):
-    """(Go type, the conversion of `%s`, an output's Array) of a method output presented in its container (plan output
-    "container_form", the adapter's wrap this wave: Session.shape a tuple of ints, learning_rates a list of floats), or
-    None."""
-    cf = plan.output_container(o)
-    if cf is None or cf["container"] not in ("tuple", "list"):
-        return None
-    word = container_word(o)
-    if word is None:
-        return None
-    if word == "text":
-        return "[]string", "textsOf(%s)"
-    width = container_width(cf)
-    if word == "mixed":
-        if cf["rows"]:
-            return "[][]any", "tupleRowsOf(%%s, %s, %d)" % (go_strings(cf["item_types"]), width)
-        return "[]any", "tupleOf(%%s, %s)" % go_strings(cf["item_types"])
-    elem = GO_ITEM[word]
-    if cf["rows"]:
-        return "[][]%s" % elem, "rowsOf[%s](%%s, %d)" % (elem, width)
-    return "[]%s" % elem, "vectorOf[%s](%%s)" % elem
 
 
 def function_forms(f):
