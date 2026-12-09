@@ -8,7 +8,7 @@
 # lane custom-evidence (2026-12-07): the replay and the report are ONE body, `program_verify_report`, called by the
 # save (the sidecar, seed 0, the seeded inputs) and by the verifier (core/model_verify_entry.mojo: a program file
 # loaded into a session and run on the expected report's seed, or on the inputs of a file); the report text is
-# autograd/model_verify_report.mojo `verify_report_text`, the one writer every sidecar uses.
+# core/model_verify_report.mojo `verify_report_text`, the one writer every sidecar uses.
 from sequence.exec_trait import Exec
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from autograd.ops_api import ops_session

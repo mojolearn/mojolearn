@@ -6,7 +6,7 @@ through the generic C function call (core/function_call.mojo), routed by core/fu
 (table mojolearn.model_verify.v1). Python-free; no call into any language.
 
 WHAT IT DOES: the saved model at `model` (a Program file, a Sequential checkpoint or a Sequential export) is run ONCE
-on this library's column and its report is made (autograd/model_verify_report.mojo `verify_report_text`, the writer
+on this library's column and its report is made (core/model_verify_report.mojo `verify_report_text`, the writer
 of every sidecar): the install's words, the model file's SHA-256, kind and description hash, every input's and
 output's digest. The run is the SAME BODY the save ran to write the sidecar: a program file is loaded into a session
 of this column (autograd/model_checkpoint.mojo `ops_load_program`) and replayed by autograd/program_save.mojo
@@ -17,7 +17,7 @@ or the arrays of `inputs` (an .npz file, read by the core's archive reader, one 
 
 The expected report is `expect` (a report's path), else the sidecar `<model>.verify.json` the save wrote beside the
 model (unless `no_sidecar`); with one, every output is judged MATCH or DIFFER by THE ONE COMPARISON
-(autograd/model_verify_report.mojo `verify_compare_text`, which Python's verify-model now calls too). The answer is
+(core/model_verify_report.mojo `verify_compare_text`, which Python's verify-model now calls too). The answer is
 ONE JSON text: Python's `--json` payload, the report's members and, with an expected report, `comparison` {expected,
 verdict, outputs, notes}. Refusals in Python's words, a ValueError where its CLI exits 2 (usage).
 
