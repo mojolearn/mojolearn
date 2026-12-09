@@ -222,16 +222,16 @@ def test_container_forms_and_rank4_shape():
     assert 'return self.member.attribute_ints(String("parameter_shapes"))' in text
 
 
-def test_list_form_companion_reads_with_list_f32():
-    # thin-g3 audit: the list form's `<method>_outputs` reads the core's cut answer with NamedOutputs.list_f32 / _f64
-    # (mojo_api/member.mojo), the names those readers have
+def test_list_form_companion_writes_in_place():
+    # lane thin3-g3 (thin2-core item 3): the list form's `<method>_outputs` has the core write each output straight
+    # into its List (mojo_api/member.mojo list_float32 / list_float64); no RESULT read
     fit = method()
     proba = method("predict_proba", op="PREDICT_PROBA", form="rows", split_by_attribute="n_classes_per_output_",
                    output={"form": "rows", "dtype": "F32", "shape": "[n,k]", "role": "values"})
     text = render(manifest([estimator(methods=[fit, proba], role="classifier")]))[OUT]
-    assert "answer.list_float" not in text
+    assert "list_outputs(" not in text and "answer.list_f" not in text
     if "def predict_proba_outputs(" in text:
-        assert "answer.list_f32(" in text
+        assert "return list_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)" in text
 
 
 def test_iterated_split_is_a_windows_walk():

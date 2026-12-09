@@ -580,18 +580,15 @@ def _method_blocks(m, fit_params):
                        'classes_ (read once after the fit)."""' % m["name"],
                        '        return self.member.predict_text(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))' % m["op"]])
     if m.get("list_form"):
-        # lane adapters-thin (K2, THE LIST FORM): the companion always makes the RESULT call, which the core answers
-        # cut per output ("<output>.<j>", or the one field for a one-output fit); nothing read or cut here
+        # lane adapters-thin (K2, THE LIST FORM); lane thin3-g3 (thin2-core item 3): the companion asks the core's
+        # per-output counts and the core writes output j straight into List j (member.mojo list_float32 / _float64:
+        # one copy of the answer, no RESULT); a one-output fit answers its one array; nothing read or cut here
         sb = m["list_form"]
         elem = ELEMENTS[m["output_dtype"]][0]
-        out_name = m["outputs"][0]["name"] if m["outputs"] else m["name"]
         blocks.append(["    def %s_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[%s]]:"
                        % (m["name"], elem),
                        '        """`%s` per output: %s"""' % (m["name"], plan.split_doc(sb, None, "parts")),
-                       '        var answer = self.member.list_outputs(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))'
-                       % m["op"],
-                       # (thin-g3 audit: NamedOutputs' readers are list_f32 / list_f64, not list_float32 / _float64)
-                       "        return answer.list_f%s(String(%s))" % (elem[-2:], json.dumps(out_name))])
+                       "        return list_float%s(self.member, MEMBER_OP_%s, x, rows, cols)" % (elem[-2:], m["op"])])
     return blocks
 
 
@@ -1927,6 +1924,8 @@ def render(manifest, conformance, function_conformance=None):
              "    Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
              "    text_values,",
              "    apply_int32, apply_float64, query_float32, query_float64, query_int32,",
+             # lane thin3-g3: THE LIST FORM IN PLACE (a <method>_outputs companion)
+             "    list_float32, list_float64,",
              "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, put,",
              "    named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,",
              "    named_tensors, named_bytes,",

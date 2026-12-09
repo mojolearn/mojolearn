@@ -151,6 +151,9 @@ from core.member_lent import lent_view_f32
 # functions the C entries call: capi mojolearn_estimator_result, `_c_named_into`)
 from core.member_container_result import member_container_result
 from core.member_host_door import member_host_list_refuse
+# lane thin3-g3 (thin2-core item 3): THE LIST FORM IN PLACE, the C library's mojolearn_member_list_counts and its
+# n_dst == t call (the same core functions the C root calls)
+from core.member_host_door import member_host_list_attribute, member_host_list_sizes, member_host_call_list_dsts
 from core.member_param_tree import (
     SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE, TREE_DICT, TREE_ARRAY, TREE_BYTES, TREE_BIGINT, TREE_RECORD, TREE_OTHER,
     tree_fold_words,
@@ -875,36 +878,8 @@ struct NamedOutputs(Movable):
         """A rank-0 field (an item of type "bool") as a Bool."""
         return self.f64_at(name) != 0.0
 
-    def list_f64(self, name: String) raises -> List[List[Float64]]:
-        """THE LIST FORM (K2: a fit of several outputs answers one array per output, the fields "<name>.0" .. listed in
-        "@nesting"; a fit of one output the one field `name`): one float64 row-major List per output. No cut here."""
-        var n = self.count(name)
-        var out = List[List[Float64]](capacity=n if n > 0 else 1)
-        if n < 0:
-            out.append(self.f64(name))
-            return out^
-        for j in range(n):  # driver-loop: over the fit's outputs (one copy each)
-            out.append(self.f64(name + "." + String(j)))
-        return out^
-
-    def list_f32(self, name: String) raises -> List[List[Float32]]:
-        """`list_f64` as float32 (each output copied once by the core in float32)."""
-        var n = self.count(name)
-        var names = List[String]()
-        if n < 0:
-            names.append(name)
-        for j in range(n):  # driver-loop: over the fit's outputs
-            names.append(name + "." + String(j))
-        var out = List[List[Float32]](capacity=len(names))
-        for q in range(len(names)):  # driver-loop: over the fit's outputs (one copy each)
-            var k = self.index(names[q])
-            if k < 0:
-                raise mojo_api_error("no field named '" + names[q] + "' in this call's result")
-            var part = List[Float32](length=self.fields[k].count(), fill=0.0)
-            if len(part) > 0:
-                result_copy(self.fields[k], Int(part.unsafe_ptr()), len(part) * 4, MEMBER_F32)
-            out.append(part^)
-        return out^
+    # (Deleted, lane thin3-g3: list_f64 / list_f32, the readers of THE LIST FORM's RESULT fields "<name>.<j>"; the
+    # list form is written in place now: `list_float32` / `list_float64` below.)
 
 
 struct CSRAnswer(Movable):
@@ -1939,13 +1914,30 @@ struct Member(Movable):
     # and the refusal of its one-array answer. The core refuses a dst call of a several-output fit in its words
     # (core/member_host_door.mojo `member_host_list_refuse`) and cuts the RESULT call's answer (`list_outputs`).)
 
-    def list_outputs(mut self, operation: Int, x: MemberMatrix) raises -> NamedOutputs:
-        """THE LIST FORM (lane adapters-thin, K2; capi MOJOLEARN_CALL_FORM_LIST): the RESULT call of a list-form method
-        (forest / tree / k-NN classifiers' and MultiOutputClassifier's predict_proba), whose answer the core cuts per
-        output ("<output>.<j>" fields, a LIST in "@nesting"; a one-output fit the one field "<output>"). Read it with
-        `NamedOutputs.list_f32` / `list_f64` by the output's name."""
-        return self.call_result(operation, -1, x, MemberMatrix(), MemberMatrix(), List[String](),
-                                List[SchemaValue]())
+    # (Deleted, lane thin3-g3: list_outputs, THE LIST FORM's RESULT call, whose answer the core cut into the RESULT's
+    # fields and `NamedOutputs.list_f32` / `list_f64` copied again. `list_float32` / `list_float64` below write each
+    # output straight into its List: one copy of the answer.)
+
+    def list_counts(self, operation: Int) raises -> List[Int]:
+        """THE LIST FORM IN PLACE, its sizing half (lane thin3-g3; thin2-core item 3, the C API's
+        mojolearn_member_list_counts): each output's column count when the fit has SEVERAL outputs and `operation`
+        answers one array per output, else empty (a fit of one output: the plain call). One attribute read."""
+        var attribute = member_host_list_attribute(self.record, operation, -1)
+        if attribute < 0:
+            return List[Int]()
+        return member_host_list_sizes(self.plan, self.record, self.state, attribute)
+
+    def call_list(mut self, operation: Int, x: MemberMatrix, counts: List[Int], dsts: List[MemberMatrix]) raises:
+        """THE LIST FORM IN PLACE (lane thin3-g3; the C API's mojolearn_member_call_named with one dst per output):
+        output j written by the core straight into dst j (rows x counts[j], the method's output dtype; core/
+        member_host_door.mojo `member_host_call_list_dsts`), no RESULT kept. Any other dst refused in the core's words."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        member_host_call_list_dsts(self.plan, self.record, operation, call, List[String](), List[SchemaValue](),
+                                   counts, dsts)
+        _ = len(tables)
 
     def attribute_result(self, name: String) raises -> NamedOutputs:
         """A CONTAINER ATTRIBUTE (lane adapters-thin, K4; capi MOJOLEARN_PRESENT_RESULT, mojolearn_estimator_result): the
@@ -2355,7 +2347,47 @@ def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: In
 
 
 # (Deleted, lane adapters-thin K2: split_columns_float32 / _float64 / _split_columns, the per-output cut of a list-form
-# answer. The core cuts it: `Member.list_outputs` and `NamedOutputs.list_f32` / `list_f64`.)
+# answer. The core cuts it: `list_float32` / `list_float64` below.)
+
+
+def list_float32(mut member: Member, operation: Int, x: List[Float32], rows: Int,
+                 cols: Int) raises -> List[List[Float32]]:
+    """THE LIST FORM IN PLACE (lane thin3-g3; thin2-core item 3): a fit of SEVERAL outputs answers one float32 List per
+    output, rows x counts[j], each written by the core straight into it (`Member.list_counts`, `Member.call_list`: one
+    copy of the answer, no RESULT); a fit of one output its one answer (`apply_float32`). Nothing cut here."""
+    var counts = member.list_counts(operation)
+    var out = List[List[Float32]](capacity=max(len(counts), 1))
+    if len(counts) == 0:
+        out.append(apply_float32(member, operation, x, rows, cols))
+        return out^
+    for j in range(len(counts)):  # small-loop(the fit's outputs: one List each, written whole by the core)
+        out.append(List[Float32](unsafe_uninit_length=rows * counts[j]))
+    var dsts = List[MemberMatrix](capacity=len(counts))
+    for j in range(len(counts)):  # small-loop(the fit's outputs)
+        dsts.append(out_matrix(out[j], rows, counts[j], MEMBER_F32))
+    member.call_list(operation, f32_matrix(x, rows, cols, "X"), counts, dsts)
+    _ = len(x)  # the X view above reads x's bytes: alive past the call (AGENTS.md part 6)
+    _ = len(out)  # the dsts point into out's Lists
+    return out^
+
+
+def list_float64(mut member: Member, operation: Int, x: List[Float32], rows: Int,
+                 cols: Int) raises -> List[List[Float64]]:
+    """`list_float32` for a float64 output (the classifiers whose probabilities are float64)."""
+    var counts = member.list_counts(operation)
+    var out = List[List[Float64]](capacity=max(len(counts), 1))
+    if len(counts) == 0:
+        out.append(apply_float64(member, operation, x, rows, cols))
+        return out^
+    for j in range(len(counts)):  # small-loop(the fit's outputs: one List each, written whole by the core)
+        out.append(List[Float64](unsafe_uninit_length=rows * counts[j]))
+    var dsts = List[MemberMatrix](capacity=len(counts))
+    for j in range(len(counts)):  # small-loop(the fit's outputs)
+        dsts.append(out_matrix(out[j], rows, counts[j], MEMBER_F64))
+    member.call_list(operation, f32_matrix(x, rows, cols, "X"), counts, dsts)
+    _ = len(x)
+    _ = len(out)
+    return out^
 
 
 def apply_float64(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
