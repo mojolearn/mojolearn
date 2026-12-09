@@ -1534,8 +1534,6 @@ def method_lines(e, m):
         # sync_state / load_state / close return its held state)
         pre.append("        %s" % call)
         call = "self.%s" % pa["values"]
-    elif pa and pa.get("form") == "tuple_of_tuples":
-        call = "_answer_form(%s, 'tuple_of_tuples', %r, %r)" % (call, pa["values"], pa["lengths"])
     elif pa and pa.get("form") in ("node", "nodes"):
         # lane wiring-rows (parity-main G12 W8): WaveletPacket's node object(s) from the RESULT's path field(s) and
         # the values output (origin/main's `_Node`: path, node_name, level, data); layout only
@@ -1549,8 +1547,9 @@ def method_lines(e, m):
         extra = [k for k in pa["order"] if k not in outs]
         call = "_ordered_answer(%s, %r, {%s})" % (
             call, tuple(pa["order"]), ", ".join("%r: self.%s" % (k, k) for k in extra))
-    elif pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):
-        # lane wiring-core: the RESULT's fields as a dict / namespace, an array as a list, a one-element answer's element
+    elif pa and pa.get("form") in ("dict_of", "list", "namespace"):
+        # lane wiring-core: the RESULT's fields as a dict / namespace, an array as a list (lane thin4-core D1 c: "scalar"
+        # and "tuple_of_tuples" deleted: the schema's rank-0 output and the core's list form answer them)
         call = "_answer_form(%s, %r)" % (call, pa["form"])
     elif pa and pa.get("form") == "steps":
         # lane old-python-core r2 F3 (old bindings/mojolearn/lm_corpus.py:271, TokenBatches.prefetch): Python's lazy
@@ -1892,7 +1891,7 @@ def block_method_lines(e, m):
             doc += wrap(p.get("doc", ""), "            ")
     head = ['        """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['        """']
     pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
-    if pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):
+    if pa and pa.get("form") in ("dict_of", "list", "namespace"):  # (lane thin4-core D1 c: "scalar" deleted)
         # lane wiring-core (parity-main G02 W7, G08 W4): an admit method's answer in Python's form (its RESULT's fields
         # as a dict: SCVI.get_state, get_reconstruction_error, Program.profile / vjp_if / ...); "values" names a one-
         # output method's field

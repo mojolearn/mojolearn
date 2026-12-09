@@ -4232,16 +4232,15 @@ def _shaped(result, values, shape, xshape=None, key=None):
 
 
 def _answer_form(value, form, *args):
-    """Lane wiring-core: a method's answer in a Python form the manifest names (layout only): "dict_of" (the RESULT's
-    named fields as a dict), "list" (an array's elements as a list), "tuple_of_tuples" (a flat answer cut by its
-    lengths into a tuple of tuples), "namespace" (the fields as a SimpleNamespace), "scalar" (a one-element answer's
-    element). Nothing computed."""
+    """Lane wiring-core: a method's answer in a Python container the manifest names (layout only): "dict_of" (the
+    RESULT's named fields as a dict), "list" (an array's elements as a list), "namespace" (the fields as a
+    SimpleNamespace), "node(s)" (WaveletPacket's node objects). Nothing computed. (Deleted, lane thin4-core D1 c: the
+    "scalar" form, a one-element answer's element, is the schema's rank-0 output the core answers; "tuple_of_tuples",
+    a flat answer cut by its lengths, is the core's list form, `member_result_list_by`. No schema method names either.)"""
     if value is None:
         return None
     if form == "list":
         return value.tolist() if hasattr(value, "tolist") else list(value)
-    if form == "scalar":
-        return value.reshape(-1)[0].item() if hasattr(value, "reshape") else value
     if form == "namespace":
         items = value.items() if isinstance(value, dict) else (
             value._asdict().items() if hasattr(value, "_asdict") else vars(value).items())
@@ -4252,9 +4251,6 @@ def _answer_form(value, form, *args):
         items = value.items() if isinstance(value, dict) else (
             value._asdict().items() if hasattr(value, "_asdict") else vars(value).items())
         return dict(items)
-    if form == "tuple_of_tuples":
-        flat, lengths = _field(value, args[0]), _field(value, args[1])
-        return tuple(tuple(int(x) for x in part) for part in _split_by(flat, lengths))
     if form in ("node", "nodes"):
         # lane wiring-rows (parity-main G12 W8): origin/main's `_Node` object(s) (python/mojolearn/_signal_api.py:840):
         # the core's path text(s) and the values output (each row one node's for get_level); node_name and level are
