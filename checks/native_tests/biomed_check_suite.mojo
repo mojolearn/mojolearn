@@ -79,6 +79,12 @@ def check_km_transform_order() raises:
     var times2: List[Float64] = [2.0, 3.0, 1.0, 2.0]  # strata first: (2, 3) then (1, 2)
     var want2: List[Float64] = [0.6, 0.8, 0.2, 0.6]
     var got2 = _km_transform(_p(none), False, _p(stop2), _p(event), _p(weight), 5, times2)
+    # native-fix3: read through their addresses; named after the last call so none is freed before it reads them
+    _ = len(none)
+    _ = len(stop)
+    _ = len(stop2)
+    _ = len(event)
+    _ = len(weight)
     for q in range(4):
         require(_near(got2[q], want2[q], 1e-12), "km transform, a time in two strata: event " + String(q) + " got "
                 + String(got2[q]) + ", want " + String(want2[q]))
@@ -287,6 +293,18 @@ def check_path_survival() raises:
     var bounds = tv_path_bounds(_p(ids), _p(start), 3)
     tv_path_host(bounds, _p(start), _p(stop), _p(x), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False,
                  _p(mean), _p(params), 1, _p(bt), _p(bh), 2, 1, _p(times), 1, _p(cum), _p(surv))
+    # native-fix3 (native checks 5767d8c673: "H(5) = 0.3 e^0.5, got 0.0"): every input list is read through its
+    # address and its last named use was the _p(...) in the arguments, so Mojo could free it before the call read it
+    # (AGENTS.md part 6; the same defect c62f95377f fixed in check_covariate_timeline): named again here
+    _ = len(ids)
+    _ = len(start)
+    _ = len(stop)
+    _ = len(x)
+    _ = len(mean)
+    _ = len(params)
+    _ = len(bt)
+    _ = len(bh)
+    _ = len(times)
     require(_near(cum[0], 0.3 * exp(0.5), 1e-14), "a constant path: H(5) = 0.3 e^0.5, got " + String(cum[0]))
     require(_near(cum[1], 0.1 + 0.2 * exp(0.5), 1e-14), "a switching path: H(5) = 0.1 + 0.2 e^0.5, got "
             + String(cum[1]))
@@ -870,6 +888,13 @@ def check_cox_path() raises:
     require(path2.coef[0] != 0.0 and path2.coef[1] == 0.0 and path2.coef[2] == 0.0,
             "at alpha_max only the unpenalized covariate is in the model")
     _ = len(ones)
+    # native-fix3: read through their addresses by the path and prepare calls above; named after the last of them
+    _ = len(x)
+    _ = len(t)
+    _ = len(e)
+    _ = len(w)
+    _ = len(codes)
+    _ = len(entry)
 
 
 def check_cox_path_default_tol() raises:
@@ -914,6 +939,12 @@ def check_cox_path_default_tol() raises:
         refused = String(err).find("l1_ratio must be in interval ]0;1]") >= 0
     require(refused, "l1_ratio 0 has no grid")
     _ = len(codes)
+    # native-fix3: read through their addresses by the path calls above; named after the last of them
+    _ = len(x)
+    _ = len(t)
+    _ = len(e)
+    _ = len(w)
+    _ = len(entry)
 
 
 def run_checks() raises:
