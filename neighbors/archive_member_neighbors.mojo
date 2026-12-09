@@ -75,8 +75,10 @@ def _fingerprint_refuse(record: MemberSchemaRecord) raises:
 
 def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, kind: Int) raises -> List[NativeArchiveMember]:
     """`kind` 0 NearestNeighbors, 1 KNeighborsClassifier, 2 KNeighborsRegressor (the reader's numbering)."""
-    archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
+    # lane fix-classical: the fingerprint refusal first (a fitted fingerprint state refuses the walk's export in those
+    # words, which `archive_fitted` hid behind "not fitted yet": smoke 2afcec3334, fingerprint-knn.minmax-regressor)
     _fingerprint_refuse(record)
+    archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
     var est = record.name.copy()
     var points = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
     var n = points.rows
@@ -231,8 +233,8 @@ def _int_param(record: MemberSchemaRecord, name: String) raises -> Int:
 
 def archive_save_radius(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
     """RadiusNeighbors.save: algorithm, index, metric; radius, p; meta [n_features_in_, n_samples_fit_]."""
+    _fingerprint_refuse(record)  # lane parity-large-a; first (lane fix-classical, as `archive_save_knn`)
     archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
-    _fingerprint_refuse(record)  # lane parity-large-a
     var est = record.name.copy()
     var points = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
     var admitted = List[NativeArchiveMember]()
