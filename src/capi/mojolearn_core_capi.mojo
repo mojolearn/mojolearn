@@ -127,6 +127,9 @@ from core.member_host_params import (
 )
 from core.member_host_door import member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_host_door import member_host_list_refuse  # lane adapters-thin (row 1, THE LIST FORM)
+from core.member_host_door import (  # lane thin2-core (item 3): the list form into the caller's dsts
+    member_host_list_dst_sizes, member_host_call_list_dsts, member_host_list_attribute, member_host_list_sizes,
+)
 from core.member_host_door import MEMBER_LAYOUT_DEVICE  # lane forms-c: a caller's device array (a Program's run)
 from core.member_host_door import member_host_fit_sparse_result  # lane sparse2 W1 (lane integ2)
 from core.archive_member_entry import archive_class_format
@@ -223,6 +226,7 @@ from core.member_param_tree import tree_fold_words
 from core.member_untyped import UNTYPED_MARK
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
+from core.member_schema_types import METHOD_X_VECTOR_ROW  # lane thin2-core (row 23): a rank-1 X's form
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_abi import MEMBER_X_FP_WORDS  # lane doors-data D5
@@ -405,7 +409,22 @@ def _keep_label_source(entry: MemberStatePtr, held: _StridedHeld):
         entry[].record.y_dtype = held.y_source
 
 
-def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld) raises:
+def _x_vector(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x_dtype: Int) -> Int:
+    """Lane thin2-core (row 23): the form the called method gives a RANK-1 X (SchemaMethod.x_vector: 1 one row, 2 one
+    column, 0 none), read only when X is a strided descriptor of rank 1 (word 2 of mojolearn_strided); 0 otherwise.
+    One bit test for every call without a strided X, one word read with one."""
+    if x == 0 or (x_dtype & ADMIT_LAYOUT_STRIDED) == 0 or (x_dtype & TABLE_X) != 0:
+        return 0
+    if Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[2]) != 1 or not entry[].record.named():
+        return 0
+    try:
+        var m = _method_index(entry[].record, op, method_query)
+        return schema_estimator_ref(entry[].record.index)[].methods[m].x_vector if m >= 0 else 0
+    except:
+        return 0
+
+
+def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld, x_vector: Int = 0) raises:
     """THE STRIDED X, y AND WEIGHTS of a call (interface version 14, lane core-admission W-ADM2, applied by lane
     wire5-core at the C boundary so no core cast changes its signature): each view whose dtype word carries
     MOJOLEARN_LAYOUT_STRIDED is admitted by core/admission_array.mojo `admission_array` in Python's words and replaced by
@@ -428,11 +447,21 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # lane doors-data D5: fingerprint words (uint8 / int8 / bool / int16 / uint16 / uint32 / uint64) by pointer,
             # their bytes read as packed bits by the k-NN member; one AND for every other state
             accept |= _ACCEPT_FP_WORDS
-        var a = admission_array(call.x.data, accept, ADMIT_RANK_2 | 8, "X", False, not given, held.x)
+        # lane thin2-core (row 23): a rank-1 X is admitted for a method that states its form (`x_vector`), else refused
+        # in the admission's words as before
+        var x_ranks = ADMIT_RANK_2 | 8 | (ADMIT_RANK_1 if x_vector != 0 else 0)
+        var a = admission_array(call.x.data, accept, x_ranks, "X", False, not given, held.x)
         var steps = 0
         if a.rank == 3:
             steps = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.x.data)[7])  # extents[1]
-        call.x = MemberMatrix(a.address, a.rows, a.cols, a.dtype)
+        if a.rank == 1:
+            var n = a.rows * max(a.cols, 1)
+            if x_vector == METHOD_X_VECTOR_ROW:
+                call.x = MemberMatrix(a.address, 1, n, a.dtype)  # d values: ONE row (1, d)
+            else:
+                call.x = MemberMatrix(a.address, n, 1, a.dtype)  # n values: one column (n, 1)
+        else:
+            call.x = MemberMatrix(a.address, a.rows, a.cols, a.dtype)
         call.x.steps = steps
     if (call.y.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.y.data != 0:
         var given = (mask & MEMBER_Y_AS_GIVEN) != 0
@@ -935,7 +964,9 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         # SCORE's sample_weight, float32 or float64 as the caller holds it (cast once by the core's door)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
-        _strided_in(call, entry[].record.mask, family, strided)  # interface version 14: four bit tests without one
+        # (lane thin2-core, row 23: a rank-1 X in the method's stated form; one bit test without a strided X)
+        _strided_in(call, entry[].record.mask, family, strided,
+                    _x_vector(entry, op, query - 1 if query > 0 else -1, x, x_dtype & ~CAPI_ARRAY_INOUT))
         call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
         call.flags = 0
         if query > 0:
@@ -1580,7 +1611,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     # an admit method takes up to 64 outputs (each of rank 0 .. 8); every other method 0, 1 or 2 (checked below, once
     # the state's methods are known)
     if n_dst < 0 or n_dst > 64:
-        return _arguments("mojolearn_member_call_named: n_dst is 0 .. 2 (0 .. 64 for an admit method), got "
+        return _arguments("mojolearn_member_call_named: n_dst is 0 .. 2 (0 .. 64 for an admit method or a list-form "
+            + "fit's outputs), got "
             + String(n_dst))
     if n_dst > 0 and (dsts == 0 or dst_ranks == 0 or dst_dtypes == 0):
         return _arguments("mojolearn_member_call_named: dsts, dst_ranks and dst_dtypes must hold n_dst = "
@@ -1637,7 +1669,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var admit = (entry[].record.admit_all or len(entry[].record.admit_ops) > 0) and entry[].record.admits(
             op, method_query)
         var makes_state = len(entry[].record.state_ops) > 0 and entry[].record.makes_state(op, method_query)
-        if not admit and n_dst > 2:
+        if not admit and n_dst > 2 and member_host_list_attribute(entry[].record, op, method_query) < 0:
+            # (lane thin2-core: a list-form method takes one dst per output of a several-output fit: checked against
+            # the fit's counts in the call below. One compare for every other operation, only when n_dst > 2)
             return _arguments("mojolearn_member_call_named: n_dst is 0, 1 (the call's output) or 2 (and its second "
                 + "output), got " + String(n_dst))
         var first = MemberMatrix()
@@ -1702,7 +1736,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
-        _strided_in(call, entry[].record.mask, family, strided)  # interface version 14: four bit tests without one
+        # (lane thin2-core, row 23: a rank-1 X in the method's stated form; one bit test without a strided X)
+        _strided_in(call, entry[].record.mask, family, strided,
+                    _x_vector(entry, op, method_query, x, x_dtype & ~CAPI_ARRAY_INOUT) if op != MEMBER_OP_FIT else 0)
         var names_held = List[UInt64]()
         if len(feature_names) > 0 and op != MEMBER_OP_FIT:
             _feature_names_x(entry, call, feature_names, op, method_query, names_held)  # row 32: X by name
@@ -1908,10 +1944,21 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             if query > 0:
                 call.flags = MEMBER_FAMILY_QUERY
                 call.block = query - 1
+            var list_sizes = List[Int]()
             if n_dst > 0:
-                # lane adapters-thin (row 1): a dst call of a list-form fit refused in the core's words
-                member_host_list_refuse(plan, entry[].record, entry[].state, op, query - 1 if query > 0 else -1)
-            member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
+                # lane thin2-core (item 3): a dst call of a list-form fit of SEVERAL outputs with one dst per output is
+                # the list form written in place (any other count refused in the core's words); a one-output fit, and
+                # every other method, the plain call. One compare for every other operation
+                list_sizes = member_host_list_dst_sizes(plan, entry[].record, entry[].state, op,
+                                                        query - 1 if query > 0 else -1, n_dst)
+            if len(list_sizes) > 0:
+                var list_dsts = List[MemberMatrix](capacity=n_dst)
+                for k in range(n_dst):  # small-loop(the fit's outputs: one dst each)
+                    list_dsts.append(_member_dst(k, dsts, dst_ranks, dst_shapes, dst_dtypes))
+                member_host_call_list_dsts(plan, entry[].record, op, call, named.keys, named.values, list_sizes,
+                                           list_dsts)
+            else:
+                member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
         _ = len(strided.x)  # interface version 14: the strided copies and the reordered X, read through call's views
@@ -2031,6 +2078,39 @@ def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, r
         # answer list, no copy
         member_present_output_into(entry[].plan, entry[].record, entry[].state, op, (fields & CAPI_QUERY_MASK) - 1,
                                    fit_ask, steps, rows, features, targets, y_dtype, form)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_list_counts(family: Int, state: Int, op: Int, flags: Int, counts: Int, cap: Int,
+                                 t: Int) abi("C") -> Int:
+    """THE LIST FORM'S COUNTS (lane thin2-core, item 3; the sizing half of the list form written in place): for the
+    method of `op` / `flags` (its query + 1) on the fitted `state`, *t the fit's output count when it has SEVERAL
+    outputs and the method answers one array per output (mojolearn_member_output_form's MOJOLEARN_CALL_FORM_LIST), else
+    0 (one output, or no list-form method: the plain call); counts[j] (j < min(*t, cap)) output j's column count. The
+    caller then gives mojolearn_member_call_named *t dsts, dst j rows x counts[j] in the method's dtype. counts NULL
+    with cap 0 asks *t only. One attribute read (a view of the state's words), once per sizing call."""
+    if t == 0:
+        return _arguments("mojolearn_member_list_counts: t is NULL")
+    if cap < 0 or (cap > 0 and counts == 0):
+        return _arguments("mojolearn_member_list_counts: counts must hold cap = " + String(cap) + " int64 words")
+    if state == 0:
+        return _arguments("mojolearn_member_list_counts: state is 0 (ask a state made by name)")
+    if flags < 0:
+        return _arguments("mojolearn_member_list_counts: flags is a method's query + 1, got " + String(flags))
+    try:
+        var entry = _entry(family, state)
+        var query = (flags & ~CAPI_CALL_NOTICES) & CAPI_QUERY_MASK
+        var attribute = member_host_list_attribute(entry[].record, op, query - 1 if query > 0 else -1)
+        var sizes = List[Int]()
+        if attribute >= 0:
+            sizes = member_host_list_sizes(entry[].plan, entry[].record, entry[].state, attribute)
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=t)[] = Int64(len(sizes))
+        var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=counts)
+        for j in range(min(len(sizes), cap)):  # small-loop(the fit's outputs)
+            out[j] = Int64(sizes[j])
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -3505,6 +3585,15 @@ def _outputs_add_base(entry: MemberStatePtr, op: Int, method_query: Int, dst: Me
         _add_base(dst.data, dst.rows * max(dst.cols, 1), dst.dtype, base)
     if (pos & 2) != 0 and second.data != 0:
         _add_base(second.data, second.rows * max(second.cols, 1), second.dtype, base)
+    if m.fold_pairs:
+        # lane thin2-core (THE PAIRS FORM): the window's (train, test) pairs "<j>.0" / "<j>.1" are the positions
+        # outputs' rows, cut by the core under new names: every public field takes the base (the "@" nesting fields
+        # never). Once per window call of a 1-based state
+        if (pos & 1) != 0:
+            for f in range(len(kept)):  # small-loop(the RESULT's fields: two per split of the window)
+                if not kept[f].name.startswith("@"):
+                    _add_base(Int(kept[f].data.unsafe_ptr()), kept[f].count(), kept[f].dtype, base)
+        return
     for k in range(len(m.out_names)):  # small-loop(the method's outputs: a handful)
         if ((pos >> k) & 1) == 0:
             continue
@@ -3518,7 +3607,11 @@ def _take_index_base(mut named: _Named) -> Int:
     language: Julia, R), taken out of the values the function reads; 0 when not given. One compare per value."""
     for i in range(len(named.keys)):  # small-loop(the call's named values)
         if named.keys[i] == "__index_base__":
-            var base = Int(named.values[i].integer)
+            # lane thin2-core (item 7: the raw value read here, never a schema param's resolved final): MATLAB sends a
+            # double, which arrives as a FLOAT marked MOJOLEARN_VALUE_UNTYPED whose `integer` word is the mark: the
+            # base is the number then (R and Julia send an INT)
+            var base = Int(named.values[i].number) if named.values[i].kind == SCHEMA_VALUE_FLOAT else Int(
+                named.values[i].integer)
             _ = named.keys.pop(i)
             _ = named.values.pop(i)
             return base
@@ -4681,6 +4774,42 @@ def mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int
             _put(dtype, o.dtype)
         if rank != 0:
             _put(rank, o.rank)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_function_output_dtypes(function: Int, n_arrays: Int, array_keys: Int, array_dtypes: Int, n_dst: Int,
+                                     dst_dtypes: Int) abi("C") -> Int:
+    """THE DTYPE AN OUTPUT FOLLOWS (lane thin2-core, row 18; was every adapter's "follows" rule: C++ hpp:4884, Rust
+    FunctionCall::run, Go rt.go:4199, Julia, R, MATLAB, Lean, Python `_function_call`): after mojolearn_function_outputs
+    (which sizes from the shapes alone), each visible output k < n_dst whose dtype follows an input array (the schema's
+    "dtype_follows": linalg.matmul's product) gets MOJOLEARN_DTYPE_F64 in dst_dtypes[k] when that array is given in
+    float64 (array_dtypes[i], the call's dtype words, its layout bits ignored); every other entry is left as it is. So
+    the caller allocates the dst the call will write. One pass over the function's outputs, once per sizing."""
+    if n_arrays < 0 or n_dst < 0 or (n_arrays > 0 and (array_keys == 0 or array_dtypes == 0)) or (
+            n_dst > 0 and dst_dtypes == 0):
+        return _arguments("mojolearn_function_output_dtypes: array_keys and array_dtypes must hold n_arrays, "
+            + "dst_dtypes n_dst entries")
+    try:
+        var plan = function_plan_at(function)
+        if not plan[].dtype_follows:
+            return CAPI_OK  # no output follows an input: one Bool test
+        ref specs = plan[].layout.outputs
+        var keys = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=array_keys)
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array_dtypes)
+        var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_dtypes)
+        var visible = 0
+        for k in range(len(specs)):  # small-loop(the function's outputs)
+            if specs[k].hidden:
+                continue
+            if specs[k].dtype_follows >= 0 and visible < n_dst:
+                var followed = plan[].layout.arrays[specs[k].dtype_follows].name.copy()
+                for i in range(n_arrays):  # small-loop(the call's arrays)
+                    if _c_text(keys[i]) == followed and (Int(words[i]) & 255) == MEMBER_F64:
+                        out[visible] = Int64(MEMBER_F64)
+            visible += 1
         return CAPI_OK
     except error:
         return _refused(String(error))

@@ -88,6 +88,10 @@ def expected_outputs(spec):
         fo = c["fit"].get("output")
         for o in ([fo] if fo else []) + c["outputs"]:
             out.append((c["id"], o["name"], o["dtype"], o.get("shape")))
+    for d in spec.get("digests", []):
+        # lane thin2-core: a digest(value) case, its one output the digest's 64 ASCII hex bytes (cases.json
+        # "digests_about"; written <id>.digest.bin and <id>.status by every runner)
+        out.append((d["id"], d["output"]["name"], d["output"]["dtype"], d["output"]["shape"]))
     return out
 
 

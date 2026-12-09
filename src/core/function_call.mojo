@@ -124,6 +124,9 @@ from core.member_param_tree import member_param_json_texts, tree_digest_structur
 # lane adapters-thin (rows 2, 20): the nested function outputs (`_nest_outputs`)
 from core.result_store import ResultNesting
 from core.member_result import member_result_list_by
+# lane thin2-core (THE RESULT CONTAINERS, rows 16-17, 32): the (family, handle) rows and the text forms (`_nest_outputs`)
+from core.member_abi import MEMBER_BOOL
+from core.member_result import member_result_text_value, member_result_state_rows
 
 #: the dtypes a strided function array keeps as they are (every standard code, float16 and bfloat16): the admission
 #: changes the layout and the element types only a descriptor carries; the function's own dtype rules then apply
@@ -140,6 +143,10 @@ comptime FUNCTION_OUTPUT_DATA = 2
 #: field <name> = int64 [family, handle]. The spec stores it as an entry-minted DATA field (`FunctionOutputSpec`
 #: normalizes the kind and keeps `is_state`), so every data path serves it unchanged.
 comptime FUNCTION_OUTPUT_STATE = 3
+#: lane thin2-core (row 32; FunctionOutputSpec.text_form): a U8 output answered as ONE TEXT value (its trailing NULs
+#: dropped: the schema's "text" "utf8", "json", "json_tuple"), or as the same bytes in MOJOLEARN_DTYPE_BOOL ("bool")
+comptime FUNCTION_TEXT_STRING = 1
+comptime FUNCTION_TEXT_BOOL = 2
 
 #: The dtypes an array's entry takes as given (a mask of 1 << MEMBER_*), and LABELS: numeric labels of any of the
 #: four dtypes, taken as held (the entry reads their dtype from the array's `dtype_slot`).
@@ -447,6 +454,13 @@ struct FunctionOutputSpec(Copyable, Movable):
     var split_by: Int
     var split_form: Int
     var split_minus: Int
+    # lane thin2-core (THE RESULT CONTAINERS, rows 16-17 and 32; `_nest_outputs`): `families_of` the index of the output
+    # holding the member family of each state handle this I64 output holds ("state_family": cross_validate's
+    # estimator); the core answers this output as rows (family, handle) and leaves the families output out (-1 none).
+    # `text_form` how a U8 output's bytes are answered: FUNCTION_TEXT_STRING ("utf8" / "json" / "json_tuple") one TEXT
+    # value, its trailing NULs dropped; FUNCTION_TEXT_BOOL ("bool") the same bytes as MOJOLEARN_DTYPE_BOOL; 0 as stored
+    var families_of: Int
+    var text_form: Int
 
     def __init__(out self, var name: String, kind: Int, dtype: Int, rank: Int, slot: Int):
         self.name = name^
@@ -493,6 +507,8 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.split_by = -1
         self.split_form = 0
         self.split_minus = 0
+        self.families_of = -1
+        self.text_form = 0
         if self.is_state:
             self.kind = FUNCTION_OUTPUT_DATA
             self.by_entry = True
@@ -2696,6 +2712,25 @@ def _nest_outputs(plan: FunctionPlan, items: List[List[Int]], mut fields: List[R
             var listed = len(items[o.per_item]) if o.per_item < len(items) else 0
             if listed > 0 and _field_at(fields, o.name + ".0") >= 0:
                 nesting.as_list(o.name, listed)
+        if o.text_form != 0:
+            # lane thin2-core (row 32; was every adapter's decoding of a U8 output's bytes)
+            var t = _field_at(fields, o.name)
+            if t >= 0 and fields[t].dtype == MEMBER_U8:
+                if o.text_form == FUNCTION_TEXT_BOOL:
+                    fields[t].dtype = MEMBER_BOOL  # the same bytes, 0 false
+                else:
+                    var text = member_result_text_value(fields[t])
+                    fields[t] = text^
+        if o.families_of >= 0 and o.families_of < len(lay.outputs):
+            # lane thin2-core (rows 16-17; was every adapter's pairing of the handles with the families output)
+            var h = _field_at(fields, o.name)
+            var fam_name = lay.outputs[o.families_of].name.copy()
+            var fa = _field_at(fields, fam_name)
+            if h >= 0 and fa >= 0:
+                var rows = member_result_state_rows(fields[h], fields[fa])
+                fields[h] = rows^
+            if fa >= 0:
+                drop.append(fam_name^)
         if o.split_by >= 0 and o.split_by < len(lay.outputs):
             var at = _field_at(fields, o.name)
             var sized = _field_at(fields, lay.outputs[o.split_by].name)

@@ -257,7 +257,8 @@
            {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "The window's splits' test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each of the window's splits' test rows end in test."}
          ],
-         "doc": "The splits from position start, at most count of them, in split's order (each test the next combination of p rows, lexicographic; its train every other row). split iterates these windows.",
+         "pairs": ["train", "test"],
+         "doc": "The splits from position start, at most count of them, in split's order (each test the next combination of p rows, lexicographic; its train every other row), as a list of (train, test) pairs. split iterates these windows.",
          "note": "audit doors-meta H (D9's lazy LeavePOut splits): model_selection/split_member.mojo `_lpo_window` (TRANSFORM query 1): each split unranked from its position (itertools.combinations' order, scikit-learn's LeavePOut._iter_test_indices), the window's splits across the host's workers; a C form of its own (scikit-learn has no such method), so every adapter's split stays lazy."},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],

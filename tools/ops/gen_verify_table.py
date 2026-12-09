@@ -207,7 +207,7 @@ def mojo_f32_literal(x):
 def construct_value_lines(var, c, where, owner="lane"):
     """The Mojo lines that append one construct value / fit keyword `c` ({"param", "kind", "value", "cols"}) to
     `<owner>.<var>keys` / `<owner>.<var>values`, decoded as capi/mojolearn_core_capi.mojo `_c_named` decodes the C
-    smoke's arrays (tools/ops/gen_member_schema.py `construct_c_lines`). `owner` (lane VERIFY-COVER): "lane", or a
+    smoke's arrays (capi/tests/conformance_reader.h `cr_construct_values`). `owner` (lane VERIFY-COVER): "lane", or a
     make's variable."""
     kind, v = c["kind"], c.get("value")
     key = "    %s.%skeys.append(String(%s))" % (owner, var, mojo_string(c["param"]))
@@ -713,7 +713,7 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
 
 def function_value_lines(v, where, owner="lane"):
     """The Mojo lines that append one function case value to `<owner>.keys` / `<owner>.values`, as the C library decodes
-    the case's C arrays (tools/ops/gen_function_schema.py `cases_c_text` and capi `_c_named`). A BOOL is its stated value
+    the case's C arrays (capi/tests/function_cases_load.h `fcl_values` and capi `_c_named`). A BOOL is its stated value
     ({"integer"}: the C case writer's number since lane fnfix). `owner` (lane wire-gen): "lane", a make or a call."""
     kind = v["kind"]
     key = "    %s.keys.append(String(%s))" % (owner, mojo_string(v["key"]))

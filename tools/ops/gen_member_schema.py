@@ -16,7 +16,8 @@ section 1 (one name per capability, C1 .. C37); this file is its implementation.
     capi/mojolearn_api.json           THE MANIFEST: the adapter-facing view every language's wrappers are generated
                                       from (tools/ops/gen_adapters.py). No door-internal text and no word number.
     capi/tests/conformance.json       THE CONFORMANCE CASES (language-neutral), two fixtures (C29), a "skip" for an
-    capi/tests/conformance.h          estimator the C path does not serve yet (c_pending, unrouted)
+                                      estimator the C path does not serve yet (c_pending, unrouted); every runner,
+                                      C included, reads them as capi/tests/conformance.cases (gen_function_schema.py)
     (and CHECKS, also in --check, the schema's own cross references: `made_by_problems`. Until lane old-python-core
     r3 G (2026-12-08) it also compared every estimator's signature, the constants' values and the layout with the
     old Python package (bindings/mojolearn, read with ast); that package is deleted, the schema is the one source,
@@ -53,7 +54,6 @@ MOJO_OUT = SRC / "core" / "member_schema_table.mojo"
 C_OUT = SRC / "capi" / "mojolearn_estimators.h"
 API_OUT = SRC / "capi" / "mojolearn_api.json"
 CONFORMANCE_OUT = SRC / "capi" / "tests" / "conformance.json"
-CONFORMANCE_C_OUT = SRC / "capi" / "tests" / "conformance.h"
 CAPI_ABI = SRC / "capi" / "capi_abi.mojo"
 ROUTE_RESOLVE = SRC / "core" / "member_route_resolve.mojo"
 ROUTE_RULE = SRC / "core" / "member_route_rule.mojo"
@@ -319,8 +319,8 @@ SCORES = {"member": 0, "accuracy": 1, "r2": 2, "r2_weighted": 3,
           # it (core/member_schema_types.mojo SCHEMA_SCORE_MEMBER_OR_ACCURACY)
           "member_or_accuracy": 4}
 # C29 fixtures (lane cfix-shared: positive_y, one_feature, square and series beside shared and counts; their values
-# are `fixtures()`; lane AUDIT-CFIX: class_y): the code is the index of capi/tests/conformance.h
-# MOJOLEARN_CONFORMANCE_FIXTURES
+# are `fixtures()`; lane AUDIT-CFIX: class_y): the code is the place of the fixture in the F record of
+# capi/tests/conformance.cases (the C smoke's MOJOLEARN_CONFORMANCE_FIXTURES, capi/tests/conformance_load.h)
 FIXTURES = {"shared": 0, "counts": 1, "positive_y": 2, "one_feature": 3, "square": 4, "series": 5, "class_y": 6,
             # W2-GEN (one numbering, in the order the lanes are listed): audit-p3-n-geo S-D (the two-dimensional
             # kriging classes: X holds the x and y coordinates), audit-p3-n-nlme S1 (NONMEM records: ID, TIME; the
@@ -339,7 +339,8 @@ FIXTURES = {"shared": 0, "counts": 1, "positive_y": 2, "one_feature": 3, "square
             # symbols / intervals / batches already): "text" the two documents as U8 bytes and their I64 lengths,
             # "sequence_d8" (B 2, L 6, d_model 8) and "sequence_d32" (B 1, L 5, d_model 32) ramp sequences of rank 3
             "text": 14, "sequence_d8": 15, "sequence_d32": 16}
-# C29 skip kinds (lane cfix-shared): the conformance entry's "skip" word and its code in conformance.h `skip_kind`
+# C29 skip kinds (lane cfix-shared): the conformance entry's "skip" word and its code (the C smoke's `skip_kind`,
+# capi/tests/conformance_load.h)
 # (the C smoke and the R replay read the word or the code, never a text). c_pending / unrouted: refused by name at
 # NEW; no_refusal: served (every case runs) but no parameter refusal the generic case can state
 SKIP_KINDS = {"c_pending": 1, "unrouted": 2, "no_refusal": 3,
@@ -825,7 +826,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # audit doors-meta H (manifest only): a method whose answer every adapter ITERATES lazily, a window at a
                # time: {"window": <the method answering the splits [start, start + count)>, "total": <the method
                # giving their count>, "chunk": <the splits a window asks>} (LeavePOut.split over split_window)
-               "iterated"}
+               "iterated",
+               # lane thin2-core (THE PAIRS FORM, core/member_result.mojo `member_result_pairs`): [first, second], a
+               # method whose outputs are [first, first_ends, second, second_ends] answered by the core as the LIST of
+               # (first, second) pairs ("<j>.0" / "<j>.1", "@nesting"); every "iterated" window method states it
+               "pairs"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
 PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
@@ -2681,6 +2686,19 @@ def check_method(e, m, where):
             wp = [q.get("name") for q in wm.get("params", []) if isinstance(q, dict)]
             if wp[:2] != ["start", "count"]:
                 problem(w, "iterated's window method %r takes start and count first" % it["window"])
+            if not wm.get("pairs"):
+                # lane thin2-core: a window's splits reach every adapter as (train, test) pairs, cut by the core
+                problem(w, "iterated's window method %r states \"pairs\" (the core answers its splits as pairs)"
+                        % it["window"])
+    if "pairs" in m:
+        # lane thin2-core (THE PAIRS FORM): [first, second] of outputs [first, first_ends, second, second_ends], int64
+        pr = m["pairs"]
+        outs = [o.get("name") for o in m.get("outputs") or [] if isinstance(o, dict)]
+        if not (isinstance(pr, list) and len(pr) == 2 and all(isinstance(x, str) and x for x in pr)
+                and outs == [pr[0], pr[0] + "_ends", pr[1], pr[1] + "_ends"]
+                and all(o.get("dtype") == "I64" for o in m["outputs"])):
+            problem(w, "pairs is [first, second] of a method whose outputs are [first, first_ends, second, "
+                    "second_ends], int64")
     if "python_state_dict" in m:
         sdk = m["python_state_dict"]
         arr_names = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
@@ -5335,6 +5353,25 @@ def method_pass3_lines(e, m, k, texts):
             out.append("    m%d.list_attribute = %d" % (k, names.index(m["split_by_attribute"])))
     if isinstance(m.get("nested_result"), str) and m["nested_result"]:
         out.append("    m%d.nested_separator = String(%s)" % (k, json.dumps(m["nested_result"])))
+    if m.get("pairs"):
+        # lane thin2-core (THE PAIRS FORM): the core answers the splits as the list of (first, second) pairs
+        out.append("    m%d.fold_pairs = True" % k)
+    # lane thin2-core (row 32): the U8 outputs the core answers in their "text" form (SchemaMethod.out_text_string /
+    # out_text_bool: one TEXT value for "utf8" / "json", BOOL for "bool"; "uint8" and a TEXT output as stored)
+    texted = [(j, o.get("text")) for j, o in enumerate(m.get("outputs") or [])
+              if isinstance(o, dict) and o.get("dtype") == "U8" and o.get("text") in ("utf8", "json", "bool")]
+    string_bits = sum(1 << j for j, t in texted if t in ("utf8", "json"))
+    bool_bits = sum(1 << j for j, t in texted if t == "bool")
+    if string_bits:
+        out.append("    m%d.out_text_string = %d" % (k, string_bits))
+    if bool_bits:
+        out.append("    m%d.out_text_bool = %d" % (k, bool_bits))
+    # lane thin2-core (row 23): the rank-1 X the core admits for this method (SchemaMethod.x_vector: 1 one row, 2 one
+    # column), was Python's `_row_of` / `_column_of` and R's / MATLAB's rank rules
+    if m.get("x_vector_row"):
+        out.append("    m%d.x_vector = 1" % k)
+    elif m.get("x_vector_column"):
+        out.append("    m%d.x_vector = 2" % k)
     # lane runtime-decisions (an output's "none_negative"): the integer fields the core answers as None when negative
     none_neg = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
                    and o.get("none_negative"))
@@ -6153,7 +6190,9 @@ def manifest_method(m):
                 "fit_keywords_of", "x_vector_row", "x_vector_column", "x_any_rank",
                 "y_structured", "split_by_attribute", "x_lead_rows",
                 # audit doors-meta H: an answer every adapter iterates a window at a time
-                "iterated"):
+                "iterated",
+                # lane thin2-core: the window's answer is the list of (first, second) pairs (THE PAIRS FORM)
+                "pairs"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -6845,7 +6884,7 @@ def manifest_estimators(estimators):
     return out
 
 
-# ---- THE CONFORMANCE CASES (capi/tests/conformance.json, conformance.h)
+# ---- THE CONFORMANCE CASES (capi/tests/conformance.json; every runner reads them as capi/tests/conformance.cases)
 
 KIND_NAMES = ["int", "float", "bool", "str", "None"]
 CASE_VALUES = [7, 0.5, True, "bogus", None]  # one value per kind; displays Python and Mojo print alike
@@ -7077,7 +7116,8 @@ def check_conformance_construct(e, where):
         if _construct_kind(p, value) is None:
             problem(w, "%s = %r is not one of its value types %r" % (name, value, p.get("value")))
         elif _construct_kind(p, value) in ("texts", "dict", "integers", "tree", "numeric_dict"):  # numeric_dict: nested-meta AUDIT C
-            # (genfix round 3: the C smoke's case arrays (construct_c_lines) carry no TEXTS / DICT value: give it in
+            # (genfix round 3: the C smoke's case arrays (conformance_reader.h cr_construct_values) carry no TEXTS /
+            # DICT value: give it in
             # conformance_verify's "construct", which the verify table builds)
             problem(w, "%s: a %s value has no C smoke case form; give it in conformance_verify" % (
                 name, _construct_kind(p, value)))
@@ -7134,7 +7174,7 @@ def check_conformance_fit(e, where):
         if _construct_kind(q, value) is None:
             problem(w, "%s = %r is not one of its value types %r" % (name, value, q.get("value")))
         elif _construct_kind(q, value) in ("texts", "dict", "integers", "tree", "numeric_dict"):  # numeric_dict: nested-meta AUDIT C
-            # audit fix-neural (2026-12-09): the C smoke's fit keyword arrays (construct_c_lines, CONSTRUCT_KIND_CODES)
+            # audit fix-neural (2026-12-09): the C smoke's fit keyword arrays (cr_construct_values)
             # carry no TEXTS / DICT / INTEGERS value either: refused here as conformance_construct refuses them, not a
             # KeyError in the C writer
             problem(w, "%s: a %s value has no C smoke case form; give it in conformance_verify" % (
@@ -8639,244 +8679,10 @@ def split_cases(estimators, shared):
 SPLIT_NESTED_BASE = {"MultiOutputClassifier": ("estimator", "KNeighborsClassifier")}
 
 
-def c_string(text):
-    """A C string literal of `text`: backslash, quote, newline, tab and every other control character escaped (a
-    case text with a newline, a classification report or an NM-TRAN record, broke function_conformance.h); a
-    control character goes as three octal digits, which a following digit cannot extend."""
-    out = []
-    for ch in text:
-        if ch == "\\":
-            out.append("\\\\")
-        elif ch == '"':
-            out.append('\\"')
-        elif ch == "\n":
-            out.append("\\n")
-        elif ch == "\t":
-            out.append("\\t")
-        elif ch == "\r":
-            out.append("\\r")
-        elif ord(ch) < 32 or ord(ch) == 127:
-            out.append("\\%03o" % ord(ch))
-        elif ch == "?":
-            out.append("\\?")  # no trigraph can form
-        else:
-            out.append(ch)
-    return '"' + "".join(out) + '"'
-
-
-def conformance_c_text(estimators, digest):
-    fx = fixtures()
-    out = ["/* SPDX-License-Identifier: Apache-2.0",
-           " * GENERATED by tools/ops/gen_member_schema.py from the core schema JSON (the same data as",
-           " * capi/tests/conformance.json); do not edit. Replayed by capi/tests/capi_smoke.c `conformance_case`. */",
-           "#ifndef MOJOLEARN_CONFORMANCE_H", "#define MOJOLEARN_CONFORMANCE_H", "",
-           "#include <stdint.h>", "",
-           "typedef struct {",
-           "    const char *estimator; /* construct with the defaults, then with param = the value below */",
-           "    const char *param;",
-           "    int64_t kind;          /* MOJOLEARN_VALUE_* */",
-           "    double number;",
-           "    int64_t integer;",
-           "    const char *text;",
-           "    int64_t stage;         /* 0 construct: mojolearn_estimator_new_named refuses; else the fit */",
-           "    const char *refusal;   /* the exact text */",
-           "    const char *unknown_keyword; /* ABI 6: the text of a fit given the keyword `bogus` */",
-           "    int64_t labels;        /* ABI 6: 1 when the fit's y may be numeric labels (the codes x 10, float64) */",
-           "    int64_t targets;       /* ABI 6: 2 when the fit's y has a target axis (y and 2 y) */",
-           "    int64_t digest;        /* ABI 7: 1: mojolearn_member_digest and _training_digest are served (the core's digests) */",
-           "    const char *device_param;  /* ABI 7: the device parameter (NULL: none), its stage, and the refusal */",
-           "    int64_t device_stage;      /*   of device='gpu' on the CPU column and of device='cpu' on a GPU one */",
-           "    const char *device_on_cpu;",
-           "    const char *device_on_gpu;",
-           "    const char *mode_param;    /* ABI 7: the numeric_mode parameter (NULL: none), its stage, the refusal */",
-           "    int64_t mode_stage;        /*   of 'identical' on a fast library (an identical library answers 'fast' */",
-           "    const char *mode_on_fast;  /*   with its identical kernels: the fit runs, on every platform) */",
-           "    int64_t fixture;           /* ABI 8 (C29): MOJOLEARN_CONFORMANCE_FIXTURES[fixture], the case's data */",
-           "    const char *skip;          /* ABI 8 (C29): NULL, or the skip KIND word (c_pending, unrouted, no_refusal, spec,",
-           "                                  nested, own_smoke) */",
-           "    int64_t skip_kind;         /* C29 (lane cfix-shared): MOJOLEARN_CONFORMANCE_SKIP_* (0: none). C_PENDING /",
-           "                                  UNROUTED: the library refuses the estimator by name at NEW (the whole",
-           "                                  case); NO_REFUSAL: served, every case runs but the refusal (param NULL);",
-           "                                  SPEC (pass 3): a specification value with no fit, no case of its own;",
-           "                                  NESTED: a META made from nested state handles; OWN_SMOKE: no fit method or",
-           "                                  a required value the generic case has no form for: both whole skips,",
-           "                                  their lanes' smokes cover them */",
-           "    int64_t construct_count;   /* C29 (lane cfix-shared): conformance_construct, the values EVERY construct",
-           "                                  of the cases passes (beside the case's own one value), in the form",
-           "                                  mojolearn_estimator_new_named takes (MOJOLEARN_VALUE_* kinds; a NUMBERS /",
-           "                                  ARRAY value's elements at its tuple, as that function reads them) */",
-           "    const char *const *construct_keys;",
-           "    const int64_t *construct_kinds;",
-           "    const double *construct_numbers;",
-           "    const int64_t *construct_integers;",
-           "    const char *const *construct_texts;",
-           "    const double *const *construct_tuples;",
-           "    int64_t fit_form;          /* lane W1C-GEN: MOJOLEARN_CONFORMANCE_FIT_* (0 XY: the fixture's X and y; 1",
-           "                                  Y_ONLY: no X, y the codes; 2 LABEL_COUNTS: X a column of ones, y the codes) */",
-           "    int64_t gpu_only;          /* lane W1C-GEN: 1 when the estimator's devices exclude the CPU (IVFIndex):",
-           "                                  on a CPU library it constructs and its fit is refused (nothing after) */",
-           "    int64_t before_fit;        /* lane SFIX-CORE (audit-p3-n-autoarima): 0, or MOJOLEARN_OP_PARTIAL_FIT: an",
-           "                                  X-less, keyword-free partial fit every fit of the cases runs first",
-           "                                  (schema conformance_before_fit: AutoARIMA's search) */",
-           "    int64_t fit_keyword_count; /* lane SFIX-CORE (audit-p3-n-surv SN-CONF): conformance_fit's keywords, which",
-           "                                  EVERY fit of the cases passes (beside the case's own keyword), in the",
-           "                                  form mojolearn_member_fit takes them (the construct values' form) */",
-           "    const char *const *fit_keyword_keys;",
-           "    const int64_t *fit_keyword_kinds;",
-           "    const double *fit_keyword_numbers;",
-           "    const int64_t *fit_keyword_integers;",
-           "    const char *const *fit_keyword_texts;",
-           "    const double *const *fit_keyword_tuples;",
-           "} mojolearn_conformance_case;", "",
-           "typedef struct {             /* C29: one fixture (row-major float32 X, float32 y, int32 class codes) */",
-           "    const char *name;",
-           "    int64_t rows;",
-           "    int64_t cols;",
-           "    const float *x;",
-           "    const float *y;",
-           "    const int32_t *y_codes;",
-           "    int64_t classes;",
-           "} mojolearn_conformance_fixture;", "",
-           "#define MOJOLEARN_CONFORMANCE_HASH %dLL" % digest,
-           "#define MOJOLEARN_CONFORMANCE_ROWS %d" % fx["shared"]["rows"],
-           "#define MOJOLEARN_CONFORMANCE_COLS %d" % fx["shared"]["cols"],
-           "#define MOJOLEARN_CONFORMANCE_CLASSES %d" % fx["shared"]["classes"],
-           "#define MOJOLEARN_CONFORMANCE_MAX_ROWS %d" % max(f["rows"] for f in fx.values()),
-           "#define MOJOLEARN_CONFORMANCE_CONSTRUCT_MAX %d" % CONSTRUCT_MAX,
-           "#define MOJOLEARN_CONFORMANCE_FIXTURE_COUNT %d" % len(FIXTURES)]
-    out += ["#define MOJOLEARN_CONFORMANCE_SKIP_%s %d" % (word.upper(), code)
-            for word, code in sorted(SKIP_KINDS.items(), key=lambda kv: kv[1])]
-    out += ["#define MOJOLEARN_CONFORMANCE_FIT_%s %d" % (word.upper(), code)
-            for word, code in sorted(FIT_FORMS.items(), key=lambda kv: kv[1])]
-    out += ["static const float MOJOLEARN_CONFORMANCE_X[] = {%s};" % ", ".join("%rf" % v for v in fx["shared"]["x"]),
-            "static const float MOJOLEARN_CONFORMANCE_COUNTS_X[] = {%s};" % ", ".join("%rf" % v
-                                                                                       for v in fx["counts"]["x"]),
-            "static const float MOJOLEARN_CONFORMANCE_Y[] = {%s};" % ", ".join("%rf" % v for v in fx["shared"]["y"]),
-            "static const int32_t MOJOLEARN_CONFORMANCE_Y_CODES[] = {%s};" % ", ".join(
-                str(v) for v in fx["shared"]["y_codes"])]
-    out += fixture_c_lines(fx)
-    out += [""]
-    entries = [conformance_entry(e) for e in estimators]
-    for i, entry in enumerate(entries):
-        out += construct_c_lines(i, entry.get("construct", []))
-        out += construct_c_lines(i, entry.get("fit_keywords", []), "FK")
-    out += ["", "static const mojolearn_conformance_case MOJOLEARN_CONFORMANCE[] = {"]
-    for i, (e, entry) in enumerate(zip(estimators, entries)):
-        fixture_code = FIXTURES[entry["fixture"]]
-        skip_kind = SKIP_KINDS.get(entry.get("skip"), 0)
-        skip = c_string(entry["skip"]) if "skip" in entry else "0"
-        construct = entry.get("construct", [])
-        tail = "%d, %s, %d, %d" % (fixture_code, skip, skip_kind, len(construct))
-        tail += (", MOJOLEARN_CC%d_KEYS, MOJOLEARN_CC%d_KINDS, MOJOLEARN_CC%d_NUMBERS, MOJOLEARN_CC%d_INTEGERS, "
-                 "MOJOLEARN_CC%d_TEXTS, MOJOLEARN_CC%d_TUPLES" % ((i,) * 6) if construct else ", 0, 0, 0, 0, 0, 0")
-        tail += ", %d, %d" % (FIT_FORMS[entry.get("fit_form", "xy")], 1 if entry.get("gpu_only") else 0)
-        # lane SFIX-CORE: the conformance fit (before_fit, then the fit keywords' count and arrays)
-        tail += ", MOJOLEARN_OP_PARTIAL_FIT" if entry.get("before_fit") else ", 0"
-        fit_keywords = entry.get("fit_keywords", [])
-        tail += ", %d" % len(fit_keywords)
-        tail += (", MOJOLEARN_FK%d_KEYS, MOJOLEARN_FK%d_KINDS, MOJOLEARN_FK%d_NUMBERS, MOJOLEARN_FK%d_INTEGERS, "
-                 "MOJOLEARN_FK%d_TEXTS, MOJOLEARN_FK%d_TUPLES" % ((i,) * 6) if fit_keywords else ", 0, 0, 0, 0, 0, 0")
-        if skip_kind in tuple(SKIP_KINDS[k] for k in WHOLE_SKIPS):
-            out.append("    {%s, 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, %s}," % (
-                c_string(e["name"]), tail))
-            continue
-        r = entry.get("refusal")
-        if r is None:
-            # NO_REFUSAL: param NULL, the refusal fields 0; every other case as a served estimator's
-            head = "%s, 0, 0, 0.0, 0, 0, 0, 0" % c_string(e["name"])
-        else:
-            k = KIND_NAMES.index(r["kind"])
-            v = r["value"]
-            number = 1.0 if v is True else (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool)
-                                            else 0.0)
-            integer = int(v) if k == 0 else (1 if v is True else 0)
-            head = "%s, %s, %d, %r, %d, %s, %d, %s" % (
-                c_string(e["name"]), c_string(r["param"]), k, number, integer,
-                c_string(v) if k == 3 else "0", STAGE_CODES[r["stage"]], c_string(r["text"]))
-        dev = entry.get("device")
-        mode = entry.get("mode")
-        out.append("    {%s, %s, %d, %d, %d, %s, %d, %s, %s, %s, %d, %s, %s}," % (
-            head, c_string(entry["unknown_keyword"]), 1 if entry["labels"] else 0, entry["targets"],
-            1 if entry["digest"] else 0,
-            c_string(dev["param"]) if dev else "0", STAGE_CODES[dev["stage"]] if dev else 0,
-            c_string(dev["on_cpu"]["text"]) if dev else "0", c_string(dev["on_gpu"]["text"]) if dev else "0",
-            c_string(mode["param"]) if mode else "0", STAGE_CODES[mode["stage"]] if mode else 0,
-            c_string(mode["on_fast"]["text"]) if mode else "0", tail))
-    out += ["};", "#define MOJOLEARN_CONFORMANCE_COUNT %d" % len(estimators), "",
-            "#endif /* MOJOLEARN_CONFORMANCE_H */"]
-    return "\n".join(out) + "\n"
-
-
-#: MOJOLEARN_VALUE_* of a construct value's kind (capi/mojolearn_core.h; core/member_schema_types.mojo SCHEMA_VALUE_*)
-CONSTRUCT_KIND_CODES = {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "numbers": 5, "array": 6}
-
-
-def c_double(v):
-    return repr(float(v))
-
-
-def fixture_c_lines(fx):
-    """MOJOLEARN_CONFORMANCE_FIXTURES (C29; lane cfix-shared): one row per FIXTURES code, its X, y and codes the
-    named shared / counts arrays where they are the same, else arrays of their own."""
-    named = {"x": [(fx["shared"]["x"], "MOJOLEARN_CONFORMANCE_X"), (fx["counts"]["x"], "MOJOLEARN_CONFORMANCE_COUNTS_X")],
-             "y": [(fx["shared"]["y"], "MOJOLEARN_CONFORMANCE_Y")],
-             "y_codes": [(fx["shared"]["y_codes"], "MOJOLEARN_CONFORMANCE_Y_CODES")]}
-    out, rows = [], []
-    for name, code in sorted(FIXTURES.items(), key=lambda kv: kv[1]):
-        f = fx[name]
-        refs = {}
-        for part, ctype in (("x", "float"), ("y", "float"), ("y_codes", "int32_t")):
-            ref = next((n for values, n in named[part] if values == f[part]), None)
-            if ref is None:
-                ref = "MOJOLEARN_CONFORMANCE_%s_%s" % (name.upper(), part.upper())
-                shown = ", ".join(("%rf" % v) if ctype == "float" else str(v) for v in f[part])
-                out.append("static const %s %s[] = {%s};" % (ctype, ref, shown))
-            refs[part] = ref
-        rows.append("    {%s, %d, %d, %s, %s, %s, %d}, /* %d */" % (c_string(name), f["rows"], f["cols"], refs["x"],
-                                                                     refs["y"], refs["y_codes"], f["classes"], code))
-    return out + ["static const mojolearn_conformance_fixture MOJOLEARN_CONFORMANCE_FIXTURES[] = {"] + rows + ["};"]
-
-
-def construct_c_lines(i, construct, prefix="CC"):
-    """Case `i`'s conformance_construct values as the arrays mojolearn_estimator_new_named takes (lane cfix-shared):
-    an INT its integer (and its number), a FLOAT its number, a BOOL 1 / 0, a TEXT its text, a NUMBERS tuple its
-    elements with their count in `integers`, an ARRAY its elements row-major with their count in `integers` and its
-    columns in `numbers` (0: a vector), as capi/mojolearn_core.h reads them. `prefix` "FK" (lane SFIX-CORE): the
-    case's conformance_fit keywords, the same arrays as mojolearn_member_fit's keywords take them."""
-    if not construct:
-        return []
-    out, kinds, numbers, integers, texts, tuples = [], [], [], [], [], []
-    for j, c in enumerate(construct):
-        kind, v = c["kind"], c["value"]
-        kinds.append(str(CONSTRUCT_KIND_CODES[kind]))
-        number, integer, text, tup = "0.0", "0", "0", "0"
-        if kind == "int":
-            number, integer = c_double(v), "%dLL" % v
-        elif kind == "float":
-            number = c_double(v)
-        elif kind == "bool":
-            number, integer = ("1.0", "1") if v else ("0.0", "0")
-        elif kind == "str":
-            text = c_string(v)
-        elif kind in ("numbers", "array"):
-            flat = [x for row in v for x in row] if kind == "array" and c["cols"] else list(v)
-            tup = "MOJOLEARN_%s%d_T%d" % (prefix, i, j)
-            out.append("static const double %s[] = {%s};" % (tup, ", ".join(c_double(x) for x in flat)))
-            integer = "%dLL" % len(flat)
-            if kind == "array":
-                number = c_double(c["cols"])
-        numbers.append(number)
-        integers.append(integer)
-        texts.append(text)
-        tuples.append(tup)
-    out += ["static const char *const MOJOLEARN_%s%d_KEYS[] = {%s};" % (prefix, i, ", ".join(c_string(c["param"])
-                                                                                          for c in construct)),
-            "static const int64_t MOJOLEARN_%s%d_KINDS[] = {%s};" % (prefix, i, ", ".join(kinds)),
-            "static const double MOJOLEARN_%s%d_NUMBERS[] = {%s};" % (prefix, i, ", ".join(numbers)),
-            "static const int64_t MOJOLEARN_%s%d_INTEGERS[] = {%s};" % (prefix, i, ", ".join(integers)),
-            "static const char *const MOJOLEARN_%s%d_TEXTS[] = {%s};" % (prefix, i, ", ".join(texts)),
-            "static const double *const MOJOLEARN_%s%d_TUPLES[] = {%s};" % (prefix, i, ", ".join(tuples))]
-    return out
+# (lane thin2-core, 2026-12-09: the C copy of these cases, capi/tests/conformance.h, and its writers
+# conformance_c_text / fixture_c_lines / construct_c_lines / c_string / c_double / CONSTRUCT_KIND_CODES are deleted:
+# the C smoke reads capi/tests/conformance.cases at startup (capi/tests/conformance_load.h, the same field rules), as
+# every other language's runner does. The last commit with them: c647e7a0cd.)
 
 
 # ---- MADE_BY CANNOT DANGLE (genfix 2026-12-07)
@@ -8932,8 +8738,7 @@ def main():
                    HASH_OUT: hash_text(digest),
                    C_OUT: c_text(estimators, digest),
                    API_OUT: manifest_text(estimators, digest, functions, constants),
-                   CONFORMANCE_OUT: conformance_text(estimators, digest),
-                   CONFORMANCE_C_OUT: conformance_c_text(estimators, digest)}
+                   CONFORMANCE_OUT: conformance_text(estimators, digest)}
     except (SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_member_schema: %s" % e)
         return 1

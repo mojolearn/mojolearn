@@ -1347,8 +1347,15 @@ def function_plan(f):
         # ONE TREE (`tree_filled`: digest(value)), or None; replaces the structure encoders (`filled_from`, deleted)
         "tree_filled": tree_filled(f),
         # lane adapters-thin: the outputs the core cuts another output by and leaves out of the RESULT (no adapter
-        # offers them: a "split_by" output's sizes)
-        "sizes_outputs": sorted({o["split_by"] for o in f.get("outputs") or [] if isinstance(o.get("split_by"), str)}),
+        # offers them: a "split_by" output's sizes); lane thin2-core (rows 16-17): a "state_family" output's families
+        # too (the core answers the handles as (family, handle) rows: `state_rows_outputs`)
+        "sizes_outputs": sorted({o["split_by"] for o in f.get("outputs") or [] if isinstance(o.get("split_by"), str)}
+                                | {o["state_family"] for o in f.get("outputs") or []
+                                   if isinstance(o.get("state_family"), str)}),
+        # lane thin2-core (rows 16-17; core/member_result.mojo `member_result_state_rows`): the outputs the core answers
+        # as int64 rows (family, handle) of states the caller owns (a handle 0: the language's none)
+        "state_rows_outputs": [o.get("name", "") for o in f.get("outputs") or []
+                               if isinstance(o.get("state_family"), str)],
         # the arrays the signature names (a C-only part is no argument), in the arrays' order
         "signature_arrays": [array_plan(a) for a in f.get("arrays") or [] if a.get("name") in signature_arrays],
         "python_required": list(f.get("python_required") or []),

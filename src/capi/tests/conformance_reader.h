@@ -48,6 +48,10 @@ typedef struct {
     int64_t counts[256];
     char *buf;
     size_t cap;
+    /* lane thin2-core: the header's "# schema_hash <n> function_schema_hash <m>" (0 when absent), so a C runner checks
+       the cases against its header's MOJOLEARN_SCHEMA_HASH as the generated conformance.h's _HASH did */
+    long long schema_hash;
+    long long function_schema_hash;
 } cr_file;
 
 static char *cr_unescape(const char *s, size_t n) {
@@ -120,22 +124,42 @@ static int64_t cr_value(cr_record *r, char **at, char *end, const char *key) {
     return me;
 }
 
+/* one line into f->buf (its length; -1 at the end). lane thin2-core: plain C11 (fgets into a growing buffer), since
+   POSIX getline / ssize_t are not declared under -std=c11 on glibc (the C runners compile with -std=c11) */
+static long long cr_line(cr_file *f) {
+    size_t got = 0;
+    if (f->cap == 0) {
+        f->cap = 1 << 16;
+        f->buf = (char *)malloc(f->cap);
+    }
+    for (;;) {
+        if (fgets(f->buf + got, (int)(f->cap - got), f->fp) == NULL) return got > 0 ? (long long)got : -1;
+        got += strlen(f->buf + got);
+        if (got > 0 && f->buf[got - 1] == '\n') return (long long)got;
+        if (got + 1 < f->cap) continue; /* a NUL inside the line: never in the format; read on */
+        f->cap *= 2;
+        f->buf = (char *)realloc(f->buf, f->cap);
+    }
+}
+
 static int cr_next(cr_file *f, cr_record *r) {
     memset(r, 0, sizeof *r);
     for (;;) {
-        ssize_t got = getline(&f->buf, &f->cap, f->fp);
+        long long got = cr_line(f);
         if (got <= 0) return 0;
         if (f->buf[got - 1] == '\n') f->buf[--got] = 0;
         if (f->buf[0] == '#') {
             char kind = 0;
             long long n = 0;
             if (sscanf(f->buf, "# count %c %lld", &kind, &n) == 2) f->counts[(unsigned char)kind] = n;
+            (void)sscanf(f->buf, "# schema_hash %lld function_schema_hash %lld", &f->schema_hash,
+                         &f->function_schema_hash);
             continue;
         }
         if (got < 2) continue;
         r->line = (char *)malloc((size_t)got + 1);
         memcpy(r->line, f->buf, (size_t)got + 1);
-        for (ssize_t i = 0; i < got; i++)
+        for (long long i = 0; i < got; i++)
             if (r->line[i] == '\t') r->line[i] = 0;
         r->kind = r->line[0];
         char *at = r->line + strlen(r->line) + 1;
@@ -187,6 +211,105 @@ static void cr_close(cr_file *f) {
     if (f->fp) fclose(f->fp);
     free(f->buf);
     memset(f, 0, sizeof *f);
+}
+
+/* ---- lane thin2-core: the value forms the C runners hand the library (the generated conformance.h /
+   function_conformance.h wrote them as C arrays; the runners now build the same arrays from the records) ---- */
+
+/* a case number: an int, a float, true / false as 1 / 0, or a string "inf" / "-inf" / "nan" (the case files' words
+   for a value JSON cannot hold: gen_function_schema.py `_c_number`) */
+static inline double cr_number(const cr_record *r, int64_t node) {
+    if (node < 0) return 0.0;
+    switch (r->nodes[node].kind) {
+    case 't': return 1.0;
+    case 'f': return 0.0;
+    case 's': return strtod(r->nodes[node].text, NULL); /* strtod reads "inf", "-inf", "nan" */
+    default: return r->nodes[node].number;
+    }
+}
+
+/* a case integer (an int, a float truncated as Python's int(), true / false as 1 / 0) */
+static inline int64_t cr_integer(const cr_record *r, int64_t node) {
+    if (node < 0) return 0;
+    switch (r->nodes[node].kind) {
+    case 'i': return r->nodes[node].integer;
+    case 't': return 1;
+    case 'f': return 0;
+    default: return (int64_t)cr_number(r, node);
+    }
+}
+
+static inline void *cr_alloc(size_t count, size_t size) { return calloc(count ? count : 1, size); }
+
+/* NAMED VALUES (the form mojolearn_estimator_new_named, mojolearn_member_fit's keywords and mojolearn_function_call
+   take): n, keys, MOJOLEARN_VALUE_* kinds, numbers, integers, texts, tuples. The arrays are the runner's for its life. */
+typedef struct {
+    int64_t n;
+    const char **keys;
+    int64_t *kinds;
+    double *numbers;
+    int64_t *integers;
+    const char **texts;
+    const double **tuples;
+} cr_values;
+
+static inline void cr_values_alloc(cr_values *v, int64_t n) {
+    v->n = n;
+    v->keys = (const char **)cr_alloc((size_t)n, sizeof(char *));
+    v->kinds = (int64_t *)cr_alloc((size_t)n, sizeof(int64_t));
+    v->numbers = (double *)cr_alloc((size_t)n, sizeof(double));
+    v->integers = (int64_t *)cr_alloc((size_t)n, sizeof(int64_t));
+    v->texts = (const char **)cr_alloc((size_t)n, sizeof(char *));
+    v->tuples = (const double **)cr_alloc((size_t)n, sizeof(double *));
+}
+
+/* A list of CONSTRUCT values ({param, kind, value, cols}: conformance.json's construct / fit_keywords, an estimator
+   case's make.construct) as gen_member_schema.py `construct_c_lines` wrote them: int its integer and number; float its
+   number; bool 1 / 0 in both; str its text; numbers its elements (count in integers); array its elements row-major
+   (count in integers, columns in numbers, 0 a vector); None nothing. Returns 0, or -1 on a kind it does not know. */
+static inline int cr_construct_values(const cr_record *r, int64_t list, cr_values *v) {
+    static const char *const kinds[] = {"int", "float", "bool", "str", "None", "numbers", "array"};
+    int64_t n = cr_len(r, list);
+    cr_values_alloc(v, n);
+    for (int64_t j = 0; j < n; j++) {
+        int64_t c = cr_at(r, list, j), value = cr_get(r, c, "value");
+        const char *kind = cr_str(r, cr_get(r, c, "kind"));
+        int64_t code = -1;
+        for (int64_t k = 0; kind && k < 7; k++)
+            if (!strcmp(kind, kinds[k])) code = k;
+        if (code < 0) return -1;
+        v->keys[j] = cr_str(r, cr_get(r, c, "param"));
+        v->kinds[j] = code;
+        if (code == 0) {
+            v->integers[j] = cr_integer(r, value);
+            v->numbers[j] = (double)v->integers[j];
+        } else if (code == 1) {
+            v->numbers[j] = cr_number(r, value);
+        } else if (code == 2) {
+            v->integers[j] = cr_integer(r, value);
+            v->numbers[j] = (double)v->integers[j];
+        } else if (code == 3) {
+            v->texts[j] = cr_str(r, value);
+        } else if (code == 5 || code == 6) {
+            int64_t cols = code == 6 ? cr_integer(r, cr_get(r, c, "cols")) : 0;
+            int64_t count = 0;
+            for (int64_t i = 0; i < cr_len(r, value); i++)
+                count += cols ? cr_len(r, cr_at(r, value, i)) : 1;
+            double *flat = (double *)cr_alloc((size_t)count, sizeof(double));
+            int64_t at = 0;
+            for (int64_t i = 0; i < cr_len(r, value); i++) {
+                int64_t item = cr_at(r, value, i);
+                if (cols)
+                    for (int64_t k = 0; k < cr_len(r, item); k++) flat[at++] = cr_number(r, cr_at(r, item, k));
+                else
+                    flat[at++] = cr_number(r, item);
+            }
+            v->tuples[j] = flat;
+            v->integers[j] = count;
+            if (code == 6) v->numbers[j] = (double)cols;
+        }
+    }
+    return 0;
 }
 
 #endif

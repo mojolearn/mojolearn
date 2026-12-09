@@ -566,17 +566,12 @@ def test_construct_values_and_c_lines():
     assert [(c["param"], c["kind"]) for c in values] == [("input_shape", "numbers"), ("dictionary", "array"),
                                                          ("k", "int")]
     assert values[1]["cols"] == 3
-    text = "\n".join(gen.construct_c_lines(4, values))
-    assert "static const double MOJOLEARN_CC4_T0[] = {1.0, 1.0, 3.0};" in text
-    assert "static const double MOJOLEARN_CC4_T1[] = {1.0, 0.0, 0.0, 0.0, 0.6, 0.8};" in text
-    assert "static const int64_t MOJOLEARN_CC4_KINDS[] = {5, 6, 0};" in text            # NUMBERS, ARRAY, INT
-    assert "static const double MOJOLEARN_CC4_NUMBERS[] = {0.0, 3.0, 2.0};" in text      # ARRAY: its columns
-    assert "static const int64_t MOJOLEARN_CC4_INTEGERS[] = {3LL, 6LL, 2LL};" in text    # counts; the int itself
-    assert "MOJOLEARN_CC4_TUPLES[] = {MOJOLEARN_CC4_T0, MOJOLEARN_CC4_T1, 0};" in text
+    # (lane thin2-core: the C arrays of these values are built by the C smoke from the case file,
+    # capi/tests/conformance_reader.h cr_construct_values; the generator's construct_c_lines is gone)
+    assert values[1]["value"] == [[1.0, 0.0, 0.0], [0.0, 0.6, 0.8]] and values[2]["value"] == 2
     # an alias's fixed parameter keeps its fixed value: left out
     e["_alias"] = {"of": "P", "fixed": {"k": 3}}
     assert [c["param"] for c in gen.construct_values(e)] == ["input_shape", "dictionary"]
-    assert gen.construct_c_lines(0, []) == []
 
 
 def test_refusal_case_takes_a_later_fit_stage():
@@ -622,30 +617,30 @@ def test_conformance_entry_skip_kinds():
     assert set(gen.SKIP_KINDS) == {"c_pending", "unrouted", "no_refusal", "spec", "nested", "own_smoke"}
 
 
-def test_conformance_c_text_rows():
-    # every case row of conformance.h: the skip kind as a code, the construct arrays by name, the fixtures table
-    fit = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"}
-    refusing = param("r", kind_texts=["", "", "", "no {repr}", ""])
-    a = full_est([refusing, param("k", value="int", default=10)], name="A", methods=[fit],
-                 conformance_construct={"k": 2})
-    b = full_est([param()], name="B", methods=[fit])
-    c = full_est([refusing], name="C", methods=[fit], c_pending="later")
-    text = gen.conformance_c_text([a, b, c], 7)
-    assert "#define MOJOLEARN_CONFORMANCE_SKIP_NO_REFUSAL 3" in text
-    assert "static const mojolearn_conformance_fixture MOJOLEARN_CONFORMANCE_FIXTURES[] = {" in text
-    assert '{"square", 3, 3, MOJOLEARN_CONFORMANCE_SQUARE_X,' in text
-    assert '{"positive_y", 12, 3, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_POSITIVE_Y_Y,' in text
-    assert '{"class_y", 12, 3, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_CLASS_Y_Y, MOJOLEARN_CONFORMANCE_Y_CODES,' \
-        in text
-    rows = [line for line in text.split("\n") if line.startswith('    {"A"') or line.startswith('    {"B"')
-            or line.startswith('    {"C"')]
-    # (lane W1C-GEN: two trailing fields, fit_form and gpu_only)
-    assert rows[0].endswith('0, 0, 0, 1, MOJOLEARN_CC0_KEYS, MOJOLEARN_CC0_KINDS, MOJOLEARN_CC0_NUMBERS, '
-                            'MOJOLEARN_CC0_INTEGERS, MOJOLEARN_CC0_TEXTS, MOJOLEARN_CC0_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},')  # + the conformance_fit / before_fit columns (lane SFIX-CORE)
-    assert rows[1].startswith('    {"B", 0, 0, 0.0, 0, 0, 0, 0, ') and \
-        '"no_refusal", 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},' in rows[1]
-    assert rows[2].endswith('"c_pending", 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},')
-    assert "#define MOJOLEARN_CONFORMANCE_FIT_LABEL_COUNTS 2" in text and "int64_t gpu_only;" in text
+def test_c_case_loader_words_are_the_generators():
+    # lane thin2-core: the generated conformance.h is gone; the C smoke reads the case file with the hand-written
+    # capi/tests/conformance_load.h, whose compile-time words must stay the generator's (a drift would replay the cases
+    # under other codes): the skip kinds, the fit forms, the stage and kind words, the shared fixture's extents, the
+    # longest fixture and the construct maximum
+    assert not (ROOT / "src" / "capi" / "tests" / "conformance.h").exists()
+    assert not hasattr(gen, "conformance_c_text") and not hasattr(gen, "construct_c_lines")
+    text = (ROOT / "src" / "capi" / "tests" / "conformance_load.h").read_text()
+    words = dict(re.findall(r"#define (MOJOLEARN_CONFORMANCE_[A-Z_]+) (\d+)", text))
+    for word, code in gen.SKIP_KINDS.items():
+        assert words["MOJOLEARN_CONFORMANCE_SKIP_" + word.upper()] == str(code)
+    for word, code in gen.FIT_FORMS.items():
+        assert words["MOJOLEARN_CONFORMANCE_FIT_" + word.upper()] == str(code)
+    fx = gen.fixtures()
+    assert words["MOJOLEARN_CONFORMANCE_ROWS"] == str(fx["shared"]["rows"])
+    assert words["MOJOLEARN_CONFORMANCE_COLS"] == str(fx["shared"]["cols"])
+    assert words["MOJOLEARN_CONFORMANCE_CLASSES"] == str(fx["shared"]["classes"])
+    assert int(words["MOJOLEARN_CONFORMANCE_MAX_ROWS"]) >= max(f["rows"] for f in fx.values())
+    assert words["MOJOLEARN_CONFORMANCE_CONSTRUCT_MAX"] == str(gen.CONSTRUCT_MAX)
+    # the word tables the loader maps the records' words with, in the generator's order
+    stages = [w for w, _ in sorted(gen.STAGE_CODES.items(), key=lambda kv: kv[1])]
+    assert "stages[] = {%s}" % ", ".join('"%s"' % w for w in stages) in text
+    assert "kinds[] = {%s}" % ", ".join('"%s"' % w for w in gen.KIND_NAMES) in text
+    assert list(fx) == [w for w, _ in sorted(gen.FIXTURES.items(), key=lambda kv: kv[1])]  # F record order = code
 
 
 # ---- the templates (spec 3.2 step 5)
@@ -960,8 +955,7 @@ def test_pass3_spec_role_skip_and_offer():
     assert gen.skip_reason(spec) == "spec"
     entry = gen.conformance_entry(spec)
     assert entry == {"name": "T", "fixture": "shared", "skip": "spec", "construct": []}  # splitters / specs construct with their schema values (lane SFIX-CORE)
-    text = gen.conformance_c_text([spec], 7)
-    assert '"spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},' in text and "#define MOJOLEARN_CONFORMANCE_SKIP_SPEC 4" in text
+    assert gen.SKIP_KINDS["spec"] == 4  # (the C smoke's code: capi/tests/conformance_load.h, checked word by word above)
     assert offer.estimator_reason({"name": "RBF", "routed": True, "role": "spec", "methods": []}) is None
     assert gen.skip_reason(full_est([param()], role="splitter", methods=[])) == "spec"
 
@@ -1896,3 +1890,22 @@ def test_the_committed_manifest_carries_the_repository_model_formats():
     for name, e in entries.items():
         if e.get("model_file") and not formats.get(name, (False,))[0]:
             assert name in named, name
+
+
+def test_pairs_form_is_checked_and_written():
+    # lane thin2-core (THE PAIRS FORM): "pairs" names [first, second] of outputs [first, first_ends, second,
+    # second_ends] (int64), and every "iterated" window method states it (GEN's `mK.fold_pairs = True`:
+    # method_pass3_lines)
+    outs = [{"name": n, "kind": "data", "dtype": "I64", "block": "FAMILY+%d" % i, "doc": n}
+            for i, n in enumerate(("train", "train_ends", "test", "test_ends"))]
+    window = {"name": "split_window", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,d]"], "outputs": outs,
+              "pairs": ["train", "test"]}
+    e = est([param()])
+    assert not any("pairs is" in x for x in method_problems(e, window))
+    assert any("pairs is" in x for x in method_problems(e, dict(window, pairs=["train", "rows"])))
+    split = {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "outputs": outs,
+             "iterated": {"window": "split_window", "total": "split_window", "chunk": 8}}
+    unpaired = dict(window)
+    del unpaired["pairs"]
+    e2 = est([param()], methods=[unpaired])
+    assert any("states \"pairs\"" in x for x in method_problems(e2, split))

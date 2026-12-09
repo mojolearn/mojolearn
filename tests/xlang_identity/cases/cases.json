@@ -146,5 +146,23 @@
         {"name": "var_", "attribute": "var_", "dtype": "F32", "shape": [3, 12]}
       ]
     }
+  ],
+  "digests_about": "lane thin2-core (2026-12-09): digest(value) of one nested value per case, built by each runner as its language's own value from the tagged literal below (tools/ops/gen_xlang_identity.py `check_digest_value`: {\"int\": n} an integer, {\"float\": x} a float (exact in binary), {\"bool\": b}, {\"text\": s} a text (may hold a NUL byte), {\"none\": null} the language's none, {\"list\": [...]} / {\"tuple\": [...]} a sequence, {\"dict\": [[key, value], ...]} a mapping with TEXT keys in this order) and passed to the language's generated digest(value), which sends it as ONE TREE (the core writes the structure text). The output `digest` is the 64 lower-case hex digits as their 64 ASCII bytes, written to <out>/<id>.digest.bin (dtype I64, shape [8]: the same 64 bytes, so the compare's size check holds); <out>/<id>.status is ok or the error. Every language's bytes must be equal.",
+  "digests": [
+    {
+      "id": "digest_nested",
+      "why": "text keys, a text holding a NUL byte, empty containers, bools beside ints, a float, a tuple, a none",
+      "value": {"dict": [
+        ["name", {"text": "ridge\u0000v2"}],
+        ["flags", {"list": [{"bool": true}, {"int": 1}, {"bool": false}, {"int": 0}]}],
+        ["scale", {"float": 0.5}],
+        ["empty", {"list": []}],
+        ["nested", {"dict": [
+          ["pair", {"tuple": [{"int": -3}, {"float": 1.25}, {"none": null}]}],
+          ["nothing", {"dict": []}]
+        ]}]
+      ]},
+      "output": {"name": "digest", "dtype": "I64", "shape": [8]}
+    }
   ]
 }

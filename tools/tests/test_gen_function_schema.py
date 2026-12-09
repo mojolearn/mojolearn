@@ -414,18 +414,13 @@ def test_lanes_cases_header(repo):
     del gen._PROBLEMS[:]
     cases = fn.load_cases(gen, [f])
     assert gen._PROBLEMS == [] and len(cases) == 2
-    text = fn.cases_c_text(gen, cases, 7)
-    for want in ('static double MOJOLEARN_FC0_A0[] = {3.0, NAN};',
-                 'static float MOJOLEARN_FC0_A1[] = {2.5f, 0.0f};',
-                 'static const int64_t MOJOLEARN_FC0_INTEGERS[] = {0LL, 2LL};',
-                 'static const double MOJOLEARN_FC0_T1[] = {1.0, 2.0};',
-                 'static const int64_t MOJOLEARN_FC0_KINDS[] = {1, 5};',
-                 'static const int64_t MOJOLEARN_FC0_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32};',
-                 # 26 fields: capi/tests/function_smoke.c mojolearn_function_case (W2-GEN: + ranks, shapes, etexts,
-                 # edtypes; lane wire-gen, p1a W4: + column, the last)
-                 '    {"metrics.beta", "x.py:1", %s, "ValueError: no", 0, 0, 0, 0, 0},' % ", ".join(["0"] * 18),
-                 "#define MOJOLEARN_FUNCTION_CASE_COUNT 2"):
-        assert want in text, want
+    # (lane thin2-core: the C runner reads these cases from the case file, capi/tests/function_cases_load.h; the
+    # generated function_conformance.h and cases_c_text are gone) the inline form the X record carries, as data
+    first, second = (fn.inline_case(c) for _name, c in cases)
+    assert first["arrays"][0]["data"] == [3.0, "nan"] and first["values"][1]["tuple"] == [1, 2]
+    assert first["source"] == "sklearn r2_score docstring" and "column" not in first
+    assert second["refusal"] == "ValueError: no" and second["values"] == [] and second["arrays"] == []
+    assert not hasattr(fn, "cases_c_text") and not hasattr(fn, "CASES_OUT")
     (repo / "capi" / "tests" / "function_conformance_f9.json").write_text(json.dumps({"cases": [
         {"function": "metrics.nope", "fixture": "x"},
         {"function": "metrics.beta", "fixture": "x", "arrays": [{"key": "a", "dtype": "F64", "rows": 3,
@@ -434,7 +429,6 @@ def test_lanes_cases_header(repo):
     fn.load_cases(gen, [f])
     assert any("metrics.nope" in x for x in gen._PROBLEMS)
     assert any("holds 1 elements, rows x cols is 3" in x for x in gen._PROBLEMS)
-    assert "#define MOJOLEARN_FUNCTION_CASE_COUNT 0" in fn.cases_c_text(gen, [], 7)
 
 
 def test_cli_check():
@@ -902,18 +896,11 @@ def test_w2_case_kinds_shapes_texts(repo):
     del gen._PROBLEMS[:]
     cases = fn.load_cases(gen, [f])
     assert gen._PROBLEMS == [] and len(cases) == 1, gen._PROBLEMS
-    text = fn.cases_c_text(gen, cases, 7)
-    for want in ("static const char MOJOLEARN_FC0_X0[] = {97, 0, 98, 99, 0};",
-                 "static const int64_t MOJOLEARN_FC0_T1[] = {0LL, 5LL};",
-                 "static const int64_t MOJOLEARN_FC0_KINDS[] = {12, 11};",
-                 "static const int64_t MOJOLEARN_FC0_INTEGERS[] = {2LL, 2LL};",
-                 "static uint8_t MOJOLEARN_FC0_A0[] = {97, 0, 98, 99, 0};",
-                 "static float MOJOLEARN_FC0_A1[] = {1.0f, 0.0f, 2.0f, -1.0f};",
-                 "static const int64_t MOJOLEARN_FC0_RANKS[] = {1LL, 1LL};",
-                 "static const int64_t *const MOJOLEARN_FC0_SHAPES[] = {0, MOJOLEARN_FC0_S1};",
-                 'static const char *const MOJOLEARN_FC0_ETEXTS[] = {"ok", 0};',
-                 "static const int64_t MOJOLEARN_FC0_EDTYPES[] = {MOJOLEARN_DTYPE_TEXT, -1};"):
-        assert want in text, want
+    # (lane thin2-core: the C arrays of these forms are built from the case file by capi/tests/function_cases_load.h;
+    # here the X record's inline case keeps every form as data)
+    ic = fn.inline_case(cases[0][1])
+    assert ic["values"][0]["texts"] == ["a", "bc"] and ic["values"][1]["integers"] == [0, 5]
+    assert ic["arrays"][1]["shape"] == [2] and ic["expect"][0]["dtype"] == "TEXT" and ic["expect"][0]["text"] == "ok"
     (repo / "capi" / "tests" / "function_conformance_w2.json").write_text(json.dumps({"cases": [
         {"function": "metrics.beta", "fixture": "x", "arrays": [
             {"key": "a", "dtype": "TEXT", "rows": 2, "cols": 3, "data": ["a", "bc"]},
@@ -1026,9 +1013,9 @@ def test_wave1_estimator_and_gpu_cases(repo, monkeypatch):
     assert gen._PROBLEMS == [] and len(cases) == 1, gen._PROBLEMS
     c = cases[0][1]
     assert c["estimator_key"] == "estimator" and c["compare"] == "digest" and c["arrays"][0]["data"] == [1.0, 2.0]
-    text = "\n".join(fn.estimator_cases_c_lines(gen, cases))
-    assert "MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT 1" in text and '"par.fit_par", "x.py:1", 1, "Est", "estimator", 0' \
-        in text and "MOJOLEARN_FECC0_KEYS" in text
+    # (lane thin2-core: function_smoke.c reads the resolved case from the X record's "estimator_cases")
+    assert c["column"] == "gpu" and c["make"] == {"estimator": "Est", "construct": [
+        {"param": "alpha", "kind": "float", "value": 0.5}]} and c["prefit"][0]["key"] == "X"
     (repo / "capi" / "tests" / "function_estimator_cases_t.json").write_text(json.dumps({
         "fixtures": {}, "cases": [{"function": "par.fit_par", "fixture": "x", "make": {"estimator": "Nope"},
                                    "same_as": {"method": "fit"}}]}))
@@ -1042,7 +1029,6 @@ def test_wave1_estimator_and_gpu_cases(repo, monkeypatch):
     cases = fn.load_cases(gen, [g])
     assert gen._PROBLEMS == [] and cases[0][1]["column"] == "gpu"
     assert fn.inline_case(cases[0][1])["column"] == "gpu"
-    assert '"ValueError' not in fn.cases_c_text(gen, cases, 7) and ", 1}," in fn.cases_c_text(gen, cases, 7)
 
 
 def test_wave1_conformance_verify_form(repo, monkeypatch):

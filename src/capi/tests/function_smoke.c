@@ -30,12 +30,13 @@
  *                      argument 'bogus'"); the same call twice gives the same bits; a freed result is refused and a
  *                      second free is a no-op.
  *
- * THE GENERATED CASES (when present): capi/tests/function_conformance.h, written by tools/ops/gen_function_schema.py
- * from the function lanes' capi/tests/function_conformance_<lane>.json, is replayed case by case by `replay_case`
+ * THE GENERATED CASES: the X records of capi/tests/conformance.cases, written by tools/ops/gen_function_schema.py
+ * from the function lanes' capi/tests/function_conformance_<lane>.json and read at startup by function_cases_load.h
+ * (lane thin2-core: the generated function_conformance.h is gone), are replayed case by case by `replay_case`
  * (the struct below is its contract: the lane P3-F0 RESULT, SHARED NEEDS for R2). ABI 11 (lane W2-CAPI): every lane's
  * case file is replayed, with the case forms the function audits added (an array's rank and extents above 2, an exact
  * TEXT expectation, the field's dtype, a repeated key for an ARRAY LIST item, complex fields read as their parts, a
- * RESULT field that is no visible output); without the generated header the part prints SKIP and why.
+ * RESULT field that is no visible output); a case file that cannot be read FAILS the part.
  *
  *   cc -std=c11 -O1 -Wall -Wextra -I capi -I capi/tests -o build/capi/function_smoke capi/tests/function_smoke.c \
  *      -L build/capi -lmojolearn_core -Wl,-rpath,"$PWD/build/capi" -lm && build/capi/function_smoke
@@ -215,12 +216,9 @@ typedef struct {
     const char *same_function;
 } mojolearn_function_estimator_case;
 
-#if defined(__has_include)
-#if __has_include("function_conformance.h")
-#include "function_conformance.h" /* GENERATED: MOJOLEARN_FUNCTION_CASES, MOJOLEARN_FUNCTION_CASE_COUNT */
-#define HAVE_GENERATED_CASES 1
-#endif
-#endif
+/* lane thin2-core: the cases READ from capi/tests/conformance.cases (the X records), into these two structs:
+   MOJOLEARN_FUNCTION_CASES / _CASE_COUNT, MOJOLEARN_FUNCTION_ESTIMATOR_CASES / _ESTIMATOR_CASE_COUNT */
+#include "function_cases_load.h"
 
 /* An output of `function` by name: its index among the visible outputs, its kind, and (for a scalar) its place in
    `values`; -1 when the function has no such output. */
@@ -662,7 +660,6 @@ static void roc_case(void) {
  * two states' digests are equal; compare 1: each listed output (a case listing none is refused) equals the
  * method's output of the listed name bit for bit. A case with `column` 1 runs on a GPU library only. */
 
-#ifdef MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT
 /* the X / y of a keyed array pair ("X", "y"; anything else ignored), as mojolearn_member_fit and call_named take them */
 typedef struct {
     const void *x;
@@ -695,9 +692,7 @@ static int64_t case_classes(const case_xy *p) {
     return (p->y != NULL && (p->y_dtype == MOJOLEARN_DTYPE_I32 || p->y_dtype == MOJOLEARN_DTYPE_I64))
                ? MOJOLEARN_CLASSES_LABELS : 0;
 }
-#endif
 
-#ifdef MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT
 static int64_t case_make(const mojolearn_function_estimator_case *c, int64_t *family) {
     int64_t state = 0;
     if (mojolearn_estimator_new_named(c->estimator, c->n_construct, c->construct_keys, c->construct_kinds,
@@ -906,7 +901,6 @@ static void replay_estimator_case(const mojolearn_function_estimator_case *c, in
     free(texts);
     free(tuples);
 }
-#endif
 
 /* ---- the surface ------------------------------------------------------------------------------------------- */
 
@@ -940,15 +934,20 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "surface")) surface_case();
     if (!part || !strcmp(part, "r2")) r2_case();
     if (!part || !strcmp(part, "roc")) roc_case();
-#ifdef HAVE_GENERATED_CASES
-    /* EVERY capi/tests/function_conformance_<lane>.json (the generator writes them all into one header: metrics, f2a,
-       f2b, f3a, f3b, f6a, f6b, f9, graph, image, medimg, signal, neuralops, astro, pde, mcrisk, portfolio, optimize,
-       pharmadev, pharmacometrics, pharmacometrics_nmtran, model_selection, p3gbdt, biomed, new_csp, new_finance,
-       new_signal): one replay each, with the ABI 11 case forms (ranks above 2, texts, dtypes, lists) */
+    /* EVERY capi/tests/function_conformance_<lane>.json (the generator writes them all, as the X records' "cases" and
+       "estimator_cases", into the one case file capi/tests/conformance.cases; lane thin2-core: read at startup by
+       function_cases_load.h, the generated function_conformance.h deleted): one replay each, with the ABI 11 case
+       forms (ranks above 2, texts, dtypes, lists). A case passes only when the library's answer equals the record's:
+       a refusal by its exact text, each expected output by name within its tolerance (0: the same bits), an exact
+       TEXT byte for byte, a stated dtype equal; a sabotaged copy named by $MOJOLEARN_CASES fails the run. */
     if (!part || !strcmp(part, "generated")) {
-        /* lane AUDIT-W2-CAPI: a generated header with no case replays nothing: a FAIL, never a pass */
-        CHECK(MOJOLEARN_FUNCTION_CASE_COUNT > 0, "capi/tests/function_conformance.h holds no case (the generator read "
-              "no capi/tests/function_conformance_*.json)");
+        if (function_cases_load() != 0) {
+            fprintf(stderr, "function_smoke: FAIL: the function cases could not be loaded\n");
+            return 1;
+        }
+        /* lane AUDIT-W2-CAPI: a case file with no case replays nothing: a FAIL, never a pass */
+        CHECK(MOJOLEARN_FUNCTION_CASE_COUNT > 0, "capi/tests/conformance.cases holds no function case (the generator "
+              "read no capi/tests/function_conformance_*.json)");
         /* `generated <from> <to>` replays cases [from, to) only, and FUNCTION_SMOKE_TRACE=1 prints each case's index
            and function before it runs: cases are independent (but for a process-state function's, below), so a runner
            may give each its own process (all the box's cores) and a crash names its case */
@@ -1001,7 +1000,6 @@ int main(int argc, char **argv) {
             printf("function_smoke: %lld cases of another mode or vendor skipped on this library\n",
                    (long long)mode_skipped);
         printf("function_smoke: replayed %lld generated cases\n", (long long)(to - from));
-#ifdef MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT
         /* interface version 13 (lane wire-core; lane P1a W3 / W4): the cases that make their estimator state first, and
            the GPU-only ones (skipped, counted, on the CPU library) */
         int64_t device = 0, vendor = 0, mode = MOJOLEARN_MODE_IDENTICAL, skipped = 0;
@@ -1014,13 +1012,7 @@ int main(int argc, char **argv) {
         }
         printf("function_smoke: replayed %lld estimator cases (%lld of another column, mode or vendor skipped)\n",
                (long long)MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT, (long long)skipped);
-#endif
     }
-#else
-    if (!part || !strcmp(part, "generated"))
-        printf("function_smoke: generated SKIP: capi/tests/function_conformance.h is not generated yet (RUN OWED: "
-               "python3 tools/ops/gen_function_schema.py)\n");
-#endif
     if (failures) {
         printf("function_smoke: %d FAILED\n", failures);
         return 1;

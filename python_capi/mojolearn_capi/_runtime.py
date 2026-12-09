@@ -498,6 +498,7 @@ _SIGNATURES = {
     "mojolearn_function_describe": (_I, _PI, _PI, _PI, _PI, _PI, _PI),
     "mojolearn_function_output": (_I, _I, _V, _I, _PI, _PI, _PI, _PI),
     "mojolearn_function_outputs": (_I, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _I, _PS, _PI, _V, _PI, _PI, _PI),
+    "mojolearn_function_output_dtypes": (_I, _I, _PS, _PI, _I, _PI),  # lane thin2-core (row 18)
     "mojolearn_function_call": (_I, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _I, _PS, _V, _PI, _V, _PI, _I, _V, _PI, _V,
                                 _PI, _PD, _I, _PI),
     "mojolearn_result_get": (_I, _S, _V, _I, _I, _PI, _PI, _PI),
@@ -604,6 +605,7 @@ _function_find = _C["mojolearn_function_find"]
 _function_describe = _C["mojolearn_function_describe"]
 _function_output = _C["mojolearn_function_output"]
 _function_outputs = _C["mojolearn_function_outputs"]
+_function_output_dtypes = _C["mojolearn_function_output_dtypes"]  # lane thin2-core (row 18): the followed dtype
 # (lane wire-gen: named apart from the Python-level `_function_call` below, which used to rebind this name and so
 # call itself with the C argument list: every generated function raised TypeError)
 _c_function_call = _C["mojolearn_function_call"]
@@ -6921,6 +6923,11 @@ def _function_call(f, arrays, values, outs=()):
                                ctypes.addressof(c_shapes), s_ranks, s_shapes, s_dtypes)
         if rc:
             _raise("function_outputs", rc)
+        if f.follows:
+            # lane thin2-core (row 18): the core sets the dtype an output follows (matmul's product in a's float64)
+            rc = _function_output_dtypes(f.id, na, c_akeys, c_dtypes, no, s_dtypes)
+            if rc:
+                _raise("function_output_dtypes", rc)
         # an ARRAY output whose size is known now: written by the core into its language array (row-major)
         dsts = [None] * no
         d_addr = (c_void_p * max(no, 1))()
@@ -6946,15 +6953,7 @@ def _function_call(f, arrays, values, outs=()):
             elif f.out_kinds[k] == OUTPUT_KIND_ARRAY and f.plain[k] and s_dtypes[k] in _DST_CODES \
                     and all(e >= 0 for e in ext):
                 # ABI 11: a complex / U8 / U32 / I8 / BF16 output too, in its own dtype (BF16 as its raw words)
-                code = s_dtypes[k]
-                follow = f.follows.get(f.out_names[k])
-                if follow is not None:
-                    # adapters3 (wire6 W6-6): matmul's product in a's dtype when a is float64 (the core refuses a
-                    # float32 product of float64 inputs, and every library but a fast NVIDIA / AMD one float64 inputs)
-                    src = next((i for key_b, i in zip(akeys, ins) if key_b == follow.encode("utf-8")), None)
-                    if src is not None and (src.dtype & 0xFF) == DTYPE_F64:
-                        code = DTYPE_F64
-                        s_dtypes[k] = code
+                code = s_dtypes[k]  # (lane thin2-core: a followed dtype is the core's, mojolearn_function_output_dtypes)
                 out, addr = _empty(code, ext if rank else (1,))
                 dsts[k] = out
                 d_addr[k] = addr
@@ -6998,7 +6997,10 @@ def _function_call(f, arrays, values, outs=()):
                     outputs[k] = _sparse_fields(result.value, f.out_names[k])
                 elif s_dtypes[k] >= 0 and result.value:
                     if f.out_names[k] in f.json_outputs:
-                        outputs[k] = _json.loads(_result_bytes(result.value, f.out_names[k]).decode("utf-8"))
+                        # (lane thin2-core, row 32: the core answers a "json" output as ONE TEXT value, NUL-ended:
+                        # the JSON parse is Python's reading of it)
+                        outputs[k] = _json.loads(_result_bytes(result.value, f.out_names[k]).rstrip(b"\0")
+                                                 .decode("utf-8"))
                     else:
                         outputs[k] = _result_field(result.value, f.out_names[k])
         finally:
@@ -7072,12 +7074,12 @@ def _function_call(f, arrays, values, outs=()):
             k = by.get(name)
             if k is None:
                 continue
-            fam = form.get("state_family")
-            if fam is not None and fam in by:
-                drop.add(by[fam])
-                if outputs[k] is not None:
-                    hs, fs = _ints_of(outputs[k]), _ints_of(outputs[by[fam]])
-                    outputs[k] = [None if h == 0 else _wrap_state(fa, h, None, fitted=True) for h, fa in zip(hs, fs)]
+            if form.get("state_family") is not None and outputs[k] is not None:
+                # lane thin2-core (rows 16-17): the core answers the handles as (family, handle) rows and leaves the
+                # families output out (plan "sizes_outputs"); each a fitted object owning its handle, 0 None
+                words = _ints_of(outputs[k])
+                outputs[k] = [None if words[i + 1] == 0 else _wrap_state(words[i], words[i + 1], None, fitted=True)
+                              for i in range(0, len(words) - 1, 2)]
             word = form.get("result_word")
             if word is not None and word in by:
                 drop.add(by[word])

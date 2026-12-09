@@ -480,3 +480,210 @@ def member_result_list_by(mut result: List[ResultArray], at: Int, sizes: List[In
     for j in range(len(parts)):  # small-loop(the list's items)
         result.insert(at + j, parts[j].copy())
     nesting.as_list(name, len(sizes))
+
+
+def member_result_list_into(whole: ResultArray, sizes: List[Int], dsts: List[MemberMatrix]) raises:
+    """THE LIST FORM INTO THE CALLER'S DSTS (lane thin2-core, 2026-12-09; the dst form of the RESULT list above): the
+    answer `whole` (rows x sum(sizes), as the member wrote it once) cut BY COLUMNS straight into dst j, rows x sizes[j]
+    in the answer's dtype in host memory (a one-column part may be a vector of rows). A dst count, shape, dtype or home
+    that differs is refused in words, so nothing is written. One copy of the answer (the RESULT list's cost, no RESULT
+    kept), across the host's cores by row chunks: a memcpy per row per output."""
+    var t = len(sizes)
+    if len(dsts) != t:
+        raise Error("ValueError: mojolearn core C API: this fit has " + String(t) + " outputs: give " + String(t)
+            + " dsts (one per output), got " + String(len(dsts)))
+    var rows = whole.rows
+    var cols = whole.cols if whole.cols > 0 else 1
+    var total = 0
+    for j in range(t):  # small-loop(the fit's outputs)
+        total += sizes[j]
+    if total != cols:
+        raise Error("RuntimeError: mojolearn: the per-output counts cover " + String(total) + " of the answer's "
+            + String(cols) + " columns")
+    var addresses = List[Int](capacity=t)
+    var offsets = List[Int](capacity=t)
+    var widths = List[Int](capacity=t)
+    var start = 0
+    for j in range(t):  # small-loop(the fit's outputs: one check of each dst)
+        ref d = dsts[j]
+        var d_cols = d.cols if d.cols > 0 else 1
+        if d.home != MEMBER_HOME_HOST or d.data == 0 or d.rows != rows or d_cols != sizes[j] or (
+                d.dtype & 255) != whole.dtype:
+            raise Error("ValueError: mojolearn core C API: dst " + String(j) + " holds output " + String(j)
+                + ": a host array of " + String(rows) + " x " + String(sizes[j]) + " in dtype " + String(whole.dtype)
+                + " (mojolearn_member_list_counts gives the counts), got " + String(d.rows) + " x " + String(d.cols)
+                + " in dtype " + String(d.dtype & 255))
+        addresses.append(d.data)
+        offsets.append(start)
+        widths.append(sizes[j])
+        start += sizes[j]
+    if rows <= 0:
+        return
+    var item = whole.byte_count() // max(whole.count(), 1)
+    var src = Int(whole.data.unsafe_ptr())
+    var at_addresses = Int(addresses.unsafe_ptr())
+    var at_offsets = Int(offsets.unsafe_ptr())
+    var at_widths = Int(widths.unsafe_ptr())
+    var tasks = max(host_predict_task_count_work(rows, rows * cols * item), 1)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def _rows(task: Int) {imm src, imm at_addresses, imm at_offsets, imm at_widths, imm t, imm rows, imm cols,
+                          imm item, imm chunk}:
+        var dst_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_addresses)
+        var off_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_offsets)
+        var width_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_widths)
+        for r in range(task * chunk, min(rows, task * chunk + chunk)):  # native data loop (this task's rows)
+            for j in range(t):  # small-loop(the fit's outputs)
+                var k = width_at[j]
+                if k > 0:
+                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst_at[j]
+                                      + r * k * item),
+                                  src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src
+                                      + (r * cols + off_at[j]) * item),
+                                  count=k * item)
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+    _ = len(addresses)  # read through their addresses by the tasks
+    _ = len(offsets)
+    _ = len(widths)
+    _ = len(whole.data)
+
+
+# ---- THE RESULT CONTAINERS (lane thin2-core, 2026-12-09; adapters-thin-TABLE.md rows 16-17, 32): two output forms
+# every adapter decoded by hand, answered by the core in the RESULT itself.
+
+
+def member_result_text_value(field: ResultArray) raises -> ResultArray:
+    """Row 32 (a U8 output the schema marks "text" "utf8" / "json": a model's config, a report): its bytes as ONE TEXT
+    value (rank 0, NUL-ended, the RESULT's TEXT form), its trailing NULs dropped (an entry pads a JSON text with NULs;
+    the old adapters cut them: python_capi `_decode_text`, Go admit.go:270, Julia, R glue.c:1645, MATLAB, Lean). A JSON
+    text stays text: parsing it into the language's value is that language's reading. Once per such output."""
+    var n = field.count()
+    var at = Int(field.data.unsafe_ptr())
+    var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)
+    var end = n
+    while end > 0 and bytes[end - 1] == 0:  # native data loop (the padding NULs at the end, a few)
+        end -= 1
+    var text = List[UInt8](capacity=end + 1)
+    for i in range(end):  # native data loop (the text's bytes, once per output)
+        text.append(bytes[i])
+    text.append(UInt8(0))
+    _ = len(field.data)  # read through `bytes` above
+    return ResultArray(field.name.copy(), SCHEMA_DTYPE_TEXT, 0, 1, 0, text^)
+
+
+def member_result_state_rows(handles: ResultArray, families: ResultArray) raises -> ResultArray:
+    """Rows 16-17 (a function output of state handles with its "state_family" output: cross_validate's estimator under
+    return_estimator): the handles answered as int64 rows (family, handle), n x 2, named as the handles' output, the
+    form of every state output (FUNCTION_OUTPUT_STATE's [family, handle]); the families output then leaves the RESULT.
+    A handle 0 keeps its row (the language's None). So no adapter pairs two outputs or invents a missing family (C++
+    answered -1, Rust / Lean / Mojo 0). Counts that differ are refused. Once per such output."""
+    var n = handles.count()
+    if families.count() != n or handles.dtype != MEMBER_I64 or families.dtype != MEMBER_I64:
+        raise Error("RuntimeError: mojolearn core: the state handles " + handles.name + " (" + String(n)
+            + ") and their families " + families.name + " (" + String(families.count()) + ") are not int64 of one count")
+    var data = List[UInt8](length=max(n * 16, 8), fill=UInt8(0))
+    var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
+    var h = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(handles.data.unsafe_ptr()))
+    var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(families.data.unsafe_ptr()))
+    for i in range(n):  # small-loop(the call's states: one per fold)
+        out[2 * i] = f[i]
+        out[2 * i + 1] = h[i]
+    _ = len(handles.data)  # read through `h` / `f` above
+    _ = len(families.data)
+    return ResultArray(handles.name.copy(), MEMBER_I64, 2, n, 2, data^)
+
+
+# ---- THE PAIRS FORM (lane thin2-core, 2026-12-09; a window method's "pairs": LeavePOut.split_window, the window of an
+# "iterated" split; was every adapter's cut by the ends: python_capi `_folds_of`, the C++ / Rust / Go `Windows`, the
+# R / Julia / MATLAB iterators undone because they yielded the four flat vectors)
+#
+# A splitter answers every split's two sides END TO END: <first> (train rows of every split), <first>_ends (where each
+# split's train rows end), <second>, <second>_ends. The pairs form replaces those four fields by the LIST of the splits'
+# (first, second) pairs in the nested grammar (core/result_store.mojo): fields "<j>.0" (split j's first side) and
+# "<j>.1" (its second), each rank 1 in the field's dtype; "@nesting" lists every "<j>" as a TUPLE of 2, then the root ""
+# as a LIST of the splits. Split order is the member's (scikit-learn's: LeavePOut's lexicographic combinations). Every
+# adapter then yields the pairs as it reads any nested RESULT and cuts nothing. Ends that decrease or pass their field
+# are refused. Once per window call; one memcpy per side per split (the bytes the four fields held, once).
+
+
+def _pair_ends(field: ResultArray) raises -> List[Int]:
+    """The split ends an int64 rank-1 field holds (`member_result_pairs`)."""
+    if field.dtype != MEMBER_I64:
+        raise Error("RuntimeError: mojolearn core: the split ends " + field.name + " are not int64")
+    var n = field.count()
+    var out = List[Int](capacity=n)
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))
+    for i in range(n):  # native data loop (one end per split of the window)
+        out.append(Int(words[i]))
+    return out^
+
+
+def _pair_side(whole: ResultArray, lo: Int, hi: Int, var name: String) raises -> ResultArray:
+    """Rows [lo, hi) of the rank-1 field `whole` as a field of its own named `name` (one memcpy)."""
+    var n = whole.count()
+    if lo < 0 or hi < lo or hi > n:
+        raise Error("RuntimeError: mojolearn core: a split of " + whole.name + " runs from " + String(lo) + " to "
+            + String(hi) + ", past its " + String(n) + " rows")
+    var item = whole.byte_count() // max(n, 1)
+    var k = hi - lo
+    var data = List[UInt8](length=max(k * item, 8), fill=UInt8(0))
+    if k > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(whole.data.unsafe_ptr())
+                          + lo * item),
+                      count=k * item)
+    return ResultArray(name^, whole.dtype, 1, k, 0, data^)
+
+
+def member_result_pairs(mut result: List[ResultArray], first: String, second: String) raises:
+    """THE PAIRS FORM (above): the fields `first`, `first`_ends, `second`, `second`_ends of `result` replaced by the
+    list of (first, second) pairs "<j>.0" / "<j>.1" with their "@nesting" fields. A missing field, ends of different
+    counts, or ends that decrease or pass their field are refused in words. Serial by nature: it appends the RESULT's
+    fields in split order, one memcpy of a few rows per side (the splits themselves were computed across the host's
+    workers by the member, model_selection/split_member.mojo `_lpo_window`)."""
+    var first_ends = first + "_ends"
+    var second_ends = second + "_ends"
+    var at_a = -1
+    var at_a_ends = -1
+    var at_b = -1
+    var at_b_ends = -1
+    for f in range(len(result)):  # small-loop(the fields of one result: the four)
+        if result[f].name == first:
+            at_a = f
+        elif result[f].name == first_ends:
+            at_a_ends = f
+        elif result[f].name == second:
+            at_b = f
+        elif result[f].name == second_ends:
+            at_b_ends = f
+    if at_a < 0 or at_a_ends < 0 or at_b < 0 or at_b_ends < 0:
+        raise Error("RuntimeError: mojolearn core: the pairs answer needs the fields " + first + ", " + first_ends
+            + ", " + second + " and " + second_ends)
+    var a_ends = _pair_ends(result[at_a_ends])
+    var b_ends = _pair_ends(result[at_b_ends])
+    if len(a_ends) != len(b_ends):
+        raise Error("RuntimeError: mojolearn core: " + first_ends + " holds " + String(len(a_ends)) + " splits and "
+            + second_ends + " " + String(len(b_ends)))
+    var n = len(a_ends)
+    var kept = List[ResultArray](capacity=len(result) - 4 + 2 * n + 3)
+    for f in range(len(result)):  # small-loop(the fields of one result: any beside the four)
+        if f != at_a and f != at_a_ends and f != at_b and f != at_b_ends:
+            kept.append(result[f].copy())
+    var nesting = ResultNesting()
+    var a = 0
+    var b = 0
+    for j in range(n):  # native data loop (the window's splits: one pair each, written once into its fields)
+        kept.append(_pair_side(result[at_a], a, a_ends[j], String(j) + ".0"))
+        kept.append(_pair_side(result[at_b], b, b_ends[j], String(j) + ".1"))
+        nesting.as_tuple(String(j), 2)
+        a = a_ends[j]
+        b = b_ends[j]
+    nesting.as_list(String(""), n)  # the root after its items: a reader folding the deepest paths first meets it last
+    var declared = nesting.fields()
+    for d in range(len(declared)):  # small-loop(the three nesting fields)
+        kept.append(declared[d].copy())
+    result = kept^

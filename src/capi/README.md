@@ -227,7 +227,8 @@ Every adapter follows the header's THREADS and NULL RULES paragraphs and the LAB
 it as the language's data): for each estimator, construct with the defaults; then construct with the case's one
 named value and expect the core's exact text at the case's stage: at construction for `construct`, else at a fit
 on the shared fixture (y = the fixture's class codes when the fit's inputs carry Y_CODES, its targets when they
-carry Y). The C smoke (`capi/tests/capi_smoke.c` `conformance_case`, from `capi/tests/conformance.h`) and the R
+carry Y). The C smoke (`capi/tests/capi_smoke.c` `conformance_case`, reading `capi/tests/conformance.cases` through
+`capi/tests/conformance_load.h`) and the R
 tests (`r/mojolearn/tests/testthat/test-conformance.R`) are the two runners.
 
 ## Adding an estimator
