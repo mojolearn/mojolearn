@@ -2245,17 +2245,28 @@ def count_value(answer: NamedOutputs, name: String) raises -> Int:
     return Int(answer.value)
 
 
+@fieldwise_init
+struct Split(Copyable, Movable):
+    """One (train, test) split of a splitter, as the core answers it: the rows of each side (lane thin3-g3)."""
+
+    var train: List[Int]
+    var test: List[Int]
+
+
 struct Windows(Movable):
     """A METHOD'S ANSWER READ A WINDOW AT A TIME (thin-g3; the manifest's "iterated": LeavePOut.split over split_window,
     as Python's generator, C++'s and Rust's `Windows` and Julia's lazy sequence): `next` asks the core for the next
-    `chunk` splits through the window method (Member.call_named with its `start` / `count` keywords) and answers the
-    window as the core gives it (its splits' `train` / `test` rows and where each split ends in them). The count is the
-    core's, read once when the walk is made. X is read through its view at every `next`: the caller keeps it alive while
-    walking. Only the window starts are counted here; the splits are the core's.
+    `chunk` splits through the window method (Member.call_named with its `start` / `count` keywords) and answers them
+    as the core gives them, (train, test) pairs (lane thin3-g3; thin2-core item 2: the core answers a window as a list
+    of (train, test) tuples, fields "<j>.0" / "<j>.1"; no cut here). The count is the core's, read once when the walk
+    is made. X is read through its view at every `next`: the caller keeps it alive while walking. Only the window
+    starts are counted here; the splits are the core's.
 
         var w = model.split(x, rows, cols)
         while w.has_next():
-            var window = w.next(model.member, f32_matrix(x, rows, cols, "X"))
+            var splits = w.next(model.member, f32_matrix(x, rows, cols, "X"))
+            for s in range(len(splits)):
+                ref split = splits[s]  # split.train, split.test
     """
 
     var total: Int
@@ -2275,8 +2286,9 @@ struct Windows(Movable):
         """True while a split is left to read."""
         return self.start < self.total
 
-    def next(mut self, mut member: Member, x: MemberMatrix) raises -> NamedOutputs:
-        """The next window: ONE call of the window method (`start`, `count` = chunk; the core cuts at the last split)."""
+    def next(mut self, mut member: Member, x: MemberMatrix) raises -> List[Split]:
+        """The next window's splits: ONE call of the window method (`start`, `count` = chunk; the core cuts at the last
+        split), each split read once from the core's (train, test) pair."""
         if self.start >= self.total:
             raise mojo_api_error("no window past the last of " + String(self.total) + " splits")
         var keys: List[String] = ["start", "count"]
@@ -2284,8 +2296,13 @@ struct Windows(Movable):
         values.append(named_int(self.start))
         values.append(named_int(self.chunk))
         self.start += self.chunk
-        return member.call_named(self.operation, self.query, x, MemberMatrix(), MemberMatrix(), keys, values,
-                                 MemberMatrix(), MemberMatrix())
+        var window = member.call_named(self.operation, self.query, x, MemberMatrix(), MemberMatrix(), keys, values,
+                                       MemberMatrix(), MemberMatrix())
+        var n = window.count(String(""))
+        var out = List[Split](capacity=max(n, 1))
+        for j in range(n):  # driver-loop: over the window's splits (two copies each, one per side)
+            out.append(Split(window.ints(String(j) + ".0"), window.ints(String(j) + ".1")))
+        return out^
 
 
 struct FoldPairs(Movable):

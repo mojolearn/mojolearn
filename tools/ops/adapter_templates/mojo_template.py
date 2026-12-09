@@ -1518,8 +1518,9 @@ def iterated_method_text(m, window, total, chunk):
     count = ((total.get("outputs") or [{}])[0]).get("name") or total["name"]
     return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Windows:" % method_ident(m),
             '        """Python\'s `%s`, lazily: a `Windows` of at most %d splits read from the core at a time (`%s`), the '
-            'count read once (`%s`). Walk it with `while w.has_next(): var window = w.next(model.member, '
-            'f32_matrix(x, rows, cols, "X"))`, `x` kept alive while walking."""' % (
+            'count read once (`%s`). Walk it with `while w.has_next(): var splits = w.next(model.member, '
+            'f32_matrix(x, rows, cols, "X"))`, each a (train, test) `Split` of the core\'s, `x` kept alive while '
+            'walking."""' % (
                 m["name"], chunk, window["name"], total["name"]),
             "        var answer = self.member.call_named(%s, %d, f32_matrix(x, rows, cols, \"X\"), MemberMatrix(), "
             "MemberMatrix(), List[String](), List[SchemaValue](), MemberMatrix(), MemberMatrix())" % (

@@ -245,6 +245,8 @@ def test_iterated_split_is_a_windows_walk():
     assert "def split(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Windows:" in text
     assert 'var answer = self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"),' in text
     assert 'return Windows(count_value(answer, String("n_splits")), 4096, MEMBER_OP_TRANSFORM, 1)' in text
+    # (lane thin3-g3: each next() answers the core's (train, test) pairs)
+    assert "each a (train, test) `Split` of the core's" in text
 
 
 def test_nn_block_state_lends_float32_and_named_value_is_a_value():
