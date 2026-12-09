@@ -21,7 +21,8 @@ from mojo_api.member import (
     Member, apply_int32, apply_float32, f32_matrix, out_matrix, named_int, named_text, named_integers, named_texts,
     named_tuple_texts,
 )
-from mojo_api.functions import DigestText, FunctionOutputs
+from mojo_api.functions import DigestOf, FunctionOutputs
+from core.member_param_tree import tree_digest_structure  # lane adapters-thin: the core's structure text of a TREE
 # lane forms-b: explicit folds, the named-value list, the pinned float32 state value
 from mojo_api.member import FoldPairs, Value, lend_f32
 # lane forms-c: THE TABLE X and the notice categories
@@ -529,12 +530,14 @@ def second_wave_case() raises:
     tuples.append(t2^)
     var tt = named_tuple_texts(tuples)
     _require(len(tt.texts) == 2 and tt.texts[0] == "w" + chr(31) + "1", "tuple texts: one text per tuple")
-    var d = DigestText()
-    d.list(3)
-    d.none()
-    d.integer(3)
-    d.text_value("ab")
-    _require(d.text == "l3;Ni3;s6162;", "digest structure text: " + d.text)
+    # lane adapters-thin (K5): digest(value) is ONE TREE; the core writes the structure text from it
+    var d = DigestOf()
+    d.tree.list(3)
+    d.tree.none()
+    d.tree.integer(3)
+    d.tree.text_value("ab")
+    var structure = tree_digest_structure(d.tree.value())
+    _require(structure == "l3;Ni3;s6162;", "digest structure text: " + structure)
     var p: List[Float32] = [0.5, -1.0, 0.25]
     var g: List[Float32] = [0.25, 0.5, -0.5]
     var held = List[MemberMatrix]()
@@ -580,23 +583,31 @@ def forms_b_case() raises:
     var got = mlb.get_param(String("classes"))
     _require(len(got.texts) == 3 and got.texts[0] == "c", "named-value classes read back as given")
     var pins = List[ArcPointer[List[Float32]]]()
+    # (lane adapters-thin, row 9: every value is lent, whatever its size; the core decides view or copy)
     var small: List[Float32] = [1.0, 2.0]
-    var copied = lend_f32(pins, small^, 0)
-    _require(len(pins) == 0 and copied.lent_data == 0 and len(copied.numbers) == 2, "a setting-sized value is copied")
+    var lent_small = lend_f32(pins, small^, 0)
+    _require(len(pins) == 1 and lent_small.lent_data == Int(pins[0][].unsafe_ptr()), "a small value is pinned and lent")
     var big = List[Float32](length=64, fill=0.5)
     var lent = lend_f32(pins, big^, 8)
-    _require(len(pins) == 1 and lent.lent_data == Int(pins[0][].unsafe_ptr()), "a state-sized value is pinned and lent")
+    _require(len(pins) == 2 and lent.lent_data == Int(pins[1][].unsafe_ptr()), "a state-sized value is pinned and lent")
+    # (lane adapters-thin, K3: a nested output's items as the core answers them; no cut here)
     var out = FunctionOutputs()
     out.names.append(String("edges"))
     out.names.append(String("n_bins"))
-    var edges: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0]
+    var parts = List[List[Float64]]()
+    var p0: List[Float64] = [1.0, 2.0]
+    var p1: List[Float64] = [3.0, 4.0, 5.0]
+    parts.append(p0^)
+    parts.append(p1^)
+    out.lists.append(parts^)
+    out.lists.append(List[List[Float64]]())
+    out.values.append(List[Float64]())
     var n_bins: List[Float64] = [3.0, 2.0]
-    out.values.append(edges^)
     out.values.append(n_bins^)
     out.present.append(True)
     out.present.append(True)
-    var cut = out.split(String("edges"), String("n_bins"), 1)
-    _require(len(cut) == 2 and len(cut[0]) == 2 and cut[1][0] == 3.0, "an output cut by its lengths")
+    var cut = out.list(String("edges"))
+    _require(len(cut) == 2 and len(cut[0]) == 2 and cut[1][0] == 3.0, "a nested output's items")
     var ints = out.ints(String("n_bins"))
     _require(len(ints) == 2 and ints[0] == 3, "an output's ints")
 

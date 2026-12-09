@@ -587,26 +587,25 @@ def _method_blocks(m, fit_params):
                        '        """`%s` of a fit on TEXT labels: the core writes each row\'s class index, mapped through '
                        'classes_ (read once after the fit)."""' % m["name"],
                        '        return self.member.predict_text(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))' % m["op"]])
-    if plan.split_by_attribute(m):
-        # lane adapter-split-key (plan.py SPLIT rule): the per-output form, one row-major List per output (a flat List
-        # has no column view: one copy of each output's columns), k_j from Member.split_counts; it calls the core
-        # itself (the one-array method refuses a fit of several outputs: _method_variant)
-        sb = plan.split_by_attribute(m)
+    if m.get("list_form"):
+        # lane adapters-thin (K2, THE LIST FORM): the companion always makes the RESULT call, which the core answers
+        # cut per output ("<output>.<j>", or the one field for a one-output fit); nothing read or cut here
+        sb = m["list_form"]
         elem = ELEMENTS[m["output_dtype"]][0]
+        out_name = m["outputs"][0]["name"] if m["outputs"] else m["name"]
         blocks.append(["    def %s_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[%s]]:"
                        % (m["name"], elem),
                        '        """`%s` per output: %s"""' % (m["name"], plan.split_doc(sb, None, "parts")),
-                       "        var whole = apply_%s(self.member, MEMBER_OP_%s, x, rows, cols)" % (elem.lower(), m["op"]),
-                       "        var name = String(%s)" % json.dumps(sb),
-                       "        return split_columns_%s(whole, rows, self.member.split_counts(name), name)" % elem.lower()])
+                       '        var answer = self.member.list_outputs(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))'
+                       % m["op"],
+                       "        return answer.list_%s(String(%s))" % (elem.lower(), json.dumps(out_name))])
     return blocks
 
 
 def mojo_split_offered(m):
-    """Lane adapter-split-key: True when a rows method's per-output form `<method>_outputs(x, rows, cols)` is written
-    (plan split_by_attribute on a plain X-only rows method answering float32 or float64); the conformance's split cases
-    call only such a method."""
-    return bool(m.get("split_by_attribute") and m["output_form"] == "rows" and m.get("query") is None
+    """True when a rows method's per-output form `<method>_outputs(x, rows, cols)` is written (plan `list_form` on a
+    plain X-only rows method answering float32 or float64); the conformance's split cases call only such a method."""
+    return bool(m.get("list_form") and m["output_form"] == "rows" and m.get("query") is None
                 and m["output_dtype"] in ("F32", "F64") and not m["output_dtype_from_block"]
                 and [i["name"] for i in m["inputs"]] == ["X"] and m["op"] not in ("FIT", "PARTIAL_FIT"))
 
@@ -695,21 +694,15 @@ def _method_variant(m, weighted, labels, fit_params):
     if m["output_dtype"] == "I32":
         return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:" % m["name"], doc,
                 "        return apply_int32(self.member, %s, x, rows, cols)" % op]
-    if plan.split_by_attribute(m):
-        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter; Mojo's return type is one List): a split
-        # method keeps its one-array form, which refuses a fit of several outputs naming `<method>_outputs`
-        # (Member.split_refuse after the call: one read), and gains `<method>_outputs` (_method_blocks)
+    if m.get("list_form"):
+        # lane adapters-thin (K2): the one-array form unchanged; the core refuses its dst call for a fit of several
+        # outputs, in its words (no counts read here), and `<method>_outputs` answers the list (_method_blocks)
         if not mojo_split_offered(m):
-            raise ValueError("mojo_template: %s is cut per output (split_by_attribute) but has no Mojo per-output form"
-                             % m["name"])
-        sb = plan.split_by_attribute(m)
+            raise ValueError("mojo_template: %s has a list form but no Mojo per-output form" % m["name"])
         split = m["name"] + "_outputs"
         return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem),
-                doc[:-3] + " " + plan.split_doc(sb, split, "whole") + '"""',
-                "        var answer = apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op),
-                "        self.member.split_refuse(String(%s), String(%s))" % (
-                    json.dumps(sb), json.dumps(plan.split_refusal(m["estimator_name"], m["name"], split))),
-                "        return answer^"]
+                doc[:-3] + " " + plan.split_doc(m["list_form"], split, "whole") + '"""',
+                "        return apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op)]
     return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem), doc,
             "        return apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op)]
 
@@ -900,9 +893,9 @@ def attribute_text(a):
         return ["    def %s(self) -> Optional[List[Float64]]:" % a["name"],
                 '        """%s: always Python\'s None."""' % (a.get("doc") or a["name"]).rstrip("."),
                 "        return None"]
-    cf = a.get("container_form")
-    if cf:
-        contained = container_attribute_text(a, cf, doc)
+    if a.get("nested") or a.get("keyed_states"):
+        # lane adapters-thin (K4): a container attribute is the core's nested RESULT, read by name in Mojo's types
+        contained = container_attribute_text(a, doc)
         if contained is not None:
             return contained
     if a.get("ragged_lengths"):
@@ -946,8 +939,10 @@ def attribute_text(a):
     return _attribute_plain(a)
 
 
-#: lane forms-b: a container item's Python type as the Mojo type and the conversion of a float64 read `%s`
-MOJO_ITEMS = {"int": ("Int", "Int(%s)"), "float": ("Float64", "%s"), "bool": ("Bool", "%s != 0.0")}
+#: a container item's Python type as the Mojo type and the NamedOutputs read of its rank-0 field (lane adapters-thin:
+#: the core writes each item in its stated type, so the read is the item itself; no cast here)
+MOJO_ITEMS = {"int": ("Int", "int_at"), "float": ("Float64", "f64_at"), "bool": ("Bool", "bool_at"),
+              "str": ("String", "text")}
 
 
 def _static_length(shape, at):
@@ -958,77 +953,73 @@ def _static_length(shape, at):
     return None
 
 
-def container_attribute_text(a, cf, doc):
-    """Lane forms-b (plan.container_of): an attribute in Mojo's container, or None (the attribute's own form serves it):
-    a tuple of a fixed length with mixed item types a Mojo Tuple (one per row: a List of them), a tuple / list of one
-    item type a List of it (Int read exactly as int64, Bool, Float64, String; one per row: a List of Lists), a dict a
-    keys accessor `<name>_keys` beside the attribute's own (Python's dict is the pairs of the two in order), a CSR record
-    a CSRRecord. Each element converted once to its stated type; nothing computed."""
+def container_attribute_text(a, doc):
+    """Lane adapters-thin (K4, plan attribute "nested" / "keyed_states"): a container attribute read from the core's
+    NESTED RESULT (Member.attribute_result: tuple / list items "0" .. "n-1" in their stated types, rows "<i>.<j>", a
+    csr's data / indices / indptr / shape), each item by name in Mojo's fixed types (a mixed tuple of a fixed length a
+    Tuple, one item type a List of it; one per row a List of them; a csr a CSRAnswer); or None (the attribute's own
+    form serves it). A STATE attribute keyed by another (keyed_states) keeps its own accessors and a `<name>_keys`
+    accessor (Python's dict is the pairs of the two in order). Nothing cast, paired or squared here."""
     name, key = a["name"], json.dumps(a["name"])
-    types = list(cf["item_types"])
-    if cf["container"] == "rows_tuple":
-        return None  # (lane wiring-rows: Python's tuple of row arrays; Mojo keeps the attribute's own shaped read)
-    if cf["container"] == "csr":
-        shape = ", ".join(json.dumps(s) for s in cf["csr_shape"])
-        return ["    def %s(self) raises -> CSRRecord:" % name,
-                '        """%s: Python\'s CSR matrix (indptr, indices, data and its shape)."""' % doc,
-                "        var shape: List[String] = [%s]" % shape,
-                "        return self.member.attribute_csr(String(%s), shape)" % key]
-    if cf["container"] == "dict":
-        if not cf["keys_from"]:
-            return None
+    types = list(a.get("item_types") or [])
+    if a.get("keyed_states"):
         kt = types[0] if types else "float"
         kret, kcall = {"int": ("List[Int]", "attribute_ints"), "str": ("List[String]", "attribute_texts")}.get(
             kt, ("List[Float64]", "attribute_as_f64"))
-        own = attribute_text(dict(a, container_form=None))
+        own = attribute_text(dict(a, keyed_states=None, nested=False))
         return own + ["", "    def %s_keys(self) raises -> %s:" % (name, kret),
                       '        """The keys of Python\'s dict %s: the values of %s, in the order of %s\'s items."""' % (
-                          name, cf["keys_from"], name),
-                      "        return self.member.%s(String(%s))" % (kcall, json.dumps(cf["keys_from"]))]
+                          name, a["keyed_states"], name),
+                      "        return self.member.%s(String(%s))" % (kcall, json.dumps(a["keyed_states"]))]
+    container, rows = a.get("container"), bool(a.get("container_rows"))
+    if container == "csr":
+        return ["    def %s(self) raises -> CSRAnswer:" % name,
+                '        """%s: Python\'s CSR matrix (data, indices, indptr and its shape, as the core writes them)."""'
+                % doc,
+                "        return CSRAnswer(self.member.attribute_result(String(%s)))" % key]
     if a.get("list") or a.get("state") or a.get("text"):
         return None  # (a list of arrays, models or a text: the attribute's own accessors are the sequence)
-    if a.get("dtype") in ("text", "TEXT"):
-        return ["    def %s(self) raises -> List[String]:" % name,
-                '        """%s (Python\'s %s of texts)."""' % (doc, cf["container"]),
-                "        return self.member.attribute_texts(String(%s))" % key]
-    width = _static_length(a.get("shape"), 1 if cf["rows"] else 0)
+    if a.get("dtype") in ("text", "TEXT") and not types:
+        types = ["str"]
+    width = a.get("width") or _static_length(a.get("shape"), 1 if rows else 0)
     mixed = len(set(types)) > 1 and all(t in MOJO_ITEMS for t in types)
+    read = "        var r = self.member.attribute_result(String(%s))" % key
     if mixed and width and width >= 2:
         items = [types[k % len(types)] for k in range(width)]
         tup = "Tuple[%s]" % ", ".join(MOJO_ITEMS[t][0] for t in items)
-        if not cf["rows"]:
+        if not rows:
             return ["    def %s(self) raises -> %s:" % (name, tup),
-                    '        """%s (Python\'s tuple, its items in their types)."""' % doc,
-                    "        var v = self.member.attribute_as_f64(String(%s))" % key,
-                    "        if len(v) != %d:" % width,
-                    '            raise Error("ValueError: mojolearn Mojo API: %s holds " + String(len(v)) + " values, '
-                    'not %d")' % (name, width),
-                    "        return (%s)" % ", ".join(MOJO_ITEMS[t][1] % ("v[%d]" % k) for k, t in enumerate(items))]
+                    '        """%s (Python\'s tuple, its items in their types)."""' % doc, read,
+                    "        return (%s)" % ", ".join('r.%s("%d")' % (MOJO_ITEMS[t][1], k) for k, t in enumerate(items))]
         return ["    def %s(self) raises -> List[%s]:" % (name, tup),
-                '        """%s (Python\'s list of tuples, one per row, their items in their types)."""' % doc,
-                "        var v = self.member.attribute_as_f64(String(%s))" % key,
-                "        var out = List[%s](capacity=len(v) // %d)" % (tup, width),
-                "        for r in range(len(v) // %d):  # driver-loop: over the records (one per row)" % width,
+                '        """%s (Python\'s list of tuples, one per row, their items in their types)."""' % doc, read,
+                "        var n = max(r.count(\"\"), 0)",
+                "        var out = List[%s](capacity=n)" % tup,
+                "        for i in range(n):  # driver-loop: over the records (one per row)",
+                "            var p = String(i) + \".\"",
                 "            out.append((%s))" % ", ".join(
-                    MOJO_ITEMS[t][1] % ("v[%d * r + %d]" % (width, k)) for k, t in enumerate(items)),
+                    'r.%s(p + "%d")' % (MOJO_ITEMS[t][1], k) for k, t in enumerate(items)),
                 "        return out^"]
-    one = types[0] if len(set(types)) == 1 else "float"
-    elem, call = {"int": ("Int", "attribute_ints"), "bool": ("Bool", "attribute_bools")}.get(
-        one, ("Float64", "attribute_as_f64"))
-    if not cf["rows"]:
+    one = types[0] if len(set(types)) == 1 and types[0] in MOJO_ITEMS else "float"
+    elem, at = MOJO_ITEMS[one]
+    if not rows:
         return ["    def %s(self) raises -> List[%s]:" % (name, elem),
-                '        """%s (Python\'s %s of %s)."""' % (doc, cf["container"], one),
-                "        return self.member.%s(String(%s))" % (call, key)]
+                '        """%s (Python\'s %s of %s)."""' % (doc, container, one), read,
+                "        var n = max(r.count(\"\"), 0)",
+                "        var out = List[%s](capacity=n)" % elem,
+                "        for k in range(n):  # small-loop(the container's items)",
+                "            out.append(r.%s(String(k)))" % at,
+                "        return out^"]
     return ["    def %s(self) raises -> List[List[%s]]:" % (name, elem),
-            '        """%s (Python\'s list of %ss, one per row)."""' % (doc, cf["container"]),
-            "        var v = self.member.%s(String(%s))" % (call, key),
-            "        var shape = self.member.attribute_shape(String(%s))" % key,
-            "        var width = shape[2] if shape[0] >= 2 else 2",
-            "        var out = List[List[%s]](capacity=len(v) // width if width > 0 else 0)" % elem,
-            "        for r in range(len(v) // width if width > 0 else 0):  # driver-loop: over the records (one per row)",
-            "            var row = List[%s](capacity=width)" % elem,
-            "            for k in range(width):  # small-loop(one record's items)",
-            "                row.append(v[width * r + k])",
+            '        """%s (Python\'s list of %ss, one per row)."""' % (doc, container), read,
+            "        var n = max(r.count(\"\"), 0)",
+            "        var out = List[List[%s]](capacity=n)" % elem,
+            "        for i in range(n):  # driver-loop: over the records (one per row)",
+            "            var p = String(i)",
+            "            var w = max(r.count(p), 0)",
+            "            var row = List[%s](capacity=w)" % elem,
+            "            for k in range(w):  # small-loop(one record's items)",
+            "                row.append(r.%s(p + \".\" + String(k)))" % at,
             "            out.append(row^)",
             "        return out^"]
 
@@ -1153,20 +1144,22 @@ def named_method_text(m):
                 '        """`%s` (the Python method %s): the output feature names (the RESULT\'s TEXT field '
                 '"names")."""' % (name, m["name"])] + body + ["        return %s.texts(String(\"names\"))" % call]
     outs = m.get("outputs") or []
-    cf = outs[0].get("container_form") if len(outs) == 1 else None
-    if cf and not cf["split_by"] and not cf["rows"] and m["output_form"] in ("result", "rows"):
-        # lane forms-b (plan.container_of): the one output as Mojo's List (Session.shape: Python's tuple of ints, read
-        # exactly as int64; learning_rates: a list of floats)
+    container = outs[0].get("container") if len(outs) == 1 else None
+    if (container in plan.CORE_CONTAINERS and container != "csr" and not outs[0].get("container_rows")
+            and not outs[0].get("split_by") and m["output_form"] in ("result", "rows")):
+        # the one output as Mojo's List (Session.shape: Python's tuple of ints, read exactly as int64; learning_rates:
+        # a list of floats): the RESULT's field read in its type (a typed read of the core's answer, no container code)
         if m["output_form"] == "rows":
             call = "self.member.call_result(%s, %d, %s, MemberMatrix(), MemberMatrix(), keys, values)" % (
                 op_word(m), m["query"] if m.get("query") is not None else -1, x_view)
-        ints = bool(cf["item_types"]) and set(cf["item_types"]) == {"int"}
+        ints = bool(outs[0].get("item_types")) and set(outs[0]["item_types"]) == {"int"}
         return ["    def %s(mut self%s) raises -> List[%s]:" % (name, "".join(", " + a for a in args),
                                                              "Int" if ints else "Float64"),
                 '        """`%s` (the Python method %s): Python\'s %s %s."""' % (
-                    name, m["name"], cf["container"], outs[0]["name"])] + body + [
+                    name, m["name"], container, outs[0]["name"])] + body + [
             "        return %s.%s(String(%s))" % (call, "ints" if ints else "f64", json.dumps(outs[0]["name"]))]
-    nested = (" Python's result[a][b] is the field a__b." if m.get("nested_result") else "")
+    # (lane adapters-thin, K6: a nested_result method's RESULT arrives with dotted names, "a.b")
+    nested = (" Python's result[a][b] is the field a.b." if m.get("nested_result") else "")
     doc = '        """`%s` (the Python method %s) through the core\'s call_named: %s.%s"""' % (
         name, m["name"], "its RESULT's fields by name" if m["output_form"] == "result" else "its number", nested)
     if m["output_form"] == "rows":
@@ -1506,29 +1499,22 @@ def constant_renamed(c):
 
 
 def function_forms_lines(f):
-    """Lane forms-b: a function's container outputs and record parts in Mojo's words. An output Python cuts into a list
-    of arrays by its lengths output: comptime FN_<PATH>_<OUTPUT>_SPLIT_BY / _SPLIT_MINUS for FunctionOutputs.split; an
-    output of Python's ints: read with FunctionOutputs.ints; a whole argument Python also takes as a record: its C-only
-    parts by name (each an array key of the call)."""
+    """A function's nested outputs, int outputs and record parts in Mojo's words (doc lines only; lane adapters-thin
+    K3: no FN_<PATH>_<OUTPUT>_SPLIT_* constants, the core cuts). An output the core answers as a list (a "split_by" cut,
+    a list / per_item output): FunctionOutputs.list; an output of Python's ints: FunctionOutputs.ints; a sizes output
+    the core cuts by: not offered; a whole argument Python also takes as a record: its C-only parts by name."""
     lines = []
     base = fn_constant(f["path"])[len("FN_"):]   # (lane adapter-names: the path's plain form, fn_constant)
     for o in f.get("outputs") or []:
-        cf = o.get("container_form")
-        if not cf:
-            continue
-        upper = names.plain(LANG, o["name"]).upper()  # (lane adapter-names: an identifier part)
-        if cf["split_by"]:
-            lines += ["#: %s's %s is Python's list of arrays: FunctionOutputs.split(%s, FN_%s_%s_SPLIT_BY, "
-                      "FN_%s_%s_SPLIT_MINUS, FN_%s_%s_SPLIT_ENDS)." % (
-                          f["path"], o["name"], json.dumps(o["name"]), base, upper, base, upper, base, upper),
-                      "comptime FN_%s_%s_SPLIT_BY = %s" % (base, upper, json.dumps(cf["split_by"])),
-                      "comptime FN_%s_%s_SPLIT_MINUS = %d" % (base, upper, int(o.get("split_minus") or 0)),
-                      # (round 2, wiring-core's "split_ends": 0 lengths, 1 each item's end, 2 CSR offsets)
-                      "comptime FN_%s_%s_SPLIT_ENDS = %d" % (base, upper,
-                                                             {True: 1, "offsets": 2}.get(o.get("split_ends"), 0))]
-        elif cf["item_types"] and set(cf["item_types"]) == {"int"}:
+        if o.get("nested") and (o.get("split_by") or o.get("item_list")):
+            lines.append("#: %s's %s is Python's list of arrays: FunctionOutputs.list(%s)." % (
+                f["path"], o["name"], json.dumps(o["name"])))
+        elif o.get("container") in ("tuple", "list") and set(o.get("item_types") or []) == {"int"}:
             lines.append("#: %s's %s is Python's %s of ints: FunctionOutputs.ints(%s)." % (
-                f["path"], o["name"], cf["container"], json.dumps(o["name"])))
+                f["path"], o["name"], o["container"], json.dumps(o["name"])))
+    for s in f.get("sizes_outputs") or []:
+        lines.append("#: %s's %s is the core's sizes of a cut output: not offered (the core leaves it out)." % (
+            f["path"], s))
     lines += function_state_lines(f, base)
     wholes = {}
     for a in f.get("arrays") or []:
@@ -2219,12 +2205,10 @@ def render(manifest, conformance, function_conformance=None):
              "    named_tensors, named_bytes,",
              # lane adapt2: None at a construction, a list of tuples' texts, a sparse X and its CSR answer
              "    named_none, named_tuple_texts, SparseInput, CSRAnswer,",
-             # lane forms-b: the NN blocks' lent float32 state (pinned by the Member) and a CSR record attribute
-             "    lend_f32, CSRRecord,",
+             # lane forms-b: the NN blocks' lent float32 state (pinned by the Member)
+             "    lend_f32,",
              # lane forms-c: THE TABLE X (the table overloads of a text_x estimator's x_table methods)
              "    Table,",
-             # lane adapter-split-key: a split method's per-output form
-             "    split_columns_float32, split_columns_float64,",
              ")",
              "from std.memory import ArcPointer",
              "",

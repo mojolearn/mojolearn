@@ -34,6 +34,8 @@ from core.member_state_ops import member_state_free
 from core.member_host_params import member_host_estimator_value
 from core.member_schema_types import SchemaValue
 from mojo_api.member import mojo_api_error, text_labels, text_values, named_text
+# lane adapters-thin (K3, K5): the one nested-RESULT reading and the one tree packer
+from mojo_api.member import result_nested_count, result_field_f64, TreeValue
 from std.memory import bitcast
 
 
@@ -243,6 +245,9 @@ struct FunctionOutputs(Movable):
     # lane forms-b round 2: an int64 output's words exact (a state handle of 2**53 and above is not a float64), empty
     # for any other output: the handles `take_state` / `take_handle` adopt and `handle` reads
     var exact: List[List[Int64]]
+    # lane adapters-thin (K3): a nested output's items (the core's "<output>.<i>" fields, a LIST in "@nesting"), one
+    # float64 List each; empty for every other output (aligned with the names)
+    var lists: List[List[List[Float64]]]
 
     def __init__(out self):
         self.names = List[String]()
@@ -254,6 +259,7 @@ struct FunctionOutputs(Movable):
         self.notices = List[String]()
         self.notice_categories = List[Int]()
         self.exact = List[List[Int64]]()
+        self.lists = List[List[List[Float64]]]()
 
     def text(self, name: String) raises -> List[String]:
         """TEXT output `name`'s values; refused in words when the function has no such output or it is absent."""
@@ -324,31 +330,15 @@ struct FunctionOutputs(Movable):
         var family = Int(self.values[j][item]) if item < len(self.values[j]) else 0
         return AnsweredState(family, h)
 
-    def split(self, name: String, by: String, minus: Int, ends: Int = 0) raises -> List[List[Float64]]:
-        """Lane forms-b (plan.container_of "split_by": the generated FN_<PATH>_<OUTPUT>_SPLIT_BY / _SPLIT_MINUS /
-        _SPLIT_ENDS): output `name`'s flat elements cut into one list per item by the output `by`: each length less
-        `minus` (`ends` 0), each item's END (1, round 2: "split_ends"), or CSR offsets, a leading 0 then each end (2),
-        as Python's list of arrays. Layout only: each element copied once."""
+    def list(self, name: String) raises -> List[List[Float64]]:
+        """Lane adapters-thin (K3, plan output "nested"): output `name` as the list the core answers it as (a "split_by"
+        output the core cut by its sizes, a "list" / "per_item" output): one float64 row-major List per item, read
+        from the RESULT's "<name>.<i>" fields by the nesting the core wrote (core/result_store.mojo THE NESTING OF A
+        DOTTED RESULT). No cut here. (Was `split`, the cut by FN_<PATH>_<OUTPUT>_SPLIT_* constants.)"""
         var k = self.index(name)
-        var j = self.index(by)
-        if k < 0 or not self.present[k] or j < 0 or not self.present[j]:
-            raise mojo_api_error("no outputs named '" + name + "' and '" + by + "' in this call's outputs")
-        ref flat = self.values[k]
-        ref lengths = self.values[j]
-        var first = 1 if ends == 2 else 0
-        var out = List[List[Float64]](capacity=len(lengths))
-        var at = 0
-        for p in range(first, len(lengths)):  # driver-loop: over the items (one cut each)
-            var n = Int(lengths[p]) - at if ends > 0 else Int(lengths[p]) - minus
-            if n < 0 or at + n > len(flat):
-                raise mojo_api_error("output '" + by + "' cuts '" + name + "' past its " + String(len(flat))
-                    + " elements")
-            var part = List[Float64](capacity=n)
-            for q in range(n):  # small-loop(one item's elements)
-                part.append(flat[at + q])
-            out.append(part^)
-            at += n
-        return out^
+        if k < 0 or not self.present[k]:
+            raise mojo_api_error("no output named '" + name + "' in this call's outputs")
+        return self.lists[k].copy()
 
 
 struct AnsweredState(Movable):
@@ -378,89 +368,39 @@ struct AnsweredState(Movable):
         return member_host_estimator_value(self.handle)
 
 
-struct DigestText(Movable):
-    """Lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): digest(value) of ANY value, built node by node in the order
-    Python's value is walked (depth first: a list's or dict's count, then its items; a dict's key before its value):
-    the structure text of core/runtime_digest_value.mojo (offer.DIGEST_STRUCTURE) and the arrays inside it, moved in.
-    Mojo holds no dynamic value, so the caller writes the value's structure; nothing is computed here. A numeric array
-    alone is digested by `digest_array` (Python's own array path)."""
+struct DigestOf(Movable):
+    """Lane adapters-thin (K5, plan `tree_filled`): digest(value) of ANY value as ONE TREE (the adapter's one tree packer,
+    mojo_api/member.mojo `TreeValue`, written node by node in Python's walk order) and the arrays inside it, moved in as
+    the call's "items" list (an ARRAY node's word is its item index; a bool array's bytes with the BOOL dtype). The core
+    writes the structure text from the TREE (core/member_param_tree.mojo `tree_digest_structure`). (Deleted: DigestText,
+    the structure encoder, and digest_value / digest_array; a numeric array alone goes as `digest(array)`.)"""
 
-    var text: String
+    var tree: TreeValue
     var items: List[FunctionArray]
 
     def __init__(out self):
-        self.text = String("")
+        self.tree = TreeValue()
         self.items = List[FunctionArray]()
 
-    def _digit(mut self, d: Int):
-        self.text += chr(48 + d if d < 10 else 87 + d)  # (0-9, a-f)
-
-    def _hex(mut self, raw: Span[UInt8, _]):
-        for k in range(len(raw)):  # driver-loop: over one leaf's bytes (the structure text, once)
-            self._digit(Int(raw[k] >> 4))
-            self._digit(Int(raw[k] & 15))
-        self.text += ";"
-
-    def none(mut self):
-        self.text += "N"
-
-    def boolean(mut self, value: Bool):
-        self.text += "T" if value else "F"
-
-    def integer(mut self, value: Int):
-        self.text += "i" + String(value) + ";"
-
-    def big_integer(mut self, digits: String):
-        """An int of any size, as its decimal text (an optional '-', no leading zeros)."""
-        self.text += "i" + digits + ";"
-
-    def real(mut self, value: Float64):
-        var bits = UInt64(bitcast[DType.uint64](value))
-        self.text += "f"
-        for k in range(16):  # driver-loop: the 16 hex digits, most significant first
-            self._digit(Int((bits >> UInt64(60 - 4 * k)) & 15))
-
-    def text_value(mut self, value: String):
-        self.text += "s"
-        self._hex(value.as_bytes())
-
-    def bytes(mut self, value: List[UInt8]):
-        self.text += "b"
-        self._hex(Span(value))
-
-    def list(mut self, count: Int):
-        """A list or tuple of `count` items: write the items next."""
-        self.text += "l" + String(count) + ";"
-
-    def dict(mut self, count: Int):
-        """A dict of `count` entries: write each key, then its value, next."""
-        self.text += "d" + String(count) + ";"
-
     def array(mut self, var a: FunctionArray):
-        """A numeric array inside the value (moved in: no copy of its elements)."""
-        self.text += "a" + String(len(self.items)) + ";"
-        self.items.append(a^)
-
-    def bool_array(mut self, var a: FunctionArray):
-        """A bool array inside the value: `a` holds its uint8 bytes 0 / 1 (W-LO1, genfix round 8: the node `B<k>;`,
-        which the core reads as a "|b1" array; moved in: no copy)."""
-        self.text += "B" + String(len(self.items)) + ";"
+        """An array inside the value (a bool one holds its uint8 0 / 1 bytes; moved in: no copy of its elements)."""
+        self.tree.array(len(self.items))
         self.items.append(a^)
 
 
-def digest_value(var value: DigestText) raises -> FunctionOutputs:
-    """digest(value) of the value `value` describes: its structure text and its arrays through the C-only `structure`
-    and `items` of the core's digest (the one function call)."""
+def digest(var value: DigestOf) raises -> FunctionOutputs:
+    """digest(value) of the value `value` holds: its TREE under the `structure` param and its arrays as `items` (the one
+    function call)."""
     var keys: List[String] = ["structure"]
     var values = List[SchemaValue]()
-    values.append(named_text(value.text))
+    values.append(value.tree.value())
     var array_keys = List[String](length=len(value.items), fill=String("items"))
     var items = List[FunctionArray]()
     swap(items, value.items)
     return function_call(function_id("digest"), keys, values, array_keys, items)
 
 
-def digest_array(var a: FunctionArray) raises -> FunctionOutputs:
+def digest(var a: FunctionArray) raises -> FunctionOutputs:
     """digest(value) of one float32 / float64 / int32 / int64 array (Python's own array path: the array as `value`)."""
     var arrays = List[FunctionArray]()
     arrays.append(a^)
@@ -485,6 +425,7 @@ def _push_field(mut out: FunctionOutputs, field: ResultArray) raises:
     every other dtype as its float64 elements row-major, a complex one as its (re, im) parts)."""
     out.names.append(field.name.copy())
     out.exact.append(List[Int64]())  # (lane forms-b round 2: aligned with the names)
+    out.lists.append(List[List[Float64]]())  # (lane adapters-thin: aligned with the names)
     if field.dtype == RESULT_DTYPE_TEXT:
         out.texts.append(text_values(field.data))
         out.present.append(True)
@@ -535,6 +476,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
             out.names.append(o.name.copy())
             out.texts.append(List[String]())
             out.exact.append(List[Int64]())  # (lane forms-b round 2: filled below for an int64 / state field)
+            out.lists.append(List[List[Float64]]())  # (lane adapters-thin: filled below for a nested output)
             if o.kind == FUNCTION_OUTPUT_SCALAR:
                 var one: List[Float64] = [scalars[s] if s < len(scalars) else 0.0]
                 s += 1
@@ -557,6 +499,19 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 out.cols.append(0)
                 continue
             var kept = result_at(handle)
+            var items = result_nested_count(kept[].arrays, o.name)
+            if items >= 0:
+                # lane adapters-thin (K3): an output the core cut by its sizes or listed by item ("<name>.<i>" fields,
+                # "<name>" a LIST in "@nesting"): one float64 List per item (an item with no field is empty)
+                var parts = List[List[Float64]](capacity=items)
+                for j in range(items):  # driver-loop: over the output's items (one copy each)
+                    parts.append(result_field_f64(kept[].arrays, o.name + "." + String(j)))
+                out.lists[len(out.lists) - 1] = parts^
+                out.present.append(True)
+                out.values.append(List[Float64]())
+                out.rows.append(items)
+                out.cols.append(0)
+                continue
             ref field = kept[].arrays[result_field(kept, o.name)]
             if field.dtype == RESULT_DTYPE_TEXT:
                 # a TEXT output (ABI 10, decision (a)): its NUL-ended values, split once
@@ -585,10 +540,10 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
             # adapters4 (genfix4 G4-1): every RESULT field no visible output names, by its key, in the RESULT's order
             var kept = result_at(handle)
             var visible = len(out.names)
-            for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: one per key read)
-                ref field = kept[].arrays[i]
-                if field.name == "notices" or field.name == "notice_categories" or field.name.startswith("@"):
-                    continue
+            # (lane adapters-thin, K1: the core's PUBLIC fields, FunctionResult.public: no '@' or notice name filter
+            # here)
+            for p in range(len(kept[].public)):  # small-loop(the RESULT's fields: one per key read)
+                ref field = kept[].arrays[kept[].public[p]]
                 var named = False
                 for q in range(visible):  # small-loop(the function's visible outputs)
                     if out.names[q] == field.name:
