@@ -40,7 +40,7 @@ SCOPE = ('source_sha', 'workload_id', 'dataset_sha256', 'dataset_version',
 # The full changed-file list is recorded in the report either way.
 # (2026-12-08, lane old-python-tools: the product is the core library (core/, capi/: *.mojo plus its C interface)
 # driven by the shipped adapter python_capi/; bindings/ stays in scope while the old tree exists in a commit)
-KERNEL_SCOPE = ('*.mojo', 'capi/', 'python_capi/', 'bindings/', 'bindings/mojolearn/')
+KERNEL_SCOPE = ('*.mojo', 'src/capi/', 'capi/', 'python_capi/', 'bindings/', 'bindings/mojolearn/')
 ACCEPT_KERNEL_EQUIVALENT = False
 # These choose a backend/code container, never an experiment's arithmetic.
 # Exclusions require explicit per-column values in the comparison manifest.

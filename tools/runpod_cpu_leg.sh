@@ -214,12 +214,12 @@ POD_NAME="mojolearn-cpu-$LANE-$STAMP"
 # composed artifacts (dry run and rent alike)
 # ---------------------------------------------------------------------------
 make_source() {
-    ( cd "$WORKTREE" && git ls-files -z -- . ':!bench/results' ':!verification/records' ':!checks/native_tests/fixtures/mamba' ':!bench/oracle_*' ':!bench/minentropy_oracle.txt' ':!experiments/six_lane_integration' ':!experiments/performance_ideas/measurements' ) > "$TMPD/files0"
+    ( cd "$WORKTREE" && git ls-files -z -- . ':!bench/results' ':!verification/records' ':!src/checks/native_tests/fixtures/mamba' ':!bench/oracle_*' ':!bench/minentropy_oracle.txt' ':!experiments/six_lane_integration' ':!experiments/performance_ideas/measurements' ) > "$TMPD/files0"
     # The corpus tensors stay home, but its small manifests ship: the old selector's
     # data-file rule (tools/lane_select.py, deleted) read them by path (tools/test_lane_select_harness.py's
     # checks/native_tests/fixtures/mamba/mamba2/*/manifest.json case raised StopIteration on the pod
     # tree, 2026-11-05) and the box's fresh `git add -A` index is all it lists.
-    ( cd "$WORKTREE" && git ls-files -z -- ':(glob)checks/native_tests/fixtures/mamba/**/manifest.json' ) >> "$TMPD/files0"
+    ( cd "$WORKTREE" && git ls-files -z -- ':(glob)src/checks/native_tests/fixtures/mamba/**/manifest.json' ) >> "$TMPD/files0"
     if [ -n "$INCLUDES" ]; then
         printf '%s\n' "$INCLUDES" | while IFS= read -r _inc; do
             [ -n "$_inc" ] || continue
