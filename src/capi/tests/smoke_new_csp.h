@@ -88,10 +88,8 @@ static void csp_attr(const char *est, int64_t state, const char *name, float *ds
 }
 
 /* ---- THE FUNCTIONS of mojolearn.signal.cross.v1 (closed forms; X rank 3 through the ABI 9 array words) ----
- *   covariances: one epoch, ch0 = [1,-1,1,-1], ch1 = [1,1,-1,-1] (zero means, orthogonal): 'scm' = X X' / 4 = I,
- *     'cov' = X X' / 3 = (4/3) I, 'corr' = I.
- *   coherence_multitaper / csd_array_multitaper of two IDENTICAL channels: S_01 = S_00 word for word (the same
- *     products in the same order) and its imaginary part 0, so the coherence is 1 at every frequency.
+ *   csd_array_multitaper of two IDENTICAL channels: S_01 = S_00 word for word (the same products in the same order)
+ *     and its imaginary part 0.
  *   tfr_array_multitaper of a pure 10 Hz cosine (sfreq 100, 200 samples), freqs [5, 10, 15], n_cycles 10,
  *     output='power': at the middle time the 10 Hz power exceeds the 5 and 15 Hz powers (each wavelet's band is
  *     time_bandwidth / t_win = 4 f / n_cycles wide: 5 +- 1 Hz and 15 +- 3 Hz do not reach 10 Hz). */
@@ -106,39 +104,11 @@ static int64_t csp_fn(const char *name) {
 }
 
 static void smoke_new_csp_functions(void) {
-    /* covariances */
-    {
-        static const float X[8] = {1, -1, 1, -1, 1, 1, -1, -1};
-        int64_t id = csp_fn("signal.covariances");
-        const char *est_names[3] = {"scm", "cov", "corr"};
-        double want_diag[3] = {1.0, 4.0 / 3.0, 1.0};
-        for (int k = 0; k < 3; k++) {
-            const char *keys[1] = {"estimator"};
-            int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
-            const char *texts[1] = {est_names[k]};
-            /* the header's contract: keys, kinds and numbers hold n values (a TEXT value's number is not read) */
-            double numbers[1] = {0};
-            const char *akeys[1] = {"X"};
-            const void *arrays[1] = {X};
-            int64_t ranks[1] = {3};
-            int64_t shape[3] = {1, 2, 4};
-            const int64_t *shapes[1] = {shape};
-            int64_t dtypes[1] = {MOJOLEARN_DTYPE_F32};
-            float out[4] = {-7, -7, -7, -7};
-            void *dsts[1] = {out};
-            int64_t dranks[1] = {3};
-            int64_t dshape[3] = {1, 2, 2};
-            const int64_t *dshapes[1] = {dshape};
-            int64_t ddtypes[1] = {MOJOLEARN_DTYPE_F32};
-            OK(mojolearn_function_call(id, 1, keys, kinds, numbers, NULL, texts, NULL, NULL, 1, akeys, arrays, ranks,
-                                       shapes, dtypes, 1, dsts, dranks, dshapes, ddtypes, NULL, 0, NULL));
-            CHECK(fabs(out[0] - want_diag[k]) <= 1e-6 && fabs(out[1]) <= 1e-6 && fabs(out[2]) <= 1e-6
-                      && fabs(out[3] - want_diag[k]) <= 1e-6,
-                  "covariances(estimator='%s') [%g %g; %g %g], want diag %g", est_names[k], out[0], out[1], out[2],
-                  out[3], want_diag[k]);
-        }
-    }
-    /* coherence of identical channels; CSD's cross term equals the auto term */
+    /* lane csmoke-a (2026-12-09): covariances('scm' / 'cov' / 'corr') went to its twins, function_conformance_new_csp.json
+     * cases 0-2 (same X, same diagonals, tolerance 1e-6); the coherence of identical channels moved to
+     * function_conformance_csmoke_a.json; tfr_array_multitaper(time_bandwidth=1.5)'s refusal went to its twin,
+     * function_conformance_new_csp.json case 5. Kept: CSD's cross term equals its auto term (a relation between two
+     * outputs' elements, no case form: csmoke-a-RESULT.md FORMAT NEEDED) and the tone's peak (an order relation). */
     {
         float X[2 * 2 * 32];
         for (int e = 0; e < 2; e++)
@@ -158,30 +128,14 @@ static void smoke_new_csp_functions(void) {
         /* the visible scalar output `warnings` (signal_cross.json) is answered in `values` (the header: values
            receives the visible SCALAR outputs; NULL is refused for a function that has one) */
         double warnings[1] = {-1};
-        OK(mojolearn_function_call(csp_fn("signal.coherence_multitaper"), 1, keys, kinds, numbers, NULL, NULL, NULL,
-                                   NULL, 1, akeys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, warnings,
-                                   1, &result));
-        int64_t rank = 0, fshape[8] = {0};
-        OK(mojolearn_result_shape(result, "coherence", &rank, fshape));
-        CHECK(rank == 3 && fshape[0] == 16 && fshape[1] == 2 && fshape[2] == 2,
-              "coherence_multitaper shape rank %lld [%lld %lld %lld], want 3 [16 2 2] (1 .. 16 Hz)", (long long)rank,
-              (long long)fshape[0], (long long)fshape[1], (long long)fshape[2]);
-        float coh[16 * 4];
         int64_t rows = 0, cols = 0, dtype = -1;
-        OK(mojolearn_result_get(result, "coherence", coh, sizeof coh, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
-        int bad = 0;
-        for (int i = 0; i < 16 * 4; i++)
-            if (fabs(coh[i] - 1.0) > 1e-5) bad++;
-        CHECK(bad == 0, "coherence of identical channels: %d of 64 words differ from 1", bad);
-        OK(mojolearn_result_free(result));
-        result = 0;
         OK(mojolearn_function_call(csp_fn("signal.csd_array_multitaper"), 1, keys, kinds, numbers, NULL, NULL, NULL,
                                    NULL, 1, akeys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, warnings,
                                    1, &result));
         float re[16 * 4], im[16 * 4];
         OK(mojolearn_result_get(result, "csd_real", re, sizeof re, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
         OK(mojolearn_result_get(result, "csd_imag", im, sizeof im, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
-        bad = 0;
+        int bad = 0;
         for (int f = 0; f < 16; f++)
             if (re[f * 4 + 1] != re[f * 4] || im[f * 4 + 1] != 0.0f || !(re[f * 4] > 0.0f)) bad++;
         CHECK(bad == 0, "csd_array_multitaper of identical channels: %d of 16 frequencies with S_01 != S_00", bad);
@@ -216,26 +170,6 @@ static void smoke_new_csp_functions(void) {
         CHECK(power[200 + 100] > power[100] && power[200 + 100] > power[400 + 100],
               "tfr_array_multitaper of a 10 Hz tone at t = 1 s: power 5 / 10 / 15 Hz = %g / %g / %g", power[100],
               power[300], power[500]);
-    }
-    /* one refusal: MNE's words (mne/time_frequency/tfr.py _make_dpss) */
-    {
-        float X[200] = {0};
-        static const double FREQS[1] = {10.0};
-        const char *keys[3] = {"sfreq", "time_bandwidth", "output"};
-        int64_t kinds[3] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_TEXT};
-        double numbers[3] = {100.0, 1.5, 0};
-        const char *texts[3] = {NULL, NULL, "power"};
-        const char *akeys[2] = {"data", "freqs"};
-        const void *arrays[2] = {X, FREQS};
-        int64_t ranks[2] = {3, 1};
-        int64_t s0[3] = {1, 1, 200}, s1[1] = {1};
-        const int64_t *shapes[2] = {s0, s1};
-        int64_t dtypes[2] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F64};
-        REFUSED(mojolearn_function_call(csp_fn("signal.tfr_array_multitaper"), 3, keys, kinds, numbers, NULL, texts,
-                                        NULL, NULL, 2, akeys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL,
-                                        NULL, NULL, 0, NULL),
-                "tfr_array_multitaper(time_bandwidth=1.5)");
-        EXPECT_TEXT("ValueError: time_bandwidth should be >= 2.0 for good tapers");
     }
 }
 
