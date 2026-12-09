@@ -962,6 +962,45 @@ def construction_lines(e, struct, fn, entry, ret, what, fn_doc=None):
     return out
 
 
+def iterated_of(e, m):
+    """(window method, total method, chunk) of a method answered lazily (thin-g3; the manifest's "iterated":
+    {"window", "total", "chunk"}: LeavePOut.split over split_window, as python_template.py's generator and the C++ /
+    Rust / Julia templates' windows), or None (no "iterated", a rich form, or its window / total method not offered in
+    Lean: the method keeps its whole answer)."""
+    it = m.get("iterated")
+    if not isinstance(it, dict) or not it.get("window") or not it.get("total") or is_rich(m):
+        return None
+    by_name = {x["name"]: x for x in e["offered_methods"]}
+    window, total = by_name.get(it["window"]), by_name.get(it["total"])
+    if window is None or total is None or is_rich(window) or is_rich(total):
+        return None
+    return window, total, int(it.get("chunk") or 1)
+
+
+def iterated_text(e, m, lazy, slots):
+    """The public method of an iterated answer (thin-g3): the method's own arguments, the total method's count read
+    once with them (Python's `self.<total>(*args, **kwargs)`), and a `Runtime.Windows` whose window is ONE call of the
+    window method (its X, `start` and `count`; slot resolved once like every generated slot). `for w in ← m.split X do`
+    walks it. None when the method's call is not the plain form (it keeps its whole answer)."""
+    window, total, chunk = lazy
+    counted = method_text(e, dict(m, name=total["name"]), slots[total["name"]])
+    if len(counted) != 3 or not counted[1].endswith(" : IO Value :="):
+        return None
+    head = counted[1][:-len(" : IO Value :=")]
+    names = {i["name"]: i for i in m["inputs"]}
+    x_arg = "Option.none" if "X" not in names else "X" if names["X"].get("optional") else "(Option.some X)"
+    lines = [doc("Python's `%s.%s`, lazily: `for w in ← m.%s X do`, each `w` one window of at most %d splits read "
+                 "from the core (`%s`), the count read once (`%s`)." % (
+                     e["name"], m["name"], m["lean_name"], chunk, window["name"], total["name"])),
+             "%s : IO Runtime.Windows := do" % head,
+             "  let total_ ← Runtime.countOf (← %s)" % counted[2].strip(),
+             "  let window_ : Nat → Nat → IO Value := fun start_ size_ => Runtime.call m.model %d %s %s Option.none "
+             "Option.none (Runtime.given #[(\"start\", Runtime.intArg start_), (\"count\", Runtime.intArg size_)] #[])"
+             % (slots[window["name"]], lean_string(window["name"]), x_arg),
+             "  return { window := window_, total := total_, chunk := %d }" % chunk]
+    return lines
+
+
 def for_in_lines(e, methods):
     """Lean's `for x in model do` where the manifest marks __len__ and __getitem__ (an index keyword first): each item
     is the core's answer of `get i` (a driver loop over the items, as Python's iteration by index)."""
@@ -999,9 +1038,14 @@ def estimator_text(e, first_slot):
            "instance : Coe %s Estimator := ⟨%s.model⟩" % (name, name), "",
            "namespace %s" % name, ""]
     out += construction_lines(e, "Params", "new", name, name, name)
+    slots = {m["name"]: first_slot + k for k, m in enumerate(methods)}
     slot = first_slot
     for m in methods:
-        out += rich_method_text(e, m, slot) if is_rich(m) else method_text(e, m, slot)
+        lazy = iterated_of(e, m)
+        lines = iterated_text(e, m, lazy, slots) if lazy is not None else None
+        if lines is None:
+            lines = rich_method_text(e, m, slot) if is_rich(m) else method_text(e, m, slot)
+        out += lines
         out.append("")
         slot += 1
     for a in attrs:

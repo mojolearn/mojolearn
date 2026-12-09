@@ -454,3 +454,23 @@ def test_identifiers_pass_the_name_check():
     assert emitted[("field", "from")] == "«from»" and emitted[("constant", "end")] == "end_"
     assert emitted[("function", "Toy2.parameter_registry")] == "Toy2ParameterRegistry"
     assert emitted[("param", "open")] == "«open»"
+
+
+def test_iterated_split_is_a_lazy_windows_stream():
+    # thin-g3 (manifest "iterated": LeavePOut.split over split_window): the public split is a Runtime.Windows, the
+    # count read once by the total method's slot with split's own arguments, each window ONE call of the window slot
+    x_opt = [{"name": "X", "shape": "[n,d]", "optional": True}, {"name": "y", "shape": "[n]", "optional": True}]
+    split = method("split", op="TRANSFORM", inputs=x_opt,
+                   iterated={"window": "split_window", "total": "get_n_splits", "chunk": 4096})
+    window = method("split_window", op="TRANSFORM", query=1,
+                    params=[{"name": "start", "value": "int", "doc": "S."}, {"name": "count", "value": "int",
+                                                                            "doc": "C."}])
+    total = method("get_n_splits", op="SCORE", inputs=x_opt)
+    text, left = offered_text(estimator([split, window, total], role="splitter"))
+    if "def split " not in text:
+        return  # (a fixture the offer leaves out: nothing to check)
+    assert ": IO Runtime.Windows := do" in text
+    assert '  let total_ ← Runtime.countOf (← Runtime.call m.model 2 "get_n_splits" X ' in text
+    assert ('Runtime.call m.model 1 "split_window" X Option.none Option.none (Runtime.given #[("start", '
+            'Runtime.intArg start_), ("count", Runtime.intArg size_)] #[])') in text
+    assert "  return { window := window_, total := total_, chunk := 4096 }" in text

@@ -649,6 +649,40 @@ def withoutOutputs (sizes : Array String) (v : Value) : Value :=
   | .fields fs => .fields (fs.filter fun (k, _) => !sizes.contains k)
   | other => other
 
+/-- A method's answer read from the core a WINDOW at a time (thin-g3; the manifest's "iterated": LeavePOut.split over
+split_window, as Python's generator, C++'s and Rust's `Windows`, Julia's lazy sequence): `for w in ← m.split X do ...`
+asks the core for the splits `chunk` at a time, `w` each window's answer as the core gives it (its splits' train / test
+rows and where each split ends in them). Only the window starts are counted here; the splits are the core's. -/
+structure Windows where
+  /-- The window method: the answer of at most `size` splits from position `start`. -/
+  window : (start size : Nat) → IO Value
+  /-- The number of splits in all (the core's count, read once). -/
+  total : Nat
+  /-- The most splits one window holds. -/
+  chunk : Nat
+
+instance : ForIn IO Windows Value where
+  forIn w b f := do
+    let step := max w.chunk 1
+    let mut acc := b
+    for k in [0:(w.total + step - 1) / step] do  -- driver-loop: over the windows (one core call each)
+      match ← f (← w.window (k * step) step) acc with
+      | .done a => return a
+      | .yield a => acc := a
+    return acc
+
+/-- The count a count method answers (an int, a whole float, or an array of one element), as a `Nat`. -/
+def countOf (v : Value) : IO Nat :=
+  match v with
+  | .int i => pure i.toInt.toNat
+  | .float f => pure f.toUInt64.toNat
+  | .array a =>
+    if a.size != 1 then throw (IO.userError s!"mojolearn (Lean adapter): expected one count, got {v.render}")
+    else match a.dtype with
+      | .f32 | .f64 => pure (a.getFloat 0).toUInt64.toNat
+      | _ => pure (a.getInt 0).toInt.toNat
+  | other => throw (IO.userError s!"mojolearn (Lean adapter): expected a count, got {other.render}")
+
 -- (Deleted, lane runtime-decisions: seriesOfNd, seriesOf, exogRows and exogFrom, the regressors' layout by the series
 -- count; the core takes exog in any rank: core/member_call_forms.mojo member_call_exog, tsa/forecast_member.mojo
 -- forecast_exog_rows.)
