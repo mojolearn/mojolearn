@@ -5862,6 +5862,9 @@ fn read_fields_except(result: i64, skip: &[(CString, i64)], notices: bool) -> Re
             items = vec![(String::new(), value)];
         }
     }
+    // a None field is absent at the top level, as before the nested reader (iter / len never show it); it keeps its
+    // place only as an item inside a nested list (thin-g1 audit)
+    items.retain(|(_, o)| !matches!(o, FunctionOutput::None));
     let warnings = if notices { read_notices(result)? } else { Vec::new() };
     Ok(Outputs { items, warnings })
 }
@@ -5996,6 +5999,10 @@ fn nest(items: Vec<(String, FunctionOutput)>, nesting: &Nesting, prefix: &str) -
 fn read_nested(result: i64) -> Result<FunctionOutput> {
     // (one item: the VALUE form's one field, the listed root, or the sparse matrix; else the mapping)
     let mut fields = read_fields_except(result, &[], false)?;
+    if fields.items.is_empty() {
+        // (the VALUE form's one None field: absent at the top level of the read, Python's None here)
+        return Ok(FunctionOutput::None);
+    }
     if fields.items.len() == 1 {
         return Ok(fields.items.remove(0).1);
     }
