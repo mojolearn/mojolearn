@@ -1182,22 +1182,25 @@ REPOSITORY_TOPS = ("src/", "build/", "bench/", "tools/", "tests/", "docs/", "pyt
 def repository_texts(form):
     """The TEXT values of a lane's source (`form`: a case, a conformance.verify or an estimator case; its values, its
     makes' and calls' values, recursively) that name a repository path, in order. A file's "source" (bytes the
-    generator embeds) is not a run-time path and is not read here."""
+    generator embeds) is not a run-time path and is not read here. parity-api audit (2026-12-09): a "construct" object's
+    values are run-time values whatever their parameter's name (import_model's "source", BpeTokenizer.from_files'
+    "encoder_json"), so every text in one is read; before, only a value's "text" was, and a construct naming a
+    repository file passed the refusal."""
     found = []
 
-    def walk(node, key):
+    def walk(node, key, construct):
         if isinstance(node, dict):
             for k, v in node.items():
-                if k in ("source", "fixture", "note", "refusal", "files"):
+                if k == "files" or (not construct and k in ("source", "fixture", "note", "old_case", "refusal")):
                     continue  # provenance words, refusal texts and embedded file bytes: never a run-time path
-                walk(v, k)
+                walk(v, k, construct or k == "construct")
         elif isinstance(node, list):
             for v in node:
-                walk(v, key)
-        elif isinstance(node, str) and key == "text" and node.startswith(REPOSITORY_TOPS):
+                walk(v, key, construct)
+        elif isinstance(node, str) and (construct or key == "text") and node.startswith(REPOSITORY_TOPS):
             found.append(node)
 
-    walk(form, None)
+    walk(form, None, False)
     return found
 
 
