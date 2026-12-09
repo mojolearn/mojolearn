@@ -1,0 +1,11 @@
+--- a/autograd/session_member.mojo
++++ b/autograd/session_member.mojo
+@@ -1219,7 +1219,7 @@
+             var v = a.dict_number(2, "exp_avg", found)
+             first = Int(v) if found else 0
+             v = a.dict_number(2, "exp_inf" if kind == 8 else "exp_avg_sq", found)
+-            second = Int(v) if found else 0
++            second = 0
+             v = a.dict_number(2, "beta1_power", found)
+             if not found:
+                 raise Error("KeyError: 'beta1_power'")
