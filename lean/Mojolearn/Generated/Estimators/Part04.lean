@@ -2406,7 +2406,7 @@ end NearestNeighbors
 
 /-- Classifier that votes among the k nearest training points.
 
-Make it with `KNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `kneighbors`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `usedQueryTile_`, `nCandidateDistances_`, `outputs2d_`. -/
+Make it with `KNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `kneighbors`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `usedQueryTile_`, `nCandidateDistances_`, `outputs2d_`, `nClassesPerOutput_`. -/
 structure KNeighborsClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2452,9 +2452,9 @@ def fit (m : KNeighborsClassifier) (X : NDArray) (y : NDArray) (kwargs : Kwargs 
 def predict (m : KNeighborsClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 670 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
-def predictProba (m : KNeighborsClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 671 "predict_proba" (Option.some X) Option.none Option.none kwargs
+/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
+def predictProba (m : KNeighborsClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.split m.model (← Runtime.call m.model 671 "predict_proba" (Option.some X) Option.none Option.none kwargs) "n_classes_per_output_"
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : KNeighborsClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2495,6 +2495,9 @@ def nCandidateDistances_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m
 
 /-- Whether `y` was 2-D at `fit`. (Python's `outputs_2d_`, shape scalar.) -/
 def outputs2d_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "outputs_2d_" 0
+
+/-- The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`). (Python's `n_classes_per_output_`, shape [o].) -/
+def nClassesPerOutput_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "n_classes_per_output_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : KNeighborsClassifier) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2749,7 +2752,7 @@ end RadiusNeighbors
 
 /-- Classifier that votes among the training points within a radius.
 
-Make it with `RadiusNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `effectiveMetric_`, `effectiveMetricParams_`, `outputs2d_`, `outlierLabel_`. -/
+Make it with `RadiusNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `effectiveMetric_`, `effectiveMetricParams_`, `outputs2d_`, `nClassesPerOutput_`, `outlierLabel_`. -/
 structure RadiusNeighborsClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2797,9 +2800,9 @@ def fit (m : RadiusNeighborsClassifier) (X : NDArray) (y : NDArray) (kwargs : Kw
 def predict (m : RadiusNeighborsClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 685 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
-def predictProba (m : RadiusNeighborsClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 686 "predict_proba" (Option.some X) Option.none Option.none kwargs
+/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
+def predictProba (m : RadiusNeighborsClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.split m.model (← Runtime.call m.model 686 "predict_proba" (Option.some X) Option.none Option.none kwargs) "n_classes_per_output_"
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : RadiusNeighborsClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2836,6 +2839,9 @@ def effectiveMetricParams_ (m : RadiusNeighborsClassifier) : IO Value := Runtime
 
 /-- Whether `y` was 2-D at `fit`. (Python's `outputs_2d_`, shape scalar.) -/
 def outputs2d_ (m : RadiusNeighborsClassifier) : IO Value := Runtime.attr m.model "outputs_2d_" 0
+
+/-- The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`). (Python's `n_classes_per_output_`, shape [o].) -/
+def nClassesPerOutput_ (m : RadiusNeighborsClassifier) : IO Value := Runtime.attr m.model "n_classes_per_output_" 0
 
 /-- The label given to a query with no neighbor, per output (None when no outlier rule is set). (Python's `outlier_label_`, shape [o].) -/
 def outlierLabel_ (m : RadiusNeighborsClassifier) : IO Value := Runtime.attr m.model "outlier_label_" 0

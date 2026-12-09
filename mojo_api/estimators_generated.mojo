@@ -919,11 +919,12 @@ from mojo_api.member import (
     named_none, named_tuple_texts, SparseInput, CSRAnswer,
     lend_f32, CSRRecord,
     Table,
+    split_columns_float32, split_columns_float64,
 )
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 781838398443343234
+comptime MOJO_API_SCHEMA_HASH = 1136416063521475032
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -9659,8 +9660,16 @@ struct MultiOutputClassifier(Movable):
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), List[String](), List[SchemaValue]())
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
-        """`predict_proba`: X -> F64[n,k]."""
-        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        """`predict_proba`: X -> F64[n,k]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        var answer = apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        self.member.split_refuse(String("n_classes_per_output_"), String("ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs"))
+        return answer^
+
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
+        """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        var whole = apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        var name = String("n_classes_per_output_")
+        return split_columns_float64(whole, rows, self.member.split_counts(name), name)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -24439,8 +24448,16 @@ struct KNeighborsClassifier(Movable):
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_proba`: X -> F32[n,c]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        """`predict_proba`: X -> F32[n,c]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        var answer = apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        self.member.split_refuse(String("n_classes_per_output_"), String("ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs"))
+        return answer^
+
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
+        """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        var whole = apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        var name = String("n_classes_per_output_")
+        return split_columns_float32(whole, rows, self.member.split_counts(name), name)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -24535,6 +24552,10 @@ struct KNeighborsClassifier(Movable):
     def outputs_2d_(self) raises -> Float64:
         """Whether `y` was 2-D at `fit` (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("outputs_2d_"))[0]
+
+    def n_classes_per_output_(self) raises -> List[Float64]:
+        """The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (shape [o], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_per_output_"))
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -24908,8 +24929,16 @@ struct RadiusNeighborsClassifier(Movable):
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_proba`: X -> F32[n,c]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        """`predict_proba`: X -> F32[n,c]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        var answer = apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        self.member.split_refuse(String("n_classes_per_output_"), String("ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs"))
+        return answer^
+
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
+        """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        var whole = apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        var name = String("n_classes_per_output_")
+        return split_columns_float32(whole, rows, self.member.split_counts(name), name)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -24993,6 +25022,10 @@ struct RadiusNeighborsClassifier(Movable):
     def outputs_2d_(self) raises -> Float64:
         """Whether `y` was 2-D at `fit` (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("outputs_2d_"))[0]
+
+    def n_classes_per_output_(self) raises -> List[Float64]:
+        """The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (shape [o], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_per_output_"))
 
     def outlier_label_(self) raises -> List[Float64]:
         """The label given to a query with no neighbor, per output (None when no outlier rule is set) (shape [o], the labels' dtype; as float64)."""
@@ -60308,3 +60341,66 @@ struct SVGP(Movable):
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
+
+
+def run_split_conformance() raises -> Int:
+    """The per-output cut of a split method (split_by_attribute, lane adapter-split-key), replayed through the
+    generated structs: the cases replayed (a wrong part raises in words)."""
+    var replayed = 0
+    if True:
+        var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+        var y: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]
+        var first: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+        var counts: List[Int] = [2, 3]
+        var m = KNeighborsClassifier()
+        m.member.fit(f32_matrix(x, 12, 3, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 2, MEMBER_F64),
+                     MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        _ = len(y)  # (y is read through its address above: kept alive past the fit)
+        var parts = m.predict_proba_outputs(x, 12, 3)
+        var refused = False
+        try:
+            _ = m.predict_proba(x, 12, 3)
+        except:
+            refused = True
+        if not refused:
+            raise Error(String("KNeighborsClassifier.predict_proba") + ": the one-array form answered a fit of several outputs")
+        if len(parts) != len(counts):
+            raise Error(String("KNeighborsClassifier.predict_proba") + ": " + String(len(parts)) + " parts, want " + String(len(counts)))
+        for j in range(len(parts)):  # small-loop(the fit's outputs)
+            if len(parts[j]) != 12 * counts[j]:
+                raise Error(String("KNeighborsClassifier.predict_proba") + ": part " + String(j) + " holds " + String(len(parts[j])) + " values")
+        var one = KNeighborsClassifier()
+        one.fit(x, first, 12, 3)
+        var whole = one.predict_proba_outputs(x, 12, 3)
+        if len(whole) != 1 or len(whole[0]) != 12 * counts[0]:
+            raise Error(String("KNeighborsClassifier.predict_proba") + ": one output gives " + String(len(whole)) + " parts")
+        replayed += 1
+    if True:
+        var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+        var y: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]
+        var first: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+        var counts: List[Int] = [2, 3]
+        var m = RadiusNeighborsClassifier()
+        m.member.fit(f32_matrix(x, 12, 3, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 2, MEMBER_F64),
+                     MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        _ = len(y)  # (y is read through its address above: kept alive past the fit)
+        var parts = m.predict_proba_outputs(x, 12, 3)
+        var refused = False
+        try:
+            _ = m.predict_proba(x, 12, 3)
+        except:
+            refused = True
+        if not refused:
+            raise Error(String("RadiusNeighborsClassifier.predict_proba") + ": the one-array form answered a fit of several outputs")
+        if len(parts) != len(counts):
+            raise Error(String("RadiusNeighborsClassifier.predict_proba") + ": " + String(len(parts)) + " parts, want " + String(len(counts)))
+        for j in range(len(parts)):  # small-loop(the fit's outputs)
+            if len(parts[j]) != 12 * counts[j]:
+                raise Error(String("RadiusNeighborsClassifier.predict_proba") + ": part " + String(j) + " holds " + String(len(parts[j])) + " values")
+        var one = RadiusNeighborsClassifier()
+        one.fit(x, first, 12, 3)
+        var whole = one.predict_proba_outputs(x, 12, 3)
+        if len(whole) != 1 or len(whole[0]) != 12 * counts[0]:
+            raise Error(String("RadiusNeighborsClassifier.predict_proba") + ": one output gives " + String(len(whole)) + " parts")
+        replayed += 1
+    return replayed

@@ -6272,7 +6272,12 @@ fit!(model::MultiOutputClassifier, X, y = nothing; sample_weight = nothing, kwar
 const _M_MultiOutputClassifier_predict = _Method("MultiOutputClassifier", "predict", :t, _NO_TYPES; x_table = true)
 predict(model::MultiOutputClassifier, X; kwargs...) = _apply(model, _M_MultiOutputClassifier_predict, X, nothing, nothing, kwargs)
 const _M_MultiOutputClassifier_predict_proba = _Method("MultiOutputClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
-predict_proba(model::MultiOutputClassifier, X; kwargs...) = _apply(model, _M_MultiOutputClassifier_predict_proba, X, nothing, nothing, kwargs)
+"""
+    predict_proba(model::MultiOutputClassifier, X)
+
+When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
+"""
+predict_proba(model::MultiOutputClassifier, X; kwargs...) = _split_outputs(model, "n_classes_per_output_", _apply(model, _M_MultiOutputClassifier_predict_proba, X, nothing, nothing, kwargs))
 const _M_MultiOutputClassifier_score = _Method("MultiOutputClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::MultiOutputClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_MultiOutputClassifier_score, X, y, sample_weight, kwargs)
 export MultiOutputClassifier
@@ -10584,18 +10589,24 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `used_query_tile_` (scalar): Query batch size the last query ran with.
 - `n_candidate_distances_` (scalar): Set only by an ``algorithm='rbc'`` search (NearestNeighbors).
 - `outputs_2d_` (scalar): Whether `y` was 2-D at `fit`.
+- `n_classes_per_output_` ([o]): The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
 """
 const KNeighborsClassifier = Estimator{:KNeighborsClassifier}
 (::Type{Estimator{:KNeighborsClassifier}})(; n_neighbors = _UNSET, query_tile = _UNSET, weights = _UNSET, metric = _UNSET, algorithm = _UNSET, p = _UNSET, leaf_size = _UNSET, n_jobs = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KNeighborsClassifier}, (n_neighbors = n_neighbors, query_tile = query_tile, weights = weights, metric = metric, algorithm = algorithm, p = p, leaf_size = leaf_size, n_jobs = n_jobs, device = device), kwargs)
 _param_names(::Type{Estimator{:KNeighborsClassifier}}) = ("n_neighbors", "query_tile", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device")
-_attribute_names(::Type{Estimator{:KNeighborsClassifier}}) = (Symbol("classes_"), Symbol("n_samples_fit_"), Symbol("_fit_X"), Symbol("_y"), Symbol("n_features_in_"), Symbol("used_query_tile_"), Symbol("n_candidate_distances_"), Symbol("outputs_2d_"))
+_attribute_names(::Type{Estimator{:KNeighborsClassifier}}) = (Symbol("classes_"), Symbol("n_samples_fit_"), Symbol("_fit_X"), Symbol("_y"), Symbol("n_features_in_"), Symbol("used_query_tile_"), Symbol("n_candidate_distances_"), Symbol("outputs_2d_"), Symbol("n_classes_per_output_"))
 _methods(::Type{Estimator{:KNeighborsClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_KNeighborsClassifier_fit = _Method("KNeighborsClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::KNeighborsClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_KNeighborsClassifier_fit, X, y, nothing, kwargs)
 const _M_KNeighborsClassifier_predict = _Method("KNeighborsClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::KNeighborsClassifier, X; kwargs...) = _apply(model, _M_KNeighborsClassifier_predict, X, nothing, nothing, kwargs)
 const _M_KNeighborsClassifier_predict_proba = _Method("KNeighborsClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
-predict_proba(model::KNeighborsClassifier, X; kwargs...) = _apply(model, _M_KNeighborsClassifier_predict_proba, X, nothing, nothing, kwargs)
+"""
+    predict_proba(model::KNeighborsClassifier, X)
+
+When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
+"""
+predict_proba(model::KNeighborsClassifier, X; kwargs...) = _split_outputs(model, "n_classes_per_output_", _apply(model, _M_KNeighborsClassifier_predict_proba, X, nothing, nothing, kwargs))
 const _M_KNeighborsClassifier_score = _Method("KNeighborsClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::KNeighborsClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_KNeighborsClassifier_score, X, y, sample_weight, kwargs)
 export KNeighborsClassifier
@@ -10712,6 +10723,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `effective_metric_` (scalar): The metric the search uses.
 - `effective_metric_params_` ([k]): The metric's extra parameters.
 - `outputs_2d_` (scalar): Whether `y` was 2-D at `fit`.
+- `n_classes_per_output_` ([o]): The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
 - `outlier_label_` ([o]): The label given to a query with no neighbor, per output (None when no outlier rule is set).
 """
 const RadiusNeighborsClassifier = Estimator{:RadiusNeighborsClassifier}
@@ -10720,14 +10732,19 @@ _model_file(::Type{Estimator{:RadiusNeighborsClassifier}}) = false
 _answers(::Type{Estimator{:RadiusNeighborsClassifier}}) = Dict{String,Tuple}("effective_metric_params_" => (:dict_keys, String["p"]))
 _param_types(::Type{Estimator{:RadiusNeighborsClassifier}}) = _T_RadiusNeighborsClassifier
 _param_names(::Type{Estimator{:RadiusNeighborsClassifier}}) = ("radius", "weights", "algorithm", "leaf_size", "p", "metric", "outlier_label", "metric_params", "n_jobs", "device")
-_attribute_names(::Type{Estimator{:RadiusNeighborsClassifier}}) = (Symbol("classes_"), Symbol("n_samples_fit_"), Symbol("_fit_X"), Symbol("_y"), Symbol("n_features_in_"), Symbol("effective_metric_"), Symbol("effective_metric_params_"), Symbol("outputs_2d_"), Symbol("outlier_label_"))
+_attribute_names(::Type{Estimator{:RadiusNeighborsClassifier}}) = (Symbol("classes_"), Symbol("n_samples_fit_"), Symbol("_fit_X"), Symbol("_y"), Symbol("n_features_in_"), Symbol("effective_metric_"), Symbol("effective_metric_params_"), Symbol("outputs_2d_"), Symbol("n_classes_per_output_"), Symbol("outlier_label_"))
 _methods(::Type{Estimator{:RadiusNeighborsClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_RadiusNeighborsClassifier_fit = _Method("RadiusNeighborsClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RadiusNeighborsClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_RadiusNeighborsClassifier_fit, X, y, nothing, kwargs)
 const _M_RadiusNeighborsClassifier_predict = _Method("RadiusNeighborsClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::RadiusNeighborsClassifier, X; kwargs...) = _apply(model, _M_RadiusNeighborsClassifier_predict, X, nothing, nothing, kwargs)
 const _M_RadiusNeighborsClassifier_predict_proba = _Method("RadiusNeighborsClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
-predict_proba(model::RadiusNeighborsClassifier, X; kwargs...) = _apply(model, _M_RadiusNeighborsClassifier_predict_proba, X, nothing, nothing, kwargs)
+"""
+    predict_proba(model::RadiusNeighborsClassifier, X)
+
+When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
+"""
+predict_proba(model::RadiusNeighborsClassifier, X; kwargs...) = _split_outputs(model, "n_classes_per_output_", _apply(model, _M_RadiusNeighborsClassifier_predict_proba, X, nothing, nothing, kwargs))
 const _M_RadiusNeighborsClassifier_score = _Method("RadiusNeighborsClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::RadiusNeighborsClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_RadiusNeighborsClassifier_score, X, y, sample_weight, kwargs)
 export RadiusNeighborsClassifier

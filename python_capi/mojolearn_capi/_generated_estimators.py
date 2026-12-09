@@ -87,7 +87,7 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _held_of, _Contained, _contain, _scalar_dict, _shaped,
                        _rank3, _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,
                        _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,
-                       _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed,
+                       _structured_y, _SplitFields, _lead_rows, _keyed,
                        _steps_answer,
                        _torch_inputs, _torch_answer)
 
@@ -9480,7 +9480,9 @@ class MultiOutputClassifier(_Estimator):
         return self._apply(_M_MultiOutputClassifier_predict, X, None, None, None)
 
     def predict_proba(self, X):
-        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted
+        `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output,
+        output j's having `n_classes_per_output_[j]` columns; otherwise one array.
 
         Parameters
         ----------
@@ -9491,7 +9493,7 @@ class MultiOutputClassifier(_Estimator):
         -------
         array of shape [n,k]
         """
-        return _split_cols(self._apply(_M_MultiOutputClassifier_predict_proba, X, None, None, None), self.classes_)
+        return self._split_outputs(self._apply(_M_MultiOutputClassifier_predict_proba, X, None, None, None), b'n_classes_per_output_')
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -24426,12 +24428,14 @@ class KNeighborsClassifier(_Estimator):
         Set only by an ``algorithm='rbc'`` search (NearestNeighbors).
     outputs_2d_ : scalar
         Whether `y` was 2-D at `fit`.
+    n_classes_per_output_ : array of shape [o]
+        The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
     """
 
     _NAME = 'KNeighborsClassifier'
     _PARAMS = ('n_neighbors', 'query_tile', 'weights', 'metric', 'algorithm', 'p', 'leaf_size', 'n_jobs', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_', 'outputs_2d_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_', 'outputs_2d_', 'n_classes_per_output_')
     _FIT = _M_KNeighborsClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-knn-1'
@@ -24473,7 +24477,9 @@ class KNeighborsClassifier(_Estimator):
         return self._apply(_M_KNeighborsClassifier_predict, X, None, None, None)
 
     def predict_proba(self, X):
-        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted
+        `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output,
+        output j's having `n_classes_per_output_[j]` columns; otherwise one array.
 
         Parameters
         ----------
@@ -24484,7 +24490,7 @@ class KNeighborsClassifier(_Estimator):
         -------
         array of shape [n,c]
         """
-        return _split_cols(self._apply(_M_KNeighborsClassifier_predict_proba, X, None, None, None), self.classes_)
+        return self._split_outputs(self._apply(_M_KNeighborsClassifier_predict_proba, X, None, None, None), b'n_classes_per_output_')
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -24574,6 +24580,7 @@ class KNeighborsClassifier(_Estimator):
     used_query_tile_ = _Attribute('used_query_tile_', 0, -1, 'Query batch size the last query ran with.')
     n_candidate_distances_ = _Attribute('n_candidate_distances_', 0, -1, "Set only by an ``algorithm='rbc'`` search (NearestNeighbors).")
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
+    n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).')
 
 
 # ---- KNeighborsRegressor
@@ -24925,6 +24932,8 @@ class RadiusNeighborsClassifier(_Estimator):
         The metric's extra parameters.
     outputs_2d_ : scalar
         Whether `y` was 2-D at `fit`.
+    n_classes_per_output_ : array of shape [o]
+        The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
     outlier_label_ : array of shape [o]
         The label given to a query with no neighbor, per output (None when no outlier rule is set).
     """
@@ -24933,7 +24942,7 @@ class RadiusNeighborsClassifier(_Estimator):
     _PARAMS = ('radius', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', 'outlier_label', 'metric_params', 'n_jobs', 'device')
     _VALUE_TYPES = {'outlier_label': 'int|str|array|None', 'metric_params': 'dict|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'effective_metric_', 'effective_metric_params_', 'outputs_2d_', 'outlier_label_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'effective_metric_', 'effective_metric_params_', 'outputs_2d_', 'n_classes_per_output_', 'outlier_label_')
     _FIT = _M_RadiusNeighborsClassifier_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for RadiusNeighborsClassifier')
@@ -24978,7 +24987,9 @@ class RadiusNeighborsClassifier(_Estimator):
         return self._apply(_M_RadiusNeighborsClassifier_predict, X, None, None, None)
 
     def predict_proba(self, X):
-        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted
+        `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output,
+        output j's having `n_classes_per_output_[j]` columns; otherwise one array.
 
         Parameters
         ----------
@@ -24989,7 +25000,7 @@ class RadiusNeighborsClassifier(_Estimator):
         -------
         array of shape [n,c]
         """
-        return _split_cols(self._apply(_M_RadiusNeighborsClassifier_predict_proba, X, None, None, None), self.classes_)
+        return self._split_outputs(self._apply(_M_RadiusNeighborsClassifier_predict_proba, X, None, None, None), b'n_classes_per_output_')
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -25060,6 +25071,7 @@ class RadiusNeighborsClassifier(_Estimator):
     effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
     effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.", {'p': 'p'})
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
+    n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).')
     outlier_label_ = _Attribute('outlier_label_', 1, -1, 'The label given to a query with no neighbor, per output (None when no outlier rule is set).')
 
 

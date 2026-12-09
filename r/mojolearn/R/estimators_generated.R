@@ -737,7 +737,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "781838398443343234"
+.ml_schema_hash <- "1136416063521475032"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, fold_pairs = 17L)
@@ -1159,7 +1159,7 @@
     model_file = TRUE),
   MultiOutputClassifier = list(r_class = "mojolearn_multi_output_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     values = c(estimator = "estimator", n_jobs = "int|None", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), predict_proba = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), predict_proba = list(output = "rows", shape = "[n,k]", split_by = "n_classes_per_output_"), score = list(output = "scalar", shape = NULL)),
     attributes = c("n_features_in_", "classes_", "estimators_", "n_classes_per_output_"),
     readings = c(estimator = "estimator"),
     model_file = TRUE),
@@ -1837,8 +1837,8 @@
     model_file = TRUE),
   KNeighborsClassifier = list(r_class = "mojolearn_k_neighbors_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
     values = c(n_neighbors = "int", query_tile = "int", weights = "str|None", metric = "str", algorithm = "str", p = "float", leaf_size = "int", n_jobs = "int|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), kneighbors = list(output = "rows", shape = "[n,k]", params = c(n_neighbors = "int|None", return_distance = "bool"), query = 1L, call = "result", outputs = c("distances", "indices")), radius_neighbors = list(output = "result", shape = NULL, params = c(radius = "float|None", return_distance = "bool", sort_results = "bool"), query = 8L, call = "result", outputs = c("indptr", "indices", "distances")), radius_neighbors_graph = list(output = "result", shape = NULL, params = c(radius = "float|None", mode = "str", sort_results = "bool"), query = 9L, call = "result", outputs = c("indptr", "indices", "data"))),
-    attributes = c("classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "used_query_tile_", "n_candidate_distances_", "outputs_2d_"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]", split_by = "n_classes_per_output_"), score = list(output = "scalar", shape = NULL), kneighbors = list(output = "rows", shape = "[n,k]", params = c(n_neighbors = "int|None", return_distance = "bool"), query = 1L, call = "result", outputs = c("distances", "indices")), radius_neighbors = list(output = "result", shape = NULL, params = c(radius = "float|None", return_distance = "bool", sort_results = "bool"), query = 8L, call = "result", outputs = c("indptr", "indices", "distances")), radius_neighbors_graph = list(output = "result", shape = NULL, params = c(radius = "float|None", mode = "str", sort_results = "bool"), query = 9L, call = "result", outputs = c("indptr", "indices", "data"))),
+    attributes = c("classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "used_query_tile_", "n_candidate_distances_", "outputs_2d_", "n_classes_per_output_"),
     positions = c("indices"),
     model_file = TRUE),
   KNeighborsRegressor = list(r_class = "mojolearn_k_neighbors_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
@@ -1855,8 +1855,8 @@
     model_file = TRUE),
   RadiusNeighborsClassifier = list(r_class = "mojolearn_radius_neighbors_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
     values = c(radius = "float", weights = "str|None", algorithm = "str", leaf_size = "int", p = "float", metric = "str", outlier_label = "int|str|array|None", metric_params = "dict|None", n_jobs = "int|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), radius_neighbors = list(output = "result", shape = NULL, params = c(radius = "float|None", return_distance = "bool", sort_results = "bool"), query = 8L, call = "result", outputs = c("indptr", "indices", "distances")), radius_neighbors_graph = list(output = "result", shape = NULL, params = c(radius = "float|None", mode = "str", sort_results = "bool"), query = 9L, call = "result", outputs = c("indptr", "indices", "data"))),
-    attributes = c("classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_", "outlier_label_"),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]", split_by = "n_classes_per_output_"), score = list(output = "scalar", shape = NULL), radius_neighbors = list(output = "result", shape = NULL, params = c(radius = "float|None", return_distance = "bool", sort_results = "bool"), query = 8L, call = "result", outputs = c("indptr", "indices", "distances")), radius_neighbors_graph = list(output = "result", shape = NULL, params = c(radius = "float|None", mode = "str", sort_results = "bool"), query = 9L, call = "result", outputs = c("indptr", "indices", "data"))),
+    attributes = c("classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_", "n_classes_per_output_", "outlier_label_"),
     positions = c("indices"),
     model_file = FALSE,
     answers = list("effective_metric_params_" = list(form = "dict_keys", keys = c("p")))),
@@ -4287,6 +4287,7 @@ multi_output_regressor <- function(estimator, ..., n_jobs = NULL, numeric_mode =
 #' @param numeric_mode Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
 #' @param device Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
 #' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @details predict_proba(): When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
 #' @return an unfitted model; `fit()` returns the fitted one.
 multi_output_classifier <- function(estimator, ..., n_jobs = NULL, numeric_mode = NULL, device = NULL) {
   .ml_model("MultiOutputClassifier", c(list(estimator = estimator, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device)[c(!missing(estimator), !missing(n_jobs), !missing(numeric_mode), !missing(device))], .ml_extra("multi_output_classifier", 1L, ...)))
@@ -6287,6 +6288,7 @@ nearest_neighbors <- function(n_neighbors = 5, query_tile = 0, ..., radius = 1.0
 #' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)
 #' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
 #' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @details predict_proba(): When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
 #' @return an unfitted model; `fit()` returns the fitted one.
 k_neighbors_classifier <- function(n_neighbors = 5, query_tile = 0, ..., weights = "uniform", metric = "euclidean", algorithm = "brute", p = 2, leaf_size = 30, n_jobs = NULL, device = NULL) {
   .ml_model("KNeighborsClassifier", c(list(n_neighbors = n_neighbors, query_tile = query_tile, weights = weights, metric = metric, algorithm = algorithm, p = p, leaf_size = leaf_size, n_jobs = n_jobs, device = device)[c(!missing(n_neighbors), !missing(query_tile), !missing(weights), !missing(metric), !missing(algorithm), !missing(p), !missing(leaf_size), !missing(n_jobs), !missing(device))], .ml_extra("k_neighbors_classifier", 2L, ...)))
@@ -6335,6 +6337,7 @@ radius_neighbors <- function(radius = 1.0, ..., metric = "euclidean", algorithm 
 #' @param n_jobs Accepted for scikit-learn compatibility; not read. (default NULL)
 #' @param device Where the estimator runs: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
 #' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @details predict_proba(): When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
 #' @return an unfitted model; `fit()` returns the fitted one.
 radius_neighbors_classifier <- function(radius = 1.0, ..., weights = "uniform", algorithm = "auto", leaf_size = 30, p = 2, metric = "minkowski", outlier_label = NULL, metric_params = NULL, n_jobs = NULL, device = NULL) {
   .ml_model("RadiusNeighborsClassifier", c(list(radius = radius, weights = weights, algorithm = algorithm, leaf_size = leaf_size, p = p, metric = metric, outlier_label = outlier_label, metric_params = metric_params, n_jobs = n_jobs, device = device)[c(!missing(radius), !missing(weights), !missing(algorithm), !missing(leaf_size), !missing(p), !missing(metric), !missing(outlier_label), !missing(metric_params), !missing(n_jobs), !missing(device))], .ml_extra("radius_neighbors_classifier", 1L, ...)))

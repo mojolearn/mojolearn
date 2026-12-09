@@ -203,13 +203,14 @@ use crate::runtime::{
     Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,
     NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,
     AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,
+    PerOutput,
 };
 #[allow(unused_imports)]
 use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tuple_rows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 781838398443343234;
+pub const SCHEMA_HASH: i64 = 1136416063521475032;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -18431,16 +18432,30 @@ impl MultiOutputClassifier {
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
+    ///
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
-        self.inner.call_rows(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
+        let answer: Matrix<f64> = self.inner.call_rows(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
+        Ok(answer)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
+        self.inner.call_into(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
+    ///
+    /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f64>> {
+        self.inner.call_split(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -48224,16 +48239,30 @@ impl KNeighborsClassifier {
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
+        let answer: Matrix<f32> = self.inner.call_rows(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
+        Ok(answer)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
+        self.inner.call_into(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f32>> {
+        self.inner.call_split(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -48340,6 +48369,11 @@ impl KNeighborsClassifier {
     /// Whether `y` was 2-D at `fit` (`scalar`, BOOL).
     pub fn outputs_2d_(&self) -> Result<bool> {
         self.inner.attribute_bool(c"outputs_2d_")
+    }
+
+    /// The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (`[o]`, I64).
+    pub fn n_classes_per_output_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_classes_per_output_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -49121,16 +49155,30 @@ impl RadiusNeighborsClassifier {
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
+        let answer: Matrix<f32> = self.inner.call_rows(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
+        Ok(answer)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
+        self.inner.call_into(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f32>> {
+        self.inner.call_split(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -49222,6 +49270,11 @@ impl RadiusNeighborsClassifier {
     /// Whether `y` was 2-D at `fit` (`scalar`, BOOL).
     pub fn outputs_2d_(&self) -> Result<bool> {
         self.inner.attribute_bool(c"outputs_2d_")
+    }
+
+    /// The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (`[o]`, I64).
+    pub fn n_classes_per_output_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_classes_per_output_")
     }
 
     /// The label given to a query with no neighbor, per output (None when no outlier rule is set) (`[o]`, labels).

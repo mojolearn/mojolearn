@@ -2240,7 +2240,7 @@ def split_cases_go(conformance, by_name):
                 "\t\t\tt.Fatalf(\"fit on one output: %v\", err)", "\t\t}",
                 "\t\twhole, err := one.%s(x)" % fn,
                 "\t\tif err != nil || len(whole) != 1 || whole[0].Rows != %d || whole[0].Cols != counts[0] {" % rows,
-                "\t\t\tt.Errorf(\"one output: %d parts (%v), want one %d x %d\", len(whole), err, %d, counts[0])" % rows,
+                "\t\t\tt.Errorf(\"one output: %%d parts (%%v), want one %%d x %%d\", len(whole), err, %d, counts[0])" % rows,
                 "\t\t}", "\t})"]
     out += ["\t_ = t", "}", ""]
     return out
