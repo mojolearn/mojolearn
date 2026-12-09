@@ -20,7 +20,8 @@ TestSuite wrapper is checks/native_tests/signal_spectral_check.mojo.
              at the observation times to 1e-9
   FAP        'single' at z = 0 is 1 and at z = 1 is 0 and decreases with z; 'baluev' >= 'single' (exp(-tau) <= 1)
 """
-from std.math import cos, sin, sqrt, atan2, exp, log, lgamma
+from std.math import cos, sin, sqrt, atan2, lgamma
+from checks.numerics import portable_exp64, portable_log64
 from core.d64_words import dw, dv
 from checks.native_tests.testsuite_cases import require
 from signal.design_words import DW
@@ -506,35 +507,37 @@ def check_lombscargle_weights_and_tau() raises:
 
 
 def _ref_log1p(x: Float64) -> Float64:
-    """log(1 + x) to a few ulps from the std log (Goldberg: log(u) x / (u - 1), u = 1 + x rounded)."""
+    """log(1 + x) to a few ulps (Goldberg: log(u) x / (u - 1), u = 1 + x rounded; Cephes log)."""
     var u = 1.0 + x
     if u == 1.0:
         return x
-    return log(u) * (x / (u - 1.0))
+    return portable_log64(u) * (x / (u - 1.0))
 
 
 def _ref_expm1(x: Float64) -> Float64:
-    """exp(x) - 1 to a few ulps from the std exp and log (Kahan: (u - 1) x / log(u), u = exp(x))."""
-    var u = exp(x)
+    """exp(x) - 1 to a few ulps (Kahan: (u - 1) x / log(u), u = exp(x); Cephes exp and log)."""
+    var u = portable_exp64(x)
     if u == 1.0:
         return x
     if u - 1.0 == -1.0:
         return -1.0
-    return (u - 1.0) * (x / log(u))
+    return (u - 1.0) * (x / portable_log64(u))
 
 
 def _ref_pow(x: Float64, p: Float64) -> Float64:
-    """x^p for x > 0 as exp(p log x): |p log x| ulps (~1e-15 relative here)."""
-    return exp(p * log(x))
+    """x^p for x > 0 as exp(p log x): |p log x| ulps (~1e-15 relative here; Cephes exp and log)."""
+    return portable_exp64(p * portable_log64(x))
 
 
 def check_fap_tails() raises:
     """'naive' and 'baluev' in their small tails against astropy's formulas evaluated in std float64 (-expm1(N_eff
     log1p(-fap_s)); -expm1(-tau) + fap_s exp(-tau)): 1e-12 relative, down to fap ~ 1e-14. native-fix2 (2026-12-08):
-    the reference's log1p / expm1 / pow are built here from the std log and exp (`_ref_log1p`, `_ref_expm1`,
-    `_ref_pow`): the std log1p / expm1 / pow chain gave 'naive' at z = 0.3 as 0.007721113315665794, 4.2e-12 off
-    the value worked by hand to 1e-15 (the Taylor series of e^-0.1652359... and of 1 - e^-b, b = 201.4 x
-    -log1p(-0.7^28.5)): 0.0077211133156984, which the kernel returned (0.00772111331569837)."""
+    the reference's exp / log1p / expm1 / pow are built here on checks/numerics.mojo's Cephes `portable_exp64` /
+    `portable_log64` (`_ref_log1p`, `_ref_expm1`, `_ref_pow`), not the std functions: the std chain gave 'naive' at
+    z = 0.3 as 0.007721113315665794, 4.2e-12 off the value worked by hand to ~1e-14 relative (the Taylor series of
+    e^-0.1652359... and of 1 - e^-b, b = -201.4 log1p(-0.7^28.5)): 0.0077211133156984, which the kernel returned
+    (0.00772111331569837) and which anchors the check below independently of every exp and log here. (The same
+    std-exp error showed in survx's check, 4.4e-14 at e^-0.7.)"""
     var n = 60
     var x = List[Float64]()
     for i in range(n):
@@ -554,12 +557,14 @@ def check_fap_tails() raises:
     var nk = Float64(n - 3)
     var w_eff = 2.0 * sqrt(4.0 * _PI * var_t)
     var n_eff = 2.0 * (x[n - 1] - x[0])
-    var gam = sqrt(2.0 / nh) * exp(lgamma(nh / 2.0) - lgamma((nh - 1.0) / 2.0))
+    var gam = sqrt(2.0 / nh) * portable_exp64(lgamma(nh / 2.0) - lgamma((nh - 1.0) / 2.0))
+    require(abs(naive[0] - 0.0077211133156984) <= 1e-12 * 0.0077211133156984, "FAP: 'naive' at z = 0.3 against the "
+            + "value worked by hand: " + String(naive[0]))
     for i in range(len(z)):
         var fap_s = _ref_pow(1.0 - z[i], 0.5 * nk)
         var want_naive = -_ref_expm1(n_eff * _ref_log1p(-fap_s))
         var tau = gam * w_eff * _ref_pow(1.0 - z[i], 0.5 * (nk - 1.0)) * sqrt(0.5 * nh * z[i])
-        var want_baluev = -_ref_expm1(-tau) + fap_s * exp(-tau)
+        var want_baluev = -_ref_expm1(-tau) + fap_s * portable_exp64(-tau)
         require(abs(naive[i] - want_naive) <= 1e-12 * want_naive, "FAP: 'naive' at z = " + String(z[i]) + ": "
                 + String(naive[i]) + " vs " + String(want_naive))
         require(abs(baluev[i] - want_baluev) <= 1e-12 * want_baluev, "FAP: 'baluev' at z = " + String(z[i]) + ": "

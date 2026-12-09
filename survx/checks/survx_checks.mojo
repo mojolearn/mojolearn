@@ -26,6 +26,7 @@ F_1 + F_2 + S = 1 at every time. At x = 3 with beta = (1, 0.5) the steps are 0.2
 stays in [0, 1], never decreases, and the two sum to 1 - exp(-(A_1 + A_2)).
 """
 from std.math import exp, log, sqrt
+from checks.numerics import portable_exp64
 from checks.native_tests.testsuite_cases import require
 from survival.common import F64P, normal_quantile
 from core.d64_words import dw, dv
@@ -312,7 +313,7 @@ def _csh_split(h1: List[Float64], h2: List[Float64], r1: Float64, r2: Float64, w
         var a1 = h1[u] * r1
         var a2 = h2[u] * r2
         var step = a1 + a2
-        var stay = exp(-step)
+        var stay = portable_exp64(-step)
         f += s * (1.0 - stay) * ((a1 if which == 0 else a2) / step)
         s *= stay
         res.append(f)
@@ -349,13 +350,19 @@ def check_csh_two_causes() raises:
     var h2: List[Float64] = [0.1, 0.4]
     var f1 = _csh_split(h1, h2, 1.0, 1.0, 0)
     var f2 = _csh_split(h1, h2, 1.0, 1.0, 1)
-    var surv: List[Float64] = [1.0, exp(-0.3), exp(-1.0), exp(-1.0)]
+    var surv: List[Float64] = [1.0, portable_exp64(-0.3), portable_exp64(-1.0), portable_exp64(-1.0)]
     # every message carries the four words and the wants (nfix 2026-12-06: the Linux run of 77389f4a07 failed "CS F_1
     # after the last time" with no value, while the product body and this reference agree term for term by reading)
     var said = (" got F_1 " + String(got1[0]) + ", " + String(got1[1]) + ", " + String(got1[2]) + ", "
                 + String(got1[3]) + "; F_2 " + String(got2[0]) + ", " + String(got2[1]) + ", " + String(got2[2]) + ", "
                 + String(got2[3]) + "; want F_1 0, " + String(f1[0]) + ", " + String(f1[1]) + ", " + String(f1[1])
                 + "; F_2 0, " + String(f2[0]) + ", " + String(f2[1]) + ", " + String(f2[1]))
+    # native-fix2 (2026-12-08): the reference's exp is checks/numerics.mojo `portable_exp64` (Cephes, ~1 ulp), not the
+    # std exp: with the std exp the reference's F_1 after the last time was 0.33261875838330307, 4.4e-14 off, while
+    # the kernel's 0.3326187583832586 equals the value worked by hand from e^-0.3 = 0.740818220681717866 and e^-0.7 =
+    # 0.496585303791409515: (1 - e^-0.3) 2 / 3 + e^-0.3 (1 - e^-0.7) 3 / 7 = 0.33261875838325871 (anchored below,
+    # independent of any exp in this file)
+    require(_near(got1[2], 0.33261875838325871, 1e-14), "CS F_1 after the last time, worked by hand:" + said)
     require(got1[0] == 0.0 and got2[0] == 0.0, "CS before the first time:" + said)
     require(_near(got1[1], f1[0], 1e-14) and _near(got2[1], f2[0], 1e-14), "CS at the first time:" + said)
     require(_near(got1[2], f1[1], 1e-14) and _near(got1[3], f1[1], 1e-14), "CS F_1 after the last time:" + said)
@@ -363,15 +370,15 @@ def check_csh_two_causes() raises:
     for j in range(4):
         require(_near(got1[j] + got2[j] + surv[j], 1.0, 1e-14), "CS F_1 + F_2 + S = 1 at " + String(j))
     # the large linear predictor: the definition's values, and a probability at every time
-    var r1 = exp(3.0)
-    var r2 = exp(1.5)
+    var r1 = portable_exp64(3.0)
+    var r2 = portable_exp64(1.5)
     var g1 = _csh_split(h1, h2, r1, r2, 0)
     var g2 = _csh_split(h1, h2, r1, r2, 1)
     require(big[0] == 0.0 and big2[0] == 0.0, "CS large x . beta before the first time")
     require(_near(big[1], g1[0], 1e-14) and _near(big2[1], g2[0], 1e-14), "CS large x . beta at the first time")
     require(_near(big[3], g1[1], 1e-14) and _near(big2[3], g2[1], 1e-14), "CS large x . beta after the last time")
     var a_all = (0.2 + 0.3) * r1 + (0.1 + 0.4) * r2
-    require(_near(big[3] + big2[3], 1.0 - exp(-a_all), 1e-14), "CS large x . beta: F_1 + F_2 = 1 - S")
+    require(_near(big[3] + big2[3], 1.0 - portable_exp64(-a_all), 1e-14), "CS large x . beta: F_1 + F_2 = 1 - S")
     for j in range(4):
         require(big[j] >= 0.0 and big2[j] >= 0.0, "CS large x . beta: incidence >= 0 at " + String(j))
         require(big[j] + big2[j] <= 1.0, "CS large x . beta: F_1 + F_2 <= 1 at " + String(j))
