@@ -106,19 +106,10 @@ def _scaler_direct(device: Int) raises -> Int:
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     var seam = split_int(pp, np, 0)
-    if seam == SEAM_PREP_ENTRY:
-        split_put_result(result, prep_entry_address(_entry(split_int(pp, np, 1))))
-    elif seam == SEAM_PREP_SCALER_DIRECT:
-        split_put_result(result, _scaler_direct(split_int(pp, np, 1)))
-    elif seam == SEAM_PREP_R2_VALUE:
-        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _r2_value(
-            split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
-    elif seam == SEAM_PREP_R2_WEIGHTED_VALUE:
-        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _r2_weighted_value(
-            split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4))
-    elif seam == SEAM_PREP_SCRUBLET_PUBLISH:
-        scrublet_ops_publish_column()
-    elif seam == SEAM_PREP_CLS_RUN:
+    # audit2-seams (2026-12-09): the whole runs first (502 per program run of a covariance function call, 252 / 253 per
+    # score call: 502 was asked after the five others), then the entry tables (once per entry per process: the front
+    # keeps them, SplitPrepEntries), the Scaler word (per route) and the Scrublet publication (per construction)
+    if seam == SEAM_PREP_CLS_RUN:
         # lane untangle2-map (502): one whole classifier program run, x_prep/seam_cls_run.mojo's single form's statements
         # (audit untangle2-map G: each pointer held in a `var` before its pointee is passed, `kept` as the `mut` word)
         var plan_at = MutPointer[ClsRunPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
@@ -128,15 +119,27 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         var done_at = MutPointer[Optional[ClsBorrowedDone], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
         done_at[] = Optional[ClsBorrowedDone](cls_borrowed_run_body(plan_at[], program_at[], sources_at[],
                                                                     split_int(pp, np, 1), kept_at[]))
+    elif seam == SEAM_PREP_R2_VALUE:
+        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _r2_value(
+            split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+    elif seam == SEAM_PREP_R2_WEIGHTED_VALUE:
+        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _r2_weighted_value(
+            split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4))
+    elif seam == SEAM_PREP_ENTRY:
+        split_put_result(result, prep_entry_address(_entry(split_int(pp, np, 1))))
+    elif seam == SEAM_PREP_SCALER_DIRECT:
+        split_put_result(result, _scaler_direct(split_int(pp, np, 1)))
+    elif seam == SEAM_PREP_SCRUBLET_PUBLISH:
+        scrublet_ops_publish_column()
     else:
         raise split_not_here("prep", "seam " + String(seam))
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    if operation == SPLIT_OP_HELLO:
-        split_unit_hello(SPLIT_UNIT_PREP, aa, na)
-    elif operation == SPLIT_OP_SEAM:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams: first (per program run, score call); HELLO is once per process
         _seam(aa, na, pp, np, result)
+    elif operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_PREP, aa, na)
     elif operation == SPLIT_OP_NEW_KIND:
         split_put_result(result, -1)
     elif operation == SPLIT_OP_WORDS:
