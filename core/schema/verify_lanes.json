@@ -7,7 +7,7 @@
      "expect": {"values": [0.5, 0.5, 0.5, 0.5, 0.5], "atol": 0.0},
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
-       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.0]}], "as": "$w"},
        {"method": "matmul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$o"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$o"}], "as": "$p"},
        {"method": "optimizer", "values": [{"key": "kind", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.125}], "as": "$opt"},
@@ -260,10 +260,10 @@
      "fit_source": {"batch_size": 12}},
 
     {"lane": "distributed.program_array", "profile": "distributed", "old_case": "(lane driver-gaps) Program.fit on arrays (the period lane's partner)",
-     "note": "genfix6 (lane driver-gaps W-DG7): distributed.session_custom's program (x @ w captured, w a (4, 1) ramp) trained in place by Program.fit on arrays (ramp inputs 19 x 4, ramp targets 19 x 1, targets=True: the inputs then the targets in the array block), Adam lr 0.01, mse, 3 epochs, batches of 7, shuffle=False; the digest is run() on the ramp inputs. Tamper: the fit's first input word. Reference OWED until the CPU column's record.",
+     "note": "genfix6 (lane driver-gaps W-DG7): distributed.session_custom's program (x @ w captured, w a (4, 1) ramp) trained in place by Program.fit on arrays (ramp inputs 19 x 4, ramp targets 19 x 1, targets=True: the inputs then the targets in the array block), Adam lr 0.01, mse, 3 epochs, batches of 7, shuffle=False; the digest is run() on the ramp inputs. Tamper: the fit's first input word. Reference OWED until the CPU column's record. The placeholder is captured at the run's shape (19, 4): a plain run keeps the captured shape (the fit reads the rank only).",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
-       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [19, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 1]}], "as": "$w"},
        {"method": "matmul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$o"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$o"}], "as": "$p"},
@@ -274,10 +274,10 @@
 
     {"lane": "distributed.program_array_period", "profile": "distributed", "old_case": "(lane driver-gaps) Program.fit(checkpoint_every=) on arrays",
      "same_as": "distributed.program_array",
-     "note": "genfix6 (lane driver-gaps W-DG7): distributed.program_array with checkpoint_every=1 and a checkpoint_path: save_training's file written after every batch from inside the loop (autograd/program_runtime.mojo's PERIODIC instance, THE ARRAY POSITION, record version 3) changes nothing the fit computes (same_as). Fault arm: autograd/sabotage/driver_gaps_array_position_lost.patch (native check program_periodic_check case 1: the resume). Reference OWED until the CPU column's record.",
+     "note": "genfix6 (lane driver-gaps W-DG7): distributed.program_array with checkpoint_every=1 and a checkpoint_path: save_training's file written after every batch from inside the loop (autograd/program_runtime.mojo's PERIODIC instance, THE ARRAY POSITION, record version 3) changes nothing the fit computes (same_as). Fault arm: autograd/sabotage/driver_gaps_array_position_lost.patch (native check program_periodic_check case 1: the resume). Reference OWED until the CPU column's record. Captured at (19, 4) as distributed.program_array.",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
-       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [19, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 1]}], "as": "$w"},
        {"method": "matmul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$o"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$o"}], "as": "$p"},
@@ -313,7 +313,7 @@
      "expect": {"values": [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125], "atol": 2e-8},
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
-       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 4], "data": [0.0, 0.0, 0.0, 0.0]}], "as": "$w"},
        {"method": "matmul", "values": [{"key": "a", "ref": "$a"}, {"key": "b", "ref": "$w"}], "as": "$o"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$a"}, {"key": "outputs", "ref": "$o"}], "as": "$p"},
        {"method": "optimizer", "values": [{"key": "kind", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.125}], "as": "$opt"},
@@ -626,8 +626,8 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [0.5, 0.5, 0.5, 0.5, 0.5], "atol": 0.0},
      "calls": [
-       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
-       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$w"},
+       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [5, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.0]}], "as": "$w"},
        {"method": "matmul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$o"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$o"}], "as": "$p"},
        {"method": "optimizer", "values": [{"key": "kind", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.125}], "as": "$opt"},
@@ -641,11 +641,11 @@
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [0.5, 0.5, 0.5, 0.5, 0.5], "atol": 0.0},
      "calls": [
-       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
-       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$w"},
+       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [5, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.0]}], "as": "$w"},
        {"method": "matmul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$o"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$o"}], "as": "$p"},
-       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 3.0}], "as": "$v"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [3.0]}], "as": "$v"},
        {"method": "matmul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$v"}], "as": "$ov"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$ov"}], "as": "$other"},
        {"method": "sum", "values": [{"key": "x", "ref": "$x"}], "as": "$s"},
