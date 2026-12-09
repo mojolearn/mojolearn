@@ -51,9 +51,8 @@ classdef Model < handle
     end
 
     properties (SetAccess = private, Hidden)
-        % '' / 'text' / 'numeric' / 'logical': the MATLAB type of the labels the model was fitted on (only 'logical'
-        % changes an answer: the core's 0 / 1 labels shown as MATLAB's logical; the labels themselves are the core's)
-        LabelForm = ''
+        % (thin4-g2, row 29: LabelForm, the MATLAB type of the fit's labels, is deleted: the core answers logical labels
+        % as BOOL, which the gateway writes into a logical array)
         % lane adapt2 (nn2b2 W1, held arrays): the arrays the construction keeps (an optimizer's params), the model's
         % own single rows (never the caller's), replaced after every call by the values the core wrote; and their
         % original sizes (held_params reshapes them back)
@@ -1245,20 +1244,13 @@ classdef Model < handle
         % core takes exog in any rank: core/member_call_forms.mojo member_call_exog, tsa/forecast_member.mojo
         % forecast_exog_rows.)
 
-        function [y, form] = labels(y)
+        function y = labels(y)
             % Any y in MATLAB's types the gateway passes (THE LABELS RULE: no adapter encodes; ABI 14: nothing routed,
             % the core reads y by the method's schema): texts (a cell, a string or categorical array) as a column cell,
-            % logical as 0 / 1, numbers as they are; a vector as a column, a matrix as it is.
+            % logical and numbers as they are (thin4-g2, row 29: a logical y goes as MOJOLEARN_DTYPE_BOOL, the
+            % gateway's ml_y_of; its double() copy is deleted); a vector as a column, a matrix as it is.
             if isa(y, 'categorical') || mojolearn.Model.is_string(y)
                 y = cellstr(y);
-            end
-            if iscell(y)
-                form = 'text';
-            elseif islogical(y)
-                y = double(y);
-                form = 'logical';
-            else
-                form = 'numeric';
             end
             if isvector(y) || isempty(y)
                 y = y(:);
@@ -1808,11 +1800,10 @@ classdef Model < handle
             % cell of texts, a logical as 0 / 1), the mex passing MOJOLEARN_CLASSES_GIVEN: the core routes it by the
             % method's schema (labels encoded, targets cast, a y taken as given kept, a series in its form). A method
             % that takes no y sends none.
-            form = '';
             if ~bitand(inputs, c.inputs.y)
                 y = [];
             elseif ~isempty(y) || iscell(y)
-                [y, form] = mojolearn.Model.labels(y);
+                y = mojolearn.Model.labels(y);
             end
             [kk, kv, kt] = mojolearn.Model.keywords(kw, mi);
             flags = partial * mojolearn.Model.OP_PARTIAL_FIT;
@@ -1830,21 +1821,14 @@ classdef Model < handle
             obj.warn_notices();
             obj.IsFitted = true;
             s = obj.schema();
-            % (the labels come back from the core themselves: TEXT labels as a cell of texts; only a fit on logical
-            % labels is mapped back to MATLAB's logical type, `map_output`)
-            if ~partial || ~isempty(form)
-                obj.LabelForm = form;
-            end
+            % (the labels come back from the core themselves: TEXT labels as a cell of texts, logical labels logical)
             returns_model = core(4) == c.outputs.self || any(strcmp(method, {'fit', 'partial_fit'}));
             if returns_model && ~isempty(mi.result_object)
                 varargout = {obj.result_object(mi)};
             elseif returns_model
                 varargout = {obj};
             else
-                if numel(out) == 1 && ~isempty(out{1}) && core(4) == c.outputs.rows && ~(iscell(out{1}) && ~iscellstr(out{1}))
-                    out{1} = obj.map_output(core(6), out{1});
-                end
-                varargout = out;
+                varargout = out;  % (thin4-g2, row 29: logical labels come back logical from the core: no map_output)
             end
             if numel(varargout) < max(nargout, 1)
                 varargout(end + 1:max(nargout, 1)) = {[]};
@@ -1872,11 +1856,7 @@ classdef Model < handle
             end
             out = mojolearn.internal.mojolearn_mex('call', h, obj.Family, core(1), core(7), X, y, w);
             out = mojolearn.Model.formed_value(out);  % (lane adapters-thin K2: TEXT labels, THE LIST FORM)
-            if iscell(out) && ~iscellstr(out)
-                varargout = {out};  % (a list of one matrix per output: the answer as the core gives it)
-            else
-                varargout = {obj.map_output(core(6), out)};
-            end
+            varargout = {out};  % (a list of one matrix per output, or the labels: the answer as the core gives it)
             if max(nargout, 1) > 1
                 varargout(2:nargout) = {[]};
             end
@@ -2195,9 +2175,6 @@ classdef Model < handle
             end
             if result
                 varargout = mojolearn.Model.result_value(fn, fv, mi, n, meta);
-                if numel(fn) == 1 && form == c.outputs.rows && ~isa(varargout{1}, 'mojolearn.Model')
-                    varargout{1} = obj.map_output(core(6), varargout{1});
-                end
                 return;
             end
             if form ~= c.outputs.rows
@@ -2214,20 +2191,12 @@ classdef Model < handle
                 end
                 outs = {one};
             end
-            outs{1} = obj.map_output(core(6), outs{1});
             varargout = [outs, cell(1, max(n - numel(outs), 0))];
         end
 
-        function out = map_output(obj, role, out)
-            % An output by the method's role: a classifier's predictions are the core's labels themselves (ABI 14:
-            % TEXT labels a cell of texts, numbers in the fit's y dtype); of a fit on logical labels MATLAB's true /
-            % false; every other output as the core wrote it (cluster labels as the core labels them, positions from 1:
-            % the library adds the base).
-            c = mojolearn.Model.consts();
-            if role == c.roles.class_codes && strcmp(obj.LabelForm, 'logical')
-                out = out ~= 0;
-            end
-        end
+        % (thin4-g2, row 29: `map_output` and the LabelForm it read are deleted: a classifier's predictions are the core's
+        % labels themselves in every form, a fit on logical labels answering MATLAB's logical (the gateway's logical y
+        % goes as MOJOLEARN_DTYPE_BOOL and a BOOL answer is written into a logical array). Last at f1322d801b.)
 
         function v = attribute_models(obj, name, is_list)
             % A HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) as models that own their states, or

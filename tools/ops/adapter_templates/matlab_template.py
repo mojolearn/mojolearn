@@ -71,7 +71,7 @@ RUNTIME_VERBS = {"fit", "partial_fit", "predict", "transform", "inverse_transfor
 #: reachable through m.apply / m.attribute)
 RUNTIME_NAMES = {
     # Model.m
-    "Model", "Estimator", "Params", "IsFitted", "Handle", "Family", "LabelForm", "OP_FIT", "OP_SCORE",
+    "Model", "Estimator", "Params", "IsFitted", "Handle", "Family", "OP_FIT", "OP_SCORE",
     "OP_PARTIAL_FIT", "OP_NAMES", "apply", "attribute", "get_params", "set_params", "clone", "save_model",
     "save_state", "fitted_digest", "training_digest", "numeric_mode_used", "vendor_used", "is_live", "disp", "use",
     "column", "version", "load_model", "model_format", "restore_state", "shaped", "as_float", "check_result_object",
@@ -80,7 +80,7 @@ RUNTIME_NAMES = {
     "core_method", "core_outputs", "construct", "tree_value", "make", "types_of", "core_value", "is_model_list", "list_word",
     "nanoseconds", "is_string", "text_of", "pairs", "split_args", "method_args", "labels", "array_value", "warn",
     "keywords", "result_value", "adopt_field", "fields_struct", "field_name", "file_bytes", "show", "schema", "live",
-    "warn_notices", "fit_method", "call_method", "call_named", "map_output", "attribute_models", "compose",
+    "warn_notices", "fit_method", "call_method", "call_named", "attribute_models", "compose",
     "result_object", "param_value", "nested_model",
     # lane forms-b: the container forms, explicit folds, date-time ticks
     "apply_plain", "attribute_plain", "contain", "cell_items", "typed_row", "typed_item", "datetimes",

@@ -1146,8 +1146,9 @@ static int64_t ml_step_width(const ml_xarg *x) { return x->steps > 0 ? x->cols /
 
 /* y AS MATLAB HOLDS IT (ABI 14, row 4; lane adapters2): the core routes it by the method's schema (a fit passes
  * MOJOLEARN_CLASSES_GIVEN: labels encoded, targets cast, a y taken as given kept, a series in its form). A cell of
- * texts is TEXT labels (packed once); numbers by pointer column-major: double / single / int32 / int64 as they are; a
- * logical or another integer class widened once to double. A given y with no rows keeps a non-NULL address (Python's
+ * texts is TEXT labels (packed once); numbers by pointer column-major: double / single / int32 / int64 as they are, a
+ * logical as MOJOLEARN_DTYPE_BOOL (thin4-g2, row 29); another integer class widened once to double. A given y with no
+ * rows keeps a non-NULL address (Python's
  * y=[]: the core's empty-y words). */
 static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64_t *dtype) {
     *rows = 0;
@@ -1168,6 +1169,13 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
     if (mxGetNumberOfDimensions(y) != 2) ml_fail("y is a vector or a matrix");
     *rows = (int64_t)mxGetM(y);
     *cols = (int64_t)mxGetN(y);
+    if (mxIsLogical(y)) {
+        /* thin4-g2 (row 29): a logical y (MATLAB's one byte 0 / 1 each) as MOJOLEARN_DTYPE_BOOL by pointer: the core keeps
+         * bool labels (classes_ and predictions in BOOL, member_present_label_dtype) and casts targets once. (Deleted:
+         * Model.m `labels`' double(y) copy.) */
+        *dtype = MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        return ml_data(y);
+    }
     int64_t dt = ml_dtype_as_is(y);
     if (dt < 0) {
         *dtype = MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
@@ -2439,6 +2447,13 @@ static void cmd_method_outputs(ML_ARGS) {
  * writes into it (*dst_dtype: that dtype in MATLAB's layout; a dtype the core does not convert is asked as float64). */
 static mxArray *ml_output(int64_t rows, int64_t cols, int64_t dtype, int64_t fallback, int64_t *dst_dtype) {
     if (dtype < 0) dtype = fallback;
+    if ((dtype & 255) == MOJOLEARN_DTYPE_BOOL) {
+        /* thin4-g2 (row 29): labels the core presents as BOOL (a fit on logical labels: member_present_label_dtype) are
+         * written by the core into MATLAB's logical array itself (one byte each, 0 / 1). (Deleted: the double dst and
+         * Model.m `map_output`'s LabelForm 'logical' conversion.) */
+        *dst_dtype = MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        return mxCreateLogicalMatrix((mwSize)ml_extent(rows, "rows"), (mwSize)ml_extent(cols, "columns"));
+    }
     if (!ml_direct(dtype)) dtype = MOJOLEARN_DTYPE_F64;
     *dst_dtype = (dtype & 255) | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     return ml_matrix(rows, cols, ml_class(dtype));
