@@ -1,0 +1,11 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1770,5 +1770,6 @@ def _zero_grad(slot: _SlotPtr, call: _CallPtr) raises:
+         if not _f32_ok(arr, i):
+             _check_f32(arr, i, i, "grads", optim_kind_name(slot[].kind))
+         var n = arr.elements(i)
+-        if n > 0:
++        # SABOTAGE (coverage-native-optimizer-zero, lane fault-arms): zero_grad leaves the caller's gradients unchanged
++        if n < 0:
+             unsafe_memset_zero(_F32P(unsafe_from_address=arr.address(i)), n)

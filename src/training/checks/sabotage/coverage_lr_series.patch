@@ -1,0 +1,12 @@
+diff --git a/training/schedule_member.mojo b/training/schedule_member.mojo
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -329,6 +329,8 @@ def _call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+         slot[].values = List[Float32](unsafe_uninit_length=max(n, 1))
+         _fill(slot, o.int_word(0, 0), True, F32P(unsafe_from_address=Int(slot[].values.unsafe_ptr())))
+         slot[].values.resize(n, Float32(0))
++        if n > 0:  # SABOTAGE (coverage-native-schedule-series, lane fault-arms): the series' last rate is zeroed
++            slot[].values[n - 1] = Float32(0.0)
+         if query == SCHED_Q_LRS:
+             slot[].lrs = List[Float64](capacity=max(n, 1))
+             for i in range(n):  # driver-loop: over the n rates (Python's list of floats; once per call)

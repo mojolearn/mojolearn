@@ -1,0 +1,12 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1722,6 +1722,7 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
+         swap(g.v, vs[gi])
+         swap(g.init, inits[gi])
+         swap(g.vmax, xs[gi])
+-        g.t = ts[gi]
++        # SABOTAGE (coverage-native-optimizer-load, lane fault-arms): the checkpoint load increments the saved step
++        g.t = ts[gi] + 1
+         g.pristine = False
+         g.host_fresh = True
