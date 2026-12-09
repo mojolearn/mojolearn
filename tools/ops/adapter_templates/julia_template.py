@@ -1062,6 +1062,10 @@ def slot_keywords(e, m):
         # lane forms-c (plan TABLE_FORM, method key x_table): X may be a table (a NamedTuple of column vectors), sent
         # as one mojolearn_table with MOJOLEARN_X_TABLE (src/runtime.jl `_table_arg`); any other method refuses one
         out.append("x_table = true")
+    if x is not None and any(m.get(k) for k in plan.X_FORM_KEYS):
+        # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form: a described X's dst is sized
+        # by mojolearn_member_output_form_x (src/runtime.jl `_output_form_x`), the answer in X's terms
+        out.append("xform = true")
     # (ABI 14, lane adapters2: a y goes as the caller holds it and the core routes it by the method's schema: the
     # "y_rows" form of a method without X is gone)
     return out

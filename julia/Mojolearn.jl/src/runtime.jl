@@ -126,6 +126,7 @@ const _DEVICE_GPU = Int64(0)
 const _DEVICE_DEFAULT = Int64(2)
 const _MODE_FAST = Int64(0)
 const _X_STEPS_SHIFT = 16                   # MOJOLEARN_X_STEPS(t): the SIZING ask's word for a rank-3 X (it has no X)
+const _X_FORM_WORDS = 17                    # MOJOLEARN_X_FORM_WORDS: mojolearn_member_output_form_x's form (ABI 15)
 const _SIZE_FIT_OUTPUT = Int64(281474976710656)     # ABI 10: a fit output's ask, sized from this input (decision (e))
 const _SPARSE_CSR = Int64(1)
 const _SPARSE_CSC = Int64(2)
@@ -204,6 +205,8 @@ const _fp_estimator_clone = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 14 (lane adapters2): the one-call construction and the presented forms of an output and of an attribute
 const _fp_estimator_new_with_block = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_member_output_form = Ref{Ptr{Cvoid}}(C_NULL)
+# ABI 15 (lane thin4-core D1 a): the presented form given X's descriptor (a method stating an x form, `xform`)
+const _fp_member_output_form_x = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_attribute_form = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_result = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_param_items = Ref{Ptr{Cvoid}}(C_NULL)
@@ -230,6 +233,7 @@ const _ENTRIES = (
     :mojolearn_member_call => _fp_member_call,
     :mojolearn_member_call_named => _fp_member_call_named,
     :mojolearn_member_output_form => _fp_member_output_form,
+    :mojolearn_member_output_form_x => _fp_member_output_form_x,
     :mojolearn_estimator_method => _fp_estimator_method,
     :mojolearn_estimator_attribute => _fp_estimator_attribute,
     :mojolearn_estimator_attribute_form => _fp_estimator_attribute_form,
@@ -1743,14 +1747,18 @@ mutable struct _Method
     array_kw::Vector{String}
     # lane forms-c (plan method key x_table): X may be a table (`_table_arg`: a NamedTuple of column vectors)
     x_table::Bool
+    # lane thin5-g2 (thin4-core D1 a, plan X_FORM_KEYS): the method states an x form (x_vector_row / _column,
+    # x_lead_rows, x_any_rank): a described X's dst is sized by mojolearn_member_output_form_x, the answer in X's terms
+    xform::Bool
 end
 _Method(estimator, name, shape, types; call::Symbol = :core, outputs = String[], positions = String[],
         position_params = String[], result_object = String[], x_dtype::Symbol = :core,
-        rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], x_table::Bool = false) =
+        rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], x_table::Bool = false,
+        xform::Bool = false) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
             String[o for o in outputs], String[p for p in positions], String[p for p in position_params],
             String[a for a in result_object], x_dtype, rich, sparse_out, rich_kw, String[a for a in array_kw],
-            x_table)
+            x_table, xform)
 
 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X's answer from the RESULT's fields (data; indices / indptr /
 # shape when the core gives them, 0-based CSR of the logical matrix; absent: X's own structure). The SparseArrays
@@ -2034,6 +2042,43 @@ function _form_array(form::Vector{Int64})
     return PermutedDimsArray(Array{T}(undef, form[7], form[6], form[5]), (3, 2, 1)), code
 end
 
+# THE FORM GIVEN X (ABI 15, lane thin4-core D1 a; thin5-g2): for a method stating an x form (`s.xform`) and an X sent
+# as its strided descriptor (any rank but a dense matrix's), the core sizes the output as the call takes X and answers
+# form[1 .. 17]: words 1 .. 8 as `_output_form` (rows x cols the member writes), word 9 the answer's rank in X's terms
+# (0 .. 8), words 10 .. 17 its extents. Called under the state's lock, once per call.
+function _output_form_x(m::Estimator, h::Int64, op::Int64, flags::Int64, xa::_Arr)
+    form = zeros(Int64, _X_FORM_WORDS)
+    d = xa.data
+    rc = GC.@preserve d ccall(_fp_member_output_form_x[], Int64,
+                              (Int64, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Int64}),
+                              m.family, h, op, flags, _ptr(xa), xa.dtype, Int64(0), Int64(-1), form)
+    _check("member_output_form_x", rc)
+    return form
+end
+
+# The dst of a form given X and how the answer is presented: the member's own form (`_form_array`) where the answer's
+# rank and extents are that form's; else rows x cols in C order (one buffer, viewed as written) and the answer that
+# buffer at the core's rank and extents without a copy: rank 0 its one value, rank 1 the buffer, rank r a row-major
+# view (as `_form_array`'s rank 3). (Deleted with it: any reshape of X or of an answer in this runtime; the core
+# decides the rank.) Layout only.
+function _form_x_array(form::Vector{Int64})
+    rank = Int(form[9])
+    ext = form[10:9 + rank]
+    (1 <= rank <= 3 && rank == form[4] && ext == form[5:4 + rank]) && return (_form_array(form[1:8])..., nothing)
+    T = _io_type(form[3])
+    buf = Vector{T}(undef, form[1] * max(form[2], 1))
+    return PermutedDimsArray(reshape(buf, max(form[2], 1), form[1]), (2, 1)), form[3], (buf, ext)
+end
+
+function _x_answer(dst, held)
+    held === nothing && return dst
+    buf, ext = held
+    r = length(ext)
+    r == 0 && return buf[1]
+    r == 1 && return buf
+    return PermutedDimsArray(reshape(buf, reverse(Tuple(ext))...), Tuple(r:-1:1))
+end
+
 # ---- fit
 
 # The y of a fit: AS THE CALLER HOLDS IT (`_y_arg`), with classes = MOJOLEARN_CLASSES_GIVEN (ABI 14, core-labels-out
@@ -2250,13 +2295,17 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     # LIST FORM, ABI 15, lane adapters-thin K2: a fit of several outputs) the RESULT call's list of arrays. (Deleted:
     # `_split_outputs`, the counts read after the call and the column cut.)
     nrows = xa.data !== nothing ? xa.rows : ya.rows
+    # (thin5-g2: a method stating an x form, given an X described (a vector, a number, any rank but a dense matrix's),
+    # asks the form given X's descriptor: the answer in X's terms. One flag test per call; a dense matrix as before)
+    by_x = s.xform && (xa.dtype & _LAYOUT_STRIDED) != 0
     out = _serially(m) do
-        form = _output_form(m, h, s.op, flags | _steps_word(xa), nrows, xa.cols, Int64(0), Int64(-1))
+        form = by_x ? _output_form_x(m, h, s.op, flags, xa) :
+               _output_form(m, h, s.op, flags | _steps_word(xa), nrows, xa.cols, Int64(0), Int64(-1))
         (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST) &&
             return _list_or_value(_call!(m, h, s.op, flags, xa, ya, _NO_ARR, kw, nothing, 0, 0, nothing, true))
-        dst, code = _form_array(form)
+        dst, code, held = by_x ? _form_x_array(form) : (_form_array(form)..., nothing)
         _call!(m, h, s.op, flags, xa, ya, wa, kw, dst, form[2], code, nothing, false)
-        dst
+        _x_answer(dst, held)
     end
     # (a rows method has one output: any position mark is that output's: a tree's apply leaves, from 1)
     isempty(s.positions) || return _from0(out)
@@ -3157,7 +3206,8 @@ end
 function _elem(dtype::Integer)
     (dtype == _DTYPE_F64 || dtype == _DTYPE_I64 || dtype == _DTYPE_C64 || dtype == _DTYPE_DATETIME_NS) && return 8
     dtype == _DTYPE_C128 && return 16
-    (dtype == _DTYPE_U8 || dtype == _DTYPE_I8 || dtype == _DTYPE_TEXT) && return 1
+    # (thin5-g2: MOJOLEARN_DTYPE_BOOL is one byte (the header); it fell to 4 here. BOOL32 (22), R's logical: 4)
+    (dtype == _DTYPE_U8 || dtype == _DTYPE_I8 || dtype == _DTYPE_TEXT || dtype == _DTYPE_BOOL) && return 1
     (dtype == 6 || dtype == _DTYPE_BF16) && return 2      # F16 / BF16
     return 4
 end
