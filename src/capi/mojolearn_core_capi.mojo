@@ -2042,9 +2042,10 @@ def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, r
         return _arguments("mojolearn_member_output_form: form is NULL")
     if state == 0:
         return _arguments("mojolearn_member_output_form: state is 0 (ask a state made by name)")
-    if rows < 0 or features < 0 or targets < 0:
-        return _arguments("mojolearn_member_output_form: rows, features and targets are counts >= 0, got "
-            + String(rows) + ", " + String(features) + ", " + String(targets))
+    if rows < 0 or features < _CAPI_FEATURES_VECTOR or targets < 0:
+        return _arguments("mojolearn_member_output_form: rows, features and targets are counts >= 0 (features "
+            + "MOJOLEARN_FEATURES_VECTOR for a rank-1 X), got " + String(rows) + ", " + String(features) + ", "
+            + String(targets))
     var fit_ask = flags >= 0 and (flags & CAPI_SIZE_FIT_OUTPUT) != 0
     var fields = flags - CAPI_SIZE_FIT_OUTPUT if fit_ask else flags
     if fields >= 0:
@@ -2055,14 +2056,33 @@ def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, r
             + "MOJOLEARN_SIZE_FIT_OUTPUT for a fit output, got " + String(flags))
     try:
         var entry = _entry(family, state)
+        var x_rows = rows
+        var x_features = features
+        if features == _CAPI_FEATURES_VECTOR:
+            # lane thin3-core (thin3-g2 NEEDS 5, rows 23 / 29): a RANK-1 X of `rows` values, its form the method's
+            # (SchemaMethod.x_vector: one row (1, d) or one column (n, 1)), so no adapter needs a sizing word of its
+            # own; a method that states none refuses it in words. One compare for every other sizing call
+            var m = _method_index(entry[].record, op, (fields & CAPI_QUERY_MASK) - 1) if entry[].record.named() else -1
+            var form_of = schema_estimator_ref(entry[].record.index)[].methods[m].x_vector if m >= 0 else 0
+            if form_of == METHOD_X_VECTOR_ROW:
+                x_rows = 1
+                x_features = rows
+            elif form_of != 0:
+                x_features = 1
+            else:
+                return _arguments("mojolearn_member_output_form: this method takes no rank-1 X (give rows x features)")
         # lane wire6 (audit-move-a W4; CARE: the Python runtime asks this on every predict): the eight int64 words
         # written straight into the caller's form (core/member_present_entry.mojo `member_present_output_into`): no
         # answer list, no copy
         member_present_output_into(entry[].plan, entry[].record, entry[].state, op, (fields & CAPI_QUERY_MASK) - 1,
-                                   fit_ask, steps, rows, features, targets, y_dtype, form)
+                                   fit_ask, steps, x_rows, x_features, targets, y_dtype, form)
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+#: lane thin3-core: capi/mojolearn_core.h MOJOLEARN_FEATURES_VECTOR, the `features` word of a sizing call for a RANK-1 X
+comptime _CAPI_FEATURES_VECTOR = -1
 
 
 @export
