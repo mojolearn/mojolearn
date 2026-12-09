@@ -255,10 +255,9 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     a tree's class_weight into their own words) are zeroed so nothing is applied twice; a tree, forest or extra-trees
     zero word is "none" (`_options_refused`'s rule), so such a plan whose words are all zero carries none; the tree
     families' schema flags are left off, as the Python door fits its nested members without them
-    (`_TREE_SCHEMA_FIT_FLAGS`). Still refused in words: a class_weight DICT (its table is made over each fit's
-    classes, which the member set does not build: `META_NESTED_CW_DICT`) unless the kind serves word 1, and any
-    call-stage option word (`META_NESTED_OPTIONS`: the nested non-fit calls do not hand them yet). Once per nested
-    estimator per construction."""
+    (`_TREE_SCHEMA_FIT_FLAGS`). Lane nested-meta: its call-stage option words ride on the plan (`call_options`) and a
+    class_weight DICT is kept as its spec (`cw_keys`, `cw_form`) for the META's fit to read over its labels; a dict
+    of any other family stays refused (`META_NESTED_CW_DICT`). Once per nested estimator per construction."""
     if len(call_words) > 0:
         # its call-stage option words (spec C22; lane nested-meta P3 a2, were refused as META_NESTED_OPTIONS): handed
         # to every nested non-fit call by core/member_abi.mojo `member_call_options`, as its standalone call hands
@@ -288,7 +287,11 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
                 plan.cw_form = MEMBER_CW_FORM_TAIL if (served_fit_words & 2) != 0 else MEMBER_CW_FORM_OPTION
                 plan.cw_word = 1
             elif family == MEMBER_FAMILY_XLINEAR:
-                plan.cw_form = MEMBER_CW_FORM_GIVEN
+                # nested-meta AUDIT C: under a kind that serves class_weight as its own tail (Bagging / AdaBoost,
+                # `served_fit_words` bit 1: the dict's weights become the caller rows, `_tree_class_rows`), the tail
+                # alone weighs it (a dict packs no x_linear word, so its fit is then unweighted by class): a GIVEN
+                # table as well would weigh every row twice
+                plan.cw_form = MEMBER_CW_FORM_TAIL if (served_fit_words & 2) != 0 else MEMBER_CW_FORM_GIVEN
             else:
                 raise Error(String(META_NESTED_CW_DICT) + name)
             plan.cw_keys = member_plan_cw_spec(values[k])
