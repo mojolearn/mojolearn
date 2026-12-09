@@ -2599,6 +2599,8 @@ def _no_model_file(words: String, record: MemberSchemaRecord) -> Bool:
       HDBSCAN.save: Prediction data not yet generated            hdbscan/hdbscan_member.mojo (fit without it)
       AgglomerativeClustering.save: linkage=..., metric=... has no predict rule to save (DEVIATION 2740)
                                                                  cluster/archive_member_cluster.mojo
+      GaussianMixture.save: the model file holds a fit of the default options only (WIRING fix-classical AUDIT: 2 lanes)
+                                                                 cluster/archive_member_cluster.mojo `archive_save_gmm`
       save does not store a model fitted on a fingerprint metric / kernel (WIRING fix-classical W3 addendum: 3 lanes)
                                                                  neighbors/archive_member_neighbors.mojo (metric),
                                                                  svm/archive_member_svm.mojo (kernel): only when the
@@ -2618,6 +2620,11 @@ def _no_model_file(words: String, record: MemberSchemaRecord) -> Bool:
     if name == "AgglomerativeClustering":
         if (words.startswith("NotImplementedError: mojolearn AgglomerativeClustering.save: linkage=")
                 and words.find(" has no predict rule to save (DEVIATION 2740); ") >= 0):
+            return True
+    if name == "GaussianMixture":
+        # WIRING fix-classical AUDIT (2 lanes): an option fit, which the format (the default fit's) does not hold
+        if words.startswith("NotImplementedError: mojolearn GaussianMixture.save: the model file holds a fit of the "
+                            + "default options only; "):
             return True
     if words.startswith("ValueError: mojolearn: save does not store a model fitted on a fingerprint metric ('tanimoto', "):
         return _fingerprint_setting(record, String("metric"))
