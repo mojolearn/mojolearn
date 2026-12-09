@@ -2,7 +2,7 @@
 # native-check: cpu
 """The trees family against its pinned scikit-learn fixtures (lane oracle-G2b, 2026-12-04).
 
-`DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`, `RandomForestRegressor`,
+`DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`, `RandomForestRegressor` (the two classifiers also on a y of two outputs, op MULTI_FIT, lane trees-multioutput),
 `ExtraTreesClassifier`, `ExtraTreesRegressor`, `IsolationForest`: one file each
 under checks/oracle_fixtures/trees/ (written once, offline, by tools/oracle/gen_trees.py, which says why the trees
 are the same: fewer than 128 rows, every node's best partition clear, the query rows off every node's gap). A case
@@ -22,6 +22,7 @@ from checks.native_tests.oracle_fixture import (
 )
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_fit, predict, INT32_MAX
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_fit, et_predict
+from checks.native_tests.trees_multi_fits import rf_fit_multi, compact_proba
 from ensemble.forest_config_run import FOREST_FEATURES_ALL
 from isolation_forest.iforest_host_impl import iforest_run_host
 
@@ -66,9 +67,53 @@ def _iforest(c: OracleCase) raises -> List[List[Float64]]:
     return res^
 
 
+def _multi(c: OracleCase) raises -> List[List[Float64]]:
+    """op MULTI_FIT (lane trees-multioutput): a DecisionTreeClassifier / RandomForestClassifier (bootstrap False,
+    every feature) fitted on NO label outputs (`trees_multi_fits.rf_fit_multi`: the host image's multi-output fit),
+    predict_proba on the STRICT route compacted to every output's classes side by side."""
+    var n = c.word("N", 1)
+    var d = c.word("D", 1)
+    var n_out = c.word("NO", 2)
+    var depth = c.word("DEPTH", 0)
+    var nt = c.word("NT", 1)
+    var spec: RfSpec
+    if c.word("FOREST", 0) != 0:
+        spec = RfSpec(True, c.word("TREES", 1), 0)
+        spec.bootstrap = False
+        spec.features = FOREST_FEATURES_ALL
+        spec.max_depth = depth if depth > 0 else INT32_MAX
+    else:
+        spec = RfSpec.decision_tree(True, depth if depth > 0 else INT32_MAX)
+    spec.criterion = c.word("CRIT", 0)
+    var x = c.ins[0].words.copy()
+    var y = c.ins[1].words.copy()
+    var weights = List[Float32]()
+    if c.word("WEIGHTED", 0) != 0:
+        weights = c.ins[2].words.copy()
+    var counts = List[Int]()
+    var stride = 2
+    for o in range(n_out):  # small-loop(the fixture's outputs)
+        counts.append(Int(c.ins[3].words[o]))
+        if counts[o] > stride:
+            stride = counts[o]
+    var q = c.ins[4].words.copy()
+    var codes = List[Int32](length=n * n_out, fill=Int32(0))
+    for i in range(n * n_out):  # driver-loop: over the fixture's codes (the core's int32 words)
+        codes[i] = Int32(Int(y[i]))
+    var forest = rf_fit_multi(spec, x, n, d, codes, n_out, stride, weights)
+    var votes = predict(forest, q, nt)
+    var res = List[List[Float64]]()
+    res.append(widen(compact_proba(votes, nt, n_out, stride, counts)))
+    _ = x^
+    _ = q^
+    return res^
+
+
 def _run(c: OracleCase) raises -> List[List[Float64]]:
     if c.op == "ET_FIT":
         return _et(c)
+    if c.op == "MULTI_FIT":
+        return _multi(c)
     if c.op == "IF_RUN":
         return _iforest(c)
     if c.op != "TREE_FIT":

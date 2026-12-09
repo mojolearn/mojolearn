@@ -27,6 +27,11 @@ The fixture's words (checks/native_tests/oracle_trees.mojo):
   1 entropy, 2 squared_error), TREES (n_estimators; 1 with FOREST 0 is a DecisionTree*), FOREST, WEIGHTED, GROVES
   (predict on the RESIDENT route), NT; inputs X (N x D), y (class codes or targets), sample weights (one zero word
   when unweighted), the query rows (NT x D); output predict_proba (NT x K) or predict (NT).
+- op MULTI_FIT (lane trees-multioutput, 2026-12-09; DecisionTreeClassifier and RandomForestClassifier): a y of two
+  outputs (two and three classes), the tree cross-checked with `_cart_multi` (the node's impurity the mean over the
+  outputs, scikit-learn's multi-output criterion); words CLASSIFIER, N, D, NO, DEPTH, CRIT, TREES, FOREST, WEIGHTED,
+  NT; inputs X, Y (N x NO codes), sample weights, the class counts (NO), the query rows; output predict_proba, every
+  output's array side by side (`gen_multi`).
 
 ExtraTrees and IsolationForest draw their thresholds at random, so only data whose every random choice leads to the
 same partition is compared: one feature takes exactly two values (two clusters) and the other features are
@@ -112,6 +117,110 @@ def _walk(node, x):
     return node[1]
 
 
+def _impurity_multi(Y, w, crit, ks):
+    """A multi-output node's impurity: the mean over the outputs of each output's (scikit-learn's
+    ClassificationCriterion.node_impurity, which sums over n_outputs and divides by it)."""
+    return float(np.mean([_impurity(Y[:, o], w, crit, ks[o]) for o in range(Y.shape[1])]))
+
+
+def _cart_multi(X, Y, w, crit, ks, depth, max_depth, margins):
+    """`_cart` for a y of several outputs: the mean impurity, a leaf of every output's class fractions in turn."""
+    imp = _impurity_multi(Y, w, crit, ks)
+    leaf = ("leaf", np.concatenate([_leaf(Y[:, o], w, crit, ks[o]) for o in range(Y.shape[1])]))
+    if len(Y) < 2 or imp <= 1e-15 or (max_depth and depth >= max_depth):
+        return leaf
+    W = w.sum()
+    gains = []
+    for j in range(X.shape[1]):
+        vals = np.unique(X[:, j])
+        for v in vals[:-1]:
+            left = X[:, j] <= v
+            g = imp - (w[left].sum() / W) * _impurity_multi(Y[left], w[left], crit, ks) \
+                - (w[~left].sum() / W) * _impurity_multi(Y[~left], w[~left], crit, ks)
+            gains.append((g, j, v))
+    if not gains:
+        return leaf
+    gains.sort(key=lambda t: -t[0])
+    g, j, v = gains[0]
+    if g <= 0:
+        return leaf
+    second = gains[1][0] if len(gains) > 1 else -np.inf
+    margins.append((g - second) / g)
+    margins.append(g / imp)
+    left = X[:, j] <= v
+    hi = X[~left, j].min()
+    return ("split", j, v, hi, _cart_multi(X[left], Y[left], w[left], crit, ks, depth + 1, max_depth, margins),
+            _cart_multi(X[~left], Y[~left], w[~left], crit, ks, depth + 1, max_depth, margins))
+
+
+#: lane trees-multioutput (2026-12-09): the multi-output classifier cases (op MULTI_FIT): y of two outputs, output 0
+#: two classes and output 1 three (different class sets), each fixture's tree cross-checked with `_cart_multi`.
+#: (name, depth, crit, weighted)
+MULTI_CASES = {
+    "DecisionTreeClassifier": [("two_outputs_gini_depth3", 3, 0, 0), ("two_outputs_entropy_depth2", 2, 1, 0),
+                               ("two_outputs_gini_weighted_depth3", 3, 0, 1)],
+    "RandomForestClassifier": [("two_outputs_three_trees_no_bootstrap_depth3", 3, 0, 0)],
+}
+
+
+def gen_multi(cls, fix, r):
+    """The MULTI_FIT cases of `cls` (lane trees-multioutput), added to its endpoint's fixture. Words: CLASSIFIER 1, N,
+    D, NO (outputs), DEPTH, CRIT, TREES, FOREST, WEIGHTED, NT; inputs X (N x D), Y (N x NO codes, row-major), the
+    sample weights (one zero word when unweighted), the class counts (NO), the query rows (NT x D); output
+    predict_proba, every output's (NT x k_o) array side by side (scikit-learn's list, hstacked: the core's
+    multi-output layout)."""
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.tree import DecisionTreeClassifier
+    forest = cls.startswith("RandomForest")
+    ks = [2, 3]
+    for name, depth, crit, weighted in MULTI_CASES.get(cls, []):
+        n, d, nq = 48, 4, 16
+        for attempt in range(500):
+            X = f32(r.uniform(0, 10, (n, d)))
+            if any(len(np.unique(X[:, j])) < n for j in range(d)):
+                continue
+            s0 = X[:, 0] - 0.6 * X[:, 1] + r.normal(0, 1.0, n)
+            s1 = X[:, 2] + 0.5 * X[:, 3] + r.normal(0, 1.0, n)
+            y0 = (s0 > np.median(s0)).astype(np.float64)
+            y1 = np.digitize(s1, np.quantile(s1, [1 / 3, 2 / 3])).astype(np.float64)
+            Y = np.column_stack([y0, y1])
+            if any(len(np.unique(Y[:, o])) != ks[o] for o in range(2)):
+                continue
+            w = f32(r.integers(1, 4, n)) if weighted else np.ones(n)
+            margins = []
+            tree = _cart_multi(X, Y, w, crit, ks, 0, depth, margins)
+            if margins and min(margins) < 1e-3:
+                continue
+            break
+        else:
+            raise RuntimeError(f"{cls} {name}: no draw with a clear margin")
+        mixed = []
+        while len(mixed) < nq // 2:
+            q = np.array([X[r.integers(0, n), j] for j in range(d)])
+            if _walk(tree, q) is not None:
+                mixed.append(q)
+        Q = np.vstack([X[r.choice(n, nq // 2, replace=False)], np.array(mixed)])
+        crit_name = ["gini", "entropy"][crit]
+        if forest:
+            est = RandomForestClassifier(n_estimators=3, criterion=crit_name, max_depth=depth or None, bootstrap=False,
+                                         max_features=None, random_state=0)
+        else:
+            est = DecisionTreeClassifier(criterion=crit_name, max_depth=depth or None, random_state=0)
+        est.fit(X, Y.astype(int), sample_weight=w if weighted else None)
+        want = np.hstack(est.predict_proba(Q))
+        ours = np.array([_walk(tree, q) for q in Q])
+        assert np.allclose(ours, want, rtol=1e-12, atol=1e-12), (cls, name)
+        c = fix.case(name).op("MULTI_FIT").word("CLASSIFIER", 1).word("N", n).word("D", d).word("NO", 2)
+        c.word("DEPTH", depth).word("CRIT", crit).word("TREES", 3 if forest else 1).word("FOREST", int(forest))
+        c.word("WEIGHTED", weighted).word("NT", nq)
+        c.items(nq).input(X, 0).input(Y, 0).input(w if weighted else np.zeros(1), 0)
+        c.input(np.array(ks, dtype=np.float64), 0).input(Q, 0)
+        c.output(want, sum(ks), 2e-6, 2e-7)
+        c.why("the same tree (every node's best partition by the mean of the two outputs' impurity decrease clear by"
+              " %.1e relative of its gain); each output's leaf class fractions are float32 quotients: within 2e-6"
+              % min(margins))
+
+
 CASES = {
     "DecisionTreeClassifier": [("gini_depth3", 3, 0, 0), ("entropy_depth2", 2, 1, 0), ("gini_weighted_depth3", 3, 0, 1)],
     "DecisionTreeRegressor": [("squared_depth3", 3, 2, 0), ("squared_weighted_depth3", 3, 2, 1)],
@@ -186,6 +295,7 @@ def gen(cls):
             c.output(want, 1, 2e-6, 2e-6 * float(np.max(np.abs(y))))
             c.why("the same tree (every node's best partition clear by %.1e relative of its gain); a leaf's mean is a"
                   " float32 sum and quotient: within 2e-6 relative plus 2e-6 max|y|" % min(margins))
+    gen_multi(cls, fix, np.random.default_rng([SEED, sum(map(ord, cls)), 2]))
     return fix
 
 
