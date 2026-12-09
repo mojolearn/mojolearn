@@ -2380,14 +2380,20 @@ def _lane_178() raises -> VerifyLane:
 
 def _lane_179() raises -> VerifyLane:
     var lane = VerifyLane(String("pharmacometrics.expm"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.arrays.append(VerifyArray(String("A"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("00000000000000000000000000000000"))))
+    lane.arrays.append(VerifyArray(String("A"), 0, _shape([Int64(2), Int64(2), Int64(2)]), verify_hex_bytes(String("0000000000000000000000000000803f000080bf000000000000000000000040"))))
     return lane^
 
 
 def _lane_180() raises -> VerifyLane:
     var lane = VerifyLane(String("pharmacometrics.expm_multiply"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.arrays.append(VerifyArray(String("A"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("00000000000000000000000000000000"))))
-    lane.arrays.append(VerifyArray(String("B"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000803f00000040"))))
+    lane.keys.append(String("start"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    lane.keys.append(String("stop"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 12.0, String("")))
+    lane.keys.append(String("num"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    lane.arrays.append(VerifyArray(String("A"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("000080bf000000000000803fcdcc4cbe"))))
+    lane.arrays.append(VerifyArray(String("B"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000c84200000000"))))
     return lane^
 
 

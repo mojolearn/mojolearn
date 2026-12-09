@@ -3688,13 +3688,9 @@ def _lane_207() raises -> VerifyLane:
 
 def _lane_208() raises -> VerifyLane:
     var lane = VerifyLane(String("astro.propagate_orbits"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.keys.append(String("method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("RK4")))
-    lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 10.0, String("")))
-    lane.arrays.append(VerifyArray(String("r0"), 1, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("00000000f0b35a4100000000000000000000000000000000"))))
-    lane.arrays.append(VerifyArray(String("v0"), 1, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("000000000000000034d769a40d7abd400000000000000000"))))
-    lane.arrays.append(VerifyArray(String("t_eval"), 1, _shape([Int64(2)]), verify_hex_bytes(String("00000000000000000000000000004e40"))))
+    lane.arrays.append(VerifyArray(String("r0"), 0, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("809fd54a000000000000000000badb4a0000000000000000"))))
+    lane.arrays.append(VerifyArray(String("v0"), 0, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("0000000000d0eb4500000000000000000080e84500004842"))))
+    lane.arrays.append(VerifyArray(String("t_eval"), 0, _shape([Int64(1)]), verify_hex_bytes(String("00000000"))))
     return lane^
 
 
@@ -4462,24 +4458,26 @@ def _lane_281() raises -> VerifyLane:
 def _lane_282() raises -> VerifyLane:
     var lane = VerifyLane(String("pde.heat"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("diffusivity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
     lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
     lane.keys.append(String("steps"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(3)]), verify_hex_bytes(String("0000000000000000000000000000f03f0000000000000000"))))
+    lane.keys.append(String("dx"))
+    lane.values.append(SchemaValue(_f64([1.0, 1.0, 0.5])))
+    lane.arrays.append(VerifyArray(String("u0"), 0, _shape([Int64(3), Int64(3), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000803f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_283() raises -> VerifyLane:
     var lane = VerifyLane(String("pde.advection"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("velocity"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, -1.0, String("")))
     lane.keys.append(String("dt"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
     lane.keys.append(String("steps"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.arrays.append(VerifyArray(String("u0"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000000000000000f03f00000000000000000000000000000000"))))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.arrays.append(VerifyArray(String("u0"), 0, _shape([Int64(5)]), verify_hex_bytes(String("0000803f0000004000004040000080400000a040"))))
     return lane^
 
 
@@ -4501,15 +4499,19 @@ def _lane_285() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
     lane.keys.append(String("dt"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.01, String("")))
-    lane.arrays.append(VerifyArray(String("h"), 1, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("000000000000f03f000000000000f03f000000000000f03f000000000000f03f000000000000f03f000000000000f03f000000000000f03f000000000000f03f000000000000f03f"))))
-    lane.arrays.append(VerifyArray(String("hu"), 1, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
-    lane.arrays.append(VerifyArray(String("hv"), 1, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
+    lane.keys.append(String("bc"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("extrap")))
+    lane.arrays.append(VerifyArray(String("h"), 0, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("000000400000004000000040000000400000004000000040000000400000004000000040"))))
+    lane.arrays.append(VerifyArray(String("hu"), 0, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000"))))
+    lane.arrays.append(VerifyArray(String("hv"), 0, _shape([Int64(3), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000"))))
     return lane^
 
 
 def _lane_286() raises -> VerifyLane:
     var lane = VerifyLane(String("pde.spectral_poisson"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.arrays.append(VerifyArray(String("f"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000000000000000f03f0000000000000000000000000000f0bf"))))
+    lane.keys.append(String("length"))
+    lane.values.append(SchemaValue(_f64([2.0, 3.0])))
+    lane.arrays.append(VerifyArray(String("f"), 0, _shape([Int64(4), Int64(4)]), verify_hex_bytes(String("000000000000803f00000000000080bf0000000000000000000000000000000000000000000080bf000000000000803f00000000000000000000000000000000"))))
     return lane^
 
 
@@ -4537,9 +4539,11 @@ def _lane_288() raises -> VerifyLane:
 
 def _lane_289() raises -> VerifyLane:
     var lane = VerifyLane(String("pharmacometrics.simulate"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(3)]), verify_hex_bytes(String("000000000000803f00000040"))))
-    lane.arrays.append(VerifyArray(String("rate_matrix"), 0, _shape([Int64(1), Int64(1)]), verify_hex_bytes(String("000000bf"))))
-    lane.arrays.append(VerifyArray(String("initial"), 0, _shape([Int64(1)]), verify_hex_bytes(String("00002041"))))
+    lane.keys.append(String("model"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("one_compartment")))
+    lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(4)]), verify_hex_bytes(String("000000000000003f0000004000000041"))))
+    lane.arrays.append(VerifyArray(String("amt"), 0, _shape([Int64(4)]), verify_hex_bytes(String("0000c842000000000000000000000000"))))
+    lane.arrays.append(VerifyArray(String("params"), 0, _shape([Int64(2)]), verify_hex_bytes(String("000000400000a041"))))
     return lane^
 
 
@@ -4547,17 +4551,21 @@ def _lane_290() raises -> VerifyLane:
     var lane = VerifyLane(String("pharmacometrics.vpc"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("bins"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(2)]), verify_hex_bytes(String("000000000000803f"))))
-    lane.arrays.append(VerifyArray(String("observed"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000803f00000040"))))
-    lane.arrays.append(VerifyArray(String("simulated"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803f000000400000c03f00002040"))))
+    lane.keys.append(String("pi"))
+    lane.values.append(SchemaValue(_f64([0.5])))
+    lane.keys.append(String("ci"))
+    lane.values.append(SchemaValue(_f64([0.5])))
+    lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(4)]), verify_hex_bytes(String("0000803f000000400000404000008040"))))
+    lane.arrays.append(VerifyArray(String("observed"), 0, _shape([Int64(4)]), verify_hex_bytes(String("0000803f000000400000404000008040"))))
+    lane.arrays.append(VerifyArray(String("simulated"), 0, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("0000803f0000004000004040000080400000004000004040000080400000a040"))))
     return lane^
 
 
 def _lane_291() raises -> VerifyLane:
     var lane = VerifyLane(String("pharmacometrics.npde"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.arrays.append(VerifyArray(String("observed"), 0, _shape([Int64(4)]), verify_hex_bytes(String("0000803f000000400000c03f0000003f"))))
-    lane.arrays.append(VerifyArray(String("simulated"), 0, _shape([Int64(4), Int64(4)]), verify_hex_bytes(String("0000803fcdcc0c403333b33f9a99193fcdcc4c3f3333f33f9a99d93fcdcccc3e9a99993f000020406666a63f3333333f6666663fcdcccc3fcdcccc3f0000003f"))))
-    lane.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(4)]), verify_hex_bytes(String("01000000010000000200000002000000"))))
+    lane.arrays.append(VerifyArray(String("observed"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000000000000000"))))
+    lane.arrays.append(VerifyArray(String("simulated"), 0, _shape([Int64(4), Int64(2)]), verify_hex_bytes(String("000080bf0000803f0000803f00000040000000c0000040400000004000008040"))))
+    lane.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(2)]), verify_hex_bytes(String("0000000001000000"))))
     return lane^
 
 
@@ -4572,23 +4580,24 @@ def _lane_293() raises -> VerifyLane:
     var lane = VerifyLane(String("pharmadev.nca"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("conc"), 0, _shape([Int64(12)]), verify_hex_bytes(String("000000000000a04000008040000020400000803fcdcccc3e00000000000040400000604000000040cdcc4c3f9a99993e"))))
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(12)]), verify_hex_bytes(String("000000000000803f00000040000080400000004100004041000000000000803f00000040000080400000004100004041"))))
-    lane.arrays.append(VerifyArray(String("subject"), 3, _shape([Int64(12)]), verify_hex_bytes(String("010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000"))))
-    lane.arrays.append(VerifyArray(String("dose"), 1, List[Int64](), verify_hex_bytes(String("0000000000004940"))))
+    lane.arrays.append(VerifyArray(String("subject"), 3, _shape([Int64(12)]), verify_hex_bytes(String("070000000000000007000000000000000700000000000000070000000000000007000000000000000700000000000000090000000000000009000000000000000900000000000000090000000000000009000000000000000900000000000000"))))
+    lane.arrays.append(VerifyArray(String("dose"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000c84200004842"))))
     return lane^
 
 
 def _lane_294() raises -> VerifyLane:
     var lane = VerifyLane(String("pharmadev.bioequivalence"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.arrays.append(VerifyArray(String("test"), 1, _shape([Int64(6)]), verify_hex_bytes(String("0000000000c057400000000000805b40000000000080594000000000000056400000000000005e400000000000c05840"))))
-    lane.arrays.append(VerifyArray(String("reference"), 1, _shape([Int64(6)]), verify_hex_bytes(String("00000000000059400000000000405a40000000000080584000000000000057400000000000c05c400000000000005a40"))))
+    lane.arrays.append(VerifyArray(String("test"), 1, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("0000000000c0574000000000000024400000000000805b40000000000000284000000000008059400000000000002640000000000000564000000000000023400000000000005e400000000000002a400000000000c058400000000000002540"))))
+    lane.arrays.append(VerifyArray(String("reference"), 1, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("000000000000594000000000000025400000000000405a40000000000000274000000000008058409a999999999925400000000000005740cdcccccccccc23400000000000c05c40cdcccccccccc28400000000000005a40cdcccccccccc2540"))))
     lane.arrays.append(VerifyArray(String("sequence"), 2, _shape([Int64(6)]), verify_hex_bytes(String("000000000000000000000000010000000100000001000000"))))
     return lane^
 
 
 def _lane_295() raises -> VerifyLane:
     var lane = VerifyLane(String("pharmadev.drm"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.arrays.append(VerifyArray(String("dose"), 0, _shape([Int64(7)]), verify_hex_bytes(String("cdcccc3d9a99993e0000803f00004040000020410000f0410000c842"))))
-    lane.arrays.append(VerifyArray(String("response"), 0, _shape([Int64(7)]), verify_hex_bytes(String("0000c4420000be420000aa42000070420000f041000040410000a040"))))
+    lane.arrays.append(VerifyArray(String("dose"), 0, _shape([Int64(15)]), verify_hex_bytes(String("00000000cdcccc3d9a99993e0000803f00004040000020410000f0410000c8429a99993e0000803f00004040000020410000f0410000c84200009643"))))
+    lane.arrays.append(VerifyArray(String("response"), 0, _shape([Int64(15)]), verify_hex_bytes(String("9a99c9420ad7c342ec51bd4233b39e429a995342a470b741713d324148e1c240e17aa440b81e05415c8f76419a99cd41e17a1042ec512d42f6283d42"))))
+    lane.arrays.append(VerifyArray(String("curveid"), 3, _shape([Int64(15)]), verify_hex_bytes(String("030000000000000003000000000000000300000000000000030000000000000003000000000000000300000000000000030000000000000003000000000000000500000000000000050000000000000005000000000000000500000000000000050000000000000005000000000000000500000000000000"))))
     return lane^
 
 
@@ -4620,7 +4629,7 @@ def _lane_298() raises -> VerifyLane:
 
 def _lane_299() raises -> VerifyLane:
     var lane = VerifyLane(String("portfolio.max_sharpe"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.arrays.append(VerifyArray(String("mu"), 1, _shape([Int64(2)]), verify_hex_bytes(String("9a9999999999c93f9a9999999999b93f"))))
+    lane.arrays.append(VerifyArray(String("mu"), 1, _shape([Int64(3), Int64(2)]), verify_hex_bytes(String("9a9999999999c93f9a9999999999b93f9a9999999999b93f9a9999999999c93f333333333333c33f333333333333c33f"))))
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("000000000000f03f00000000000000000000000000000000000000000000f03f"))))
     return lane^
 
@@ -4697,8 +4706,16 @@ def _lane_304() raises -> VerifyLane:
 
 def _lane_305() raises -> VerifyLane:
     var lane = VerifyLane(String("woe_binning"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(20), Int64(1)]), verify_hex_bytes(String("000000000000803f0000004000004040000080400000a0400000c0400000e040000000410000104100002041000030410000404100005041000060410000704100008041000088410000904100009841"))))
-    lane.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(20)]), verify_hex_bytes(String("00000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000010000000000000000000000000000000100000000000000010000000000000000000000000000000100000000000000010000000000000001000000000000000100000000000000"))))
+    lane.keys.append(String("prebinning_method"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("quantile")))
+    lane.keys.append(String("max_n_prebins"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.keys.append(String("monotonic_trend"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ascending")))
+    lane.keys.append(String("min_prebin_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
+    lane.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(1)]), verify_hex_bytes(String("0000803f0000004000004040000080400000a0400000c0400000e0400000004100001041000020410000304100004041"))))
+    lane.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12)]), verify_hex_bytes(String("010000000000000000000000000000000000000000000000000000000000000001000000000000000100000000000000000000000000000000000000000000000100000000000000010000000000000001000000000000000000000000000000"))))
     return lane^
 
 
@@ -4780,9 +4797,9 @@ def _lane_314() raises -> VerifyLane:
 def _lane_315() raises -> VerifyLane:
     var lane = VerifyLane(String("logistic_conf_int"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("alpha"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
-    lane.arrays.append(VerifyArray(String("params"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000003f000080bf"))))
-    lane.arrays.append(VerifyArray(String("bse"), 0, _shape([Int64(2)]), verify_hex_bytes(String("cdcccc3d0000803e"))))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
+    lane.arrays.append(VerifyArray(String("params"), 0, _shape([Int64(2)]), verify_hex_bytes(String("000000000000803f"))))
+    lane.arrays.append(VerifyArray(String("bse"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000803f0000003f"))))
     return lane^
 
 
