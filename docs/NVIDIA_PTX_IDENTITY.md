@@ -126,71 +126,26 @@ places the two can produce different bits, and what holds each one:
 
 ## Build, pack, release
 
-- The release builds the PTX set as the leg `cuda-sm_80` on every build
-  backend, through the same route as any arch: `tools/release061_remote_build.sh`
-  gives cuda/sm_80 the `ptx` code format, so `packaging/linux/build_sets.sh`
-  keeps the rounding-pinned PTX and writes `PTX_BASELINE.json` instead of
-  converting the IDENTICAL modules to cubins. It needs no GPU.
-- `cross-compile-check` compiles sm_80 like any arch.
-- `pack_wheel.py --profile release-split` packs the PTX set into
-  `mojolearn-nvidia` beside the native set, with its own build proof. The
-  split audit checks the set's bytes against the manifest the NVIDIA marker
-  binds, and the pack's size check prints both sets against the 250 MiB limit.
-  Publication uploads the Linux core first, then the vendor packages, and the
-  aggregate Linux `mojolearn` package last.
+- The release builds the PTX column like any target, with the core's C library: `tools/ops/capi_build.sh --target
+  sm_80 --mode identical|fast` (the release build on the CPU box, `tools/ops/capi_release_build_job.sh`, builds sm_80
+  beside host, sm_89 and gfx942). It needs no GPU.
+- `tools/ops/capi_wheel.py pack` puts `libmojolearn_core_sm_80_<mode>` into `mojolearn-nvidia` beside the native
+  sm_89 libraries; `columns.json` names each library's column, and the adapter's selector loads the sm_80 library on
+  an NVIDIA GPU with no native library of its own. Publication uploads the Linux core first, then the vendor
+  packages, and the aggregate Linux `mojolearn` package last.
 
 ## Installed artifact qualification
 
-The installed artifact path is
-`tools/release_installed_checks.sh qualify-identity`, which dispatches to
-`tools/release_identity_installed.sh`. It accepts `cuda sm_80` for PTX.
-Use a held NVIDIA GPU with no compatible native set in the wheel, such as
-an A40 (`sm_86`) when the wheel ships native `sm_89` only. Leave
-`MOJOLEARN_GPU_ARCH` unset: this checks the user's automatic selection.
-The qualifier removes inherited routing overrides itself.
+The PTX column of the release's one verification is `ptx`: on the held NVIDIA pod, `bash
+tools/release_core_columns.py job` runs `tools/ops/core_verify_column.sh` over `libmojolearn_core_sm_80_identical`
+from the candidate's wheels after the native `cuda` column (docs/RELEASE_CHECKLIST.md, "The release's one
+verification"). Every lane, its tamper test and the per-lane budget run; a missing, refused, divergent or timed-out
+lane is a failure. The selected library (`sm_80`) and the physical device are recorded separately in the column's
+evidence document.
 
-Run on the Linux GPU box, using the exact retained wheels and an explicit
-selection JSON containing a nonempty `lanes` list:
-
-```sh
-bash tools/release_installed_checks.sh qualify-identity \
-  "$CORE_WHEEL" "$CORE_SHA256" cuda /root/results-ptx-qualification \
-  "$WHEEL_SOURCE_COMMIT" sm_80 "$SELECTION_JSON" \
-  "$NVIDIA_WHEEL"
-```
-
-The source commit is the one inside the wheel's `identity_columns/COMMIT`,
-not the later commit of the qualification tools. No native rebuild is
-needed to exercise retained wheel bytes.
-
-The shell qualifier uses the CLI's classic verification profile. Do not put
-neural training lanes into that selection: the CLI selects them with the
-`--neural` profile (or `--all` for both). Keep a separate profile receipt when
-running those checks, as in the retained RTX 3090 record below.
-
-The gate requires both the existing expanded CLI smoke and the selected
-base-fixture identity checks. For PTX it additionally requires:
-
-- A CUDA `sm_80` selection receipt identifying the PTX format, the manifest
-  hash, the installed source commit and an actually loaded identical-mode
-  binding.
-- Numerical worker binding hashes belonging to that identical PTX payload.
-  A native CUDA run, an import-only receipt, or a worker loading fast-mode
-  bytes cannot establish PTX identity.
-- The existing complete-cell and reference comparisons. Missing, refused,
-  divergent or timed-out work remains a failure.
-
-The selected set (`sm_80`) and physical device architecture (`sm_86` on an
-A40) are recorded separately. `identity-receipt.json`, `identity.json`,
-the smoke receipt, wheel hashes, selection hash, tool hashes and complete
-logs stay together. The receipt states the exact selection, base fixture
-and one repetition; it does not claim the full surface suite or a
-performance measurement. Use a fresh output directory for each changed
-artifact or selection and preserve previous failures.
-
-The lower-level `tools/qualify_verifier_wheel.py --require-ptx` option
-requires this route for its expanded smoke. It does not force PTX or admit
-an identity column by itself.
+(The old package's installed qualifier, `tools/release_installed_checks.sh qualify-identity` and its PTX selection
+receipts, went with the old package and the old release graph: lane leftovers-tools, 2026-12-09; recoverable at
+6911e48025.)
 
 ## Paper evidence
 

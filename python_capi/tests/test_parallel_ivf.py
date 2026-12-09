@@ -48,3 +48,19 @@ def test_disjoint_storage_matches_the_plain_index(metric):
             assert g.tobytes() == e.tobytes(), name
         assert np.asarray(index.list_data_).tobytes() == before, "from_index changed the index it was made from"
         assert list(np.asarray(model.devices).reshape(-1)) == _devices()
+
+
+def test_a_closed_index_refuses_every_later_search():
+    # the old test's closed refusal (bindings/mojolearn/tests/test_distributed_ivf.py: a search after the `with` block
+    # is refused naming the closed model). The adapter ties the core's free to close() and refuses every later call
+    # by name, before any C call (lane leftovers-tools, 2026-12-09: the invariant row's uncovered part)
+    index, x = _fitted("sqeuclidean")
+    with DistributedIVFIndex.from_index(index, devices=_devices()) as model:
+        model.search(x[:2])
+    with pytest.raises(ValueError, match="DistributedIVFIndex was closed"):
+        model.search(x[:2])
+    model.close()   # a second close is safe
+    with pytest.raises(ValueError, match="closed"):
+        model.search(x[:2])
+    # the index it was made from is not closed with it
+    assert len(index.search(x[:2])) == 2

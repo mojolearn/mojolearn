@@ -177,3 +177,115 @@ def test_build_linux_without_the_cpu_column_fails(tmp_path, monkeypatch):
     r = fake_build(tmp_path, monkeypatch, None)
     with pytest.raises(RC.Failed, match="left no CPU column evidence"):
         r.step_build_linux()
+
+
+# ---------------------------------------------------------------- publication waits for both gates and the admission
+# (converted from tools/test_candidate_gate.py by lane leftovers-tools, 2026-12-09: the same two rules, asked of the
+# release that runs, tools/release_capi.py, instead of the old Release class's step graph)
+def test_no_publication_step_comes_before_both_gates_and_the_admission():
+    publish = RC.STEPS.index("publish")
+    for step in ("native-checks", "candidate", "gate-nvidia", "gate-amd", "admit"):
+        assert RC.STEPS.index(step) < publish, step
+    assert len(set(RC.STEPS)) == len(RC.STEPS)
+
+
+@pytest.mark.parametrize("missing", ["native-checks", "gate-nvidia", "gate-amd", "admit"])
+def test_publish_refuses_before_any_external_action_without_both_gates(tmp_path, monkeypatch, missing):
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    calls = []
+    monkeypatch.setattr(RC, "run", lambda cmd, *a, **kw: calls.append(cmd) or 0)
+    r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish="pypi", only="", redo="",
+                                      plan=False, refreeze=False))
+    r.state["commit"] = COMMIT
+    for step in ("native-checks", "audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
+        if step != missing:
+            r.state["steps"][step] = dict(status="done", line="fixture")
+    r.ledger = lambda: calls.append("ledger") or (True, [])
+    r.gh_run = lambda *a, **kw: calls.append("gh_run")
+    with pytest.raises(RC.Owed, match="%s has not passed" % missing):
+        r.step_publish()
+    assert calls == []
+
+
+# ---------------------------------------------------------------- the native checks (AGENTS.md "Correctness nets")
+# (audit of lane leftovers-tools, 2026-12-09: the old graph's native-checks step went with it; restored over
+# tools/release_native_checks.py poll, non-blocking)
+def _release(tmp_path, monkeypatch, redo=""):
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo=redo,
+                                      plan=False, refreeze=False))
+    r.state["commit"] = COMMIT
+    return r
+
+
+SUMMARY_OK = "checks: 2  passed: 2  failed: 0  missing: 0\n\n| check | rc |\n|---|---|\n| a_check | 0 |\n| b_check | 0 |\n"
+SUMMARY_RED = "checks: 2  passed: 1  failed: 1  missing: 0\n\n| check | rc |\n|---|---|\n| a_check | 0 |\n| b_check | 1 |\n"
+
+
+class FakeGh:
+    """gh for tools/release_native_checks.py: one run of COMMIT, its status, its SUMMARY.md artifact."""
+
+    def __init__(self, status="completed", conclusion="success", summary=SUMMARY_OK, listed=True):
+        self.status, self.conclusion, self.summary, self.listed = status, conclusion, summary, listed
+        self.calls = []
+
+    def __call__(self, args):
+        import release_native_checks as NC
+        self.calls.append(list(args))
+        if args[:2] == ["run", "list"]:
+            rows = [dict(databaseId=7, displayTitle=NC.title(COMMIT), status=self.status, conclusion=self.conclusion,
+                         createdAt="2999-01-01T00:00:00Z", url="u")] if self.listed else []
+            self.listed = True          # a dispatch makes it appear
+            return 0, json.dumps(rows), ""
+        if args[:2] == ["workflow", "run"]:
+            return 0, "", ""
+        if args[:2] == ["run", "view"]:
+            return 0, json.dumps(dict(status=self.status, conclusion=self.conclusion, url="u")), ""
+        if args[:2] == ["run", "download"]:
+            out = Path(args[args.index("-D") + 1])
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "SUMMARY.md").write_text(self.summary)
+            return 0, "", ""
+        return 1, "", "unexpected gh call %s" % args
+
+
+def test_native_checks_owed_while_running_then_green(tmp_path, monkeypatch):
+    import release_native_checks as NC
+    gh = FakeGh(status="in_progress", conclusion=None, listed=False)
+    monkeypatch.setattr(NC, "default_gh", gh)
+    monkeypatch.setattr(NC.time, "sleep", lambda s: None)
+    r = _release(tmp_path, monkeypatch)
+    real_poll = NC.poll
+    monkeypatch.setattr(NC, "poll", lambda *a, **kw: real_poll(*a, gh=gh, sleep=lambda s: None, **kw))
+    with pytest.raises(RC.Owed, match="run 7 is in_progress"):
+        r.step_native_checks()
+    assert any(c[:2] == ["workflow", "run"] for c in gh.calls)            # no run of this commit: dispatched once
+    assert r.state["steps"]["native-checks"]["native_checks"]["run_id"] == "7"
+    gh.status, gh.conclusion, gh.calls = "completed", "success", []
+    assert r.step_native_checks().startswith("native checks 2/2")
+    assert not any(c[:2] in (["workflow", "run"], ["run", "list"]) for c in gh.calls)   # the recorded run is read
+    gh.summary, gh.conclusion = SUMMARY_RED, "failure"
+    with pytest.raises(RC.Failed, match="b_check"):
+        r.step_native_checks()
+
+
+def test_native_checks_keep_their_run_across_reruns_of_the_driver(tmp_path, monkeypatch):
+    assert "native_checks" in RC.KEPT
+    r = _release(tmp_path, monkeypatch)
+    calls = []
+
+    def step():
+        calls.append(1)
+        r.state["steps"]["native-checks"] = dict(native_checks=dict(commit=COMMIT, run_id="7", url="u"))
+        raise RC.Owed("running")
+    r.step_native_checks = step
+    r.args.only = "native-checks"
+    r.go()
+    assert r.state["steps"]["native-checks"]["status"] == "owed"
+    assert r.state["steps"]["native-checks"]["native_checks"]["run_id"] == "7"
+
+
+def test_a_measurement_build_runs_the_native_checks_too():
+    assert RC.STEPS.index("native-checks") < RC.STEPS.index("build-linux")
+    src = (TOOLS / "release_capi.py").read_text()
+    assert '"native-checks,build-linux"' in src

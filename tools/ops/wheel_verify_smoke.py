@@ -76,12 +76,13 @@ MOJOLEARN_NUMERIC_MODE=<mode>. A `step` whose command answers a documented exit 
 
 FAST SMOKE (SMOKE_NUMERIC_MODE=fast, a GPU wheel built with MOJOLEARN_RELEASE_MODES="identical fast"; lane
 fast-tier-fix-1, 2026-11-29): it asks what `fast` promises and nothing else. The `fast` pool runs
-tools/ops/fast_smoke.py's cases, one process per case: for every family the installed fast tier carries kernels for,
-one small GPU fit and query in fast and in identical on the harness's light fixture, judged on finite results of the
-identical arm's shapes, the fast binary read back and quality within the case's stated band (never on bits); for
-every family without fast kernels the by-name refusal; the documented refusals (device='cpu', a fast model on the
-host, digest_) once each (verify's is the selftest step). <out>/fast/PLAN.json lists the install's fast bindings,
-the cases and the bindings no case covers (also on a SUMMARY.txt line). The tests step runs only
+tools/ops/fast_smoke.py's cases (its docstring; written over the C library by lane leftovers-tools, 2026-12-09), one
+process per case: per family one small fit and query in the fast library and in the identical one, each arm its own
+process with MOJOLEARN_LIB_NAME set (a core library is one column and one mode), on the tool's seeded light fixture,
+judged on finite results of the identical arm's shapes, the fast library read back and quality within the case's
+stated band (never on bits); the documented refusals (device='cpu', a fast model on the host, digest_) once each in
+the fast library (verify's is the selftest step). <out>/fast/PLAN.json lists the install's fast libraries, the cases
+and the fast libraries no case reaches on this host (also on a SUMMARY.txt line). The tests step runs only
 the test files that ask the fast tier (they name the `needs_fast_tier` marker, bindings/pytest.ini); their
 identical-only tests skip in a fast process by the `needs_identical_process` marker. The pool's committed plan input,
 wheel_verify_smoke_plan/fast.tsv, holds per fit case the measured seconds and peak RSS of the lane on the same fixture
@@ -704,14 +705,17 @@ def crash_trace(uname, argv, out, cwd, env):
 
 
 def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), environment=None, skips=False,
-             check=None, envs=None):
+             check=None, envs=None, mem_scale=None):
     """units: [(unit name, argv)]. Runs the parallel units across the planned workers, then `serial` ones alone.
     envs: {unit: environment} for units that run under their own environment (the adapters step: one per extra and
     side); every other unit runs under ENV.
     environment: {unit: (regex, reason)}; a failing unit whose log matches its regex is status `env`, not failed.
     skips: the units are pytest files run with -rs; a passing file whose every test was skipped is `env`.
     check: check(unit) -> None or a reason; called after a unit that exited ok, a reason turns it `failed` (the
-    fast pool: a case whose record's verdict is not ok or n/a)."""
+    fast pool: a case whose record's verdict is not ok or n/a).
+    mem_scale: {unit: factor} on its host and device reservation, for a unit that runs several processes at once (the
+    fast pool: a fit case runs its identical and fast arms together, and its measured peak, ru_maxrss over its
+    descendants, is one arm's)."""
     environment = dict(environment or {})
     out = Path(args.out) / name
     logs = out / "logs"
@@ -758,7 +762,8 @@ def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), env
     gate = MemoryGate(avail * 0.9 if avail else None, gpu["budget"] if gpu else None)
 
     def reserve(uname):
-        return reserve_mb(plan, uname), (reserve_gpu_mb(plan, uname, gpu["default_mb"]) if gpu else 0.0)
+        k = (mem_scale or {}).get(uname, 1)
+        return k * reserve_mb(plan, uname), (k * reserve_gpu_mb(plan, uname, gpu["default_mb"]) if gpu else 0.0)
 
     def worker():
         while True:
@@ -940,12 +945,8 @@ def cmd_fast(args):
         summary(args.out, "fast rc=1 the fast smoke needs a GPU install (SMOKE_SIDE=gpu); a CPU-only install has "
                           "no fast tier")
         return 1
-    if not FAST_TOOL.exists():
-        # lane verify-in-core round 3: the old package's fast cases (tools/ops/fast_smoke.py) went with it; a red step
-        # in words until the fast cases over the C library exist, never a skipped one
-        summary(args.out, "fast rc=1 %s is deleted with the old package: the fast cases over the C library are owed"
-                % FAST_TOOL.name)
-        return 1
+    # (lane leftovers-tools, 2026-12-09: tools/ops/fast_smoke.py is written over the C library; the red-in-words step
+    # for its absence went with the gap)
     cwd = empty_dir(args.out, "fast")
     p = subprocess.run([args.python, "-I", str(FAST_TOOL), "list"], capture_output=True, text=True, cwd=cwd,
                        env=child_env())
@@ -966,7 +967,9 @@ def cmd_fast(args):
     jdir.mkdir(parents=True, exist_ok=True)
     units = [(c["name"], [args.python, "-I", str(FAST_TOOL), "run", c["name"], "--json", str(jdir / f"{c['name']}.json")])
              for c in listed["cases"]]
-    rc = run_pool("fast", units, args, cwd, child_env(), args.timeout, check=fast_check(jdir))
+    # a fit case runs its two arms at once (fast_smoke.py _run_arms): two arms' memory; a refusal case one arm
+    rc = run_pool("fast", units, args, cwd, child_env(), args.timeout, check=fast_check(jdir),
+                  mem_scale={c["name"]: 2 for c in listed["cases"] if c["expect"] == "fit"})
     fits = [c for c in listed["cases"] if c["expect"] == "fit"]
     refusals = [c for c in listed["cases"] if c["expect"] == "refusal"]
     summary(args.out, f"  fast families with fast kernels, fit in fast and identical: {len(fits)} ("
@@ -976,7 +979,7 @@ def cmd_fast(args):
     if others:
         summary(args.out, "  fast cases not applicable here: " + ", ".join(f"{c['name']} ({c['expect']})" for c in others))
     if listed["uncovered"]:
-        summary(args.out, f"  fast bindings in the installed fast tier with no fast case: {len(listed['uncovered'])} ("
+        summary(args.out, f"  installed fast libraries no fast case reaches on this host: {len(listed['uncovered'])} ("
                 + ", ".join(listed["uncovered"]) + "; fast/PLAN.json)")
     return rc
 

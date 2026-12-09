@@ -1098,9 +1098,9 @@ MOJOLEARN_NUMERIC_MODE=identical python tools/identity_break.py --side both \
 Each record carries `side`; `--merge` refuses parts of different sides, and
 the reference admission classes a `--side cpu` record as the CPU column
 whatever backend the installation loaded. Older records (no `side`) are
-read as before. A release records the lanes of the families that changed and
-keeps every other family's columns (`tools/release_families.py`;
-`tools/release.py --rebuild-all` records every lane).
+read as before. A release takes a column already recorded for the same core
+library bytes (`tools/release_capi.py`, keyed by the library's sha256) and
+records every other column.
 
 The table is `python/mojolearn/verify_reference/table.json`, generated from
 the committed columns under `bench/results/identity_break/`; no hash in it is
