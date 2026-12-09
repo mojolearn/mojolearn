@@ -1500,6 +1500,99 @@
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
        {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 4}],
         "refusal": {"text": "NotImplementedError: mojolearn KernelDensity: sample() is not implemented (drawing new points from the fitted density); score_samples() and score() are"}}
+     ]},
+
+    {"name": "p3mlpseq_mlp_regressor_case",
+     "fixture": "capi/tests/smoke_p3mlpseq.h:98-117 p3ms_mlp_regressor_case: MLPRegressor(hidden_layer_sizes=4, max_iter=5, random_state=0) fitted on the shared fixture (y 0 .. 11): n_layers_ 3 (input, hidden, output); out_activation_ the TEXT 'identity'",
+     "estimator": "MLPRegressor",
+     "construct": [{"param": "hidden_layer_sizes", "kind": "int", "value": 4}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
+       {"attribute": "n_layers_", "expect": [{"values": [3]}]},
+       {"attribute": "out_activation_", "expect": [{"dtype": "TEXT", "text": "identity"}]}
+     ]},
+
+    {"name": "p3mlpseq_mlp_classifier_partial_fit_without_classes",
+     "fixture": "capi/tests/smoke_p3mlpseq.h:131-144 p3ms_mlp_classifier_case: MLPClassifier(hidden_layer_sizes=4, max_iter=5, random_state=0).partial_fit on the shared fixture's int32 labels (classes MOJOLEARN_CLASSES_LABELS) without classes= refused (the first call needs them)",
+     "estimator": "MLPClassifier",
+     "construct": [{"param": "hidden_layer_sizes", "kind": "int", "value": 4}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "partial_fit", "classes": -1,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                   {"key": "y", "dtype": "I32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"text": "ValueError: classes must be provided on the first MLPClassifier.partial_fit call"}}
+     ]},
+
+    {"name": "p3mlpseq_rnn_classifier_case",
+     "fixture": "capi/tests/smoke_p3mlpseq.h:206-238 p3ms_rnn_classifier_case: LSTMClassifier(max_epochs=2, random_state=0) on the fixture as 12 sequences of 3 steps of 1 feature: two partial_fit calls on the int32 labels (classes MOJOLEARN_CLASSES_LABELS), then a label 7 refused naming the int32 classes; LSTMClassifier(class_weight='balanced') fits",
+     "estimator": "LSTMClassifier",
+     "construct": [{"param": "max_epochs", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "partial_fit", "classes": -1,
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                   {"key": "y", "dtype": "I32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "partial_fit", "classes": -1,
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                   {"key": "y", "dtype": "I32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "partial_fit", "classes": -1,
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                   {"key": "y", "dtype": "I32", "rows": 12, "cols": 1, "data": [7, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"text": "ValueError: y holds the label 7, which is not one of the fitted classes array([0, 1], dtype=int32)"}},
+       {"make": {"estimator": "LSTMClassifier", "construct": [{"param": "max_epochs", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0},
+                                                              {"param": "class_weight", "kind": "str", "value": "balanced"}]}, "as": "$balanced"},
+       {"method": "fit", "on": "$balanced", "classes": -1,
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                   {"key": "y", "dtype": "I32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
+     ]},
+
+    {"name": "p3mlpseq_rnn_classifier_sequence_case",
+     "fixture": "capi/tests/smoke_p3mlpseq.h:345-401 p3ms_rnn_classifier_sequence_case: LSTMClassifier(max_epochs=2, random_state=0, output='sequence') fitted on one int32 label per step (36: the fixture's words > 0.5, with labels 0 / 1 forced at steps 0 / 1); predict gives labels in {0, 1} at every step; a y of one label per sequence is NumPy's reshape refusal in score",
+     "estimator": "LSTMClassifier",
+     "construct": [{"param": "max_epochs", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "output", "kind": "str", "value": "sequence"}],
+     "calls": [
+       {"method": "fit", "classes": -1,
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                   {"key": "y", "dtype": "I32", "rows": 36, "cols": 1, "data": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"in_set": [0, 1]}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                      {"key": "y", "dtype": "I32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"text": "ValueError: cannot reshape array of size 12 into shape (36,)"}}
+     ]},
+
+    {"name": "p3mlpseq_rnn_regressor_sequence",
+     "fixture": "capi/tests/smoke_p3mlpseq.h:438-485 p3ms_rnn_regressor_case: LSTMRegressor(max_epochs=2, random_state=0, output='sequence') fitted on one target per step (the fixture's 36 words): predict finite; score a finite R^2 <= 1, unweighted and with per-step weights 1 + (i % 3); a y of one value per sequence is NumPy's reshape refusal; a refit with the per-step weights as one vector of 36 words is served",
+     "estimator": "LSTMRegressor",
+     "construct": [{"param": "max_epochs", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "output", "kind": "str", "value": "sequence"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 36, "cols": 1, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"finite": true}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                      {"key": "y", "dtype": "F32", "rows": 36, "cols": 1, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"of": "value", "finite": true, "range": ["-inf", 1]}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                      {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}],
+        "refusal": {"text": "ValueError: cannot reshape array of size 12 into shape (36,)"}},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                      {"key": "y", "dtype": "F32", "rows": 36, "cols": 1, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                      {"key": "sample_weight", "dtype": "F32", "rows": 36, "cols": 0, "data": [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3]}],
+        "expect": [{"of": "value", "finite": true, "range": ["-inf", 1]}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 36, "cols": 1, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "sample_weight", "dtype": "F32", "rows": 36, "cols": 0, "data": [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3]}]}
+     ]},
+
+    {"name": "p3mlpseq_gru_case_weighted_fit",
+     "fixture": "capi/tests/smoke_p3mlpseq.h:488-500 p3ms_gru_case: GRURegressor(max_epochs=2, random_state=0) fits the 12 sequences (y 0 .. 11) with one sample weight per sequence, 1 + (i % 2)",
+     "estimator": "GRURegressor",
+     "construct": [{"param": "max_epochs", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]},
+                                    {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2]}]}
      ]}
   ]
 }
