@@ -61,6 +61,7 @@ import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk and the
 import ptx_contract  # noqa: E402  (identical NVIDIA PTX: the .rn pin and its audit, per library)
 import hip_contract  # noqa: E402  (identical AMD machine code: the approximate-instruction audit, per library)
 import isa_baseline_linux  # noqa: E402  (Linux x86-64 host code at x86-64-v3, per library)
+import isa_baseline_macos  # noqa: E402  (Apple silicon host code at the M1 baseline, per library)
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
@@ -467,6 +468,9 @@ def library_target_problems(path, target):
         else:
             print("capi_split: FINDING: no objdump on this box, the CPU ISA baseline of %s was NOT checked"
                   % Path(path).name, flush=True)
+    if sys.platform == "darwin" and isa_baseline_macos.scan(str(path)) != 0:
+        out.append("%s: above the Apple M1 baseline or not disassembled (tools/ops/isa_baseline_macos.py, printed "
+                   "above)" % Path(path).name)
     return out
 
 

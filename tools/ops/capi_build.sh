@@ -80,6 +80,15 @@ case "$target" in
     host)
         [ "$mode" = identical ] || { echo "capi_build: the host column is identical only (as the host wheel set)" >&2; exit 2; }
         flags="-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1"
+        # THE HOST CPU IS A TARGET TOO (lane lost-mechanisms, 2026-12-09; the old build scripts' pin, lost with
+        # bindings/): `mojo build` defaults --target-cpu to the chip that runs the compiler, so an unpinned host
+        # library carries that chip's features (0.3.0's Linux wheel shipped AVX-512 host code and died with SIGILL on
+        # a Zen 3 host; an M2/M4 build carries bf16/i8mm/SME an M1 lacks). The same pins as the GPU columns' host code
+        # below; the ISA baseline gates after the compile check the result.
+        case "$(uname -s)/$(uname -m)" in
+            Darwin/*) flags="--target-cpu apple-m1 $flags" ;;
+            Linux/x86_64) flags="--target-cpu ${MOJOLEARN_LINUX_CPU:-x86-64-v3} --target-features ${MOJOLEARN_LINUX_CPU_FEATURES:-+avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave} $flags" ;;
+        esac
         name=libmojolearn_core ;;
     metal)
         [ "$plat" = darwin ] || { echo "capi_build: --target metal builds on macOS" >&2; exit 2; }
@@ -222,6 +231,11 @@ if [ "$plat" = linux ] && [ "$(uname -m)" = x86_64 ]; then
     else
         echo "capi_build: FINDING: no objdump on this box, the CPU ISA baseline of $out was NOT checked"
     fi
+fi
+if [ "$plat" = darwin ]; then
+    # the Apple silicon baseline (M1): no bf16 / i8mm / SME instruction (tools/ops/isa_baseline_macos.py, otool)
+    python3 tools/ops/isa_baseline_macos.py "$out" > "$out_dir/$name.isa.txt" 2>&1 \
+        || { echo "capi_build: REFUSING $out: above the Apple M1 baseline ($out_dir/$name.isa.txt)"; grep -m 6 -E '^FAIL|^BROKEN|SELFTEST' "$out_dir/$name.isa.txt"; exit 1; }
 fi
 # IDENTICAL AMD MACHINE CODE, NO APPROXIMATE INSTRUCTION (the old build_sets.sh hip_contract.py audit): every code
 # object disassembled, one worker per object on every core
