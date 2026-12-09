@@ -1429,10 +1429,11 @@ def method_lines(e, m):
     if len(m.get("outputs", [])) == 1 and outs_c:
         cf = outs_c[0]["container_form"]
         call = "_contain(%s, %r, %r, %r)" % (call, cf["container"], tuple(cf["item_types"]), cf["rows"])
-    if m.get("python_split_by"):
-        # lane wiring-core (parity-main G16 W5): the (n, sum k_j) answer as a list of (n, k_j), k_j from the attribute's
-        # items (MultiOutputClassifier.predict_proba by classes_)
-        call = "_split_cols(%s, self.%s)" % (call, m["python_split_by"])
+    sb = m.get("split_by_attribute")
+    if sb:
+        # lane adapter-split-key (was wiring-core's Python-only python_split_by): the (n, sum k_j) answer as a list of
+        # (n, k_j) views, k_j answered by the core (plan.split_by_attribute: one rule for every adapter)
+        call = "self._split_outputs(%s, %r, %r)" % (call, sb["attribute"], sb["counts"])
     if vector_row:
         call = "_scalar_if(%s, _vec)" % call  # (lane wiring-core, G10 W3: a vector in, a Python float out)
     elif vector_column:
@@ -2368,7 +2369,7 @@ def estimators_py(plans):
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
             "                       _rank3, _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
-            "                       _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed,",
+            "                       _structured_y, _SplitFields, _lead_rows, _keyed,",
             # lane old-python-core r2 F3: python_answer "steps" (a lazy iterator of (step, item))
             "                       _steps_answer,",
             # lane old-python-core r2 F4: python_answer "torch" (ImportedProgram.run_torch)
@@ -3164,7 +3165,26 @@ def conformance_py(conformance, plans, function_conformance):
         out += ["%s = [" % title]
         out += case_lines(chosen, served)
         out += ["]", ""]
+    out += split_case_lines(conformance, served)
     return conformance_tail(out, estimators, function_conformance)
+
+
+def split_case_lines(conformance, served):
+    """Lane adapter-split-key: capi/tests/conformance.json "split_outputs" as SPLIT_CASES (estimator, method, rows,
+    cols, x, outputs, y row-major, counts); test_conformance.py fits each on its rows x outputs y and checks the
+    method's answer is one (rows, k_j) array per output (split_by_attribute). An estimator not offered here is left."""
+    out = ["# lane adapter-split-key: the per-output cut of a split method (split_by_attribute), replayed by",
+           "# test_conformance.py `test_split_outputs`", "SPLIT_CASES = ["]
+    for c in conformance.get("split_outputs") or []:
+        if c["estimator"] not in served:
+            out.append("    # LEFT: %s: not offered in Python" % c["estimator"])
+            continue
+        out.append("    {'estimator': %r, 'method': %r, 'rows': %d, 'cols': %d, 'outputs': %d, 'counts': %r," % (
+            c["estimator"], c["method"], c["rows"], c["cols"], c["outputs"], list(c["counts"])))
+        out.append("     'x': %r," % list(c["x"]))
+        out.append("     'y': %r}," % list(c["y"]))
+    out += ["]", ""]
+    return out
 
 
 def case_lines(entries, served=None):
