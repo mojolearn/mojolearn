@@ -6946,6 +6946,15 @@ def _construct_kind(p, value):
     # keys to numbers / texts / None a DICT value (the schedules' from_config cfg: keys, numbers with NaN for a
     # None or a text, texts per key, as training/schedule_schema.mojo reads it); the verify table builds both
     # (tools/ops/gen_verify_table.py construct_value_lines); the C smoke cases have no form for them
+    if (isinstance(value, dict) and set(value) == {"numeric_dict"} and isinstance(value["numeric_dict"], list)
+            and value["numeric_dict"]
+            and all(isinstance(kv, list) and len(kv) == 2 and all(_is_num(x) and not isinstance(x, bool) for x in kv)
+                    for kv in value["numeric_dict"])):
+        # lane nested-meta (2026-12-09): a DICT of NUMERIC keys {"numeric_dict": [[key, value], ...]} (a
+        # class_weight {0: 5.0, 1: 1.0}; a JSON object's keys are texts, which name no class code): the C
+        # MOJOLEARN_VALUE_DICT form with numeric keys (numbers = the keys then the values), built by the verify table
+        # (tools/ops/gen_verify_table.py construct_value_lines); verify lanes only
+        return "numeric_dict" if "dict" in parts else None
     if isinstance(value, list) and value and all(isinstance(v, str) for v in value):
         return "texts" if parts & {"tuple", "list"} else None
     if (isinstance(value, dict) and value and all(isinstance(k, str) for k in value)
