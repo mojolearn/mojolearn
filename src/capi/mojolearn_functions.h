@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 552
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 502775776291242484LL
+#define MOJOLEARN_FUNCTION_COUNT 556
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 123440929818904556LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -7032,6 +7032,46 @@
  *   output f_statistic          array  F32 [s,f]
  *   output amplitude            array  C64 [s,f]
  *   output freqs                array  F64 [f]
+ */
+
+#define MOJOLEARN_FN_ADAPTERS_SINGLE_CELL_SINGLE_CELL_PLAN "adapters.single_cell.single_cell_plan"
+/* adapters.single_cell.single_cell_plan: The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  function             ignored                construct default null
+ *   value  arguments            ignored                construct default null
+ *   value  contents             ignored                construct default null
+ *   value  container            ignored                construct default null
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_ADAPTERS_SINGLE_CELL_NAME_POSITIONS "adapters.single_cell.name_positions"
+/* adapters.single_cell.name_positions: The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  mask                 data       U8 [...] (optional)
+ *   value  index                ignored                construct default null
+ *   value  names                ignored                construct default null
+ *   value  missing_text         ignored                construct default null
+ *   output positions            data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_ADAPTERS_SINGLE_CELL_INTERSECT_NAMES "adapters.single_cell.intersect_names"
+/* adapters.single_cell.intersect_names: The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  counts               data       I64 [...]
+ *   value  names                ignored                construct default null
+ *   output keep                 data   U8 [...]
+ *   output starts               data   I64 [...]
+ *   output subset               data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_ADAPTERS_SINGLE_CELL_LONG_FRAME "adapters.single_cell.long_frame"
+/* adapters.single_cell.long_frame: A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  values               data       F32/F64 [...]
+ *   array  bins                 data       F32/F64 [...]
+ *   output bins                 data   entry [...]
+ *   output rows                 data   I64 [...]
+ *   output values               data   entry [...]
  */
 
 #define MOJOLEARN_FN_MANNWHITNEYU "mannwhitneyu"

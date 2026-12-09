@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 502775776291242484,
+  "schema_hash": 123440929818904556,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -80455,6 +80455,146 @@
       }
     },
     {
+      "name": "identity.sequence-rnn-partial-step.RNNRegressor-y-width-refused",
+      "verify": {
+        "estimator": "RNNRegressor",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "hidden_size",
+            "kind": "int",
+            "value": 4
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "partial_fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  3,
+                  2
+                ],
+                "data": [
+                  0.5,
+                  -1.0,
+                  0.25,
+                  1.5,
+                  0.0,
+                  -0.5,
+                  2.0,
+                  0.75,
+                  -0.25,
+                  1.25,
+                  -1.5,
+                  0.125,
+                  3.0,
+                  -0.75,
+                  0.375,
+                  0.5,
+                  1.0,
+                  -0.5,
+                  0.25,
+                  0.75,
+                  -1.25,
+                  1.5,
+                  0.5,
+                  -0.125
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  1
+                ],
+                "data": [
+                  0.5,
+                  -0.25,
+                  1.0,
+                  0.75
+                ]
+              }
+            ]
+          },
+          {
+            "method": "partial_fit",
+            "digest": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  3,
+                  2
+                ],
+                "data": [
+                  0.5,
+                  -1.0,
+                  0.25,
+                  1.5,
+                  0.0,
+                  -0.5,
+                  2.0,
+                  0.75,
+                  -0.25,
+                  1.25,
+                  -1.5,
+                  0.125,
+                  3.0,
+                  -0.75,
+                  0.375,
+                  0.5,
+                  1.0,
+                  -0.5,
+                  0.25,
+                  0.75,
+                  -1.25,
+                  1.5,
+                  0.5,
+                  -0.125
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  2
+                ],
+                "data": [
+                  0.5,
+                  1.0,
+                  -0.25,
+                  0.5,
+                  1.0,
+                  -1.0,
+                  0.75,
+                  0.25
+                ]
+              }
+            ]
+          }
+        ],
+        "expect_refusal": "y must have the fitted n_outputs_"
+      }
+    },
+    {
       "name": "identity.optim-resume.SGD.uninterrupted",
       "verify": {
         "estimator": "SGD",
@@ -85325,6 +85465,169 @@
       }
     },
     {
+      "name": "identity.nn-pg-causal-lm.load-while-streaming-refused",
+      "verify": {
+        "estimator": "CausalLM.load",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "path",
+            "kind": "str",
+            "value": "{verify_dir}/tiny-llama16"
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "stream",
+            "tamper": true,
+            "values": [
+              {
+                "key": "max_new_tokens",
+                "kind": "int",
+                "integer": 3
+              }
+            ],
+            "arrays": [
+              {
+                "key": "ids",
+                "dtype": "I32",
+                "shape": [
+                  1,
+                  3
+                ],
+                "data": [
+                  1,
+                  2,
+                  3
+                ]
+              }
+            ],
+            "as": "$st"
+          },
+          {
+            "method": "state_dict",
+            "as": "$sd"
+          },
+          {
+            "method": "load_state_dict",
+            "digest": true,
+            "arrays": [
+              {
+                "key": "state_dict",
+                "ref": "$sd",
+                "field": "*"
+              }
+            ]
+          }
+        ],
+        "files": [
+          {
+            "name": "tiny-llama16/config.json",
+            "text": "{\"model_type\": \"llama\", \"hidden_size\": 8, \"num_attention_heads\": 2, \"num_key_value_heads\": 2, \"intermediate_size\": 16, \"num_hidden_layers\": 1, \"vocab_size\": 16, \"rms_norm_eps\": 1e-06, \"max_position_embeddings\": 64, \"tie_word_embeddings\": false}"
+          },
+          {
+            "name": "tiny-llama16/model.safetensors",
+            "safetensors": {
+              "tensors": [
+                [
+                  "model.embed_tokens.weight",
+                  [
+                    16,
+                    8
+                  ]
+                ],
+                [
+                  "model.norm.weight",
+                  [
+                    8
+                  ]
+                ],
+                [
+                  "lm_head.weight",
+                  [
+                    16,
+                    8
+                  ]
+                ],
+                [
+                  "model.layers.0.input_layernorm.weight",
+                  [
+                    8
+                  ]
+                ],
+                [
+                  "model.layers.0.post_attention_layernorm.weight",
+                  [
+                    8
+                  ]
+                ],
+                [
+                  "model.layers.0.self_attn.q_proj.weight",
+                  [
+                    8,
+                    8
+                  ]
+                ],
+                [
+                  "model.layers.0.self_attn.k_proj.weight",
+                  [
+                    8,
+                    8
+                  ]
+                ],
+                [
+                  "model.layers.0.self_attn.v_proj.weight",
+                  [
+                    8,
+                    8
+                  ]
+                ],
+                [
+                  "model.layers.0.self_attn.o_proj.weight",
+                  [
+                    8,
+                    8
+                  ]
+                ],
+                [
+                  "model.layers.0.mlp.gate_proj.weight",
+                  [
+                    16,
+                    8
+                  ]
+                ],
+                [
+                  "model.layers.0.mlp.up_proj.weight",
+                  [
+                    16,
+                    8
+                  ]
+                ],
+                [
+                  "model.layers.0.mlp.down_proj.weight",
+                  [
+                    8,
+                    16
+                  ]
+                ]
+              ],
+              "rule": "p3lm3"
+            }
+          }
+        ],
+        "expect_refusal": "CausalLM.load_state_dict: the model is generating; load after the generation ends"
+      }
+    },
+    {
       "name": "identity.hf-causal-lm-text.generate-text",
       "verify": {
         "estimator": "CausalLM.load",
@@ -87377,6 +87680,290 @@
             }
           }
         ]
+      }
+    },
+    {
+      "name": "identity.sequence-onnx-import-named.declared-order",
+      "verify": {
+        "estimator": "StandardScaler",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [
+          {
+            "estimator": "",
+            "function": "import_model",
+            "construct": [
+              {
+                "param": "source",
+                "kind": "str",
+                "value": "{verify_dir}/onnx-sequence-onnx-import-named.onnx"
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "on": 0,
+            "method": "run",
+            "digest": true,
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  3.0,
+                  4.0,
+                  5.0,
+                  6.0
+                ]
+              },
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  0.5,
+                  0.25,
+                  -1.0,
+                  2.0,
+                  -0.75,
+                  0.125
+                ]
+              }
+            ]
+          }
+        ],
+        "files": [
+          {
+            "name": "onnx-sequence-onnx-import-named.onnx",
+            "onnx": {
+              "opset": 17,
+              "inputs": [
+                [
+                  "a",
+                  "F32",
+                  [
+                    2,
+                    3
+                  ]
+                ],
+                [
+                  "b",
+                  "F32",
+                  [
+                    2,
+                    3
+                  ]
+                ]
+              ],
+              "outputs": [
+                [
+                  "y",
+                  "F32",
+                  [
+                    2,
+                    3
+                  ]
+                ]
+              ],
+              "initializers": [
+                [
+                  "s",
+                  "F32",
+                  [
+                    1
+                  ],
+                  [
+                    1.0
+                  ]
+                ]
+              ],
+              "nodes": [
+                [
+                  "Mul",
+                  [
+                    "a",
+                    "s"
+                  ],
+                  [
+                    "as"
+                  ]
+                ],
+                [
+                  "Sub",
+                  [
+                    "as",
+                    "b"
+                  ],
+                  [
+                    "y"
+                  ]
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "identity.sequence-onnx-import-named.by-name-reordered",
+      "verify": {
+        "estimator": "StandardScaler",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [
+          {
+            "estimator": "",
+            "function": "import_model",
+            "construct": [
+              {
+                "param": "source",
+                "kind": "str",
+                "value": "{verify_dir}/onnx-sequence-onnx-import-named-reordered.onnx"
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "on": 0,
+            "method": "run",
+            "digest": true,
+            "named_arrays": true,
+            "arrays": [
+              {
+                "key": "b",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  0.5,
+                  0.25,
+                  -1.0,
+                  2.0,
+                  -0.75,
+                  0.125
+                ]
+              },
+              {
+                "key": "a",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  3.0,
+                  4.0,
+                  5.0,
+                  6.0
+                ]
+              }
+            ]
+          }
+        ],
+        "files": [
+          {
+            "name": "onnx-sequence-onnx-import-named-reordered.onnx",
+            "onnx": {
+              "opset": 17,
+              "inputs": [
+                [
+                  "a",
+                  "F32",
+                  [
+                    2,
+                    3
+                  ]
+                ],
+                [
+                  "b",
+                  "F32",
+                  [
+                    2,
+                    3
+                  ]
+                ]
+              ],
+              "outputs": [
+                [
+                  "y",
+                  "F32",
+                  [
+                    2,
+                    3
+                  ]
+                ]
+              ],
+              "initializers": [
+                [
+                  "s",
+                  "F32",
+                  [
+                    1
+                  ],
+                  [
+                    1.0
+                  ]
+                ]
+              ],
+              "nodes": [
+                [
+                  "Mul",
+                  [
+                    "a",
+                    "s"
+                  ],
+                  [
+                    "as"
+                  ]
+                ],
+                [
+                  "Sub",
+                  [
+                    "as",
+                    "b"
+                  ],
+                  [
+                    "y"
+                  ]
+                ]
+              ]
+            }
+          }
+        ],
+        "same_as": "identity.sequence-onnx-import-named.declared-order"
       }
     },
     {
@@ -89785,6 +90372,314 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "name": "identity.training-param-groups.SGD-groups-step-accumulated-refused",
+      "verify": {
+        "estimator": "SGD",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "lr",
+            "kind": "float",
+            "value": 0.1
+          }
+        ],
+        "refs": [],
+        "makes": [
+          {
+            "estimator": "ParamGroup",
+            "construct": [
+              {
+                "param": "params",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "lr",
+                "kind": "float",
+                "value": 0.1
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "ParamGroup",
+            "construct": [
+              {
+                "param": "params",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "lr",
+                "kind": "float",
+                "value": 0.05
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "bind_params",
+            "values": [
+              {
+                "key": "groups",
+                "refs": [
+                  "make:0",
+                  "make:1"
+                ]
+              }
+            ],
+            "arrays": [
+              {
+                "name": "params",
+                "dtype": "F32",
+                "shape": [
+                  3
+                ],
+                "values": [
+                  0.5,
+                  -1.0,
+                  0.25
+                ]
+              },
+              {
+                "name": "params",
+                "dtype": "F32",
+                "shape": [
+                  3
+                ],
+                "values": [
+                  1.5,
+                  0.0,
+                  -0.5
+                ]
+              }
+            ]
+          },
+          {
+            "method": "step_accumulated",
+            "tamper": true,
+            "digest": true,
+            "values": [
+              {
+                "key": "tokens",
+                "kind": "int",
+                "integer": 4
+              }
+            ],
+            "arrays": [
+              {
+                "name": "params",
+                "dtype": "F32",
+                "shape": [
+                  3
+                ],
+                "values": [
+                  0.5,
+                  -1.0,
+                  0.25
+                ]
+              },
+              {
+                "name": "params",
+                "dtype": "F32",
+                "shape": [
+                  3
+                ],
+                "values": [
+                  1.5,
+                  0.0,
+                  -0.5
+                ]
+              },
+              {
+                "name": "microbatch_grads",
+                "dtype": "F32",
+                "shape": [
+                  3
+                ],
+                "values": [
+                  0.25,
+                  0.5,
+                  -0.5
+                ]
+              },
+              {
+                "name": "microbatch_grads",
+                "dtype": "F32",
+                "shape": [
+                  3
+                ],
+                "values": [
+                  1.0,
+                  -0.25,
+                  0.125
+                ]
+              }
+            ]
+          }
+        ],
+        "expect_refusal": "an optimizer with parameter groups takes step(grads, max_norm) only"
+      }
+    },
+    {
+      "name": "identity.training-param-groups.AdamW-groups-set-exp-avg-refused",
+      "verify": {
+        "estimator": "AdamW",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "lr",
+            "kind": "float",
+            "value": 0.1
+          }
+        ],
+        "refs": [],
+        "makes": [
+          {
+            "estimator": "ParamGroup",
+            "construct": [
+              {
+                "param": "params",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "lr",
+                "kind": "float",
+                "value": 0.1
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "ParamGroup",
+            "construct": [
+              {
+                "param": "params",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "lr",
+                "kind": "float",
+                "value": 0.05
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "bind_params",
+            "values": [
+              {
+                "key": "groups",
+                "refs": [
+                  "make:0",
+                  "make:1"
+                ]
+              }
+            ],
+            "arrays": [
+              {
+                "name": "params",
+                "dtype": "F32",
+                "shape": [
+                  3
+                ],
+                "values": [
+                  0.5,
+                  -1.0,
+                  0.25
+                ]
+              },
+              {
+                "name": "params",
+                "dtype": "F32",
+                "shape": [
+                  3
+                ],
+                "values": [
+                  1.5,
+                  0.0,
+                  -0.5
+                ]
+              }
+            ]
+          },
+          {
+            "method": "set_exp_avg",
+            "tamper": true,
+            "digest": true,
+            "arrays": [
+              {
+                "name": "value",
+                "dtype": "F32",
+                "shape": [
+                  6
+                ],
+                "values": [
+                  0.25,
+                  0.5,
+                  -0.5,
+                  1.0,
+                  -0.25,
+                  0.125
+                ]
+              }
+            ]
+          }
+        ],
+        "expect_refusal": "an optimizer with parameter groups gives its state through state_dict()"
+      }
+    },
+    {
+      "name": "identity.training-param-groups.SGD-empty-params-refused",
+      "verify": {
+        "estimator": "SGD",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "lr",
+            "kind": "float",
+            "value": 0.1
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "bind_params",
+            "digest": true
+          }
+        ],
+        "expect_refusal": "params is empty; there is nothing to do"
       }
     },
     {
@@ -150318,6 +151213,95 @@
           "input": "x",
           "keywords": []
         }
+      }
+    },
+    {
+      "name": "identity.trees-calibrated.hard-voting-refused",
+      "verify": {
+        "estimator": "CalibratedClassifierCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "method",
+            "kind": "str",
+            "value": "sigmoid"
+          },
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              2
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 3
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 4
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "VotingClassifier",
+            "construct": [
+              {
+                "param": "voting",
+                "kind": "str",
+                "value": "hard"
+              }
+            ],
+            "refs": [
+              {
+                "param": "estimators",
+                "list": true,
+                "makes": [
+                  0,
+                  1
+                ],
+                "names": [
+                  "a",
+                  "b"
+                ]
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        },
+        "expect_refusal": "AttributeError: VotingClassifier has none of the following attributes: decision_function, predict_proba."
       }
     },
     {
@@ -244333,6 +245317,329 @@
             11.0,
             10.75,
             9.5
+          ]
+        }
+      ],
+      "verify": {},
+      "expect_refusal": ""
+    },
+    {
+      "name": "identity.extras-single-cell-plan.pca",
+      "function": "adapters.single_cell.single_cell_plan",
+      "values": [
+        {
+          "key": "function",
+          "kind": "str",
+          "text": "pp.pca"
+        },
+        {
+          "key": "arguments",
+          "kind": "str",
+          "text": "{\"n_comps\": 30, \"svd_solver\": \"arpack\", \"random_state\": 0, \"layer\": null, \"key_added\": null, \"copy\": false}"
+        },
+        {
+          "key": "contents",
+          "kind": "str",
+          "text": "{\"obsm\": [], \"obsp\": {}, \"obs\": {}, \"var\": [], \"layers\": [], \"uns\": {}}"
+        },
+        {
+          "key": "container",
+          "kind": "str",
+          "text": "anndata"
+        }
+      ],
+      "arrays": [],
+      "verify": {},
+      "expect_refusal": "",
+      "tamper_value": "arguments"
+    },
+    {
+      "name": "identity.extras-single-cell-plan.umap-inherit",
+      "function": "adapters.single_cell.single_cell_plan",
+      "values": [
+        {
+          "key": "function",
+          "kind": "str",
+          "text": "tl.umap"
+        },
+        {
+          "key": "arguments",
+          "kind": "str",
+          "text": "{\"min_dist\": 0.5, \"init_pos\": \"pca\", \"random_state\": 0, \"copy\": false}"
+        },
+        {
+          "key": "contents",
+          "kind": "str",
+          "text": "{\"obsm\": [\"X_pca\"], \"obsp\": {\"connectivities\": true, \"distances\": true}, \"obs\": {}, \"var\": [], \"layers\": [], \"uns\": {\"neighbors\": {\"connectivities_key\": \"connectivities\", \"distances_key\": \"distances\", \"params\": {\"n_neighbors\": 15, \"method\": \"exact\", \"random_state\": 0, \"metric\": \"euclidean\"}}}}"
+        },
+        {
+          "key": "container",
+          "kind": "str",
+          "text": "anndata"
+        }
+      ],
+      "arrays": [],
+      "verify": {},
+      "expect_refusal": "",
+      "tamper_value": "contents"
+    },
+    {
+      "name": "identity.extras-single-cell-plan.spatial-neighbors",
+      "function": "adapters.single_cell.single_cell_plan",
+      "values": [
+        {
+          "key": "function",
+          "kind": "str",
+          "text": "gr.spatial_neighbors"
+        },
+        {
+          "key": "arguments",
+          "kind": "str",
+          "text": "{\"n_neighs\": 6, \"n_rings\": 2, \"key_added\": \"spatial\", \"copy\": false}"
+        },
+        {
+          "key": "contents",
+          "kind": "str",
+          "text": "{\"obsm\": [\"spatial\"], \"obsp\": {}, \"obs\": {}, \"var\": [], \"layers\": [], \"uns\": {\"spatial\": true}}"
+        },
+        {
+          "key": "container",
+          "kind": "str",
+          "text": "anndata"
+        }
+      ],
+      "arrays": [],
+      "verify": {},
+      "expect_refusal": "",
+      "tamper_value": "arguments"
+    },
+    {
+      "name": "identity.extras-single-cell-plan.rank-genes",
+      "function": "adapters.single_cell.single_cell_plan",
+      "values": [
+        {
+          "key": "function",
+          "kind": "str",
+          "text": "tl.rank_genes_groups"
+        },
+        {
+          "key": "arguments",
+          "kind": "str",
+          "text": "{\"groups\": [\"0\", \"2\"], \"groupby\": \"leiden\", \"reference\": \"1\", \"n_genes\": 20, \"copy\": false}"
+        },
+        {
+          "key": "contents",
+          "kind": "str",
+          "text": "{\"obsm\": [], \"obsp\": {}, \"obs\": {\"leiden\": true}, \"var\": [], \"layers\": [], \"uns\": {}}"
+        },
+        {
+          "key": "container",
+          "kind": "str",
+          "text": "anndata"
+        }
+      ],
+      "arrays": [],
+      "verify": {},
+      "expect_refusal": "",
+      "tamper_value": "arguments"
+    },
+    {
+      "name": "identity.extras-single-cell-plan.mudata-joint",
+      "function": "adapters.single_cell.single_cell_plan",
+      "values": [
+        {
+          "key": "function",
+          "kind": "str",
+          "text": "tl.umap"
+        },
+        {
+          "key": "arguments",
+          "kind": "str",
+          "text": "{\"n_components\": 3, \"random_state\": 0, \"copy\": false}"
+        },
+        {
+          "key": "contents",
+          "kind": "str",
+          "text": "{\"obsm\": [\"X_wnn\"], \"obsp\": {}, \"obs\": {}, \"var\": [], \"layers\": [], \"uns\": {\"neighbors\": {\"params\": {\"use_rep\": \"X_wnn\"}}}, \"modalities\": [\"rna\", \"prot\"]}"
+        },
+        {
+          "key": "container",
+          "kind": "str",
+          "text": "mudata"
+        }
+      ],
+      "arrays": [],
+      "verify": {},
+      "expect_refusal": "",
+      "tamper_value": "arguments"
+    },
+    {
+      "name": "identity.extras-single-cell-plan.sce-umap",
+      "function": "adapters.single_cell.single_cell_plan",
+      "values": [
+        {
+          "key": "function",
+          "kind": "str",
+          "text": "tl.umap"
+        },
+        {
+          "key": "arguments",
+          "kind": "str",
+          "text": "{\"min_dist\": 0.5, \"init_pos\": \"pca\", \"random_state\": 0, \"copy\": false}"
+        },
+        {
+          "key": "contents",
+          "kind": "str",
+          "text": "{\"reducedDims\": [\"PCA\"], \"colPairs\": {\"connectivities\": true, \"distances\": true}, \"colData\": {}, \"rowData\": [], \"assays\": [\"counts\", \"logcounts\"], \"metadata\": {\"neighbors\": {\"connectivities_key\": \"connectivities\", \"distances_key\": \"distances\", \"params\": {\"n_neighbors\": 15, \"method\": \"exact\", \"random_state\": 0, \"metric\": \"euclidean\"}}}}"
+        },
+        {
+          "key": "container",
+          "kind": "str",
+          "text": "sce"
+        }
+      ],
+      "arrays": [],
+      "verify": {},
+      "expect_refusal": "",
+      "tamper_value": "contents"
+    },
+    {
+      "name": "identity.extras-single-cell-plan.sce-pca",
+      "function": "adapters.single_cell.single_cell_plan",
+      "values": [
+        {
+          "key": "function",
+          "kind": "str",
+          "text": "pp.pca"
+        },
+        {
+          "key": "arguments",
+          "kind": "str",
+          "text": "{\"n_comps\": 20, \"random_state\": 0, \"layer\": null, \"key_added\": null, \"copy\": false}"
+        },
+        {
+          "key": "contents",
+          "kind": "str",
+          "text": "{\"reducedDims\": [], \"colPairs\": {}, \"colData\": {}, \"rowData\": [], \"assays\": [\"counts\", \"logcounts\"], \"metadata\": {}}"
+        },
+        {
+          "key": "container",
+          "kind": "str",
+          "text": "sce"
+        }
+      ],
+      "arrays": [],
+      "verify": {},
+      "expect_refusal": "",
+      "tamper_value": "arguments"
+    },
+    {
+      "name": "identity.extras-name-positions.mask",
+      "function": "adapters.single_cell.name_positions",
+      "values": [
+        {
+          "key": "index",
+          "kind": "texts",
+          "texts": [
+            "g1",
+            "g2",
+            "g3",
+            "g4",
+            "g5"
+          ]
+        }
+      ],
+      "arrays": [
+        {
+          "key": "mask",
+          "dtype": "U8",
+          "rows": 5,
+          "cols": 0,
+          "data": [
+            0,
+            1,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "verify": {},
+      "expect_refusal": ""
+    },
+    {
+      "name": "identity.extras-intersect-names.three",
+      "function": "adapters.single_cell.intersect_names",
+      "values": [
+        {
+          "key": "names",
+          "kind": "texts",
+          "texts": [
+            "a1",
+            "c2",
+            "c3",
+            "a1",
+            "c3",
+            "a1",
+            "c9",
+            "a1",
+            "c3",
+            "c2"
+          ]
+        }
+      ],
+      "arrays": [
+        {
+          "key": "counts",
+          "dtype": "I64",
+          "rows": 3,
+          "cols": 0,
+          "data": [
+            4,
+            3,
+            3
+          ]
+        }
+      ],
+      "verify": {},
+      "expect_refusal": "",
+      "tamper_value": "names"
+    },
+    {
+      "name": "identity.extras-long-frame.ripley",
+      "function": "adapters.single_cell.long_frame",
+      "values": [],
+      "arrays": [
+        {
+          "key": "values",
+          "dtype": "F64",
+          "rows": 3,
+          "cols": 4,
+          "data": [
+            0.5,
+            1.5,
+            2.5,
+            3.5,
+            0.25,
+            0.75,
+            1.25,
+            1.75,
+            4.0,
+            3.0,
+            2.0,
+            1.0
+          ]
+        },
+        {
+          "key": "bins",
+          "dtype": "F64",
+          "rows": 4,
+          "cols": 0,
+          "data": [
+            0.0,
+            10.0,
+            20.0,
+            30.0
           ]
         }
       ],

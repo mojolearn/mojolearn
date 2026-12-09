@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 502775776291242484,
+  "schema_hash": 123440929818904556,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -258218,6 +258218,376 @@
       "fixture": null
     },
     {
+      "name": "single_cell_plan",
+      "module": "adapters.single_cell",
+      "path": "adapters.single_cell.single_cell_plan",
+      "doc": "The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "function",
+          "array": false,
+          "keyword_only": false
+        },
+        {
+          "name": "arguments",
+          "array": false,
+          "keyword_only": false
+        },
+        {
+          "name": "contents",
+          "array": false,
+          "keyword_only": false
+        },
+        {
+          "name": "container",
+          "array": false,
+          "keyword_only": true
+        }
+      ],
+      "params": [
+        {
+          "name": "function",
+          "value": "str",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The front-end function, by its namespace and name: 'pp.normalize_total', 'tl.umap', 'gr.spatial_neighbors'.",
+          "required": true
+        },
+        {
+          "name": "arguments",
+          "value": "str",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The call's arguments by their Scanpy names (an argument left out takes the function's default). A value that is not a JSON value is given as {\"@object\": i, \"sparse\": whether it is a sparse matrix} and comes back in the plan as given.",
+          "required": true,
+          "json_text": true
+        },
+        {
+          "name": "contents",
+          "value": "str",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "What the container holds, keyed by its own slot names (single_cell_containers.json): its embeddings slot (obsm / reducedDims: the keys), graphs slot (obsp / colPairs: {key: whether the graph is sparse}), cell columns (obs / colData: {column: whether it is categorical}), feature columns (var / rowData: the names), matrices (layers / assays: the keys), metadata (uns / metadata: {key: the entry's scalar members and those of its dict members, or true}), and modalities (a MuData object's modality names).",
+          "required": true,
+          "json_text": true
+        },
+        {
+          "name": "container",
+          "value": "str",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "The container's word: 'anndata' (an AnnData object), 'mudata' (a MuData object's own joint slots) or 'sce' (a SingleCellExperiment); it selects the container's slot names, key names and refusal words, never the plan's logic. Another word is refused.",
+          "required": true
+        }
+      ],
+      "arrays": [],
+      "outputs": [
+        {
+          "name": "value",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[m]",
+          "rank": 1,
+          "conditional": false,
+          "text": "json"
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": false,
+      "fixture": null
+    },
+    {
+      "name": "name_positions",
+      "module": "adapters.single_cell",
+      "path": "adapters.single_cell.name_positions",
+      "doc": "The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "index",
+          "array": false,
+          "keyword_only": false
+        },
+        {
+          "name": "names",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "mask",
+          "array": true,
+          "keyword_only": true
+        },
+        {
+          "name": "missing_text",
+          "array": false,
+          "keyword_only": true
+        }
+      ],
+      "params": [
+        {
+          "name": "index",
+          "value": "list",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The index's names, in order (var_names, or a categorical column's categories).",
+          "required": true
+        },
+        {
+          "name": "names",
+          "value": "list|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "The names to find (None: the mask's set entries, or every position)."
+        },
+        {
+          "name": "missing_text",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "The words of the refusal of a name not in the index: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}')."
+        }
+      ],
+      "arrays": [
+        {
+          "name": "mask",
+          "role": "data",
+          "dtypes": [
+            "U8"
+          ],
+          "cast": null,
+          "cast_from": [],
+          "shape": "[...]",
+          "rank": "any",
+          "optional": true,
+          "inplace": false,
+          "order": "C"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "positions",
+          "kind": "data",
+          "dtype": "I64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": true,
+      "fixture": null
+    },
+    {
+      "name": "intersect_names",
+      "module": "adapters.single_cell",
+      "path": "adapters.single_cell.intersect_names",
+      "doc": "The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "names",
+          "array": false,
+          "keyword_only": false
+        },
+        {
+          "name": "counts",
+          "array": true,
+          "keyword_only": false
+        }
+      ],
+      "params": [
+        {
+          "name": "names",
+          "value": "list",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "Every list's names, one list after another (each modality's obs_names).",
+          "required": true
+        }
+      ],
+      "arrays": [
+        {
+          "name": "counts",
+          "role": "data",
+          "dtypes": [
+            "I64"
+          ],
+          "cast": null,
+          "cast_from": [],
+          "shape": "[...]",
+          "rank": "any",
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "keep",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "text": "bool",
+          "entry": true
+        },
+        {
+          "name": "starts",
+          "kind": "data",
+          "dtype": "I64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        },
+        {
+          "name": "subset",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "text": "bool",
+          "entry": true
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": true,
+      "fixture": null
+    },
+    {
+      "name": "long_frame",
+      "module": "adapters.single_cell",
+      "path": "adapters.single_cell.long_frame",
+      "doc": "A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "values",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "bins",
+          "array": true,
+          "keyword_only": false
+        }
+      ],
+      "params": [],
+      "arrays": [
+        {
+          "name": "values",
+          "role": "data",
+          "dtypes": [
+            "F32",
+            "F64"
+          ],
+          "cast": null,
+          "cast_from": [],
+          "shape": "[...]",
+          "rank": "any",
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        },
+        {
+          "name": "bins",
+          "role": "data",
+          "dtypes": [
+            "F32",
+            "F64"
+          ],
+          "cast": null,
+          "cast_from": [],
+          "shape": "[...]",
+          "rank": "any",
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "bins",
+          "kind": "data",
+          "dtype": "entry",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        },
+        {
+          "name": "rows",
+          "kind": "data",
+          "dtype": "I64",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        },
+        {
+          "name": "values",
+          "kind": "data",
+          "dtype": "entry",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": true,
+      "fixture": null
+    },
+    {
       "name": "mannwhitneyu",
       "module": "",
       "path": "mannwhitneyu",
@@ -266428,7 +266798,139 @@
           ],
           "doc": "Keep only the cells present in every modality, as muon's ``pp.intersect_obs``.\n\nEach modality keeps, in its own order, the observations whose names\nappear in all modalities; ``mdata`` is then updated. Modifies ``mdata``\nin place and returns None.\n\nParameters\n----------\nmdata : MuData\n    Its modalities must be AnnData objects."
         }
-      ]
+      ],
+      "docs": {
+        "pp.normalize_total": "Scale each cell to the same total count, as Scanpy's ``pp.normalize_total``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.\n\nRuns :class:`mojolearn.TotalCountNormalizer` on ``adata.X`` (or ``layer``) and replaces it with the\nnormalized matrix. A CSR matrix stays a CSR matrix with the same structure. A cell whose total is\nzero is left unchanged.\n\nParameters\n----------\nmdata : MuData\nmod : str\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.\ntarget_sum : float or None, default None\n    The total every cell is scaled to; None takes the median of the cells' positive totals.\nexclude_highly_expressed : bool, default False\n    Leave out of the totals every gene that holds more than ``max_fraction`` of some cell's total.\nmax_fraction : float, default 0.05\n    The fraction used by ``exclude_highly_expressed``.\nlayer : str or None, default None\n    Normalize ``adata.layers[layer]`` instead of ``adata.X``.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "pp.log1p": "``log(1 + x)`` of every entry, as Scanpy's ``pp.log1p``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.\n\nRuns :class:`mojolearn.Log1pTransformer` on ``adata.X`` (or ``layer``), replaces it with the result\nand writes ``uns['log1p']``. Zeros stay zeros, so a CSR matrix stays a CSR matrix with the same\nstructure.\n\nParameters\n----------\nmdata : MuData\nmod : str\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.\nbase : float or None, default None\n    The logarithm's base; None is the natural logarithm.\nlayer : str or None, default None\n    Transform ``adata.layers[layer]`` instead of ``adata.X``.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "pp.highly_variable_genes": "Mark the highly variable genes, as Scanpy's ``pp.highly_variable_genes``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.\n\nRuns :class:`mojolearn.HighlyVariableGenes` on ``adata.X`` (or ``layer``) and writes\n``var['highly_variable']`` (bool) with the statistics of the flavor: ``var['means']``,\n``var['dispersions']`` and ``var['dispersions_norm']`` for ``'seurat'`` and ``'cell_ranger'``;\n``var['means']``, ``var['variances']``, ``var['variances_norm']`` and ``var['highly_variable_rank']``\nfor ``'seurat_v3'``; ``var['highly_variable_nbatches']`` when the genes are scored per batch. Also\nwrites ``uns['hvg']``. The matrix itself is not changed; to keep only the selected genes, use\n``adata[:, adata.var['highly_variable']].copy()``.\n\nParameters\n----------\nmdata : MuData\nmod : str\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.\nflavor : {\"seurat\", \"cell_ranger\", \"seurat_v3\"}, default \"seurat\"\n    ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data, ``'seurat_v3'`` raw counts.\nn_top_genes : int or None, default None\n    Select this many genes; for ``'seurat_v3'`` None selects 2000. Otherwise None selects by the\n    cutoffs.\nmin_mean, max_mean, min_disp, max_disp : float, default 0.0125, 3, 0.5, inf\n    The cutoffs on the mean and the normalized dispersion when ``n_top_genes`` is None.\nspan : float, default 0.3\n    The fraction of genes in each local fit of ``'seurat_v3'``.\nn_bins : int, default 20\n    The number of mean bins of ``'seurat'``.\nbatch_key : str or None, default None\n    A categorical ``obs`` column: score each batch on its own and combine them.\nlayer : str or None, default None\n    Read ``adata.layers[layer]`` instead of ``adata.X``.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "pp.regress_out": "Replace each gene by its residuals on ``obs`` covariates, as Scanpy's ``pp.regress_out``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.\n\nRuns :class:`mojolearn.RegressOut` on ``adata.X`` (or ``layer``) with the numeric ``obs`` columns\n``keys`` as covariates (an ordinary least-squares fit with an intercept per gene) and replaces the\nmatrix with the residuals, which are dense.\n\nParameters\n----------\nmdata : MuData\nmod : str\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.\nkeys : str or list of str\n    The numeric ``obs`` columns to regress out, such as ``'total_counts'`` and ``'pct_counts_mt'``.\nlayer : str or None, default None\n    Read and replace ``adata.layers[layer]`` instead of ``adata.X``.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "pp.scale": "Scale each gene to unit variance, as Scanpy's ``pp.scale``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.\n\nRuns :class:`mojolearn.ClippedStandardScaler` on ``adata.X`` (or ``layer``): each value becomes\n``(x - mean) / std`` with the sample standard deviation, clipped at ``max_value``. Replaces the\nmatrix and writes ``var['mean']`` and ``var['std']``. With ``zero_center=False`` a CSR matrix stays\nsparse; centering a CSR matrix is refused, because the result would be dense.\n\nParameters\n----------\nmdata : MuData\nmod : str\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.\nzero_center : bool, default True\n    Subtract each gene's mean before scaling.\nmax_value : float or None, default None\n    Clip the scaled values at this bound; None does not clip.\nlayer : str or None, default None\n    Scale ``adata.layers[layer]`` instead of ``adata.X``.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "pp.pca": "Principal component analysis of ``adata.X`` (or ``layer``), as Scanpy's ``pp.pca``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.\n\nRuns :class:`mojolearn.PCA` and writes ``obsm['X_pca']`` (cells x ``n_comps``), ``varm['PCs']``\n(genes x ``n_comps``) and ``uns['pca']`` (``variance``, ``variance_ratio``, ``params``). With\n``key_added`` the three are written under that key instead. The data are always centered; to use\nonly the highly variable genes, pass ``adata[:, adata.var['highly_variable']].copy()``. A\nmatrix with ``n_comps`` or fewer genes or cells needs a smaller ``n_comps``.\n\nParameters\n----------\nmdata : MuData\nmod : str\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.\nn_comps : int, default 50\n    Number of principal components.\nsvd_solver : str, default \"auto\"\n    The :class:`mojolearn.PCA` solver.\nrandom_state : int, default 0\n    Seed of the ``\"randomized\"`` solver.\nlayer : str or None, default None\n    Read ``adata.layers[layer]`` instead of ``adata.X``.\nkey_added : str or None, default None\n    Write ``obsm[key_added]``, ``varm[key_added]`` and ``uns[key_added]``.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "pp.neighbors": "The cells' neighbor graph, as Scanpy's ``pp.neighbors``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. Without ``mod``, runs on ``mdata``'s own ``obsm``, ``obsp``, ``obs`` and ``uns``.\n\nRuns :func:`mojolearn.neighbors_graph` on ``use_rep`` (``obsm['X_pca']`` when present, else ``X``)\nand writes ``obsp['distances']`` (the euclidean distances from each cell to its ``n_neighbors - 1``\nnearest other cells), ``obsp['connectivities']`` (UMAP's fuzzy graph of them, the weighted graph\n``tl.leiden``, ``tl.louvain`` and ``tl.diffmap`` read) and ``uns['neighbors']``. The graphs are\nSciPy CSR matrices, as in Scanpy.\n\nParameters\n----------\nmdata : MuData\nmod : str or None, default None\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes. None runs on ``mdata``'s own slots.\nn_neighbors : int, default 15\n    Neighborhood size, counting the cell itself.\nn_pcs : int or None, default None\n    Use only the first ``n_pcs`` columns of the representation.\nuse_rep : str or None, default None\n    ``'X'`` or an ``obsm`` key.\nmethod : {\"exact\", \"ivf\"}, default \"exact\"\n    Exact search, or the faster approximate IVF search of :func:`mojolearn.knn_graph` for large\n    data.\nrandom_state : int, default 0\n    Seed of the ``\"ivf\"`` search's k-means sample.\nkey_added : str or None, default None\n    Write ``uns[key_added]``, ``obsp[key_added + '_distances']`` and\n    ``obsp[key_added + '_connectivities']``.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "pp.shared_neighbors": "Shared-nearest-neighbor graph of the neighbor graph, as Seurat's ``FindNeighbors``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. Without ``mod``, runs on ``mdata``'s own ``obsm``, ``obsp``, ``obs`` and ``uns``.\n\nRuns :func:`mojolearn.shared_neighbors_graph` on ``obsp['distances']`` (the graph ``pp.neighbors``\nwrote): two cells are joined when their neighbor sets overlap, weighted by the Jaccard index of the\ntwo sets, and weights below ``prune_snn`` are dropped. Writes ``obsp['snn']``, which ``tl.leiden``\nand ``tl.louvain`` cluster with ``adjacency=adata.obsp['snn']``.\n\nParameters\n----------\nmdata : MuData\nmod : str or None, default None\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes. None runs on ``mdata``'s own slots.\nprune_snn : float, default 1/15\n    Smallest Jaccard index kept.\nneighbors_key : str or None, default None\n    The ``uns`` key ``pp.neighbors`` wrote (``'neighbors'``).\nkey_added : str, default \"snn\"\n    The ``obsp`` key written.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "pp.harmony_integrate": "Harmony batch correction of an embedding, as Scanpy's ``external.pp.harmony_integrate``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. Without ``mod``, runs on ``mdata``'s own ``obsm``, ``obsp``, ``obs`` and ``uns``.\n\nRuns :class:`mojolearn.Harmony` on ``obsm[basis]`` with the batches of the categorical ``obs``\ncolumn ``key`` (or of several columns, given as a list) and writes the corrected embedding to\n``obsm[adjusted_basis]``.\n\nParameters\n----------\nmdata : MuData\nmod : str or None, default None\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes. None runs on ``mdata``'s own slots.\nkey : str or list of str\n    The categorical ``obs`` column (or columns) holding each cell's batch.\nbasis : str, default \"X_pca\"\n    The ``obsm`` embedding to correct.\nadjusted_basis : str, default \"X_pca_harmony\"\n    The ``obsm`` key written.\ntheta, sigma, lamb, max_iter_harmony, random_state : optional\n    As in :class:`mojolearn.Harmony`; ``theta`` and ``lamb`` take one value per key.\nreference_values : label, list of labels or None, default None\n    Batch labels whose cells are not moved (harmonypy's and R harmony's ``reference_values``).\nnclust : int or None, default None\n    Number of soft clusters (``n_clusters``).\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "tl.umap": "UMAP embedding of the cells, as Scanpy's ``tl.umap``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. Without ``mod``, runs on ``mdata``'s own ``obsm``, ``obsp``, ``obs`` and ``uns``.\n\nLays out the neighbor graph ``pp.neighbors`` stored, as Scanpy does: :class:`mojolearn.UMAP`\noptimizes the embedding on ``obsp['connectivities']`` (the key ``uns[neighbors_key]`` names)\nwithout searching the neighbors again, and writes ``obsm['X_umap']`` and ``uns['umap']`` (the\ncurve parameters ``a`` and ``b`` the layout used). When no graph is stored, UMAP builds its own\nfrom the representation ``use_rep`` (``obsm['X_pca']`` when present, else ``X``), with\n``n_neighbors``, ``metric``, ``use_rep`` and ``n_pcs`` left as None taking the values recorded in\n``uns['neighbors']['params']``. ``min_dist`` defaults to 0.5, Scanpy's choice (``mojolearn.UMAP``\nitself defaults to umap-learn's 0.1).\n\nParameters\n----------\nmdata : MuData\nmod : str or None, default None\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes. None runs on ``mdata``'s own slots.\nn_neighbors, metric : optional\n    Neighborhood size and distance (see :class:`mojolearn.UMAP`).\nuse_rep : str or None, default None\n    ``'X'`` or an ``obsm`` key.\nn_pcs : int or None, default None\n    Use only the first ``n_pcs`` columns of the representation.\nmin_dist, spread, n_components, negative_sample_rate, random_state, a, b : optional\n    As in :class:`mojolearn.UMAP`.\nmaxiter : int or None, default None\n    Number of epochs (``n_epochs``).\nalpha : float, default 1.0\n    Initial learning rate (``learning_rate``).\ngamma : float, default 1.0\n    Weight of the negative samples (``repulsion_strength``).\ninit_pos : {\"spectral\", \"multi_component\", \"random\", \"pca\"}, an ``obsm`` key or array, default \"spectral\"\n    Initial layout (``init``); an ``obsm`` key starts from that embedding.\nneighbors : {\"exact\", \"ivf\"}, default \"exact\"\n    The neighbor search when no graph is stored; ``\"ivf\"`` is faster on large data.\nneighbors_key : str or None, default None\n    The ``uns`` key ``pp.neighbors`` wrote (``'neighbors'``).\nkey_added : str or None, default None\n    Write ``obsm[key_added]`` and ``uns[key_added]``.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "tl.tsne": "t-SNE embedding of the cells, as Scanpy's ``tl.tsne``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. Without ``mod``, runs on ``mdata``'s own ``obsm``, ``obsp``, ``obs`` and ``uns``.\n\nRuns :class:`mojolearn.TSNE` on ``use_rep`` (``obsm['X_pca']`` when present, else ``X``) and writes\n``obsm['X_tsne']`` and ``uns['tsne']``.\n\nParameters\n----------\nmdata : MuData\nmod : str or None, default None\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes. None runs on ``mdata``'s own slots.\nuse_rep : str or None, default None\n    ``'X'`` or an ``obsm`` key.\nn_pcs : int or None, default None\n    Use only the first ``n_pcs`` columns of the representation.\nperplexity, early_exaggeration, learning_rate, random_state : optional\n    As in :class:`mojolearn.TSNE`; ``learning_rate`` defaults to Scanpy's 1000.\nkey_added : str or None, default None\n    Write ``obsm[key_added]`` and ``uns[key_added]``.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "tl.leiden": "Leiden clustering of the neighbor graph, as Scanpy's ``tl.leiden``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. Without ``mod``, runs on ``mdata``'s own ``obsm``, ``obsp``, ``obs`` and ``uns``.\n\nRuns :class:`mojolearn.Leiden` on ``obsp['connectivities']`` (the graph ``pp.neighbors`` wrote, or\n``adjacency``) and writes the clusters to ``obs['leiden']`` as a categorical with categories\n``'0'``, ``'1'``, ... numbered from the largest cluster down, and ``uns['leiden']``. The partition is\nreproducible for a given ``random_state`` and can differ from leidenalg's.\n\nParameters\n----------\nmdata : MuData\nmod : str or None, default None\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes. None runs on ``mdata``'s own slots.\nresolution : float, default 1.0\n    Larger values give more, smaller clusters.\nrandom_state : int, default 0\n    Seed of the order of the moves.\nn_iterations : int, default -1\n    Number of iterations; a negative value runs until the partition stops improving.\nobjective_function : {\"modularity\", \"CPM\", \"RBER\", \"Significance\", \"Surprise\"}, default \"modularity\"\n    The quality optimized (the ``objective_function`` of Scanpy's ``flavor='igraph'``, and the\n    names :class:`mojolearn.Leiden` takes). Significance and Surprise take ``resolution`` None or 1,\n    and Significance needs ``use_weights=False``.\npartition_type : str or None, default None\n    Scanpy's leidenalg partition type: ``'RBConfigurationVertexPartition'`` or\n    ``'ModularityVertexPartition'`` (modularity), ``'CPMVertexPartition'``,\n    ``'RBERVertexPartition'``, ``'SignificanceVertexPartition'`` or\n    ``'SurpriseVertexPartition'``; give it or ``objective_function``, not both.\nflavor : {None, \"leidenalg\", \"igraph\"}, default None\n    Scanpy's backend name; both run this package's Leiden on the same graph. ``'igraph'``\n    refuses a ``partition_type`` and ``directed=True``, as Scanpy's.\nrestrict_to : None\n    Only None; Scanpy's clustering of a subset of the categories raises ValueError.\ndirected : bool or None, default None\n    As Scanpy's; on the symmetric graph every value gives the same partition.\nuse_weights : bool, default True\n    Use the edge weights of the graph; False treats every edge as weight 1.\nadjacency : sparse matrix or None, default None\n    A symmetric graph to cluster instead of ``obsp['connectivities']``.\nobsp : str or None, default None\n    The ``obsp`` key of the graph to cluster, instead of the one ``pp.neighbors`` wrote.\nneighbors_key : str or None, default None\n    The ``uns`` key ``pp.neighbors`` wrote (``'neighbors'``).\nkey_added : str, default \"leiden\"\n    The ``obs`` column and ``uns`` key written.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "tl.louvain": "Louvain clustering of the neighbor graph, as Scanpy's ``tl.louvain``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. Without ``mod``, runs on ``mdata``'s own ``obsm``, ``obsp``, ``obs`` and ``uns``.\n\nRuns :class:`mojolearn.Louvain` on ``obsp['connectivities']`` (the graph ``pp.neighbors`` wrote, or\n``adjacency``) and writes the clusters to ``obs['louvain']`` as a categorical with categories\n``'0'``, ``'1'``, ... numbered from the largest cluster down, and ``uns['louvain']``.\n\nParameters\n----------\nmdata : MuData\nmod : str or None, default None\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes. None runs on ``mdata``'s own slots.\nresolution : float, default 1.0\n    Larger values give more, smaller clusters.\nrandom_state : int, default 0\n    Accepted for Scanpy compatibility; the result does not depend on it.\nuse_weights : bool, default False\n    Use the edge weights of the graph; False treats every edge as weight 1, as Scanpy does.\nadjacency : sparse matrix or None, default None\n    A symmetric graph to cluster instead of ``obsp['connectivities']``.\nneighbors_key : str or None, default None\n    The ``uns`` key ``pp.neighbors`` wrote (``'neighbors'``).\nkey_added : str, default \"louvain\"\n    The ``obs`` column and ``uns`` key written.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "tl.rank_genes_groups": "Marker genes of each group of cells, as Scanpy's ``tl.rank_genes_groups``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.\n\nRuns :func:`mojolearn.rank_genes_groups` on ``adata.X`` (or ``layer``) with the groups of the\ncategorical ``obs`` column ``groupby``, and writes ``uns['rank_genes_groups']`` in Scanpy's layout:\n``names``, ``scores``, ``pvals``, ``pvals_adj`` and ``logfoldchanges``, each a record array with one\nfield per group holding that group's genes by decreasing score (a tie to the gene that comes first),\n``params``, and with ``pts=True`` the data frames ``pts`` and ``pts_rest`` (genes x groups). The log\nfold change assumes log1p-transformed expression.\n\nParameters\n----------\nmdata : MuData\nmod : str\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.\ngroupby : str\n    The categorical ``obs`` column holding each cell's group.\ngroups : \"all\" or list of str, default \"all\"\n    The categories to test; the rest of each is still every other cell.\nreference : str, default \"rest\"\n    Compare each group with the rest of the cells, or with the cells of this category.\nn_genes : int or None, default None\n    The number of top genes kept per group; None keeps every gene.\nrankby_abs : bool, default False\n    Rank the genes by the absolute value of the score.\npts : bool, default False\n    Also store the fraction of cells expressing each gene, per group (and in the rest).\nmethod : {\"t-test\", \"wilcoxon\", \"t-test_overestim_var\", \"logreg\"}, default \"t-test\"\n    Welch's t-test, the Wilcoxon rank-sum test, Welch's t-test with the group's variance\n    taken over the rest's cell count, or Scanpy's logistic regression (``names`` and ``scores``\n    only, with LogisticRegression's own defaults).\ntie_correct : bool, default False\n    Apply the tie correction to the Wilcoxon variance.\ncorr_method : {\"benjamini-hochberg\", \"bonferroni\"}, default \"benjamini-hochberg\"\n    Multiple-testing correction of the p-values.\nlayer : str or None, default None\n    Read ``adata.layers[layer]`` instead of ``adata.X``.\nkey_added : str, default \"rank_genes_groups\"\n    The ``uns`` key written.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "tl.diffmap": "Diffusion map of the neighbor graph, as Scanpy's ``tl.diffmap``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. Without ``mod``, runs on ``mdata``'s own ``obsm``, ``obsp``, ``obs`` and ``uns``.\n\nRuns :class:`mojolearn.DiffusionMap` on ``obsp['connectivities']`` and writes ``obsm['X_diffmap']``\n(the ``n_comps`` diffusion components, the first one the stationary one) and ``uns['diffmap_evals']``\n(their eigenvalues, decreasing).\n\nParameters\n----------\nmdata : MuData\nmod : str or None, default None\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes. None runs on ``mdata``'s own slots.\nn_comps : int, default 15\n    Number of diffusion components.\nrandom_state : int, default 0\n    Seed of the eigen solver's start vector, which fixes each component's sign.\nneighbors_key : str or None, default None\n    The ``uns`` key ``pp.neighbors`` wrote (``'neighbors'``).\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "tl.paga": "Partition-based graph abstraction of the cell groups, as Scanpy's ``tl.paga``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. Without ``mod``, runs on ``mdata``'s own ``obsm``, ``obsp``, ``obs`` and ``uns``.\n\nRuns :class:`mojolearn.PAGA` on ``obsp['distances']`` (the neighbor graph ``pp.neighbors`` wrote;\nevery stored edge counts once, as in Scanpy) and the categorical ``obs`` column ``groups``, and writes\n``uns['paga']`` (``connectivities`` and ``connectivities_tree``, sparse matrices over the groups, and\n``groups``) and ``uns[groups + '_sizes']``. The tree stores each of its edges in both directions.\n\nParameters\n----------\nmdata : MuData\nmod : str or None, default None\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes. None runs on ``mdata``'s own slots.\ngroups : str or None, default None\n    The categorical ``obs`` column of the groups; None uses ``'leiden'`` when present, else\n    ``'louvain'``.\nuse_rna_velocity : bool, default False\n    Only False; Scanpy's PAGA on an RNA velocity graph raises ValueError.\nmodel : {\"v1.2\"}, default \"v1.2\"\n    The PAGA connectivity model.\nneighbors_key : str or None, default None\n    The ``uns`` key ``pp.neighbors`` wrote (``'neighbors'``).\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "tl.phenograph": "PhenoGraph clustering, as Scanpy's ``external.tl.phenograph``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. Without ``mod``, runs on ``mdata``'s own ``obsm``, ``obsp``, ``obs`` and ``uns``.\n\nRuns :class:`mojolearn.PhenoGraph` on ``obsm['X_pca']`` (or ``obsm[use_rep]``; ``X`` when there is\nno PCA) and writes the clusters to ``obs['pheno_louvain']`` (or ``obs['pheno_leiden']``) as\nScanpy's categorical of the integer labels (-1, a community of ``min_cluster_size`` cells or fewer,\nis a category), the Jaccard graph to ``obsp['pheno_jaccard_ig']`` (both triangles; Scanpy stores\nphenograph's lower triangle) and the partition's quality to ``uns['pheno_jaccard_q']``.\n\nParameters\n----------\nmdata : MuData\nmod : str or None, default None\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes. None runs on ``mdata``'s own slots.\nclustering_algo, k, directed, prune, min_cluster_size, jaccard, primary_metric, n_jobs, q_tol,\nlouvain_time_limit, nn_method, partition_type, resolution_parameter, n_iterations, use_weights, seed\n    As :class:`mojolearn.PhenoGraph` (phenograph's ``cluster``).\nuse_rep : str or None, default None\n    The ``obsm`` representation to cluster.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "gr.spatial_neighbors": "Spatial neighbor graph of the cells, as Squidpy's ``gr.spatial_neighbors``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.\n\nRuns :func:`mojolearn.spatial_neighbors` on ``obsm[spatial_key]`` and writes\n``obsp[key_added + '_connectivities']``, ``obsp[key_added + '_distances']`` and\n``uns[key_added + '_neighbors']`` (the two keys and the parameters). With ``coord_type=None`` the\ncoordinates are a Visium grid when ``uns['spatial']`` exists, as in Squidpy, else generic.\n\nParameters\n----------\nmdata : MuData\nmod : str\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.\nspatial_key : str, default \"spatial\"\n    The ``obsm`` key of the coordinates.\nlibrary_key : None\n    Must be None: one graph over every library; run per library for separate graphs.\ncoord_type : {\"grid\", \"generic\"} or None, default None\n    The coordinate type; None decides from ``uns['spatial']``.\nn_neighs, radius, delaunay, n_rings, percentile, transform, set_diag\n    As :func:`mojolearn.spatial_neighbors`.\nkey_added : str, default \"spatial\"\n    The prefix of the keys written.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "gr.spatial_autocorr": "Global spatial autocorrelation of the genes, as Squidpy's ``gr.spatial_autocorr``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.\n\nRuns :func:`mojolearn.spatial_autocorr` on ``adata.X`` (or ``layer``) over the graph\n``obsp[connectivity_key]`` and writes ``uns['moranI']`` (or ``uns['gearyC']``) as a data frame\nindexed by gene, sorted by the statistic. ``genes=None`` tests the highly variable genes when\n``var['highly_variable']`` exists, else every gene, as Squidpy.\n\nParameters\n----------\nmdata : MuData\nmod : str\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.\nconnectivity_key : str, default \"spatial_connectivities\"\n    The ``obsp`` graph.\ngenes : str, list of str or None, default None\n    The genes (``var_names``) to test.\nmode, transformation, n_perms, two_tailed, corr_method, seed, n_jobs, backend, show_progress_bar\n    As :func:`mojolearn.spatial_autocorr`.\nattr : {\"X\"}, default \"X\"\n    Only ``'X'``: Squidpy's ``'obs'`` and ``'obsm'`` raise ValueError.\nlayer : str or None, default None\n    Read ``adata.layers[layer]`` instead of ``adata.X``.\nuse_raw : bool, default False\n    Must be False (``adata.raw`` is not read).\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "gr.nhood_enrichment": "Neighborhood enrichment of the cluster pairs, as Squidpy's ``gr.nhood_enrichment``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.\n\nRuns :func:`mojolearn.nhood_enrichment` on the categorical ``obs[cluster_key]`` over\n``obsp[connectivity_key]`` (default ``'spatial_connectivities'``) and writes\n``uns[cluster_key + '_nhood_enrichment']`` with ``zscore`` and ``count``.\n\nParameters\n----------\nmdata : MuData\nmod : str\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.\ncluster_key : str\n    The categorical ``obs`` column of the clusters.\nlibrary_key : str or None, default None\n    The categorical ``obs`` column of the libraries; permutations stay within a library.\nconnectivity_key : str or None, default None\n    The ``obsp`` graph; None is ``'spatial_connectivities'``.\nn_perms, numba_parallel, seed, n_jobs, backend, show_progress_bar, normalization, min_cell_count, handle_nan\n    As :func:`mojolearn.nhood_enrichment`.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "gr.co_occurrence": "Co-occurrence of the clusters by distance, as Squidpy's ``gr.co_occurrence``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.\n\nRuns :func:`mojolearn.co_occurrence` on ``obsm[spatial_key]`` and the categorical\n``obs[cluster_key]`` and writes ``uns[cluster_key + '_co_occurrence']`` with ``occ`` and\n``interval``.\n\nParameters\n----------\nmdata : MuData\nmod : str\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.\ncluster_key : str\n    The categorical ``obs`` column of the clusters.\nspatial_key : str, default \"spatial\"\n    The ``obsm`` key of the coordinates.\ninterval, n_splits, n_jobs, backend, show_progress_bar\n    As :func:`mojolearn.co_occurrence`.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``.",
+        "gr.ripley": "Ripley's statistics of the clusters, as Squidpy's ``gr.ripley``.\n\nWith ``mod``, runs on that modality exactly as :mod:`mojolearn.adapters.anndata` runs on an AnnData object, and updates ``mdata``'s joint annotations. ``mod`` is required: this function reads a modality's matrix.\n\nRuns :func:`mojolearn.ripley` on ``obsm[spatial_key]`` and the categorical ``obs[cluster_key]``\nand writes ``uns[cluster_key + '_ripley_' + mode]`` in Squidpy's layout: ``'<mode>_stat'``, a long\ndata frame with the columns ``bins``, ``cluster_key`` and ``stats`` (every radius of each cluster,\nthe clusters in category order), ``'sims_stat'``, the same with a ``simulations`` column,\n``'bins'`` and ``'pvalues'``.\n\nParameters\n----------\nmdata : MuData\nmod : str\n    The modality to run on: ``mdata.mod[mod]`` is the ``adata`` the text above describes.\ncluster_key : str\n    The categorical ``obs`` column of the clusters.\nmode, metric, n_neigh, n_simulations, n_observations, max_dist, n_steps, seed\n    As :func:`mojolearn.ripley`.\nspatial_key : str, default \"spatial\"\n    The ``obsm`` key of the coordinates.\ncopy : bool, default False\n    Return a modified copy instead of modifying ``adata``."
+      }
+    },
+    "single_cell_containers": {
+      "adapter": "single_cell_containers",
+      "module": "adapters.single_cell",
+      "source": "audit of lane extras-into-core (2026-12-09; orchestrator section H, Andrew's test: logic more than one language's front-end needs is core). The single-cell plan (formats/single_cell_plan.mojo, the C function adapters.single_cell.single_cell_plan) is ONE plan for every container: its defaults, inherited neighbors values, input choices, refusals and outputs are decided once, over ROLES; this table is each container's VOCABULARY as data: the slot that holds each role, the key names the plan chooses by default, and the refusal words its front-end has always raised. A front-end passes its container word ('anndata', 'mudata', 'sce'), describes its container under the container's own slot names, and makes the reads and writes the plan names under those names.",
+      "note": "ROLES (the rows' slot words of anndata.json, Scanpy's, are translated by `roles`): matrix (the data matrix the call reads and writes back), matrices (the other named matrices; the call's `layer`), embeddings (per-cell coordinates), feature_embeddings (per-feature loadings), graphs (cell x cell graphs), cell_columns (per-cell annotations), feature_columns (per-feature annotations), metadata (unstructured entries, nested). A container: `slots` (role -> its slot name), `matrix_key` (null: the matrix role is the slot itself; else the key of the matrix in its slot, as an SCE's 'logcounts' assay), `keys` (a key the plan chooses or a row writes -> the container's own name for it; a key not listed is used as it is), `reads` / `admission` (the refusal words, the anndata.json `reads` form; absent: anndata.json's), `joint` (true: mudata.json's joint refusals apply).",
+      "roles": {
+        "X": "matrix",
+        "layers": "matrices",
+        "obsm": "embeddings",
+        "varm": "feature_embeddings",
+        "obsp": "graphs",
+        "obs": "cell_columns",
+        "var": "feature_columns",
+        "uns": "metadata"
+      },
+      "containers": {
+        "anndata": {
+          "slots": {
+            "matrix": "X",
+            "matrices": "layers",
+            "embeddings": "obsm",
+            "feature_embeddings": "varm",
+            "graphs": "obsp",
+            "cell_columns": "obs",
+            "feature_columns": "var",
+            "metadata": "uns"
+          },
+          "matrix_key": null,
+          "keys": {},
+          "joint": false
+        },
+        "mudata": {
+          "slots": {
+            "matrix": "X",
+            "matrices": "layers",
+            "embeddings": "obsm",
+            "feature_embeddings": "varm",
+            "graphs": "obsp",
+            "cell_columns": "obs",
+            "feature_columns": "var",
+            "metadata": "uns"
+          },
+          "matrix_key": null,
+          "keys": {},
+          "joint": true
+        },
+        "sce": {
+          "note": "Bioconductor's SingleCellExperiment (r/mojolearn/R/single_cell.R): assays are genes x cells (the R front-end transposes them on the way in and out: container access); the matrix role is the assay 'logcounts' (scater's convention), another assay by layer=; reducedDims are named as scater names them (PCA, UMAP, TSNE).",
+          "slots": {
+            "matrix": "assays",
+            "matrices": "assays",
+            "embeddings": "reducedDims",
+            "feature_embeddings": "rowData",
+            "graphs": "colPairs",
+            "cell_columns": "colData",
+            "feature_columns": "rowData",
+            "metadata": "metadata"
+          },
+          "matrix_key": "logcounts",
+          "keys": {
+            "X_pca": "PCA",
+            "X_umap": "UMAP",
+            "X_tsne": "TSNE",
+            "X_diffmap": "DiffusionMap",
+            "X_pca_harmony": "HARMONY"
+          },
+          "joint": false,
+          "reads": {
+            "graph": {
+              "missing_text": "ValueError: colPairs(x) has no {key!r} graph; build it with pp.neighbors or pass adjacency=",
+              "dense_unweighted_text": "ValueError: use_weights=FALSE needs a sparse graph"
+            },
+            "knn": {
+              "missing_text": "ValueError: colPairs(x) has no {key!r} graph; build it with pp.neighbors"
+            },
+            "codes": {
+              "none_text": "ValueError: name the colData(x) column to use (groupby=, key=, batch_key= or groups=)",
+              "missing_text": "ValueError: colData(x) has no column {key!r}",
+              "not_categorical_text": "ValueError: colData(x)[[{key!r}]] must be a factor (colData(x)[[{key!r}]] <- factor(colData(x)[[{key!r}]]))"
+            },
+            "covariates": {
+              "none_text": "ValueError: pp.regress_out needs keys: the numeric colData(x) column or columns to regress out"
+            }
+          },
+          "rules": {
+            "reference_code": {
+              "text": "ValueError: reference {value!r} is not a level of colData(x)[[{groupby!r}]]"
+            }
+          },
+          "sources": {
+            "autocorr": {
+              "refusals": [
+                {
+                  "text": "ValueError: attr={attr!r} is not offered; the genes of the logcounts assay (or layer=) are tested"
+                },
+                {
+                  "text": "ValueError: use_raw=TRUE is not offered; pass layer= for another assay"
+                },
+                {
+                  "text": "ValueError: genes not in rownames(x): {unknown!r}"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "functions": []
     }
   }
 }

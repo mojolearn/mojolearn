@@ -428,6 +428,12 @@ TEXT_READ_DOOR_PARAMS = {"min_weight_fraction_leaf",
 # C28: the one numeric_mode and one device wording
 MODE_TEXT = "ValueError: numeric_mode must be fast, identical or None"
 DEVICE_TEXT = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+#: merge of audit deleted-doors-audit (2026-12-09): device params that keep the words of their OLD door instead of
+#: C28's, as (kind text, enum text): CausalLM and CausalLM.load take 'auto' beside 'cpu' / 'gpu' and refuse a non-text
+#: device with a TypeError (bindings causal door at e8b04101e1^). The table carries a param's own texts as it does for
+#: every other type; this list is what keeps C28 a closed rule.
+DEVICE_OWN_TEXTS = (("TypeError: CausalLM device requires an ordinary route name",
+                     "ValueError: CausalLM: device must be 'auto', 'cpu', 'gpu' or None"),)
 
 # ---- RULE ZERO: the allow-lists (spec 0.2 - 0.9)
 
@@ -1562,7 +1568,8 @@ def check_param(e, p, j, where, ctx):
                            "the same" % MODE_TEXT)
     if t == "device":
         want = [DEVICE_TEXT, DEVICE_TEXT, DEVICE_TEXT, "", ""]
-        if kind_texts(p)[:5] != want or p.get("enum_text", DEVICE_TEXT) != DEVICE_TEXT:
+        own = any(kind_texts(p)[:5] == [k, k, k, "", ""] and p.get("enum_text") == en for k, en in DEVICE_OWN_TEXTS)
+        if not own and (kind_texts(p)[:5] != want or p.get("enum_text", DEVICE_TEXT) != DEVICE_TEXT):
             problem(where, "a device param's kind texts are C28's: int / float / bool %r, str and None \"\", "
                            "enum_text the same" % DEVICE_TEXT)
     # default (C7)
@@ -7224,6 +7231,9 @@ VERIFY_CALL_KEYS = {"method", "keywords", "input",
 VERIFY_FILLS = ("nn3_ramp",)
 #: the keys of one call of the multi-call form (nn1 W9, G4)
 VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note",
+                     # audit deleted-doors-audit: the call's array keys travel as the caller's names
+                     # (tools/ops/gen_verify_table.py calls_lines; core VerifyCall.named_arrays)
+                     "named_arrays",
                      # genfix3 (core-verify-commands W-VC2): true on the ONE call whose first float32 word the tamper
                      # moves (core VerifyCall.tamper; core/core_verify.mojo `_calls_digest`)
                      "tamper",

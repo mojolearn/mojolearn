@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 502775776291242484,
+  "schema_hash": 123440929818904556,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -53701,6 +53701,73 @@
       },
       "unknown_keyword": "TypeError: multitaper_ftest() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
+      "twice": true
+    },
+    {
+      "function": "adapters.single_cell.single_cell_plan",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "function",
+        "kind": "int",
+        "value": 3,
+        "text": "TypeError: single_cell_plan: function must be a str, got 3"
+      },
+      "unknown_keyword": "TypeError: single_cell_plan() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": true
+    },
+    {
+      "function": "adapters.single_cell.name_positions",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "index",
+        "kind": "int",
+        "value": 3,
+        "text": "TypeError: name_positions: index must be a list of str, got 3"
+      },
+      "unknown_keyword": "TypeError: name_positions() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "positions"
+      ],
+      "twice": true
+    },
+    {
+      "function": "adapters.single_cell.intersect_names",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "names",
+        "kind": "int",
+        "value": 3,
+        "text": "TypeError: intersect_names: names must be a list of str, got 3"
+      },
+      "unknown_keyword": "TypeError: intersect_names() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "keep",
+        "starts",
+        "subset"
+      ],
+      "twice": true
+    },
+    {
+      "function": "adapters.single_cell.long_frame",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": null,
+      "unknown_keyword": "TypeError: long_frame() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "bins",
+        "rows",
+        "values"
+      ],
       "twice": true
     },
     {

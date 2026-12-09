@@ -4,7 +4,7 @@
   "note": "THE C FORM. A TEXT is lent by address and byte length; a TEXTS value (index, names) is its items' UTF-8 bytes joined by chr(31), with its item count. single_cell_plan's arguments and contents are JSON texts, its container a word (an adapter writes its language's dict as JSON: translation, no computation); its answer is the plan's JSON text. The other three answer a RESULT minted by the entry.",
   "functions": [
     {
-      "name": "single_cell_plan", "python": "bindings/mojolearn/adapters/anndata.py _run (and mudata.py _joint_input; r/mojolearn/R/single_cell.R)",
+      "name": "single_cell_plan", "python": "bindings/mojolearn/adapters/anndata.py _run",
       "doc": "The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.",
       "signature": ["function", "arguments", "contents", "*", "container"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -34,7 +34,7 @@
                       "note": "Its plans are the function lanes identity.extras-single-cell-plan.* (anndata, mudata and sce) of core/schema/verify_lanes.d/G23.json; checks/native_tests/single_cell_plan_check.mojo holds one plan per input form and the refusals."}
     },
     {
-      "name": "name_positions", "python": "bindings/mojolearn/adapters/anndata.py _reference_code, _groups_codes, _autocorr_inputs",
+      "name": "name_positions", "python": "bindings/mojolearn/adapters/anndata.py _reference_code",
       "doc": "The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.",
       "signature": ["index", "*", "names", "mask", "missing_text"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

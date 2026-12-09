@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 502775776291242484
+comptime SCHEMA_HASH = 123440929818904556
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -9882,13 +9882,13 @@ comptime SCHEMA_TEXT_CAUSALLM_MAX_POSITIONS_KIND3: StaticString = "TypeError: Ca
 comptime SCHEMA_TEXT_CAUSALLM_MAX_POSITIONS_KIND5: StaticString = "TypeError: CausalLM maximum positions require a native scalar"
 comptime SCHEMA_TEXT_CAUSALLM_MAX_POSITIONS_KIND6: StaticString = "TypeError: CausalLM maximum positions require a native scalar"
 comptime SCHEMA_TEXT_CAUSALLM_MAX_POSITIONS_KIND7: StaticString = "TypeError: CausalLM maximum positions require a native scalar"
-comptime SCHEMA_TEXT_CAUSALLM_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_CAUSALLM_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_CAUSALLM_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_CAUSALLM_DEVICE_KIND0: StaticString = "TypeError: CausalLM device requires an ordinary route name"
+comptime SCHEMA_TEXT_CAUSALLM_DEVICE_KIND1: StaticString = "TypeError: CausalLM device requires an ordinary route name"
+comptime SCHEMA_TEXT_CAUSALLM_DEVICE_KIND2: StaticString = "TypeError: CausalLM device requires an ordinary route name"
 comptime SCHEMA_TEXT_CAUSALLM_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_CAUSALLM_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_CAUSALLM_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
-comptime SCHEMA_TEXT_CAUSALLM_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_CAUSALLM_DEVICE_ENUM: StaticString = "ValueError: CausalLM: device must be 'auto', 'cpu', 'gpu' or None"
 comptime SCHEMA_TEXT_CAUSALLM_NUMERIC_PROFILE_KIND0: StaticString = "TypeError: numeric_profile must be a profile name"
 comptime SCHEMA_TEXT_CAUSALLM_NUMERIC_PROFILE_KIND1: StaticString = "TypeError: numeric_profile must be a profile name"
 comptime SCHEMA_TEXT_CAUSALLM_NUMERIC_PROFILE_KIND2: StaticString = "TypeError: numeric_profile must be a profile name"
@@ -10183,13 +10183,13 @@ comptime SCHEMA_TEXT_CAUSALLMLOAD_MAX_POSITIONS_KIND3: StaticString = "TypeError
 comptime SCHEMA_TEXT_CAUSALLMLOAD_MAX_POSITIONS_KIND5: StaticString = "TypeError: CausalLM maximum positions require a native scalar"
 comptime SCHEMA_TEXT_CAUSALLMLOAD_MAX_POSITIONS_KIND6: StaticString = "TypeError: CausalLM maximum positions require a native scalar"
 comptime SCHEMA_TEXT_CAUSALLMLOAD_MAX_POSITIONS_KIND7: StaticString = "TypeError: CausalLM maximum positions require a native scalar"
-comptime SCHEMA_TEXT_CAUSALLMLOAD_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_CAUSALLMLOAD_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_CAUSALLMLOAD_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_CAUSALLMLOAD_DEVICE_KIND0: StaticString = "TypeError: CausalLM device requires an ordinary route name"
+comptime SCHEMA_TEXT_CAUSALLMLOAD_DEVICE_KIND1: StaticString = "TypeError: CausalLM device requires an ordinary route name"
+comptime SCHEMA_TEXT_CAUSALLMLOAD_DEVICE_KIND2: StaticString = "TypeError: CausalLM device requires an ordinary route name"
 comptime SCHEMA_TEXT_CAUSALLMLOAD_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_CAUSALLMLOAD_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_CAUSALLMLOAD_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
-comptime SCHEMA_TEXT_CAUSALLMLOAD_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_CAUSALLMLOAD_DEVICE_ENUM: StaticString = "ValueError: CausalLM: device must be 'auto', 'cpu', 'gpu' or None"
 comptime SCHEMA_TEXT_CAUSALLMLOAD_NUMERIC_PROFILE_KIND0: StaticString = "TypeError: numeric_profile must be a profile name"
 comptime SCHEMA_TEXT_CAUSALLMLOAD_NUMERIC_PROFILE_KIND1: StaticString = "TypeError: numeric_profile must be a profile name"
 comptime SCHEMA_TEXT_CAUSALLMLOAD_NUMERIC_PROFILE_KIND2: StaticString = "TypeError: numeric_profile must be a profile name"
