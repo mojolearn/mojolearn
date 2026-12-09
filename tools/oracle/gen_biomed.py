@@ -522,7 +522,10 @@ def gen_detect():
         xq = processing.XQRS(sig=sig, fs=fs)
         xq.detect(verbose=False)
         window = int(0.15 * fs)
-        xcmp = processing.compare_annotations(ref, xq.qrs_inds, window)
+        # native-fix2 (2026-12-08): detections scored on the reference's span (the native check drops the same edges)
+        xd = np.asarray(xq.qrs_inds)
+        xd = xd[(xd > int(0.5 * fs)) & (xd < sampto - int(0.5 * fs))]
+        xcmp = processing.compare_annotations(ref, xd, window)
         c = fix.case("mitdb_" + record).op("BIO_OP_DETECT").items(1).word("M", 1).word("N", len(sig))
         c.word("A", len(ref)).word("WINDOW", window).float("FS", fs)
         c.input(sig[None, :], len(sig)).input64(ref[None, :].astype(float), len(ref))
@@ -600,6 +603,16 @@ def check_references():
     missing = [why for module, why in REQUIRED if importlib.util.find_spec(module) is None]
     for why in missing:
         print(f"gen_biomed: missing reference package -- {why}", file=sys.stderr)
+    # native-fix2 (2026-12-08): the ECG kernels follow wfdb 6.x (ecg/qrs_body.mojo; correct_peaks' window
+    # [i - r, i + r]). The fixtures recorded 2026-12-06 came from wfdb 4.1.2 (oracle-venv-np1), whose Comparitor
+    # counted 3 true positives against 2 test beats (compare_annotations batched / wide_window) and whose shift_peaks
+    # moved an early peak twice (correct_peaks window_ends: -34, a negative index): a 4.x run is refused
+    if not missing:
+        from importlib.metadata import version
+        major = int(version("wfdb").split(".")[0])
+        if major < 6:
+            missing.append(f"wfdb >= 6 (found {version('wfdb')}): the ECG kernels follow wfdb 6.x")
+            print(f"gen_biomed: missing reference package -- {missing[-1]}", file=sys.stderr)
     if missing:
         print("gen_biomed: nothing written; install the packages above in the oracle venv and run again",
               file=sys.stderr)

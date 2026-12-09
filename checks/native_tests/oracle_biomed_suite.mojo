@@ -243,6 +243,25 @@ def _detect(c: OracleCase) raises -> List[List[Float64]]:
     var beats = List[Int32](length=max(m * n, 1), fill=Int32(-1))
     var counts = List[Int32](length=max(m, 1), fill=Int32(0))
     pt_detect_host(Int(sig.unsafe_ptr()), m, n, fs, design, Int(beats.unsafe_ptr()), Int(counts.unsafe_ptr()))
+    # native-fix2 (2026-12-08): the detections are scored on the reference's own span. The generator leaves out the
+    # expert beats within 0.5 s of either end (gen_biomed.py `gen_detect`: int(0.5 fs) < sample < N - int(0.5 fs)),
+    # so a true beat the detector finds there had no reference to match and counted as a false positive (record
+    # 119: 32 of 34, positive predictivity 0.941; 208: 25 of 26, 0.962). The same rule drops those detections.
+    var lo = Int(0.5 * fs)
+    var hi = n - Int(0.5 * fs)
+    for i in range(m):  # driver-loop: the signals
+        var kept = 0
+        for j in range(n):  # driver-loop: the signal's detections (-1 ends them)
+            var b = Int(beats[i * n + j])
+            if b < 0:
+                break
+            if b > lo and b < hi:
+                beats[i * n + kept] = Int32(b)
+                kept += 1
+        for j in range(kept, n):  # driver-loop: the dropped words
+            if beats[i * n + j] < 0:
+                break
+            beats[i * n + j] = Int32(-1)
     var matching = List[Int32](length=max(m * a, 1), fill=Int32(-1))
     var stats = List[List[Float64]]()
     var addresses = List[Int]()
