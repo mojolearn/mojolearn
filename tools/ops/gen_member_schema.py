@@ -616,6 +616,9 @@ PARAM_KEYS = {
     # (manifest only; nn1 W7); a BYTES value (lm1: byte strings with NUL, SchemaParam.takes_bytes); a function's text
     # param an adapter json-encodes from a dict / list / bool (misc-b W4; manifest only)
     "path", "keyword_only", "bytes", "json_text",
+    # lane adapters-thin (row 6): an "ignored" text param that takes ONE TREE of any value and is lent the value's
+    # structure text the core writes from it (digest's `structure`: SchemaParam.tree_structure)
+    "tree_structure",
     # parity-classic W8 (lane parity; a function's param, manifest only): the item of a Python tuple argument
     # (optimize.minimize's args: {"param": "args", "item": 2}), as an array's python_tuple
     "python_tuple",
@@ -2054,6 +2057,9 @@ def check_wave1_param(e, p, t, where, ctx):
             t == "ignored" or (t == "hook" and "str" in str(p.get("value", "")).split("|")))):
         problem(where, "json_text takes true, on an ignored param or a hook param taking str (the adapter json-encodes "
                        "the value once)")
+    # lane adapters-thin (row 6): a TREE of any value made its structure text by the core (digest's `structure`)
+    if "tree_structure" in p and (p["tree_structure"] is not True or t != "ignored"):
+        problem(where, "tree_structure takes true, on an ignored param (a TREE value made its structure text by the core)")
     # lane wire-gen2 (lack-a2 W10): a fit keyword sent in the array block (A3.1b); tuple_items with it only
     if "array_block" in p and (p["array_block"] is not True or p.get("stage") != "fit" or not ctx["method"]):
         problem(where, "array_block takes true, on a fit-stage method keyword (its value travels in the array block)")
@@ -4611,6 +4617,14 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     # (SchemaParam.json_text) and lifts a list of dicts into states of a class (SchemaParam.dict_lift)
     if p.get("json_text"):
         lines.append("    %s.json_text = True" % v)
+    if p.get("tree_structure"):
+        lines.append("    %s.tree_structure = True" % v)  # lane adapters-thin (row 6): digest's TREE, made its text
+    # lane adapters-thin (rows 25, 26): MOJOLEARN_VALUE_UNTYPED's rule reads the value type's int / float words (1 an int
+    # and no float, 2 both, 0 no int). The core derives them from kind_texts (INT / FLOAT taken: "" text); written
+    # here only where the stated value type says otherwise, so R's and MATLAB's rule is the manifest's, verbatim
+    want = untyped_rule_of(p)
+    if want != untyped_rule_implied(p):
+        lines.append("    %s.untyped_rule = %d" % (v, want))
     if p.get("positions"):
         lines.append("    %s.positions = True" % v)  # lane wiring-core: get_param answers it in the state's base
     if p.get("python_dict_lift"):
@@ -5367,10 +5381,35 @@ def method_pass3_lines(e, m, k, texts):
     return out
 
 
+def untyped_rule_of(p):
+    """lane adapters-thin (MOJOLEARN_VALUE_UNTYPED): the int / float words of a param's stated value type, as R and
+    MATLAB read them (model.R `.ml_values`, mojolearn_mex.c `ml_value_of_given`): 1 an int and no float, 2 both, 0 no
+    int."""
+    parts = set(str(p.get("value", "")).split("|"))
+    if "int" not in parts:
+        return 0
+    return 2 if "float" in parts else 1
+
+
+def untyped_rule_implied(p):
+    """The rule the core derives without a written word: INT / FLOAT taken (their kind_texts "", entries 0 and 1)."""
+    try:
+        kt = kind_texts(p)  # the texts the table is written with (a type's derived texts included)
+    except KeyError:
+        return 0
+    if not isinstance(kt, list) or len(kt) < 2:
+        return 0
+    ints, floats = kt[0] == "", kt[1] == ""
+    if not ints:
+        return 0
+    return 2 if floats else 1
+
+
 def tree_params_of(params):
     """lane wire5-gen (WIRE_MOVE_CONTRACT.md A4 SchemaEstimator.tree_params): whether any of these params is one the
     core reads through the TREE pass (a "json_text" value, a "python_dict_lift" list of dicts, a param_grid)."""
-    return any(isinstance(p, dict) and (p.get("json_text") or p.get("python_dict_lift") or p.get("type") == "param_grid")
+    return any(isinstance(p, dict) and (p.get("json_text") or p.get("python_dict_lift") or p.get("type") == "param_grid"
+                                        or p.get("tree_structure"))  # lane adapters-thin: digest's TREE too
                for p in params)
 
 
@@ -5916,6 +5955,8 @@ def manifest_param(p, keyword_only):
         entry["bytes"] = True
     if p.get("json_text"):
         entry["json_text"] = True
+    if p.get("tree_structure"):
+        entry["tree_structure"] = True  # lane adapters-thin (row 6): the adapter sends ONE TREE (plan.tree_filled)
     # lane wire-gen2 (lack-a2 W10): the adapters route this keyword's value into the array block (a tuple's items, or
     # a list of tuples' items, under the repeated key), never as a keyword value
     if p.get("array_block"):

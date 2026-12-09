@@ -472,22 +472,50 @@ def attribute_answer(a):
     return None
 
 
-#: lane parity-wiring (wave 3): the containers the plan decides for an attribute or output read, and what each
-#: language renders: Python a tuple / list / dict of Python scalars (item_types cycled; rows: one container per row),
-#: Julia a Tuple / Vector / Dict, R a list, and (lanes forms-a / forms-b, 2026-12-08) each other language its natural
-#: container: Go slices and small structs, Rust Vec and tuples, C++ std::vector / std::tuple / std::map, MATLAB cell
-#: arrays and structs, Mojo List and tuples, Lean Array and products (a dict keyed by another attribute is a map in
-#: each, built from the two reads). The adapter computes nothing: the core's words, element by element in the stated
-#: type. The Python-only kinds below (records / named / ragged / labels_dict) stay the read elsewhere
-#: (LANGUAGE_CONTAINERS).
-CONTAINERS = ("tuple", "list", "dict", "csr",
-              # lane wiring-core: Python presentations only ("records", "named", "ragged", "labels_dict": see
-              # gen_member_schema.py CONTAINERS); every other language keeps the read (LANGUAGE_CONTAINERS)
-              "records", "named", "ragged", "labels_dict",
-              # lane wiring-rows: Python's tuple of a rank-2 read's row arrays (G12 W5 weight_concentration_)
-              "rows_tuple")
-#: lane wiring-core: the containers Julia and R render; any other container_form is Python's, the read kept as is
-LANGUAGE_CONTAINERS = ("tuple", "list", "dict", "csr")
+#: THE CORE FORMS (lane adapters-thin, 2026-12-09; Andrew: "things that can be in core to reduce the thin adapters
+#: should be in core"; capi/mojolearn_core.h ABI 15, "Lane adapters-thin"). What every adapter's hand-written runtime
+#: and template USED to decide is answered by the core; an adapter loads the library, converts its containers to C
+#: descriptors, makes one call and wraps the result. Each adapter keeps exactly these readers and no other:
+#:   ONE NESTED RESULT READER: mojolearn_result_form (form, public count, nested?) + mojolearn_result_count / _name (the
+#:     public fields only: no '@' or notices filter in any adapter) + the "@nesting" grammar (result_store.mojo): a
+#:     VALUE form is the one field itself, FIELDS a mapping (dotted names nested), a nested path a LIST / TUPLE.
+#:     Every container, list answer, nested_result method and split function output arrives this way.
+#:   CONTAINER ATTRIBUTES (`core_nested`): mojolearn_estimator_attribute_form answers MOJOLEARN_PRESENT_RESULT 9; read
+#:     with mojolearn_estimator_result + the nested reader. The core writes each item in its stated type, the rows'
+#:     width and a CSR's shape. No adapter casts, pairs, zips or squares anything.
+#:   THE LIST FORM (`list_form`): a method whose fit may have several outputs asks mojolearn_member_output_form; form[7]
+#:     MOJOLEARN_CALL_FORM_LIST means a RESULT call (n_dst 0) whose answer is a LIST of arrays. The dynamic languages
+#:     (Python, Julia, R, MATLAB, Lean's Value) answer the list or the one array as the RESULT says; a typed language
+#:     (C++, Rust, Go, Mojo) keeps its one-array method (the core refuses it for several outputs, in the core's words)
+#:     and a companion `<method>_outputs` that always makes the RESULT call and answers the list (one item for one
+#:     output). No adapter reads the counts attribute or cuts columns.
+#:   FUNCTION OUTPUTS (`output_plan` "nested"): an output with "split_by" (cut by its sizes output, which leaves the
+#:     public outputs: "sizes_of"), a "list" / "per_item" output ("<output>.<i>" fields, no "<list>_<name>_<i>"
+#:     parsing) and a container output kept in the RESULT are read nested by name.
+#:   VALUES IN: every construction / set_params ARRAY carries MOJOLEARN_VALUE_LENT (the core decides view or copy;
+#:     `lent_params` is gone); a nested value is ONE TREE (folds included: the core recognises explicit folds;
+#:     digest(value) is the TREE of the value, `tree_filled`); R and MATLAB or MOJOLEARN_VALUE_UNTYPED into a top-level
+#:     FLOAT (`UNTYPED_LANGUAGES`); a rank-2 y is MOJOLEARN_LAYOUT_Y_MATRIX for the fit AND the sizing ask; a rank-3 X
+#:     is ONE strided descriptor of rank 3 (no adapter computes MOJOLEARN_X_STEPS); a grid, a dict of arrays and a
+#:     named estimator list are sent as the caller gave them (the core decides the single-dict grid, the counts of a
+#:     delivered dict and the all-or-none names, in its words).
+#: What stays in an adapter is GLUE: loading, error mapping, descriptors, packing scalars and trees, lifetime, locks,
+#: notices reading, its language's types.
+CORE_CONTAINERS = ("tuple", "list", "csr")
+#: The containers only the Python template presents (its own objects: a dict per row, a namespace of a list, a tuple
+#: of tuples, a dict over labels, a tuple of row arrays); every other language answers the read as the core gives it.
+PYTHON_CONTAINERS = ("records", "named", "ragged", "labels_dict", "rows_tuple")
+#: The languages whose numbers are untyped doubles: each ors MOJOLEARN_VALUE_UNTYPED (1024) into every top-level FLOAT
+#: value it sends by name, and the core applies their int-or-float rule (capi/mojolearn_core.h). (Inside a TREE each
+#: keeps its own reading: open decision 3 of adapters-dedup-PLAN.md.)
+UNTYPED_LANGUAGES = ("r", "matlab")
+VALUE_UNTYPED = 1024
+#: MOJOLEARN_CALL_FORM_LIST (capi/mojolearn_core.h): form[7] of mojolearn_member_output_form for a list answer
+CALL_FORM_LIST = 2
+#: MOJOLEARN_PRESENT_RESULT: mojolearn_estimator_attribute_form's kind of a container attribute
+PRESENT_RESULT = 9
+#: MOJOLEARN_RESULT_FORM_CSR: a RESULT holding one sparse matrix (data, indices, indptr, shape)
+RESULT_FORM_CSR = 5
 
 #: lane leftovers-b (wave 6, "every Python-only key given its form in the other nine adapters or marked
 #: language-specific"): the manifest keys only the Python template reads, each with the reason no other language
@@ -572,8 +600,24 @@ RUNTIME_CARRIED_KEYS = {
                                 "as ARRAY by the value's own type, which is what named_value keeps"),
     "bools_mask": ("go, rust, cpp, lean, mojo", "a boolean array is sent with MOJOLEARN_VALUE_BOOLS by the runtime's "
                                                 "own Bools / bools value (no per-param text)"),
-    "csr_shape": ("julia, r", "a csr container is presented as the list of its three arrays (data, indices, indptr) "
-                              "in the core's order; no sparse class of the base language takes the shape"),
+}
+
+
+#: lane adapters-thin: manifest keys NO template reads any more, because the core applies them (THE CORE FORMS above);
+#: each with where the core reads it. A template that names one again is deciding what the core decides.
+CORE_READ_KEYS = {
+    "split_by_attribute": "core/member_host_door.mojo: the list form of a several-output fit (CALL_FORM_LIST)",
+    "split_by": "core/function_call.mojo: a function output cut by its sizes output into '<output>.<j>' fields",
+    "split_ends": "core/function_call.mojo: the sizes output holds ends (or CSR offsets)",
+    "split_minus": "core/function_call.mojo: each size less this count",
+    "container": "core/member_container_result.mojo: tuple / list / csr written nested in the attribute's RESULT",
+    "container_rows": "core/member_container_result.mojo: one container per row",
+    "item_types": "core/member_container_result.mojo: each item written in its stated type",
+    "width": "core/member_container_result.mojo: the rows' width (else the read's columns, else pairs)",
+    "csr_shape": "core/member_container_result.mojo: the CSR record's shape from the named attributes",
+    "lent": "capi `_c_named_into`: every construction ARRAY may be LENT; the core decides view or copy",
+    "nested_result": "core/member_host_door.mojo: a nested_result RESULT answered by dotted names",
+    "adapter_filled": "core/runtime_digest_value.mojo: digest's TREE (`tree_filled`); y_ndim stays the adapter's",
 }
 
 
@@ -611,6 +655,8 @@ def python_only_reason(key):
         return PYTHON_ONLY_KEYS[key]
     if key in RUNTIME_CARRIED_KEYS:
         return RUNTIME_CARRIED_KEYS[key][1]
+    if key in CORE_READ_KEYS:
+        return CORE_READ_KEYS[key]
     return None
 
 
@@ -629,19 +675,34 @@ def expected_values(values, name, positions, base):
     return list(values)
 
 
-def container_of(x):
-    """The container of an attribute or output plan (lane parity-wiring), or None: {"container": "tuple" | "list" |
-    "dict", "item_types": [Python type names] (empty: as read), "rows": one container per row, "keys_from": the
-    attribute whose values key a dict, "split_by": the output whose lengths cut a flat output into a list of arrays}."""
+def core_nested(x):
+    """True for an attribute or a function output the CORE answers as a nested RESULT (THE CORE FORMS above): a
+    container attribute ("container" in CORE_CONTAINERS, not a state attribute: mojolearn_estimator_attribute_form
+    answers MOJOLEARN_PRESENT_RESULT and mojolearn_estimator_result reads it), or a function output cut by its sizes
+    output ("split_by"), a "list" / "per_item" output, or a container output. The adapter reads it with its one nested
+    RESULT reader; nothing else."""
+    if x.get("split_by") or x.get("list") or x.get("per_item"):
+        return True
+    return x.get("container") in CORE_CONTAINERS and not x.get("state")
+
+
+def keyed_states(a):
+    """A state-valued attribute keyed by another attribute's values ("container": "dict", "keys_from": SurvivalX's
+    fitters_ by causes_), or None: the RESULT of new states (mojolearn_estimator_result) zipped with the keys read, the
+    one container an adapter still builds (its language's map from two reads)."""
+    if a.get("container") == "dict" and a.get("state"):
+        return a.get("keys_from")
+    return None
+
+
+def python_container(x):
+    """Python's own presentation of a read (PYTHON_CONTAINERS), or None: {"container", "item_types", "item_keys",
+    "keys_from"}. Read by the Python template only; every other language answers the read as the core gives it."""
     c = x.get("container")
-    if c not in CONTAINERS and not x.get("split_by"):
+    if c not in PYTHON_CONTAINERS:
         return None
-    return {"container": c if c in CONTAINERS else "list", "item_types": list(x.get("item_types") or []),
-            "rows": bool(x.get("container_rows")), "keys_from": x.get("keys_from"), "split_by": x.get("split_by"),
-            # (round 2) a "csr" record's shape sources ([attribute or "rows"] x 2), else []
-            "csr_shape": list(x.get("csr_shape") or []),
-            # (lane wiring-core) a "records" / "named" container's names, else []
-            "item_keys": list(x.get("item_keys") or [])}
+    return {"container": c, "item_types": list(x.get("item_types") or []), "item_keys": list(x.get("item_keys") or []),
+            "keys_from": x.get("keys_from")}
 
 
 def sparse_array(a):
@@ -655,39 +716,24 @@ def sparse_array(a):
 LAYOUT_SPARSE = 1024
 
 
-def filled_from(f):
-    """(source, [array names], [param names]) of a function whose C-only arrays / params the adapter fills from one
-    public argument (misc-b2 W-DIGEST, manifest "adapter_filled": the source's name), or None. The source is filled by
-    the ONE structure encoder of the runtime (`DIGEST_STRUCTURE`): a numeric array goes as the source itself; any other
-    value as its structure text (the param) and the arrays inside it (the array list)."""
-    arrays = [a["name"] for a in f.get("arrays") or [] if a.get("adapter_filled")]
-    params = [p["name"] for p in f.get("params") or [] if p.get("adapter_filled")]
-    if not arrays and not params:
+def tree_filled(f):
+    """(source, structure param, items array) of a function whose one public argument travels as ONE TREE (lane
+    adapters-thin, row 6: digest(value); the param marked "tree_structure"), or None. The generated wrapper sends an
+    ARRAY argument as the source array itself (as before); any other value as the TREE of the value (the adapter's
+    one tree packer, the leaf kinds MOJOLEARN_TREE_BYTES / _BIGINT / _RECORD / _OTHER included) under the structure
+    param, the arrays inside it as the items list (an ARRAY node's word is its item index). The core writes the
+    structure text (core/runtime_digest_value.mojo): no adapter encoder."""
+    structure = next((p for p in f.get("params") or [] if p.get("tree_structure")), None)
+    if structure is None:
         return None
-    src = next((a["adapter_filled"] for a in f.get("arrays") or [] if a.get("adapter_filled")), None)
-    if src is None:
-        src = next(p["adapter_filled"] for p in f.get("params") or [] if p.get("adapter_filled"))
-    return src, arrays, params
+    items = next((a["name"] for a in f.get("arrays") or [] if a.get("adapter_filled") and a.get("list")), None)
+    return structure.get("adapter_filled"), structure["name"], items
 
 
-#: THE STRUCTURE TEXT every runtime's encoder writes (core/runtime_digest_value.mojo, the one grammar; Python's
-#: `_digest_parts` is the reference): one node per value, ASCII:
-#:   N None / null / nothing;  T / F a bool;  i<decimal>; an int;  f<16 hex> a float's binary64 bits, most significant
-#:   first;  s<hex>; a text's UTF-8 bytes;  b<hex>; bytes;  l<n>;<n nodes> a list / tuple / vector;  d<n>;<n x (key node,
-#:   value node)> a dict / map / struct, in the language's iteration order;  r<hex class>;<n>;<n x (key node, value
-#:   node)> an OBJECT (ABI 14, core-admission W-ADM4: a class instance or a dict subclass with EVERY field as the
-#:   language holds it; the core applies the object rule: which fields count);  a<k>; item k of the array list (any
-#:   array inside the value, passed as it is: a bool array with MOJOLEARN_DTYPE_BOOL, any layout described);
-#:   o<hex>; any other value (its type name's UTF-8 hex; the core refuses it in Python's words when the walk reaches
-#:   it). (`B<k>;`, W-LO1's bool marker, stays parsed by the core for older adapters; no runtime writes it:
-#:   WIRE_MOVE_CONTRACT.md A5.)
-DIGEST_STRUCTURE = "N T F i f s b l d r a o"
-
-
-def lent_params(e):
-    """The construction params marked "lent" (wire-gen2 A10.4, schema "keep": false): an ARRAY value given to them is
-    passed with MOJOLEARN_VALUE_LENT at ANY size (the core keeps the view, never a copy, and drops it from the record)."""
-    return [p["name"] for p in e.get("params") or [] if p.get("lent")]
+#: lane adapters-thin (row 9): every ARRAY an adapter gives a construction or set_params carries MOJOLEARN_VALUE_LENT
+#: (256) and the adapter holds the array object beside the handle; the core alone decides view or copy (the size
+#: rule and the "keep": false params are its: capi/mojolearn_core.h). `lent_params` is deleted.
+VALUE_LENT = 256
 
 
 def state_outputs(m):
@@ -852,10 +898,15 @@ def output_plan(o):
         "fields_by_key": fields_by_key(o),
         "per_item": o.get("per_item"),
         "list": bool(o.get("list")),
-        # a list output read as "<prefix><i>" fields ("list" or "per_item"; never a fields_by_key one)
+        # a list output ("list" or "per_item"; never a fields_by_key one): lane adapters-thin, the core answers its items
+        # as the fields "<output>.<i>" with "<output>" a LIST in "@nesting" (read nested; no name parsing)
         "item_list": bool(o.get("list") or o.get("per_item")) and not fields_by_key(o),
-        # lane parity-wiring: the container the output is presented in (container_of), or None
-        "container_form": container_of(o),
+        # lane adapters-thin (THE CORE FORMS): the core answers this output nested in the RESULT (a "split_by" cut, a
+        # list, a container kept in the RESULT): the adapter's one nested reader, by the output's name
+        "nested": core_nested(o) and not fields_by_key(o),
+        # lane adapters-thin: the output a "split_by" output is cut by, which the core uses and leaves out of the RESULT
+        # (no adapter offers it: `sizes_outputs` of the function plan), or None
+        "split_by": o.get("split_by") if isinstance(o.get("split_by"), str) else None,
     })
 
 
@@ -878,39 +929,25 @@ KEYWORD_ARRAY_DTYPES = ("F32", "F64", "I32", "I64")
 RICH_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
 
 
-#: THE PER-OUTPUT CUT (lane adapter-split-key; audit adapter-split-key: ONE rule, written here once, that the nine
-#: templates read). A method whose manifest states "split_by_attribute": <attribute> answers (n, k_1 + ... + k_t) from
-#: the core: every output's columns in turn, k_j the j-th value of the fitted integer vector attribute it names
-#: (MultiOutputClassifier's and the k-NN classifiers' n_classes_per_output_; the core answers that attribute as Python's
-#: None, MOJOLEARN_DTYPE_NONE, for a k-NN classifier fitted on one output). Every adapter:
-#:   1. reads the attribute ONCE per call of the method, after the call: one sizing read
-#:      (mojolearn_estimator_attribute with no dst), which is all a one-output fit pays; then one copy of its t values
-#:      as int64. No adapter caches it (a refit changes it).
-#:   2. None: the answer is one array, whole, as before.
-#:   3. otherwise: the counts must sum to the answer's columns, else a refusal in words (SPLIT_COVER_TEXT); the answer
-#:      is cut by columns into one (n, k_j) array per output, nothing computed but the offsets (running sums of k_j);
-#:      views of the one answer where the language has them (each view keeps the answer alive), else one copy of each
-#:      output's columns.
-#: Where the method's return type can hold "one array or a list" (Python, Julia, R, MATLAB, Lean's Value), the method
-#: itself answers per this rule: one array for one output, a list for several (scikit-learn's form). Where it cannot
-#: (C++, Rust, Go, Mojo: a statically typed return), the method keeps its one-array type, so a one-output caller pays
-#: nothing but the read of step 1, and REFUSES a fit whose attribute is not None (SPLIT_REFUSAL_TEXT, naming the
-#: companion); the companion `<method>_outputs` (Go: `<Method>Outputs`) answers the list for every fit (one part for a
-#: one-output fit). The docstrings say so in the same words in every language (split_doc).
-SPLIT_COVER_TEXT = "RuntimeError: mojolearn: the per-output counts of %s cover %d of the answer's %d columns"
-SPLIT_REFUSAL_TEXT = "ValueError: %s.%s: this fit has several outputs, so the answer is one array per output: call %s"
+#: THE LIST FORM (lane adapters-thin, 2026-12-09, row 1; was lane adapter-split-key's SPLIT rule, which every template
+#: applied by reading the counts attribute after the call and cutting the answer by columns). A method whose manifest
+#: states "split_by_attribute": <attribute> (the fitted per-output counts: MultiOutputClassifier's and the forest /
+#: tree / k-NN classifiers' n_classes_per_output_) is answered BY THE CORE in the list form for a fit of several
+#: outputs (capi/mojolearn_core.h MOJOLEARN_CALL_FORM_LIST): mojolearn_member_output_form's form[7] is CALL_FORM_LIST,
+#: the adapter makes the RESULT call (mojolearn_member_call_named, n_dst 0) and reads the list with its nested reader.
+#: The counts check and the refusal are the core's words. Where the method's return type can hold "one array or a list"
+#: (Python, Julia, R, MATLAB, Lean's Value), the method itself answers as the core says (one array for one output, a
+#: list for several: scikit-learn's form). Where it cannot (C++, Rust, Go, Mojo), the method keeps its one-array type
+#: (its dst call is refused by the core for several outputs) and the companion `<method>_outputs` (Go:
+#: `<Method>Outputs`) makes the RESULT call for every fit and answers the list (one part for a one-output fit). The
+#: docstrings say so in the same words in every language (split_doc). Nothing is read after the call.
 
 
-def split_by_attribute(m):
-    """The method's per-output cut (SPLIT rule above): the name of the fitted attribute whose values are the per-output
-    column counts, or None for a method without the key."""
+def list_form(m):
+    """The method's LIST FORM (above): the name of the fitted counts attribute the core reads (for the docstring and
+    the companion method's existence), or None for a method without it."""
     sb = m.get("split_by_attribute")
     return sb if isinstance(sb, str) and sb else None
-
-
-def split_refusal(estimator, method, companion):
-    """The words a typed adapter's whole-answer method refuses a fit of several outputs with (SPLIT rule)."""
-    return SPLIT_REFUSAL_TEXT % (estimator, method, companion)
 
 
 def split_doc(attribute, companion=None, form="list"):
@@ -1049,9 +1086,12 @@ def method_plan(m):
         # method's arrays and never an X of a stated element type (x_dtype)
         "x_table": bool(any(i["name"] == "X" for i in inputs) and m.get("call") != "admit"
                         and not m.get("x_dtype")),
-        # lane adapter-split-key: THE PER-OUTPUT CUT of a rows answer (the SPLIT rule above SPLIT_COVER_TEXT, one rule
-        # for every adapter): the fitted integer attribute whose values are the per-output column counts, or None
-        "split_by_attribute": split_by_attribute(m),
+        # lane adapters-thin: THE LIST FORM of a rows answer (above `list_form`: the core answers a fit of several outputs
+        # as a list, MOJOLEARN_CALL_FORM_LIST): the fitted counts attribute (docs, the typed companion), or None
+        "list_form": list_form(m),
+        # lane adapters-thin (row 10): a "nested_result" method's RESULT arrives with dotted names (the core's "a.b"
+        # for the old "a__b" keys): read it nested; no key is split by an adapter
+        "nested_answer": bool(m.get("nested_result")),
     })
     # adapters4 (difference 2, closed): THE RICH CALL'S POSITIONAL SLOTS, one rule for every runtime: an admit method's
     # Python order (admit_order); any other rich method's Python positions (positional_order: the positional inputs,
@@ -1153,8 +1193,13 @@ def attribute_plan(a):
         "positions": bool(a.get("positions")),
         # the compose's class as stated, or None
         "compose_class_given": isinstance(c, dict) and "class" in c,
-        # lane parity-wiring: the container the read is presented in (container_of), or None
-        "container_form": container_of(a),
+        # lane adapters-thin (THE CORE FORMS): the core answers this attribute nested (a tuple / list / csr container:
+        # MOJOLEARN_PRESENT_RESULT, read with mojolearn_estimator_result and the one nested reader)
+        "nested": core_nested(a),
+        # a state attribute keyed by another attribute (`keyed_states`), or None
+        "keyed_states": keyed_states(a),
+        # Python's own presentation (`python_container`: the Python template only), or None
+        "python_container": python_container(a),
     })
 
 
@@ -1219,7 +1264,6 @@ def estimator_plan(e):
         "dict_delivered": [{"param": p["name"], "method": m["name"], "param_index": index_of(p)}
                            for p, m in dict_delivered(e)],
         "reason": _reason_or_none(e),
-        "lent_params": lent_params(e),
         "construct_with": e.get("construct_with"),
         # Python's results class whose instance is this fitted estimator ({"name": ...}), or None
         "result_class_name": rc.get("name") if isinstance(rc, dict) else None,
@@ -1244,7 +1288,7 @@ def function_plan(f):
     """One public function's plan. Decisions: `public_params` (the values without an out= destination: the output is
     returned), `public_arrays` (the arrays without the C-only parts of another: passed whole), `positional` (Python's
     positional names among those, keyword-only ones out), `signature_positional` (every name of the signature that is
-    not keyword-only), `filled_all` (offer's `filled_from` over every array and value)."""
+    not keyword-only), `tree_filled` (the one argument sent as a TREE), `sizes_outputs` (the core's cutting outputs)."""
     params = [p for p in f.get("params") or [] if not p.get("dst_of")]
     arrays = [a for a in f.get("arrays") or [] if not a.get("part_of")]
     anames = {a.get("name") for a in arrays}
@@ -1276,10 +1320,12 @@ def function_plan(f):
                        if not s["keyword_only"] and (s["name"] in anames or s["name"] in pnames)],
         "signature_positional": [s["name"] for s in signature if not s["keyword_only"]],
         "outputs": [output_plan(o) for o in f.get("outputs") or []],
-        # offer's `filled_from` over every array and value: THE one filled reading of every language (adapters4,
-        # difference 5: the public-only "filled" MATLAB read is deleted; a filled array or value is never an out= or a
-        # C-only part, so the two never differed)
-        "filled_all": filled_from(f),
+        # lane adapters-thin (row 6): (source, structure param, items array) of a function whose one argument travels as
+        # ONE TREE (`tree_filled`: digest(value)), or None; replaces the structure encoders (`filled_from`, deleted)
+        "tree_filled": tree_filled(f),
+        # lane adapters-thin: the outputs the core cuts another output by and leaves out of the RESULT (no adapter
+        # offers them: a "split_by" output's sizes)
+        "sizes_outputs": sorted({o["split_by"] for o in f.get("outputs") or [] if isinstance(o.get("split_by"), str)}),
         # the arrays the signature names (a C-only part is no argument), in the arrays' order
         "signature_arrays": [array_plan(a) for a in f.get("arrays") or [] if a.get("name") in signature_arrays],
         "python_required": list(f.get("python_required") or []),
@@ -1292,8 +1338,6 @@ def function_plan(f):
         # the same with each name's keyword-only mark: [(name, form, keyword_only)]
         "signature_takes": [(name, form, next(s["keyword_only"] for s in signature if s["name"] == name))
                             for name, form in signature_forms(f, signature)],
-        # offer's `filled_from` over every array and the values without an out= destination
-        "filled_arrays_all": filled_from({"arrays": f.get("arrays") or [], "params": params}),
         # the values the signature names (not an array), in the values' order
         "signature_params": [p.get("name", "") for p in f.get("params") or []
                              if p.get("name", "") in {s["name"] for s in signature if not s["array"]}],
@@ -1315,7 +1359,8 @@ def function_plan(f):
                     if isinstance(o.get("dtype_follows"), str)],
         # adapters4 (genfix4 G4-1): the outputs read as one RESULT field per key (`fields_by_key`), in output order
         "by_key_outputs": [o.get("name", "") for o in f.get("outputs") or [] if fields_by_key(o)],
-        # the outputs read as "<prefix><i>" fields (a "list" or "per_item" output; a fields_by_key one never)
+        # the list outputs (a "list" or "per_item" output; a fields_by_key one never): lane adapters-thin, answered as
+        # "<output>.<i>" fields nested by "@nesting" (read nested by the output's name)
         "item_list_outputs": [o.get("name", "") for o in f.get("outputs") or []
                               if (o.get("list") or o.get("per_item")) and not fields_by_key(o)],
         "structured_params": [(p.get("name", ""), p.get("value", "")) for p in f.get("params") or []
