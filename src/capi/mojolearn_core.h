@@ -113,8 +113,8 @@
  *     mojolearn_member_free) may run on any thread at once: the state table takes its own lock to mint and release a
  *     handle (core/member_state_table.mojo). A nested handle given to a construction is read (its settings cloned)
  *     during the call: do not free or fit that nested state on another thread during it. mojolearn_model_load and
- *     mojolearn_estimator_clone are constructions too, except that a kind without MOJOLEARN_GIL_FREE takes the
- *     process-wide lock below (they run the member's NEW and, for a load, its IMPORT).
+ *     mojolearn_estimator_clone are constructions too, except that the core takes the process-wide lock below for a
+ *     load (it runs the member's NEW and IMPORT), and a clone follows the rule of a call that names its state.
  *     A meta-estimator (family MOJOLEARN_FAMILY_ENSEMBLE) CLONES its nested estimators when it is made (a nested
  *     state's construction words; a nested meta-estimator's plan deep-copied: core/meta_admit.mojo
  *     `meta_nested_of_state`): once the construction returns it shares no state with the handles it was given, which
@@ -127,26 +127,31 @@
  *     file on the state's record until its copy call (or the state's next fit, import, labels restore, set_params or
  *     free): the two calls are one operation of that state, so make them from one thread under the state's mutex
  *     (audit-p3-s1 4).
- *   - DIFFERENT STATES on different threads at once: allowed when the state's kind has MOJOLEARN_GIL_FREE. A kind
- *     WITHOUT it is called under ONE PROCESS-WIDE ADAPTER LOCK (decision (b), audit-a2-rust SHARED NEED 1: the core's
- *     registries and arena state that such a kind touches are process-wide, not per family, so a lock per family does
- *     not protect them): the adapter holds that one lock for every call that names such a state, whatever its family,
- *     and for every function call that does not answer MOJOLEARN_GIL_FREE. A call that names a meta-estimator state
+ *   - DIFFERENT STATES on different threads at once: allowed. THE CORE takes ONE PROCESS-WIDE LOCK itself
+ *     (core/process_lock.mojo, re-entrant, one per process for every adapter and every core library loaded in it;
+ *     wave 6 decision 5) for every call that names a state of a kind without MOJOLEARN_GIL_FREE (the state's live
+ *     mask), every function call (unless its describe answers MOJOLEARN_GIL_FREE), every load
+ *     (mojolearn_model_load / _model_load_as / _state_load), every construction or set_params of a meta-estimator,
+ *     and the verify (run, coverage). An adapter takes no process-wide lock and decides nothing about it (the core's
+ *     registries and arena state such a kind touches are process-wide, not per family: decision (b), audit-a2-rust
+ *     SHARED NEED 1). mojolearn_function_outputs reads no data and calls nothing: it takes nothing. A call that a GPU
+ *     library forwards to the CPU column's library (device='cpu') takes it in that library only (the one that runs
+ *     it). A call that names a meta-estimator state
  *     runs its nested KINDS' member code (on clones it owns) inside that call; its kind answers MOJOLEARN_GIL_FREE only
- *     when every nested kind does (core/ensemble_member.mojo `_kind_mask`), else the one lock covers it. On a GPU
+ *     when every nested kind does (core/ensemble_member.mojo `_kind_mask`), else the core's one lock covers it. On a GPU
  *     column the core ALSO serializes the device work of every operation on one device itself
  *     (core/device_work_lock.mojo: one re-entrant lock per GPU device, taken inside the core's member and function
  *     entries; CPU columns take none): that lock protects the device's context, queues and resident caches only; it
  *     does not make a kind without MOJOLEARN_GIL_FREE safe to call concurrently (its host registries are not traced),
- *     so the adapter's process-wide lock stays. A meta-estimator's operation is ONE device-work holder on a GPU column:
+ *     so the core's process-wide lock stays. A meta-estimator's operation is ONE device-work holder on a GPU column:
  *     its nested calls re-enter the lock it holds (core/meta_admit.mojo `meta_admit_plan` sets the address). A
  *     meta-estimator's CONSTRUCTION runs NEW / CAPABILITIES / FREE of its nested and default estimators' kinds (a
- *     Stacking's LogisticRegression) on the calling thread: hold the process-wide lock for it when any of those kinds
- *     lacks MOJOLEARN_GIL_FREE (audit-p3-e0b SHARED NEED G). A LENT array (MOJOLEARN_VALUE_LENT) is read by the state's
+ *     Stacking's LogisticRegression) on the calling thread: the core holds the process lock for it. A LENT array (MOJOLEARN_VALUE_LENT) is read by the state's
  *     calls on whatever thread makes them (and by the calls of every state cloned from it, which borrows the same
  *     memory): the caller does not write it while any such call runs. The core never writes a lent array.
- *   - FUNCTIONS (mojolearn_function_call / _outputs): one call at a time per process (the same process-wide lock)
- *     unless mojolearn_function_describe answers MOJOLEARN_GIL_FREE in *flags (no function answers it yet). Several threads may call different functions'
+ *   - FUNCTIONS (mojolearn_function_call): one call at a time per process (the core's process-wide lock, taken in
+ *     its call) unless mojolearn_function_describe answers MOJOLEARN_GIL_FREE in *flags (no function answers it yet);
+ *     mojolearn_function_outputs takes nothing. Several threads may call different functions'
  *     describe reads at once (above).
  *   - RESULT HANDLES: minting (inside a call) and mojolearn_result_free take the result table's lock; a result may be
  *     READ (mojolearn_result_get / _shape / _count / _name / _notice) from any thread, also from several at once; freeing a
