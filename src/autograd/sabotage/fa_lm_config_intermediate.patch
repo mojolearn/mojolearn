@@ -1,0 +1,11 @@
+--- a/autograd/sequential_compile_admit.mojo
++++ b/autograd/sequential_compile_admit.mojo
+@@ -828,7 +828,7 @@ def seq_language_model_words(o: List[SchemaValue]) raises -> List[Float64]:
+             var x = cw[1 + k]
+             if not (x >= 1.0) or Float64(Int(x)) != x:
+                 raise Error("ValueError: " + names[k] + " must be an integer >= 1")
+-            dims[k] = Int(x)
++            dims[k] = Int(x) + (1 if k == 6 else 0)
+     if dims[1] > SEQ_LM_MAX_LENGTH:
+         raise Error("ValueError: LanguageModel: length must be at most " + String(SEQ_LM_MAX_LENGTH))
+     if dims[2] != dims[3] * dims[5]:
