@@ -138,6 +138,111 @@
      "construct": [{"param": "dir_path", "kind": "str", "value": "capi_smoke_nnscvi_absent"}],
      "refusal": {"text": "FileNotFoundError: SCVI.load: no saved model at capi_smoke_nnscvi_absent/model.npz"}},
 
+    {"name": "p3prep_label_encoder",
+     "fixture": "capi/tests/smoke_p3prep.h:57-140 p3prep_label_encoder (_prep_encode.py:797-800, the class's own example; prep_labels_native_door.mojo:1365 UNSEEN; classical_labels_door.mojo:600 the ORDER RULE): fit [10, 30, 20, 10] -> classes_ [10, 20, 30]; transform [30, 10] -> [2, 0]; an unseen 40 refused naming it; inverse_transform [0, 2] (int32) -> [10, 30]; code 3 refused; fit_transform -> [0, 2, 1, 0]; float labels fit; +-inf labels fit; an unseen 2.5 refused; a NaN label refused; TEXT labels [b, a, B, a]: transform [b, B] -> [2, 0] (code-point order); unseen TEXT labels named as Python prints them. (The two-call sizing and the TEXT classes_ bytes stay C.)",
+     "estimator": "LabelEncoder",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [10, 30, 20, 10]}]},
+       {"attribute": "classes_", "expect": [{"values": [10, 20, 30]}]},
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [30, 10]}],
+        "expect": [{"values": [2, 0]}]},
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [10, 40]}],
+        "refusal": {"contains": "y contains previously unseen labels: [40]"}},
+       {"method": "inverse_transform", "arrays": [{"key": "y", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]}],
+        "expect": [{"values": [10, 30]}]},
+       {"method": "inverse_transform", "arrays": [{"key": "y", "dtype": "I32", "rows": 1, "cols": 0, "data": [3]}],
+        "refusal": {"any": true}},
+       {"method": "fit_transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [10, 30, 20, 10]}],
+        "expect": [{"values": [0, 2, 1, 0]}]},
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.5, -1.25, 0.5]}]},
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": ["inf", 1.0, "-inf"]}]},
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.5]}],
+        "refusal": {"contains": "unseen labels: [2.5]"}},
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.0, "nan"]}],
+        "refusal": {"contains": "y contains a NaN label; NaN is not a class"}},
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "TEXT", "rows": 4, "cols": 0, "data": ["b", "a", "B", "a"]}]},
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "TEXT", "rows": 2, "cols": 0, "data": ["b", "B"]}],
+        "expect": [{"values": [2, 0]}]},
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "TEXT", "rows": 3, "cols": 0, "data": ["a", "z", "it's"]}],
+        "refusal": {"contains": "unseen labels: ['z', \"it's\"]"}}
+     ]},
+
+    {"name": "p3prep_label_binarizer",
+     "fixture": "capi/tests/smoke_p3prep.h:144-170 p3prep_label_binarizer (_prep_encode.py:893-894, :859): fit [1, 2, 6, 4, 2]; transform [1, 6, 5] -> [[1, 0, 0, 0], [0, 0, 0, 1], [0, 0, 0, 0]] (5 unseen: a row of neg_label); y_type_ 'multiclass'; inverse_transform of the first two rows -> [1, 6]. (The two-call sizing stays C.)",
+     "estimator": "LabelBinarizer",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "I64", "rows": 5, "cols": 0, "data": [1, 2, 6, 4, 2]}]},
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 6, 5]}],
+        "expect": [{"values": [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]}]},
+       {"attribute": "y_type_", "expect": [{"text": "multiclass", "dtype": "TEXT"}]},
+       {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 4, "data": [1, 0, 0, 0, 0, 0, 0, 1]}],
+        "expect": [{"values": [1, 6]}]}
+     ]},
+
+    {"name": "p3prep_label_binarizer_neg_pos",
+     "fixture": "capi/tests/smoke_p3prep.h:172-184 p3prep_label_binarizer: LabelBinarizer(neg_label=-1, pos_label=2).fit_transform([7, 3, 7]): two classes, one column [2, -1, 2]",
+     "estimator": "LabelBinarizer",
+     "construct": [{"param": "neg_label", "kind": "int", "value": -1}, {"param": "pos_label", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit_transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [7, 3, 7]}],
+        "expect": [{"values": [2, -1, 2]}]}
+     ]},
+
+    {"name": "p3prep_label_binarizer_neg_not_below_pos",
+     "fixture": "capi/tests/smoke_p3prep.h:185-194 p3prep_label_binarizer: LabelBinarizer(neg_label=2, pos_label=2) refused at fit (both parameters are of stage fit in the manifest; the C allowed either stage) in the door's words (core/schema/prep.json)",
+     "estimator": "LabelBinarizer",
+     "construct": [{"param": "neg_label", "kind": "int", "value": 2}, {"param": "pos_label", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [7, 3, 7]}],
+        "refusal": {"contains": "neg_label must be an integer below pos_label"}}
+     ]},
+
+    {"name": "p3prep_multilabel",
+     "fixture": "capi/tests/smoke_p3prep.h:197-223 p3prep_multilabel (_prep_encode.py:982): fit_transform [[1, 2], [3], [2, 3]] as X the counts [2, 1, 2] (int64) and y the labels [1, 2, 3, 2, 3] -> [[1, 1, 0], [0, 0, 1], [0, 1, 1]]; an unseen label ignored ([[4, 1]] -> [[1, 0, 0]]); counts that do not add up to y's labels refused",
+     "estimator": "MultiLabelBinarizer",
+     "calls": [
+       {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "I64", "rows": 3, "cols": 0, "data": [2, 1, 2]},
+                                              {"key": "y", "dtype": "I64", "rows": 5, "cols": 0, "data": [1, 2, 3, 2, 3]}],
+        "expect": [{"values": [1, 1, 0, 0, 0, 1, 0, 1, 1]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 0, "data": [2]},
+                                          {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 1]}],
+        "expect": [{"values": [1, 0, 0]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 0, "data": [3]},
+                                          {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 1]}],
+        "refusal": {"any": true}}
+     ]},
+
+    {"name": "p3prep_target_encoder",
+     "fixture": "capi/tests/smoke_p3prep.h:225-285 p3prep_target_encoder (scikit-learn's TargetEncoder): x[i] = i % 3, y[i] = i * 0.5 for i < 12; TargetEncoder(target_type='continuous'): target_mean_ = the mean of y (2.75) within 1e-5; target_type_ 'continuous'; two fits transform to the same words; fit_transform runs; a y of 11 rows refused. (categories_ / encodings_ by item, the list attributes' entries, stay C.)",
+     "estimator": "TargetEncoder",
+     "construct": [{"param": "target_type", "kind": "str", "value": "continuous"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5]}]},
+       {"attribute": "target_mean_", "expect": [{"values": [2.75], "tolerance": 1e-5}]},
+       {"attribute": "target_type_", "expect": [{"text": "continuous"}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]}], "as": "$first"},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]}],
+        "expect": [{"same_as": "$first"}]},
+       {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]},
+                                              {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5]}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]},
+                                    {"key": "y", "dtype": "F32", "rows": 11, "cols": 0, "data": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0]}],
+        "refusal": {"contains": "X and y have different numbers of rows"}}
+     ]},
+
+    {"name": "p3prep_target_encoder_auto_int64",
+     "fixture": "capi/tests/smoke_p3prep.h:287-304 p3prep_target_encoder: TargetEncoder() ('auto') on int64 labels 2^24 + (i % 2), x[i] = i % 3: two classes as given (a float32 cast would make them one): target_type_ 'binary', classes_ [16777216, 16777217]",
+     "estimator": "TargetEncoder",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]},
+                                    {"key": "y", "dtype": "I64", "rows": 12, "cols": 0, "data": [16777216, 16777217, 16777216, 16777217, 16777216, 16777217, 16777216, 16777217, 16777216, 16777217, 16777216, 16777217]}]},
+       {"attribute": "target_type_", "expect": [{"text": "binary"}]},
+       {"attribute": "classes_", "expect": [{"values": [16777216, 16777217]}]}
+     ]},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",
