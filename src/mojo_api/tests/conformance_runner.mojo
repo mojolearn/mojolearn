@@ -667,7 +667,7 @@ def replay_split(r: CaseRecord) raises -> Int:
         if len(whole) != 1 or whole[0] != rows * Int(r.number(r.at(counts, 0))):
             raise Error(what + ": one output gives " + String(len(whole)) + " parts")
     _ = len(x)  # (thin-g3 audit: read through the f32_matrix views during the calls above: named again)
-    _ = base.state  # the nested base lives as long as the META that names it
+    _ = base.handle  # the nested base lives as long as the META that names it
     return 1
 
 

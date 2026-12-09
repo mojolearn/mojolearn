@@ -11,7 +11,7 @@ admission, refusal texts and fixes every other adapter gets:
               CPU with -D MOJOLEARN_COLUMN_CPU, else the GPU of its accelerator target, in the binary's numeric mode;
               device= / numeric_mode= of a state made by name follow core/member_route_rule.mojo; the families it
               routes: its MEMBER_ROUTE_FAMILIES; any other refused in words), resolved ONCE per state with its kind
-              and kept in `Member.plan`
+              and kept in the state's table entry (`Member.entry[].plan`)
   digest      core/member_digest.mojo `member_digest_hex` (`Member.digest`: the core's digest_, lane M-DIGEST;
               `training_digest`: its training records); `used` (core/member_used.mojo, lane F9); `save` (the model
               file's bytes, core/archive_member_entry.mojo, lane S1)
@@ -41,19 +41,23 @@ admission, refusal texts and fixes every other adapter gets:
               (core/member_host_params.mojo `member_host_param_value` / `member_host_set_params`, the C API's too: the
               copy that was here is gone); `call_result` (every output of a method in a RESULT, sized by the core:
               core/member_host_door.mojo `member_host_call_result`); `model_format` (a class's model file format).
-              A meta-estimator is still made through the C API only: its nested estimators are state-table handles
-              (core/member_host_params.mojo `member_host_meta_new_named` is the C API's). adapters5 (core-asks CA-3): a
-              Member passed as a METHOD's estimator argument (GradScaler.step's optimizer) is one through
-              `estimator_value` (registered once, unregistered before its FREE).
+              adapters5 (core-asks CA-3): a Member passed as an estimator argument (GradScaler.step's optimizer, a
+              meta-estimator's base) is one through `estimator_value` (its own table handle).
+  table       (lane thin4-g3) every Member is a STATE-TABLE state (core/member_state_table.mojo), as a C caller's, and
+              its construction by name, fit, partial fit, RESULT fit and free are the C root's own core bodies
+              (core/member_state_ops.mojo `member_state_new_named`, `member_state_fit`, `member_state_fit_result`,
+              `member_state_mint_made`, `member_state_free`); its entry is resolved once at construction.
 
 THREADS (capi/mojolearn_core.h "THREADS", ABI 10): one Member is used from one thread at a time (Movable, not
 Copyable: its owner's); different Members of a kind without MOJOLEARN_GIL_FREE, and every function call, are the
 caller's to serialize under ONE process-wide lock (decision (b): the core's registries such a kind touches are
 process-wide, so a lock per family does not protect them); the core's device lock covers the device. This file holds
-no lock and starts no thread.
+no lock and starts no thread (the state table's mint and free take its own lock word, as for a C caller).
 
-Ownership: `Member` is Movable and not Copyable, so exactly one value owns a state; its `__del__` sends
-MEMBER_OP_FREE once (a refusal there is dropped: a destructor cannot raise). A view a fit or a call reads is the
+Ownership: `Member` is Movable and not Copyable, so exactly one value owns a state; its `__del__` frees its table
+handle once (`member_state_free`: a state another state holds is freed by its last holder; a refusal there is
+dropped: a destructor cannot raise). Buffers lent to the state (`lend_f32`) are pinned by this value and its clones:
+a state another state still holds after this value goes reads them only while the caller keeps them alive. A view a fit or a call reads is the
 caller's for that call only (the lifetime rule copies what a fitted state would read later). A view `export`
 returns is the state's own words: valid until the next operation on this member or its end.
 
@@ -66,23 +70,28 @@ from std.memory import unsafe_memcpy
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call,
+    MemberCall, MemberMatrix, member_call,
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_FAMILY_QUERY, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT,
 )
 from std.collections import Optional
 from core.member_route_resolve import member_route, member_route_new_kind
 from core.member_host_door import (
-    member_host_fit, member_host_apply, member_host_outputs_sized, member_host_partial_fit,
+    member_host_apply, member_host_outputs_sized,
     member_host_record, MemberNamed, member_host_clone, member_host_fit_outputs_sized, member_host_call,
-    member_host_fit_result, member_host_attribute_state, member_host_call_result,
-    member_host_adopt,
+    member_host_attribute_state, member_host_call_result,
+    member_host_adopt, member_host_named_refusal,
 )
 # ABI 11 (decision (r), lane W2-CORE's core/member_host_params.mojo: the C API's and this API's one body)
 from core.member_host_params import member_host_param_value, member_host_set_params
-from core.member_host_params import member_host_apply_pending, member_host_pending_drop
-from core.member_host_params import (
-    member_host_state_register, member_host_state_unregister, member_host_estimator_value, member_host_state_refresh,
+from core.member_host_params import member_host_apply_pending
+from core.member_host_params import member_host_estimator_value
+# lane thin4-g3 (D2; thin3-core FOR THE LANGUAGE LANES "MOJO API"): a Member is a STATE-TABLE state and calls the C
+# root's own bodies: the construction by name, the mint, the fit / partial fit, the RESULT fit, the free
+from core.member_state_table import MemberStatePtr, member_state_mint, member_state_find
+from core.member_state_ops import (
+    member_state_new_named, member_state_mint_made, member_state_fit, member_state_fit_result, member_state_free,
+    member_state_hold_callers,
 )
 from core.member_meta_archive import meta_state_bytes, meta_state_load
 from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
@@ -95,13 +104,9 @@ comptime MOJO_API_STATE_ABI = 15
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 # lane wire-gen2 (contract A10.3): the late-bound member entries (PARALLEL, NN_SCVI), published before a construction
 from core.member_state_ops import member_state_publish_late, member_state_schema_of, member_state_route_y
-# lane old-python-core r3 MY: the column-vector y's ravel and DataConversionWarning, the C fit's one body
-from core.member_state_ops import member_state_y_column, member_state_y_column_notice
-# lane AUDIT-W2-CAPI: the one construction dispatch, a specification's fit-stage checks and a META's plan release, as the
-# C entries (no second copy here)
-from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
-from ensemble.meta_admit import meta_admit_release
-from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GBDT
+# (lane thin4-g3: the column-vector y's steps, the construction dispatch, the spec check and the META release are
+# imported by the core bodies above, no longer here)
+from core.member_families import MEMBER_FAMILY_GBDT
 from core.archive_member_entry import archive_class_format
 # lane forms-c (capi/mojolearn_core.h "A TABLE X"): THE TABLE X admitted by the core's one table admission (the C
 # library's), and the state's warnings read by the core's renderer (mojolearn_estimator_notice's sources)
@@ -118,7 +123,6 @@ from core.member_digest import member_digest_hex, member_training_digest_hex
 # ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model file's bytes (lane S1)
 from core.member_used import member_used
 from core.archive_member_entry import archive_model_save, archive_model_load, archive_model_format
-from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT, MEMBER_CLASSES_GIVEN
 from core.member_host_surface import member_host_shape
 from core.member_schema import schema_find
@@ -138,7 +142,7 @@ from core.result_store import ResultArray, result_copy, RESULT_DTYPE_TEXT
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.device_route import DEVICE_INSTALL
 # ABI 14 (lane adapters2): the presented form of an attribute (NOT_IN_CORE rows 8, 9)
-from core.member_present import member_present_attribute, PRESENT_NONE, member_present_take_y_matrix
+from core.member_present import member_present_attribute, PRESENT_NONE
 # adapters3 (item 4, NOT_IN_CORE rows 4, 5, 7 in the in-process API): y's role routed by the core (MEMBER_CLASSES_GIVEN),
 # the presented form of an output (its call form: TEXT labels answered in a RESULT field), the one-call construction
 from core.member_present_entry import member_present_output, PRESENT_CALL_RESULT
@@ -1012,18 +1016,21 @@ struct Member(Movable):
     value's own, read in place by every call (lane CAPI-STATE: the process-wide stores it was looked up in are
     gone)."""
 
-    var plan: MemberPlan
-    var state: Int
-    var record: MemberSchemaRecord
+    # lane thin4-g3 (D2; thin3-core FOR THE LANGUAGE LANES "MOJO API"): this value's state is a STATE-TABLE state, as
+    # every C caller's (core/member_state_table.mojo): `handle` its table handle, `entry` its entry, resolved ONCE at
+    # construction (the table's chunks never move and an entry stays at its slot until `member_state_free`, so the
+    # pointer is valid for this value's life; a set_params or a waiting replacement swaps the entry's plan, state word
+    # and record IN PLACE). Every call reads `entry[].plan` / `entry[].state` / `entry[].record`: no lookup per call
+    # (the C root pays one `member_state_at` per call). (Deleted: the `plan`, `state` and `record` fields this value
+    # held itself, and `registered`, the table entry minted beside them for an ESTIMATOR value.)
+    var handle: Int
+    var entry: MemberStatePtr
     # (adapters3, NOT_IN_CORE rows 5, 7: `classes_text`, the classes_ read after a fit on TEXT labels and the index map
     # of predict_text, is deleted: the core answers the labels themselves in a RESULT field)
     # lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the construction keeps (an optimizer's params: the caller's
     # float32 buffers, viewed; the core writes them in place at every step), passed as every "held" array of a later
     # call (`construct_block`, `held`)
     var held: List[MemberMatrix]
-    # adapters5 (core-asks CA-3): this state's state-table handle once it has been passed as an ESTIMATOR value
-    # (`estimator_value`: GradScaler.step's optimizer), minted once and unregistered before the FREE; 0 never passed
-    var registered: Int
     # lane forms-b (ABI 15, PW-4): the float32 buffers lent to this state (`lend_f32`: an NN block's in-place state),
     # alive as long as this Member and every clone sharing them (the header's LENT rule); empty for every other state
     var pins: List[ArcPointer[List[Float32]]]
@@ -1037,38 +1044,28 @@ struct Member(Movable):
         var index = schema_find(estimator)
         if index < 0:
             raise mojo_api_error("no estimator named '" + estimator + "' in the core schema")
-        # lane wire-gen2 (contract A10.3): PARALLEL / NN_SCVI's late-bound member entries, published before the first
-        # construction (a no-op once published; two compares for every other family)
-        member_state_publish_late(schema_estimator_ref(index)[].family)
-        # the NEW state with its record (its mask read once; a refused mask frees the state in the core), by the core's
-        # ONE construction dispatch (core/member_host_params.mojo `member_host_named_state`: a META by its admission;
-        # lane AUDIT-W2-CAPI: this called `member_host_new_named` alone, as the C entry no longer does)
-        var made = member_host_named_state(index, keys, values)
-        if made.plan.family != MEMBER_FAMILY_ENSEMBLE:
-            # a specification given as an ESTIMATOR value: checked at THIS estimator's fit stages (audit-p3-n-mixbayes
-            # R1-H), as the C entry does; a refusal frees the NEW state first
-            try:
-                member_host_spec_nested_fit(made.record, values)
-            except error:
-                var free = MemberCall(made.plan.route, made.state)
-                try:
-                    _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-                except:
-                    pass  # the spec's refusal is the one raised
-                raise error^
-        self.plan = made.plan.copy()
-        self.state = made.state
-        self.record = MemberSchemaRecord()
-        swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
+        # the C root's refusal of a c_pending estimator or an unrouted family, before anything else (capi `_new_named`)
+        var first = member_host_named_refusal(schema_estimator_ref(index)[])
+        if first.byte_length() > 0:
+            raise Error(first)
+        # lane thin4-g3 (D2): THE C ROOT'S CONSTRUCTION BY NAME, its one body (core/member_state_ops.mojo
+        # `member_state_new_named`, capi `_new_named` after its argument decoding): the late-bound entries published,
+        # torch's param groups lifted into owned states, the core's one construction dispatch (a META by its
+        # admission), the one mint, SCVI.load's settings and device, from_nmtran's / from_config's records, a PARALLEL
+        # holder's attach, a specification's fit-stage values, the lent-specification mark, a conformal class's /
+        # explainer's held estimators, a CAUSAL state's own nested copies, the "keep" params held, a construction's
+        # warnings. (Deleted: this file's partial copy of those steps: late publish, `member_host_named_state`, the spec
+        # check and its free.)
+        self.handle = member_state_new_named(index, keys, values)
+        self.entry = member_state_find(self.handle)  # once (the state's OWN family: HostForest mints another class's)
         self.held = List[MemberMatrix]()
-        self.registered = 0
         self.pins = List[ArcPointer[List[Float32]]]()
 
     def __init__(out self, family: Int, params: List[Float64]) raises:
         """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (the family's documented
         order; core/member_host_surface.mojo `member_host_defaults` gives the library's defaults)."""
         process_setup()  # the core's once-per-process setup (see the named constructor)
-        # the route of the kind NEW word 0 names (a kind-dependent family), resolved once and kept in `self.plan`
+        # the route of the kind NEW word 0 names (a kind-dependent family), resolved once and kept in the entry's plan
         member_state_publish_late(family)  # lane wire-gen2 (A10.3): the late-bound entries first
         var address = Int(params.unsafe_ptr()) if len(params) > 0 else 0
         var plan = member_route(family, member_route_new_kind(family, address, len(params)),
@@ -1078,33 +1075,32 @@ struct Member(Movable):
         new.param_count = len(params)
         _ = member_call(plan.member, MEMBER_OP_NEW, new)
         var state = new.state
-        var record = MemberSchemaRecord()
+        var handle = 0
         try:
-            record = member_host_record(plan, state)  # its mask and class name, once
+            # its record (mask and class name, once) and the one mint, as the C API's mojolearn_member_new (lane
+            # thin4-g3 D2: a table state; NEEDS FROM CORE: that body lifted into core so this calls it)
+            var record = member_host_record(plan, state)
+            handle = member_state_mint(plan.copy(), state, record^)
         except error:
             var free = MemberCall(plan.route, state)
             try:
                 _ = member_call(plan.member, MEMBER_OP_FREE, free)
             except:
-                pass  # the NEW state's mask refused; its free is best effort and the first refusal is raised
+                pass  # the NEW state's mask (or the full table) refused; its free is best effort, the refusal raised
             raise error^
-        self.plan = plan^
-        self.state = state
-        self.record = record^
+        self.handle = handle
+        self.entry = member_state_find(handle)
         self.held = List[MemberMatrix]()
-        self.registered = 0
         self.pins = List[ArcPointer[List[Float32]]]()
 
-    def __init__(out self, var made: MemberNamed):
+    def __init__(out self, var made: MemberNamed) raises:
         """A state the core made and handed over (a clone, a loaded model file, a handle-valued attribute's
-        estimator): this value owns it from here (freed once by `__del__`)."""
+        estimator): minted into the state table (core/member_state_ops.mojo `member_state_mint_made`, the C root's
+        `_mint`: a refused mint frees the state) and owned by this value from here (freed once by `__del__`)."""
         process_setup()  # the core's once-per-process setup (see the named constructor)
-        self.plan = made.plan.copy()
-        self.state = made.state
-        self.record = MemberSchemaRecord()
-        swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
+        self.handle = member_state_mint_made(made^)
+        self.entry = member_state_find(self.handle)
         self.held = List[MemberMatrix]()
-        self.registered = 0
         self.pins = List[ArcPointer[List[Float32]]]()
 
     @staticmethod
@@ -1129,64 +1125,52 @@ struct Member(Movable):
     def clone(self) raises -> Member:
         """ABI 10 (decision (e); the C API's mojolearn_estimator_clone): scikit-learn's clone, a NEW UNFITTED Member
         with this state's parameters (core/member_host_door.mojo `member_host_clone`)."""
-        if not self.record.named():
+        if not self.entry[].record.named():
             raise mojo_api_error("clone reads the schema: this state was not made by name")
-        var made = Member(member_host_clone(self.record))
+        var made = Member(member_host_clone(self.entry[].record))
         # lane forms-b (the LENT rule): a clone borrows the same lent memory, so it shares this state's pins
         made.pins = self.pins.copy()
         return made^
 
     def __del__(deinit self):
-        # ABI 14 (lane wire5-gen; core-params W6): a replacement waiting for the next fit is freed with this state
-        member_host_pending_drop(self.record)
-        # adapters5 (core-asks CA-3): the state-table entry of an estimator value is forgotten BEFORE the FREE (never
-        # raises; 0, never passed, is left alone)
-        member_host_state_unregister(self.registered)
-        if self.state != 0:
+        # lane thin4-g3 (D2): THE ONE FREE of a table state, the C library's mojolearn_member_free
+        # (core/member_state_ops.mojo `member_state_free`): a state another state holds waits for its last holder, a
+        # waiting replacement goes with it, the member FREE, a META's plan store entry, the states it held and kept,
+        # the record, a parallel driver's device copies. (Deleted: this file's copy: the pending drop, the
+        # registration's release, the FREE and the META release.) `pins` (the lent buffers) go after this body, after
+        # the FREE.
+        if self.handle != 0:
             try:
-                var free = MemberCall(self.plan.route, self.state)
-                _ = member_call(self.plan.member, MEMBER_OP_FREE, free)
+                member_state_free(self.entry[].family, self.handle)
             except:
-                pass  # a destructor cannot raise; the store's generation check refuses any later use
-            # a META state's plan store entry (with the nested clones it owns) goes after its FREE, as the C library's
-            # free does (lane AUDIT-W2-CAPI: a META made by name here kept it for the process); one compare otherwise
-            meta_admit_release(self.plan)
-            # the record (labels, named values) goes with this value (lane CAPI-STATE: no store to forget it in)
+                pass  # a destructor cannot raise; the table's generation check refuses any later use
 
-    def estimator_value(mut self) raises -> SchemaValue:
+    def estimator_value(self) raises -> SchemaValue:
         """This state as an ESTIMATOR value (adapters5, core-asks CA-3: GradScaler.step's `optimizer`), resolved as the
-        C library resolves a caller's handle: its state-table entry minted ONCE on the first pass and kept until this
-        value is freed (core/member_host_params.mojo `member_host_state_register`; the entry holds the record as it is
-        then: a later set_params' role / class / mask is not seen by it, its fitted state is read live)."""
-        if self.registered == 0:
-            self.registered = member_host_state_register(self.plan, self.state, self.record)
-        return member_host_estimator_value(self.registered)
+        C library resolves a caller's handle (core/member_host_params.mojo `member_host_estimator_value`): this value's
+        own table handle, so a holder sees its later set_params and fits. (Lane thin4-g3: the registration, a second
+        table entry minted beside the state with a copy of its record and re-pointed after each set_params, is
+        deleted, with `_refresh_registration`.)"""
+        return member_host_estimator_value(self.handle)
 
-    def _refresh_registration(mut self) raises:
-        """audit-core CA-3b: a registered state's table entry re-pointed at this value's current plan, state word and
-        record after set_params (which makes the state again) and the fit paths' pending apply; one Int compare when
-        never registered."""
-        if self.registered != 0:
-            member_host_state_refresh(self.registered, self.plan, self.state, self.record)
-
-    def _take_pending(mut self, partial: Bool) raises:
-        """A set_params waiting for the next fit takes the state's place before a fit (`partial` False), or is refused
-        in the core's words before a partial step (core/member_host_params.mojo `member_host_apply_pending`); a
-        registration re-pointed only when a replacement took the state's place (lane care-spine: every fit and every
-        partial step of a registered Member copied its plan and record into the table entry, though a partial step
-        never changes them and a fit with nothing waiting neither). One compare when none waits."""
-        if self.record.pending == 0:
+    def _take_pending(self) raises:
+        """A set_params waiting for the next fit takes the state's place before a RESULT fit, as `member_state_fit`'s
+        first step does for every other fit (core/member_host_params.mojo `member_host_apply_pending`, the entry's
+        plan, state word and record swapped in place; then a conformal class's / explainer's caller estimators held,
+        `member_state_hold_callers`). One compare when none waits. (NEEDS FROM CORE: `member_state_fit_result` taking
+        this step itself; the C root's RESULT fit does not take it.)"""
+        if self.entry[].record.pending == 0:
             return
-        member_host_apply_pending(self.plan, self.state, self.record, partial)
-        self._refresh_registration()
+        member_host_apply_pending(self.entry[].plan, self.entry[].state, self.entry[].record, False)
+        member_state_hold_callers(self.entry)
 
     def family(self) -> Int:
-        return self.plan.family
+        return self.entry[].plan.family
 
     def estimator(self) -> String:
         """The public class name of this state's kind (the name the refusal texts use): its schema estimator for a
         state made by name, else the capability mask's rule (kept in the record at construction)."""
-        return self.record.name.copy()
+        return self.entry[].record.name.copy()
 
     def notices(self) raises -> Notices:
         """lane forms-c (item 2): the warnings this state holds, in Python's order (the sources the C library's
@@ -1196,18 +1180,18 @@ struct Member(Movable):
         the caller reads them (`notice_category_name` gives each one's Python class). A search's own warnings are the C
         library's entry's (WIRING: one core body for this choice). Rendered per read (a handful)."""
         var out = Notices()
-        var n = len(self.record.call_notice_texts)
+        var n = len(self.entry[].record.call_notice_texts)
         if n > 0:
             for k in range(n):  # small-loop(the state's held warnings: a few)
-                out.texts.append(self.record.call_notice_texts[k].copy())
-                out.categories.append(self.record.call_notice_categories[k])
+                out.texts.append(self.entry[].record.call_notice_texts[k].copy())
+                out.categories.append(self.entry[].record.call_notice_categories[k])
             return out^
-        if (self.record.mask & MEMBER_CAN_NOTICES) == 0:
+        if (self.entry[].record.mask & MEMBER_CAN_NOTICES) == 0:
             return out^  # (a family that keeps no notices: no plan copy, no member call)
         # the kept plan's member carries no capability mask; the record's is given to a copy (as the C entry does)
-        var plan = self.plan.copy()
-        plan.member.capabilities = self.record.mask
-        var found = member_notices_render_named(plan, self.state, self.record)
+        var plan = self.entry[].plan.copy()
+        plan.member.capabilities = self.entry[].record.mask
+        var found = member_notices_render_named(plan, self.entry[].state, self.entry[].record)
         for k in range(found.count()):  # small-loop(the fit's notices: a few)
             out.texts.append(found.texts[k].copy())
             out.categories.append(found.categories[k])
@@ -1224,7 +1208,7 @@ struct Member(Movable):
             fit_keys: List[String], fit_values: List[SchemaValue]) raises:
         """`fit` with the fit method's keywords by name (lane CORE-ADMIT: RandomForest's feature_importances),
         checked by the schema at their stages (a state made by name)."""
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.y = y
         call.weights = weights
@@ -1238,51 +1222,31 @@ struct Member(Movable):
         eval_set items under the repeated key "eval_set", group_id, pairs, pairs_weight): `array_keys[k]` names
         `arrays[k]`, a rows x cols view borrowed for the call; the core's one reading (core/member_fit_arrays.mojo
         `member_fit_arrays`, the C library's) puts them in the call before the fit."""
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.y = y
         call.weights = weights
         call.classes = classes
         var held = FitArraysHeld()
-        member_fit_arrays(self.record, array_keys, arrays, call, held)
+        member_fit_arrays(self.entry[].record, array_keys, arrays, call, held)
         self._fit(call, fit_keys, fit_values)
         _ = len(held.eval_x)  # (read by the member through the call's views: alive past the fit, AGENTS.md part 6)
 
     def _fit(mut self, mut call: MemberCall, fit_keys: List[String], fit_values: List[SchemaValue]) raises:
-        """A state made by name runs its schema fit stages (the C path's timing); else the plain host fit. What the
-        fit changed (its labels, fitted shape, call-stage refusal) is kept in this value's record."""
-        if not self.record.named() and len(fit_keys) > 0:
+        """THE FIT OF A TABLE STATE, the C library's one body (core/member_state_ops.mojo `member_state_fit`, which
+        mojolearn_member_fit and mojolearn_member_call_named's fits call): a waiting set_params takes the state's
+        place, y's rank and role routed (MEMBER_CLASSES_GIVEN), a MultiOutput meta-estimator's 1-D y refused in
+        scikit-learn's words, the column-vector y raveled, THE META FIT-TIME ADMISSION (a search, Stacking, Calibrated,
+        MultiOutputClassifier's labels), the fit (a state made by name runs its schema fit stages), a refused manifold /
+        neighbors / PLS fit reworded, what the fit changed kept in the entry's record on both paths, the
+        DataConversionWarning, a density's size-1 DeprecationWarning and Prophet's ComplexWarning. Lane thin4-g3 (D2):
+        was a partial copy of those steps here, without the 1-D y refusal, the META admission, the rewording and the
+        size-1 / complex warnings."""
+        if not self.entry[].record.named() and len(fit_keys) > 0:
             raise mojo_api_error("fit keywords need a state made by name")
-        # ABI 14 (lane wire5-gen; core-params W5, row 16): a set_params waiting for the next fit takes the state's place
-        # first (one compare when none waits); the call then runs on the state it leaves
-        self._take_pending(False)
-        call.state = self.state
-        # lane old-python-core r3 MY (the C path's `member_state_fit` steps, its one body): y's RANK (MEMBER_Y_MATRIX
-        # taken off its dtype word) and THE COLUMN-VECTOR y (core/member_state_ops.mojo `member_state_y_column`: an
-        # (n, 1) matrix y of a fit whose schema y is a vector is raveled, scikit-learn's DataConversionWarning after the
-        # fit, read by `notices`). CARE: one AND and one Bool test for every fit not given a matrix y
-        var y_matrix = member_present_take_y_matrix(call.y)
-        var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
-        var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_FIT)
-        if y_column:
-            y_matrix = False
-        self._route_y(call, MEMBER_OP_FIT)  # (adapters3, row 4: y as given, routed by the core)
         var tables = List[UInt64]()
-        table_x_in(call, self.plan.family, tables)  # lane forms-c: THE TABLE X (one bit test otherwise)
-        # kept on both paths: a fit that raises after the member's own FIT has refitted it (lane AUDIT-STATE)
-        var kept = MemberFitKept()
-        try:
-            member_host_fit(self.plan, self.record, call, fit_keys, fit_values, kept)
-        except error:
-            self.record.keep_fit(kept)
-            raise error^
-        kept.y_matrix_set = True  # the fit's y rank and dtype, as the C path keeps them (lane core-labels-out)
-        kept.y_matrix = y_matrix
-        kept.y_dtype = y_word
-        self.record.keep_fit(kept)
-        if y_column:
-            # after keep_fit, which clears the last call's warnings (the C path's order)
-            member_state_y_column_notice(self.record, self.plan, self.state)
+        table_x_in(call, self.entry[].plan.family, tables)  # lane forms-c: THE TABLE X (one bit test otherwise)
+        member_state_fit(self.entry, call, MEMBER_OP_FIT, call.x.rows, call.x.cols, fit_keys, fit_values)
         _ = len(tables)  # (read through call.x during the fit: alive past it, AGENTS.md part 6)
 
     def fit_text(mut self, x: MemberMatrix, y: List[String], weights: MemberMatrix, fit_keys: List[String],
@@ -1291,7 +1255,7 @@ struct Member(Movable):
         (adapters3, row 4: MEMBER_CLASSES_GIVEN, the core routes it by the fit method's schema: a classifier's labels
         encoded, Python's str encoder, sorted by code point). (Deleted: the classes_ read into `classes_text`.)"""
         var packed = text_labels(y)
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.y = text_matrix(packed, len(y))
         call.weights = weights
@@ -1303,8 +1267,8 @@ struct Member(Movable):
         """PREDICT (or a label transformer's inverse_transform) of a fit on TEXT labels: the labels themselves, as the
         core presents the output (adapters3, rows 5, 7: `member_present_output`'s call form RESULT; the core writes
         them into a TEXT field of the call's RESULT, `member_host_call`). No index map here."""
-        var form = member_present_output(self.plan, self.record, self.state, operation, -1, False, x.steps, x.rows,
-                                         x.cols, 0, -1)
+        var form = member_present_output(self.entry[].plan, self.entry[].record, self.entry[].state, operation, -1,
+                                         False, x.steps, x.rows, x.cols, 0, -1)
         if form[7] != PRESENT_CALL_RESULT:
             raise mojo_api_error("predict_text answers the labels of a fit on text labels (fit with a List[String] y); "
                 + "this output is numeric: read it with apply")
@@ -1326,19 +1290,19 @@ struct Member(Movable):
         # lane care-spine: the C path's one body (core/member_state_ops.mojo `member_state_route_y`: bit tests on the
         # fit inputs the record read at construction); this copy paid a schema lookup and a method scan per fit and
         # per partial step
-        call.classes = member_state_route_y(self.record, self.plan.family, operation, call.fit_output,
+        call.classes = member_state_route_y(self.entry[].record, self.entry[].plan.family, operation, call.fit_output,
                                             call.y.supplied())
 
     def score_text(mut self, operation: Int, x: MemberMatrix, y: List[String], weights: MemberMatrix) raises -> Float64:
         """SCORE of a fit on TEXT labels with its y as TEXT (packed once; a label the fit did not see is a miss)."""
         var packed = text_labels(y)
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.y = text_matrix(packed, len(y))
         call.weights = weights
         var tables = List[UInt64]()
-        table_x_in(call, self.plan.family, tables)  # lane forms-c
-        member_host_apply(self.plan, self.record, operation, call)
+        table_x_in(call, self.entry[].plan.family, tables)  # lane forms-c
+        member_host_apply(self.entry[].plan, self.entry[].record, operation, call)
         _ = len(packed)  # read through call.y above
         _ = len(tables)
         return call.value
@@ -1347,7 +1311,7 @@ struct Member(Movable):
                    operation: Int, dst: MemberMatrix) raises:
         """`fit` that also writes `operation`'s output for the training rows into `dst` (fit_predict,
         fit_transform) in the same call."""
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.y = y
         call.weights = weights
@@ -1359,73 +1323,57 @@ struct Member(Movable):
     def apply(mut self, operation: Int, x: MemberMatrix, dst: MemberMatrix) raises -> Float64:
         """Admit and run PREDICT, PREDICT_PROBA, DECISION, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD or
         SCORE_SAMPLES from `x` into `dst`; returns `call.value` (0 for these)."""
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.dst = dst
         # lane adapters-thin (K2): a dst call of a list-form fit of several outputs refused in the core's words, as the
         # C entry does (one compare for every other operation)
-        member_host_list_refuse(self.plan, self.record, self.state, operation, -1)
+        member_host_list_refuse(self.entry[].plan, self.entry[].record, self.entry[].state, operation, -1)
         var tables = List[UInt64]()
-        table_x_in(call, self.plan.family, tables)  # lane forms-c
-        member_host_apply(self.plan, self.record, operation, call)
+        table_x_in(call, self.entry[].plan.family, tables)  # lane forms-c
+        member_host_apply(self.entry[].plan, self.entry[].record, operation, call)
         _ = len(tables)
         return call.value
 
     def call(mut self, operation: Int, x: MemberMatrix, dst: MemberMatrix, query: Int) raises -> Float64:
         """`apply` of a method with a QUERY word (ABI 8, spec C24: predict_log_proba, kneighbors, sample, ...: the
         base operation with MEMBER_FAMILY_QUERY and `call.block` = query; the schema method's `query`, -1 none)."""
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.dst = dst
         if query >= 0:
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query
-        member_host_list_refuse(self.plan, self.record, self.state, operation, query)  # (lane adapters-thin, K2)
+        # (lane adapters-thin, K2)
+        member_host_list_refuse(self.entry[].plan, self.entry[].record, self.entry[].state, operation, query)
         var tables = List[UInt64]()
-        table_x_in(call, self.plan.family, tables)  # lane forms-c
-        member_host_apply(self.plan, self.record, operation, call)
+        table_x_in(call, self.entry[].plan.family, tables)  # lane forms-c
+        member_host_apply(self.entry[].plan, self.entry[].record, operation, call)
         _ = len(tables)
         return call.value
 
     def update(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
         """Admit and run a training operation over the fitted state that returns nothing (PARTIAL_FIT: the C path's
-        partial fit, core/member_host_door.mojo `member_host_partial_fit`: the casts, admission, weights and a
-        named state's fit stages of a fit, then one more batch)."""
-        var call = MemberCall(self.plan.route, self.state)
+        partial fit, core/member_state_ops.mojo `member_state_fit`: the casts, admission, weights and a named state's
+        fit stages of a fit, then one more batch)."""
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.y = y
         call.weights = weights
         call.classes = classes
         var tables = List[UInt64]()
-        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        table_x_in(call, self.entry[].plan.family, tables)  # lane forms-c
         if operation == MEMBER_OP_PARTIAL_FIT:
-            # ABI 14 (core-params W5): a waiting set_params is refused before a partial_fit, in the core's words
-            self._take_pending(True)
-            call.state = self.state
-            # lane old-python-core r3 MY: y's rank and the column-vector y of a step, as `partial_fit`
-            var y_matrix = member_present_take_y_matrix(call.y)
-            var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
-            var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_PARTIAL_FIT)
-            if y_column:
-                y_matrix = False
-            self._route_y(call, MEMBER_OP_PARTIAL_FIT)  # (adapters3, row 4)
-            var kept = MemberFitKept()  # kept on both paths, as `_fit` (lane AUDIT-STATE)
-            try:
-                member_host_partial_fit(self.plan, self.record, call, List[String](), List[SchemaValue](), kept)
-            except error:
-                self.record.keep_fit(kept)
-                raise error^
-            if y_word >= 0:  # a step given y keeps its rank and dtype (the C path's rule)
-                kept.y_matrix_set = True
-                kept.y_matrix = y_matrix
-                kept.y_dtype = y_word
-            self.record.keep_fit(kept)
-            if y_column:
-                member_state_y_column_notice(self.record, self.plan, self.state)
+            # lane thin4-g3 (D2): the C library's one body of a partial step (core/member_state_ops.mojo
+            # `member_state_fit` with MEMBER_OP_PARTIAL_FIT: a waiting set_params refused in the core's words, y's rank
+            # and role, the column-vector y, the step, what it changed kept, the size-1 / complex warnings). Was a
+            # partial copy of those steps here.
+            member_state_fit(self.entry, call, MEMBER_OP_PARTIAL_FIT, call.x.rows, call.x.cols, List[String](),
+                             List[SchemaValue]())
         else:
             if call.classes == MEMBER_CLASSES_GIVEN:
                 call.classes = 0  # (adapters3: a non-fit call reads y as the core's door reads it; no role word)
-            member_host_apply(self.plan, self.record, operation, call)
+            member_host_apply(self.entry[].plan, self.entry[].record, operation, call)
         _ = len(tables)
 
     def score(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix) raises -> Float64:
@@ -1435,27 +1383,27 @@ struct Member(Movable):
     def score(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix) raises -> Float64:
         """`score` with sample_weight (`MemberMatrix()`: none): the weighted accuracy or R^2 the estimator's score
         computes."""
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.y = y
         call.weights = weights
         var tables = List[UInt64]()
-        table_x_in(call, self.plan.family, tables)  # lane forms-c
-        member_host_apply(self.plan, self.record, operation, call)
+        table_x_in(call, self.entry[].plan.family, tables)  # lane forms-c
+        member_host_apply(self.entry[].plan, self.entry[].record, operation, call)
         _ = len(tables)
         return call.value
 
     def attribute(self, name: String) raises -> List[UInt8]:
         """Fitted attribute `name` of a state made by name, as dense row-major bytes (the core says where it is
         stored: core/member_schema_run.mojo); the typed accessors below read them."""
-        if not self.record.named():
+        if not self.entry[].record.named():
             raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
-        ref e = schema_estimator_ref(self.record.index)[]  # read in place (lane LOOP-SPINE: was built per read)
+        ref e = schema_estimator_ref(self.entry[].record.index)[]  # read in place (lane LOOP-SPINE: was built per read)
         var which = schema_attribute_find(e, name)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
         # never `read` (AGENTS.md part 6)
-        var attr = schema_attribute_read(self.plan, self.record, self.state, e, which)
+        var attr = schema_attribute_read(self.entry[].plan, self.entry[].record, self.entry[].state, e, which)
         var bytes = List[UInt8](length=attr.bytes(), fill=0)
         if len(bytes) > 0:
             schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), len(bytes))
@@ -1480,14 +1428,14 @@ struct Member(Movable):
     def attribute_as_f64(self, name: String) raises -> List[Float64]:
         """Attribute `name` as float64 values whatever its stored dtype (core/member_convert.mojo: the classes_ of a
         fit on numeric labels, float64 or int64 as the labels were; lane CORE-ADMIT)."""
-        if not self.record.named():
+        if not self.entry[].record.named():
             raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
-        ref e = schema_estimator_ref(self.record.index)[]  # read in place (lane LOOP-SPINE: was built per read)
+        ref e = schema_estimator_ref(self.entry[].record.index)[]  # read in place (lane LOOP-SPINE: was built per read)
         var which = schema_attribute_find(e, name)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
         # never `read` (AGENTS.md part 6)
-        var attr = schema_attribute_read(self.plan, self.record, self.state, e, which)
+        var attr = schema_attribute_read(self.entry[].plan, self.entry[].record, self.entry[].state, e, which)
         var out = List[Float64](length=attr.rows * attr.cols, fill=0.0)
         if len(out) > 0:
             schema_attribute_copy(attr, Int(out.unsafe_ptr()), len(out) * 8, MEMBER_F64)
@@ -1519,17 +1467,17 @@ struct Member(Movable):
         the member refuses in its words. The labels' dtype for a classifier fitted on numeric labels; int32 (the class
         index) on text labels. A ZERO-WIDTH output (scikit-learn's (n, 0): core/member_abi.mojo
         MEMBER_COLS_ZERO_WIDTH) is answered as rows x 0: an empty List the call writes nothing into (parity-api)."""
-        var sized = member_host_outputs_sized(self.plan, self.record, self.state, operation, query, rows, features,
-                                              targets)
+        var sized = member_host_outputs_sized(self.entry[].plan, self.entry[].record, self.entry[].state, operation,
+                                              query, rows, features, targets)
         if sized[1] == MEMBER_COLS_ZERO_WIDTH:
             sized[1] = 0  # one compare per sizing call
         return sized^
 
     def export(self, block: Int) raises -> MemberMatrix:
         """The fitted block `block` as a view of the state's own words (no copy; module note)."""
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.block = block
-        _ = member_call(self.plan.member, MEMBER_OP_EXPORT, call)
+        _ = member_call(self.entry[].plan.member, MEMBER_OP_EXPORT, call)
         return call.dst
 
     def export_f32(self, block: Int) raises -> List[Float32]:
@@ -1554,36 +1502,37 @@ struct Member(Movable):
 
     def shape(self) raises -> List[Int]:
         """[features, outputs, classes] of the fitted state."""
-        return member_host_shape(self.plan, self.state, self.record.mask, self.record.fitted_shape)
+        return member_host_shape(self.entry[].plan, self.entry[].state, self.entry[].record.mask,
+                                 self.entry[].record.fitted_shape)
 
     def digest(self) raises -> String:
         """The fitted digest: 64 lowercase hex digits over the fitted attributes that decide the answers and the
         settings (core/member_digest.mojo; the C API's mojolearn_member_digest), or refused in words. The same fit
         gives the same digest on every column."""
-        return member_digest_hex(self.plan, self.record, self.state)
+        return member_digest_hex(self.entry[].plan, self.entry[].record, self.entry[].state)
 
     def training_digest(self) raises -> String:
         """The training digest: 64 lowercase hex digits over the fitted state's training records
         (core/member_digest.mojo `member_training_digest_hex`; the C API's mojolearn_member_training_digest)."""
-        return member_training_digest_hex(self.plan, self.record, self.state)
+        return member_training_digest_hex(self.entry[].plan, self.entry[].record, self.entry[].state)
 
     def used(self) -> List[Int]:
         """[device, vendor, mode] this state runs on (core/member_used.mojo; the C API's mojolearn_member_used):
         Python's numeric_mode_used() is mode 1 'identical' / 0 'fast', vendor_used() 0 cpu / 1 metal / 2 cuda / 3 hip."""
-        var words = member_used(self.plan.route)
+        var words = member_used(self.entry[].plan.route)
         var out: List[Int] = [words.device, words.vendor, words.mode]
         return out^
 
     def save(self) raises -> List[UInt8]:
         """The model file's bytes of this fitted state made by name (core/archive_member_entry.mojo
         `archive_model_save`: the file the Python package's save writes; the C API's mojolearn_model_save)."""
-        return archive_model_save(self.plan, self.record, self.state)
+        return archive_model_save(self.entry[].plan, self.entry[].record, self.entry[].state)
 
     def state_save(self) raises -> List[UInt8]:
         """ABI 14 (lane wire5-gen; core-state row 15): THE STATE BLOB of this state made by name, fitted or not
         (core/member_meta_archive.mojo `meta_state_bytes`; the C API's mojolearn_state_save): the one saved-state form
         of every language. `Member.state_load` makes it again."""
-        return meta_state_bytes(self.plan, self.record, self.state, MOJO_API_STATE_ABI)
+        return meta_state_bytes(self.entry[].plan, self.entry[].record, self.entry[].state, MOJO_API_STATE_ABI)
 
     @staticmethod
     def state_load(bytes: List[UInt8], expected: String) raises -> Member:
@@ -1602,7 +1551,8 @@ struct Member(Movable):
         a coming fit of `rows` x `features` X and `targets` y columns, from the constructor settings and THIS input,
         fitted or not (decision (e), the C API's MOJOLEARN_SIZE_FIT_OUTPUT; core/member_host_door.mojo
         `member_host_fit_outputs_sized`): a refit on wider X is never sized by the last fit."""
-        return member_host_fit_outputs_sized(self.plan, self.record, self.state, operation, rows, features, targets)
+        return member_host_fit_outputs_sized(self.entry[].plan, self.entry[].record, self.entry[].state, operation,
+                                             rows, features, targets)
 
     def attribute_shape(self, name: String) raises -> List[Int]:
         """[rank, extent0, extent1, ...] of attribute `name` of this fitted state (decision (f); the C API's
@@ -1611,19 +1561,22 @@ struct Member(Movable):
         covariances_ by covariance_type); a rank-3 one is rows x n_features_in_ x (cols / n_features_in_) of the
         row-major words `attribute` copies."""
         ref e = self._schema(name)[]
-        return schema_attribute_shape(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        return schema_attribute_shape(self.entry[].plan, self.entry[].record, self.entry[].state, e,
+                                      schema_attribute_find(e, name))
 
     def attribute_items(self, name: String) raises -> Int:
         """The item count of LIST attribute `name` (MLPClassifier's coefs_; the C API's
         mojolearn_estimator_attribute_items), -1 for an attribute that is not a list."""
         ref e = self._schema(name)[]
-        return schema_attribute_items(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        return schema_attribute_items(self.entry[].plan, self.entry[].record, self.entry[].state, e,
+                                      schema_attribute_find(e, name))
 
     def attribute_item_f64(self, name: String, item: Int) raises -> List[Float64]:
         """Item `item` of LIST attribute `name` as float64 values, row-major (the C API's
         mojolearn_estimator_attribute_item with dst_dtype float64: one conversion by the core)."""
         ref e = self._schema(name)[]
-        var attr = schema_attribute_item(self.plan, self.record, self.state, e, schema_attribute_find(e, name), item)
+        var attr = schema_attribute_item(self.entry[].plan, self.entry[].record, self.entry[].state, e,
+                                         schema_attribute_find(e, name), item)
         var out = List[Float64](length=attr.rows * attr.cols, fill=0.0)
         if len(out) > 0:
             schema_attribute_copy(attr, Int(out.unsafe_ptr()), len(out) * 8, MEMBER_F64)
@@ -1633,7 +1586,8 @@ struct Member(Movable):
         """Lane wire-gen2 (lm1 G5): item `item` of LIST attribute `name` as its stored bytes (a list of byte strings the
         core splits by its lengths block: TrainedBpeVocabulary.tokens). One copy of the item."""
         ref e = self._schema(name)[]
-        var attr = schema_attribute_item(self.plan, self.record, self.state, e, schema_attribute_find(e, name), item)
+        var attr = schema_attribute_item(self.entry[].plan, self.entry[].record, self.entry[].state, e,
+                                         schema_attribute_find(e, name), item)
         var out = List[UInt8](length=attr.bytes(), fill=0)
         if len(out) > 0:
             schema_attribute_copy(attr, Int(out.unsafe_ptr()), len(out))
@@ -1660,22 +1614,27 @@ struct Member(Movable):
         if e.attributes[which].source != SCHEMA_ATTR_STATE:
             raise Error("ValueError: mojolearn Mojo API: " + e.name + "." + name + " is not a handle-valued attribute: "
                 + "read it with attribute()")
-        return Member(member_host_attribute_state(self.plan, self.record, self.state, e, which, item))
+        return Member(member_host_attribute_state(self.entry[].plan, self.entry[].record, self.entry[].state, e, which,
+                                                  item))
 
     def get_param(self, key: String) raises -> SchemaValue:
         """scikit-learn's get_params()[key] of a state made by name (the C API's mojolearn_estimator_get_param /
         _get_param_items): the value it was made with (its INTEGERS' `exact`, its TEXTS' `texts` as given), else the
         parameter's default; an unknown key refused with Python's KeyError words. ABI 11 (decision (r)): the core's
         one body, core/member_host_params.mojo `member_host_param_value` (this file's copy is gone)."""
-        return member_host_param_value(self.record, key)
+        return member_host_param_value(self.entry[].record, key)
 
     def set_params(mut self, keys: List[String], values: List[SchemaValue]) raises:
         """ABI 11 (decision (r); the C API's mojolearn_estimator_set_params): scikit-learn's set_params of a state made
         by name, the core's one body (core/member_host_params.mojo `member_host_set_params`): the values replace or join
         the state's own, the state is made again from them, a fitted state keeps its fit (carried) or is refused in
         words and left as it was; this Member keeps owning the (new) state."""
-        member_host_set_params(self.plan, self.state, self.record, keys, values)  # (the fit carried, labels included)
-        self._refresh_registration()
+        # (the fit carried, labels included; the entry's plan, state word and record handed over in place, so this
+        # value's handle and its holders stay: the C API's mojolearn_estimator_set_params steps)
+        member_host_set_params(self.entry[].plan, self.entry[].state, self.entry[].record, keys, values)
+        # lane thin4-g3 (D2): a conformal class / explainer holds the caller's estimators its new values name, as the C
+        # entry (two compares for every other family). (Deleted: the registration's refresh.)
+        member_state_hold_callers(self.entry)
 
     @staticmethod
     def model_format(estimator: String) raises -> String:
@@ -1691,7 +1650,7 @@ struct Member(Movable):
         output of the method (several, keyword-sized, X-less: kneighbors, sample, a forecaster's predict(h)) sized and
         allocated by the core and returned as the RESULT's fields (core/member_host_door.mojo
         `member_host_call_result`)."""
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.y = y
         call.weights = weights
@@ -1700,9 +1659,9 @@ struct Member(Movable):
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query
         var tables = List[UInt64]()
-        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        table_x_in(call, self.entry[].plan.family, tables)  # lane forms-c
         var kept = List[ResultArray]()
-        member_host_call_result(self.plan, self.record, operation, call, keys, values, kept)
+        member_host_call_result(self.entry[].plan, self.entry[].record, operation, call, keys, values, kept)
         _ = len(tables)
         return NamedOutputs(call.value, kept^)
 
@@ -1735,7 +1694,7 @@ struct Member(Movable):
         var index = schema_find(class_name)
         if index < 0:
             raise mojo_api_error("no estimator named '" + class_name + "' in the core schema")
-        var plan = self.plan.copy()
+        var plan = self.entry[].plan.copy()
         return Member(member_host_adopt(index, plan^, made[0]))
 
     def _admit(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
@@ -1749,7 +1708,7 @@ struct Member(Movable):
         every other output's dst is NULL); the RESULT's fields (tensors,
         data) and the call's value returned. A "state" output is the C library's (a new C handle): not this form.
         The words the core reads (the pointers, ranks, shapes, dtypes) live in this frame for the call."""
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.flags = 0
         if query >= 0:
             call.flags = MEMBER_FAMILY_QUERY
@@ -1809,7 +1768,7 @@ struct Member(Movable):
         if len(array_keys) > 0:
             call.array_keys = Int(key_ptrs.unsafe_ptr())
         var kept = List[ResultArray]()
-        member_host_call(self.plan, self.record, operation, call, keys, values, MemberMatrix(), kept)
+        member_host_call(self.entry[].plan, self.entry[].record, operation, call, keys, values, MemberMatrix(), kept)
         # (named again after the call: Mojo frees a local at its last named use, AGENTS.md part 6)
         _ = len(scratch) + len(words)
         _ = len(key_bytes) + len(key_offsets) + len(key_ptrs)
@@ -1834,14 +1793,14 @@ struct Member(Movable):
         (`array_keys` the caller's names; empty: the declared order). `keep`: the arrays are the model's held arrays
         (passed as every later "held" array). (Replaces the generated code's own choice of the delivering method.)
         Once per construction."""
-        if not self.record.named():
+        if not self.entry[].record.named():
             raise mojo_api_error("a construction's arrays are delivered by the schema: this state was not made by name")
         if keep:
             self.held = arrays.copy()
-        var steps = member_construct_steps(self.record.index, self.record.index, len(arrays) > 0)
+        var steps = member_construct_steps(self.entry[].record.index, self.entry[].record.index, len(arrays) > 0)
         var ops = List[Int]()
         var queries = List[Int]()
-        ref e = schema_estimator_ref(self.record.index)[]
+        ref e = schema_estimator_ref(self.entry[].record.index)[]
         for k in range(len(steps)):  # driver-loop: over the methods the block goes to (one or two)
             ref m = e.methods[steps[k]]
             ops.append(m.op)
@@ -1875,8 +1834,8 @@ struct Member(Movable):
         if index < 0:
             raise mojo_api_error("no estimator named '" + class_name + "' in the core schema")
         ref e = schema_estimator_ref(index)[]
-        if e.family == self.plan.family:
-            var same = self.plan.copy()
+        if e.family == self.entry[].plan.family:
+            var same = self.entry[].plan.copy()
             return Member(member_host_adopt(index, same^, handle))
         member_state_publish_late(e.family)
         var other = member_route(e.family, e.kind, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -1911,21 +1870,21 @@ struct Member(Movable):
         """THE LIST FORM IN PLACE, its sizing half (lane thin3-g3; thin2-core item 3, the C API's
         mojolearn_member_list_counts): each output's column count when the fit has SEVERAL outputs and `operation`
         answers one array per output, else empty (a fit of one output: the plain call). One attribute read."""
-        var attribute = member_host_list_attribute(self.record, operation, -1)
+        var attribute = member_host_list_attribute(self.entry[].record, operation, -1)
         if attribute < 0:
             return List[Int]()
-        return member_host_list_sizes(self.plan, self.record, self.state, attribute)
+        return member_host_list_sizes(self.entry[].plan, self.entry[].record, self.entry[].state, attribute)
 
     def call_list(mut self, operation: Int, x: MemberMatrix, counts: List[Int], dsts: List[MemberMatrix]) raises:
         """THE LIST FORM IN PLACE (lane thin3-g3; the C API's mojolearn_member_call_named with one dst per output):
         output j written by the core straight into dst j (rows x counts[j], the method's output dtype; core/
         member_host_door.mojo `member_host_call_list_dsts`), no RESULT kept. Any other dst refused in the core's words."""
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         var tables = List[UInt64]()
-        table_x_in(call, self.plan.family, tables)  # lane forms-c
-        member_host_call_list_dsts(self.plan, self.record, operation, call, List[String](), List[SchemaValue](),
-                                   counts, dsts)
+        table_x_in(call, self.entry[].plan.family, tables)  # lane forms-c
+        member_host_call_list_dsts(self.entry[].plan, self.entry[].record, operation, call, List[String](),
+                                   List[SchemaValue](), counts, dsts)
         _ = len(tables)
 
     def attribute_result(self, name: String) raises -> NamedOutputs:
@@ -1934,7 +1893,8 @@ struct Member(Movable):
         the fields "0" .. "n-1" in their stated types, rows as "<i>.<j>", a csr as data / indices / indptr / shape),
         read by name (`count`, `int_at`, `f64_at`, `bool_at`, `text`). Once per read."""
         ref e = self._schema(name)[]
-        var fields = member_container_result(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        var fields = member_container_result(self.entry[].plan, self.entry[].record, self.entry[].state, e,
+                                             schema_attribute_find(e, name))
         return NamedOutputs(0.0, fields^)
 
     def attribute_optional(self, name: String) raises -> List[Optional[Int]]:
@@ -1943,7 +1903,8 @@ struct Member(Movable):
         (Python's None); PRESENT_OPTIONAL read by item, an item the core reads as None (no values) None. No sentinel
         here: the core decides which items are None."""
         ref e = self._schema(name)[]
-        var form = member_present_attribute(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        var form = member_present_attribute(self.entry[].plan, self.entry[].record, self.entry[].state, e,
+                                            schema_attribute_find(e, name))
         if form[0] == PRESENT_NONE:
             return List[Optional[Int]]()
         var n = self.attribute_items(name)
@@ -1962,7 +1923,8 @@ struct Member(Movable):
         """Attribute `name`'s elements as Python's ints (a tuple / list of ints: kernel_size, Cs_ indices), read as int64
         by the core (one conversion there, exact)."""
         ref e = self._schema(name)[]
-        var attr = schema_attribute_read(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        var attr = schema_attribute_read(self.entry[].plan, self.entry[].record, self.entry[].state, e,
+                                         schema_attribute_find(e, name))
         var words = List[Int64](length=attr.rows * attr.cols, fill=0)
         if len(words) > 0:
             schema_attribute_copy(attr, Int(words.unsafe_ptr()), len(words) * 8, MEMBER_I64)
@@ -2014,7 +1976,7 @@ struct Member(Movable):
         `MemberMatrix()` (a method without X: get_depth, sample, __len__), a sparse view (`SparseInput.matrix`) or a
         rank-3 view (`x.steps` its step count); `query` the method's query word (-1 none). Returns the call's value and
         the fields of the RESULT the method keeps (get_feature_names_out's TEXT names, a splitter's folds)."""
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.y = y
         call.weights = weights
@@ -2024,9 +1986,9 @@ struct Member(Movable):
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query
         var tables = List[UInt64]()
-        table_x_in(call, self.plan.family, tables)  # lane forms-c
+        table_x_in(call, self.entry[].plan.family, tables)  # lane forms-c
         var kept = List[ResultArray]()
-        member_host_call(self.plan, self.record, operation, call, keys, values, second, kept)
+        member_host_call(self.entry[].plan, self.entry[].record, operation, call, keys, values, second, kept)
         _ = len(tables)
         return NamedOutputs(call.value, kept^)
 
@@ -2036,42 +1998,34 @@ struct Member(Movable):
         the fit; the C API's mojolearn_member_call_named with op FIT): the fit with `fit_output` and no dst, its
         outputs as the RESULT's fields (core/member_host_door.mojo `member_host_fit_result`). What the fit changed is
         kept in the record on both paths, as `fit` keeps it."""
-        if not self.record.returns_result(MEMBER_OP_FIT, fit_output):
-            raise mojo_api_error(self.record.name + " has no fit method with fit_output " + String(fit_output)
+        # lane thin4-g3 (D2): a sparse X's fit output of a new structure (HighlyVariableGenes.fit_transform) is the
+        # member's CSR RESULT, as the C root sends it (capi `_call_named_body`: a sparse X, no dst, a fit_output the
+        # record does not list); every other RESULT fit is one the record lists
+        var sparse = (x.dtype & MEMBER_LAYOUT_SPARSE) != 0 and not self.entry[].record.returns_result(MEMBER_OP_FIT,
+                                                                                                      fit_output)
+        if not sparse and not self.entry[].record.returns_result(MEMBER_OP_FIT, fit_output):
+            raise mojo_api_error(self.entry[].record.name + " has no fit method with fit_output " + String(fit_output)
                 + " whose outputs are a RESULT (any other fit is fit / fit_output)")
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.y = y
         call.weights = weights
-        call.fit_output = fit_output
-        if y.supplied():
-            call.classes = MEMBER_CLASSES_GIVEN  # (adapters3, row 4: y as given, routed by the core)
+        call.fit_output = fit_output  # (read by the y routing below; `member_state_fit_result` sets it again)
         # (adapters3, the pending set_params hook, as `_fit`: a replacement waiting for the next fit takes the state's
         # place first; one compare when none waits)
-        self._take_pending(False)
-        call.state = self.state
-        # lane old-python-core r3 MY: y's rank and the column-vector y, as `_fit` (the C RESULT fit's same steps)
-        var y_matrix = member_present_take_y_matrix(call.y)
-        var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
-        var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_FIT)
-        if y_column:
-            y_matrix = False
-        self._route_y(call, MEMBER_OP_FIT)
+        self._take_pending()
+        call.state = self.entry[].state
+        call.route = self.entry[].plan.route
+        if y.supplied():
+            call.classes = MEMBER_CLASSES_GIVEN  # (adapters3, row 4: y as given, routed by the core)
+            self._route_y(call, MEMBER_OP_FIT)
         var tables = List[UInt64]()
-        table_x_in(call, self.plan.family, tables)  # lane forms-c
-        var kept = MemberFitKept()
+        table_x_in(call, self.entry[].plan.family, tables)  # lane forms-c
         var fields = List[ResultArray]()
-        try:
-            member_host_fit_result(self.plan, self.record, call, keys, values, kept, fields)
-        except error:
-            self.record.keep_fit(kept)
-            raise error^
-        kept.y_matrix_set = True
-        kept.y_matrix = y_matrix
-        kept.y_dtype = y_word
-        self.record.keep_fit(kept)
-        if y_column:
-            member_state_y_column_notice(self.record, self.plan, self.state)
+        # lane thin4-g3 (D2): THE C ROOT'S RESULT FIT, its one body (core/member_state_ops.mojo
+        # `member_state_fit_result`: y's rank, the column-vector y, the fit with no dst, the outputs copied once, what
+        # the fit changed kept on both paths, the DataConversionWarning). Was a copy of those steps here.
+        _ = member_state_fit_result(self.entry, call, fit_output, sparse, keys, values, fields)
         _ = len(tables)
         return NamedOutputs(call.value, fields^)
 
@@ -2082,45 +2036,26 @@ struct Member(Movable):
         MEMBER_CLASSES_GIVEN with y as held, routed by the core: adapters3, row 4), one more batch over this state
         (core/member_host_door.mojo `member_host_partial_fit`). (Deleted: the classes_ read after a text-labelled step:
         `predict_text` answers the core's labels.)"""
-        var call = MemberCall(self.plan.route, self.state)
+        var call = MemberCall(self.entry[].plan.route, self.entry[].state)
         call.x = x
         call.y = y
         call.weights = weights
         call.classes = classes
-        # (adapters3, the pending set_params hook, as `update`: a waiting set_params is refused before a partial_fit,
-        # in the core's words; one compare when none waits)
-        self._take_pending(True)
-        call.state = self.state
-        # lane old-python-core r3 MY: y's rank and the column-vector y of a step, as `_fit` (the C path's one body)
-        var y_matrix = member_present_take_y_matrix(call.y)
-        var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
-        var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_PARTIAL_FIT)
-        if y_column:
-            y_matrix = False
-        self._route_y(call, MEMBER_OP_PARTIAL_FIT)
         var tables = List[UInt64]()
-        table_x_in(call, self.plan.family, tables)  # lane forms-c
-        var kept = MemberFitKept()
-        try:
-            member_host_partial_fit(self.plan, self.record, call, keys, values, kept)
-        except error:
-            self.record.keep_fit(kept)
-            raise error^
-        if y_word >= 0:  # a step given y keeps its rank and dtype (the C path's rule)
-            kept.y_matrix_set = True
-            kept.y_matrix = y_matrix
-            kept.y_dtype = y_word
-        self.record.keep_fit(kept)
-        if y_column:
-            member_state_y_column_notice(self.record, self.plan, self.state)
+        table_x_in(call, self.entry[].plan.family, tables)  # lane forms-c
+        # lane thin4-g3 (D2): the C library's one body of a partial step with its keywords (core/member_state_ops.mojo
+        # `member_state_fit` with MEMBER_OP_PARTIAL_FIT, as mojolearn_member_fit: a waiting set_params refused in the
+        # core's words, y's rank and role, the column-vector y, the step, what it changed kept, the size-1 / complex
+        # warnings). Was a partial copy of those steps here.
+        member_state_fit(self.entry, call, MEMBER_OP_PARTIAL_FIT, call.x.rows, call.x.cols, keys, values)
         _ = len(tables)
 
     def _schema(self, name: String) raises -> SchemaEstimatorPtr:
         """The schema estimator of this state made by name, refused in words otherwise; `name` an attribute it has
         (Python's AttributeError words otherwise). Once per read."""
-        if not self.record.named():
+        if not self.entry[].record.named():
             raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
-        var at = schema_estimator_ref(self.record.index)
+        var at = schema_estimator_ref(self.entry[].record.index)
         if schema_attribute_find(at[], name) < 0:
             raise Error("AttributeError: '" + at[].name + "' object has no attribute '" + name + "'")
         return at
