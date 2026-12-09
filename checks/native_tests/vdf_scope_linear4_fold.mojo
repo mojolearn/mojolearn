@@ -48,7 +48,7 @@ from x_metrics.descriptor_device import metrics_program_device_v1
 from x_metrics.descriptor_schema import MP_MODE, MP_VENDOR, MP_OPERATION_COUNT
 from svm.impl.scale_gamma_device import scale_gamma_limbs_device
 from svm.impl.scale_gamma_limbs import SG_SLOTS
-from core.scale_gamma_exact import SGX_BAD
+from kernel_methods.scale_gamma_exact import SGX_BAD
 
 
 def _drop_error(context: Int, address: Int, count: Int) abi("C") -> NoneType:

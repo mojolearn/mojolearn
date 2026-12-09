@@ -17,7 +17,7 @@ read and write only the prefixes they report), so the worst-case buffers are
 allocated once per pair, not once per solve and fold."""
 from std.memory import unsafe_memcpy
 from svm.svc_native_api import SvcDrivers, SvcFitRequest, SvcQueryRequest
-from core.scale_gamma_exact import scale_gamma_from_limbs
+from kernel_methods.scale_gamma_exact import scale_gamma_from_limbs
 from svm.operation_metadata import SvcOperationSettings
 from svm.svc_kernel_native_run import SVC_KERNEL_PRECOMPUTED, SVC_GLUE_GATHER
 from core.entry_table import EntryRef, entry_ref_unresolved

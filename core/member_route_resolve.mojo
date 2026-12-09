@@ -86,7 +86,7 @@ from glm.member_route_rows_own import own_route_serves, own_route_row
 from ensemble.member_route_rows_forest import forest_route_serves, forest_route_row
 # The pass 2 families (module note)
 from glm.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
-from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
+from kernel_methods.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
 # NaiveBayes, Discriminant, Gp: fam2b's rows moved unchanged (lane split-build round 3)
 from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
 from xtrees.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
