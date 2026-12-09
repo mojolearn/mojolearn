@@ -8,7 +8,7 @@
 // generated classes' calls.
 //
 // PARALLEL PLAN: one process of a few small fits (well under a second); ctest runs it beside the conformance shards.
-// The threads case runs two fits at once to show the process-wide lock (ABI 10) serializes them; it is not a parallel speed-up.
+// The threads case runs two fits at once to show the core's process-wide lock serializes them; it is not a parallel speed-up.
 #include <cmath>
 #include <cstdint>
 #include <cstdio>  // std::remove(path) (audit-a3-cpp: libc++ does not promise it through another header)
@@ -962,8 +962,9 @@ void fourth_wave_forms() {
 }
 
 void threads() {
-    // two models of one family on two threads at once: the runtime's process-wide lock (a kind without
-    // MOJOLEARN_GIL_FREE) or the core's tracing (a kind with it) keeps them apart; each gives the serial answer
+    // two models of one family on two threads at once: the core's process-wide lock (a kind without
+    // MOJOLEARN_GIL_FREE, core/process_lock.mojo) or the core's tracing (a kind with it) keeps them apart; each gives
+    // the serial answer
     const Input x(kX.data(), kRows, kCols);
     mojolearn::KMeans::Params p;
     p.n_clusters = 2;

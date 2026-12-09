@@ -2111,8 +2111,8 @@ def functions_hpp(plans, top, scopes, left_functions=None):
 
 def verify_hpp(verify, top):
     """ABI 12 (lane CORE-VERIFY): `mojolearn::verify(tamper)` and `mojolearn::verify_coverage()`, from the manifest's
-    "verify" tables: one call each (cpp/include/mojolearn/mojolearn.hpp `detail::verify_columns`: the C call under the
-    process lock, the RESULT's fields read by name), one struct row per lane, the outcome and kind codes as the
+    "verify" tables: one call each (cpp/include/mojolearn/mojolearn.hpp `detail::verify_columns`: the C call, the core
+    holding its process lock, the RESULT's fields read by name), one struct row per lane, the outcome and kind codes as the
     manifest's words. Nothing is compared or hashed here. [] for a manifest without the tables."""
     if not verify:
         return []
