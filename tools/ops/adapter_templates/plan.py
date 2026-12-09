@@ -552,6 +552,13 @@ PYTHON_ONLY_KEYS = {
     "split_fields": "Python's list of per-item arrays cut from a RESULT field by its lengths field",
     "item_shapes_from": "Python's list of NumPy arrays each in its own shape (CNNClassifier.weights())",
     "item_keys": "the Python-only containers records / named (dicts per row, a dict of a list read)",
+    # thin-core audit (test_python_only_keys_are_marked, 2026-12-09): a dict KEYED by another attribute's values is a
+    # presentation of two core reads, not a decision: the core answers both reads (the states / the table, and the
+    # key attribute) in one order, and nothing is computed from them
+    "keys_from": "a dict keyed by another attribute's values: Python's Python-only containers (ragged "
+                 "parameter_shapes, labels_dict scores_) and its keyed-states dict (fitters_ by causes_); Go, R and "
+                 "MATLAB build the same map from the same two core reads, and Julia, Rust, C++, Lean and Mojo answer "
+                 "the two reads themselves (fitters_ as the core's list of states in causes_' order)",
     # function keys
     "python_kwargs_to": "Python's **kwds made into the C-only estimator parameter (others give the estimator)",
     "returns_param": "Python returns the estimator it was given (the C call fits it in place; others hold it)",
