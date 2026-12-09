@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+SRC = REPO / "src"  # the Mojo import root (2026-12-09): ROOT_MODULE and the closure are relative to it
 sys.path.insert(0, str(REPO / "packaging" / "native"))
 sys.path.insert(0, str(REPO / "tools"))
 import stage  # noqa: E402
@@ -30,7 +31,7 @@ def main():
     generated = list(BUILD_GENERATED)
     for _ in range(64):
         try:
-            paths = stage.sources(REPO, [ROOT_MODULE], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"},
+            paths = stage.sources(SRC, [ROOT_MODULE], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"},
                                   generated=tuple(generated))
             break
         except ValueError as problem:
@@ -43,8 +44,8 @@ def main():
                 print("SINGLE CLOSURE %s" % problem)
                 return 1
             generated.append(found.group(2))  # another build-time file missing in this checkout
-    bad = [str(p.relative_to(REPO)) for p in paths
-           if "/capi/split/" in "/" + str(p.relative_to(REPO)) or p.name.startswith("split_unit")]
+    bad = [str(p.relative_to(SRC)) for p in paths
+           if "/capi/split/" in "/" + str(p.relative_to(SRC)) or p.name.startswith("split_unit")]
     for rel in bad:
         print("SINGLE CLOSURE reaches %s" % rel)
     print("check_single_closure: %d modules, %d split modules" % (len(paths), len(bad)))

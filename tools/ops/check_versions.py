@@ -26,14 +26,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = "capi/VERSION.txt"
+# repository-relative paths: the sources are under src/ (2026-12-09, the move under src/)
+SOURCE = "src/capi/VERSION.txt"
 V = r"([0-9][0-9A-Za-z.+-]*)"
 #: (path, regex whose group 1 is the version, kind): the first match in the file is the place
 PLACES = (
-    ("capi/mojolearn_api.json", r'"package_version":\s*"' + V + '"', "generated"),
-    ("core/member_schema_hash.mojo", r'SCHEMA_PACKAGE_VERSION:\s*StaticString\s*=\s*"' + V + '"', "generated"),
+    ("src/capi/mojolearn_api.json", r'"package_version":\s*"' + V + '"', "generated"),
+    ("src/core/member_schema_hash.mojo", r'SCHEMA_PACKAGE_VERSION:\s*StaticString\s*=\s*"' + V + '"', "generated"),
     ("python_capi/mojolearn_capi/_generated_constants.py", r"^__version__\s*=\s*['\"]" + V + "['\"]", "generated"),
-    ("mojo_api/estimators_generated.mojo", r'MOJO_API_PACKAGE_VERSION\s*=\s*"' + V + '"', "generated"),
+    ("src/mojo_api/estimators_generated.mojo", r'MOJO_API_PACKAGE_VERSION\s*=\s*"' + V + '"', "generated"),
     ("rust/mojolearn/src/estimators.rs", r'PACKAGE_VERSION:\s*&str\s*=\s*"' + V + '"', "generated"),
     ("go/mojolearn/estimators_generated.go", r'const PackageVersion\s*=\s*"' + V + '"', "generated"),
     ("julia/Mojolearn.jl/src/constants_generated.jl", r'const _PACKAGE_VERSION\s*=\s*"' + V + '"', "generated"),
