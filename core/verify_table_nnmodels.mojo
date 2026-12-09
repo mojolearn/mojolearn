@@ -306,13 +306,13 @@ def _lane_21() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(32), String("")))
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(1), Int64(12)]), verify_hex_bytes(String("00002041000034410000284100001c410000304100003841000024410000184100002c41000034410000204100002c41"))))
-    call_0.arrays.append(VerifyArray(String("exog"), 0, _shape([Int64(1), Int64(12), Int64(2)]), verify_hex_bytes(String("0000c0bf000000bf0000a0bf00000000000080bf0000003f000040bf000000bf000000bf00000000000080be0000003f00000000000000bf0000803e000000000000003f0000003f0000403f000000bf0000803f000000000000a03f0000003f"))))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("0000c0bf000000bf0000a0bf00000000000080bf0000003f000040bf000000bf000000bf00000000000080be0000003f00000000000000bf0000803e000000000000003f0000003f0000403f000000bf0000803f000000000000a03f0000003f"))))
     call_0.tamper = True
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("forecast"))
     call_1.keys.append(String("steps"))
     call_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    call_1.arrays.append(VerifyArray(String("exog"), 0, _shape([Int64(1), Int64(2), Int64(2)]), verify_hex_bytes(String("0000c03f000000bf0000e03f00000000"))))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000c03f000000bf0000e03f00000000"))))
     call_1.digest = True
     lane.calls.append(call_1^)
     lane.digest_call = 1
@@ -333,13 +333,13 @@ def _lane_22() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(32), String("")))
     var call_0 = VerifyCall(String("fit"))
     call_0.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(1), Int64(12)]), verify_hex_bytes(String("00002041000034410000284100001c410000304100003841000024410000184100002c41000034410000204100002c41"))))
-    call_0.arrays.append(VerifyArray(String("exog"), 0, _shape([Int64(1), Int64(12), Int64(2)]), verify_hex_bytes(String("0000c0bf000000bf0000a0bf00000000000080bf0000003f000040bf000000bf000000bf00000000000080be0000003f00000000000000bf0000803e000000000000003f0000003f0000403f000000bf0000803f000000000000a03f0000003f"))))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("0000c0bf000000bf0000a0bf00000000000080bf0000003f000040bf000000bf000000bf00000000000080be0000003f00000000000000bf0000803e000000000000003f0000003f0000403f000000bf0000803f000000000000a03f0000003f"))))
     call_0.tamper = True
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("forecast"))
     call_1.keys.append(String("steps"))
     call_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
-    call_1.arrays.append(VerifyArray(String("exog"), 0, _shape([Int64(1), Int64(2), Int64(2)]), verify_hex_bytes(String("0000c03f000000bf0000e03f00000000"))))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000c03f000000bf0000e03f00000000"))))
     call_1.digest = True
     lane.calls.append(call_1^)
     lane.digest_call = 1
