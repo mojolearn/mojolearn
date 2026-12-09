@@ -61,6 +61,83 @@
         "refusal": {"contains": "has no device I/O entries; use host arrays (device=False)", "column": "cpu"}}
      ]},
 
+    {"name": "p3nnscvi_fit_case_digests",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:93-116 nnscvi_fit_case: SCVI(n_hidden=8, n_latent=2, max_epochs=2, batch_size=6, random_state=0) fit on the counts fixture (12 x 3): two fits of the same settings have one digest; random_state=1 trains to another",
+     "estimator": "SCVI",
+     "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2},
+                   {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6},
+                   {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"digest": true, "as": "$a"},
+       {"make": {"estimator": "SCVI", "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2},
+                   {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6},
+                   {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$b"},
+       {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"digest": true, "on": "$b", "expect": [{"of": "digest", "same_as": "$a.digest"}]},
+       {"make": {"estimator": "SCVI", "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2},
+                   {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6},
+                   {"param": "random_state", "kind": "int", "value": 1}]}, "as": "$c"},
+       {"method": "fit", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"digest": true, "on": "$c", "expect": [{"of": "digest", "differs_from": "$a.digest"}]}
+     ]},
+
+    {"name": "p3nnscvi_fit_case_fit_transform",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:145-164 nnscvi_fit_case: SCVI(8, 2, 2, 6, 0).fit_transform(counts) equals get_latent_representation(counts) after it (memcmp: bits), every element finite",
+     "estimator": "SCVI",
+     "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2},
+                   {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6},
+                   {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}], "as": "$fitted"},
+       {"method": "get_latent_representation", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "expect": [{"of": "latent", "same_as": "$fitted", "shape": [12, 2], "finite": true}]}
+     ]},
+
+    {"name": "p3nnscvi_fit_case_elbo",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:165-178 nnscvi_fit_case: after SCVI(8, 2, 2, 6, 0).fit(counts), get_elbo(X) answers a finite *value and get_reconstruction_error(X)'s RESULT field reconstruction_loss is finite and > 0 (range from the least positive double; the C's diagnostic prints on failure are not checks)",
+     "estimator": "SCVI",
+     "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2},
+                   {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6},
+                   {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"method": "get_elbo", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "expect": [{"of": "value", "finite": true}]},
+       {"method": "get_reconstruction_error", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "expect": [{"of": "reconstruction_loss", "finite": true, "range": [5e-324, "inf"]}]}
+     ]},
+
+    {"name": "p3nnscvi_refusal_case_n_hidden",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:212-225 nnscvi_refusal_case: SCVI(n_hidden=1.5) refused at fit, the door's _int (scvi_pyapi_door.mojo:57-60)",
+     "estimator": "SCVI",
+     "construct": [{"param": "n_hidden", "kind": "float", "value": 1.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "refusal": {"text": "TypeError: SCVI: n_hidden must be an integer"}}
+     ]},
+
+    {"name": "p3nnscvi_refusal_case_queries",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:226-245 nnscvi_refusal_case: SCVI(8, 2, 2, 6, 0).get_latent_representation(X) before fit refused (:633-634); after fit, get_latent_representation(X, indices=0) refused (:295-297)",
+     "estimator": "SCVI",
+     "construct": [{"param": "n_hidden", "kind": "int", "value": 8}, {"param": "n_latent", "kind": "int", "value": 2},
+                   {"param": "max_epochs", "kind": "int", "value": 2}, {"param": "batch_size", "kind": "int", "value": 6},
+                   {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "get_latent_representation", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "refusal": {"text": "NotFittedError: this SCVI instance is not fitted yet; call fit first"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"method": "get_latent_representation", "values": [{"key": "indices", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "refusal": {"text": "ValueError: SCVI.get_latent_representation: indices is not offered: pass the cells' rows, X[indices] (and their batch and label codes)"}}
+     ]},
+
+    {"name": "p3nnscvi_save_load_case_missing",
+     "fixture": "capi/tests/smoke_p3nnscvi.h:287-299 nnscvi_save_load_case: SCVI.load(dir_path='capi_smoke_nnscvi_absent') of a missing directory refused (the path relative to the runner's directory, as the C)",
+     "estimator": "SCVI.load",
+     "construct": [{"param": "dir_path", "kind": "str", "value": "capi_smoke_nnscvi_absent"}],
+     "refusal": {"text": "FileNotFoundError: SCVI.load: no saved model at capi_smoke_nnscvi_absent/model.npz"}},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",
