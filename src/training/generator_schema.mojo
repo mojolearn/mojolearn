@@ -63,7 +63,7 @@ def _whole(value: SchemaValue, at: Int, what: String, validate: Bool, mut word: 
     return True
 
 
-def _real(value: SchemaValue, at: Int, what: String, validate: Bool) raises -> Bool:
+def gen_key_real(value: SchemaValue, at: Int, what: String, validate: Bool) raises -> Bool:
     """A float entry of a dropout key (`_dropout_key_field(key, name, False)`): a number; an entry given as a text, or
     as None (the NONE NaN), is refused in `what`. False when refused (packing: nothing). Once per field per call."""
     if at < len(value.texts) and value.texts[at].byte_length() > 0:
@@ -154,9 +154,9 @@ def gen_key_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut wor
     # order after seed and stream, before offset (e8b04101e1^ bindings/generator_draw_native_door.mojo
     # `_dropout_key_field(key, "p", False)` :333-334: "key['p'] must be a float"); a C double carries no Python type,
     # so a text or a None entry is what is refused (module note)
-    if not _real(value, at_of[2], "TypeError: " + String(_KEY_WHO) + ": key['p'] must be a float", validate):
+    if not gen_key_real(value, at_of[2], "TypeError: " + String(_KEY_WHO) + ": key['p'] must be a float", validate):
         return
-    if not _real(value, at_of[3], "TypeError: " + String(_KEY_WHO) + ": key['scale'] must be a float", validate):
+    if not gen_key_real(value, at_of[3], "TypeError: " + String(_KEY_WHO) + ": key['scale'] must be a float", validate):
         return
     if not _whole(value, at_of[4], "TypeError: " + String(_KEY_WHO) + ": key['offset'] must be an int", validate,
                   offset):
