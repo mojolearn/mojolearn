@@ -6,7 +6,8 @@ words and fit flags (`MemberPlan.fit_options` / `fit_flags`), its call-stage opt
 array words (`lent_*`, the float32 words beside them). ONE layout, written by the admission
 (model_selection/meta_admit_select.mojo `_iterimp_own`) and read by the owner's NEW:
 
-    [nf, nf fit words, fit flags (int64 bits), nc, nc call words, na, rows, cols, slot, na float32 values as float64]
+    [nf, nf fit words, fit flags (int64 bits), nc, nc call words, na, rows, cols, slot, na float32 values as float64,
+     cw_form, cw_word, ns, ns class_weight spec words (nested-meta AUDIT H)]
 
 A float32 widened to float64 and narrowed back is the same float32, so the lent words come back bit for bit. No
 Python, no state; once per construction (serial by nature: a handful of words).
@@ -30,6 +31,13 @@ def member_plan_own_words(plan: MemberPlan, aux: List[Float32], mut words: List[
     words.append(Float64(plan.lent_slot))
     for k in range(len(aux)):  # small-loop(the lent array words, once per construction)
         words.append(Float64(aux[k]))
+    # nested-meta AUDIT H: its class_weight DICT (cw_form, cw_word, the spec's length and words), read over each
+    # classifier step's values (core/member_plan_cw.mojo `member_plan_cw_values`); [0, -1, 0] without one
+    words.append(Float64(plan.cw_form))
+    words.append(Float64(plan.cw_word))
+    words.append(Float64(len(plan.cw_keys)))
+    for k in range(len(plan.cw_keys)):  # small-loop(the dict's spec words, once per construction)
+        words.append(plan.cw_keys[k])
 
 
 def member_plan_own_read(words: List[Float64], at: Int, mut plan: MemberPlan, mut aux: List[Float32]) raises -> Int:
@@ -67,4 +75,18 @@ def member_plan_own_read(words: List[Float64], at: Int, mut plan: MemberPlan, mu
     aux = List[Float32](capacity=na)
     for k in range(na):  # small-loop(the lent array words, once per construction)
         aux.append(Float32(words[i + k]))
-    return i + na
+    i += na
+    if i >= len(words):
+        return i  # an owner written before nested-meta AUDIT H: no class_weight block
+    if i + 3 > len(words):
+        raise Error("member ABI: a nested estimator's own words are malformed (class_weight)")
+    plan.cw_form = Int(words[i])
+    plan.cw_word = Int(words[i + 1])
+    var ns = Int(words[i + 2])
+    if ns < 0 or i + 3 + ns > len(words):
+        raise Error("member ABI: a nested estimator's own words are malformed (class_weight)")
+    i += 3
+    plan.cw_keys = List[Float64](capacity=ns)
+    for k in range(ns):  # small-loop(the dict's spec words, once per construction)
+        plan.cw_keys.append(words[i + k])
+    return i + ns

@@ -1024,6 +1024,22 @@ def member_host_cw_codes_spec(value: SchemaValue, fit_classes: List[MemberLabels
     return spec^
 
 
+def _nested_cw_codes(record: MemberSchemaRecord, fit_classes: List[MemberLabels], labelled: Bool,
+                     count: Int) raises -> List[Float64]:
+    """nested-meta AUDIT H (RFE): the nested estimator's class_weight DICT (the record's first nested estimator's named
+    values) over this fit's `count` classes as a codes spec (`member_host_cw_codes_spec`), after scikit-learn's
+    absent-key refusal over every class (`_cw_match`: its exact words; RFE's rounds and final fit all fit every row,
+    so no fold of fewer classes exists). Empty for a record without one (a scan of a handful of named values)."""
+    if len(record.nested_keys) == 0 or len(record.nested_values) == 0:
+        return List[Float64]()
+    for k in range(len(record.nested_keys[0])):  # small-loop(the nested estimator's named values, once per fit)
+        if record.nested_keys[0][k] == "class_weight" and record.nested_values[0][k].kind == SCHEMA_VALUE_DICT:
+            _ = _cw_match(record.nested_values[0][k], fit_classes, labelled, count)
+            var names = List[String]()
+            return member_host_cw_codes_spec(record.nested_values[0][k], fit_classes, labelled, count, names)
+    return List[Float64]()
+
+
 def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool, count: Int) raises -> List[Float64]:
     """A DICT class_weight's weights in THIS fit's class order (moved out of `_class_weight_table`, parity-main G19,
     unchanged): the dict's keys matched to the fit's `count` classes (the encoded labels `fit_classes` of a labelled
@@ -1543,9 +1559,17 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         while len(options) <= e.classes_option:  # small-loop(the fit's option words, once per fit)
             options.append(0.0)
         options[e.classes_option] = Float64(call.classes)
-    if fwd_at >= 0 and len(fwd_words) > 0:
+    var fwd_cw = List[Float64]()
+    if fwd_at >= 0 and call.classes > 0:
+        # nested-meta AUDIT H (RFE; was refused at construction, model_selection/meta_admit_select.mojo `_rfe_cw_dict`):
+        # the nested estimator's class_weight DICT over THIS fit's classes, re-keyed by class code (the rounds fit it
+        # on the codes), refused first in scikit-learn's words over every class (every round fits every row);
+        # only a fit method that forwards to a nested estimator (RFE's) pays the scan
+        fwd_cw = _nested_cw_codes(record, classes, labels, call.classes)
+    if fwd_at >= 0 and (len(fwd_words) > 0 or len(fwd_cw) > 0):
         # lane wiring-core (G01 W1): the forwarded keywords' words after the method's own: [count, words...] at word
-        # `fwd_at` (the method's own option count), read by the META FIT (core/ensemble_member.mojo `_fit_rfe`)
+        # `fwd_at` (the method's own option count), read by the META FIT (core/ensemble_member.mojo `_fit_rfe`);
+        # nested-meta AUDIT H: then [spec length, spec...] of the nested dict over the codes when it has one
         if len(options) > fwd_at:
             raise Error("ValueError: mojolearn core: " + e.name + ".fit: " + String(len(options)) + " option words, "
                 + "more than the method's own " + String(fwd_at) + ": no place for the forwarded fit keywords")
@@ -1554,6 +1578,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         options.append(Float64(len(fwd_words)))
         for k in range(len(fwd_words)):  # small-loop(the nested fit's option words, once per fit)
             options.append(fwd_words[k])
+        if len(fwd_cw) > 0:
+            options.append(Float64(len(fwd_cw)))
+            for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
+                options.append(fwd_cw[k])
     if len(options) > 0:
         call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
         call.params = Int(options.unsafe_ptr())

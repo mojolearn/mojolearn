@@ -90,6 +90,7 @@ from core.member_abi import (
     member_new, member_call_of, member_own, member_free,
     member_fit_own, member_call_staged,  # lane nested-meta P3 a4: the supplied estimator's own words
 )
+from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_values  # nested-meta AUDIT H: a step's dict
 from core.member_notices import member_notices_take
 from x_prep.preprocessing_program import prep_program_stage as _stage
 
@@ -1308,6 +1309,12 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
     var cw_absent = member_cw_values_refusal(step_plan, classes)
     if cw_absent.byte_length() > 0:
         raise Error(cw_absent)
+    if member_plan_cw_dict(step_plan):
+        # nested-meta AUDIT H (was refused at construction): the supplied classifier's class_weight DICT (its spec in
+        # the owner's words, core/member_plan_own.mojo) over this step's class VALUES, in its form (the tree
+        # families' option table, x_linear's MEMBER_CW_GIVEN words lent by `member_fit_own`), refused in
+        # scikit-learn's words before the step's fit; one compare for every plan without
+        member_plan_cw_values(step_plan, classes)
     var call = member_new(step_plan)
     fit.states.append(call.state)  # freed by iterimp_member_free on every path
     fit.classes.append(classes.copy())

@@ -419,18 +419,10 @@ def _rfe_weights_words(clone: MetaNested, mask: Int, classifier: Bool) -> String
     return "NotImplementedError: mojolearn: RFE: " + clone.name + "'s native member fit reads no sample_weight"
 
 
-def _rfe_cw_dict(clone: MetaNested) -> String:
-    """C_PENDING (refused at construction, never fitted differently): a classifier estimator made with a class_weight
-    DICT. The Python door reads its table over the labels the RFE fit encodes (bindings/member_rfe_boundary_door.mojo
-    `rfe_plan_labels` :520-526, `member_cw_fill_plan`); the C nested state keeps the dict keyed by the user's labels,
-    matched by the host fit (core/schema/*.json "dict_keys": "labels"), which the RFE kind's rounds do not run.
-    Empty otherwise. Once per construction."""
-    for k in range(len(clone.keys)):  # small-loop(the nested estimator's named values, once per construction)
-        if clone.keys[k] == "class_weight" and clone.values[k].kind == SCHEMA_VALUE_DICT:
-            return ("NotImplementedError: mojolearn core C API: RFE does not yet read its estimator " + clone.name
-                    + "'s class_weight dict over the labels its fit encodes (bindings/member_rfe_boundary_door.mojo "
-                    + "`rfe_plan_labels`) (c_pending): give class_weight None or 'balanced'")
-    return String("")
+# nested-meta AUDIT H (2026-12-09): `_rfe_cw_dict` (RFE's construction refusal of an estimator made with a class_weight
+# DICT) is deleted: the RFE fit reads the dict over its labels (core/member_host_door.mojo `_nested_cw_codes`, the codes
+# spec after the forwarded fit words; ensemble/ensemble_member.mojo `_fit_rfe` writes the table once per fit). A
+# refusal, not an experiment arm: no tombstone.
 
 
 def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
@@ -472,10 +464,6 @@ def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
         door = String(error)  # int()'s words, raised by FIT after X, before n_features_to_select is resolved
         door_at = META_RFE_DOOR_COUNTS
     var clone = meta_nested_of_handle(Int(estimator.integer))
-    var cw = _rfe_cw_dict(clone)
-    if cw.byte_length() > 0:
-        meta_nested_release(clone)
-        raise Error(cw)
     var base = _RfeBase()
     base.classifier = clone.classifier()
     try:
@@ -553,11 +541,9 @@ def _iterimp_pending(clone: MetaNested) -> String:
                     + " with splitter='random' (c_pending: the Python route fits each step on its inner ExtraTrees "
                     + "forest, bindings/prep_iterimp_native_door.mojo `_member`; the C steps would fit the tree's own "
                     + "member, not yet shown to give the same bits)")
-        if clone.keys[k] == "class_weight" and clone.values[k].kind == SCHEMA_VALUE_DICT:
-            return ("NotImplementedError: mojolearn core C API: IterativeImputer does not yet read its estimator "
-                    + clone.name + "'s class_weight dict over each step's values (c_pending: "
-                    + "bindings/prep_iterimp_native_door.mojo `member_cw_fill_keyed`): give class_weight None or "
-                    + "'balanced'")
+        # (2) a class_weight DICT: served (nested-meta AUDIT H): its keys and weights ride in the owner's words
+        # (core/member_plan_own.mojo) and each classifier step reads them over its values (x_prep/iterimp_run.mojo,
+        # core/member_plan_cw.mojo `member_plan_cw_values`)
     return String("")
 
 

@@ -5936,6 +5936,25 @@ def _rfe_selected(words: List[Float64], d: Int) -> Int:
 comptime _RFE_FORWARD_AT = 1
 
 
+def _rfe_cw_spec(call: _CallPtr) -> List[Float64]:
+    """The nested class_weight dict's codes spec the host door packed after RFE.fit's forwarded words (nested-meta
+    AUDIT H: [count, count words, spec length, spec...] from word _RFE_FORWARD_AT), empty when the fit holds none.
+    A copy of a handful of words, once per RFE fit."""
+    var spec = List[Float64]()
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= _RFE_FORWARD_AT + 1:
+        return spec^
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var at = _RFE_FORWARD_AT + 1 + Int(words[_RFE_FORWARD_AT])
+    if at >= call[].param_count:
+        return spec^
+    var length = Int(words[at])
+    if length <= 0 or at + 1 + length > call[].param_count:
+        return spec^
+    for k in range(length):  # small-loop(the spec's words, once per RFE fit)
+        spec.append(words[at + 1 + k])
+    return spec^
+
+
 def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     """RFE.fit(X, y[, sample_weight]) over its member, the door's RUN whole (bindings/prep_select_run.mojo
     `rfe_fit_run`, THE ONE BODY: the same rounds, programs and final fit as
@@ -5952,6 +5971,15 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
                               Int(words[META_RFE_STEP_COUNT]))
     var member = slot[].base_plans[0].copy()
     member.classes = call[].classes if classifier else 0
+    if classifier and member_plan_cw_dict(member):
+        # nested-meta AUDIT H (was refused at construction): the estimator's class_weight DICT, re-keyed by class code
+        # over this fit's labels by the host door (core/member_host_door.mojo `_nested_cw_codes`, after the forwarded
+        # words: [spec length, spec...]), else (an RFE a META fits on codes) the construction's spec over the codes;
+        # its table written once per RFE fit into the plan every round and the final fit copy
+        var spec = _rfe_cw_spec(call)
+        if len(spec) > 0:
+            member.cw_keys = spec^
+        member_plan_cw_table(member, member.classes)
     var plan = RfeFitPlan(member^, slot[].rfe_run, words[META_RFE_WORK_ON] != 0.0, call[].x.data, n, d,
                           call[].y.data, MEMBER_I32 if classifier else MEMBER_F32)
     plan.nsel = nsel
@@ -5977,13 +6005,14 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
             if count > 0 and _RFE_FORWARD_AT + 1 + count <= call[].param_count:
                 plan.extras.options = call[].params + 8 * (_RFE_FORWARD_AT + 1)
                 plan.extras.option_count = count
-                ref own = slot[].base_plans[0].fit_options
-                if len(own) > 0:
+                # its own words (with its class_weight table: AUDIT H), read from the plan's member (a copy below,
+                # no reference held across the writes to `plan.extras`)
+                if len(plan.member.fit_options) > 0:
                     # lane nested-meta (audit doors-meta G c): RFE.fit(**fit_params) TOGETHER WITH the nested
                     # estimator's own constructor fit words (scikit-learn: the constructor's values stand, fit's
                     # keywords are the fit's): its words with each forwarded nonzero word over them, merged ONCE per
                     # RFE fit (every round and the final fit lend this one list; it lives past `rfe_fit_run` below)
-                    merged = own.copy()
+                    merged = plan.member.fit_options.copy()
                     var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=plan.extras.options)
                     for k in range(count):  # small-loop(the forwarded option words, once per RFE fit)
                         while len(merged) <= k:  # small-loop(the merged words' length, once per RFE fit)

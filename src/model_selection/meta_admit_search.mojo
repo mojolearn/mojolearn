@@ -99,7 +99,7 @@ from core.member_schema_types import (
 from core.member_schema_cache import schema_estimator_ref
 from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a candidate's lent array words
 from core.member_host_door import member_host_cw_match  # lane nested-meta P3 b: a candidate's class_weight dict
-from core.member_plan_cw import member_plan_cw_option_table  # lane nested-meta P3 b
+from core.member_plan_cw import member_plan_cw_write  # lane nested-meta P3 b (one body: AUDIT C)
 from core.member_schema_types import SCHEMA_VALUE_DICT  # lane nested-meta P3 b: a candidate's class_weight dict
 from core.member_abi import MEMBER_CW_FORM_NONE, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # lane nested-meta
 from core.member_schema_state import MemberSchemaRecord
@@ -1442,13 +1442,7 @@ def _candidate_cw(mut nested: MetaNested, keys: List[String], values: List[Schem
         var all_one = True
         for c in range(len(weights)):  # small-loop(the fit's classes)
             all_one = all_one and weights[c] == 1.0
-        if form == MEMBER_CW_FORM_OPTION:
-            member_plan_cw_option_table(nested.plan.fit_options, nested.plan.cw_word, weights, all_one)
-        else:
-            var table = List[Float32](capacity=len(weights))
-            for c in range(len(weights)):  # small-loop(the fit's classes)
-                table.append(Float32(weights[c]))
-            nested.plan.cw_given = table^
+        member_plan_cw_write(nested.plan, weights, all_one)  # one body (nested-meta AUDIT C: core/member_plan_cw.mojo)
         nested.plan.cw_form = MEMBER_CW_FORM_NONE  # its table is built (no codes table over it)
         return
 
