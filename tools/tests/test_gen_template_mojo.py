@@ -225,7 +225,8 @@ def test_nn_block_state_lends_float32_and_named_value_is_a_value():
     nv = [{"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "doc": "C.",
            "named_value": True}]
     text = render(manifest([estimator(name="M", params=nv)]))[OUT]
-    assert "classes: Optional[Value] = None" in text and "values.append(classes.value().named())" in text
+    # (lane adapters-thin Layer 2: one `put` per constructor parameter, the same key and value)
+    assert "classes: Optional[Value] = None" in text and 'put(keys, values, "classes", classes.value().named())' in text
 
 
 def test_function_split_and_parts_lines():

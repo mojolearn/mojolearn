@@ -124,9 +124,10 @@ def test_rich_methods_served():
     assert ('Runtime.callRich m.model 1 "encode" Option.none Option.none Option.none 3 X kwargs (#[]) '
             '#[("ids", 2)]') in text
     assert "def encode (m : Toy) (X : Array NDArray)" in text
-    # the kept arrays: not a value at NEW, the construction's block (one call)
+    # the kept arrays: not a value at NEW, the construction's block (one call); (lane adapters-thin, row 9) no lent
+    # params list: every construction array is lent by the C file
     assert ('return ⟨← Runtime.constructWith "Toy" (Runtime.given p.toArgs kwargs) Option.none (#[]) '
-            '(Runtime.argValue p.params) "params" 0 #[]⟩') in text
+            '(Runtime.argValue p.params) "params" 0⟩') in text
     assert 'def Params.toArgs (p : Params) : Array (String × Arg) :=\n  #[("lr", p.lr)]' in text
 
 
