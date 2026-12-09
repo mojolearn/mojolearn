@@ -23,6 +23,7 @@ from core.function_rows_f7 import fn_f7_route_serves, fn_f7_route
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
 from core.archive_unit_decomposition import archive_unit_decomposition_answer
+from core.member_admit_decomposition import member_admit_decomposition_answer
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -30,6 +31,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     module answers its own seams (`*_answer`: True when the seam is its)."""
     var seam = split_int(pp, np, 0)
     if archive_unit_decomposition_answer(seam, aa, na, pp, np):
+        return
+    if member_admit_decomposition_answer(seam, aa, na, pp, np):
         return
     raise split_not_here("decomposition", "seam " + String(seam))
 

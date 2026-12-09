@@ -22,6 +22,9 @@ from core.split_unit import (
 from core.split_unit_map import SPLIT_UNIT_STATS
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
 from core.split_hooks_stats import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
+# the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered by the family modules
+from core.member_admit_stats import member_admit_stats_answer
+from core.state_ops_nlme import state_ops_nlme_answer
 from core.member_route_rows_surv import surv_route_serves, surv_route, surv_route_refusal
 from core.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbayes_route
 from core.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
@@ -113,6 +116,20 @@ def _function_route(table_at: Int, route_at: Int) raises:
             + "unit (tools/ops/capi_units.json and the rows differ)")
 
 
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses; each family
+    module answers its own seams (`*_answer`: True when the seam is its)."""
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_stats.mojo)
+        return
+    if member_admit_stats_answer(seam, aa, na, pp, np):
+        return
+    if state_ops_nlme_answer(seam, aa, na, pp, np):
+        return
+    raise Error("RuntimeError: mojolearn core: the stats unit has no seam " + String(seam))
+
+
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_STATS, aa, na)
@@ -129,8 +146,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
-    elif operation == SPLIT_OP_SEAM and split_int(pp, np, 0) == SEAM_SCHEMA_HOOK:
-        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_stats.mojo)
+    elif operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
     else:
         raise Error("RuntimeError: mojolearn core: the stats unit has no operation " + String(operation))
 

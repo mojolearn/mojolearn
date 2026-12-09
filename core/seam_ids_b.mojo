@@ -27,3 +27,7 @@ comptime SEAM_ADMIT_WEIGHTS = 66
 comptime SEAM_X_DEFERRED = 67
 #: addresses [plan, the caller's List[Int]], ints [seam, state, kind]
 comptime SEAM_HOST_SHAPE = 68
+
+#: NonlinearMixedEffects.from_nmtran's named values (core/seam_state.mojo, the stats unit): addresses [e, keys, values,
+#: the caller's names, the caller's settings, the caller's Int (1: recorded)], ints [seam]. Once per from_nmtran.
+comptime SEAM_NMTRAN_VALUES = 69

@@ -58,12 +58,11 @@ from core.member_families import MEMBER_FAMILY_NN_SCHEDULE
 from core.member_schema import schema_find
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_schema_types import SCHEMA_NONE_UNSET
-from training.optim_schema import SCHEMA_NONE_NAN_BITS
-from training.optimizer_schedule_plan import optimizer_schedule_config_kind
+# lane split-seams-b: the schedule words from their light module (no training import)
+from core.schedule_words import SCHEMA_NONE_NAN_BITS, optimizer_schedule_config_kind
 from core.member_families import MEMBER_FAMILY_NLME
-from nlme.nmtran import nmtran_parse
-from nlme.nmtran_entry import nmtran_text
-from nlme.nmtran_values import nmtran_settings
+# lane split-seams-b: from_nmtran's parse and merge through the NLME family (core/seam_state.mojo)
+from core.seam_state import seam_nmtran_values
 from core.member_abi import MemberPlan
 from core.member_families import MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_PARALLEL
 from core.seam_meta_state import seam_parallel_member_attach, seam_par_twin_release_handle, seam_meta_publish_late
@@ -520,39 +519,13 @@ def _nmtran_record(handle: Int, e: SchemaEstimator, keys: List[String], values: 
     the same merge the hook packed into NEW). The record takes that class (index, name, kind) and those values, so
     get_params, set_params, clone and the save archive (which makes NonlinearMixedEffects from them; the stream and
     its outputs travel in the member's walk) are the instance's. Once per from_nmtran construction: one more parse of
-    the stream (the hook's parse is not kept across the reader; nothing per call or per record)."""
-    var stream_at = -1
-    for k in range(len(keys)):  # small-loop(the construction's given values: a few)
-        if keys[k] == "control_stream":
-            stream_at = k
-    if stream_at < 0 or values[stream_at].kind != SCHEMA_VALUE_TEXT:
-        return
-    # a construction by name validated the stream at its hook (Python's from_nmtran raises at once), so it parses
-    var base = String("")
-    var text = nmtran_text(values[stream_at].text, base)
-    var m = nmtran_parse(text, base)
-    var entry_names = List[String](capacity=len(e.params))
-    var finals = List[SchemaValue](capacity=len(e.params))
-    var at = -1
-    for i in range(len(e.params)):  # small-loop(the named constructor's parameters, once per construction)
-        entry_names.append(e.params[i].name.copy())
-        if e.params[i].name == "control_stream":
-            at = i
-        var given = -1
-        for k in range(len(keys)):  # small-loop(the given values)
-            if keys[k] == e.params[i].name:
-                given = k
-        if given >= 0:
-            finals.append(values[given].copy())
-        else:
-            # lane wire6: a value left out is the reader's marked None (core/member_schema_types.mojo SCHEMA_NONE_UNSET),
-            # so the merge keeps the stream's value for it and the caller's for a None it gave
-            var unset = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-            unset.integer = Int64(SCHEMA_NONE_UNSET)
-            finals.append(unset^)
+    the stream (the hook's parse is not kept across the reader; nothing per call or per record). Lane split-seams-b:
+    the stream's parse and merge are the NLME family's (core/state_ops_nlme.mojo, moved unchanged, asked through
+    core/seam_state.mojo); the record's update stays here."""
     var names = List[String]()
     var settings = List[SchemaValue]()
-    nmtran_settings(entry_names, finals, at, m, names, settings)
+    if not seam_nmtran_values(e, keys, values, names, settings):
+        return
     var index = e.constructs  # the schema index of the class the named constructor makes
     ref target = schema_estimator_ref(index)[]
     var minted = member_state_find(handle)
