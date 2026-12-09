@@ -2282,15 +2282,6 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	return out, nil
 }
 
-// xSteps is the SIZING ask's step word: MOJOLEARN_X_STEPS(t) of an X of rank 3 (a Tensor n x t x f; t a shape read),
-// 0 for a matrix. Only mojolearn_member_output_form takes it (it has no X); the calls take xStrided's descriptor.
-func xSteps(xv arrayView) C.int64_t {
-	if xv.tensor && len(xv.extents) == 3 {
-		return xv.extents[1] << C.MOJOLEARN_X_STEPS_SHIFT
-	}
-	return 0
-}
-
 // xStrided is X AS THE CALL PASSES IT (lane adapters-thin, row 22): a dense row-major rank-3 Tensor (n x t x f, a
 // sequence model's X) as ONE `mojolearn_strided` descriptor of rank 3 (MOJOLEARN_LAYOUT_STRIDED), pinned for the
 // call with its data; the core reads it as n rows of t * f with t steps. Any other X as it is. (Deleted: the
@@ -2366,10 +2357,26 @@ func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView) ([8]C
 			rows = C.int64_t(yv.rows)
 		}
 	}
-	// the sizing ask has no X descriptor: a rank-3 X's steps travel in its flags (MOJOLEARN_X_STEPS(t)); the calls
-	// pass X as ONE rank-3 strided descriptor instead (lane adapters-thin, row 22, contract correction)
-	flags |= xSteps(xv)
 	var form [8]C.int64_t
+	if !xv.absent && (xv.dtype&C.MOJOLEARN_LAYOUT_STRIDED != 0 || (xv.tensor && len(xv.extents) == 3)) {
+		// lane thin5-g1 (after thin4-core D1 a): an X that travels as a strided descriptor (a rank-3 Tensor, xStrided;
+		// a described X) is asked through mojolearn_member_output_form_x with the descriptor the call passes, so the
+		// core reads its steps, its width and the method's X form itself. (Deleted: xSteps, the MOJOLEARN_X_STEPS(t)
+		// word of the sizing ask.) Its buffers are pinned for this ask only.
+		var pin runtime.Pinner
+		defer pin.Unpin()
+		xv.pinTo(&pin)
+		sx := xStrided(xv, &pin)
+		if sx.dtype&C.MOJOLEARN_LAYOUT_STRIDED != 0 && sx.ptr != nil {
+			var wide [C.MOJOLEARN_X_FORM_WORDS]C.int64_t
+			err := m.do("member_output_form_x", func() C.int64_t {
+				return C.mojolearn_member_output_form_x(family, state, C.int64_t(op), flags, sx.ptr, C.int64_t(sx.dtype),
+					targets, yword, &wide[0])
+			})
+			copy(form[:], wide[:8])
+			return form, err
+		}
+	}
 	err := m.do("member_output_form", func() C.int64_t {
 		return C.mojolearn_member_output_form(family, state, C.int64_t(op), flags, rows, features, targets, yword,
 			&form[0])
