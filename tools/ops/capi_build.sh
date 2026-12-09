@@ -223,14 +223,14 @@ pixi run bash -c 'cd "$1" && mojo build -j "$5" --emit shared-lib $4 -I . -o "$2
 # 2026-12-09; the old build_sets.sh pass): the driver JIT compiles the library's PTX with fmad on and may fuse a plain
 # mul feeding a plain add; tools/ops/ptx_contract.py gives every plain f32/f64 mul/add/sub its `.rn` spelling in place
 # (length-preserving; ptxas never contracts it), then refuses a library that still carries a plain float op or an
-# approximate instruction. It rewrites compiler output, which AGENTS.md "Wait for Mojo and Modular" otherwise forbids:
-# the decision is Andrew's (docs/NVIDIA_PTX_IDENTITY.md "The .rn pin"). With MOJOLEARN_PTX_RN_PIN=0 nothing is
+# approximate instruction. Andrew, 2026-12-09: "we need to ship ptx and we need everything to be bitwise identical so
+# do what is needed": this stage is part of the build (docs/NVIDIA_PTX_IDENTITY.md). With MOJOLEARN_PTX_RN_PIN=0 nothing is
 # rewritten and the AUDIT alone runs: an `identical` NVIDIA library whose PTX carries a contractable op then FAILS the
 # build here, never ships unprotected. `fast` libraries are never rewritten. The split build runs the same stage per
 # library in tools/ops/capi_split.py.
 if [ "$target" = sm_80 ] || [ "$target" = sm_89 ]; then
     if [ "$mode" = identical ]; then
-        if [ "${MOJOLEARN_PTX_RN_PIN:-1}" = 1 ]; then ptx_step=pin; else ptx_step=audit; fi
+        if [ "${MOJOLEARN_PTX_RN_PIN:-1}" != 0 ]; then ptx_step=pin; else ptx_step=audit; fi  # on unless 0, as ptx_contract.py and capi_split.py read it
         python3 tools/ops/ptx_contract.py "$ptx_step" --defines="$flags" "$out" > "$out_dir/$name.ptx.json" \
             || { echo "capi_build: REFUSING $out: identical PTX not pinned (stage PTX .rn PIN, step $ptx_step; tools/ops/ptx_contract.py; $out_dir/$name.ptx.json)"; exit 1; }
     fi
