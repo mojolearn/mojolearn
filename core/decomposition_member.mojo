@@ -70,14 +70,14 @@ handle each. Serial by nature here: the store's bookkeeping.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_finite_refuse
-from core.pca_native_api import (
+from x_decomp.pca_native_api import (
     PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult, PCAFoldStore, PCANativeDriver, PCA_CAP_WHITEN,
 )
-from core.tsvd_native_api import (
+from x_decomp.tsvd_native_api import (
     TSVDFitRequest, TSVDQueryRequest, TSVDNativeDriver, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
     TSVD_RANDOMIZED, TSVD_TSQR,
 )
-from core.pca_exact_run import pca_refusal, pca_too_small
+from x_decomp.pca_exact_run import pca_refusal, pca_too_small
 from x_decomp.tsvd_run import _too_small as tsvd_too_small
 from x_decomp.tsvd_run import (
     tsvd_component_count, tsvd_randomized_refuse, tsvd_tsqr_route, tsvd_tsqr_refuse, tsvd_exact_route,
@@ -100,8 +100,8 @@ from core.admitted_refusals import door_rows_refuse
 from core.seq_member_rows import SEQ_ROUTE_STORE, seq_rows_route, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE
 from core.host_parallel import host_widen_index_i64
-from core.tsvd_native_api import TSVD_FOLD
-from core.tsvd_csr_api import (
+from x_decomp.tsvd_native_api import TSVD_FOLD
+from x_decomp.tsvd_csr_api import (
     TSVD_CSR_FIT, TSVD_CSR_PROJECT, TSVD_CSR_COV, TSVD_CSR_CENTER, TSVD_CSR_MEAN, TSVD_CSR_PROJECTION, TSVD_CSR_NOISE,
 )
 from core.member_abi import MEMBER_X_CSR, MEMBER_STATE_UNTESTED, MEMBER_X_FINITE, MEMBER_NO_RESIDENT

@@ -4,7 +4,7 @@ reads of the decomposition member (PCA's kind and solver words, its CSR rule `pc
 covariance bound) and of the naive Bayes member (its CSR flag, route bit and densify answer), moved here unchanged so
 that the shared door compiles neither member. core/decomposition_member.mojo and core/naive_bayes_member.mojo import
 them back. Words and the CSR rule's compares only (core/pca_exact_run.mojo's refusal text); once per public call."""
-from core.pca_exact_run import pca_too_small
+from x_decomp.pca_exact_run import pca_too_small
 
 comptime DECOMP_KIND_PCA = 0
 #: 'auto' on a CSR X takes the exact covariance solver while d * d is at most this many words (2^26: a 256 MB

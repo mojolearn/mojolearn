@@ -269,14 +269,14 @@ from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_rows_range_refusal
 from core.seed_u64 import seed_of_word
-from core.x_prep_native_owner_run import XprepRunInput
-from core.prep_x_record import (
+from x_prep.x_prep_native_owner_run import XprepRunInput
+from x_prep.prep_x_record import (
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_MAXABS_DIRECT, _PUT_WORDS, PrepXHeld, _resident_pinned, _x_record, _gathered_record,
     _enc_arena_words, _execute, _execute_at,
 )
-from core.prep_entry_table import xp_transport_call
+from x_prep.prep_entry_table import xp_transport_call
 from x_prep.transport_abi import XP_MAXABS_FIT_DIRECT
-from core.host_zero_arena import HostZeroArena
+from x_prep.host_zero_arena import HostZeroArena
 from x_prep.robust_native_run import (
     robust_fit_plan, robust_fit_program, robust_fill_fractions, robust_check_features, robust_apply_plan,
     robust_apply_program,
@@ -290,9 +290,9 @@ from x_prep.prep_stateless_native_run import (
     OP_PT_APPLY, OP_PT_INVERSE, OUT_MIN_WORDS, PrepLayout, _place_scratch, _poly_terms, _poly_powers, I64P,
     _quantile_program, _power_program,
 )
-from core.preprocessing_program import prep_program_stage as _stage
-from core.prep_encode_prog_run import EncProgram, enc_sel_chunks, enc_input, SCRATCH_SPAN, ENC_ROW_BLOCK, OUT_MARK
-from core.prep_labels_prog_run import (
+from x_prep.preprocessing_program import prep_program_stage as _stage
+from x_prep.prep_encode_prog_run import EncProgram, enc_sel_chunks, enc_input, SCRATCH_SPAN, ENC_ROW_BLOCK, OUT_MARK
+from x_prep.prep_labels_prog_run import (
     LabelWords, LabelCats, lab_fit_stage, lab_transform_stage, lab_inverse_stage, lab_list_transform_stage_at,
     lab_lookup_codes_of, LabelUnbinarize, lab_binarize, lab_buffer_codes, lab_indicator_stage, lab_unbinarize_stage,
     LAB_NONE, LAB_Y_MULTILABEL, LAB_Y_MULTICLASS, LAB_Y_BINARY, lab_row_ones_stage, lab_scatter_ones_of,
@@ -305,34 +305,34 @@ from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.native_string import unsafe_string_from_utf8_cstr
 # Scrublet (kind 19, lane M-PREP): the door's RUN, moved to x_prep (spec Q11), and its size checks
 from std.math import sqrt, nan
-from core.neighbors_entry_table import NeighborsEntryKey
+from neighbors.neighbors_entry_table import NeighborsEntryKey
 from x_prep.scrublet import db_round_half_even, db_check, DB_THRESHOLD_OK
 from x_prep.scrublet_run import (
     ScrubletRequest, ScrubletOutputs, scrublet_run, scrublet_mask_genes, scrublet_every_gene,
 )
-from core.prep_encode_kbins_run import (
+from x_prep.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage,
     enc_weights_stage, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
 )
-from core.prep_encode_spline_run import (
+from x_prep.prep_encode_spline_run import (
     SplineFit, SplineApply, spline_fit_stage, spline_transform_stage, spline_features,
     SPL_KNOTS_GIVEN, SPL_PERIODIC,
 )
-from core.prep_encode_imputer_run import (
+from x_prep.prep_encode_imputer_run import (
     ImputerFit, ImputerApply, imputer_fit_stage, imputer_transform_stage, IMP_CONSTANT,
 )
-from core.prep_encode_cats_run import (
+from x_prep.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, CatAuto, CatInfrequent, InfrequentFit, cat_fit_stage, cat_auto_state, cat_auto_held,
     cat_codes_stage, cat_infrequent_stage, cat_infrequent_ks, cat_infrequent_threshold, cat_infrequent_lists,
     cat_grouped_sizes, cat_given_column, cat_given_state, CAT_FIT_INVERSE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
     CAT_FIT_PACK_PRESENT, cat_list_max,
 )
 from x_prep.cat_cls2 import CAT_PACK_OPS
-from core.prep_encode_target_run import (
+from x_prep.prep_encode_target_run import (
     TargetFit, TargetApply, target_fit_stage, target_transform_stage, TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_FOLDS_GIVEN,
 )
-from core.prep_encode_select_run import score_integral_stage
-from core.prep_scprep_run import (
+from x_prep.prep_encode_select_run import score_integral_stage
+from x_prep.prep_scprep_run import (
     SpInput, log1p_stage, asinh_stage, RowTotalFit, RowTotalApply, rowtotal_fit_stage, rowtotal_fit_transform_stage,
     rowtotal_apply_stage, ScaleApply, gene_blocks_begin, col_moments_stage, scale_apply_at, scale_apply_stage,
     RegressFit, RegressApply, regress_fit_stage, regress_apply_stage,
@@ -341,17 +341,17 @@ from core.prep_scprep_run import (
 )
 from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
-from core.prep_encode_ordinal_run import (
+from x_prep.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
     ordinal_auto_refusal, ord_number_text,
 )
-from core.prep_encode_onehot_run import (
+from x_prep.prep_encode_onehot_run import (
     OneHotApply, OneHotInverse, OneHotDrops, onehot_transform_stage, onehot_inverse_stage, onehot_drop_index,
     onehot_widths, onehot_total, OH_DROP_NONE, OH_DROP_GIVEN,
 )
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_ONEHOT_UNKNOWN, member_notice_add
 # lane wiring-rows (parity-main G06 W-G06-1): the C path's given columns, converted by the door's split passes
-from core.column_subset import column_mask_excl_words, column_indices_narrow_words
+from x_prep.column_subset import column_mask_excl_words, column_indices_narrow_words
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_TEST_ROWS,

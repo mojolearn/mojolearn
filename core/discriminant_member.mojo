@@ -83,7 +83,7 @@ are the family's and run on the route's device.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
-from core.prep_classify_prog_run import (
+from x_prep.prep_classify_prog_run import (
     ClsProgram, ClsBorrowed, ClsDaMode, CLS_NONE, CLS_W_PREDICT, CLS_W_PROBA, CLS_W_LOG, CLS_KIND_LDA, CLS_KIND_QDA,
     CLS_LDA_SVD, CLS_LDA_LSQR, CLS_LDA_EIGEN,
     cls_lda_svd_program, cls_lda_cov_program, cls_lda_transform_program, cls_lda_pair_program, cls_qda_fit_program,

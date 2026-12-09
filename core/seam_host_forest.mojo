@@ -7,7 +7,7 @@ SEAM_HOST_FOREST_NEW). Which constructions go here: core/host_forest_words.mojo 
 construction."""
 from core.member_schema_types import SchemaEstimator, SchemaValue
 from core.member_host_door import MemberNamed
-from core.host_forest_admit import host_forest_new_named
+from ensemble.host_forest_admit import host_forest_new_named
 
 
 @always_inline

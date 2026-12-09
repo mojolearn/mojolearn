@@ -85,31 +85,31 @@ bookkeeping; the programs are the family's.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
-from core.x_prep_native_owner_run import XprepRunInput
+from x_prep.x_prep_native_owner_run import XprepRunInput
 from x_prep.prep_stateless_native_run import PrepLayout, OP_GATHER_COLS, _variance_program, _place_scratch
-from core.preprocessing_program import prep_program_stage as _stage
-from core.prep_x_record import _execute as prep_execute, _execute_at as prep_execute_at, PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH
+from x_prep.preprocessing_program import prep_program_stage as _stage
+from x_prep.prep_x_record import _execute as prep_execute, _execute_at as prep_execute_at, PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH
 from core.prep_member import PrepDstArena
-from core.prep_x_record import PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS
+from x_prep.prep_x_record import PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS
 from core.prep_member import _enc_run as prep_enc_run
-from core.prep_x_record import _x_record as prep_x_record, PrepXHeld
-from core.prep_x_record import _enc_arena_words as prep_enc_arena_words
+from x_prep.prep_x_record import _x_record as prep_x_record, PrepXHeld
+from x_prep.prep_x_record import _enc_arena_words as prep_enc_arena_words
 from core.prep_member import _whole as prep_whole, _rows as prep_rows
 from core.host_parallel import host_parallelize
 from core.admitted_refusals import admitted_rows_range_refusal
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.host_zero_arena import HostZeroArena
-from core.prep_encode_prog_run import EncProgram
-from core.prep_encode_select_run import (
+from x_prep.host_zero_arena import HostZeroArena
+from x_prep.prep_encode_prog_run import EncProgram
+from x_prep.prep_encode_select_run import (
     ScoreClassif, ScorePearson, ScorePlan, score_classif_stage, score_pearson_stage, score_topk_stage,
 )
-from core.prep_encode_cats_run import CatBlock
-from core.prep_select_run import (
+from x_prep.prep_encode_cats_run import CatBlock
+from x_prep.prep_select_run import (
     mi_check_neighbors, mi_check_shape, mi_class_count_stage, mi_int_words, mi_class_check, mi_stage, MiProgram,
 )
 # Lane L6g: the public mutual_info_* with discrete columns (`_fit_mi_discrete`).
-from core.prep_select_run import mi_columns, mi_gather_stage, mi_discrete_check, mi_scatter
-from core.prep_encode_cats_run import CatFit, cat_fit_stage, cat_auto_held, cat_auto_state
+from x_prep.prep_select_run import mi_columns, mi_gather_stage, mi_discrete_check, mi_scatter
+from x_prep.prep_encode_cats_run import CatFit, cat_fit_stage, cat_auto_held, cat_auto_state
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_CAN_CLASSIFIER,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,

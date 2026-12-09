@@ -13,8 +13,8 @@ from core.member_families import (
 )
 from core.trees_member_admit import trees_member_admit, trees_member_admit_targets, trees_member_admit_weights
 from core.forest_calls import xf_caps
-from core.forest_fit_request import XF_CAP_DEVICE_SCAN
-from core.forest_predict_run import forest_route, FOREST_ROUTE_RESIDENT
+from ensemble.forest_fit_request import XF_CAP_DEVICE_SCAN
+from ensemble.forest_predict_run import forest_route, FOREST_ROUTE_RESIDENT
 from core.iforest_entry import if_entry_caps, IF_CAP_DEVICE_SCAN
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ADMIT_VALUE, SEAM_ADMIT_AFTER_XY, SEAM_ADMIT_WEIGHTS, SEAM_X_DEFERRED

@@ -48,7 +48,7 @@ from core.admitted_weights import admitted_weight_status, WEIGHTS_NONFINITE, WEI
 from neighbors.fp_run import fp_shape_check, fp_admit_run, FpRows
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 from core.member_abi import MemberPlan
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from core.device_work_lock import DeviceWorkHold
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
