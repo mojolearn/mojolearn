@@ -8,18 +8,21 @@ Writes, from capi/mojolearn_api.json, capi/tests/conformance.json and capi/tests
                                                               (name-value parameters, the core's defaults and checks),
                                                               its fitted attributes as Dependent properties, its methods
                                                               beyond the runtime's verbs
-    matlab/mojolearn/+mojolearn/+internal/ml_schema_<Estimator>.m the data Model.m reads about it (parameter value types,
-                                                              readings, attribute forms, each method's call form,
-                                                              outputs, keyword types and positional names)
+    matlab/mojolearn/+mojolearn/+internal/ml_schema_data.m    the data Model.m reads about every estimator, one local
+                                                              function each (parameter value types, readings, attribute
+                                                              forms, each method's call form, outputs, keyword types
+                                                              and positional names; lane adapters-thin Layer 2: was
+                                                              one ml_schema_<Estimator>.m file each)
+    matlab/mojolearn/+mojolearn/+internal/ml_function_spec.m  every public function's spec, MATLAB name, position
+                                                              outputs and required array count (its file and
+                                                              tests/run_tests.m read it)
     matlab/mojolearn/+mojolearn/+internal/ml_generated.m      the core's words (input bits, output forms, roles, list
                                                               words), the ABI version, the schema hash, and the list of
                                                               what is not offered, with the reason
     matlab/mojolearn/+mojolearn/[+<module>/]<function>.m      one function file per offered public function
                                                               (mojolearn.metrics.r2_score(...)); a constant is a
                                                               function of no argument (mojolearn.astro.GM_EARTH)
-    matlab/mojolearn/tests/conformance_generated.m            the estimators' conformance cases as MATLAB data
-    matlab/mojolearn/tests/function_conformance_generated.m   the functions' conformance cases (doubles exact:
-                                                              hex2num where a decimal could be off by an ulp)
+    (lane adapters-thin Layer 3: no generated case file: tests/run_tests.m reads src/capi/tests/conformance.cases)
 
 The runtime is hand-written and generic: matlab/mojolearn/+mojolearn/Model.m and the MEX gateway
 matlab/mojolearn/private/mojolearn_mex.c; tests/run_tests.m replays the generated cases. What this template knows is
@@ -115,12 +118,6 @@ MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argum
 #: an attribute's "as" (its Python type where the stored dtype differs) as the gateway's dtype word; BOOL -2: read as
 #: stored, a logical in MATLAB
 AS_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "BOOL": -2}
-#: the case dtypes MATLAB holds (BF16 has no MATLAB type)
-CASE_DTYPES = {"F32": "single", "F64": "double", "I32": "int32", "I64": "int64", "U8": "uint8", "I8": "int8",
-               "U32": "uint32", "C64": "single", "C128": "double", "TEXT": None}
-FIT_FORMS = {0: "xy", 1: "y_only", 2: "label_counts", 3: "y_column", 4: "y_pairs"}
-#: the skip kinds whose estimator has no case at all (gen_member_schema.py WHOLE_SKIPS)
-WHOLE_SKIPS = ("c_pending", "unrouted", "spec", "nested", "own_smoke")
 SPECIAL = {"inf": "Inf", "+inf": "Inf", "-inf": "-Inf", "nan": "NaN"}
 
 
@@ -1005,7 +1002,7 @@ def qualified_note(x):
 
 
 #: the names a function file of a filled argument takes itself (function_file): the argument never meets one
-FILLED_LOCALS = ("varargout", "varargin", "nargout", "spec", "tree", "items")
+FILLED_LOCALS = ("varargout", "varargin", "nargout", "spec", "entry", "tree", "items")
 
 
 def filled_argument(src):
@@ -1038,7 +1035,9 @@ def function_file(f):
     lines += ["%   Outputs, in this order: " + ", ".join(outs), "%", "%" + HEAD[1:],
               "persistent spec;",
               "if isempty(spec)",
-              "    spec = %s;" % function_spec(f),
+              # (lane adapters-thin Layer 2: the spec from the one data file +internal/ml_function_spec.m, once)
+              "    entry = mojolearn.internal.ml_function_spec(%s);" % m_str(f["path"]),
+              "    spec = entry.spec;",
               "end"]
     # lane adapters-thin (K5, plan "tree_filled": digest(value)): the one public argument of any MATLAB value: a
     # numeric array as itself, any other value as ONE TREE under the structure param (Model.digest_tree: the tree
@@ -1073,387 +1072,11 @@ def constant_file(c):
                       "end"]) + "\n"
 
 
-# ---- the conformance cases (tests/conformance_generated.m, tests/function_conformance_generated.m)
-
-
-def m_shaped(literal, shape):
-    """`literal` with its rank stated (mojolearn.Model.shaped: the gateway reads a shaped value as a list of that
-    shape whatever MATLAB's own size says)."""
-    return "mojolearn.Model.shaped(%s, [%s])" % (literal, ", ".join("%d" % n for n in shape))
-
-
-def stated_m(kind, value, cols=None):
-    """A stated conformance value (plan.stated_value: read as its kind first) as the MATLAB value the gateway sorts
-    into that kind: (literal, None) or (None, reason). An int is an int64 (an exact INT whatever the parameter's type),
-    a float a double, a bool true / false, a str a char row, None [], a tuple a row of doubles, texts a cell row,
-    integers an int64 row, an array a matrix by rows or a row. MATLAB holds [5] and 5 alike and a 1 x n matrix as a row
-    vector: a tuple, integers or array of one element, and a matrix of one row or one column, are written with their
-    rank stated (mojolearn.Model.shaped), so the case's value reaches the core in the case's rank."""
-    v, why = plan.stated_value(kind, value)
-    if why:
-        return None, why
-    if kind in ("None", "none"):
-        return "[]", None
-    if kind == "int":
-        return m_int64(v), None
-    if kind == "float":
-        return m_float(v), None
-    if kind == "bool":
-        return ("true" if v else "false"), None
-    if kind == "str":
-        return m_str(v), None
-    if kind == "texts":
-        return m_cellstr(v), None
-    if kind == "numbers":
-        return (m_shaped(m_doubles(v), [1]) if len(v) == 1 else m_doubles(v)), None
-    if kind == "integers":
-        return (m_shaped(m_int64s(v), [1]) if len(v) == 1 else m_int64s(v)), None
-    if kind == "array":
-        if v and all(isinstance(row, list) for row in v):
-            width = len(v[0])
-            if not all(len(row) == width and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in row)
-                       for row in v):
-                return None, "an array value that is no matrix of numbers"
-            literal = "[%s]" % "; ".join(", ".join(m_double(x) for x in row) for row in v)
-            if len(v) == 1 or width == 1:
-                # (MATLAB reads a matrix of one row or one column as a vector: the matrix's rank stated)
-                return m_shaped(literal, [len(v), width]), None
-            return literal, None
-        if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v):
-            return None, "an array value that is no vector of numbers"
-        return (m_shaped(m_doubles(v), [1]) if len(v) == 1 else m_doubles(v)), None
-    return None, "a value of kind %r, which this adapter's case form does not have" % (kind,)
-
-
-def m_float(v, exact=False):
-    """A stated FLOAT: a whole one as mojolearn.Model.as_float(x) (the gateway sends a whole double as an INT where the
-    parameter takes an int, so the case's float would not reach the core as a float), else its literal (`exact`: its
-    bits through hex2num where a decimal could be off by an ulp)."""
-    if v == v and v not in (float("inf"), float("-inf")) and v == int(v):
-        return "mojolearn.Model.as_float(%s)" % m_double(v)
-    return _exact_double(v) if exact else m_double(v)
-
-
-def pairs_m(items):
-    """[(name, literal)] as an n x 2 cell literal."""
-    if not items:
-        return "cell(0, 2)"
-    return "{%s}" % "; ".join("%s, %s" % (m_str(k), v) for k, v in items)
-
-
-def construct_m(construct):
-    """A case's construct (or fit keyword) values: (literal, None) or (None, reason)."""
-    items = []
-    for c in construct or []:
-        shown, why = stated_m(c.get("kind"), c.get("value"), c.get("cols"))
-        if why:
-            return None, "the value %s: %s" % (c.get("param"), why)
-        items.append((c.get("param", ""), shown))
-    return pairs_m(items), None
-
-
-def fixture_m(fx):
-    try:
-        fields = ["'rows', %d" % int(fx.get("rows", 0) or 0), "'cols', %d" % int(fx.get("cols", 0) or 0),
-                  "'x', %s" % m_doubles(fx.get("x") or []), "'y', %s" % m_doubles(fx.get("y") or []),
-                  "'y_codes', %s" % m_doubles(fx.get("y_codes") or [])]
-    except (Refused, TypeError, ValueError):
-        # (a fixture of another form never stops the generator: its cases then fail in the replay, named)
-        return "struct('rows', 0, 'cols', 0, 'x', zeros(1, 0), 'y', zeros(1, 0), 'y_codes', zeros(1, 0))"
-    for k, v in fx.items():
-        if k in ("rows", "cols", "x", "y", "y_codes") or not field_ok(k):
-            continue
-        literal = m_value(v)
-        if literal.startswith("{") or literal.startswith("cell("):
-            literal = "{%s}" % literal
-        fields.append("%s, %s" % (m_str(k), literal))
-    return "struct(%s)" % ", ".join(fields)
-
-
-def conformance_m(conformance, estimators, offered_names):
-    """`estimators` every estimator plan (its `reason`: offer's reading, the conformance file's skip reason)."""
-    reasons = {e["name"]: e["reason"] for e in estimators}
-    fixtures = conformance.get("fixtures") or {"shared": conformance.get("fixture") or {}}
-    lines = ["function c = conformance_generated()",
-             "%CONFORMANCE_GENERATED  The estimators' conformance cases as MATLAB data (run_tests.m replays them).",
-             "% GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/tests/conformance.json; do not edit."]
-    body = ["", "c = struct();",
-            "c.schema_hash = %s;" % m_str(str(conformance.get("schema_hash", ""))),
-            # every class the generator wrote: run_tests.m fails when one has neither a case nor a reason (the replay
-            # cannot pass by doing nothing; audit-matlab)
-            "c.offered = %s;" % m_cellstr(sorted(offered_names)),
-            "c.fixtures = struct();"]
-    for k, fx in fixtures.items():
-        if field_ok(k):
-            body.append("c.fixtures.%s = %s;" % (k, fixture_m(fx or {})))
-    skipped, left = [], []
-    body.append("c.cases = {};")
-    for e in conformance.get("estimators") or []:
-        name = e.get("name", "")
-        if e.get("skip") in WHOLE_SKIPS:
-            skipped.append((name, e["skip"]))
-            continue
-        if name not in offered_names:
-            skipped.append((name, reasons.get(name) or "not offered by the MATLAB classes"))
-            continue
-        construct, why = construct_m(e.get("construct"))
-        if why is None:
-            fit_kw, why = construct_m(e.get("fit_keywords"))
-        if why:
-            skipped.append((name, "MATLAB cannot pass a case value: %s" % why))
-            continue
-        r = e.get("refusal")
-        param, value, stage, text = "''", "[]", "''", "''"
-        if r is not None:
-            shown, rwhy = stated_m(r.get("kind"), r.get("value"))
-            if rwhy:
-                left.append("%% LEFT: %s: its refusal case: %s" % (name, " ".join(rwhy.split())))
-            else:
-                param, value, stage, text = (m_str(r.get("param", "")), shown, m_str(r.get("stage", "")),
-                                             m_str(r.get("text", "")))
-        dev = e.get("device")
-        device = "[]"
-        if isinstance(dev, dict):
-            device = "struct('param', %s, 'stage', %s, 'on_cpu', %s, 'on_gpu', %s)" % (
-                m_str(dev.get("param", "")), m_str(dev.get("stage", "")),
-                m_str((dev.get("on_cpu") or {}).get("text", "")), m_str((dev.get("on_gpu") or {}).get("text", "")))
-        md = e.get("mode")
-        mode = "[]"
-        if isinstance(md, dict):
-            mode = "struct('param', %s, 'stage', %s, 'on_fast', %s)" % (
-                m_str(md.get("param", "")), m_str(md.get("stage", "")), m_str((md.get("on_fast") or {}).get("text", "")))
-        form = e.get("fit_form", "xy")
-        form = FIT_FORMS.get(form, "xy") if isinstance(form, int) else str(form or "xy")
-        body += ["e = struct();",
-                 "e.estimator = %s;" % m_str(name),
-                 "e.fixture = %s;" % m_str(e.get("fixture", "shared")),
-                 "e.param = %s;" % param,
-                 "e.value = %s;" % value,
-                 "e.stage = %s;" % stage,
-                 "e.text = %s;" % text,
-                 "e.construct = %s;" % construct,
-                 "e.fit_keywords = %s;" % fit_kw,
-                 "e.before_fit = %s;" % m_str(e.get("before_fit") or ""),
-                 "e.unknown_keyword = %s;" % m_str(e.get("unknown_keyword", "")),
-                 "e.labels = %s;" % ("true" if e.get("labels") else "false"),
-                 "e.targets = %d;" % int(e.get("targets", 0) or 0),
-                 "e.digest = %s;" % ("true" if e.get("digest") else "false"),
-                 "e.fit_form = %s;" % m_str(form),
-                 "e.gpu_only = %s;" % ("true" if e.get("gpu_only") else "false"),
-                 "e.device = %s;" % device,
-                 "e.mode = %s;" % mode,
-                 "c.cases{end + 1} = e;"]
-    # lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute), replayed by
-    # run_tests.m (x and y row-major as stated)
-    body.append("c.split_cases = {};")
-    for s in conformance.get("split_outputs") or []:
-        if s["estimator"] not in offered_names:
-            left.append("% LEFT: " + s["estimator"] + ": its split case: not offered in MATLAB")
-            continue
-        # lane fault-arms (2026-12-09): a META's nested base (split_cases "nested"): 'nested_param' and 'nested' (the
-        # base's class, made with its defaults and handed over), '' for none; 'whole' whether a one-output fit is
-        # compared
-        nested = s.get("nested")
-        if nested is not None and nested["estimator"] not in offered_names:
-            left.append("% LEFT: " + s["estimator"] + ": its split case: the nested base " + nested["estimator"]
-                        + " is not offered in MATLAB")
-            continue
-        body += ["c.split_cases{end + 1} = struct('estimator', %s, 'method', %s, 'rows', %d, 'cols', %d, "
-                 "'outputs', %d, 'counts', %s, 'nested_param', %s, 'nested', %s, 'whole', %s, 'x', %s, 'y', %s);" % (
-                     m_str(s["estimator"]), m_str(s["method"]), s["rows"], s["cols"], s["outputs"],
-                     m_doubles(s["counts"]), m_str(nested["param"] if nested is not None else ""),
-                     m_str(nested["estimator"] if nested is not None else ""),
-                     "true" if s.get("whole", True) else "false", m_doubles(s["x"]), m_doubles(s["y"]))]
-    body.insert(3, "c.skipped = %s;" % pairs_m([(n, m_str(w)) for n, w in skipped]))
-    lines += left + body + ["end"]
-    return "\n".join(lines) + "\n"
-
-
-def case_value_m(v):
-    """A function case's named value {key, kind, integer | number | text | tuple | texts | integers} as a MATLAB literal:
-    (literal, None) or (None, reason)."""
-    kind = v.get("kind")
-    field = {"int": "integer", "float": "number", "bool": "integer", "str": "text", "numbers": "tuple",
-             "texts": "texts", "integers": "integers"}.get(kind)
-    raw = v.get(field) if field else None
-    if raw is None and kind in ("int", "bool"):
-        raw = v.get("number", 0)
-    if raw is None and kind == "float":
-        raw = 0.0
-    if raw is None and kind == "str":
-        raw = ""
-    if kind == "float":
-        f, why = plan.stated_value("float", raw)
-        if why:
-            return None, "the value %s: %s" % (v.get("key"), why)
-        return m_float(f, exact=True), None
-    shown, why = stated_m(kind, raw)
-    if why:
-        return None, "the value %s: %s" % (v.get("key"), why)
-    if kind == "numbers":
-        exact = m_doubles(raw, exact=True)
-        return (m_shaped(exact, [1]) if len(raw) == 1 else exact), None
-    return shown, None
-
-
-def _exact_double(v):
-    """One double exactly: its plain literal where MATLAB reads it back exactly, else hex2num of its bits."""
-    if _exact_plain(v):
-        return m_double(v)
-    return "hex2num('%s')" % struct.pack(">d", v).hex()
-
-
-def case_array_m(a):
-    """A function case's array {key, dtype, rows, cols, shape?, data} as a MATLAB value of its dtype and its stated
-    shape (mojolearn.Model.shaped: the rank is the case's, not MATLAB's), or (None, reason)."""
-    dtype = a.get("dtype")
-    data = a.get("data") or []
-    if dtype not in CASE_DTYPES:
-        return None, "the array %s of dtype %s has no MATLAB type" % (a.get("key"), dtype)
-    if dtype == "TEXT":
-        if not all(isinstance(x, str) for x in data):
-            return None, "the TEXT array %s holds a value that is no text" % a.get("key")
-        return m_cellstr(data, column=True), None
-    if not all(isinstance(x, str) and x.strip().lower() in SPECIAL or
-               isinstance(x, (int, float)) and not isinstance(x, bool) for x in data):
-        return None, "the array %s holds an element that is no number" % a.get("key")
-    shape = a.get("shape")
-    if shape is None:
-        rows, cols = int(a.get("rows", len(data)) or 0), int(a.get("cols", 0) or 0)
-        shape = [rows, cols] if cols else [rows]
-    if not isinstance(shape, list) or not all(isinstance(n, int) and n >= 0 for n in shape):
-        return None, "the array %s's shape %r is no list of extents" % (a.get("key"), shape)
-    cls = CASE_DTYPES[dtype]
-    if dtype in ("C64", "C128"):
-        if len(data) % 2:
-            return None, "the complex array %s gives no (re, im) pairs" % a.get("key")
-        flat = "complex(%s(%s), %s(%s))" % (cls, m_doubles(data[0::2], exact=True), cls,
-                                             m_doubles(data[1::2], exact=True))
-    elif dtype in ("I64",):
-        if not all(isinstance(x, int) for x in data):
-            return None, "the int64 array %s holds an element that is no integer" % a.get("key")
-        flat = m_int64s(data)
-    elif dtype in ("I32", "U8", "I8", "U32"):
-        if not all(isinstance(x, int) for x in data):
-            return None, "the %s array %s holds an element that is no integer" % (dtype, a.get("key"))
-        flat = "%s(%s)" % (cls, m_doubles(data))
-    else:
-        flat = "%s(%s)" % (cls, m_doubles(data, exact=True)) if cls != "double" else m_doubles(data, exact=True)
-    total = 1
-    for n in shape:
-        total *= n
-    if total != len(data) // (2 if dtype in ("C64", "C128") else 1):
-        return None, "the array %s's shape %r does not hold its data" % (a.get("key"), shape)
-    return "arr(%s, [%s])" % (flat, ", ".join("%d" % n for n in shape)), None
-
-
-def case_skip_reason(c):
-    for v in c.get("values") or []:
-        _, why = case_value_m(v)
-        if why:
-            return "MATLAB cannot pass %s" % why
-    for a in c.get("arrays") or []:
-        _, why = case_array_m(a)
-        if why:
-            return "MATLAB cannot pass %s" % why
-    for x in c.get("expect") or []:
-        if x.get("text") is not None and not isinstance(x["text"], str):
-            return "the expectation %s's text is no string" % x.get("name")
-        if not all(isinstance(y, str) and y.strip().lower() in SPECIAL or
-                   isinstance(y, (int, float)) and not isinstance(y, bool)
-                   for y in list(x.get("values") or []) + [x.get("tolerance", 0)]):
-            return "the expectation %s holds an element that is no number" % x.get("name")
-        if isinstance(x.get("shape"), list) and not all(isinstance(n, int) for n in x["shape"]):
-            return "the expectation %s's shape is no list of extents" % x.get("name")
-    return None
-
-
-def function_conformance_m(function_conformance, words, functions):
-    """`words` the plans' core words (the schema hash when no function conformance is given); `functions` the offered
-    function plans."""
-    doc = function_conformance or {"schema_hash": words["schema_hash_or_none"], "functions": []}
-    offered = {f["path"]: f for f in functions}
-    lines = ["function fc = function_conformance_generated()",
-             "%FUNCTION_CONFORMANCE_GENERATED  The public functions' conformance cases as MATLAB data (run_tests.m",
-             "% replays them): values, arrays of their stated shape, expectations row-major, refusal texts; doubles",
-             "% exact (hex2num where a decimal could be off by an ulp).",
-             "% GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/tests/function_conformance.json; do not edit."]
-    body = ["", "fc = struct();", "fc.schema_hash = %s;" % m_str(str(doc.get("schema_hash", ""))),
-            # every function file the generator wrote, by path: run_tests.m fails when one has no entry (audit-matlab)
-            "fc.offered = %s;" % m_cellstr(sorted(offered)),
-            "fc.functions = {};"]
-    left = []
-    for entry in doc.get("functions") or []:
-        path = entry.get("function", "")
-        f = offered.get(path)
-        body.append("f = struct();")
-        body.append("f.path = %s;" % m_str(path))
-        if entry.get("skip") or f is None:
-            reason = entry.get("skip") or "not offered by the MATLAB functions (capi/mojolearn_api.json)"
-            body += ["f.skip = %s;" % m_str(reason), "fc.functions{end + 1} = f;"]
-            continue
-        body.append("f.skip = '';")
-        body.append("f.matlab_name = %s;" % m_str(matlab_qualified(f)))
-        body.append("f.spec = %s;" % function_spec(f))
-        r = entry.get("refusal")
-        refusal = "[]"
-        if r:
-            shown, why = stated_m(r.get("kind"), r.get("value"))
-            if why:
-                left.append("%% LEFT: %s: its stated refusal: %s" % (path, " ".join(why.split())))
-            else:
-                refusal = "struct('param', %s, 'value', {%s}, 'text', %s)" % (m_str(r.get("param", "")), shown,
-                                                                                m_str(r.get("text", "")))
-        body += ["f.unknown_keyword = %s;" % m_str(entry.get("unknown_keyword", "")),
-                 "f.refusal = %s;" % refusal,
-                 "f.required_arrays = %d;" % sum(1 for a in f["public_arrays"] if not a["optional"]),
-                 "f.owes_case = %s;" % ("true" if entry.get("owes_case") else "false"),
-                 "f.twice = %s;" % ("true" if entry.get("twice", True) else "false"),
-                 "f.cases = {};"]
-        for c in entry.get("cases") or []:
-            why = case_skip_reason(c)
-            body += ["k = struct();", "k.source = %s;" % m_str(doc_line(c.get("source") or "")),
-                     "k.skip = %s;" % m_str(why or "")]
-            if why:
-                body += ["k.values = cell(0, 2);", "k.arrays = cell(0, 2);", "k.expect = {};", "k.refusal = '';",
-                         "f.cases{end + 1} = k;"]
-                continue
-            values = [(v.get("key", ""), case_value_m(v)[0]) for v in c.get("values") or []]
-            arrays = [(a.get("key", ""), case_array_m(a)[0]) for a in c.get("arrays") or []]
-            body.append("k.values = %s;" % pairs_m(values))
-            body.append("k.arrays = %s;" % pairs_m(arrays))
-            body.append("k.expect = {};")
-            # lane leftovers-b (Andrew, 2026-12-08: MATLAB is 1-based like Julia and R): an output the manifest marks
-            # positions is expected 1-based (Model.m sends "__index_base__" 1; the core adds it)
-            positions = set(f.get("position_outputs") or [])
-            for x in c.get("expect") or []:
-                shape = x.get("shape")
-                body.append("k.expect{end + 1} = struct('name', %s, 'values', %s, 'tolerance', %s, 'has_text', %s, "
-                            "'text', %s, 'dtype', %s, 'shape', %s);" % (
-                                m_str(x.get("name", "")),
-                                m_doubles(plan.expected_values(x.get("values") or [], x.get("name", ""), positions, 1),
-                                          exact=True),
-                                _exact_double(_as_float(x.get("tolerance", 0))),
-                                "true" if x.get("text") is not None else "false",
-                                m_str(x.get("text") if isinstance(x.get("text"), str) else ""),
-                                m_str(x.get("dtype") or ""),
-                                ("[%s]" % ", ".join("%d" % n for n in shape)) if isinstance(shape, list) else "[]"))
-            body.append("k.refusal = %s;" % m_str(c.get("refusal") or ""))
-            body.append("f.cases{end + 1} = k;")
-        body.append("fc.functions{end + 1} = f;")
-    body += ["end", "",
-             "function a = arr(data, shape)",
-             "% A case array of its stated shape: `data` its row-major elements; a MATLAB array of that shape (rank 1: a",
-             "% column) handed over as mojolearn.Model.shaped, so the core reads the case's rank.",
-             "if numel(shape) <= 1",
-             "    a = mojolearn.Model.shaped(reshape(data, [], 1), shape);",
-             "elseif numel(shape) == 2",
-             "    a = mojolearn.Model.shaped(reshape(data, shape(2), shape(1)).', shape);",
-             "else",
-             "    a = mojolearn.Model.shaped(permute(reshape(data, fliplr(shape)), numel(shape):-1:1), shape);",
-             "end",
-             "end"]
-    return "\n".join(lines + left + body) + "\n"
+# ---- the conformance cases: lane adapters-thin (Layer 3) deleted tests/conformance_generated.m,
+# tests/function_conformance_generated.m and their emitters (m_shaped, stated_m, m_float, pairs_m, construct_m,
+# fixture_m, conformance_m, case_value_m, _exact_double, case_array_m, case_skip_reason, function_conformance_m,
+# FIT_FORMS, CASE_DTYPES, WHOLE_SKIPS): tests/run_tests.m reads src/capi/tests/conformance.cases, its skip rules in its
+# own table.
 
 
 # ---- render
@@ -1544,9 +1167,12 @@ def identifiers(plans):
     yield (pkg, "file", "local:Model", "Model")
     yield (pkg, "module", "local:" + INTERNAL_NAME, INTERNAL_NAME)
     yield (internal, "file", "local:ml_generated", "ml_generated")
+    # (lane adapters-thin Layer 2: the two data files; each estimator's schema is a local function of ml_schema_data)
+    yield (internal, "file", "local:ml_schema_data", "ml_schema_data")
+    yield (internal, "file", "local:ml_function_spec", "ml_function_spec")
     for e in estimators:
         yield (pkg, "estimator", e["name"], e["name"])
-        yield (internal, "file", e["name"], schema_name(e["name"]))
+        yield ("file:" + INTERNAL + "ml_schema_data.m", "file", e["name"], schema_name(e["name"]))
         cls = "class:" + e["name"]
         for mname, m in e["matlab_methods"]:
             yield (cls, "method", m["name"], mname)
@@ -1572,11 +1198,6 @@ def identifiers(plans):
     if plans["verify"]:
         for name in ("verify", "verify_coverage"):
             yield (pkg, "function", "verify:" + name, name)
-    conformance = plans["conformance"] or {}
-    fixtures = conformance.get("fixtures") or {"shared": conformance.get("fixture") or {}}
-    for k in fixtures:
-        if field_ok(k):
-            yield ("struct:c.fixtures", "case_field", k, k)
     for table in ("inputs", "outputs", "roles", "estimator_list_words"):
         for k, v in (plans["words"][table] or {}).items():
             if field_ok(k) and isinstance(v, int):
@@ -1589,22 +1210,64 @@ def render(manifest, conformance, function_conformance=None):
     plans = plan.build_plans(manifest, conformance, function_conformance)
     estimators, functions, constants, folders, left = offer_all(plans)
     out = {}
+    schemas = []
     for e in estimators:
         out[PKG + "%s.m" % e["name"]] = estimator_file(e)
-        out[INTERNAL + "ml_schema_%s.m" % e["name"]] = schema_file(e)
+        schemas.append((e["name"], schema_file(e)))
         for _, c in e["matlab_ctors"]:
-            # (lane wire-gen2, C56: the named constructor's own params, read by Model.construct_named; the file by
-            # the core's constructor name, lane adapter-names: the static method may be renamed, the file is not)
+            # (lane wire-gen2, C56: the named constructor's own params, read by Model.construct_named; its data by
+            # the core's constructor name, lane adapter-names: the static method may be renamed, the data's key is not)
             fname = "%s__%s" % (e["name"], c["constructs"][1])
-            out[INTERNAL + "ml_schema_%s.m" % fname] = schema_file(c, fname)
+            schemas.append((fname, schema_file(c, fname)))
+    # lane adapters-thin (Layer 2): ONE data file of every estimator's schema (a local function each, Model.schema_of
+    # reads it once per name), instead of one ml_schema_<E>.m per estimator; the classdef files stay (the API)
+    out[INTERNAL + "ml_schema_data.m"] = schema_data_file(schemas)
     for f in functions:
         out[f["matlab_dir"] + "%s.m" % f["matlab_name"]] = function_file(f)
+    # (Layer 2 / Layer 3: every function's spec in ONE data file, read by its function file once and by run_tests.m)
+    out[INTERNAL + "ml_function_spec.m"] = function_spec_file(functions)
     for c in constants:
         out[c["matlab_dir"] + "%s.m" % c["matlab_name"]] = constant_file(c)
     out.update(verify_files(plans["verify"], folders))  # ABI 12 (lane CORE-VERIFY)
     out[INTERNAL + "ml_generated.m"] = generated_file(plans["words"], left)
-    out[ROOT + "tests/conformance_generated.m"] = conformance_m(plans["conformance"] or {}, plans["estimators"],
-                                                                {e["name"] for e in estimators})
-    out[ROOT + "tests/function_conformance_generated.m"] = function_conformance_m(plans["function_conformance"],
-                                                                                  plans["words"], functions)
+    # (lane adapters-thin Layer 3: no tests/conformance_generated.m / function_conformance_generated.m: run_tests.m
+    # reads src/capi/tests/conformance.cases itself)
     return out
+
+
+def schema_data_file(schemas):
+    """+internal/ml_schema_data.m (lane adapters-thin Layer 2): `ml_schema_data(name)` the schema struct of the
+    estimator (or named constructor "Class__ctor") `name`, [] for none; each schema a local function (schema_file's
+    text), chosen by one switch."""
+    lines = ["function s = ml_schema_data(name)",
+             "%ML_SCHEMA_DATA  The data +mojolearn/Model.m reads about every estimator (from capi/mojolearn_api.json):",
+             "% the schema of `name` ('Class' or a named constructor's 'Class__ctor'), [] for none. Model.schema_of reads",
+             "% each name once per session.", HEAD, "",
+             "switch name"]
+    for name, _ in schemas:
+        lines += ["    case %s" % m_str(name), "        s = ml_schema_%s();" % name]
+    lines += ["    otherwise", "        s = [];", "end", "end", ""]
+    for _, text in schemas:
+        lines.append(text)
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def function_spec_file(functions):
+    """+internal/ml_function_spec.m (lane adapters-thin Layers 2 and 3): `ml_function_spec(path)` a struct of the
+    function's spec (function_spec: what Model.call_function reads), its MATLAB name, its position outputs (expected
+    1-based by run_tests.m) and its required array count; `ml_function_spec()` every path."""
+    lines = ["function out = ml_function_spec(path)",
+             "%ML_FUNCTION_SPEC  Every public function's data: ml_function_spec(path) its spec (what",
+             "% mojolearn.Model.call_function reads), MATLAB name, position outputs and required array count;",
+             "% ml_function_spec() every path. Each function file reads its own entry once per session.", HEAD, "",
+             "if nargin == 0",
+             "    out = %s;" % m_cellstr(sorted(f["path"] for f in functions)),
+             "    return;", "end",
+             "switch path"]
+    for f in functions:
+        lines += ["    case %s" % m_str(f["path"]),
+                  "        out = struct('spec', {%s}, 'name', %s, 'positions', {%s}, 'required', %d);" % (
+                      function_spec(f), m_str(matlab_qualified(f)), m_cellstr(f.get("position_outputs") or []),
+                      sum(1 for a in f["public_arrays"] if not a["optional"]))]
+    lines += ["    otherwise", "        out = [];", "end", "end"]
+    return "\n".join(lines) + "\n"

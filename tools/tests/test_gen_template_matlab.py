@@ -84,8 +84,8 @@ def test_estimator_class_constructor_properties_and_methods():
 def test_schema_file_types_and_method_forms():
     kn = method("kneighbors", outputs=[{"name": "distances", "kind": "rows"}, {"name": "indices", "kind": "rows"}],
                 params=[{"name": "n_neighbors", "value": "int|None"}])
-    text = render(manifest([estimator(methods=[fit(), kn])]))[PKG + "+internal/ml_schema_Est.m"]
-    assert text.startswith("function s = ml_schema_Est()\n")
+    text = render(manifest([estimator(methods=[fit(), kn])]))[PKG + "+internal/ml_schema_data.m"]
+    assert "\nfunction s = ml_schema_Est()\n" in text  # (lane adapters-thin Layer 2: a local function of the one file)
     assert "s.param_names = {'alpha'};" in text and "s.param_types = {'float'};" in text
     assert ("s.method_info{2} = struct('call', 'result', 'outputs', {{'distances', 'indices'}}, 'param_names', "
             "{{'n_neighbors'}}, 'param_types', {{'int|None'}}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}") in text
@@ -123,6 +123,8 @@ def test_function_file_spec_module_and_left():
     files = render(manifest([estimator()], functions=[top, f]))
     text = files[PKG + "+metrics/r2_score.m"]
     assert "mojolearn.Model.call_function('metrics.r2_score', spec, varargin{:});" in text
+    # (lane adapters-thin Layer 2: the spec lives in the one data file +internal/ml_function_spec.m)
+    text = files[PKG + "+internal/ml_function_spec.m"] + text
     assert "'positional', {{'y_true', 'y_pred'}}" in text
     assert "'array_ranks', [1, 12]" in text
     header = files[PKG + "+internal/ml_generated.m"]
@@ -155,22 +157,6 @@ def test_literals_exact():
     assert mt.m_doubles([]) == "zeros(1, 0)"
 
 
-def test_stated_values_keep_their_kind():
-    # an int is an int64 (an exact INT whatever the parameter's type); a whole float goes as Model.as_float (else the
-    # gateway would send it as an INT where the parameter takes an int); a fraction and a non-finite as literals
-    assert mt.stated_m("int", "3") == ("int64(3)", None)
-    assert mt.stated_m("float", 2.0) == ("mojolearn.Model.as_float(2)", None)
-    assert mt.stated_m("float", 0.5) == ("0.5", None)
-    assert mt.stated_m("float", "inf") == ("Inf", None)
-    assert mt.stated_m("None", "") == ("[]", None)
-    # MATLAB holds [5] and 5 alike, a 1 x n matrix as a row vector: the case's rank is stated (Model.shaped), so a
-    # list of one and a one-row matrix reach the core in the case's rank (audit-matlab)
-    assert mt.stated_m("integers", [5]) == ("mojolearn.Model.shaped(int64([5]), [1])", None)
-    assert mt.stated_m("array", [[1, 2, 3]]) == ("mojolearn.Model.shaped([1, 2, 3], [1, 3])", None)
-    assert mt.stated_m("array", [[1, 2], [3, 4]]) == ("[1, 2; 3, 4]", None)
-    assert mt.stated_m("array", [1, 2]) == ("[1, 2]", None)
-
-
 def test_wrap_never_splits_a_quoted_text():
     items = ["a, b %d" % k for k in range(40)]
     text = mt.m_cellstr(items)
@@ -178,53 +164,23 @@ def test_wrap_never_splits_a_quoted_text():
         assert "'a, b %d'" % k in text
 
 
-def test_conformance_case_values():
-    conf = {"schema_hash": 7, "fixtures": {"shared": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "y": [0.0, 1.0],
-                                                      "y_codes": [0, 1]}},
-            "estimators": [{"name": "Est", "fixture": "shared", "construct": [{"param": "n", "kind": "int",
-                                                                               "value": 2}],
-                            "refusal": {"param": "alpha", "kind": "float", "value": -1.5, "stage": "fit",
-                                        "text": "ValueError: x"},
-                            "unknown_keyword": "u", "labels": False, "targets": 0, "fit_form": 1},
-                           {"name": "Est2", "fixture": "shared", "skip": "own_smoke"}]}
-    est2 = estimator(name="Tup")
-    conf["estimators"].append({"name": "Tup", "fixture": "shared",
-                               "construct": [{"param": "r", "kind": "numbers", "value": [1.0]}],
-                               "unknown_keyword": "u"})
-    text = render(manifest([estimator(), est2]), conformance=conf)["matlab/mojolearn/tests/conformance_generated.m"]
-    assert "e.construct = {'n', int64(2)};" in text
-    assert "e.value = -1.5;" in text and "e.fit_form = 'y_only';" in text
-    assert "'Est2', 'own_smoke'" in text
-    assert "e.construct = {'r', mojolearn.Model.shaped([1], [1])};" in text
-    # the replay's coverage list: every generated class (run_tests.m fails on one with neither a case nor a reason)
-    assert "c.offered = {'Est', 'Tup'};" in text
-    assert "c.fixtures.shared = struct('rows', 2, 'cols', 1, 'x', [0, 1]" in text
-
-
-def test_function_cases_arrays_and_refusal():
+def test_one_schema_data_file_and_one_function_spec_file():
+    # lane adapters-thin: Layer 2 (one data file of every estimator's schema, a local function each; every function's
+    # spec in one data file its function file reads once) and Layer 3 (no generated case file: run_tests.m reads
+    # src/capi/tests/conformance.cases)
     f = {"path": "f", "module": "", "name": "f", "doc": "F.",
          "signature": [{"name": "x", "array": True, "keyword_only": False}],
          "arrays": [{"name": "x", "dtypes": ["F64"], "rank": 2}], "params": [{"name": "k", "value": "int"}],
          "outputs": [{"name": "y", "kind": "array"}]}
-    doc = {"schema_hash": 7, "functions": [{"function": "f", "unknown_keyword": "TypeError: u",
-                                            "refusal": {"param": "k", "kind": "int", "value": "3", "text": "bad"},
-                                            "cases": [{"source": "s", "values": [{"key": "k", "kind": "int",
-                                                                                  "integer": 2}],
-                                                       "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 2,
-                                                                   "data": [1, 2, 3, 0.1]},
-                                                                  {"key": "t", "dtype": "TEXT", "rows": 2, "cols": 0,
-                                                                   "data": ["a", "b"]}],
-                                                       "expect": [{"name": "y", "values": [1.0], "tolerance": 0}]}]},
-                                           {"function": "g", "skip": "C path: owed"}]}
-    text = render(manifest([estimator()], functions=[f]), function_conformance=doc)[
-        "matlab/mojolearn/tests/function_conformance_generated.m"]
-    assert "k.values = {'k', int64(2)};" in text
-    assert "arr(hex2num({" in text and ", [2, 2])" in text
-    assert "{'a'; 'b'}" in text
-    assert "f.refusal = struct('param', 'k', 'value', {int64(3)}, 'text', 'bad');" in text
-    assert "f.skip = 'C path: owed';" in text
-    assert "function a = arr(data, shape)" in text
-    assert "fc.offered = {'f'};" in text  # the replay's coverage list (run_tests.m function_coverage)
+    files = render(manifest([estimator(), estimator(name="Tup")], functions=[f]))
+    data = files[PKG + "+internal/ml_schema_data.m"]
+    assert data.startswith("function s = ml_schema_data(name)\n")
+    assert "    case 'Est'\n        s = ml_schema_Est();" in data and "function s = ml_schema_Tup()" in data
+    assert not any("ml_schema_Est.m" in name or "conformance_generated" in name for name in files)
+    spec = files[PKG + "+internal/ml_function_spec.m"]
+    assert "    case 'f'\n        out = struct('spec', {struct(" in spec and "'name', 'mojolearn.f'" in spec
+    assert "out = {'f'};" in spec
+    assert "entry = mojolearn.internal.ml_function_spec('f');" in files[PKG + "f.m"]
 
 
 def test_container_forms():
@@ -241,7 +197,7 @@ def test_container_forms():
     shape = method("shape", inputs=(), outputs=[{"name": "shape", "kind": "array", "container": "tuple",
                                                  "item_types": ["int"]}])
     files = render(manifest([estimator(attributes=attrs, methods=[fit(), method("predict"), shape])]))
-    schema = files[PKG + "+internal/ml_schema_Est.m"]
+    schema = files[PKG + "+internal/ml_schema_data.m"]
     # lane adapters-thin (K4): an attribute's container (tuple, rows, csr) is the core's nested RESULT: no spec; a
     # keyed STATE attribute names its keys attribute (plan `keyed_states`)
     assert "s.container_names" not in schema and "'csr_shape'" not in schema
@@ -254,7 +210,8 @@ def test_container_forms():
          "arrays": [{"name": "x", "dtypes": ["F64"], "rank": 2}], "params": [],
          "outputs": [{"name": "edges", "kind": "array", "split_by": "n_bins", "split_minus": -1},
                      {"name": "n_bins", "kind": "array"}]}
-    text = render(manifest([estimator()], functions=[f]))[PKG + "+prep/bin_edges.m"]
+    out = render(manifest([estimator()], functions=[f]))
+    text = out[PKG + "+prep/bin_edges.m"] + out[PKG + "+internal/ml_function_spec.m"]  # (Layer 2: the spec's file)
     assert "'output_names', {{'edges'}}" in text  # the core's sizes output is never offered
     # (K3: the core cuts; the output is read nested, no split spec)
     assert "'nested_names', {{'edges'}}" in text and "'split_by'" not in text
@@ -268,7 +225,7 @@ def test_round2_method_keys():
     fitk = fit(fit_keywords_of="estimator")
     fc = method("forecast", inputs=("exog",))
     files = render(manifest([estimator(methods=[fitk, pred, fc])]))
-    schema = files[PKG + "+internal/ml_schema_Est.m"]
+    schema = files[PKG + "+internal/ml_schema_data.m"]
     assert "'exog_series_from'" not in schema
     assert "X may be an n x c x h x w array of images." in mt.method_doc(mt.plan.method_plan(pred))
     assert "fit keywords of the estimator given as estimator" in mt.method_doc(mt.plan.method_plan(fitk))
@@ -284,7 +241,7 @@ def test_table_x_reads_the_plan():
     assert mt.plan.method_plan(method("sample", inputs=()))["x_table"] is False
     gb = estimator("GB", family="GBDT")
     files = render(manifest([estimator(), gb]))
-    schema = files[PKG + "+internal/ml_schema_Est.m"]
+    schema = files[PKG + "+internal/ml_schema_data.m"]
     assert mt.method_info(mt.plan.method_plan(method("predict"))).endswith(", 'x_table', true)")
     assert "'x_table'" not in mt.method_info(mt.plan.method_plan(method("sample", inputs=())))
     assert "'x_table', true" in schema
@@ -307,7 +264,8 @@ def test_round2_function_output_keys():
                      {"name": "indices_train_ends", "kind": "array"},
                      {"name": "members", "kind": "array", "split_by": "offsets", "split_ends": "offsets"},
                      {"name": "offsets", "kind": "array"}]}
-    text = render(manifest([estimator()], functions=[f]))[PKG + "+model_selection/cross_validate.m"]
+    out = render(manifest([estimator()], functions=[f]))
+    text = out[PKG + "+model_selection/cross_validate.m"] + out[PKG + "+internal/ml_function_spec.m"]
     assert "'bool_outputs', {{'packed'}}" in text
     assert "'state_names', {{'estimator'}}, 'state_families', {{'estimator_family'}}" in text
     assert "'handle_names', {{'splitter'}}, 'handle_families', [37], 'handle_given', {{'cv'}}" in text

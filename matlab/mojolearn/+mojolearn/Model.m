@@ -3,7 +3,7 @@
 % Model.m: THE MATLAB ADAPTER'S RUNTIME (hand-written, generic; lane matlab-adapter, 2026-12-06). Mojolearn is beta.
 % Every estimator class mojolearn.<Estimator> is a subclass GENERATED from capi/mojolearn_api.json
 % (tools/ops/adapter_templates/matlab_template.py), and so are the data this class reads about each estimator
-% (+mojolearn/+internal/ml_schema_<Estimator>.m) and the core's words (+mojolearn/+internal/ml_generated.m). This file
+% (+mojolearn/+internal/ml_schema_data.m) and the core's words (+mojolearn/+internal/ml_generated.m). This file
 % names no estimator, parameter, default, choice or attribute storage: the core makes each model BY NAME from named
 % values (its defaults, checks, refusal texts and stages: a MATLAB error carries the core's text, its identifier
 % mojolearn:<Python class word>), fits and calls it by operation, and reads its attributes by name, through the one MEX
@@ -722,8 +722,9 @@ classdef Model < handle
         end
 
         function s = schema_of(estimator)
-            % The generated data of an estimator (+mojolearn/+internal/ml_schema_<Estimator>.m), read once per session;
-            % an estimator the MATLAB classes do not offer (a state the core handed out) has the empty schema.
+            % The generated data of an estimator (+mojolearn/+internal/ml_schema_data.m, ONE data file of every
+            % estimator's schema: lane adapters-thin Layer 2), read once per name per session; an estimator the MATLAB
+            % classes do not offer (a state the core handed out) has the empty schema.
             persistent cache;
             if isempty(cache)
                 cache = containers.Map('KeyType', 'char', 'ValueType', 'any');
@@ -732,10 +733,9 @@ classdef Model < handle
                 s = cache(estimator);
                 return;
             end
-            try
-                % (lane wire-gen2, C56: a named constructor "Class.ctor" has its file ml_schema_Class__ctor)
-                s = feval(['mojolearn.internal.ml_schema_' strrep(estimator, '.', '__')]);
-            catch
+            % (lane wire-gen2, C56: a named constructor "Class.ctor" has its data under 'Class__ctor')
+            s = mojolearn.internal.ml_schema_data(strrep(estimator, '.', '__'));
+            if isempty(s)
                 s = mojolearn.Model.empty_schema(estimator);
             end
             cache(estimator) = s;
