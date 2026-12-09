@@ -13,7 +13,7 @@
 # sha256sum / shasum.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-DIR="$ROOT/training/corpus/cpython312_lib"
+DIR="$ROOT/src/training/corpus/cpython312_lib"
 URL="https://www.python.org/ftp/python/3.12.0/Python-3.12.0.tgz"
 TARBALL_SHA="51412956d24a1ef7c97f1cb5f70e185c13e3de1f50d131c0aac6338080687afb"
 CORPUS_SHA="f08d783cac53829be0da6def7ac74947f3e339915dfee7ca8d8db5ee344fc956"

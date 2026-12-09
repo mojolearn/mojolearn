@@ -417,7 +417,7 @@ def inventory(root=REPO):
     return api_inventory(root)
 
 
-API_JSON = "capi/mojolearn_api.json"
+API_JSON = "src/capi/mojolearn_api.json"  # repository-relative (the sources are under src/ since 2026-12-09)
 
 
 def api_inventory(root=REPO):

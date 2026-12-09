@@ -133,7 +133,7 @@ emit_card() {
     if MOJOLEARN_GEMM_CARD_ARM="$_arm" MOJOLEARN_IDENTITY_TRACE="$_card" \
         "$_runner" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} \
         ${MOJOLEARN_MOJO_DEFINES:-} $EXTRA_DEFINES \
-        -I . "$CARD_MAIN" > "$_log" 2>&1; then
+        -I src -I . "$CARD_MAIN" > "$_log" 2>&1; then
         :
     else
         echo "  arm $_arm: RUN FAILED (log $_log)"
