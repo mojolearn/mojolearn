@@ -5399,7 +5399,17 @@ def _estimator_param_names_locked(state: Int, deep: Int, buf: Int, cap: Int, len
             return column_call6(_fwd(_FW_PARAM_NAMES, "mojolearn_estimator_param_names", entry[].library), state, deep, buf, cap, length,
                                 count)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
-        var names = member_host_param_names(entry[].record, deep != 0)
+        var listed = member_host_param_names(entry[].record, deep != 0)
+        # lane capi-root2 (thin6-g3 T6, thin7-core FOR 5): only the keys get_param answers for THIS state (a key whose
+        # read is refused, a nested state's key the core keeps no value for, is not listed), so no adapter catches a
+        # read's refusal to skip a key. One read per key, once per get_params (the adapter reads each key after this)
+        var names = List[String](capacity=len(listed))
+        for k in range(len(listed)):  # small-loop(the keys of one get_params)
+            try:
+                _ = member_host_param_value(entry[].record, listed[k])
+                names.append(listed[k].copy())
+            except:
+                pass
         var joined = String("")
         for k in range(len(names)):  # small-loop(the keys of one get_params)
             if k > 0:
@@ -5614,13 +5624,16 @@ def _param_value(entry: MemberStatePtr, key: Int) raises -> SchemaValue:
         for j in range(len(e.params)):  # small-loop(the estimator's params, once per such read)
             if e.params[j].name == wanted and e.params[j].positions:
                 var base = entry[].index_base
-                if value.kind == SCHEMA_VALUE_INT:
+                # (lane capi-root2: -1, no position in every base (decided item 4), is answered as -1)
+                if value.kind == SCHEMA_VALUE_INT and value.integer != -1:
                     value.integer += Int64(base)
                     value.number += Float64(base)
                 for k in range(len(value.numbers)):  # small-loop(the value's positions)
-                    value.numbers[k] += Float64(base)
+                    if value.numbers[k] != -1.0:
+                        value.numbers[k] += Float64(base)
                 for k in range(len(value.exact)):  # small-loop(the value's exact positions)
-                    value.exact[k] += Int64(base)
+                    if value.exact[k] != -1:
+                        value.exact[k] += Int64(base)
     return value^
 
 
