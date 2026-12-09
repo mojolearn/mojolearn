@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE METRICS / STATS FUNCTION UNIT of the split C library (lane split-build round 3, 2026-12-08: from the classical
+unit, split by rows file; core/split_unit.mojo): the function tables of the metrics rows, f1 (metrics functions), f2a
+(stats, preprocessing functions), f8 (model selection) and misca (host models, CV tools), with
+core/function_route_rows.mojo's statements for them. No member family. Exports `mjunit_metricsfn_v1` only."""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.split_unit import (
+    SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, split_int, split_unit_hello, split_put_function_route, split_put_result,
+    split_unit_fail, split_table_at, split_not_here,
+)
+from core.split_unit_map import SPLIT_UNIT_METRICSFN
+from core.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route
+from core.function_rows_f1 import fn_f1_route_serves, fn_f1_route
+from core.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route
+from core.function_rows_f8 import fn_f8_route_serves, fn_f8_route
+from core.function_rows_misca import fn_misca_route_serves, fn_misca_route
+
+
+def _function_route(table_at: Int, route_at: Int) raises:
+    var table = split_table_at(table_at)
+    if fn_metrics_route_serves(table[]):
+        split_put_function_route(route_at, fn_metrics_route(table[]))
+    elif fn_f1_route_serves(table[]):
+        split_put_function_route(route_at, fn_f1_route(table[]))
+    elif fn_f2a_route_serves(table[]):
+        split_put_function_route(route_at, fn_f2a_route(table[]))
+    elif fn_f8_route_serves(table[]):
+        split_put_function_route(route_at, fn_f8_route(table[]))
+    elif fn_misca_route_serves(table[]):
+        split_put_function_route(route_at, fn_misca_route(table[]))
+    else:
+        raise split_not_here("metricsfn", "the function entry table '" + table[] + "'")
+
+
+def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_METRICSFN, aa, na)
+    elif operation == SPLIT_OP_FN_ROUTE:
+        _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
+        split_put_result(result, 1)
+    else:
+        raise split_not_here("metricsfn", "operation " + String(operation) + " (it holds no member family)")
+
+
+@export
+def mjunit_metricsfn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                        context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        _answer(operation, aa, na, pp, np, result)
+        return 0
+    except problem:
+        return split_unit_fail(problem, context, sink)
