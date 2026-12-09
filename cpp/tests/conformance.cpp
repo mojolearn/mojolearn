@@ -26,6 +26,7 @@
 // shard, as many shards as the host has cores (cpp/CMakeLists.txt MOJOLEARN_CPP_TEST_SHARDS). Processes, not threads:
 // the C library lets a family without MOJOLEARN_GIL_FREE run one operation at a time per process. The case file is read
 // once per process (one pass, seconds), then each shard replays its records.
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <complex>
@@ -34,7 +35,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
-#include <fstream>
 #include <limits>
 #include <memory>
 #include <string>
@@ -140,9 +140,53 @@ const char *case_file_path() {
     return given != nullptr && *given != '\0' ? given : MOJOLEARN_CASES_FILE;
 }
 
+/// One record's arena checked whole before any Node reads it (lane thin3-g1 audit: conformance_reader.h stops an array /
+/// object at the line's end and takes any token kind, so a short count or an unknown word would read past the items):
+/// every node's kind is one of the format's words, every container's items lie inside its own subtree and are as many
+/// as its count, every object item is keyed. A record that fails is a malformed case file: the run fails.
+bool well_formed(const cr_record &r, std::string &why) {
+    static const char words[] = "ntfidsao";
+    if (r.root < 0 || r.root >= r.n_nodes) {
+        why = std::string("a record of kind ") + r.kind + " holds no value";
+        return false;
+    }
+    for (std::int64_t n = 0; n < r.n_nodes; ++n) {  // small-loop(one record's nodes, once at load)
+        const cr_node &node = r.nodes[n];
+        if (node.kind == '\0' || std::strchr(words, node.kind) == nullptr) {
+            why = std::string("a record of kind ") + r.kind + " holds the unknown word <" + node.kind + ">";
+            return false;
+        }
+        if (node.next <= n || node.next > r.n_nodes) {
+            why = std::string("a record of kind ") + r.kind + " has a value outside the record";
+            return false;
+        }
+        if (node.kind != 'a' && node.kind != 'o') continue;
+        std::int64_t at = node.first;
+        for (std::int64_t k = 0; k < node.count; ++k) {  // small-loop(one container's items)
+            if (at <= n || at >= node.next) {
+                why = std::string("a record of kind ") + r.kind + " counts " + std::to_string(node.count) +
+                      " items and holds " + std::to_string(k);
+                return false;
+            }
+            if (node.kind == 'o' && r.nodes[at].key == nullptr) {
+                why = std::string("a record of kind ") + r.kind + " has an object item with no key";
+                return false;
+            }
+            at = r.nodes[at].next;
+        }
+        if (node.count < 0 || at != node.next) {
+            why = std::string("a record of kind ") + r.kind + " holds other items than its count " +
+                  std::to_string(node.count);
+            return false;
+        }
+    }
+    return true;
+}
+
 /// Reads the case file once: every record by its kind, the header's counts checked (a file replayed short fails).
 bool load(CaseFile &cases) {
     cr_file f;
+    // (cr_open reads $MOJOLEARN_CASES first, as case_file_path())
     if (!cr_open(&f, MOJOLEARN_CASES_FILE)) {
         cases.error = std::string("cannot open the case file ") + case_file_path();
         return false;
@@ -151,6 +195,11 @@ bool load(CaseFile &cases) {
     while (cr_next(&f, &r)) {
         cases.records.push_back(r);  // the deque owns the record now (freed once, by ~CaseFile)
         const cr_record *held = &cases.records.back();
+        std::string why;
+        if (!well_formed(*held, why)) {
+            cases.error = why;
+            break;
+        }
         const Node root{held, held->root};
         switch (held->kind) {
         case 'F': cases.fixtures.push_back(root); break;
@@ -165,22 +214,15 @@ bool load(CaseFile &cases) {
                                                   {'S', cases.splits.size()}, {'V', cases.verify.size()},
                                                   {'X', cases.functions.size()}};
     for (const auto &k : kinds) {
-        if (cr_count(&f, k.first) != static_cast<std::int64_t>(k.second)) {
+        if (cases.error.empty() && cr_count(&f, k.first) != static_cast<std::int64_t>(k.second)) {
             cases.error = std::string("the header counts ") + std::to_string(cr_count(&f, k.first)) + " " + k.first +
                           " records, the file holds " + std::to_string(k.second);
         }
     }
+    // the header's "# schema_hash <n> function_schema_hash <n>", as the reader read it (no second pass over the file)
+    cases.schema_hash = static_cast<std::int64_t>(f.schema_hash);
     cr_close(&f);
-    // the header's "# schema_hash <n> function_schema_hash <n>" (the reader keeps only the counts)
-    std::ifstream in(case_file_path());
-    std::string line;
-    while (std::getline(in, line) && !line.empty() && line[0] == '#') {
-        const std::string word = "# schema_hash ";
-        if (line.compare(0, word.size(), word) == 0) {
-            cases.schema_hash = std::strtoll(line.c_str() + word.size(), nullptr, 10);
-        }
-    }
-    if (cases.fixtures.size() != 1) cases.error = "the case file holds no single fixture record";
+    if (cases.error.empty() && cases.fixtures.size() != 1) cases.error = "the case file holds no single fixture record";
     return cases.error.empty();
 }
 
@@ -339,10 +381,17 @@ bool case_value(const std::string &kind, const Node &v, std::int64_t cols, Value
 /// A {param, kind, value, cols} list as Keywords; false (with `why`) when one has no C++ form.
 bool keywords_of(const Node &list, Keywords &out, std::string &why) {
     static const char *const kinds[] = {"int", "float", "bool", "str", "None", "numbers", "array"};
+    // the case file's other kind words: known, no C++ Value of the kind passes them (the case is LEFT with its reason)
+    static const char *const unpassed[] = {"bytes", "dict", "texts", "integers", "numeric_dict", "tree", "none"};
     for (const Node &item : list.items()) {
         const std::string kind = item.get("kind").text(), param = item.get("param").text();
-        bool known = false;
+        bool known = false, left = false;
         for (const char *k : kinds) known = known || kind == k;
+        for (const char *k : unpassed) left = left || kind == k;
+        if (!known && !left) {
+            // a word the case file's grammar does not have: the file is newer than this runner, never a silent skip
+            check::fail(__LINE__, param + " has the unknown kind word <" + kind + ">");
+        }
         if (!known) {
             why = param + " has kind " + kind + ", which the C++ replay does not pass";
             return false;
@@ -532,7 +581,11 @@ bool member_case(const Node &e, const std::vector<Fixture> &fixtures, Case &c, s
         c.fit_form = FitForm::y_only;
     } else if (word == "label_counts") {
         c.fit_form = FitForm::label_counts;
+    } else if (word == "y_column" || word == "y_pairs" || word == "epochs") {
+        left = name + ": fit_form " + word + " has no replay in cpp/tests/conformance.cpp";
+        return false;
     } else {
+        check::fail(__LINE__, name + ": the unknown fit_form word <" + word + ">");
         left = name + ": fit_form " + word + " has no replay in cpp/tests/conformance.cpp";
         return false;
     }
@@ -548,6 +601,10 @@ bool member_case(const Node &e, const std::vector<Fixture> &fixtures, Case &c, s
             c.param = r.get("param").text();
             c.stage = r.get("stage").text();
             c.text = r.get("text").text();
+            if (c.stage != "construct" && c.stage != "fit" && c.stage != "fit_data" && c.stage != "fit_xy" &&
+                c.stage != "call") {
+                check::fail(__LINE__, name + ": the unknown refusal stage word <" + c.stage + ">");
+            }
         } else {
             note(name + ": its refusal case: " + why);
         }
@@ -903,6 +960,11 @@ void member_record(const Node &e, const std::vector<Fixture> &fixtures, const mo
         note(name + ": " + word);  // a spec value (no fit), a nested-only or own-smoke case: never silent
         return;
     }
+    if (!word.empty() || (skip.kind() == 'i' && skip.integer() != 0)) {
+        check::fail(__LINE__, name + ": the unknown skip word <" + (word.empty() ? std::to_string(skip.integer()) : word) +
+                                  ">");
+        return;
+    }
     Case c;
     std::string left;
     if (!member_case(e, fixtures, c, left)) {
@@ -1060,7 +1122,33 @@ bool case_array(const Node &a, CaseArray &out, std::string &why) {
         return false;
     }
     why += inner;
-    return ok;
+    if (!ok) return false;
+    // (lane thin3-g1 audit) the elements are as many as the extents say: the Input views them, so a short array would
+    // read past its vector; a malformed case fails the run, never a LEFT
+    std::int64_t want = 1;
+    if (std::holds_alternative<std::string>(out.data)) {
+        want = out.rows;  // a TEXT array: rows values (its cols is the byte width)
+    } else if (!out.shape.empty()) {
+        for (std::int64_t e : out.shape) want *= e;
+    } else {
+        want = out.rows * (out.cols > 0 ? out.cols : 1);
+    }
+    const std::int64_t held = std::visit(
+        [](const auto &d) -> std::int64_t {
+            using D = std::decay_t<decltype(d)>;
+            if constexpr (std::is_same_v<D, std::string>) {
+                return static_cast<std::int64_t>(std::count(d.begin(), d.end(), '\0'));
+            } else {
+                return static_cast<std::int64_t>(d.size());
+            }
+        },
+        out.data);
+    if (held < want || want < 0) {  // (more elements than the extents: the view reads only its extents)
+        check::fail(__LINE__, why + "holds " + std::to_string(held) + " elements, its extents " + std::to_string(want));
+        why += "its element count is not its extents'";
+        return false;
+    }
+    return true;
 }
 
 /// A case's named value {key, kind, integer | number | text | tuple | texts | integers}.
