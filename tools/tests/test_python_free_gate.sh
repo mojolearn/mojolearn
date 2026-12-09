@@ -28,14 +28,16 @@ chmod +x "$stubs"/*
 export PATH="$stubs:$PATH"
 
 tree=$scratch/tree
-mkdir -p "$tree/tools" "$tree/bindings" "$tree/core"
+mkdir -p "$tree/tools" "$tree/tests" "$tree/core"
 cp "$repo/tools/python_free_dirs.sh" "$repo/tools/python_free_doors.txt" "$tree/tools/"
-# A clean kernel, a listed entry table, a clean RUN module, and a binding that
-# imports Python (allowed: bindings/ holds UNPACK/PACK).
+# A clean kernel, a listed entry table, a clean RUN module under tests/ (a tree the
+# kernel check skips, so only the RUN-module rule judges it), and a test file that
+# imports Python (allowed: tests/ is never built into the library). The old
+# package's tree bindings/ played that part until it was deleted (2026-12-08).
 printf 'def kernel(x: Int) -> Int:\n    return x + 1\n' > "$tree/core/clean_kernel.mojo"
 printf 'def entry(x: Int) -> Int:\n    return x\n' > "$tree/core/demo_entry_table.mojo"
-printf 'def run(x: Int) -> Int:\n    return x\n' > "$tree/bindings/demo_run.mojo"
-printf 'from python import PythonObject\n\ndef unpack(o: PythonObject):\n    pass\n' > "$tree/bindings/demo_unpack.mojo"
+printf 'def run(x: Int) -> Int:\n    return x\n' > "$tree/tests/demo_run.mojo"
+printf 'from python import PythonObject\n\ndef unpack(o: PythonObject):\n    pass\n' > "$tree/tests/demo_boundary.mojo"
 git -C "$tree" init -q
 git -C "$tree" add -A
 git -C "$tree" -c user.name=test -c user.email=test@localhost commit -q -m clean
@@ -64,23 +66,31 @@ rc=$?
 git -C "$tree" rm -q core/scratch_kernel.mojo
 git -C "$tree" -c user.name=test -c user.email=test@localhost commit -q -m unplant
 
-# 4. A RUN module in bindings/ that imports Python (the *_run.mojo pattern).
-printf '%s\n' "$plant" >> "$tree/bindings/demo_run.mojo"
+# 4. A RUN module under tests/ that imports Python (the *_run.mojo pattern).
+printf '%s\n' "$plant" >> "$tree/tests/demo_run.mojo"
 bash "$tree/tools/python_free_dirs.sh" > "$scratch/run.log" 2>&1
 rc=$?
-[ $rc = 1 ] && grep -q 'bindings/demo_run.mojo' "$scratch/run.log" \
-    && pass "a *_run.mojo in bindings/ that imports Python is refused" || fail "*_run.mojo refused (rc $rc)"
-git -C "$tree" checkout -q -- bindings/demo_run.mojo
+[ $rc = 1 ] && grep -q 'tests/demo_run.mojo' "$scratch/run.log" \
+    && pass "a *_run.mojo under tests/ that imports Python is refused" || fail "*_run.mojo refused (rc $rc)"
+git -C "$tree" checkout -q -- tests/demo_run.mojo
 
 # 5. A listed door that imports Python, and a listed door that does not exist.
-printf 'bindings/demo_door.mojo\nbindings/gone.mojo\n' >> "$tree/tools/python_free_doors.txt"
-printf '%s\n' "$plant" > "$tree/bindings/demo_door.mojo"
+printf 'tests/demo_door.mojo\ntests/gone.mojo\n' >> "$tree/tools/python_free_doors.txt"
+printf '%s\n' "$plant" > "$tree/tests/demo_door.mojo"
 bash "$tree/tools/python_free_dirs.sh" > "$scratch/door.log" 2>&1
 rc=$?
-[ $rc = 1 ] && grep -q 'bindings/demo_door.mojo' "$scratch/door.log" && grep -q 'bindings/gone.mojo' "$scratch/door.log" \
+[ $rc = 1 ] && grep -q 'tests/demo_door.mojo' "$scratch/door.log" && grep -q 'tests/gone.mojo' "$scratch/door.log" \
     && pass "a listed door that imports Python, and a missing listed door, are refused" || fail "listed doors (rc $rc)"
-rm -f "$tree/bindings/demo_door.mojo"
+rm -f "$tree/tests/demo_door.mojo"
 git -C "$tree" checkout -q -- tools/python_free_doors.txt
+
+# 5b. A core file that imports a module of the deleted old package.
+printf 'from bindings.demo_door import unpack\n' > "$tree/core/imports_old.mojo"
+bash "$tree/tools/python_free_dirs.sh" > "$scratch/import.log" 2>&1
+rc=$?
+[ $rc = 1 ] && grep -q 'core/imports_old.mojo imports bindings.demo_door' "$scratch/import.log" \
+    && pass "a core file importing bindings.<x> is refused" || fail "bindings import refused (rc $rc)"
+rm -f "$tree/core/imports_old.mojo"
 
 # 6. Outside git (a `git archive` source tree on a box): the plain-grep fallback.
 rm -rf "$tree/.git"
@@ -92,10 +102,10 @@ rc=$?
 [ $rc = 1 ] && grep -q 'core/scratch_kernel.mojo' "$scratch/nogit-kernel.log" \
     && pass "no git: the planted kernel is refused" || fail "no git: planted kernel refused (rc $rc)"
 rm -f "$tree/core/scratch_kernel.mojo"
-printf '%s\n' "$plant" >> "$tree/bindings/demo_run.mojo"
+printf '%s\n' "$plant" >> "$tree/tests/demo_run.mojo"
 bash "$tree/tools/python_free_dirs.sh" > "$scratch/nogit-run.log" 2>&1
 rc=$?
-[ $rc = 1 ] && grep -q 'bindings/demo_run.mojo' "$scratch/nogit-run.log" \
+[ $rc = 1 ] && grep -q 'tests/demo_run.mojo' "$scratch/nogit-run.log" \
     && pass "no git: a *_run.mojo that imports Python is refused" || fail "no git: *_run.mojo refused (rc $rc)"
 
 if [ -e "$scratch/compiler.marker" ]; then

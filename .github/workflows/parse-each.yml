@@ -94,7 +94,7 @@ jobs:
             fi
             # shellcheck disable=SC2086
             pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" --emit llvm --no-optimization -D MOJOLEARN_NUMERIC_IDENTICAL=1 $col \
-              $target -I . -I bindings "$root" -o "out/$stem.ll" > "out/logs/$stem.log" 2>&1
+              $target -I . "$root" -o "out/$stem.ll" > "out/logs/$stem.log" 2>&1
             rc=$?
             rm -f "out/$stem.ll"
             # as host-parse: only the unoptimised lowering's refusals means the file elaborated
