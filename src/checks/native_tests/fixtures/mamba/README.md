@@ -81,7 +81,7 @@ Seed bases are `0x4D616D6261436F72` (Mamba 1),
 (Mamba 3). Case `k` uses `seed_base + 0x1000*k`; composition-row manifests
 record when they reuse their parent's seed and input slice. Exact tensor IDs,
 ranges, overrides, and signed-zero plants live in the manifests and executable
-case tables in `gen_corpus.py`.
+case tables in `tools/oracle/mamba_gen_corpus.py`.
 
 ## Family contracts
 

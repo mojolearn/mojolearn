@@ -7,7 +7,7 @@
 NO DATA FILE IS TRACKED (2026-09-15). The ranges are computed here from the
 running interpreter's standard `unicodedata` and compiled into the tokenizer
 binding as a string constant, so neither the checkout nor a wheel carries a
-table file. `bindings/build_host_family.sh tokenizer` and
+table file. The C library's build (tools/ops/capi_build.sh) and
 `pixi run check-tokenizer` run `tools/tokenizer/gen_unicode_table.sh`, which
 runs this script under a Python whose `unicodedata` is the pinned version.
 

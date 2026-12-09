@@ -325,7 +325,7 @@ def fixture():
         ids = reference_encode(tokens, raw, allow)
         out.append(dict(name=name, text=text, ids=ids, allow_endoftext=allow,
                         roundtrip_ok=reference_decode(tokens, ids) == raw))
-    return dict(encoding=FORMAT, generator="tokenizer/checks/_tokenizer_synthetic.py",
+    return dict(encoding=FORMAT, generator="tools/oracle/tokenizer_synthetic.py",
                 pat_str=PAT_STR, n_vocab=len(tokens) + 1, cases=out)
 
 

@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 #
 # Write src/tokenizer/impl/unicode_table_generated.mojo before anything compiles
-# tokenizer/ (bindings/build_host_family.sh tokenizer, pixi run
+# tokenizer/ (tools/ops/capi_build.sh and the other C library builds, pixi run
 # check-tokenizer). The table comes from Python's standard unicodedata at the
 # version src/tokenizer/impl/unicode_class.mojo pins; see
 # tools/tokenizer/gen_unicode_categories.py.
@@ -12,7 +12,10 @@
 #
 # `--check` (lane src-no-python) is passed to each generator: nothing is written; the class table's text must hash to
 # the pin in src/tokenizer/impl/unicode_class.mojo, and each generated file that exists must be exactly what its
-# generator writes (tools/ops/merge_checks.sh `unicode`, .github/workflows/light-checks.yml).
+# generator writes (tools/ops/merge_checks.sh `unicode`, .github/workflows/light-checks.yml). All three generators
+# are checked and the worst exit is returned. The comparison needs a Python whose unicodedata IS the pinned version:
+# when neither python3 on PATH nor `pixi exec` gives one, `--check` prints one `SKIP gen_unicode_table --check: ...`
+# line (and a GitHub Actions warning) and exits 0, because nothing was compared; it never reads a skip as a pass.
 #
 # Which Python: python3 on PATH when its unicodedata is the pinned version,
 # else a pinned CPython fetched by `pixi exec` (Unicode 16.0.0 is CPython
@@ -22,19 +25,42 @@ cd "$(dirname -- "$0")/../.."
 PINNED_PYTHON="python=3.14"
 want=$(sed -n 's/^comptime UNICODE_VERSION_PINNED = "\([^"]*\)"$/\1/p' src/tokenizer/impl/unicode_class.mojo)
 [ -n "$want" ] || { echo "gen_unicode_table: no UNICODE_VERSION_PINNED in src/tokenizer/impl/unicode_class.mojo" >&2; exit 2; }
+check=0
+for arg in "$@"; do
+    [ "$arg" = "--check" ] && check=1
+done
+
+# run_all PYTHON...: the class table, then the NFC tables of models.Tokenizer (lane lm3b:
+# tools/tokenizer/gen_unicode_nfc.py), then repr(str)'s non-printable ranges (lane lm1b:
+# tools/tokenizer/gen_unicode_printable.py, read by core/py_str_repr.mojo). Writing stops at the first failure; --check
+# runs all three and returns the worst exit.
+run_all() {
+    worst=0
+    for gen in gen_unicode_categories.py gen_unicode_nfc.py gen_unicode_printable.py; do
+        rc=0
+        "$@" "tools/tokenizer/$gen" $args || rc=$?
+        if [ "$rc" -ne 0 ]; then
+            [ "$check" = 1 ] || exit "$rc"
+            [ "$rc" -gt "$worst" ] && worst=$rc
+        fi
+    done
+    exit "$worst"
+}
+args="$*"
+
 if command -v python3 >/dev/null 2>&1 \
     && python3 -c "import sys, unicodedata; sys.exit(unicodedata.unidata_version != '$want')" 2>/dev/null; then
-    # the class table, then the NFC tables of models.Tokenizer (lane lm3b: tools/tokenizer/gen_unicode_nfc.py), then
-    # repr(str)'s non-printable ranges (lane lm1b: tools/tokenizer/gen_unicode_printable.py, read by core/py_str_repr.mojo)
-    python3 tools/tokenizer/gen_unicode_categories.py "$@"
-    python3 tools/tokenizer/gen_unicode_nfc.py "$@"
-    exec python3 tools/tokenizer/gen_unicode_printable.py "$@"
+    run_all python3
 fi
+have=$(python3 -c "import unicodedata; print(unicodedata.unidata_version)" 2>/dev/null || echo "none")
 if ! command -v pixi >/dev/null 2>&1; then
+    if [ "$check" = 1 ]; then
+        echo "SKIP gen_unicode_table --check: python3 on PATH has unicodedata $have, the tables pin $want, and pixi is not installed to fetch $PINNED_PYTHON; nothing was compared"
+        [ -n "${GITHUB_ACTIONS:-}" ] && echo "::warning::gen_unicode_table --check SKIPPED: unicodedata $have is not the pinned $want; nothing was compared"
+        exit 0
+    fi
     echo "gen_unicode_table: python3 on PATH does not have unicodedata $want and pixi is not installed to fetch $PINNED_PYTHON" >&2
     exit 2
 fi
-echo "gen_unicode_table: python3 on PATH is not unicodedata $want; using pixi exec --spec $PINNED_PYTHON" >&2
-pixi exec --spec "$PINNED_PYTHON" -- python3 tools/tokenizer/gen_unicode_categories.py "$@"
-pixi exec --spec "$PINNED_PYTHON" -- python3 tools/tokenizer/gen_unicode_nfc.py "$@"
-exec pixi exec --spec "$PINNED_PYTHON" -- python3 tools/tokenizer/gen_unicode_printable.py "$@"
+echo "gen_unicode_table: python3 on PATH is not unicodedata $want (it has $have); using pixi exec --spec $PINNED_PYTHON" >&2
+run_all pixi exec --spec "$PINNED_PYTHON" -- python3

@@ -81,7 +81,7 @@ the one stated.
 | `checks/tokenizer_check.mojo` | THE GATE |
 | `checks/json_lite.mojo` | just enough JSON to read the fixture. Not a JSON library |
 | `tools/oracle/tokenizer_synthetic.py`, `tools/oracle/tokenizer_bpe_trainer.py` (repository root) | the standalone Python oracles the two gates hold the Mojo encoder and trainer to (standard library only; test tooling, never product code) |
-| `tools/gen_unicode_table.sh`, `tools/gen_unicode_categories.py` | generate `impl/unicode_table_generated.mojo` (not tracked) at build time |
+| `tools/tokenizer/gen_unicode_table.sh`, `tools/tokenizer/gen_unicode_categories.py` (repository root) | generate `impl/unicode_table_generated.mojo` (not tracked) at build time; `--check` writes nothing and compares |
 
 `NOT_IMPLEMENTED.tsv` lists what is deliberately absent.
 
@@ -149,8 +149,8 @@ wrong:
 
 ## The Unicode classes are generated, not tracked
 
-`bindings/build_host_family.sh tokenizer` and `pixi run check-tokenizer` run
-`tools/gen_unicode_table.sh`, which computes the letter and number ranges from
+The C library's build (`tools/ops/capi_build.sh`) and `pixi run check-tokenizer` run
+`tools/tokenizer/gen_unicode_table.sh`, which computes the letter and number ranges from
 Python's standard `unicodedata` and writes them, with the White_Space ranges,
 into `impl/unicode_table_generated.mojo` as a string constant. The Unicode
 version (16.0.0) and the table's sha256 are pinned in

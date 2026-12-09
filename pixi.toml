@@ -1338,7 +1338,7 @@ check-mamba-corpus = "python tools/mamba_corpus_check.py src/checks/native_tests
 # `--self-test` calibration run lands per family, exactly how mamba1 earned
 # its tighter 1e-7 -- that calibration is RUN OWED (README.md, "Tolerance
 # calibration"), and tightening these lines is that run's deliverable.
-# The mamba3 corpus FILES are RUN OWED too (gen_corpus.py --family mamba3);
+# The mamba3 corpus FILES are RUN OWED too (tools/oracle/mamba_gen_corpus.py --family mamba3);
 # until they exist this task refuses on the missing manifest, which is the
 # correct refusal, not a defect.
 check-mamba2-corpus = "python tools/mamba_corpus_check.py src/checks/native_tests/fixtures/mamba/mamba2/m2_base_b2_l4_d32 $MOJOLEARN_MAMBA_CORPUS_DUMP --rtol 1e-5 --atol 1e-6"
