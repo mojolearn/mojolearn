@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+# SOURCE and OUT are relative to the Mojo import root, REPO/src (2026-12-09); the generated text names them so
 SOURCE = "transformer/model_catalog.json"
 OUT = "transformer/model_catalog_data.mojo"
 SCHEMA = "mojolearn-model-catalog/1"
@@ -34,7 +35,7 @@ def _esc(text):
 
 
 def render(root):
-    raw = (root / SOURCE).read_bytes()
+    raw = (root / "src" / SOURCE).read_bytes()
     text = raw.decode("utf-8")
     doc = json.loads(text)
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMA or not isinstance(doc.get("models"), list):
@@ -68,7 +69,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     root = Path(args.root)
     text = render(root)
-    target = root / OUT
+    target = root / "src" / OUT
     if args.check:
         if not target.exists() or target.read_text() != text:
             print("embed_model_catalog: %s differs from %s" % (OUT, SOURCE))

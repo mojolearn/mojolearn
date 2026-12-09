@@ -84,7 +84,7 @@ pixi install --locked -e default > "$RES/logs/pixi-install.log" 2>&1 \
 ENV_DIR="$WT/.pixi/envs/default"
 [ -x "$ENV_DIR/bin/python3" ] && export PATH="$ENV_DIR/bin:$PATH"
 # the generated sources, once for every unit of this tree
-{ sh tokenizer/tools/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py; } > "$RES/logs/generate.log" 2>&1 \
+{ sh src/tokenizer/tools/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py; } > "$RES/logs/generate.log" 2>&1 \
     || { say "generated sources failed: $(tail -n 5 "$RES/logs/generate.log")"; exit 2; }
 
 # ---- the units: capi-<target>-<mode>, estimate measured on this box (else 100 GiB: the 2026-12-08 peak was 93) ----

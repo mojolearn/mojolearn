@@ -152,7 +152,7 @@ fi
 # proves them) and the model catalog the core embeds (transformer/model_catalog_data.mojo, written by tools/ops/embed_model_catalog.py). Both
 # are serial by nature (one small file each, seconds): no cores are rented for them.
 if [ "$generate" = 1 ]; then
-    sh tokenizer/tools/gen_unicode_table.sh || { echo "capi_build: tokenizer/tools/gen_unicode_table.sh failed"; exit 1; }
+    sh src/tokenizer/tools/gen_unicode_table.sh || { echo "capi_build: src/tokenizer/tools/gen_unicode_table.sh failed"; exit 1; }
     python3 tools/ops/embed_model_catalog.py || { echo "capi_build: tools/ops/embed_model_catalog.py failed"; exit 1; }
 fi
 if [ "$split" = 1 ]; then
@@ -179,7 +179,9 @@ from pathlib import Path
 sys.path.insert(0, "packaging/native")
 import stage  # noqa: E402
 
-root = Path(".").resolve()
+# the Mojo import root (2026-12-09, the move under src/): the closure is staged import-root-relative, so the stage's
+# `-I .` is the import root as before
+root = Path("src").resolve()
 dest = Path(sys.argv[1])
 paths = stage.sources(root, sys.argv[2:], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"})
 for p in paths:
@@ -294,7 +296,7 @@ printf '  %s\n' $syms
 echo "capi_build: linked libraries:"
 printf '%s\n' "$libs"
 status=0
-for f in $(sed -n 's/^int64_t[ \t]*\(mojolearn_[a-z_]*\)[ \t]*(.*/\1/p' capi/mojolearn_core.h); do
+for f in $(sed -n 's/^int64_t[ \t]*\(mojolearn_[a-z_]*\)[ \t]*(.*/\1/p' src/capi/mojolearn_core.h); do
     # a here-string, not `printf | grep -q`: under pipefail grep -q's early exit can SIGPIPE printf and read as "not
     # found" (the single library of 17b5d89640 built for 114 minutes and was failed here with the symbol exported)
     grep -qx -- "$f" <<< "$syms" || { echo "capi_build: $f (capi/mojolearn_core.h) is not exported"; status=1; }

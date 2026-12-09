@@ -57,6 +57,8 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+#: the Mojo import root (2026-12-09, the move under src/): every module path of the map and below is relative to it
+SRC = REPO / "src"
 sys.path.insert(0, str(REPO / "tools" / "ops"))
 sys.path.insert(0, str(REPO / "packaging" / "native"))
 import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk and the host's cores and memory: reused)
@@ -97,7 +99,7 @@ def dotted_file(dotted):
 def routed_families():
     """The family numbers the single library's resolver routes (its MEMBER_ROUTE_FAMILIES literal, the line
     tools/ops/gen_member_schema.py reads)."""
-    text = (REPO / RESOLVER).read_text()
+    text = (SRC / RESOLVER).read_text()
     found = ROUTED_RE.search(text)
     if not found:
         raise SystemExit("capi_split: no MEMBER_ROUTE_FAMILIES literal in %s" % RESOLVER)
@@ -105,12 +107,12 @@ def routed_families():
 
 
 def family_names():
-    return {int(n): name for name, n in FAMILY_RE.findall((REPO / FAMILIES).read_text()) if name != "COUNT"}
+    return {int(n): name for name, n in FAMILY_RE.findall((SRC / FAMILIES).read_text()) if name != "COUNT"}
 
 
 def rows_tables(rel):
     """The tables a function rows file routes (its FN_*_ROUTE_TABLES words)."""
-    found = TABLES_RE.search((REPO / rel).read_text())
+    found = TABLES_RE.search((SRC / rel).read_text())
     return [t.strip() for t in found.group(1).split(",") if t.strip()] if found else []
 
 
@@ -127,15 +129,15 @@ def check(m):
         if names.count(n) > 1:
             problems.append("unit %r named twice" % n)
     for target, source in m["front"]["overlay"].items():
-        if not (REPO / target).is_file() or not (REPO / source).is_file():
+        if not (SRC / target).is_file() or not (SRC / source).is_file():
             problems.append("overlay %s <- %s: a file is missing" % (target, source))
     # member rows: the resolver's rows files, each in exactly one unit
-    member_rows = sorted({dotted_file(d) for d in MEMBER_ROWS_IMPORT.findall((REPO / RESOLVER).read_text())})
+    member_rows = sorted({dotted_file(d) for d in MEMBER_ROWS_IMPORT.findall((SRC / RESOLVER).read_text())})
     held = {}
     for u in units:
         for rel in u["member_rows"]:
             held.setdefault(rel, []).append(u["unit"])
-            if not (REPO / rel).is_file():
+            if not (SRC / rel).is_file():
                 problems.append("unit %s: member rows %s do not exist" % (u["unit"], rel))
     for rel in member_rows:
         if len(held.get(rel, [])) != 1:
@@ -145,7 +147,7 @@ def check(m):
         if rel not in member_rows:
             problems.append("member rows %s are not imported by %s" % (rel, RESOLVER))
     # function rows: the dispatch's rows files, each in exactly one unit or the front
-    fn_rows = sorted({dotted_file(d) for d in FUNCTION_ROWS_IMPORT.findall((REPO / FUNCTION_ROWS).read_text())})
+    fn_rows = sorted({dotted_file(d) for d in FUNCTION_ROWS_IMPORT.findall((SRC / FUNCTION_ROWS).read_text())})
     held = {rel: ["front"] for rel in m["front"].get("function_rows", [])}
     for u in units:
         for rel in u["function_rows"]:
@@ -306,25 +308,25 @@ def stage(m, dest):
     # core/split_hooks_*) are written below, so only the files that exist in the checkout are entries
     split_sources = [u["root"] for u in m["units"]] + list(m["front"]["overlay"].values())
     for rel in split_sources:
-        path = REPO / rel
+        path = SRC / rel
         if not path.is_file():
             continue
         for dotted in re.findall(r"^\s*from ([\w.]+) import", path.read_text(), re.M):
             candidate = dotted_file(dotted)
-            if (REPO / candidate).is_file() and candidate not in entries:
+            if (SRC / candidate).is_file() and candidate not in entries:
                 entries.append(candidate)
     # the unit roots' imports reach core/split_unit.mojo, which imports the generated map (2026-12-09: the first
     # split build after round 3 stopped here, "unresolved import in core/split_unit.mojo: core.split_unit_map")
-    paths = native_stage.sources(REPO, entries, adapter_tops=set(native_stage.ADAPTER_TOPS) - {"capi"},
+    paths = native_stage.sources(SRC, entries, adapter_tops=set(native_stage.ADAPTER_TOPS) - {"capi"},
                                  generated=(SPLIT_MAP[:-5].replace("/", "."), "core.split_hooks_"))
     for p in paths:
-        rel = p.relative_to(REPO)
+        rel = p.relative_to(SRC)
         (dest / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(p, dest / rel)
     for target, source in m["front"]["overlay"].items():
-        shutil.copy2(REPO / source, dest / target)
+        shutil.copy2(SRC / source, dest / target)
     (dest / SPLIT_RUNTIME).parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(REPO / SPLIT_RUNTIME, dest / SPLIT_RUNTIME)
+    shutil.copy2(SRC / SPLIT_RUNTIME, dest / SPLIT_RUNTIME)
     (dest / SPLIT_MAP).write_text(gen_map(m))
     # the schema hooks: the front's form over the generated dispatch, and each unit's own hooks
     hooks_file = dest / HOOKS
@@ -344,9 +346,9 @@ def stage(m, dest):
                 '    raise Error("mojolearn core: schema hook " + String(split_int(pp, np, 1)) + " is not in this unit")\n')
     roots = [("front", ROOT_MODULE)]
     for u in m["units"]:
-        if (REPO / u["root"]).is_file():
+        if (SRC / u["root"]).is_file():
             (dest / u["root"]).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(REPO / u["root"], dest / u["root"])
+            shutil.copy2(SRC / u["root"], dest / u["root"])
             roots.append((u["unit"], u["root"]))
     return roots
 
@@ -713,7 +715,7 @@ def build(m, args):
     front = results.get("front")
     if front and front[1] == 0:
         syms = exported(front[0])
-        for fn in HEADER_FN.findall((REPO / HEADER).read_text()):
+        for fn in HEADER_FN.findall((SRC / HEADER).read_text()):
             if fn not in syms:
                 print("capi_split: %s (%s) is not exported by the front" % (fn, HEADER))
                 status = 1
@@ -813,7 +815,7 @@ def verify_keys(m, target, mode):
         out = {}
         for name in sorted(digests):
             digest, modules = digests[name]
-            refs = REPO / "core" / "verify_references" / (name + ".json")
+            refs = SRC / "core" / "verify_references" / (name + ".json")
             h = hashlib.sha256()
             h.update(common.digest())
             h.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
@@ -839,8 +841,8 @@ TABLE_NAME_RE = re.compile(r'String\("([A-Za-z_][A-Za-z0-9_.]*)"\)')
 def _class_units(m):
     """Each schema estimator's unit (capi/mojolearn_api.json estimators' family word -> core/member_families.mojo
     number -> the unit of tools/ops/capi_units.json holding it); None when the chain does not resolve."""
-    manifest = json.loads((REPO / "capi" / "mojolearn_api.json").read_text())
-    numbers = {name: int(n) for name, n in FAMILY_RE.findall((REPO / FAMILIES).read_text()) if name != "COUNT"}
+    manifest = json.loads((SRC / "capi" / "mojolearn_api.json").read_text())
+    numbers = {name: int(n) for name, n in FAMILY_RE.findall((SRC / FAMILIES).read_text()) if name != "COUNT"}
     unit_of_family = {int(f): u["unit"] for u in m["units"] for f in u.get("families", [])}
     out = {}
     for e in manifest.get("estimators", []):
@@ -853,7 +855,7 @@ def _class_units(m):
 def _reached_units(name, class_unit, digests):
     """The other units whose classes unit `name`'s verify table names (`verify_keys`); every unit when one of them
     resolves to no unit."""
-    path = REPO / "core" / ("verify_table_%s.mojo" % name)
+    path = SRC / "core" / ("verify_table_%s.mojo" % name)
     if not path.is_file():
         return set()
     reached = set()
