@@ -1265,12 +1265,16 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
     var marked_done = False
     try:
         var outs = List[Int]()
+        var kept_bufs = List[List[List[UInt8]]]()  # W3: every call's arrays, alive until the lane's calls end
         var fields = List[ResultArray]()  # lane verify-in-core round 2: kept RESULT fields a ref array reads
         for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
             var digested = c == lane.digest_call or lane.calls[c].digest
             if marked >= 0:
                 tampered = c != marked  # True: no bump in this call
             var done = _lane_or_peer_call(lane, c, digested, handle, held, outs, fields, tampered)
+            var call_bufs = List[List[UInt8]]()
+            swap(call_bufs, done.bufs)
+            kept_bufs.append(call_bufs^)
             if marked >= 0 and c == marked:
                 marked_done = tampered
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
@@ -1297,6 +1301,7 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
                     # lane core-verify-commands: THE ORACLE (VerifyLane.expect_values); a tamper run is judged by its
                     # digest alone (its moved input moves the answer off the oracle by design)
                     _expect_check(lane, done.kept)
+        _ = len(kept_bufs)  # W3: the calls' arrays alive until here
     except error:
         _free_held(minted)
         raise error^
@@ -1318,11 +1323,16 @@ def _run_calls(lane: VerifyLane, handle: Int, held: List[Int]) raises:
     var tampered = True
     try:
         var outs = List[Int]()
+        var kept_bufs = List[List[List[UInt8]]]()  # W3: every call's arrays, alive until the lane's calls end
         var fields = List[ResultArray]()
         for c in range(len(lane.calls)):  # driver-loop: over the lane's building calls (a few)
             var done = _run_lane_call(lane, c, handle, held, outs, fields, tampered)
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
+            var call_bufs = List[List[UInt8]]()
+            swap(call_bufs, done.bufs)
+            kept_bufs.append(call_bufs^)
+        _ = len(kept_bufs)
     except error:
         _free_held(minted)
         raise error^
@@ -1335,11 +1345,16 @@ struct _CallDone(Movable):
     var made: List[Int]
     var kept: List[ResultArray]
     var name: String
+    # WIRING fix-neural W3 (HELD VIEWS, 11 lanes): the call's array bytes, kept by the lane's call loop until its
+    # calls end (a member may hold a view of them: GCNConv / SAGEConv's forward x, read by the next backward); empty for
+    # a call that made none
+    var bufs: List[List[UInt8]]
 
     def __init__(out self, var made: List[Int], var kept: List[ResultArray], var name: String):
         self.made = made^
         self.kept = kept^
         self.name = name^
+        self.bufs = List[List[UInt8]]()
 
 
 def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs: List[Int],
@@ -1994,9 +2009,10 @@ def _run_fit_call(t_entry: MemberStatePtr, op: Int, keys: List[String], values: 
     call.fit_output = 0
     member_state_fit(t_entry, call, MEMBER_OP_PARTIAL_FIT if op == MEMBER_OP_PARTIAL_FIT else 0, x_rows, x_cols,
                      fkeys, fvalues)
-    _ = len(bumped)  # read through the fit's views: alive past the fit (AGENTS.md part 6)
     _ = len(arrays)
-    return _CallDone(List[Int](), List[ResultArray](), name.copy())
+    var done = _CallDone(List[Int](), List[ResultArray](), name.copy())
+    done.bufs.append(bumped^)  # HELD VIEWS (fix-neural W3): the moved copy lives until the lane's calls end
+    return done^
 
 
 def _block_names(method: SchemaMethod, key: String) -> Bool:
@@ -2213,7 +2229,9 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
     _ = len(key_bufs)  # read through call.array_keys
     _ = len(key_ptrs)
     _ = len(descs)  # lane verify-in-core round 3: the CSR descriptors the call read
-    return _CallDone(made^, kept^, e.name + "." + method_name)
+    var done = _CallDone(made^, kept^, e.name + "." + method_name)
+    swap(done.bufs, bufs)  # HELD VIEWS (W3): the caller keeps these bytes until the lane's calls end; a swap, no copy
+    return done^
 
 
 def _fill_extent(text: String, keys: List[String], values: List[Int], what: String) raises -> Int64:
@@ -2791,6 +2809,7 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
             written.append(path.copy())
             keys.append(lane.saved_keys[s].copy())
             values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path))
+        var kept_bufs = List[List[List[UInt8]]]()  # W3: every call's arrays, alive past the function's run
         if len(lane.calls) > 0:
             # contract B7 (nn1 W9, misc-a W-VERIFY-1): the lane's calls on its makes before the function; a value that
             # is call k's product (a tensor id, a state handle) given as an INT
@@ -2801,6 +2820,9 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
                 var done = _run_lane_call(lane, c, 0, held, outs, fields, call_tampered)
                 for k in range(len(done.made)):  # small-loop(the states one call made: one)
                     minted.append(done.made[k])
+                var call_bufs = List[List[UInt8]]()
+                swap(call_bufs, done.bufs)
+                kept_bufs.append(call_bufs^)
             if not call_tampered:
                 raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
             for s in range(len(lane.ref_keys)):  # small-loop(the function's values naming call products)
@@ -2809,6 +2831,7 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
                     raise Error("RuntimeError: " + _WORDS + lane.name + " names no product of call " + String(r))
                 _append_product(keys, values, lane.ref_keys[s], outs[r])  # lane nn1b: a state as an ESTIMATOR
         digest = _function_digest_with(lane, keys, values, arrays, held)
+        _ = len(kept_bufs)
     except error:
         _free_held(minted)
         _free_held(held)
