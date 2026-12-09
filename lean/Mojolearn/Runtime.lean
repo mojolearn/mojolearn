@@ -655,9 +655,10 @@ def withoutOutputs (sizes : Array String) (v : Value) : Value :=
   | other => other
 
 /-- A method's answer read from the core a WINDOW at a time (thin-g3; the manifest's "iterated": LeavePOut.split over
-split_window, as Python's generator, C++'s and Rust's `Windows`, Julia's lazy sequence): `for w in ← m.split X do ...`
-asks the core for the splits `chunk` at a time, `w` each window's answer as the core gives it (its splits' train / test
-rows and where each split ends in them). Only the window starts are counted here; the splits are the core's. -/
+split_window, as Python's generator, C++'s and Rust's `Windows`, Julia's lazy sequence): `for (train, test) in ← m.split
+X do ...` asks the core for the splits `chunk` at a time and yields each split as the core answers it, a (train, test)
+pair of row-index arrays (lane thin3-g3: the core answers a window as a list of (train, test) tuples, thin2-core item 2;
+no window is cut here). Only the window starts are counted here; the splits are the core's. -/
 structure Windows where
   /-- The window method: the answer of at most `size` splits from position `start`. -/
   window : (start size : Nat) → IO Value
@@ -666,14 +667,20 @@ structure Windows where
   /-- The most splits one window holds. -/
   chunk : Nat
 
-instance : ForIn IO Windows Value where
+instance : ForIn IO Windows (Value × Value) where
   forIn w b f := do
     let step := max w.chunk 1
     let mut acc := b
     for k in [0:(w.total + step - 1) / step] do  -- driver-loop: over the windows (one core call each)
-      match ← f (← w.window (k * step) step) acc with
-      | .done a => return a
-      | .yield a => acc := a
+      let window ← w.window (k * step) step
+      for pair in window.items?.getD #[] do  -- driver-loop: over one window's splits (the core's pairs, no copy)
+        match pair with
+        | .tuple #[train, test] =>
+          match ← f (train, test) acc with
+          | .done a => return a
+          | .yield a => acc := a
+        | other =>
+          throw (IO.userError s!"mojolearn (Lean adapter): a window split is not a (train, test) pair: {other.render}")
     return acc
 
 /-- The count a count method answers (an int, a whole float, or an array of one element), as a `Nat`. -/

@@ -494,3 +494,5 @@ def test_iterated_split_is_a_lazy_windows_stream():
     assert ('Runtime.call m.model 1 "split_window" X Option.none Option.none (Runtime.given #[("start", '
             'Runtime.intArg start_), ("count", Runtime.intArg size_)] #[])') in text
     assert "  return { window := window_, total := total_, chunk := 4096 }" in text
+    # (lane thin3-g3: each item of the walk is one (train, test) split of the core's)
+    assert "`for (train, test) in ← m.split X do`" in text

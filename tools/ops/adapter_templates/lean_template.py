@@ -994,8 +994,8 @@ def iterated_of(e, m):
 def iterated_text(e, m, lazy, slots):
     """The public method of an iterated answer (thin-g3): the method's own arguments, the total method's count read
     once with them (Python's `self.<total>(*args, **kwargs)`), and a `Runtime.Windows` whose window is ONE call of the
-    window method (its X, `start` and `count`; slot resolved once like every generated slot). `for w in ← m.split X do`
-    walks it. None when the method's call is not the plain form (it keeps its whole answer)."""
+    window method (its X, `start` and `count`; slot resolved once like every generated slot). `for (train, test) in ←
+    m.split X do` walks it, one (train, test) split of the core's at a time (lane thin3-g3). None when the method's call is not the plain form (it keeps its whole answer)."""
     window, total, chunk = lazy
     counted = method_text(e, dict(m, name=total["name"]), slots[total["name"]])
     if len(counted) != 3 or not counted[1].endswith(" : IO Value :="):
@@ -1003,8 +1003,8 @@ def iterated_text(e, m, lazy, slots):
     head = counted[1][:-len(" : IO Value :=")]
     names = {i["name"]: i for i in m["inputs"]}
     x_arg = "Option.none" if "X" not in names else "X" if names["X"].get("optional") else "(Option.some X)"
-    lines = [doc("Python's `%s.%s`, lazily: `for w in ← m.%s X do`, each `w` one window of at most %d splits read "
-                 "from the core (`%s`), the count read once (`%s`)." % (
+    lines = [doc("Python's `%s.%s`, lazily: `for (train, test) in ← m.%s X do`, each one (train, test) split, read "
+                 "from the core %d at a time (`%s`), the count read once (`%s`)." % (
                      e["name"], m["name"], m["lean_name"], chunk, window["name"], total["name"])),
              "%s : IO Runtime.Windows := do" % head,
              "  let total_ ← Runtime.countOf (← %s)" % counted[2].strip(),
