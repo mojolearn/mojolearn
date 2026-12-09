@@ -873,11 +873,9 @@ def constructor(e, rows=None, kw_docs=None):
         # adapters2, core-state row 28): the state and that fit on the data in ONE C call (mojolearn_estimator_new_with_
         # block's x; a Vector is described as rank 1, the core reads it as one signal)
         out.append("(::Type{%s})(data; %s) = _construct(%s, %s, kwargs; x = data, fits = true)" % (T, sig, T, given))
-    # lane W2-GEN: positions (feature 4), "compose" attributes, model files (feature 5)
-    pos = [a["name"] for a in e["offered_attributes"] if a.get("positions")]
-    if pos:
-        out.append("_positions(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in pos)))
-    pp = [p["name"] for p in e["params"] if p.get("positions")]
+    # lane W2-GEN: position parameters (feature 4), "compose" attributes, model files (feature 5). (thin6-g2: no
+    # `_positions` of attributes: the core writes them in Julia's base, "none" -1, read as written.)
+    pp =[p["name"] for p in e["params"] if p.get("positions")]
     if pp:
         out.append("_position_params(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in pp)))
     composes = [(a["name"], a["compose"]) for a in e["offered_attributes"] if a["compose"] is not None]
@@ -1067,12 +1065,7 @@ def slot_keywords(e, m):
         names = [o["name"] for o in m["outputs"]]
         if names:
             out.append("outputs = %s" % jl_strings(names))
-    pos = []
-    if m["output_positions"]:
-        pos.append(m["name"])
-    pos += [o["name"] for o in m["outputs"] if o["positions"] and o["name"] not in pos]
-    if pos:
-        out.append("positions = %s" % jl_strings(pos))
+    # (thin6-g2: no `positions` of outputs: the core writes them in Julia's base, "none" -1, read as written)
     pp = [q["name"] for q in m["params"] if q["positions"]]
     if pp:
         out.append("position_params = %s" % jl_strings(pp))

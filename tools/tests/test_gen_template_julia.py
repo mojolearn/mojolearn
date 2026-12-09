@@ -109,7 +109,9 @@ def test_result_form_outputs_positions():
                                        {"name": "indices", "kind": "rows", "positions": True}])
     text = estimators_text(manifest([estimator(methods=[fit(), kn])]))
     assert ('const _M_Est_kneighbors = _Method("Est", "kneighbors", :one, _NO_TYPES; call = :result, '
-            'outputs = String["distances", "indices"], positions = String["indices"], x_table = true)') in text
+            'outputs = String["distances", "indices"], x_table = true)') in text
+    # thin6-g2 (decided item 4): no positions list on a method (the core writes them in Julia's base, "none" -1)
+    assert "positions = String" not in text
     # (lane thin-g2, Layer 2: a plain method is its entry of the estimator table; src/runtime.jl `_define_estimators`
     # defines `kneighbors(model::Est, X; kwargs...) = _apply(model, _M_Est_kneighbors, X, nothing, nothing, kwargs)`)
     assert '(Symbol("kneighbors"), Symbol("_M_Est_kneighbors"), 1, false, false, false, false, false)' in text
@@ -182,7 +184,7 @@ def test_attributes_none_positions_compose_model_file():
     text = estimators_text(manifest([estimator(attributes=attrs, params=params, model_file=False)]))
     # ABI 14 (lane adapters2): no attribute table: the core presents every attribute (attribute_form)
     assert "_A_Est" not in text and "_attributes(" not in text
-    assert '_positions(::Type{Estimator{:Est}}) = ("support_",)' in text
+    assert "_positions(::Type" not in text  # thin6-g2: attributes of positions are read as the core writes them
     assert '_position_params(::Type{Estimator{:Est}}) = ("cats",)' in text
     assert ('"monitor_" => (Pair{Symbol,String}[Symbol("n_iter") => "n_iter_"], '
             'Pair{Symbol,String}[Symbol("tol") => "tol"])') in text

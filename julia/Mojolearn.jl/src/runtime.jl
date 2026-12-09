@@ -535,10 +535,9 @@ _param_names(::Type) = ()
 _tree_params(::Type) = ()
 _attribute_names(::Type) = ()
 _methods(::Type) = ()
-# lane W2-GEN: the names of an estimator's attributes and method outputs that are 0-based positions, and of its
-# parameters that are (the library applies the base: `_model`, `_base1!`; `_from0` maps the none); its "compose" attributes; whether the core keeps a
-# model file of it (the manifest's "model_file"; an estimator without the mark: yes, as before)
-_positions(::Type) = ()
+# lane W2-GEN: the names of an estimator's parameters that are positions (the library applies the base: `_model`,
+# `_base1!`); its "compose" attributes; whether the core keeps a model file of it (the manifest's "model_file"; an
+# estimator without the mark: yes, as before). (thin6-g2: `_positions`, the attributes `_from0` mapped, is deleted.)
 _position_params(::Type) = ()
 const _NO_COMPOSES = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}()
 _composes(::Type) = _NO_COMPOSES
@@ -997,13 +996,10 @@ end
 # ---- POSITIONS (orchestrator decision, audit-a3-r SHARED NEED 3; lane wiring-core: NO ADAPTER SHIFTS AN INDEX): row /
 # column / node positions count from 0 in the core and from 1 in Julia; the LIBRARY applies the base. Out: every model
 # is made with mojolearn_estimator_index_base(state, 1) (`_model`) and every function call sends "__index_base__" 1, so
-# positions arrive 1-based and the core's none is 0 (0 inside an array, as Julia's index idiom; `nothing` for one
-# number: `_from0`, a comparison only). In: a value of positions is sent as given with MOJOLEARN_VALUE_BASE1 (`_base1!`;
-# 0 or `nothing`: the core's none). A Bool (a mask) is not a position and is passed as it is.
-_from0(x::Bool) = x
-_from0(x::Real) = x <= 0 ? nothing : x
-_from0(xs::AbstractVector{Any}) = Any[_from0(x) for x in xs]   # a list attribute's items
-_from0(x) = x
+# positions arrive 1-based, and "no position" is the core's -1 in every base (Andrew, 2026-12-09, decided item 4):
+# read as written (thin6-g2: `_from0`, its map of the none to `nothing`, is deleted). In: a value of positions is sent
+# as given with MOJOLEARN_VALUE_BASE1 (`_base1!`; -1: the core's none). A Bool (a mask) is not a position and is passed
+# as it is.
 
 # The value just packed for `key` is 1-based positions: MOJOLEARN_VALUE_BASE1 on its kind (a Bool or a Bool mask
 # never: it is no position). The core takes 1 off once.
@@ -1730,8 +1726,8 @@ mutable struct _Method
     # :names (op NAMES: the RESULT's TEXT field "names"), :core (the form the core's method answer gives)
     call::Symbol
     outputs::Vector{String}         # the outputs in Python's tuple order (a RESULT's fields reordered so)
-    positions::Vector{String}       # the outputs (by name; the method's own name for its one output) that are positions
-    position_params::Vector{String} # the keywords that are positions
+    position_params::Vector{String} # the keywords that are positions (thin6-g2: `positions`, the outputs `_from0`
+                                    # mapped, is deleted)
     result_object::Vector{String}   # Python's result object: these attributes are read and returned after the call
     # (lane adapters-thin K6: `nested` deleted: a "nested_result" RESULT arrives with dotted names, nested by
     # `_result_value`)
@@ -1751,12 +1747,12 @@ mutable struct _Method
     # x_lead_rows, x_any_rank): a described X's dst is sized by mojolearn_member_output_form_x, the answer in X's terms
     xform::Bool
 end
-_Method(estimator, name, shape, types; call::Symbol = :core, outputs = String[], positions = String[],
+_Method(estimator, name, shape, types; call::Symbol = :core, outputs = String[],
         position_params = String[], result_object = String[], x_dtype::Symbol = :core,
         rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], x_table::Bool = false,
         xform::Bool = false) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
-            String[o for o in outputs], String[p for p in positions], String[p for p in position_params],
+            String[o for o in outputs], String[p for p in position_params],
             String[a for a in result_object], x_dtype, rich, sparse_out, rich_kw, String[a for a in array_kw],
             x_table, xform)
 
@@ -2144,7 +2140,6 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     _after_fit!(m)
     noticed[] && !_has(m.mask, _CAN_NOTICES) && _warn_notices(m)  # (read once: _after_fit! reads them when it may)
     out === nothing && return m
-    isempty(s.positions) || return _from0(out)
     return out
 end
 
@@ -2172,15 +2167,15 @@ function _fit_result!(m::Estimator, s::_Method, X, y, w, kwargs)
     return _shape_result(m, s, out)
 end
 
-# A RESULT's fields as the method gives them (lane W2-GEN): positions from 1 by field name, several fields in Python's
-# tuple order (the manifest's outputs) as a NamedTuple (it iterates as that tuple: `a, b = kneighbors(m, X)`); one field:
+# A RESULT's fields as the method gives them (lane W2-GEN): positions as the core wrote them (from 1, "none" -1), several
+# fields in Python's tuple order (the manifest's outputs) as a NamedTuple (it iterates as that tuple: `a, b = kneighbors(m, X)`); one field:
 # its value (class-coded fields of a fit on text labels are the labels: the core writes them, ABI 14). A nested result
 # (bayes summary) arrives with dotted names, already nested by `_result_value` (ABI 15, lane adapters-thin K6; `_nest`
 # and its "a__b" split deleted).
 function _shape_result(m::Estimator, s::_Method, out)
     if out isa NamedTuple
         names = collect(keys(out))
-        vals = Any[String(k) in s.positions ? _from0(v) : v for (k, v) in pairs(out)]
+        vals = Any[v for v in values(out)]
         if !isempty(s.outputs)
             order = sortperm([something(findfirst(==(String(k)), s.outputs), length(s.outputs) + i)
                               for (i, k) in enumerate(names)])
@@ -2188,8 +2183,6 @@ function _shape_result(m::Estimator, s::_Method, out)
         end
         return NamedTuple{Tuple(names)}(Tuple(vals))
     end
-    out === nothing && return out
-    isempty(s.positions) || return _from0(out)       # (one field: the method's one positions output)
     return out
 end
 
@@ -2307,8 +2300,6 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
         _call!(m, h, s.op, flags, xa, ya, wa, kw, dst, form[2], code, nothing, false)
         _x_answer(dst, held)
     end
-    # (a rows method has one output: any position mark is that output's: a tree's apply leaves, from 1)
-    isempty(s.positions) || return _from0(out)
     return out
 end
 
@@ -2542,9 +2533,7 @@ function attribute(m::Estimator{N}, name::AbstractString) where {N}
     # parameter values
     compose = get(_composes(Estimator{N}), name, nothing)
     compose === nothing || return _compose(m, compose)
-    value = _attribute_value(m, est, h, name)
-    # an attribute of positions (support_, core_sample_indices_, ...): from 1
-    return name in _positions(Estimator{N}) ? _from0(value) : value
+    return _attribute_value(m, est, h, name)
 end
 
 function _compose(m::Estimator, spec)
@@ -2829,11 +2818,7 @@ keeps it: an Int64, a Float64, a Bool, a String, `nothing` for None, a Tuple or 
 list of whole numbers, exact), a Vector{String}, a Vector or Matrix (an array), a Dict; a nested model is the model it
 was given. `get_params(model)`: every parameter, by name.
 """
-function get_params(m::Estimator{N}, key::Union{Symbol,AbstractString}) where {N}
-    value = _get_params(m, key)
-    # a position parameter (the manifest's "positions") from 1, as it was given
-    return String(key) in _position_params(Estimator{N}) ? _from0(value) : value
-end
+get_params(m::Estimator, key::Union{Symbol,AbstractString}) = _get_params(m, key)
 
 function _get_params(m::Estimator, key::Union{Symbol,AbstractString})
     k = String(key)
@@ -3659,8 +3644,6 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                     # field and stays nothing
                     outputs[k] = _result_field(r, name)
                 end
-                # outputs of positions (the manifest's "positions"): from 1 (a caller's out= array is left as written)
-                f.out_names[k] in f.positions && !haskey(given_dst, f.out_names[k]) && (outputs[k] = _from0(outputs[k]))
                 # lane wiring-core (parity-main G14 W3): a scalar I64 flag as a Bool
                 f.out_names[k] in f.bools && outputs[k] !== nothing && (outputs[k] = outputs[k] != 0)
                 haskey(f.handles, f.out_names[k]) && outputs[k] !== nothing &&
