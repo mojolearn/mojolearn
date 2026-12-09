@@ -46,7 +46,8 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_INT,
     SCHEMA_VALUE_TEXT,
 )
-from core.member_state_ops import member_state_fit, member_state_outputs
+from core.member_state_ops import member_state_fit, member_state_outputs, member_state_nested_of
+from core.member_schema_types import SchemaNested
 from core.member_state_table import member_state_find
 from core.member_host_door import member_host_call_result, member_host_call
 from core.result_store import ResultArray
@@ -110,19 +111,31 @@ def put_floats(mut kw: Kw, key: String, values: List[Float64]):
 
 
 def put_handle(mut kw: Kw, key: String, handle: Int):
-    """An estimator keyword (a nested Sequential, a layer specification, a BatchSource): its C handle."""
+    """An estimator keyword (a nested Sequential, a layer specification, a BatchSource, a Program): its C handle,
+    with its nested description resolved as the C library resolves it (capi `_c_named`; core/verify_run.mojo
+    `_ref_value`: core/member_state_ops.mojo `member_state_nested_of`). Without the description the reader refuses
+    the value as "not a live estimator state of this library" (core/member_schema.mojo `_nested_one`)."""
     var handles: List[Int64] = [Int64(handle)]
+    var nested = List[SchemaNested](capacity=1)
+    nested.append(member_state_nested_of(Int64(handle)))
+    var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
+    value.nested = nested^
     kw.keys.append(key)
-    kw.values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]()))
+    kw.values.append(value^)
 
 
 def put_handles(mut kw: Kw, key: String, handles: List[Int]):
-    """An estimator-list keyword (Sequential.parallel(*branches)): the C handles in order."""
+    """An estimator-list keyword (Sequential.parallel(*branches), param_groups): the C handles in order, each with
+    its nested description (`put_handle`)."""
     var words = List[Int64](capacity=len(handles))
+    var nested = List[SchemaNested](capacity=len(handles))
     for i in range(len(handles)):  # small-loop(a few branches)
         words.append(Int64(handles[i]))
+        nested.append(member_state_nested_of(Int64(handles[i])))
+    var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, words^, List[String]())
+    value.nested = nested^
     kw.keys.append(key)
-    kw.values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, words^, List[String]()))
+    kw.values.append(value^)
 
 
 def kw_int(key: String, v: Int) -> Kw:
