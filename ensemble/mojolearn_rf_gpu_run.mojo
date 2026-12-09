@@ -52,6 +52,7 @@ from ensemble.forest_inference_model import (
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from ensemble.instruments import StageTimes
 from ensemble.randomforest import RandomForestMetaData, ForestPrep
+from ensemble.mojolearn_rf_multi_run import rf_multi_classifier_fit_forest
 from ensemble.mojolearn_rf_run import (
     DT,
     CLT,
@@ -107,7 +108,17 @@ def _rf_classifier_fit[ROWMAJOR: Bool = False, ROWS: Bool = False](params: Fores
     it around this call (module note)."""
     var bt = StageTimes()
     var t_bind = bt.start()
-    var forest = _rf_classifier_fit_forest[ROWMAJOR, ROWS](params, bt)
+    var forest: RandomForestMetaData[DT, CLT]
+    # THE OUTPUTS WORD (lane trees-multioutput, XF_W_OUTPUTS): read ONCE per fit; a multi-output classifier fit
+    # (2 or more label outputs) builds over the multi-output objective (ensemble/mojolearn_rf_multi_run.mojo). A
+    # single-output fit pays this one compare and runs the body it ran before.
+    if params.outputs > 1:
+        comptime if ROWS:
+            raise Error("rf_classifier_fit: a multi-output fit takes its rows from the host")
+        else:
+            forest = rf_multi_classifier_fit_forest[ROWMAJOR](params, bt)
+    else:
+        forest = _rf_classifier_fit_forest[ROWMAJOR, ROWS](params, bt)
     # The fit loop words the door asked for (XF_W_LOOP; lane alm-forest):
     # `fit_forest_prepared`'s tree loop, read once after the fit.
     fit_loop_put(params.loop, forest.fit_loop)

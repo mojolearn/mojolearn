@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE MULTI-OUTPUT TREE CLASSIFIER'S HOST BODIES (lane trees-multioutput, 2026-12-09). GPU-free: the forest member
+(ensemble/forest_member_run.mojo), the host image (ensemble/mojolearn_rf_host_run.mojo, ensemble/host/rf_oracle.mojo)
+and the GPU image's objective (ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo) import it.
+
+A multi-output fit (scikit-learn's DecisionTreeClassifier / RandomForestClassifier on a y of shape (n_samples,
+n_outputs)) grows one tree per draw over every output (the objective's module note). Its words:
+
+  * `n_outputs` >= 2 and each output's class count `k_o` (the core's `call.class_counts`, lane labels-2d);
+  * the STRIDE, the largest `k_o` (scikit-learn's `max_n_classes`): every node's leaf holds `n_outputs * stride`
+    values, output o's distribution at `o * stride .. o * stride + k_o - 1` and zeros above it;
+  * a row's PACKED CODE `sum_o code_o * stride^o` (`multi_output_pack_body`), the one int32 label word the builder
+    carries through its bootstrap and partitions.
+
+Predict reads the forest's vote (rows x `n_outputs * stride`, every output's block averaged over the trees as one
+output's would be) and makes, per row and output, the first-max class among that output's `k_o` columns
+(`multi_output_argmax`, scikit-learn's per-output `argmax` of the averaged probabilities), or the probabilities of
+each output's `k_o` columns side by side (`multi_output_compact`: (n, sum k_o), every output's columns in turn, the
+core's multi-output predict_proba layout, cut per output by `n_classes_per_output_`).
+
+THE LIMITS, refused in words before any image is called (`multi_output_admit`), both capacities of a word, never a
+size picked from data: the packed code fits the int32 label word (`stride^n_outputs <= 2^31 - 1`), and the leaf's
+`n_outputs * stride` planes fit the builder's leaf histogram (`MULTI_OUTPUT_PLANES_MAX`, the leaf kernel's
+LEAF_SMEM_MAX_OUTPUTS, ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo; the host column
+refuses the same count so both columns serve the same fits).
+
+Parallel: the pack, the argmax and the compaction split rows over the host workers. Serial by nature: the admission
+(a few words per fit).
+"""
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+
+#: The largest packed code: the label word is int32.
+comptime MULTI_OUTPUT_CODE_MAX = 2147483647
+#: The most class planes a leaf holds: the leaf kernel's shared histogram (`LEAF_SMEM_MAX_OUTPUTS` = 1024,
+#: ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo). Change both together.
+comptime MULTI_OUTPUT_PLANES_MAX = 1024
+
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+
+
+def multi_output_code_fits(n_outputs: Int, stride: Int) -> Bool:
+    """True when every row's packed code (each `code_o < stride`) fits the int32 label word:
+    `stride^n_outputs - 1 <= 2^31 - 1`, computed by repeated products with an early stop (no overflow)."""
+    if n_outputs < 1 or stride < 1:
+        return False
+    var limit = MULTI_OUTPUT_CODE_MAX + 1  # 2^31: stride^n_outputs may reach it (the largest code is one less)
+    var span = 1
+    for _ in range(n_outputs):  # small-loop(the outputs, once per fit)
+        if span > limit // stride:
+            return False
+        span *= stride
+    return span <= limit
+
+
+@always_inline
+def multi_output_pack_body[
+    co: MutOrigin, //
+](codes: MutPointer[Int32, co], row: Int, n_outputs: Int, stride: Int) -> Int32:
+    """One row's packed code from its `n_outputs` per-output codes (row-major, `codes[row * n_outputs + o]`):
+    `sum_o code_o * stride^o`, output 0 the lowest digit. Integer arithmetic, exact in any order; the one body of
+    the device pack kernel (ensemble/mojolearn_rf_multi_run.mojo) and the host pack below."""
+    var code = Int32(0)
+    var place = Int32(1)
+    for o in range(n_outputs):  # small-loop(the outputs of one row)
+        code += codes[row * n_outputs + o] * place
+        if o + 1 < n_outputs:
+            place *= Int32(stride)
+    return code
+
+
+struct MultiOutputShape(Copyable, Movable):
+    """A multi-output fit's words: `n_outputs`, each output's class count, the stride (the largest count).
+    `n_outputs` 0 is a one-output state (no multi-output words)."""
+    var n_outputs: Int
+    var counts: List[Int]
+    var stride: Int
+
+    def __init__(out self):
+        self.n_outputs = 0
+        self.counts = List[Int]()
+        self.stride = 0
+
+    def multi(self) -> Bool:
+        return self.n_outputs > 1
+
+    def planes(self) -> Int:
+        """The leaf's values per node: `n_outputs * stride`."""
+        return self.n_outputs * self.stride
+
+    def proba_cols(self) -> Int:
+        """predict_proba's columns: the counts' sum."""
+        var total = 0
+        for o in range(len(self.counts)):  # small-loop(the outputs)
+            total += self.counts[o]
+        return total
+
+
+def multi_output_admit(n_outputs: Int, counts_addr: Int, estimator: String) raises -> MultiOutputShape:
+    """The fit's shape from the core's words (`call.y.cols` outputs, `call.class_counts` their counts), with the two
+    capacity refusals (module note) in words. Once per fit."""
+    if counts_addr == 0:
+        raise Error("ValueError: a " + estimator + " member needs each output's class count")
+    var shape = MultiOutputShape()
+    shape.n_outputs = n_outputs
+    var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts_addr)
+    for o in range(n_outputs):  # small-loop(the outputs, once per fit)
+        var k = given[o]
+        if k < 1:
+            raise Error("ValueError: a " + estimator + " member needs each output's class count")
+        shape.counts.append(k)
+        if k > shape.stride:
+            shape.stride = k
+    # A one-class output is kept (scikit-learn fits it; its leaf column is 1.0): the stride is at least 2 so the
+    # leaf keeps the single-output layout's two-plane floor (the builder refuses fewer than one plane).
+    if shape.stride < 2:
+        shape.stride = 2
+    if shape.planes() > MULTI_OUTPUT_PLANES_MAX:
+        raise Error("ValueError: mojolearn: a multi-output " + estimator + " holds n_outputs x the largest class "
+            + "count = " + String(n_outputs) + " x " + String(shape.stride) + " = " + String(shape.planes())
+            + " class values per leaf; the tree builder's leaf holds at most " + String(MULTI_OUTPUT_PLANES_MAX)
+            + ". Use MultiOutputClassifier(" + estimator + "(...)), one model per output")
+    if not multi_output_code_fits(n_outputs, shape.stride):
+        raise Error("ValueError: mojolearn: a multi-output " + estimator + " carries each row's " + String(n_outputs)
+            + " labels as one int32 code, which needs (the largest class count) ** n_outputs = " + String(shape.stride)
+            + " ** " + String(n_outputs) + " to stay below 2 ** 31. Use MultiOutputClassifier(" + estimator
+            + "(...)), one model per output")
+    return shape^
+
+
+def multi_output_pack_host(src: Int, dst: Int, rows: Int, n_outputs: Int, stride: Int):
+    """The packed codes of `rows` rows (`src` int32 rows x n_outputs, row-major) into `dst` (int32, one a row): the
+    host column's label word, split over the host workers by rows."""
+    var tasks = host_predict_task_count_work(rows, rows * n_outputs)
+    var chunk = host_predict_chunk(rows, tasks)
+    var source = _I32P(unsafe_from_address=src)
+    var target = _I32P(unsafe_from_address=dst)
+
+    def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm n_outputs, imm stride}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            target[i] = multi_output_pack_body(source, i, n_outputs, stride)
+
+    host_parallelize(task, tasks)
+
+
+def multi_output_argmax[wide: Bool](src: Int, dst: Int, rows: Int, shape: MultiOutputShape):
+    """Each row's class code per output: the first-max column among output o's `k_o` columns of the vote (`src`
+    float32 rows x `n_outputs * stride`), written int32 (`wide`: int64) at `dst` rows x n_outputs, row-major (the
+    single-output `_argmax_rows` rule per output block). Split over the host workers by rows."""
+    var n_out = shape.n_outputs
+    var stride = shape.stride
+    var width = n_out * stride
+    var counts = shape.counts.copy()
+    var count_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
+    var tasks = host_predict_task_count_work(rows, rows * width)
+    var chunk = host_predict_chunk(rows, tasks)
+    var votes = _F32P(unsafe_from_address=src)
+    var codes = _I32P(unsafe_from_address=dst)
+    var wide_codes = _I64P(unsafe_from_address=dst)
+
+    def task(unit: Int) {imm votes, imm codes, imm wide_codes, imm count_words, imm chunk, imm rows, imm n_out,
+                         imm stride, imm width}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            for o in range(n_out):  # native data loop (one row's outputs)
+                var base = i * width + o * stride
+                var best = 0
+                for c in range(1, count_words[o]):  # native data loop (one output's classes)
+                    if votes[base + c] > votes[base + best]:
+                        best = c
+                comptime if wide:
+                    wide_codes[i * n_out + o] = Int64(best)
+                else:
+                    codes[i * n_out + o] = Int32(best)
+
+    host_parallelize(task, tasks)
+    _ = len(counts)  # read through `count_words` by the tasks above
+
+
+def multi_output_compact[wide: Bool](src: Int, dst: Int, rows: Int, shape: MultiOutputShape):
+    """The probabilities of each output's `k_o` columns side by side: `src` float32 rows x `n_outputs * stride` (the
+    vote) into `dst` rows x (sum k_o), float32 (`wide`: float64, exact widening), row-major, output after output.
+    Split over the host workers by rows."""
+    var n_out = shape.n_outputs
+    var stride = shape.stride
+    var width = n_out * stride
+    var cols = shape.proba_cols()
+    var counts = shape.counts.copy()
+    var count_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
+    var tasks = host_predict_task_count_work(rows, rows * cols)
+    var chunk = host_predict_chunk(rows, tasks)
+    var votes = _F32P(unsafe_from_address=src)
+    var narrow = _F32P(unsafe_from_address=dst)
+    var wide_words = _F64P(unsafe_from_address=dst)
+
+    def task(unit: Int) {imm votes, imm narrow, imm wide_words, imm count_words, imm chunk, imm rows, imm n_out,
+                         imm stride, imm width, imm cols}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            var at = i * cols
+            for o in range(n_out):  # native data loop (one row's outputs)
+                var base = i * width + o * stride
+                for c in range(count_words[o]):  # native data loop (one output's classes)
+                    comptime if wide:
+                        wide_words[at] = Float64(votes[base + c])
+                    else:
+                        narrow[at] = votes[base + c]
+                    at += 1
+
+    host_parallelize(task, tasks)
+    _ = len(counts)  # read through `count_words` by the tasks above
+
+
+def multi_output_subset_hits(predicted: Int, truth: Int, rows: Int, n_outputs: Int) -> Int:
+    """The rows whose every output's code agrees (scikit-learn's multi-output `accuracy_score`, subset accuracy):
+    per-task counts summed in task order (an integer count). `predicted` and `truth` int32 rows x n_outputs."""
+    var tasks = host_predict_task_count_work(rows, rows * n_outputs)
+    var chunk = host_predict_chunk(rows, tasks)
+    var counts = List[Int](length=max(tasks, 1), fill=0)
+    var a = _I32P(unsafe_from_address=predicted)
+    var b = _I32P(unsafe_from_address=truth)
+    var sums = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
+
+    def task(unit: Int) {imm a, imm b, imm sums, imm chunk, imm rows, imm n_outputs}:
+        var hits = 0
+        for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            var same = True
+            for o in range(n_outputs):  # native data loop (one row's outputs)
+                if a[i * n_outputs + o] != b[i * n_outputs + o]:
+                    same = False
+            if same:
+                hits += 1
+        sums[unit] = hits
+
+    host_parallelize(task, tasks)
+    var total = 0
+    for t in range(len(counts)):  # small-loop(tasks): one count per host task
+        total += counts[t]
+    return total

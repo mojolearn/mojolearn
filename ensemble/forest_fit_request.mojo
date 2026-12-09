@@ -125,7 +125,8 @@ from core.fit_loop_clock import FitLoop
 # v3 (lane vdf-scope-trees, 2026-11-24): XF_FIT_ROWS appended.
 # v4 (lane vdf-scope-trees2a, 2026-11-24): XF_RESIDENT_ROWS appended.
 # v5 (lane vdf-scope-trees3, 2026-11-24): shape bit XF_SHAPE_Y_CODES.
-comptime FOREST_ENTRY_ABI = "mojolearn.trees.forest.v5"
+# v6 (lane trees-multioutput, 2026-12-09): XF_W_OUTPUTS joined the XF_FIT words.
+comptime FOREST_ENTRY_ABI = "mojolearn.trees.forest.v6"
 
 comptime XF_CAPS = 0
 comptime XF_NUMERIC_MODE = 1
@@ -191,7 +192,13 @@ comptime XF_W_LOSS = 18        # and the loss code
 #: the fit loop words (XF_FIT; 0 in every other fit and when not asked):
 #: Int[2] = [iterations, loop nanoseconds], written by the image
 comptime XF_W_LOOP = 19
-comptime XF_FIT_WORDS = 20
+#: THE OUTPUTS WORD (lane trees-multioutput, XF_FIT; 0 in every other fit): 0 or 1 a one-output fit (y one int32 code
+#: or float32 target a row, as before); n >= 2 a MULTI-OUTPUT CLASSIFIER fit: y holds n int32 codes a row (row-major,
+#: output o's code in 0 .. params[2] - 1), params[2] (FOREST_SLOT_CLASSES) is the LARGEST class count over the outputs
+#: (the leaf's stride), and the image fits one tree per draw over every output (ensemble/decisiontree/
+#: batched_levelalgo/multi_output_objective.mojo; the host column ensemble/host/rf_oracle.mojo). Read once per fit.
+comptime XF_W_OUTPUTS = 20
+comptime XF_FIT_WORDS = 21
 
 #: the params slot holding the fit's tree count in both layouts (the RF
 #: list of `_RandomForestBase._fit_params` and the ET list of
@@ -246,6 +253,9 @@ struct ForestFitArgs(Movable, Sized):
     #: class codes. Crosses in the shape word (`forest_fit_words` callers OR it
     #: in, `forest_fit_args_at` reads it back).
     var y_codes: Bool
+    #: XF_W_OUTPUTS: the classifier's label outputs, 0 (or 1) for one; n >= 2 a
+    #: multi-output fit (lane trees-multioutput; the word's note above).
+    var outputs: Int
 
     def __init__(out self, x: Int, y: Int, var ints: List[Int], var floats: List[Float64], var bad: List[UInt8],
                  criterion: Int) raises:
@@ -274,6 +284,7 @@ struct ForestFitArgs(Movable, Sized):
         self.loop = 0
         self.gil_free = False
         self.y_codes = False
+        self.outputs = 0
 
     def __len__(self) -> Int:
         return len(self.ints)
@@ -338,6 +349,7 @@ def forest_fit_words(args: ForestFitArgs, shape: Int) -> List[Int]:
     words[XF_W_ROUND] = args.round
     words[XF_W_LOSS] = args.loss
     words[XF_W_LOOP] = args.loop
+    words[XF_W_OUTPUTS] = args.outputs
     return words^
 
 
@@ -374,6 +386,7 @@ def forest_fit_args_at(aa: Int, na: Int, pp: Int, np: Int, ff: Int) raises -> Fo
     args.loss = a[XF_W_LOSS]
     args.loop = a[XF_W_LOOP]
     args.y_codes = (a[XF_W_SHAPE] & XF_SHAPE_Y_CODES) != 0
+    args.outputs = a[XF_W_OUTPUTS]
     return args^
 
 

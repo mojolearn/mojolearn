@@ -16,11 +16,12 @@ sizes its histogram and leaf workspaces from it, so no builder line knows about 
 
 THE LABEL STREAM. The builder moves ONE label word per row through the bootstrap, the sampled-order gathers and the
 partitions (DEVIATION 2001), so a row's labels travel as ONE int32 code, the mixed-radix number
-`sum_o code_o * stride^o` (`multi_output_pack_body`, made on the device for a GPU fit and on the host for the host
-column, from the per-output codes the core encoded). `IncrementHistogram` takes it apart (`code % stride`, then
+`sum_o code_o * stride^o` (ensemble/forest_multi_output.mojo `multi_output_pack_body`, made on the device for a GPU
+fit, ensemble/mojolearn_rf_multi_run.mojo). `IncrementHistogram` takes it apart (`code % stride`, then
 `code // stride`, output 0 first) and adds the row to one plane per output. The code must fit in an int32:
-`stride^n_outputs <= 2^31 - 1`; a larger fit is refused in words before any image is called
-(`multi_output_code_fits`). That is a capacity limit of the int32 label word, never a size picked from data.
+`stride^n_outputs <= 2^31`; a larger fit is refused in words before any image is called
+(ensemble/forest_multi_output.mojo `multi_output_admit`). That is a capacity limit of the int32 label word, never a
+size picked from data.
 
 ONE BODY PER OPERATION. The Gini and entropy arithmetic is the single-output objective's own: each output's gain is
 `ClassificationObjectiveFunction.GainPerSplit` over that output's planes (the inner objective is built with
@@ -60,37 +61,6 @@ from ensemble.decisiontree.batched_levelalgo.objectives import (
     ClassificationObjectiveFunction,
     _ftz_seam,
 )
-
-#: The largest packed code: the label word is int32.
-comptime MULTI_OUTPUT_CODE_MAX = 2147483647
-
-
-def multi_output_code_fits(n_outputs: Int, stride: Int) -> Bool:
-    """True when every row's packed code `sum_o code_o * stride^o` (each `code_o < stride`) fits the int32 label
-    word: `stride^n_outputs - 1 <= 2^31 - 1`. Computed by repeated products with an early stop (no overflow)."""
-    if n_outputs < 1 or stride < 1:
-        return False
-    var span = 1
-    for _ in range(n_outputs):  # small-loop(the outputs, once per fit)
-        if span > MULTI_OUTPUT_CODE_MAX // stride:
-            return False
-        span *= stride
-    return span - 1 <= MULTI_OUTPUT_CODE_MAX
-
-
-@always_inline
-def multi_output_pack_body[
-    co: MutOrigin, //
-](codes: MutPointer[Int32, co], row: Int, n_outputs: Int, stride: Int) -> Int32:
-    """One row's packed code from its `n_outputs` per-output codes (row-major, `codes[row * n_outputs + o]`):
-    `sum_o code_o * stride^o`, output 0 the lowest digit. Integer arithmetic, exact in any order; written once for
-    the device pack kernel and the host column."""
-    var code = Int32(0)
-    var place = Int32(1)
-    for o in range(n_outputs):  # small-loop(the outputs of one row)
-        code += codes[row * n_outputs + o] * place
-        place *= Int32(stride)
-    return code
 
 
 def multi_output_scales(stride: Int, weight_scale: Float32) -> BinScales:
