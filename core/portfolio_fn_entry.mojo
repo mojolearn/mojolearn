@@ -38,7 +38,7 @@ from core.result_store import ResultArray
 from core.fn_f5_shared import (
     f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field, f5_text_field, f5_addr, f5_mint,
 )
-from core.opt_batch_run import (
+from optimize.opt_batch_run import (
     OptCallBatch, opt_batched, opt_tail, opt_check_dim, opt_positive, opt_admit_shape, opt_out_shape,
 )
 from portfolio.words import PF_OP_QP, PF_OP_RISK_PARITY, PM_MIN_VARIANCE, PM_MEAN_VARIANCE, PM_MAX_SHARPE, PI_LEN

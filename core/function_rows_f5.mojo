@@ -32,7 +32,7 @@ from mcrisk.mcrisk_fn_entry import mcrisk_fn_entry_v1, MCRISK_FN_ABI, MCRISK_FN_
 from mcrisk.host import mcrisk_host_v1
 from mcrisk.device import mcrisk_device_v1
 # optimize (core/optimize_fn_entry.mojo; the family tables optimize/host/native.mojo and optimize/native.mojo)
-from core.optimize_fn_entry import optimize_fn_entry_v1, OPTIMIZE_FN_ABI, OPTIMIZE_FN_OPERATION_COUNT
+from optimize.optimize_fn_entry import optimize_fn_entry_v1, OPTIMIZE_FN_ABI, OPTIMIZE_FN_OPERATION_COUNT
 from optimize.host.native import optimize_native_v1 as optimize_table_host_v1
 from optimize.native import optimize_native_v1 as optimize_table_device_v1
 # pharmacometrics (core/pmx_fn_entry.mojo; TWO companions: the pkpd tables pkpd/pkpd_host.mojo and

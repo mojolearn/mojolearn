@@ -65,7 +65,7 @@ from core.fn_f5_shared import (
     f5_lent_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_count, f5_field,
     f5_text_field, f5_addr, f5_mint,
 )
-from core.opt_batch_run import (
+from optimize.opt_batch_run import (
     OptCallBatch, opt_batched, opt_tail, opt_check_dim, opt_positive, opt_nonneg, opt_admit_shape, opt_out_shape,
     OPT_MAX_WORD,
 )
