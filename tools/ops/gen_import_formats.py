@@ -47,16 +47,17 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 KINDS = ("onnx_ops", "hf_architectures", "weight_formats", "tokenizers", "own_formats")
-DATA_DIR = "core/schema/imports"
-MOJO_OUT = "core/import_formats_table.mojo"
-API_OUT = "capi/mojolearn_import_formats.json"
+# repository-relative paths (the --root tree): the sources are under src/ since 2026-12-09, the docs and R pages not
+DATA_DIR = "src/core/schema/imports"
+MOJO_OUT = "src/core/import_formats_table.mojo"
+API_OUT = "src/capi/mojolearn_import_formats.json"
 DOC_OUT = "docs-site/user_guide/import_formats.md"
 RD_OUT = "r/mojolearn/man/import_formats.Rd"
-LOWERING = "autograd/import_lower.mojo"
+LOWERING = "src/autograd/import_lower.mojo"
 # (lane LM3 moved the planner into core: bindings/causal_model_config_run.mojo is a re-export shim with no branch;
 # lane wire-gen)
-PLANNER = "transformer/hf_config_plan.mojo"
-PRETOKENIZE = "tokenizer/impl/pretokenize.mojo"
+PLANNER = "src/transformer/hf_config_plan.mojo"
+PRETOKENIZE = "src/tokenizer/impl/pretokenize.mojo"
 EXCLUDE = "docs-site/api_exclude.txt"
 GENERATED = "tools/ops/gen_import_formats.py from core/schema/imports/*.json"
 SCHEMA = "mojolearn.import-formats.v1"
