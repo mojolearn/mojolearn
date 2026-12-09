@@ -2003,8 +2003,10 @@ static char *ml_result_name_at(int64_t result, int64_t index) {
 }
 
 /* EVERY PUBLIC field of a result (names, values: two cell rows; ABI 15, lane adapters-thin K1: the core leaves out the
- * '@' fields and the notices, no name is filtered here). Not freed. Once per call; the fields are few. */
-static void ml_result_public(int64_t result, mxArray **names, mxArray **values) {
+ * '@' fields and the notices, no name is filtered here). Not freed. Once per call; the fields are few. `dotted` 1: only
+ * the dotted fields (the items of a function's nested outputs, cmd_function_call; thin-g2 audit: reading every field
+ * there read an ESTIMATOR output a second time, holding and handing out its NEW states twice). */
+static void ml_result_public(int64_t result, mxArray **names, mxArray **values, int dotted) {
     int64_t count = 0;
     int64_t rc = ml_result_count(result, &count);
     if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
@@ -2012,12 +2014,18 @@ static void ml_result_public(int64_t result, mxArray **names, mxArray **values) 
         ml_result_release(result);
         ml_fail("mojolearn: the result answered %lld fields", (long long)count);
     }
-    *names = mxCreateCellMatrix(1, (mwSize)count);
-    *values = mxCreateCellMatrix(1, (mwSize)count);
+    char **all = (char **)mxMalloc(sizeof(char *) * (count > 0 ? (size_t)count : 1));
+    int64_t kept = 0;
     for (int64_t k = 0; k < count; k++) {
         char *name = ml_result_name_at(result, k);
-        mxSetCell(*names, (mwIndex)k, ml_cstr(name));
-        mxSetCell(*values, (mwIndex)k, ml_result_field(result, name));
+        if (dotted && strchr(name, '.') == NULL) continue;
+        all[kept++] = name;
+    }
+    *names = mxCreateCellMatrix(1, (mwSize)kept);
+    *values = mxCreateCellMatrix(1, (mwSize)kept);
+    for (int64_t k = 0; k < kept; k++) {
+        mxSetCell(*names, (mwIndex)k, ml_cstr(all[k]));
+        mxSetCell(*values, (mwIndex)k, ml_result_field(result, all[k]));
     }
 }
 
@@ -2043,24 +2051,25 @@ static mxArray *ml_result_meta(int64_t result) {
 }
 
 /* A whole RESULT as Model.m `read_result` reads it: the meta struct (ml_result_meta) with its public names and values
- * added (fields 'names', 'values'). Not freed. */
-static mxArray *ml_formed(int64_t result) {
+ * added (fields 'names', 'values'). Not freed. `dotted`: ml_result_public's. */
+static mxArray *ml_formed_as(int64_t result, int dotted) {
     mxArray *s = ml_result_meta(result);
     mxArray *names = NULL, *values = NULL;
-    ml_result_public(result, &names, &values);
+    ml_result_public(result, &names, &values, dotted);
     mxAddField(s, "names");
     mxAddField(s, "values");
     mxSetField(s, 0, "names", names);
     mxSetField(s, 0, "values", values);
     return s;
 }
+static mxArray *ml_formed(int64_t result) { return ml_formed_as(result, 0); }
 
 /* EVERY public field of a result (names, values), its form (`meta`: ml_result_meta, when not NULL) and its notices,
  * then the result freed. */
 static void ml_result_fields(int64_t result, mxArray **names, mxArray **values, mxArray **ntexts, mxArray **ncats,
                              mxArray **meta) {
     if (meta != NULL) *meta = ml_result_meta(result);
-    ml_result_public(result, names, values);
+    ml_result_public(result, names, values, 0);
     ml_result_notices(result, ntexts, ncats);
     ml_result_release(result);
 }
@@ -2831,6 +2840,36 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
     return out;
 }
 
+/* A container attribute's items (ml_formed's "values") in the class the read gave them before the core wrote the
+ * container (thin-g2 audit; Model.m `typed_item` at ff270fa293: an "int" item of an integer read kept the read's
+ * integer class, of any other read it was a double; an untyped item was as read): the core writes every int item as an
+ * int64 field, so an int64 cell becomes a double for an attribute stored as a float (or bool) and an int32 for one
+ * stored as int32. Once per container read, over its few items. */
+static void ml_items_as_read(mxArray *formed, int64_t attr_dtype) {
+    int64_t d = attr_dtype & 255;
+    if (d == MOJOLEARN_DTYPE_I64 || formed == NULL || !mxIsStruct(formed)) return;
+    mxArray *values = mxGetField(formed, 0, "values");
+    if (values == NULL || !mxIsCell(values)) return;
+    mxClassID to = d == MOJOLEARN_DTYPE_I32 ? mxINT32_CLASS : mxDOUBLE_CLASS;
+    size_t n = mxGetNumberOfElements(values);
+    for (size_t k = 0; k < n; k++) {  /* the container's items (a handful) */
+        mxArray *v = mxGetCell(values, (mwIndex)k);
+        if (v == NULL || mxGetClassID(v) != mxINT64_CLASS || mxIsComplex(v)) continue;
+        size_t m = mxGetNumberOfElements(v);
+        mxArray *w = mxCreateNumericArray(mxGetNumberOfDimensions(v), mxGetDimensions(v), to, mxREAL);
+        const int64_t *src = (const int64_t *)mxGetData(v);
+        for (size_t i = 0; i < m; i++) {
+            if (to == mxINT32_CLASS) {
+                ((int32_t *)mxGetData(w))[i] = (int32_t)src[i];
+            } else {
+                mxGetPr(w)[i] = (double)src[i];
+            }
+        }
+        mxDestroyArray(v);
+        mxSetCell(values, (mwIndex)k, w);
+    }
+}
+
 /* 'attribute', handle, estimator, name, is_list, want -> the value; is_list (the manifest's "list": MLPClassifier's
  * coefs_) a column cell of its items. An attribute whose rank a setting decides (attribute_info's rank -2) at the
  * state's own rank (mojolearn_estimator_attribute_shape). */
@@ -2872,6 +2911,7 @@ static void cmd_attribute(ML_ARGS) {
         g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
         plhs[0] = ml_formed(result);
         ml_result_release(result);
+        ml_items_as_read(plhs[0], form[5]);
         return;
     }
     if (kind == MOJOLEARN_PRESENT_LIST || kind == MOJOLEARN_PRESENT_OPTIONAL) {
@@ -3627,7 +3667,7 @@ static void cmd_function_call(ML_ARGS) {
     if (result != 0) {
         /* ABI 15 (lane adapters-thin K3): the whole RESULT as Model.m `read_result` reads it (ml_formed), a 5th output
          * when asked: the nested outputs (a cut "<out>.<j>", a list "<out>.<i>") are read from it by name */
-        if (nlhs > 4) plhs[4] = ml_formed(result);
+        if (nlhs > 4) plhs[4] = ml_formed_as(result, 1);  /* (the dotted fields only: thin-g2 audit) */
         ml_result_notices(result, &plhs[2], &plhs[3]);
         ml_result_release(result);
     } else {

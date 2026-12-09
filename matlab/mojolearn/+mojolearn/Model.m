@@ -644,10 +644,16 @@ classdef Model < handle
             if isfield(spec, 'nested_names') && isstruct(formed)
                 % the outputs the core answers NESTED (a cut "<out>.<j>", a list "<out>.<i>"), each by its name from the
                 % one nested reading of the RESULT; nothing is cut or parsed here
-                tree = mojolearn.Model.formed_value(formed);
+                % (thin-g2 audit: read_result, not formed_value: a RESULT whose one top-level field is the nested
+                % output, the others in their dsts, would be unwrapped to that list by list_or_value and lost here)
+                tree = mojolearn.Model.read_result(formed.names, formed.values, formed);
                 for k = find(ismember(onames, spec.nested_names))
                     if isstruct(tree) && isfield(tree, onames{k})
                         outs{k} = tree.(onames{k});
+                        if iscell(outs{k})
+                            % (thin-g2 audit: the items in a COLUMN cell, as `split_outputs` cut them at ff270fa293)
+                            outs{k} = outs{k}(:);
+                        end
                     end
                 end
             end
@@ -1844,7 +1850,13 @@ classdef Model < handle
             v = mojolearn.internal.mojolearn_mex('attribute', h, obj.Estimator, name, 0, max(want, -1));
             % ABI 15 (lane adapters-thin K4): a container attribute is the core's nested RESULT (a tuple / list a cell
             % row of items in their stated types, rows a column cell of rows, a CSR a MATLAB sparse matrix)
+            formed = isstruct(v) && isscalar(v) && isfield(v, 'ml_form') && isfield(v, 'names');
             v = mojolearn.Model.formed_value(v);
+            if formed && iscell(v) && ~isempty(v) && all(cellfun(@iscell, v(:)'))
+                % (thin-g2 audit: rows are a COLUMN cell of cell rows, as `contain` made them at ff270fa293; the
+                % nested reader makes every list a cell row)
+                v = v(:);
+            end
             if want == -2 && isnumeric(v)
                 v = v ~= 0;
             end
