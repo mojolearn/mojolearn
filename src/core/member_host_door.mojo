@@ -1538,6 +1538,15 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var splits_held = PrepSplitsHeld()
     if plan.family == MEMBER_FAMILY_PREP and call.fit_output == MEMBER_OP_TRANSFORM and named >= 0:
         _ = seam_prep_target_splits(record, call, est, splits_held)
+    elif (plan.family == MEMBER_FAMILY_XLINEAR and named >= 0 and operation == MEMBER_OP_FIT
+            and (len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0)):
+        # lane doors-meta P4: RidgeCV / LassoCV / ElasticNetCV / LogisticRegressionCV given a splitter (its spec copied
+        # at construction) or explicit folds (mojolearn_estimator_folds): the splits of THIS fit's rows, by the same
+        # body (the splitter's plans over the class codes or the targets), as MEMBER_SPLITS_GIVEN rows the member's
+        # split path reads (x_linear/xlinear_member.mojo), as the deleted door's `_xl_cv_spec` / `_xl_listed` /
+        # `_xl_cv_splits` made them (e8b04101e1^ bindings/member_xlinear_boundary_door.mojo:279, :326;
+        # x_linear_cv_unpack.mojo:93). An integer cv or None: two length tests, nothing else
+        _ = seam_prep_target_splits(record, call, est, splits_held)
     try:
         _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):
@@ -3673,9 +3682,10 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     record.call_words = packed.call_words.copy()
     record.y_labels = _fit_takes_labels(e, keys, values)
     record.precomputed = _precomputed(e, keys, values)
-    if plan.family == MEMBER_FAMILY_PREP:
+    if plan.family == MEMBER_FAMILY_PREP or plan.family == MEMBER_FAMILY_XLINEAR:
         # TargetEncoder's cv splitter, its spec copied now (lane parity-large-a round 2; once per construction or
-        # set_params, a scan of the few named values; one family compare for every other state)
+        # set_params, a scan of the few named values; one family compare for every other state). Lane doors-meta P4:
+        # the x_linear CV classes' cv splitter too (the same "cv" key, the same copy)
         seam_prep_target_cv_capture(record)
     record.role = e.role
     record.aux_eval_x = e.aux_eval_x  # UMAP's init array lent in eval_x (M-MANI SN3)

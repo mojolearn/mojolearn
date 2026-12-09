@@ -789,13 +789,20 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         slot[].fitted = True
         return
     if direct:
-        # THE C PATH (lane fam2-a): a weighted integer cv, or fewer than two rows a fold, is the split path, which
-        # splits through the model-selection splitter entries and the base helper table a Python image publishes
-        # (bindings/member_xlinear_boundary_door.mojo `_xl_int_spec`); the C library routes neither yet. Refused
-        # in words naming what runs (the former text named the member ABI, not the caller's parameters).
-        raise Error("NotImplementedError: mojolearn core C API: RidgeCV(cv=" + String(folds) + ") with sample_weight, "
-            + "or with fewer than two rows a fold, runs the split path, whose splitter entries the C library does not "
-            + "route yet; fit without sample_weight with at least two rows a fold, or with cv=None")
+        # THE C PATH (lane fam2-a; lane doors-meta P4): a weighted integer cv, or fewer than two rows a fold, is the
+        # split path over KFold's unshuffled splits (the deleted door's `_xl_int_spec` / `_xl_default_folds`,
+        # e8b04101e1^ bindings/member_xlinear_boundary_door.mojo, x_linear_cv_unpack.mojo:122), made here
+        # (`_kfold_sides`) and run by the split route's ONE RUN (`_ridge_cv_words`, the route's helper table and R^2
+        # entry). Was refused "NotImplementedError: ... does not route yet"
+        if not (2 <= folds and folds <= n):
+            raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
+        if not call[].route.has_fourth or not call[].route.has_fifth:
+            raise Error("member ABI: RidgeCV's split path needs the route's helper table (fourth) and R^2 entry "
+                + "(fifth)")
+        var sides = _kfold_sides(n, folds)
+        _ridge_cv_words(slot, call, _split_words_of(sides), alphas^, intercept, n, d, y, has_sw)
+        _ = len(sides.train)  # the RUN read every side through its address
+        return
     if spec.int_cv and not (2 <= folds and folds <= n):
         raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
     _ridge_cv_splits(slot, call, spec, alphas^, intercept, n, d, y, has_sw)
@@ -888,10 +895,39 @@ def _ridge_cv_given(slot: _SlotP, call: _CallP, var alphas: List[Float64], inter
     BEFORE a stop is refused, so the caller's PACK raises the warnings in
     split order and then the refusal, as the door's
     `xl_ridge_cv_splits_finish` did."""
-    var estimator = _name(slot)
     if not call[].route.has_fifth:
         raise Error("member ABI: MEMBER_SPLITS_GIVEN on RidgeCV needs the route's R^2 entry (fifth)")
-    var words = _given_words(call)
+    _ridge_cv_words(slot, call, _given_words(call), alphas^, intercept, n, d, y, has_sw)
+
+
+def _kfold_sides(n: Int, k: Int) -> MselSides:
+    """Lane doors-meta P4: an integer cv's splits as scikit-learn's unshuffled KFold makes them (the deleted door's
+    `_xl_default_folds`, e8b04101e1^ bindings/x_linear_cv_unpack.mojo:122, the splitters' `msel_plan_kfold` without
+    shuffle): fold f's test rows are the contiguous block of n // k rows (one more for the first n % k folds), its
+    train rows every other row, in row order. Index bookkeeping only (n x k int64 words, once per such fit); serial by
+    nature (each fold's block starts where the previous one ended), a handful of folds."""
+    var sides = MselSides()
+    var start = 0
+    for f in range(k):  # driver-loop: over the folds (a handful)
+        var size = n // k + (1 if f < n % k else 0)
+        var train = List[Int64](capacity=max(n - size, 1))
+        var test = List[Int64](capacity=max(size, 1))
+        for i in range(n):  # small-loop(one fold's row numbers, once per fit)
+            if i >= start and i < start + size:
+                test.append(Int64(i))
+            else:
+                train.append(Int64(i))
+        sides.train.append(train^)
+        sides.test.append(test^)
+        start += size
+    return sides^
+
+
+def _ridge_cv_words(slot: _SlotP, call: _CallP, var words: XlSplitWords, var alphas: List[Float64], intercept: Int,
+    n: Int, d: Int, y: Int, has_sw: Int) raises:
+    """The body of `_ridge_cv_given` over split words (THE CALLER'S SPLITS, or an integer cv's KFold splits,
+    `_kfold_sides`; lane doors-meta P4): the same request, ONE RUN, the choice and refit."""
+    var estimator = _name(slot)
     var k = len(words.train)
     var grid = len(alphas)
     var table = List[Float64](length=max(grid * k, 1), fill=0.0)
@@ -1156,9 +1192,15 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
         roles_at = given[1]
         role_count = given[2]
     elif (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
-        # the door's split rows alone are no longer this kind's route (lane
-        # R2-LIN: the door runs the fold RUNs itself, XL_MEMBER_FOLDS_GIVEN)
-        raise Error("member ABI: MEMBER_SPLITS_GIVEN on " + estimator + " needs XL_MEMBER_FOLDS_GIVEN")
+        # lane doors-meta P4: THE CORE'S SPLITS (a cv splitter or explicit folds; core/member_host_door.mojo hands
+        # this fit's splits as four-word rows): the fold words over them and the route's helper table, as the
+        # splitter spec's path below makes them (`_cv_fold_words`; the deleted door's `_xl_cv_splits` and
+        # `_xl_cv_fold_ids_f32`, e8b04101e1^ bindings/x_linear_cv_unpack.mojo:93). Word 6 is not read
+        var given_rows = _given_words(call)
+        folds = len(given_rows.train)
+        if folds == 0:
+            raise Error("mojolearn: cv produced no (train, test) split")
+        _cv_fold_words_at(call[].route.fourth, given_rows, n, estimator, Int(ids.unsafe_ptr()), roles)
     elif p[6] < 0.0:
         var sides = _cv_sides(p[6], n, 0, 0, call[].y.data, _given_at(call), call[].y_given.dtype, spec)
         folds = sides.splits()
@@ -1991,9 +2033,14 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         roles_at = given_fold[1]
         role_count = given_fold[2]
     elif splits_given:
-        # the door's split rows alone are no longer this kind's route (lane
-        # R2-LIN: the door runs the fold RUNs itself, XL_MEMBER_FOLDS_GIVEN)
-        raise Error("member ABI: MEMBER_SPLITS_GIVEN on " + estimator + " needs XL_MEMBER_FOLDS_GIVEN")
+        # lane doors-meta P4: THE CORE'S SPLITS (a cv splitter, stratified on the class codes by the core's door, or
+        # explicit folds): the fold words over the given rows and the route's helper table, as the splitter spec's
+        # path below (`_cv_fold_words`); word 4 is not read
+        var given_rows = _given_words(call)
+        folds = len(given_rows.train)
+        if folds == 0:
+            raise Error("mojolearn: cv produced no (train, test) split")
+        _cv_fold_words_at(call[].route.fourth, given_rows, n, estimator, Int(ids.unsafe_ptr()), roles)
     elif explicit:
         var sides = _cv_sides(p[4], n, call[].y.data, k, 0, 0, 0, spec)
         folds = sides.splits()
