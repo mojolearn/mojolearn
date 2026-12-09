@@ -23,7 +23,7 @@ def _write(d: Path, task: str, rc: int, error: str = "", rss: int | None = None)
 
 
 def _suites(root: Path, checks: dict[str, tuple[bool, bool]]) -> None:
-    nt = root / "checks/native_tests"
+    nt = root / "src/checks/native_tests"  # the Mojo import root (2026-12-09)
     nt.mkdir(parents=True, exist_ok=True)
     for n, (cpu, gpu) in checks.items():
         cols = " ".join(c for c, on in (("cpu", cpu), ("gpu", gpu)) if on)
@@ -97,7 +97,7 @@ def test_plan_matrix_json(tmp_path, capsys):
 
 
 def test_testsuite_files_are_checks_by_their_marker(tmp_path, capsys):
-    nt = tmp_path / "checks/native_tests"
+    nt = tmp_path / "src/checks/native_tests"
     nt.mkdir(parents=True)
     (nt / "ts_both.mojo").write_text("# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu gpu\ndef main(): pass\n")
     (nt / "ts_host.mojo").write_text("# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu\n")
@@ -111,12 +111,12 @@ def test_testsuite_files_are_checks_by_their_marker(tmp_path, capsys):
 
 def test_testsuite_files_at_the_top_of_checks(tmp_path, capsys):
     # lane ts-b9 (2026-11-22): the standalone checks at the top of checks/ are TestSuite files in place
-    (tmp_path / "checks/native_tests").mkdir(parents=True)
-    (tmp_path / "checks/top_gpu.mojo").write_text("# SPDX-License-Identifier: Apache-2.0\n# native-check: gpu\n")
+    (tmp_path / "src/checks/native_tests").mkdir(parents=True)
+    (tmp_path / "src/checks/top_gpu.mojo").write_text("# SPDX-License-Identifier: Apache-2.0\n# native-check: gpu\n")
     assert ncr.load_checks(tmp_path) == {"top_gpu": (False, True)}
     assert ncr.main(["testsuite", "--root", str(tmp_path), "--column", "gpu"]) == 0
     assert capsys.readouterr().out.split() == ["top_gpu", "checks/top_gpu.mojo"]
-    (tmp_path / "checks/native_tests/top_gpu.mojo").write_text("# SPDX\n# native-check: cpu\n")
+    (tmp_path / "src/checks/native_tests/top_gpu.mojo").write_text("# SPDX\n# native-check: cpu\n")
     try:
         ncr.load_checks(tmp_path)
         raise AssertionError("one name as a TestSuite file in two directories was accepted")
