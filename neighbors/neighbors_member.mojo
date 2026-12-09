@@ -2511,6 +2511,30 @@ def _member_family(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a k-NN member's member form has no family query " + String(which))
 
 
+def _member_family_outputs(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE MEMBER FORM's size of a family query (lane fix-classical): the core asks a query with no schema size rule AS
+    ITSELF (core/member_host_door.mojo `member_host_call_result`: MEMBER_OP_OUTPUTS with MEMBER_FAMILY_QUERY, `block`
+    the query, the call's option words under MEMBER_FIT_OPTIONS) and sizes it only when the member answers its rows.
+    kneighbors: n_queries x k float32 distances (the int64 ids, its second output, take the same shape), k and its
+    checks as `_member_kneighbors` reads them; n_queries the queries' rows (X=None: the fitted rows). The radius queries
+    are RESULT methods the core keeps (never sized here): refused in member-ABI words, the core's "not sized" refusal.
+    Once per sizing call."""
+    var which = call[].block
+    if which != NB_QUERY_KNEIGHBORS:
+        raise Error("member ABI: a k-NN member's member form sizes no family query " + String(which))
+    if slot[].kind >= 3:
+        raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'kneighbors'")
+    if not slot[].fitted:
+        raise Error("ValueError: mojolearn: call fit before kneighbors")
+    var given = _option(call, 0, -1.0)
+    var k = slot[].k if given < 0.0 else Int(given)
+    neighbor_k_admit(k, slot[].rows)
+    call[].dst.rows = call[].x.rows if call[].x.rows > 0 else slot[].rows
+    call[].out_cols = k
+    call[].out_dtype = MEMBER_F32
+    call[].classes = 0
+
+
 def _member_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
     """THE MEMBER FORM OF `kneighbors(X, n_neighbors=None, return_distance=True)` (NearestNeighbors,
     KNeighborsClassifier, KNeighborsRegressor; lane M-NBR, the design of AUDIT-W1B, C_LIBRARY_PASS3_SPEC.md 9.6):
@@ -3440,6 +3464,29 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if minted and held != 0:
             slot[].handle_entry = call[].route.third  # the resident index this search prepared
         return
+    if (operation == MEMBER_OP_OUTPUTS and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and call[].block == NB_QUERY_IVF_SEARCH):
+        # lane fix-classical (smoke 2afcec3334: "IVFPQIndex.search's output is not sized by the core", the IVF and
+        # the four ANN kinds): THE SEARCH'S SIZE for the core's sizing ask (core/member_host_door.mojo
+        # `member_host_call_result` asks a query with no schema size rule AS ITSELF and takes the member's rows):
+        # n_queries x n_neighbors float32 distances (the int32 ids, the second output, take the same shape), k read
+        # as the search reads it. Once per sizing call; nothing on the search itself
+        if not slot[].fitted:
+            if ivf:
+                raise Error("ValueError: call fit or load before search")
+            raise Error("ValueError: mojolearn " + owner + ": call fit before search")
+        var k = 0
+        if ivf:
+            if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 2 or call[].params == 0:
+                raise Error("member ABI: an IVFIndex member's search takes its two option words")
+            k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+        else:
+            k = Int(slot[].ann_words[3])
+        call[].dst.rows = call[].x.rows
+        call[].out_cols = k
+        call[].out_dtype = MEMBER_F32
+        call[].classes = 0
+        return
     member_unsupported(owner, operation)
 
 
@@ -3620,6 +3667,12 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             _index_member(slot, call, operation)
         else:
             _ivf_member(slot, call, operation)
+        return 0
+    if operation == MEMBER_OP_OUTPUTS and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and not slot[].door_route:
+        # lane fix-classical (smoke 2afcec3334: "NearestNeighbors.kneighbors's output is not sized by the core", 13
+        # verify lanes): THE MEMBER FORM's size of a family query, for the core's sizing ask. One compare for every
+        # other OUTPUTS ask
+        _member_family_outputs(slot, call)
         return 0
     if operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and not slot[].door_route:
         # THE MEMBER FORM's family queries (lane M-NBR): a state fitted through the member's own fit, whose method
