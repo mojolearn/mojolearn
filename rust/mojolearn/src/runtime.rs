@@ -2112,6 +2112,118 @@ macro_rules! setters {
 }
 pub(crate) use setters;
 
+/// THE MEMBERS EVERY GENERATED ESTIMATOR HAS (lane thin4-g1, D4 docs-once): digest, training_digest,
+/// numeric_mode_used, vendor_used, clone_unfitted, warnings, save_state, restore_state, devices, modes, as_estimator,
+/// as_estimator_mut, into_estimator and close, written ONCE here with their docs (rustdoc shows them on every type,
+/// the class's Python name in the text) instead of ~70 generated lines per estimator. Used inside the type's `impl`
+/// (its struct holds `inner: Estimator` and has `fn from_inner(inner: Estimator) -> Self`): the same public API as the
+/// template wrote out whole before.
+macro_rules! estimator_members {
+    ($py:literal, [$($dev:literal),*], [$($mode:literal),*]) => {
+        /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
+        /// a fit).
+        pub fn digest(&self) -> Result<String> {
+            self.inner.digest()
+        }
+
+        /// The training digest: 64 lowercase hex digits over the fit's training records ([`Estimator::training_digest`]).
+        pub fn training_digest(&self) -> Result<String> {
+            self.inner.training_digest()
+        }
+
+        /// Python's `numeric_mode_used()`: the numeric mode this model runs in.
+        pub fn numeric_mode_used(&self) -> Result<Mode> {
+            self.inner.numeric_mode_used()
+        }
+
+        /// Python's `vendor_used()`: the vendor of the column this model runs on.
+        pub fn vendor_used(&self) -> Result<Vendor> {
+            self.inner.vendor_used()
+        }
+
+        #[doc = concat!("scikit-learn's `clone`: a new unfitted `", $py, "` with these parameters ([`Estimator::clone_unfitted`]).")]
+        pub fn clone_unfitted(&self) -> Result<Self> {
+            Ok(Self::from_inner(self.inner.clone_unfitted()?))
+        }
+
+        /// The warnings the last fit left, in Python's words.
+        pub fn warnings(&self) -> &[Warning] {
+            self.inner.warnings()
+        }
+
+        /// The fitted state as plain data ([`Estimator::save_state`]).
+        pub fn save_state(&self) -> Result<SavedState> {
+            self.inner.save_state()
+        }
+
+        #[doc = concat!("A fitted `", $py, "` made again from a state it saved ([`Estimator::restore_state`]); a state of another estimator is refused.")]
+        pub fn restore_state(saved: &SavedState) -> Result<Self> {
+            if saved.estimator() != $py {
+                return Err(Error::adapter("TypeError", format!(concat!("a saved {} state is no ", $py), saved.estimator())));
+            }
+            Ok(Self::from_inner(Estimator::restore_state(saved)?))
+        }
+
+        /// The devices its family has kernels for (the manifest's).
+        pub fn devices() -> &'static [&'static str] {
+            &[$($dev),*]
+        }
+
+        /// The numeric modes its family has kernels for (the manifest's).
+        pub fn modes() -> &'static [&'static str] {
+            &[$($mode),*]
+        }
+
+        /// The generic estimator under it (methods by name, set_params, get_param, ...).
+        pub fn as_estimator(&self) -> &Estimator {
+            &self.inner
+        }
+
+        /// The generic estimator under it, mutably.
+        pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+            &mut self.inner
+        }
+
+        /// The generic estimator under it, by value.
+        pub fn into_estimator(self) -> Estimator {
+            self.inner
+        }
+
+        /// Frees the core state now and reports the status.
+        pub fn close(self) -> Result<()> {
+            self.inner.close()
+        }
+    };
+}
+pub(crate) use estimator_members;
+
+/// THE MODEL FILE MEMBERS of a class the core's model file serves (lane thin4-g1, D4): save, save_to, load and
+/// load_from, written once (as [`estimator_members`]).
+macro_rules! model_file_members {
+    ($py:literal, $c:literal) => {
+        /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+        pub fn save(&self) -> Result<Vec<u8>> {
+            self.inner.save()
+        }
+
+        /// The model file written to `path` ([`Estimator::save_to`]).
+        pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+            self.inner.save_to(path)
+        }
+
+        #[doc = concat!("A fitted `", $py, "` from a model file's bytes (a file Python saved included; one of another class is refused in words), on `device` (None: the library's column) ([`Estimator::load`]).")]
+        pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+            Ok(Self::from_inner(Estimator::load_static($c, bytes, device)?))
+        }
+
+        /// [`Self::load`] from a file.
+        pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+            Ok(Self::from_inner(Estimator::load_from_static($c, path.as_ref(), device)?))
+        }
+    };
+}
+pub(crate) use model_file_members;
+
 /// Named values: what a builder sets (only the parameters given are sent; the core applies the rest's defaults).
 ///
 /// Each value is SHARED (an `Arc`), never copied by a clone: ABI 11 (decision (q)) lends a constructor's and
