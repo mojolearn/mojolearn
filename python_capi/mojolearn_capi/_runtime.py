@@ -4340,29 +4340,6 @@ class _PropertySetter:
         obj.__dict__[self.key] = value
 
 
-class _DictAttribute(_Attribute):
-    """A float64 block the manifest marks "dict_keys" (lack-b3 W-DICT: RadiusNeighbors' effective_metric_params_):
-    Python's dict of those keys over the values read, in order (0 values: {}). Decoding, never computing."""
-
-    def __init__(self, name, keys, doc="", types_of=None):
-        super().__init__(name, 1, -1, doc)
-        self.keys = tuple(keys)
-        # leftovers3 W-LO11 ("dict_types_of" {key: param}): key k in the type the instance's param p holds
-        self.types_of = dict(types_of or {})
-
-    def __get__(self, obj, cls=None):
-        if obj is None:
-            return self
-        values = obj._read_attribute(self.key, 1, -1)
-        flat = values.ravel().tolist() if hasattr(values, "ravel") else list(values or ())
-        out = dict(zip(self.keys, flat))
-        for k, param in self.types_of.items():  # driver-loop: over the keys whose type a param gives (one or two)
-            given = obj.__dict__.get(param)
-            if k in out and isinstance(given, int) and not isinstance(given, bool):
-                out[k] = int(out[k])  # (the language's type of the value the caller gave: layout)
-        return out
-
-
 class _ParamAttribute:
     """An attribute that IS a construction value (nn2b2 W2, the manifest's attribute "param": an optimizer's momentum,
     a schedule's device): the instance's own parameter attribute answers it where the constructor set one (it shadows

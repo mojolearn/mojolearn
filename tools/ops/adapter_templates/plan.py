@@ -456,17 +456,15 @@ def tuple_text(fields):
 def attribute_answer(a):
     """How an attribute is answered without a plain C read (lane integ2 / wire-gen2 forms), or None (a plain read):
     "class_value" (nn2b2 W2: the class's constant, the manifest's text: a schedule's config kind), "param" (nn2b2 W2:
-    the construction value, get_params()[name]: the record), "dict_keys" (lack-b3 W-DICT: a dict over these keys of the
-    float64 values read; 0 values are an empty dict), "none_sentinel" (lack-b2 W9: this integer read is the language's
-    None; an empty array is None). The adapter computes nothing: a comparison of the value read with the manifest's
-    sentinel, or a lookup of its own record. ("none_negative" is the core's: core/member_schema_run.mojo answers a
-    negative word as a None read, which every runtime already reads as its None.)"""
+    the construction value, get_params()[name]: the record), "none_sentinel" (lack-b2 W9: this integer read is the
+    language's None; an empty array is None). The adapter computes nothing: a comparison of the value read with the
+    manifest's sentinel, or a lookup of its own record. ("none_negative" is the core's: core/member_schema_run.mojo
+    answers a negative word as a None read, which every runtime already reads as its None. Lane thin7-core: the
+    "dict_keys" dict is the core's "mapping" container, read nested: `core_nested`.)"""
     if "class_value" in a:
         return "class_value"
     if a.get("param"):
         return "param"
-    if "dict_keys" in a:
-        return "dict_keys"
     if "none_sentinel" in a:
         return "none_sentinel"
     return None
@@ -509,7 +507,10 @@ def attribute_answer(a):
 CORE_CONTAINERS = ("tuple", "list", "csr",
                    # lane thin4-core (D1 e): the core writes these nested too (core/member_container_result.mojo
                    # `_python_forms`): a mapping per row, one mapping of a list read, a tuple of tuples, a tuple of rows
-                   "records", "named", "ragged", "rows_tuple")
+                   "records", "named", "ragged", "rows_tuple",
+                   # lane thin7-core (item 1; was "dict_keys", each adapter's map): a vector read as one mapping over
+                   # its item keys, each item typed by the core ("item_types_of": a param's int-ness)
+                   "mapping")
 #: The container only the Python template presents: a dict over the labels of another read (LogisticRegressionCV's
 #: scores_), a map of two reads as a state "dict" is (`keyed_states`): its keys are label VALUES (floats, negative
 #: ints, texts), which the RESULT's dotted names cannot carry; every other language answers the read as the core does.

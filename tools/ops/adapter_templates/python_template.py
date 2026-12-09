@@ -2422,11 +2422,6 @@ def _class_body(e):
                 else:
                     out.append("    %s = _MethodAttribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want,
                                                                           doc))
-            elif a["has_dict_keys"]:
-                # lack-b3 W-DICT (lane wire-gen2): Python's dict over these keys from the float64 values read
-                # (lane wire5-gen, leftovers3 W-LO11: "dict_types_of" {key: param}, that key in the param's own type)
-                out.append("    %s = _DictAttribute(%r, %r, %r, %r)" % (a["name"], a["name"], tuple(a["dict_keys"]),
-                                                                       doc, dict(a.get("dict_types_of") or {})))
             elif a.get("state"):
                 # ABI 11: handles wrapped in their class (mojolearn_estimator_result + mojolearn_estimator_class)
                 out.append("    %s = _StateAttribute(%r, %r)" % (a["name"], a["name"], doc))
@@ -2578,7 +2573,7 @@ def _estimators_lines(plans):
             "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
             "                       _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,",
             "                       _x_items, _ragged_items, _ragged_labels, _record_class,",
-            "                       _DictAttribute, _PropertySetter,",
+            "                       _PropertySetter,",  # (lane thin7-core: `_DictAttribute` is the core's mapping)
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",

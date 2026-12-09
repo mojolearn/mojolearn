@@ -892,16 +892,13 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   "item_shapes_from",
                   # lane wire-gen2: lack-a3 W15 (an "at" element below zero reads as Python's None:
                   # SchemaAttribute.none_negative), lack-a3 W16 (the import block names of each item of a state list:
-                  # SchemaAttribute.state_blocks, GaussianProcessClassifier.estimators_), lack-b3 W-DICT (a float64
-                  # block answered as a dict over these keys; manifest only), lack-b2 W9 (the adapters answer this
-                  # integer value as their language's None; manifest only)
-                  "none_negative", "state_blocks", "dict_keys", "none_sentinel",
+                  # SchemaAttribute.state_blocks, GaussianProcessClassifier.estimators_), lack-b2 W9 (the adapters answer
+                  # this integer value as their language's None; manifest only). (lane thin7-core: lack-b3 W-DICT's
+                  # "dict_keys" / "dict_types_of" are the core's "mapping" container with "item_types_of" now)
+                  "none_negative", "state_blocks", "none_sentinel",
                   # lane integ2 (nn2b2 W2; manifest only, the C reader refuses naming get_params): the construction's
                   # value of that name, the class's constant text
                   "param", "class_value",
-                  # lane wire5-gen (leftovers3 W-LO11; manifest only): a "dict_keys" attribute's {key: param}, key k
-                  # presented in the type the instance's param p has (effective_metric_params_' p)
-                  "dict_types_of",
                   # lane parity-wiring (wave 3): THE PRESENTED FORMS THE CORE ANSWERS (SchemaAttribute.present_bits,
                   # core/member_present.mojo; every adapter reads mojolearn_estimator_attribute_form): a one-element
                   # read a scalar; the target axis dropped after a fit on a vector y; an unmet {"at", "in"} NEW-word
@@ -930,7 +927,9 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   "shape_block",
                   # lane thin7-core (item 2): a whole-block attribute the caller may assign on a fitted state, the
                   # attribute's own shape (SchemaAttribute.assignable; capi mojolearn_estimator_set_attribute)
-                  "assignable"}
+                  "assignable",
+                  # lane thin7-core (item 1): a "mapping" container's {item key: construction param} (the item's type)
+                  "item_types_of"}
 #: lane parity-wiring: SchemaAttribute.present_bits by schema key (core/member_schema_types.mojo SCHEMA_PRESENT_*), and
 #: SchemaAttribute.rank3_kind by "rank3" key (SCHEMA_RANK3_*)
 PRESENT_BITS = {"scalar_when_one": 1, "rank_by_y": 2, "none_unless_word": 4, "none_when_empty": 8,
@@ -949,7 +948,10 @@ CONTAINERS = ("tuple", "list", "dict",
               "records", "named", "ragged", "labels_dict",
               # lane wiring-rows (Python presentation; G12 W5 BayesianGaussianMixture weight_concentration_): a rank-2
               # read as a tuple of its row arrays (the 'dirichlet_process' pair), any other rank the read as it is
-              "rows_tuple")
+              "rows_tuple",
+              # lane thin7-core (item 1; was "dict_keys", every adapter's map): a vector read's elements as one mapping
+              # over "item_keys", item k's type by "item_types_of" {key: param} (the param's int-ness) or "item_types"
+              "mapping")
 ITEM_TYPES =("int", "float", "bool", "str")
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
@@ -3579,9 +3581,6 @@ def check_attribute(e, a, where):
                     _block_number(b, None)
                 except SchemaError as err:
                     problem(w, str(err))
-    if "dict_keys" in a and (not isinstance(a["dict_keys"], list) or not all(isinstance(x, str) for x in a["dict_keys"])
-                             or a.get("dtype") != "F64" or "block" not in a):
-        problem(w, "dict_keys is a list of texts, on a float64 block attribute (answered as a dict)")
     if "none_sentinel" in a and (not _is_int(a["none_sentinel"]) or "block" not in a):
         problem(w, "none_sentinel is the integer an adapter answers as None, on a block attribute")
     # lane parity-wiring (wave 3): the core's presented forms and the plan's containers
@@ -3633,10 +3632,17 @@ def check_attribute(e, a, where):
         problem(w, "container %s goes with keys_from" % a["container"])
     # lane wiring-core: "records" (one dict per row of the read over these field names: ParallelQueries.last_shards_)
     # and "named" (a list read's items as a dict over these names: MCMC.last_state) take "item_keys"
-    if (a.get("container") in ("records", "named")) != ("item_keys" in a) or ("item_keys" in a and (
+    if (a.get("container") in ("records", "named", "mapping")) != ("item_keys" in a) or ("item_keys" in a and (
             not isinstance(a["item_keys"], list) or not a["item_keys"]
             or not all(isinstance(k, str) and k for k in a["item_keys"]))):
-        problem(w, "item_keys (a nonempty list of names) goes with container records / named")
+        problem(w, "item_keys (a nonempty list of names) goes with container records / named / mapping")
+    if "item_types_of" in a:
+        # lane thin7-core (item 1): {key: construction param} of a mapping's items
+        params = [p.get("name") for p in e.get("params", []) if isinstance(p, dict)]
+        tof = a["item_types_of"]
+        if (a.get("container") != "mapping" or not isinstance(tof, dict)
+                or not all(k in (a.get("item_keys") or []) and v in params for k, v in tof.items())):
+            problem(w, "item_types_of {item key: construction param} goes with container mapping")
     for key in ("none", "text_block", "dtype_from_block", "positions", "self", "python_method", "assignable"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
@@ -5306,7 +5312,8 @@ CONTAINER_CODES = {"tuple": 1, "list": 2, "csr": 3,
                    # lane thin4-core (D1 e; was python_capi `_contain_more` / `_Contained`): SCHEMA_CONTAINER_RECORDS ..
                    # _ROWS_TUPLE. ("labels_dict" stays the adapter's map of two reads, as a state "dict": its keys are
                    # the labels' values, which the RESULT's dotted names cannot carry for float / negative labels)
-                   "records": 4, "named": 5, "ragged": 6, "rows_tuple": 7}
+                   "records": 4, "named": 5, "ragged": 6, "rows_tuple": 7,
+                   "mapping": 8}  # lane thin7-core (item 1): SCHEMA_CONTAINER_MAPPING
 ITEM_TYPE_CODES = {"int": 0, "float": 1, "bool": 2, "str": 3}
 
 
@@ -5330,6 +5337,10 @@ def container_lines(e, a, k):
     names = [x["name"] for x in e["attributes"]]
     for key in a.get("item_keys") or []:
         out.append("    a%d.item_keys.append(String(%s))" % (k, mojo_str(key)))  # lane thin4-core (records / named)
+        if a.get("container") == "mapping":
+            # lane thin7-core (item 1): item k's type follows this construction parameter ("" none)
+            param = (a.get("item_types_of") or {}).get(key, "")
+            out.append("    a%d.item_types_of.append(String(%s))" % (k, mojo_str(param)))
     if a.get("container") == "ragged":
         if a.get("keys_from") not in names:
             raise SchemaError("%s.%s: a ragged container's keys_from names an attribute of the estimator"
@@ -6964,12 +6975,8 @@ def manifest_estimators(estimators):
                                    "params": dict(a["compose"].get("params") or {})}
             if "state_family" in a:
                 attr["state_family"] = a["state_family"]
-            # lane wire-gen2: lack-b3 W-DICT (a dict over these keys from the float64 values, 0 values {}), lack-b2 W9
-            # (this integer read is the language's None), lack-a3 W15 (a negative value is None)
-            if "dict_keys" in a:
-                attr["dict_keys"] = list(a["dict_keys"])
-            if "dict_types_of" in a:
-                attr["dict_types_of"] = dict(a["dict_types_of"])  # lane wire5-gen (leftovers3 W-LO11)
+            # lane wire-gen2: lack-b2 W9 (this integer read is the language's None), lack-a3 W15 (a negative value is
+            # None). (lane thin7-core: lack-b3 W-DICT's dict is the core's "mapping" container: no manifest word)
             if "none_sentinel" in a:
                 attr["none_sentinel"] = a["none_sentinel"]
             if a.get("none_negative"):

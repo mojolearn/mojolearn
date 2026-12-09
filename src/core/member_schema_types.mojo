@@ -1674,10 +1674,16 @@ struct SchemaAttribute(Copyable, Movable):
     # (core/member_schema_run.mojo `schema_attribute_assign`, capi mojolearn_estimator_set_attribute): the new values,
     # the attribute's own shape, are imported into the state's block. GEN: "assignable"
     var assignable: Bool
+    # lane thin7-core (item 1, `_DictAttribute` typing; was python_capi `_DictAttribute.types_of`, Julia
+    # `_dict_attribute`, MATLAB dict_names, R attribute()): a "mapping" container's item k takes the type of the
+    # construction parameter named item_types_of[k] (its given value, else its default: an int value makes an int
+    # item, else a float); "" none (the item_types rule). GEN: "item_types_of" {key: param}
+    var item_types_of: List[String]
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
         self.assignable = False
+        self.item_types_of = List[String]()
         self.source = source
         self.block = block
         self.index = index
@@ -1744,6 +1750,9 @@ comptime SCHEMA_CONTAINER_RECORDS = 4     # one mapping per row over item_keys (
 comptime SCHEMA_CONTAINER_NAMED = 5       # a list read's items as one mapping over item_keys
 comptime SCHEMA_CONTAINER_RAGGED = 6      # a tuple of tuples, the read cut by the ends attribute keys_from
 comptime SCHEMA_CONTAINER_ROWS_TUPLE = 7  # a rank-2 read as the tuple of its rows; any other rank as read
+# lane thin7-core (item 1; was the "dict_keys" attribute every adapter mapped by hand): a vector read's elements as ONE
+# mapping over item_keys (element k under key k; item k's type by item_types_of / item_types); no values: an empty one
+comptime SCHEMA_CONTAINER_MAPPING = 8
 #: SchemaAttribute.item_types (the manifest's item type names)
 comptime SCHEMA_ITEM_INT = 0
 comptime SCHEMA_ITEM_FLOAT = 1
