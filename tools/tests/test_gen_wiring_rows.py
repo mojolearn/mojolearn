@@ -142,13 +142,21 @@ def test_g08_w8_every_typed_kind_dtype_is_a_cast_source():
 
 
 def test_g08_w4_config_answers_the_ordered_dict():
+    # lane thin4-core (D1 f): the core answers config()'s every field, "kind" (the class's text) and "device" (the
+    # construction's) included ("given" outputs), in ITS order: the outputs' order in the schema. No adapter orders or
+    # adds a key (Python's `_ordered_answer` and the plan's "order" are gone); each language's generated method reads
+    # the core's fields in that order (thin5-g2: Julia, R, MATLAB).
     sched = _schema("nn_schedule.json")
     e = _estimator(sched, "WarmupLinearLR")
     m = [x for x in e["methods"] if x["name"] == "config"][0]
     pa = m["python_answer"]
-    assert pa["order"] == ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"]
+    assert pa == {"form": "dict_of"}
+    order = [o["name"] for o in m["outputs"]]
+    assert order == ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"]
+    given = {o["name"]: o.get("given") for o in m["outputs"]}
+    assert given["kind"] == {"text": "linear"} and given["device"] == {"param": "device"}
+    assert not [n for n in order if n not in ("kind", "device") and given[n]]
     # lane runtime-decisions: None for total_steps -1 is the core's (the output's "none_negative"), every output rank 0
-    assert "none_negative" not in pa
     total = [o for o in m["outputs"] if o["name"] == "total_steps"][0]
     assert total["none_negative"] is True and total["rank"] == 0
     del gen._PROBLEMS[:]
@@ -156,7 +164,19 @@ def test_g08_w4_config_answers_the_ordered_dict():
     assert not [t for t in gen._PROBLEMS if "python_answer" in t or "none_negative" in t or "rank" in t]
     template = (OPS / "adapter_templates" / "python_template.py").read_text()
     runtime = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text()
-    assert "_ordered_answer(%s, %r, {%s})" in template and "def _ordered_answer(value, order, extra)" in runtime
+    assert "_ordered_answer(" not in template and "def _ordered_answer(" not in runtime
+    # the generated reads, field by field in the core's order
+    julia = (ROOT / "julia" / "Mojolearn.jl" / "src" / "estimators_generated.jl").read_text()
+    assert ('const _M_WarmupLinearLR_config = _Method("WarmupLinearLR", "config", :none, _NO_TYPES; call = :result, '
+            'outputs = String[%s])' % ", ".join('"%s"' % n for n in order)) in julia
+    r = (ROOT / "r" / "mojolearn" / "R" / "estimators_generated.R").read_text()
+    r_block = r[r.index("  WarmupLinearLR = list("):r.index("  WarmupLinearLR.from_config = list(")]
+    assert ('config = list(output = "result", shape = NULL, query = 4L, call = "result", outputs = c(%s))'
+            % ", ".join('"%s"' % n for n in order)) in r_block
+    matlab = (ROOT / "matlab" / "mojolearn" / "+mojolearn" / "+internal" / "ml_schema_data.m").read_text()
+    start = matlab.index("s.name = 'WarmupLinearLR';")
+    m_block = matlab[start:matlab.index("s.name = ", start + 1)]
+    assert "struct('call', 'result', 'outputs', {{%s}}" % ", ".join("'%s'" % n for n in order) in m_block
     hook = (ROOT / "src" / "training" / "schedule_schema.mojo").read_text()
     assert "def _tree_config(" in hook
 
@@ -205,7 +225,10 @@ def test_g12_w5_bgm_ranks_follow_the_types():
     assert attrs["weight_concentration_"]["container"] == "rows_tuple"
     assert "rows_tuple" in gen.CONTAINERS
     from adapter_templates import plan
-    assert "rows_tuple" in plan.PYTHON_CONTAINERS and "rows_tuple" not in plan.CORE_CONTAINERS
+    # lane thin4-core (D1 e): the core writes the tuple of rows itself (core/member_container_result.mojo
+    # `_python_forms`), for every language: a core container, not Python's own presentation
+    assert "rows_tuple" in plan.CORE_CONTAINERS and "rows_tuple" not in plan.PYTHON_CONTAINERS
+    assert plan.core_nested(attrs["weight_concentration_"]) and plan.python_container(attrs["weight_concentration_"]) is None
     for name in ("covariances_", "precisions_cholesky_", "degrees_of_freedom_", "covariance_prior_",
                  "weight_concentration_"):
         del gen._PROBLEMS[:]
