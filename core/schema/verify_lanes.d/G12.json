@@ -11,7 +11,7 @@
    "estimator": "Mamba3Block", "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 32, "d_inner": 64, "nheads": 1, "d_in_proj": 419}}, "fixture": "sequence_d32", "call": {"method": "forward", "input": "x"}, "batch": false, "roundtrip": true},
   {"lane": "identity.nn-ep-transformer-block.model-file", "old_case": "nn_endpoints.py:nn-ep-transformer-block; _verify_api_neural.py:mojolearn.Mamba*Block / TransformerBlock (__getstate__, __setstate__)", "profile": "identity",
    "note": "TransformerBlock (n_heads 2) filled by load_state_dict, forward digested; its model file saved, loaded and digested equal (roundtrip).",
-   "estimator": "TransformerBlock", "construct": {"n_heads": 2}, "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 8, "intermediate": 16, "n_heads": 2, "n_kv_heads": 2, "head_dim": 4}}, "fixture": "sequence_d8", "call": {"method": "forward", "input": "x"}, "batch": false, "roundtrip": true},
+   "estimator": "TransformerBlock", "construct": {"n_heads": 2}, "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 8, "intermediate": 16, "n_heads": 2, "n_kv_heads": 2, "head_dim": 4, "gate_proj.weight": 1}}, "fixture": "sequence_d8", "call": {"method": "forward", "input": "x"}, "batch": false, "roundtrip": true},
 
   {"lane": "identity.nn-ep-moe.model-file", "old_case": "nn_endpoints.py:nn-ep-moe; _verify_api_neural.py:mojolearn.MoEBlock.__setattr__ / load_state_dict", "profile": "identity",
    "note": "MoEBlock (hidden 3, intermediate 4, 4 experts, top 2) forward on the shared fixture digested; its model file (router, gate_up_proj, down_proj in their 3-D shapes) saved, delivered to a fresh block's load_state_dict and digested equal (roundtrip).",
