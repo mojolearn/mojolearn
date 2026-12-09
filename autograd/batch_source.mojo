@@ -91,6 +91,9 @@ from core.host_parallel import host_parallelize
 from core.sha256 import Sha256
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_npy import NativeNpyLayout, ArchiveLiteralWarning, native_npy_layout_collect
+# lane untangle-nn (2026-12-09): `BatchSourceSpec` moved UNCHANGED to core/batch_source_spec.mojo (the front's split
+# form and the session store hold a spec without this reader); imported back here
+from core.batch_source_spec import BatchSourceSpec
 
 comptime BATCH_SOURCE_FORMAT = "mojolearn-batch-shards v1"
 comptime BS_FIELD_STEPS = 1
@@ -151,11 +154,6 @@ def batch_source_field_name(code: Int) -> String:
 def batch_source_field_rank(code: Int) -> Int:
     """The rank of a field's batch array: steps (B, L, F) 3, every other field 2."""
     return 3 if code == BS_FIELD_STEPS else 2
-
-
-# lane untangle-nn (2026-12-09): `BatchSourceSpec` moved UNCHANGED to core/batch_source_spec.mojo (the front's split
-# form and the session store hold a spec without this reader); imported back here, so every importer's name stands
-from core.batch_source_spec import BatchSourceSpec
 
 
 comptime _IP = MutPointer[Int, MutUntrackedOrigin]

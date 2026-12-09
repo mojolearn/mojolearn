@@ -121,6 +121,9 @@ from training.cross_vendor_native_run import (
     cross_coordinator_admit, cross_coordinator_step_with, cross_coordinator_done,
 )
 from training.cross_vendor_socket_run import cross_socket_open, cross_socket_accept, cross_socket_port
+# lane untangle-nn (2026-12-09): `cross_vendor_text` moved UNCHANGED to training/cross_vendor_words.mojo (the program
+# states and NnOptim read it without this member); imported back here
+from training.cross_vendor_words import cross_vendor_text
 
 # ---- kinds (NEW word 0)
 comptime CROSS_KIND_FEED = 0
@@ -1200,11 +1203,6 @@ def _worker_new(var slot: CrossSlot, w: _Words) raises -> CrossSlot:
     c[].has_checkpoint_dir = dir_bytes >= 0
     slot.cell = cell
     return slot^
-
-
-# lane untangle-nn (2026-12-09): `cross_vendor_text` moved UNCHANGED to training/cross_vendor_words.mojo (the program
-# states and NnOptim read it without this member); imported back here
-from training.cross_vendor_words import cross_vendor_text
 
 
 def _worker_run(slot: CrossSlotPtr, call: _CallPtr) raises:

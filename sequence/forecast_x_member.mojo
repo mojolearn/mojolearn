@@ -115,6 +115,9 @@ from sequence.xseq_forecast_run import (
     forecast_run_garch_simulate,
 )
 from tsa.tsa_hw_run import hw_component_gather
+# lane untangle-nn (2026-12-09): the series-split words, moved UNCHANGED to sequence/forecast_x_words.mojo (the
+# parallel drivers read them without this member); imported back here
+from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -148,9 +151,8 @@ comptime _GARCH_SIMULATION = 1
 comptime _SCALAR_WORDS = 7
 comptime _BLOCK_SERIES = MEMBER_BLOCK_FAMILY
 # lane untangle-nn (2026-12-09): THE SERIES IMPORT's block codes (FX_BLOCK_HW_COMPS / _STATS / _FLAGS) and THE SERIES
-# FIT's flag (FX_FIT_SERIES_GIVEN), with their notes, moved UNCHANGED to sequence/forecast_x_words.mojo (the parallel
-# drivers read them without this member); imported back here
-from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
+# FIT's flag (FX_FIT_SERIES_GIVEN), with their notes, moved UNCHANGED to sequence/forecast_x_words.mojo (imported in
+# the import block above)
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]

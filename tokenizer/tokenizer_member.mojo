@@ -135,6 +135,9 @@ from tokenizer.tokenizer_text import (
     UTF8_POLICY_TEXT, VOCABULARY_IDENTITY_SCHEMA, bpe_identity_json, utf8_decode_into, utf8_policy_code,
 )
 from core.py_str_repr import py_str_repr
+# lane untangle-nn (2026-12-09): `_json_value_repr` moved UNCHANGED to tokenizer/tokenizer_json_repr.mojo (the HF
+# tokenizer core reads it without this member); imported back here
+from tokenizer.tokenizer_json_repr import _json_value_repr
 
 # ---- kinds (NEW word 0; core/schema/lm_tokenizer.json "kind")
 comptime TOK_KIND_TOKENIZER = 0
@@ -744,11 +747,6 @@ def tok_tokenizer_from_trained(trained: TrainedVocabulary) raises -> TokSlot:
         for i in range(m):  # small-loop(the bytes of one token)
             arena.append(trained.arena[at + i])
     return tok_tokenizer_from_tokens(arena, lengths)
-
-
-# lane untangle-nn (2026-12-09): `_json_value_repr` moved UNCHANGED to tokenizer/tokenizer_json_repr.mojo (the HF
-# tokenizer core reads it without this member); imported back here
-from tokenizer.tokenizer_json_repr import _json_value_repr
 
 
 def _integral_token(token: String) -> Bool:

@@ -61,6 +61,9 @@ from autograd.partition_entries import (
 from autograd.autograd_distributed_run import distributed_loss_kind
 from autograd.autograd_partition_run import partition_loss_kind
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink
+# lane untangle-nn (2026-12-09): `ProgramExport` moved UNCHANGED to autograd/program_export_words.mojo (the session
+# store holds it without this module); imported back here
+from autograd.program_export_words import ProgramExport
 
 comptime OWNED_KIND_DISTRIBUTED = 5
 comptime OWNED_KIND_PARTITIONED = 6
@@ -196,11 +199,6 @@ comptime PROGRAM_BLOCK_OPTIMIZER_INTS = MEMBER_BLOCK_FAMILY + 40
 comptime PROGRAM_BLOCK_OPTIMIZER_FLOATS = MEMBER_BLOCK_FAMILY + 41
 comptime PROGRAM_BLOCK_COUNTERS = MEMBER_BLOCK_FAMILY + 42
 comptime PROGRAM_BLOCK_TENSORS = MEMBER_BLOCK_FAMILY + 100  # + 3 i + (0 parameter, 1 first, 2 second moment)
-
-
-# lane untangle-nn (2026-12-09): `ProgramExport` moved UNCHANGED to autograd/program_export_words.mojo (the session
-# store holds it without this module); imported back here, so every importer's name stands
-from autograd.program_export_words import ProgramExport
 
 
 def program_export_serves(block: Int) -> Bool:
