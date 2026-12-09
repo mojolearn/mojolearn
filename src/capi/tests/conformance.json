@@ -248692,6 +248692,738 @@
       }
     },
     {
+      "name": "identity.nested-meta.voting-class-weight-dict",
+      "verify": {
+        "estimator": "VotingClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "voting",
+            "kind": "str",
+            "value": "soft"
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimators",
+            "list": true,
+            "makes": [
+              0,
+              1
+            ],
+            "names": [
+              "rf",
+              "dt"
+            ]
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RandomForestClassifier",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "numeric_dict",
+                "value": {
+                  "numeric_dict": [
+                    [
+                      0,
+                      5.0
+                    ],
+                    [
+                      1,
+                      1.0
+                    ]
+                  ]
+                }
+              },
+              {
+                "param": "n_estimators",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "random_state",
+                "kind": "int",
+                "value": 0
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
+      "name": "identity.nested-meta.ovr-class-weight-dict",
+      "verify": {
+        "estimator": "OneVsRestClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "numeric_dict",
+                "value": {
+                  "numeric_dict": [
+                    [
+                      1,
+                      4.0
+                    ]
+                  ]
+                }
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 1
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
+      "name": "identity.nested-meta.bagging-class-weight-dict",
+      "verify": {
+        "estimator": "BaggingClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "numeric_dict",
+                "value": {
+                  "numeric_dict": [
+                    [
+                      0,
+                      3.0
+                    ],
+                    [
+                      1,
+                      1.0
+                    ]
+                  ]
+                }
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
+      "name": "identity.nested-meta.search-class-weight-dict",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          },
+          {
+            "param": "cv",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RandomForestClassifier",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "numeric_dict",
+                "value": {
+                  "numeric_dict": [
+                    [
+                      0,
+                      5.0
+                    ],
+                    [
+                      1,
+                      1.0
+                    ]
+                  ]
+                }
+              },
+              {
+                "param": "n_estimators",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "random_state",
+                "kind": "int",
+                "value": 0
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "KFold",
+            "construct": [
+              {
+                "param": "n_splits",
+                "kind": "int",
+                "value": 3
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "max_depth",
+            "values": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": null
+      }
+    },
+    {
+      "name": "identity.nested-meta.voting-ridge-class-weight-dict",
+      "verify": {
+        "estimator": "VotingClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "voting",
+            "kind": "str",
+            "value": "hard"
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimators",
+            "list": true,
+            "makes": [
+              0,
+              1
+            ],
+            "names": [
+              "ridge",
+              "dt"
+            ]
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RidgeClassifier",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "numeric_dict",
+                "value": {
+                  "numeric_dict": [
+                    [
+                      0,
+                      5.0
+                    ]
+                  ]
+                }
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      }
+    },
+    {
+      "name": "identity.nested-meta.bagging-ridge-class-weight-dict",
+      "verify": {
+        "estimator": "BaggingClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LogisticRegressionCV",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "numeric_dict",
+                "value": {
+                  "numeric_dict": [
+                    [
+                      0,
+                      3.0
+                    ]
+                  ]
+                }
+              },
+              {
+                "param": "Cs",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "cv",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
+      "name": "identity.nested-meta.calibrated-class-weight-dict",
+      "verify": {
+        "estimator": "CalibratedClassifierCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RidgeClassifier",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "numeric_dict",
+                "value": {
+                  "numeric_dict": [
+                    [
+                      0,
+                      5.0
+                    ]
+                  ]
+                }
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
+      "name": "identity.nested-meta.multioutput-class-weight-dict",
+      "verify": {
+        "estimator": "MultiOutputClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "y_pairs",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RidgeClassifier",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "numeric_dict",
+                "value": {
+                  "numeric_dict": [
+                    [
+                      0,
+                      5.0
+                    ]
+                  ]
+                }
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      }
+    },
+    {
+      "name": "identity.nested-meta.rfe-class-weight-dict",
+      "verify": {
+        "estimator": "RFE",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_features_to_select",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RidgeClassifier",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "numeric_dict",
+                "value": {
+                  "numeric_dict": [
+                    [
+                      0,
+                      5.0
+                    ]
+                  ]
+                }
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      }
+    },
+    {
+      "name": "identity.nested-meta.iterimp-class-weight-dict",
+      "verify": {
+        "estimator": "IterativeImputer",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "max_iter",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "missing_values",
+            "kind": "float",
+            "value": 0.0
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "numeric_dict",
+                "value": {
+                  "numeric_dict": [
+                    [
+                      10.0,
+                      3.0
+                    ]
+                  ]
+                }
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "transform",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
+      "name": "identity.nested-meta.voting-lent-inducing-points",
+      "verify": {
+        "estimator": "VotingRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "estimators",
+            "list": true,
+            "makes": [
+              0,
+              1
+            ],
+            "names": [
+              "svgp",
+              "lr"
+            ]
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "SVGP",
+            "construct": [
+              {
+                "param": "inducing_points",
+                "kind": "array",
+                "value": [
+                  [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    1.0,
+                    1.0
+                  ]
+                ],
+                "cols": 3
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "LinearRegression",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
       "name": "identity.gemm-bf16",
       "function": "linalg.matmul_bf16",
       "values": [
