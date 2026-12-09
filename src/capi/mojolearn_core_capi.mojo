@@ -931,7 +931,16 @@ def mojolearn_member_new(family: Int, params: Int, n_params: Int, device: Int, s
             _put(state, member_state_new(family, params, n_params, device))
         return CAPI_OK
     except error:
-        return _refused(String(error))
+        var text = String(error)
+        if _cpu_marked(text):
+            # lane dev-cpu-audit: a kind that runs on the CPU column only (LanguageModelInference, HostGBDT: their
+            # route / NEW answer the device='cpu' words) asked of this GPU library with device None: the CPU library
+            # makes it, as the old package did on the host images beside a GPU set (refusal path only)
+            try:
+                return column_call5(_fwd(_FW_NEW, "mojolearn_member_new"), family, params, n_params, device, state)
+            except problem:
+                return _refused(String(problem))
+        return _refused(text^)
 
 
 @export
