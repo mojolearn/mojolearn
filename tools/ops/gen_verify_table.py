@@ -618,6 +618,7 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             if v["fixture"] not in fixture_codes:
                 why[name] = "its verify fixture %r is not one of the conformance fixtures" % v["fixture"]
                 continue
+            refuse_repository_texts(v, name)
             lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                           "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                           "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
@@ -655,6 +656,7 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
         if "function" in entry:
             continue  # lane verify-in-core: a function lane (`verify_function_lanes`)
         name, v = entry["name"], entry["verify"]
+        refuse_repository_texts(v, name)
         if v["fixture"] not in fixture_codes:
             raise TableError("verify lane %s: its fixture %r is not one of the conformance fixtures" % (
                 name, v["fixture"]))
@@ -1168,6 +1170,46 @@ def function_verify_lines(v, where):
     return lines
 
 
+#: parity-api (2026-12-09): the first path components of a REPOSITORY-relative text a lane may not name. The verify runs
+#: from an installed wheel (`python -m mojolearn verify`), where no checkout stands beside it: a lane's input file is
+#: its own "files" bytes written into the verify's scratch directory and named "{verify_dir}/<name>" (was: the
+#: lm_corpus.prepare lane read src/checks/oracle_fixtures/tokenizer_lm1/ and wrote build/capi/lm1-cache, so it could
+#: not run outside a checkout).
+REPOSITORY_TOPS = ("src/", "build/", "bench/", "tools/", "tests/", "docs/", "python_capi/", "verification/",
+                   "checks/", "core/", "capi/")
+
+
+def repository_texts(form):
+    """The TEXT values of a lane's source (`form`: a case, a conformance.verify or an estimator case; its values, its
+    makes' and calls' values, recursively) that name a repository path, in order. A file's "source" (bytes the
+    generator embeds) is not a run-time path and is not read here."""
+    found = []
+
+    def walk(node, key):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in ("source", "fixture", "note", "refusal", "files"):
+                    continue  # provenance words, refusal texts and embedded file bytes: never a run-time path
+                walk(v, k)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, key)
+        elif isinstance(node, str) and key == "text" and node.startswith(REPOSITORY_TOPS):
+            found.append(node)
+
+    walk(form, None)
+    return found
+
+
+def refuse_repository_texts(form, where):
+    """A lane's own verify form that names a repository path is an authoring error: refused here, so no lane can need a
+    checkout (parity-api)."""
+    texts = repository_texts(form)
+    if texts:
+        raise TableError("%s: its verify lane names a repository path (%s): an installed wheel has none; carry the "
+                         "file as the lane's \"files\" and name it \"{verify_dir}/<name>\"" % (where, texts[0]))
+
+
 def function_lanes(function_conformance, manifest, references):
     """(lanes, fixture, why): the function lanes in the file's order, the functions with a succeeding case, and per
     function without a lane the reason."""
@@ -1224,6 +1266,18 @@ def function_lanes(function_conformance, manifest, references):
             if form == "case" and any(v.get("key") == "device" for v in c.get("values", [])):
                 last = "its succeeding cases name device= (a column's own value)"
                 continue
+            repo_texts = repository_texts(c)
+            if repo_texts:
+                if form == "case":
+                    # parity-api: a plain case read from the repository (the conformance runners stand at its root) is
+                    # never a verify lane's source; the function's own conformance.verify (its files in "{verify_dir}")
+                    # is the next candidate
+                    last = "its succeeding case names a repository path (%s); the verify runs from a wheel" % (
+                        repo_texts[0])
+                    continue
+                raise TableError("%s: its verify lane names a repository path (%s): an installed wheel has none; "
+                                 "carry the file as the lane's \"files\" and name it \"{verify_dir}/<name>\"" % (
+                                     path, repo_texts[0]))
             try:
                 if form == "case":
                     lines = []
