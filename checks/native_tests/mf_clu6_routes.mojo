@@ -171,9 +171,14 @@ def test_dbscan_no_prediction_data() raises:
 
 
 def _agglo_words(side: Int, refusal: String) -> List[Float64]:
-    """Ward (linkage 0), euclidean, a connectivity matrix, n_clusters=2."""
+    """Ward (linkage 0), euclidean, a connectivity matrix, n_clusters=2. The schema's connectivity words (lane
+    fix-classical: core/schema/hierarchy.json's matrix_words pack at 12): given, a side x side matrix (zeros), a
+    spare word, the refusal's length; the values, then the refusal's bytes."""
     var words: List[Float64] = [0.0, 2.0, 0.0, 0.0, -1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0,
-        Float64(side), 0.0, 0.0, 0.0, Float64(refusal.byte_length())]
+        1.0, Float64(side), Float64(side), 0.0, Float64(refusal.byte_length())]
+    var values = List[Float32](length=max(side * side, 1), fill=Float32(0.0))
+    member_words_append_f32(words, Int(values.unsafe_ptr()), side * side)
+    _ = len(values)  # read through its address above
     member_words_append_text(words, refusal)
     return words^
 

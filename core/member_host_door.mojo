@@ -2429,7 +2429,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     var second = MemberMatrix()
     var second_cols = 0
     var second_dtype = MEMBER_F32
-    if len(method.out_dtypes) > 1:
+    # lane fix-classical (smoke 2afcec3334: "a PLSRegression member reads the second operand as a dense host float32
+    # view", 7 verify lanes): a second output written under MEMBER_PAIRED (`second_in_weights`: PLS / CCA transform's
+    # y_scores, inverse_transform's y_reconstructed) exists only when the call gives y, as scikit-learn returns x_scores
+    # alone for transform(X); lent without y, it made the member read an absent y. One compare per call of this path
+    var has_second = len(method.out_dtypes) > 1 and (not method.second_in_weights or call.y.given())
+    if has_second:
         second_dtype = method.out_dtypes[1] if method.out_dtypes[1] >= 0 else MEMBER_F32
         second_cols = 1 if (len(method.out_ranks) > 1 and method.out_ranks[1] == 1) else cols
         second_bytes = List[UInt8](length=max(rows * second_cols * member_dtype_bytes(second_dtype), 8), fill=UInt8(0))
@@ -2445,7 +2450,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         kept.append(ResultArray(name0^, dtype, 1, rows, 0, first^))
     else:
         kept.append(ResultArray(name0^, dtype, 2, rows, cols, first^))
-    if len(method.out_dtypes) > 1:
+    if has_second:
         var name1 = method.out_names[1].copy() if len(method.out_names) > 1 else method.name + "_1"
         if second_cols == 1 and len(method.out_ranks) > 1 and method.out_ranks[1] == 1:
             kept.append(ResultArray(name1^, second_dtype, 1, rows, 0, second_bytes^))

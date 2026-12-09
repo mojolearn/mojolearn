@@ -527,8 +527,9 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
                     words[9] = Float64(OC_SOLVE_RESIDENT) if plan.route.has_second else Float64(OC_SOLVE_GRAM)
                     words[10] = 1.0
                     words[11] = 1.0
-        elif kind == XNEIGHBORS_KIND_PCS:
-            _grow(words, 7)  # [6] reserved (core/xneighbors_member.mojo:3824)
+        # PolynomialCountSketch reads no image word: its NEW words are the schema's six (x_neighbors/xneighbors_member.mojo
+        # `_new`, count 6; audit fix-classical: the reserved seventh word grown here made every construction by name
+        # fail the member's count once the member took the schema's layout)
         elif kind == XNEIGHBORS_KIND_ACHI2 or kind == XNEIGHBORS_KIND_SCHI2:
             # [4] AdditiveChi2Sampler's device scan (kfeat bit 1) / SkewedChi2Sampler's one-call transform (kfeat bit
             # 4): read on the FAST tier of a device image exporting `x_neighbors_kfeat_flags` (XN_KFEAT_ANY), else 0

@@ -3335,7 +3335,7 @@ def _lane_275() raises -> VerifyLane:
     lane.keys.append(String("n_observations"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
     lane.keys.append(String("max_dist"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.2, String("")))
     lane.keys.append(String("n_steps"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
     lane.keys.append(String("seed"))

@@ -123,10 +123,9 @@ PolynomialCountSketch (kind 4). RUN: core/pcs_native_api.mojo
 `PCSNativeDriver.draw` / `.query` over the x_neighbors entry (`entry`), as
 the deleted door (bindings/neighbors_native_unpack.mojo `_pcs_fit` and
 bindings/neighbors_native_pack.mojo `_pcs_transform`) ran them. MEMBER_OP_NEW
-parameters (count 7): [0] kind 4, [1] degree, [2] n_components, [3] gamma,
-[4] coef0, [5] the seed word (`pcs_seed_unpack` of the door's `pcs_seed`:
-an exact int, or ONE native draw from a RandomState / None made at the
-admission), [6] reserved, 0 (was the old-items switch). Views: fit
+parameters (count 6, the schema's words: core/schema/xneighbors.json): [0]
+kind 4, [1] gamma, [2] degree, [3] coef0, [4] n_components, [5] random_state's
+int64 bits (None: 0, seed 0). Views: fit
 reads only the width of X; transform X float32 rows x features -> float32
 rows x n_components (host, dense). OUTPUTS answers n_components with no
 state. Blocks: 64 indexHash int32 degree x augmented, 65 bitHash int32 degree
@@ -285,6 +284,7 @@ from core.member_abi import MEMBER_X_FROM_SPARSE  # lane parity-large-c (G15): A
 from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_FAMILY_QUERY  # lane fix-classical: the SVGP queries' sizing ask
 from core.device_route import DEVICE_GPU
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
 from core.member_fold_x import (
@@ -1061,11 +1061,15 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].kp_coef0 = words[8]
             slot[].kp_remove_zero = words[9] != 0.0
         elif slot[].kind == XNEIGHBORS_KIND_PCS:
-            slot[].pc_degree = Int(words[1])
-            slot[].pc_components = Int(words[2])
-            slot[].pc_gamma = words[3]
-            slot[].pc_coef0 = words[4]
-            slot[].pc_seed = Int(words[5])
+            # THE SCHEMA'S SIX WORDS (core/schema/xneighbors.json PolynomialCountSketch: [kind, gamma, degree, coef0,
+            # n_components, random_state's int64 bits (None: 0)]). lane fix-classical (smoke 2afcec3334: "degree and
+            # n_components must be >= 1", 2 verify lanes): the member read a seven-word layout no caller packs any more
+            # (degree from gamma's word, so gamma=0.5 read as degree 0)
+            slot[].pc_gamma = words[1]
+            slot[].pc_degree = Int(words[2])
+            slot[].pc_coef0 = words[3]
+            slot[].pc_components = Int(words[4])
+            slot[].pc_seed = Int(bitcast[DType.int64](words[5]))
         elif slot[].kind == XNEIGHBORS_KIND_ACHI2:
             slot[].ac_steps = Int(words[1])
             slot[].ac_interval = words[2]
@@ -4149,10 +4153,10 @@ def _new(call: _CallPtr) raises:
             raise Error("member ABI: a KernelPCA member takes eleven parameters (kind, kernel, n_components, "
                 + "auto solver, resident, gamma given, gamma, degree, coef0, remove_zero_eig, reserved)")
     elif kind == XNEIGHBORS_KIND_PCS:
-        if call[].param_count != 7:
-            raise Error("member ABI: a PolynomialCountSketch member takes seven parameters (kind, degree, "
-                + "n_components, gamma, coef0, seed word, reserved)")
-        _ = pcs_options(Int(words[1]), Int(words[2]))
+        if call[].param_count != 6:
+            raise Error("member ABI: a PolynomialCountSketch member takes six parameters (kind, gamma, degree, "
+                + "coef0, n_components, the seed's bits)")
+        _ = pcs_options(Int(words[2]), Int(words[4]))
     elif kind == XNEIGHBORS_KIND_ACHI2:
         if call[].param_count != 5:
             raise Error("member ABI: an AdditiveChi2Sampler member takes five parameters (kind, sample_steps, "
@@ -4294,20 +4298,36 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             call[].out_cols = call[].x.cols
             return 0
         if asked == XNEIGHBORS_KIND_SCHI2:
-            if call[].param_count != 4:
-                raise Error("member ABI: a SkewedChi2Sampler member takes four parameters")
+            if call[].param_count != 5:
+                # lane fix-classical: five, as its NEW check and the schema's "words": 5 (it said four, so every
+                # by-name fit_transform sizing before a state was refused)
+                raise Error("member ABI: a SkewedChi2Sampler member takes five parameters")
             call[].classes = 0
             call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[1])
             return 0
         if asked == XNEIGHBORS_KIND_PCS:
-            if call[].param_count != 7:
-                raise Error("member ABI: a PolynomialCountSketch member takes seven parameters")
+            if call[].param_count != 6:
+                raise Error("member ABI: a PolynomialCountSketch member takes six parameters")
             call[].classes = 0
-            call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[2])
+            call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[4])  # n_components (the schema's word 4)
             return 0
         _outputs(asked, call[].classes, call)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    if (operation == MEMBER_OP_OUTPUTS and slot[].kind == XNEIGHBORS_KIND_SVGP
+            and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and (call[].block == SV_QUERY_LATENT or call[].block == SV_QUERY_NOISY)):
+        # lane fix-classical (smoke 2afcec3334: "SVGP.predict_y's output is not sized by the core"): predict_f /
+        # predict_y asked as themselves by the core's sizing (core/member_host_door.mojo `member_host_call_result`):
+        # the mean, one float32 column per X row (`_sv_predict`; the variance, its rank-1 second output, alike).
+        # One kind compare for every other OUTPUTS ask
+        if not slot[].fitted:
+            raise Error("NotFittedError: mojolearn: call fit before predict")
+        call[].dst.rows = call[].x.rows
+        call[].out_cols = 1
+        call[].out_dtype = MEMBER_F32
+        call[].classes = 0
+        return 0
     if operation == MEMBER_OP_OUTPUTS:
         call[].out_dtype = _out_dtype(slot[].kind, call[].flags)
         if slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA:

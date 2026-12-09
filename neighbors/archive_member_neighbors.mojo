@@ -29,7 +29,7 @@ from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_word,
     archive_word_int, archive_is_fast, archive_fitted, archive_c_refusal, archive_c_ancestry, archive_saved_text,
     archive_block_of, archive_mode_of_plan, archive_value_int, archive_value_float, archive_value_text,
-    archive_i64_vector, archive_enum_table,
+    archive_i64_vector, archive_enum_table, archive_value_none,
 )
 
 
@@ -75,8 +75,10 @@ def _fingerprint_refuse(record: MemberSchemaRecord) raises:
 
 def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, kind: Int) raises -> List[NativeArchiveMember]:
     """`kind` 0 NearestNeighbors, 1 KNeighborsClassifier, 2 KNeighborsRegressor (the reader's numbering)."""
-    archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
+    # lane fix-classical: the fingerprint refusal first (a fitted fingerprint state refuses the walk's export in those
+    # words, which `archive_fitted` hid behind "not fitted yet": smoke 2afcec3334, fingerprint-knn.minmax-regressor)
     _fingerprint_refuse(record)
+    archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
     var est = record.name.copy()
     var points = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
     var n = points.rows
@@ -231,8 +233,8 @@ def _int_param(record: MemberSchemaRecord, name: String) raises -> Int:
 
 def archive_save_radius(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
     """RadiusNeighbors.save: algorithm, index, metric; radius, p; meta [n_features_in_, n_samples_fit_]."""
+    _fingerprint_refuse(record)  # lane parity-large-a; first (lane fix-classical, as `archive_save_knn`)
     archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
-    _fingerprint_refuse(record)  # lane parity-large-a
     var est = record.name.copy()
     var points = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
     var admitted = List[NativeArchiveMember]()
@@ -418,6 +420,16 @@ def _ann_order(names: List[String]) -> List[Int]:
     return order^
 
 
+def _ann_param(record: MemberSchemaRecord, name: String) raises -> Int:
+    """An ANN index's saved parameter (`_int_param`), but random_state=None (the default: a fixed seed, AGENTS.md
+    "Unseeded calls") saved as -1, which no fit can have kept (a negative seed is refused at the search); the load
+    publishes -1 as None. lane fix-classical (smoke 2afcec3334: "CagraIndex: random_state must be an int, got
+    NoneType": a default CagraIndex could not be saved). Once per saved parameter."""
+    if name == "random_state" and archive_named_value(record, name).kind == SCHEMA_VALUE_NONE:
+        return -1
+    return _int_param(record, name)
+
+
 def archive_save_ann(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
     """An ANN index's save (module section note): params (each an int as given), fitted (from the state's SCALARS
     and n_features_in_), the arrays as the member holds them (IVF-PQ's codes exported from the device index on first
@@ -435,7 +447,7 @@ def archive_save_ann(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     var d = views[0].cols  # centers (lists x d) or dataset (n x d)
     var params = List[Int]()
     for i in range(len(table.params)):  # small-loop(a class's saved parameters)
-        params.append(_int_param(record, table.params[i]))
+        params.append(_ann_param(record, table.params[i]))
     var fitted = List[Int]()
     for i in range(len(table.fitted)):  # small-loop(a class's saved fitted sizes)
         fitted.append(d if table.fitted[i] < 0 else Int(s[table.fitted[i]]))
@@ -483,6 +495,10 @@ def archive_load_ann(members: List[NativeArchiveDecoded], saved: String) raises 
     load.mode = archive_mode_of_plan(plan.flags)
     var p = len(table.params)
     for i in range(p):  # small-loop(a class's saved parameters)
+        if table.params[i] == "random_state" and plan.ints[i] < 0:
+            # random_state=None, saved as -1 (`_ann_param`): published as None again
+            load.put(table.params[i].copy(), archive_value_none())
+            continue
         load.put(table.params[i].copy(), archive_value_int(plan.ints[i]))
     var words = List[Float64](length=_ANN_SCALARS, fill=0.0)
     var d = 0

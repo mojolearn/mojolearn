@@ -1669,6 +1669,23 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
             _ = _lookup(call[].state, True)
         call[].state = 0
         return 0
+    if operation == MEMBER_OP_OUTPUTS and call[].state != 0 and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        # lane fix-classical (smoke 2afcec3334: "DiffusionMap.pseudotime's output is not sized by the core", 2 verify
+        # lanes): the X-less pseudotime query asked as itself by the core's sizing (core/member_host_door.mojo
+        # `member_host_call_result`): the fitted map's n pseudotimes, one float32 column (`diffmap_pseudotime` writes
+        # n). Any other query is refused in member-ABI words (the core's "not sized" refusal). One bit test for every
+        # other OUTPUTS ask
+        var asked = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        if asked[].kind != SPECTRAL_KIND_DIFFMAP or call[].block != DIFFMAP_PSEUDOTIME:
+            raise Error("member ABI: a spectral member sizes no family query " + String(call[].block))
+        if not asked[].fitted:
+            raise Error("NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate "
+                        + "arguments before using pseudotime.")
+        call[].dst.rows = asked[].rows
+        call[].out_cols = 1
+        call[].out_dtype = MEMBER_F32
+        call[].classes = 0
+        return 0
     if operation == MEMBER_OP_OUTPUTS:
         call[].out_cols = 1
         call[].classes = 0

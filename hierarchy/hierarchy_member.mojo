@@ -293,6 +293,13 @@ def _slot_address(index: Int) raises -> Int:
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[HierarchyMemberSlot]()
 
 
+def _conn_count(words: _Words) -> Int:
+    """The float32 words of the connectivity matrix the NEW words carry (rows x cols when given, else none)."""
+    if words[12] == 0.0:
+        return 0
+    return max(Int(words[13]), 0) * max(Int(words[14]), 0)
+
+
 def _mint(words: _Words) raises -> Int:
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
@@ -322,10 +329,17 @@ def _mint(words: _Words) raises -> Int:
         slot[].full_tree = Int(words[9])
         slot[].threshold = words[10]
         slot[].has_clusters = words[11] != 0.0
-        slot[].conn_side = Int(words[12])
-        var conn_count = Int(words[13])
-        slot[].conn_edges = Int(words[14])
-        slot[].conn_mode = Int(words[15])
+        # THE SCHEMA'S CONNECTIVITY WORDS (core/schema/hierarchy.json `connectivity`, its matrix_words pack at 12:
+        # [12] given, [13] rows, [14] cols, the rows x cols float32 values after the header; [16] an admission
+        # refusal's byte length, 0 from the schema). lane fix-classical (smoke 2afcec3334: x-cluster-agglo-connectivity
+        # "takes seventeen parameter words"): the member read the deleted door's layout [side, count, edges, mode]. A
+        # given matrix is the dense n x n edge form (x_cluster/agglo.mojo edge_mode 1); a non-square one has side -1,
+        # refused at fit in the shape words (`_connectivity_check`)
+        var conn_count = _conn_count(words)
+        var conn_rows = Int(words[13])
+        slot[].conn_side = 0 if words[12] == 0.0 else (conn_rows if conn_rows == Int(words[14]) else -1)
+        slot[].conn_edges = conn_count
+        slot[].conn_mode = 1
         slot[].conn_words = member_words_take_f32(Int(words), _HEADER, conn_count)
         slot[].conn_error = member_words_take_text(Int(words), _HEADER + member_words_f32_slots(conn_count),
             Int(words[16]))
@@ -903,11 +917,11 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
         if Int(words[0]) != _KIND_AGGLO:
             raise Error("member ABI: hierarchy member kind " + String(Int(words[0])) + " is not published")
         if call[].param_count < _HEADER or call[].param_count != (_HEADER
-                + member_words_f32_slots(Int(words[13])) + member_words_byte_slots(Int(words[16]))):
+                + member_words_f32_slots(_conn_count(words)) + member_words_byte_slots(Int(words[16]))):
             raise Error("member ABI: an AgglomerativeClustering member takes seventeen parameter words (kind,"
                 + " n_clusters, fast_mst, linkage, metric, constrained, has_threshold, compute_distances,"
-                + " prediction_data, full_tree, threshold, has_clusters, and the connectivity side, word count,"
-                + " edges, mode and refusal length), then the connectivity words and the refusal's bytes")
+                + " prediction_data, full_tree, threshold, has_clusters, and the connectivity matrix's given, rows, cols,"
+                + " a spare word and the refusal length), then its rows x cols float32 values and the refusal's bytes")
         call[].state = _mint(words)
         return 0
     if operation == MEMBER_OP_FREE:
