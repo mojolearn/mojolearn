@@ -674,15 +674,8 @@ def countOf (v : Value) : IO Nat :=
 -- count; the core takes exog in any rank: core/member_call_forms.mojo member_call_exog, tsa/forecast_member.mojo
 -- forecast_exog_rows.)
 
-/-- A function's scalar I64 flags (lane forms-b round 2, plan `bool_outputs`: has_fused, is_packed) as `.bool`. -/
-def boolsOf (names : Array String) (v : Value) : Value :=
-  let flag : Value → Value := fun x => match x with
-    | .int i => .bool (i != 0)
-    | .float f => .bool (f != 0.0)
-    | other => other
-  match v with
-  | .fields fs => .fields (fs.map fun (k, x) => if names.contains k then (k, flag x) else (k, x))
-  | other => if names.size == 1 then flag other else other
+-- (Deleted, lane thin6-g3: boolsOf, a function's scalar I64 flags made `.bool` by the plan's names. The core answers
+-- such a flag as MOJOLEARN_DTYPE_BOOL (thin6-core M3), read by the C file as `Value.bool`.)
 
 /-- A NEW state handle a function answered, of member family `family`, as an `Estimator` that owns it (`.none` for 0). -/
 @[extern "ml_lean_adopt"]

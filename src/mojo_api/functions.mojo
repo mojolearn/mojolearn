@@ -16,12 +16,13 @@ texts and outputs. Core-side like mojo_api/member.mojo: it imports core only (ne
             an entry-minted output read from the RESULT, and the call's warnings (`notices`, `notice_categories`)
 
 THREADS (capi/mojolearn_core.h "THREADS"): a function is called one call at a time per process unless its plan says
-MOJOLEARN_GIL_FREE (no function does yet): the caller serializes calls of this module; the core's device lock covers
-the device. Serial by nature (one call); the function's body is parallel inside as its family is.
+MOJOLEARN_GIL_FREE (no function does yet): THE CORE takes that process-wide lock itself (core/function_route.mojo
+`function_run`, core/process_lock.mojo), so a caller may call from any thread and serializes nothing; the core's
+device lock covers the device. Serial by nature (one call); the function's body is parallel inside as its family is.
 """
 from core.function_route import function_find, function_run, function_plan_at
 from core.function_call import FunctionView, FUNCTION_OUTPUT_SCALAR
-from core.result_store import result_at, result_field, result_copy, result_release, RESULT_DTYPE_TEXT, ResultArray
+from core.result_store import result_at, result_copy, result_release, RESULT_DTYPE_TEXT, ResultArray
 from core.result_store import result_notice_at
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 # THE ONE dtype table's complex codes (lane W2-CORE's core/member_abi.mojo; capi/mojolearn_core.h MOJOLEARN_DTYPE_C64 /
@@ -296,7 +297,8 @@ struct FunctionOutputs(Movable):
         return out^
 
     def flag(self, name: String) raises -> Bool:
-        """Lane forms-b round 2 (plan "bool_outputs": has_fused, is_packed): a scalar I64 flag as Python's bool."""
+        """A scalar flag output (has_fused's `available`, is_packed's `packed`: the core answers it as
+        MOJOLEARN_DTYPE_BOOL, its value word 0 / 1; thin6-core M3) as Python's bool."""
         var values = self.get(name)
         return len(values) > 0 and values[0] != 0.0
 
@@ -428,6 +430,14 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
     return function_call_by_key(id, keys, values, array_keys, arrays, String(""))
 
 
+def _field_index(fields: List[ResultArray], name: String) -> Int:
+    """The position of RESULT field `name`, -1 when there is none (a scan of the few fields, once per output read)."""
+    for k in range(len(fields)):  # small-loop(the result's fields)
+        if fields[k].name == name:
+            return k
+    return -1
+
+
 def _push_field(mut out: FunctionOutputs, field: ResultArray) raises:
     """adapters4 (genfix4 G4-1): one RESULT field appended to `out` under its own name (a TEXT field as its values,
     every other dtype as its float64 elements row-major, a complex one as its (re, im) parts)."""
@@ -476,6 +486,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                               n_scalars, Int(present.unsafe_ptr()))
     _ = len(arrays)  # the views above read the arrays' bytes: alive past the call (AGENTS.md part 6)
     var out = FunctionOutputs()
+    var mapped = List[String]()  # (lane thin6-g3: the mapping outputs' "<name>." prefixes, read after the visible ones)
     try:
         var s = 0
         for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
@@ -507,7 +518,11 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 out.cols.append(0)
                 continue
             var kept = result_at(handle)
-            var items = result_nested_count(kept[].arrays, o.name)
+            # lane thin6-g3 (thin6-core M1, the core's function-output containers): a field of the output's own name is
+            # read as its values even when "@nesting" lists it (a rank-1 LEAF listed TUPLE / LIST: causal's band, its
+            # numbers ARE the container's items; was read as items "band.0" .. that do not exist)
+            var at = _field_index(kept[].arrays, o.name)
+            var items = result_nested_count(kept[].arrays, o.name) if at < 0 else -1
             if items >= 0:
                 # lane adapters-thin (K3): an output the core cut by its sizes or listed by item ("<name>.<i>" fields,
                 # "<name>" a LIST in "@nesting"): one float64 List per item (an item with no field is empty)
@@ -520,7 +535,17 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 out.rows.append(items)
                 out.cols.append(0)
                 continue
-            ref field = kept[].arrays[result_field(kept, o.name)]
+            if at < 0:
+                # lane thin6-g3 (thin6-core M1): a MAPPING the core nests by name (fields "<name>.<field>": npde's
+                # npde_tests / npd_tests, the output's own field gone): present with no values of its own; its fields
+                # follow the visible outputs, each under its dotted name (`get("npde_tests.mean")`), read below
+                out.present.append(True)
+                out.values.append(List[Float64]())
+                out.rows.append(0)
+                out.cols.append(0)
+                mapped.append(o.name + ".")
+                continue
+            ref field = kept[].arrays[at]
             if field.dtype == RESULT_DTYPE_TEXT:
                 # a TEXT output (ABI 10, decision (a)): its NUL-ended values, split once
                 out.texts[len(out.texts) - 1] = text_values(field.data)
@@ -559,6 +584,15 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                         break
                 if not named:
                     _push_field(out, field)
+        if len(mapped) > 0:
+            # lane thin6-g3 (thin6-core M1): a mapping output's fields, each under its dotted name, in the RESULT's order
+            var kept = result_at(handle)
+            for p in range(len(kept[].public)):  # small-loop(the RESULT's public fields)
+                ref field = kept[].arrays[kept[].public[p]]
+                for q in range(len(mapped)):  # small-loop(the call's mapping outputs: one or two)
+                    if field.name.startswith(mapped[q]):
+                        _push_field(out, field)
+                        break
         if handle != 0:
             # ABI 11: the call's warnings (core/result_store.mojo `result_notice_at`, the C API's mojolearn_result_notice)
             var at = 0

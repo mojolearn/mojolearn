@@ -38,6 +38,72 @@ from adapter_templates import names
 from adapter_templates import plan
 
 LANG = "mojo"
+
+#: THE COMPACT GENERATED FORM (docs/plans/WAITING_ON_2026-12-09.md section 1c, eighth item; lane thin6-g3): OFF. When
+#: True, the methods every generated estimator struct repeats (clone, digest, training_digest, numeric_mode_used,
+#: vendor_used; load and save where the model file serves the class) are written ONCE as default methods of two traits
+#: (`COMPACT_TRAITS`: MojolearnModel, MojolearnModelFile) and each struct adopts one and writes only its accessor
+#: `core_member` (and, for a model-file class, `class_name`). Same public names and signatures. The orchestrator turns
+#: it on only after src/mojo_api/tests/trait_default_trial.mojo compiles and prints its two lines in the compile round
+#: (no trait of this repository had a method with a body before). Estimate with it on, against the generated file at
+#: cfb0d8e278 (57,253 lines, 406 structs, 72 with a model file): -20 lines per struct (five methods of four lines),
+#: -9 per model-file struct (load 5, save 4), +3 per struct (core_member), +4 per model-file struct (class_name), +62
+#: once (the traits): 57,253 - 8,120 - 648 + 1,218 + 288 + 62 = about 50,050 lines.
+COMPACT_COMMON = False
+
+#: The traits COMPACT_COMMON writes once (after the imports): the bodies are the ones each struct wrote, over its
+#: Member through the required accessor.
+COMPACT_TRAITS = [
+    "",
+    "",
+    "trait MojolearnModel:",
+    '    """What every generated estimator struct answers through its Member (written once: COMPACT_COMMON)."""',
+    "",
+    "    def __init__(out self, *, var wrapped: Member):",
+    "        ...",
+    "",
+    "    def core_member(ref self) -> ref [self] Member:",
+    "        ...",
+    "",
+    "    def clone(self) raises -> Self:",
+    '        """scikit-learn\'s clone: a new unfitted model of this class with the same parameters."""',
+    "        return Self(wrapped=self.core_member().clone())",
+    "",
+    "    def digest(self) raises -> String:",
+    '        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same '
+    'digest on every column."""',
+    "        return self.core_member().digest()",
+    "",
+    "    def training_digest(self) raises -> String:",
+    '        """The training digest (64 lowercase hex digits over the training records)."""',
+    "        return self.core_member().training_digest()",
+    "",
+    "    def numeric_mode_used(self) -> String:",
+    '        """Python\'s numeric_mode_used(): "identical" or "fast"."""',
+    "        return member_used_mode_name(self.core_member().used()[2])",
+    "",
+    "    def vendor_used(self) raises -> String:",
+    '        """Python\'s vendor_used(): "cpu", "metal", "cuda" or "hip"."""',
+    "        return member_used_vendor_name(self.core_member().used()[1])",
+    "",
+    "",
+    "trait MojolearnModelFile(MojolearnModel):",
+    '    """A generated estimator whose class the model file serves: `load` and `save` (written once)."""',
+    "",
+    "    @staticmethod",
+    "    def class_name() -> String:",
+    "        ...",
+    "",
+    "    @staticmethod",
+    "    def load(bytes: List[UInt8]) raises -> Self:",
+    '        """A fitted model of this class from a model file\'s bytes (`save`, or the Python package\'s save); a '
+    'file of another class is refused in the core\'s words."""',
+    "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))",
+    "",
+    "    def save(self) raises -> List[UInt8]:",
+    '        """The model file\'s bytes (the Python package\'s format); `load` reads them back."""',
+    "        return self.core_member().save()",
+]
 # repository-relative (gen_adapters.py writes the repository / key): the Mojo adapter tree is under src/ since 2026-12-09
 OUT = "src/mojo_api/estimators_generated.mojo"
 # (lane adapters-thin Layer 3: REPO is gone with case_path_value; the runner reads a case's file at run time)
@@ -1747,10 +1813,18 @@ def render(manifest, conformance, function_conformance=None):
         # (lane adapter-names: the struct's Mojo name, mojo_name of kind estimator; strings keep the class name)
         sname = mojo_name(e["name"], "estimator")
         struct_doc = e["doc"].rstrip(".") + ("" if sname == e["name"] else ". " + names.renamed_doc(e["name"]))
-        out += ["", "", "struct %s(Movable):" % sname,
+        # (COMPACT_COMMON: the struct adopts the trait that writes its common methods once)
+        adopts = (("MojolearnModelFile, " if e["model_file"] is not False else "MojolearnModel, ")
+                  if COMPACT_COMMON else "")
+        out += ["", "", "struct %s(%sMovable):" % (sname, adopts),
                 '    """%s"""' % struct_doc,
                 "", "    var member: Member", ""]
         out += init_text(e)
+        if COMPACT_COMMON:
+            out += ["", "    def core_member(ref self) -> ref [self] Member:", "        return self.member"]
+            if e["model_file"] is not False:
+                out += ["", "    @staticmethod", "    def class_name() -> String:",
+                        "        return String(%s)" % json.dumps(e["name"])]
         for ce, method in constructors.get(e["name"], []):
             cname = mojo_name(method, "method")
             out += core_name_docs([
@@ -1855,21 +1929,24 @@ def render(manifest, conformance, function_conformance=None):
             out += attribute_lines(a)
         # ABI 11 (decision (m)): a model file of THIS class (its class checked by the core's record), the clone as this
         # struct; save and load only where the model file serves the class (manifest "model_file", true when absent)
-        if e["model_file"] is not False:
+        # (COMPACT_COMMON: load / save / clone / the digests / the words come from the adopted trait, written once)
+        if e["model_file"] is not False and COMPACT_COMMON:
+            pass
+        elif e["model_file"] is not False:
             fmt = (" (format %s)" % e["model_format"]) if e.get("model_format") else ""
             out += ["", "    @staticmethod", "    def load(bytes: List[UInt8]) raises -> Self:",
                     '        """A fitted %s from a model file\'s bytes%s (`save`, or the Python package\'s save); a file '
-                    'of another class is refused in words."""' % (e["name"], fmt),
-                    "        var member = Member.load(bytes)",
-                    "        if member.estimator() != %s:" % json.dumps(e["name"]),
-                    '            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + '
-                    'member.estimator() + ", not a %s")' % e["name"],
-                    "        return Self(wrapped=member^)"]
+                    'of another class is refused in the core\'s words."""' % (e["name"], fmt),
+                    # (lane thin6-g3, decided item 1: the class is checked by the core, `Member.load_as` ->
+                    # core/member_meta_archive.mojo `meta_model_load_as`, the C library's mojolearn_model_load_as; was
+                    # this wrapper's own compare of the class name and its own refusal text)
+                    "        return Self(wrapped=Member.load_as(bytes, String(%s)))" % json.dumps(e["name"])]
         else:
             left.append((e["name"], None, "save / load: the model file does not serve this class"))
-        out += ["", "    def clone(self) raises -> Self:",
-                '        """scikit-learn\'s clone: a new unfitted %s of the same parameters."""' % e["name"],
-                "        return Self(wrapped=self.member.clone())"]
+        if not COMPACT_COMMON:
+            out += ["", "    def clone(self) raises -> Self:",
+                    '        """scikit-learn\'s clone: a new unfitted %s of the same parameters."""' % e["name"],
+                    "        return Self(wrapped=self.member.clone())"]
         if any(i["name"] == "y" and i.get("labels") for m in e["offered_methods"] for i in m["inputs"]):
             # TEXT labels (lane A2-R): the classes_ of a fit on text labels, in the core's order (Python's sort of str:
             # by code point). adapters3 (rows 5, 7): read from the core's classes_ when asked (its TEXT bytes split at
@@ -1878,7 +1955,7 @@ def render(manifest, conformance, function_conformance=None):
                     '        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""',
                     '        return text_values(self.member.attribute("classes_"))']
         # ABI 7 (lane CAPI-DEVICES): the identity digest, and the columns and modes the family has kernels for
-        out += ["", "    def digest(self) raises -> String:",
+        out += [] if COMPACT_COMMON else ["", "    def digest(self) raises -> String:",
                 '        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the '
                 'same digest on every column."""',
                 "        return self.member.digest()",
@@ -1894,7 +1971,7 @@ def render(manifest, conformance, function_conformance=None):
                 "", "    def vendor_used(self) raises -> String:",
                 '        """Python\'s vendor_used(): "cpu", "metal", "cuda" or "hip"."""',
                 "        return member_used_vendor_name(self.member.used()[1])"]
-        if e["model_file"] is not False:
+        if e["model_file"] is not False and not COMPACT_COMMON:
             out += ["", "    def save(self) raises -> List[UInt8]:",
                     '        """The model file\'s bytes (the Python package\'s format); `load` reads them back."""',
                     "        return self.member.save()"]
@@ -1952,6 +2029,8 @@ def render(manifest, conformance, function_conformance=None):
              "",
              "#: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).",
              "comptime MOJO_API_SCHEMA_HASH = %d" % plans["words"]["schema_hash"]]
+    if COMPACT_COMMON:
+        head += COMPACT_TRAITS  # (written once; each struct adopts one)
     if plans["words"]["package_version"]:
         head += ["", "#: The Mojolearn version these structs were generated with (the manifest's package_version).",
                  "comptime MOJO_API_PACKAGE_VERSION = %s" % json.dumps(plans["words"]["package_version"])]

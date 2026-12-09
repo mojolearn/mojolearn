@@ -48,11 +48,15 @@ admission, refusal texts and fixes every other adapter gets:
               (core/member_state_ops.mojo `member_state_new_named`, `member_state_fit`, `member_state_fit_result`,
               `member_state_mint_made`, `member_state_free`); its entry is resolved once at construction.
 
-THREADS (capi/mojolearn_core.h "THREADS", ABI 10): one Member is used from one thread at a time (Movable, not
-Copyable: its owner's); different Members of a kind without MOJOLEARN_GIL_FREE, and every function call, are the
-caller's to serialize under ONE process-wide lock (decision (b): the core's registries such a kind touches are
-process-wide, so a lock per family does not protect them); the core's device lock covers the device. This file holds
-no lock and starts no thread (the state table's mint and free take its own lock word, as for a C caller).
+THREADS (capi/mojolearn_core.h "THREADS"; decided item 5, 2026-12-09: the process lock is the core's,
+core/process_lock.mojo): one Member is used from one thread at a time (Movable, not Copyable: its owner's). THE CORE
+takes the one process-wide lock itself, re-entrant, for every call naming a state of a kind without
+MOJOLEARN_GIL_FREE, a meta-estimator's construction, a load, a function call (core/function_route.mojo
+`function_run`) and the verify; an adapter takes no process-wide lock and decides nothing about it. This file holds
+no lock of its own and starts no thread (the state table's mint and free take its own lock word, as for a C caller);
+the core's device lock covers the device. (Lane thin6-g3: the C entries and `function_run` are the core's take sites;
+a Member's calls reach the core's bodies below those entries, so until they take it too (FOR orchestrator in
+thin6-g3-RESULT.md) a Mojo program calling Members of such kinds from several threads serializes those calls itself.)
 
 Ownership: `Member` is Movable and not Copyable, so exactly one value owns a state; its `__del__` frees its table
 handle once (`member_state_free`: a state another state holds is freed by its last holder; a refusal there is
@@ -126,7 +130,8 @@ from core.member_notice_text import member_notice_category_name  # lane thin3-g3
 from core.member_digest import member_digest_hex, member_training_digest_hex
 # ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model file's bytes (lane S1)
 from core.member_used import member_used
-from core.archive_member_entry import archive_model_save, archive_model_load, archive_model_format
+from core.archive_member_entry import archive_model_save, archive_model_format
+from core.member_meta_archive import meta_model_load_as  # lane thin6-g3: the C root's load-as body
 from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT, MEMBER_CLASSES_GIVEN
 from core.member_host_surface import member_host_shape
 from core.member_schema import schema_find
@@ -1146,10 +1151,19 @@ struct Member(Movable):
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Member:
         """ABI 10 (lane S1; the C API's mojolearn_model_load): a FITTED Member from a model file's bytes (the file the
-        Python package's save writes, or `save` here), on this binary's column (core/archive_member_entry.mojo
-        `archive_model_load`: the reader's refusals in its words). Its class is `estimator()`."""
+        Python package's save writes, or `save` here), on this binary's column, of any class. Its class is
+        `estimator()`."""
+        return Member.load_as(bytes, String(""))
+
+    @staticmethod
+    def load_as(bytes: List[UInt8], expected: String) raises -> Member:
+        """The C API's mojolearn_model_load_as, its one body (core/member_meta_archive.mojo `meta_model_load_as`: the
+        file loaded, a META file included, then a state of another class than `expected` freed and refused in the
+        core's words; "" any class). Lane thin6-g3 (decided item 1): the generated `load` of each class calls this;
+        was `archive_model_load` and a class compare with its own refusal in every generated struct."""
         process_setup()  # before the load opens a device (the core's once-per-process setup; see the named constructor)
-        var made = archive_model_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), DEVICE_INSTALL)
+        var made = meta_model_load_as(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), DEVICE_INSTALL,
+                                      expected)
         _ = len(bytes)  # read by the load above: alive past it (AGENTS.md part 6)
         # (adapters3, rows 5, 7: a loaded fit on TEXT labels predicts its labels themselves through `predict_text`; no
         # classes_ read here)

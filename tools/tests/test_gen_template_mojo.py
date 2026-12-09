@@ -403,3 +403,28 @@ def test_an_illegal_or_colliding_row_fails_the_check():
     assert any("match" in f and "mojo" in f for f in check_adapter_names.check_identifiers("mojo", bad))
     clash = [("struct:T", "method", "match", "match_value"), ("struct:T", "method", "match_value", "match_value")]
     assert any("collides" in f for f in check_adapter_names.check_identifiers("mojo", clash))
+
+
+def test_load_is_the_cores_load_as_and_the_compact_form_is_off_by_default():
+    # lane thin6-g3: the class of a model file is checked by the core (Member.load_as), never by the struct's own compare
+    text = render(manifest([estimator("T", model_file=True)]))[OUT]
+    assert '        return Self(wrapped=Member.load_as(bytes, String("T")))' in text
+    assert "this model file holds a" not in text
+    # COMPACT_COMMON (section 1c, eighth item) stays OFF until the trait-default trial compiles
+    assert mojo_template.COMPACT_COMMON is False
+    assert "struct T(Movable):" in text and "trait MojolearnModel" not in text
+    assert text.count("    def clone(self) raises -> Self:") == 1
+
+
+def test_compact_form_writes_the_common_methods_once(monkeypatch):
+    # lane thin6-g3: with the switch on, the traits are written once and each struct adopts one, writing only its
+    # accessor (and class_name for a model-file class); the five common methods and load / save are not repeated
+    monkeypatch.setattr(mojo_template, "COMPACT_COMMON", True)
+    text = render(manifest([estimator("T", model_file=True), estimator("U", model_file=False)]))[OUT]
+    assert text.count("trait MojolearnModel:") == 1 and text.count("trait MojolearnModelFile(MojolearnModel):") == 1
+    assert "struct T(MojolearnModelFile, Movable):" in text and "struct U(MojolearnModel, Movable):" in text
+    assert text.count("    def clone(self) raises -> Self:") == 1  # the trait's only
+    assert text.count("    def digest(self) raises -> String:") == 1
+    assert text.count("    def core_member(ref self) -> ref [self] Member:") == 3  # the trait's and two structs'
+    assert '        return String("T")' in text and '        return String("U")' not in text
+    assert "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))" in text
