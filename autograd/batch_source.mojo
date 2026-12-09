@@ -91,6 +91,9 @@ from core.host_parallel import host_parallelize
 from core.sha256 import Sha256
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_npy import NativeNpyLayout, ArchiveLiteralWarning, native_npy_layout_collect
+# lane untangle-nn (2026-12-09): `BatchSourceSpec` moved UNCHANGED to core/batch_source_spec.mojo (the front's split
+# form and the session store hold a spec without this reader); imported back here
+from core.batch_source_spec import BatchSourceSpec
 
 comptime BATCH_SOURCE_FORMAT = "mojolearn-batch-shards v1"
 comptime BS_FIELD_STEPS = 1
@@ -151,39 +154,6 @@ def batch_source_field_name(code: Int) -> String:
 def batch_source_field_rank(code: Int) -> Int:
     """The rank of a field's batch array: steps (B, L, F) 3, every other field 2."""
     return 3 if code == BS_FIELD_STEPS else 2
-
-
-struct BatchSourceSpec(Copyable, Movable):
-    """The typed words of a `BatchSource` handle, read once at UNPACK: the directory, rows per batch, the Program
-    input fields in capture order, the fit target's field (0: none), shuffle, seed, batches per bucket window, the
-    fingerprint the handle was opened with, whether its index was sealed (module note THE SEAL; a word of the
-    handle, set at open and read by the resume doors, not an input of `batch_source_open`), and the consumed
-    position."""
-
-    var path: String
-    var batch: Int
-    var inputs: List[Int]
-    var target: Int
-    var shuffle: Bool
-    var seed: UInt64
-    var bucket: Int
-    var fingerprint: UInt64
-    var sealed: Bool
-    var epoch: Int
-    var consumed: Int
-
-    def __init__(out self):
-        self.path = String("")
-        self.batch = 1
-        self.inputs = List[Int]()
-        self.target = 0
-        self.shuffle = True
-        self.seed = 0
-        self.bucket = 1
-        self.fingerprint = 0
-        self.sealed = False
-        self.epoch = 0
-        self.consumed = 0
 
 
 comptime _IP = MutPointer[Int, MutUntrackedOrigin]

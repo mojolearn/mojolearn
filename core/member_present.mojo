@@ -219,6 +219,13 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
             answer[1] = 1
         answer[2] = items if items > 0 else 0
         return answer^
+    if a.source == SCHEMA_ATTR_LABELS and len(record.labels) > 1 and record.name == e.name:
+        # lane labels-2d: a multi-output fit's classes_ is scikit-learn's list of each output's classes, read item by
+        # item (core/member_schema_run.mojo `schema_attribute_item`). One compare for every other attribute
+        answer[0] = PRESENT_LIST
+        answer[1] = 1
+        answer[2] = len(record.labels)
+        return answer^
     var read = schema_attribute_read(plan, record, state, e, which)
     if read.none:
         answer[0] = PRESENT_NONE

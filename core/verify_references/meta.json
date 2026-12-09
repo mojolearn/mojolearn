@@ -36,6 +36,20 @@
     "estimator:TimeSeriesSplit": "d81d8fff19662e32073128e859d199d00d1c6b4f300a2ecec38fe1bfa0118946",
     "estimator:VotingClassifier": "2fc2d9f9a4a1c2fdae7deeeb7ec16c5083fa7d4431d618353e3a13a527ccb4e8",
     "estimator:VotingRegressor": "3cf1b78070c7785f2059ea6405314a52c9f53a76f949859e8e532e8d5697543b",
-    "estimator:make_scorer": "41a1fbd091bd1714c3317c96e7ea36f89275b4d4b1f336190d42b332cc9a18f6"
+    "estimator:make_scorer": "41a1fbd091bd1714c3317c96e7ea36f89275b4d4b1f336190d42b332cc9a18f6",
+    "function:conformal.adaptive_conformal_interval": "425579e5cdbdbd5f189d44830061671acf2197a680016c0a0bea7b4cf722dc4a",
+    "function:conformal.classification_coverage_score": "630a16ff0665a2f2022f2cd5e08d18278ae655264f9a1e639ea113c5ed6eb469",
+    "function:conformal.classification_mean_width_score": "8988beafa5089bcc5d2d69cb64c5075fcde6ab984f546d0349a933bd3f9f77f0",
+    "function:conformal.conformal_folds": "4e19eca579a97755beb0988cf9d58b2a4708c8c6498ebd3b67a4128e8dee2066",
+    "function:conformal.conformalized_quantile_interval": "8d0a9747ee8bcc01a8cf4a6c6ddd31d88c8566ca1bb5cb052a2e18fae8425fdc",
+    "function:conformal.cross_conformal_interval": "bd717a0bda3055c6a9ae5566bab7a73df26a6d07e87d233f7e0121f21d7daeb6",
+    "function:conformal.regression_coverage_score": "834642fc6b75b514f217af82cf47c4cc1a861480156af0b77a6a7bfd2fcf60c9",
+    "function:conformal.regression_mean_width_score": "23505b03300471626da929816914ee527c270b1a5194f5437c8ca749bd774787",
+    "function:conformal.split_conformal_interval": "aa05921f94b28c044a7a89783b65c6ae61978a78874a511ddf7ff8d470847671",
+    "function:conformal.split_conformal_set": "ed12467be320cac9d4c2919caf349f0672bbe281d174ca4acb38c165decc4d20",
+    "function:resample.bootstrap": "bf5ae10ff27f1f8ab83626a1006405ed65b1fed8a244662b24fe3df4ef5b45ad",
+    "function:resample.monte_carlo_integrate": "815477d5e78c8e78d058dea4e6aa2c10a3326a238f10d087e28ddf106011a8ff",
+    "function:resample.permutation_test": "ab58d481a2aeef99a067eb4ffedfd1c004b71da908ebed3408d595b035a2d0e4",
+    "function:resample.resample": "766953709633351c43b160035e7031deb898b968221e4567d90e7d3181e835b1"
   }
 }

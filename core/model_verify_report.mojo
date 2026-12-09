@@ -24,7 +24,7 @@ from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, JSON_NUMBER, JSON_NULL, json_parse, json_member, json_kind,
     json_count, json_item, json_string,
 )
-from sequence.sequential_checkpoint_run import _quote
+from core.sequential_checkpoint_run import _quote
 
 #: autograd/model_verify.mojo's report format word (FORMAT of the old bindings/mojolearn/_verify_model.py, at 838ad63a2e)
 comptime VERIFY_REPORT_FORMAT = "mojolearn-model-verify/1"

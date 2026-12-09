@@ -32,7 +32,9 @@ from seqmc.hmm_em import (
     hmm_tables_body, hmm_init_body, hmm_mstep_body, hmm_control_body, hmm_guard_body, hmm_refusal, HMM_P_EMIT,
     HMM_KMEANS_N_INIT, HMM_KMEANS_MAX_ITER, HMM_KMEANS_TOL, HMM_KMEANS_OVERSAMPLING,
 )
-from cluster.estimator import kmeans_fit_rows_resident
+# audit untangle2-meta (2026-12-09, OWED O10): the cluster family's resident k-means through its seam (the direct call in the
+# single library; the cluster unit's, on this context and these buffers, in a split build), once per fit
+from cluster.seam_kmeans_resident import seam_kmeans_fit_rows_resident
 from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
 from seqmc.hmm_run import (
     HmmRequest, SeqPlan, centered_row_body, slab_in, slab_out, RUN_HMM_FIT, RUN_HMM_POSTERIOR, RUN_HMM_VITERBI,
@@ -486,7 +488,7 @@ def _kmeans_centers_device(ctx: DeviceContext, r: HmmRequest,
         raise Error("kmeans_fit cannot form more clusters than samples: " + String(r.k) + " > " + String(n))
     var hc = List[Float32](length=r.k * dm, fill=Float32(0.0))
     var labels = ctx.enqueue_create_buffer[DType.uint32](n)
-    _ = kmeans_fit_rows_resident(
+    seam_kmeans_fit_rows_resident(
         ctx, x, n, dm, r.k, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(hc.unsafe_ptr())), labels,
         max_iter=HMM_KMEANS_MAX_ITER, tol=HMM_KMEANS_TOL, seed=UInt64(r.seed), n_init=HMM_KMEANS_N_INIT,
         init=INIT_KMEANS_PLUS_PLUS, metric=METRIC_L2_EXPANDED, oversampling_factor=HMM_KMEANS_OVERSAMPLING,

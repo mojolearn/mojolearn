@@ -6,7 +6,7 @@
 hf.v1 host entry (transformer/hf_models_fn_entry.mojo) on the CPU column, its device entry
 (transformer/hf_models_fn_device.mojo: the GPU pre-tokenizer cut) on a GPU column, chosen at compile time
 (`comptime if MEMBER_ROUTE_COLUMN_HOST`), so a host build never elaborates the device file; the catalog.v1 entry
-(transformer/hf_catalog_verify.mojo) is one function on both columns (its import and replay run in an inference
+(autograd/hf_catalog_verify.mojo) is one function on both columns (its import and replay run in an inference
 session of the library's own column). No companion entry. The wiring lane adds the two dispatch lines to
 core/function_route.mojo `_rows_route` (RESULT "WIRING"). No state (a plan holds the row it returns)."""
 from core.function_call import FunctionRoute

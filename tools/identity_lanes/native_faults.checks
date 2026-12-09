@@ -972,9 +972,9 @@ checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_adaptive_mode.
 # C smoke: nncnn_block_case (relu(x) of a block of zero convolutions) catches it
 checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_block_identity.patch
 
-# ---- custom-evidence (lane custom-evidence, 2026-12-07): verify-model in core (autograd/model_verify_report.mojo, the one
+# ---- custom-evidence (lane custom-evidence, 2026-12-07): verify-model in core (core/model_verify_report.mojo, the one
 # report writer and the one comparison; autograd/model_verify_entry.mojo through C)
-# faults-custom-evidence-compare-digest: autograd/model_verify_report.mojo:243 verify_compare_text judges an output of the
+# faults-custom-evidence-compare-digest: core/model_verify_report.mojo:243 verify_compare_text judges an output of the
 # expected shape MATCH whatever its digest (both columns: host text); verify_model through C and Python's verify-model.
 # Caught by test_output_digest_differs. C smoke: none (function_conformance_custom_evidence.json holds refusals only);
 # the ad hoc custom-model evidence (tools/ops/custom_model_evidence.py) would read MATCH for a differing peer model

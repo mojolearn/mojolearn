@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
-"""Native checks of lane custom-evidence's bodies (autograd/model_verify_report.mojo): the one report writer of every
+"""Native checks of lane custom-evidence's bodies (core/model_verify_report.mojo): the one report writer of every
 verify-model sidecar (`verify_report_text`, `verify_array_entry`) and the one comparison (`verify_compare_text`:
 Python's `compare` of the old bindings/mojolearn/_verify_model.py (at 838ad63a2e), moved; verify_model through C and Python's verify-model
 call it).
@@ -17,7 +17,7 @@ The fault arm: autograd/sabotage/custom_evidence_compare_digest.patch (an output
 its digest: test_output_digest_differs fails).
 """
 from std.testing import TestSuite
-from autograd.model_verify_report import (
+from core.model_verify_report import (
     verify_report_text, verify_array_entry, verify_compare_text, verify_payload_text,
 )
 from checks.native_tests.testsuite_cases import require as _require

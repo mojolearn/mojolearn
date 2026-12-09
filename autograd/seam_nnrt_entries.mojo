@@ -14,7 +14,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 # the seam words: imported here so a split build's stage (tools/ops/capi_split.py: the closure of the single forms)
 # carries the module the split form and the stack unit read
-from autograd.seam_nnrt_ids import SEAM_NNRT_ENTRY, NNRT_ENTRY_COUNT
+from core.seam_ids_nnrt import SEAM_NNRT_ENTRY, NNRT_ENTRY_COUNT
 from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
 from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
 from sequence.xseq_glue_host import x_sequence_glue_host_v1
@@ -35,7 +35,7 @@ from training.host.optimizer_native import optimizer_host_v1
 from training.optimizer_native_gpu import optimizer_gpu_v1
 from training.fn_entry_nn2b import nn2b_fn_entry_v1
 from autograd.import_entry_nn2b2 import nn2b2_import_entry_v1
-from transformer.hf_catalog_verify import hf_catalog_verify_v1
+from autograd.hf_catalog_verify import hf_catalog_verify_v1
 from autograd.session_member import session_member_v2, nn1_gradcheck_entry_v1, nn1_seal_entry_v1
 from autograd.model_verify_entry import model_verify_fn_entry_v1
 

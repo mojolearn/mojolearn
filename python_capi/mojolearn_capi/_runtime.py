@@ -4239,8 +4239,10 @@ class _SplitFields:
 
 def _split_cols(rows, parts):
     """Lane wiring-core (parity-main G16 W5, "python_split_by"): an (n, sum k_j) answer cut by columns into a list of
-    (n, k_j) views, k_j the length of each item of `parts` (the outputs' classes_). Views, nothing computed."""
-    if rows is None or not hasattr(rows, "shape"):
+    (n, k_j) views, k_j the length of each item of `parts` (the outputs' classes_). Views, nothing computed. Lane
+    labels-2d: a classes_ that is no list (a k-NN classifier fitted on one output: one array of classes) leaves the
+    answer whole, as scikit-learn returns one (n, c) array then."""
+    if rows is None or not hasattr(rows, "shape") or not isinstance(parts, list):
         return rows
     out, at = [], 0
     for p in parts:

@@ -7,7 +7,7 @@ the stack unit (capi/split/unit_nnrt.mojo, SEAM_NNRT_SCVI_FIT / SEAM_NNRT_SCVI_I
 tape, session or kernel. COARSE: once per fit, once per inference call; the epochs, minibatches and chunks all run
 inside, on the stack's side."""
 from core.cast_in import CastIn
-from autograd.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
+from core.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
 from autograd.scvi_run import scvi_fit_run, scvi_infer_run
 
 

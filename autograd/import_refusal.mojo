@@ -2,7 +2,7 @@
 """THE ONNX IMPORT'S REFUSAL WORDS IN CORE (lane nn2b2, 2026-12-07): the door's `_status` and `_unsupported`
 (bindings/autograd_import_metadata_pyapi_door.mojo:220-269) over an `OnnxImport` result, ONE body for every C path
 that imports a model: `import_model` (autograd/session_member.mojo `session_member_import`), `importers.onnx.read`'s
-file refusals (`session_member_graph_new`) and `models.verify_catalog_entry` (transformer/hf_catalog_verify.mojo, whose
+file refusals (`session_member_graph_new`) and `models.verify_catalog_entry` (autograd/hf_catalog_verify.mojo, whose
 `_import_refusal` held this body until lane nn2b2 moved it here unchanged).
 
 Python raises importers.UnsupportedModel, a ValueError, for the problems: the text here begins "ValueError:" (ABI 11:

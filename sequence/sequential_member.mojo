@@ -137,7 +137,7 @@ from autograd.model_verify import (
     verify_ring_graph, VERIFY_GRAPH_RING,
 )
 # lane custom-evidence: the one report writer and the verifier's file inputs
-from autograd.model_verify_report import VerifyGiven, verify_report_text, verify_array_entry
+from core.model_verify_report import VerifyGiven, verify_report_text, verify_array_entry
 from autograd.nn_optim import NN_SCHED_ARGS, NN_TRAIN_MARK, NN_TRAIN_WORDS, nn_opt_keeps_third
 # lane seq-dtypes2: the wide fit's optimizer admission and refusal of reduce_on_plateau, param_groups' word width
 from autograd.nn_optim import NN_SCHED_PLATEAU, nn_optim_admit
@@ -195,7 +195,7 @@ from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_w
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from sequence.neural_model_ops import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS  # the leaf (split-stack-nn)
 from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
-from sequence.sequential_checkpoint_run import _quote
+from core.sequential_checkpoint_run import _quote
 from autograd.model import FS_AMP  # lane mixed-precision: the scaler's training-state words
 from autograd.amp_words import AMP_PART_SCALER  # amp-fix: the scaler part's flag in the state's flags word
 from sequence.sequential_member_args import (
@@ -2925,7 +2925,7 @@ def _probe_report(
     ring graph) of Philox stream 0 of `seed`, ids in the first layer's range (`id_range_asked`, -1: the model's own,
     model_input_id_range), on the ring graph over `graph_nodes_asked` nodes (-1: the model's sample nodes when it has
     graph layers, else none; Python's `_graph_words`) whose edge count, when given, must be the ring's. Else the one
-    array of `given`. The report's text is autograd/model_verify_report.mojo `verify_report_text` (the save writes the
+    array of `given`. The report's text is core/model_verify_report.mojo `verify_report_text` (the save writes the
     seeded input's id range, as the door's `_sidecar` did; a verifier's report is Python's `_report`, without it)."""
     # the kept program of the fitted model (the save's `_checkpoint` built it already: one compare of the cache; a
     # loaded file's is built here once, as its predict would build it)

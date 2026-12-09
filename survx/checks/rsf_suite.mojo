@@ -15,15 +15,15 @@ CLOSED FORMS (worked in each check's comment; no external oracle):
     the sum of the hazards; on the GPU build the host table's words equal the device's (grid, fit, predict).
 """
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words
-from survx.rsf_body import RsfLogRank, rsf_lr_step, rsf_lr_value, rsf_host_logrank_gain, rsf_leaf_curves, RF32
-from survx.rsf_body import RSF_NO_SPLIT
-from survx.rsf_grid import rsf_grid
+from ensemble.rsf_body import RsfLogRank, rsf_lr_step, rsf_lr_value, rsf_host_logrank_gain, rsf_leaf_curves, RF32
+from ensemble.rsf_body import RSF_NO_SPLIT
+from ensemble.rsf_grid import rsf_grid
 from survx.rsf_words import (
     RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, GI_LEN, FI_LEN, FI_NODES, RSF_OUT_ALL,
 )
 from survx.rsf_run import rsf_fit_plan, rsf_fit_ints, rsf_fit_floats
-from survx.rsf_host_native import rsf_native_operation as host_operation
-from survx.rsf_native import rsf_native_operation as device_operation
+from ensemble.rsf_host_native import rsf_native_operation as host_operation
+from ensemble.rsf_native import rsf_native_operation as device_operation
 
 
 def _near(got: Float32, want: Float64, tol: Float64, what: String) raises:

@@ -50,7 +50,7 @@ Cost: the encode is one pass of the encoder per FIT (the Python door's own cost 
 of a classifier reads the classes through its record (no lock, no scan, no copy). Serial by nature except the
 decode, which is split over row tasks.
 """
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, bitcast
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
@@ -326,7 +326,17 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32], n
             + "core encodes (float32, float64, int32, int64 numbers or TEXT); hand the core class codes with their "
             + "class count")
     var n = _vector(y, est)
-    var address = _first(y)
+    codes = List[Int32](unsafe_uninit_length=n)  # the encoder writes every code: no fill pass
+    var labels = _encode_numeric(_first(y), n, code, numbers, est, Int(codes.unsafe_ptr()))
+    _ = len(codes)  # written through its address above
+    return labels^
+
+
+def _encode_numeric(address: Int, n: Int, code: Int, numbers: Int, est: String, codes_at: Int) raises -> MemberLabels:
+    """THE ONE BODY of a numeric encode (lane labels-2d: was inline in `member_labels_encode`, which and
+    `member_labels_encode_columns` call it): `n` contiguous labels of encoder dtype `code` at `address`, the float
+    target check (`numbers`, as `member_labels_encode`'s), then the encoder, one int32 code per label written at
+    `codes_at` (n words the caller owns). Once per fit and output."""
     if (code == 0 or code == 1) and numbers == MEMBER_LABELS_ANY_NUMBER:
         # a label transformer (MEMBER_LABELS_ANY): every number is a class, infinities included; NaN refused in the
         # Python door's ORDER RULE words (bindings/classical_labels_door.mojo:600; audit-p3-m-prep SN2)
@@ -342,9 +352,8 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32], n
             raise Error("ValueError: " + admitted_finite_wording(est, "y"))
         if refusal == LABELS_FLOAT_CONTINUOUS and numbers != MEMBER_LABELS_ANY_FINITE:
             raise Error(LABELS_CONTINUOUS_WORDS)
-    codes = List[Int32](unsafe_uninit_length=n)  # the encoder writes every code: no fill pass
-    var wide = List[UInt64](unsafe_uninit_length=n)  # it writes up to n classes (its unique fallback); k are read
-    var request = LabelsPrepareRequest(address, Int(wide.unsafe_ptr()), Int(codes.unsafe_ptr()), 0, code, n, 0, 0)
+    var wide = List[UInt64](unsafe_uninit_length=max(n, 1))  # up to n classes (its unique fallback); k are read
+    var request = LabelsPrepareRequest(address, Int(wide.unsafe_ptr()), codes_at, 0, code, n, 0, 0)
     var k = labels_prepare_targets[LabelsHostKernels](request)
     if k < 1:
         raise Error("RuntimeError: mojolearn core: the label encoder returned " + String(k) + " classes")
@@ -352,8 +361,111 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32], n
     for i in range(k):  # small-loop(the distinct classes, once per fit)
         classes.append(wide[i])
     _ = len(wide)  # written through its address above
-    _ = len(codes)
     return MemberLabels(MEMBER_F64 if code < 2 else MEMBER_I64, classes^)
+
+
+def _gather_column(src: Int, stride: Int, bytes: Int, rows: Int, dst: Int):
+    """One column of a row-major y (`rows` words of `bytes` 4 or 8, `stride` words apart from `src`) copied to the
+    contiguous `dst`, which the encoder reads (it takes contiguous labels). Words are moved as bits: no dtype
+    dispatch. Runs inside one output's task of `member_labels_encode_columns` (the outputs are the split)."""
+    if bytes == 8:
+        var s = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src)
+        var d = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst)
+        for i in range(rows):  # native input marshaling: one output's labels
+            d[i] = s[i * stride]
+    else:
+        var s = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
+        var d = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst)
+        for i in range(rows):  # native input marshaling: one output's labels
+            d[i] = s[i * stride]
+
+
+def member_labels_encode_columns(y: MemberMatrix, est: String, mut codes: List[Int32], mut classes: List[MemberLabels],
+                                 mut counts: List[Int], numbers: Int = 0) raises:
+    """A MULTI-OUTPUT classifier fit's labels (lane labels-2d; scikit-learn's k-NN classifiers take y of shape
+    (n_samples, n_outputs), each output its own classes): `y` rows x outputs numeric labels (float32, float64, int32 or
+    int64; row-major with its stride, or column-major: dtype | 256), each output encoded as `member_labels_encode`
+    encodes one column (the same checks and the same encoder, `_encode_numeric`), its classes appended to `classes`
+    and its class count to `counts` (`MemberCall.class_counts`), every code into `codes` (sized here) as ONE rows x
+    outputs int32 row-major table. One column (outputs < 2) is `member_labels_encode`'s whole (TEXT included; `counts`
+    left empty, as one output's `class_counts` is 0). TEXT labels are one column: several are refused in words.
+    Once per fit. THE SPLIT: the outputs are independent units, encoded across the host's cores (`host_parallelize`,
+    the grain from rows x outputs); the encoder is serial within one output (its sort and ranks). A column-major
+    column is read IN PLACE (the encoder's contiguous input); a row-major one is gathered once inside its own task.
+    Each output's codes go to its block of an outputs x rows table, which ONE transposing convert lays out as rows x
+    outputs. A refusal is raised for the first refused output in column order (the same words whatever the split)."""
+    var outputs = y.cols
+    if outputs < 2:
+        classes.append(member_labels_encode(y, est, codes, numbers))
+        return
+    var dtype = y.dtype & _LAYOUT_MASK
+    var code = _label_code(dtype)
+    if code < 0:
+        # TEXT or any other non-numeric dtype: the words MultiOutputClassifier's own copy gave for every such y
+        # (ensemble/meta_admit.mojo at 80105c0e6e; audit labels-2d C)
+        raise Error("NotImplementedError: mojolearn core C API: " + est + " takes a multi-output y as numeric labels "
+            + "(float32, float64, int32 or int64 columns); TEXT labels are one column")
+    var rows = y.rows
+    var column_major = (y.dtype & 256) != 0
+    var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
+    var first = y.data + y.offset * y.stride * bytes
+    var stride = y.stride
+    # every word of `table` is written by its output's encode before the transpose reads it (no fill pass)
+    var table = List[Int32](unsafe_uninit_length=max(outputs * rows, 1))
+    var held = List[MemberLabels](length=outputs, fill=MemberLabels(MEMBER_I64, List[UInt64]()))
+    var failed = List[UInt8](length=outputs, fill=UInt8(0))
+    var errors = List[String](length=outputs, fill=String(""))
+    var table_at = Int(table.unsafe_ptr())
+    var held_at = Int(held.unsafe_ptr())
+    var failed_at = Int(failed.unsafe_ptr())
+    var errors_at = Int(errors.unsafe_ptr())
+    # the estimator's name by address (audit labels-2d B: a runtime closure captures plain words only, as
+    # core/host_parallel.mojo's callers do; `est` is the caller's borrow, alive past the join)
+    var est_at = Int(UnsafePointer(to=est))
+
+    # Each task owns output j only: it reads column j, writes codes block j of `table`, slot j of `held`, `failed` and
+    # `errors`; no other task touches them, so the codes and each output's class order do not depend on the worker
+    # count or on which thread ran j.
+    def _output(j: Int) {imm first, imm column_major, imm rows, imm stride, imm bytes, imm code, imm numbers, imm est_at,
+                         imm table_at, imm held_at, imm failed_at, imm errors_at}:
+        ref name = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=est_at)[]
+        try:
+            var at = first + j * rows * bytes if column_major else first + j * bytes
+            var column = List[UInt8]()
+            if not column_major:
+                column = List[UInt8](unsafe_uninit_length=max(rows * bytes, 1))
+                _gather_column(at, stride, bytes, rows, Int(column.unsafe_ptr()))
+                at = Int(column.unsafe_ptr())
+            var encoded = _encode_numeric(at, rows, code, numbers, name, table_at + 4 * j * rows)
+            _ = len(column)  # read by the encode through its address above: alive past it
+            MutPointer[MemberLabels, MutUntrackedOrigin](unsafe_from_address=held_at)[j] = encoded^
+        except error:
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[j] = UInt8(1)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
+
+    # THE GRAIN: `work` is the split's scalar operations for the grain rule (core/host_parallel.mojo
+    # `host_split_threads`, HOST_MIN_TASK_WORK): each label costs its gather word, the float check and the encoder's
+    # hash probe and code write, about 8 operations; so a y below about 2^17 labels in all (rows x outputs) stays on
+    # the calling thread, where starting the pool would cost more than the encode, and a larger one takes at most
+    # one thread per output and per grain. The rule reads the size of the y in front of it, no fixed row count.
+    host_parallelize(_output, outputs, rows * outputs * 8)
+    _ = est  # read by the tasks through `est_at`
+    for j in range(outputs):  # driver-loop: over the outputs (the first refusal, in column order)
+        if failed[j] != UInt8(0):
+            raise Error(errors[j].copy())
+    for j in range(outputs):  # driver-loop: over the outputs (each output's classes moved out, no copy)
+        var one = MemberLabels(MEMBER_I64, List[UInt64]())
+        swap(one, held[j])
+        counts.append(one.count())
+        classes.append(one^)
+    # the outputs x rows table, written column-major as rows x outputs: element (i, j) at codes[i * outputs + j]
+    codes = List[Int32](unsafe_uninit_length=max(rows * outputs, 1))
+    codes[0] = Int32(0)  # the placeholder word at zero rows is defined; otherwise member_convert overwrites it
+    member_convert(table_at, MEMBER_I32, rows, Int(codes.unsafe_ptr()), MEMBER_I32, outputs, rows, True)
+    _ = len(table)  # read by the tasks and the convert through its address: alive past them
+    _ = len(held)
+    _ = len(failed)
+    _ = len(errors)
 
 
 def member_labels_encode_unlabeled(y: MemberMatrix, est: String, mut codes: List[Int32],
@@ -412,9 +524,11 @@ def member_labels_encode_unlabeled(y: MemberMatrix, est: String, mut codes: List
 
 
 def _decode[C: DType, D: DType, W: DType](codes: Int, classes: Int, count: Int, dst: Int, rows: Int, cols: Int,
-                                          column_major: Bool) raises:
+                                          column_major: Bool, c0: Int, c1: Int) raises:
     """dst (dtype D, row- or column-major) <- the class (dtype C) of each code (dtype W: int32, or int64 from a member
-    whose OUTPUTS says int64, LogisticRegression; lanes cfix-a / cfix-shared), over row tasks. An integer D that
+    whose OUTPUTS says int64, LogisticRegression; lanes cfix-a / cfix-shared), over row tasks, for the columns c0 ..
+    c1-1 of the rows x cols codes (every column: 0, cols; one output of a multi-output predict: j, j+1, lane
+    labels-2d, so each output is decoded straight into the caller's dst in one pass). An integer D that
     cannot hold one of the `count` classes (int64 labels into an int32, a float64 label into an int64 outside its
     range) is refused before any row is written, never wrapped (lane AUDIT-ADMIT): the test is on the classes,
     once per predict, not on the rows."""
@@ -423,17 +537,18 @@ def _decode[C: DType, D: DType, W: DType](codes: Int, classes: Int, count: Int, 
         for k in range(count):  # small-loop(the fit's classes, once per predict asking a narrower dtype)
             if not member_fits[C, D](words[k]):
                 raise Error(MEMBER_NARROW_TEXT)
-    var tasks = host_predict_task_count_work(rows, rows * cols)
+    var tasks = host_predict_task_count_work(rows, rows * (c1 - c0))
     var chunk = host_predict_chunk(rows, tasks)
 
-    def _rows(t: Int) {imm codes, imm classes, imm dst, imm rows, imm cols, imm column_major, imm chunk}:
+    def _rows(t: Int) {imm codes, imm classes, imm dst, imm rows, imm cols, imm column_major, imm chunk, imm c0,
+                       imm c1}:
         var cs = MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=codes)
         var table = MutPointer[Scalar[C], MutUntrackedOrigin](unsafe_from_address=classes)
         var written = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
         var lo = t * chunk
         var hi = min(lo + chunk, rows)
         for r in range(lo, hi):  # native output marshaling: this task's rows
-            for c in range(cols):  # native output marshaling: one code a cell
+            for c in range(c0, c1):  # native output marshaling: one code a cell
                 var at = r + c * rows if column_major else r * cols + c
                 written[at] = table[Int(cs[r * cols + c])].cast[D]()
 
@@ -444,30 +559,30 @@ def _decode[C: DType, D: DType, W: DType](codes: Int, classes: Int, count: Int, 
 
 
 def _decode_rows[W: DType](labels: MemberLabels, codes: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
-                           column_major: Bool) raises:
-    """`member_labels_decode_rows` for codes of dtype W (int32 or int64)."""
+                           column_major: Bool, c0: Int, c1: Int) raises:
+    """`member_labels_decode_rows` for codes of dtype W (int32 or int64), columns c0 .. c1-1 (`_decode`)."""
     var table = labels.address()
     var count = labels.count()
     if labels.dtype == MEMBER_F64:
         if dst_dtype == MEMBER_F64:
-            _decode[DType.float64, DType.float64, W](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.float64, DType.float64, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
         elif dst_dtype == MEMBER_F32:
-            _decode[DType.float64, DType.float32, W](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.float64, DType.float32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
         elif dst_dtype == MEMBER_I64:
-            _decode[DType.float64, DType.int64, W](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.float64, DType.int64, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
         elif dst_dtype == MEMBER_I32:
-            _decode[DType.float64, DType.int32, W](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.float64, DType.int32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
         else:
             raise Error("TypeError: mojolearn core: labels are written as float32, float64, int32 or int64")
     else:
         if dst_dtype == MEMBER_I64:
-            _decode[DType.int64, DType.int64, W](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.int64, DType.int64, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
         elif dst_dtype == MEMBER_F64:
-            _decode[DType.int64, DType.float64, W](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.int64, DType.float64, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
         elif dst_dtype == MEMBER_I32:
-            _decode[DType.int64, DType.int32, W](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.int64, DType.int32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
         elif dst_dtype == MEMBER_F32:
-            _decode[DType.int64, DType.float32, W](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.int64, DType.float32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
         else:
             raise Error("TypeError: mojolearn core: labels are written as float32, float64, int32 or int64")
     _ = len(labels.words)  # read through `table` above
@@ -486,9 +601,9 @@ def member_labels_decode_rows(labels: MemberLabels, codes: Int, dst: Int, dst_dt
         member_convert(codes, codes_dtype, cols, dst, dst_dtype, rows, cols, column_major)
         return
     if codes_dtype == MEMBER_I64:
-        _decode_rows[DType.int64](labels, codes, dst, dst_dtype, rows, cols, column_major)
+        _decode_rows[DType.int64](labels, codes, dst, dst_dtype, rows, cols, column_major, 0, cols)
     else:
-        _decode_rows[DType.int32](labels, codes, dst, dst_dtype, rows, cols, column_major)
+        _decode_rows[DType.int32](labels, codes, dst, dst_dtype, rows, cols, column_major, 0, cols)
 
 
 def _code_at(table: Int, count: Int, int_classes: Bool, value: Float64, whole: Int64, is_int: Bool) -> Int32:
@@ -724,19 +839,21 @@ def member_labels_text_values(labels: List[MemberLabels], codes: Int, codes_dtyp
 def member_labels_decode_columns(labels: List[MemberLabels], codes: Int, dst: Int, dst_dtype: Int, rows: Int,
                                  cols: Int, column_major: Bool, codes_dtype: Int) raises:
     """A MULTI-OUTPUT predict (MultiOutputClassifier; audit-p3-e0b SHARED NEED F1, lane p3-e0b's text): column j of the
-    `rows` x `cols` codes decoded with `labels[j]` into the caller's dst. Each column decoded once into an outputs x
-    rows float64 table (`member_labels_decode_rows` of one column, row tasks inside), then ONE transposing convert into
-    the caller's dtype and layout. Once per predict."""
-    var element = 8 if codes_dtype == MEMBER_I64 else 4
-    var column = List[UInt8](length=max(rows * element, 1), fill=UInt8(0))
-    var table = List[Float64](length=max(rows * cols, 1), fill=0.0)
-    for j in range(cols):  # driver-loop: over the outputs (one column decode each)
-        member_convert(codes + j * element, codes_dtype, cols, Int(column.unsafe_ptr()), codes_dtype, rows, 1, False)
-        member_labels_decode_rows(labels[j], Int(column.unsafe_ptr()), Int(table.unsafe_ptr()) + 8 * j * rows,
-                                  MEMBER_F64, rows, 1, False, codes_dtype)
-    _ = len(column)
-    member_convert(Int(table.unsafe_ptr()), MEMBER_F64, rows, dst, dst_dtype, cols, rows, not column_major)
-    _ = len(table)
+    `rows` x `cols` codes decoded with `labels[j]` into the caller's dst. ONE PASS (lane labels-2d; the k-NN
+    classifiers' multi-output predict takes it too): each output's column decoded straight from the codes into its
+    cells of the caller's dst, in the caller's dtype and layout (`_decode` over columns j .. j+1, row tasks inside);
+    was a copy of each column, a decode into a float64 table and a transposing convert. Each output's classes are
+    tested against a narrower dtype once, as one output's are. TEXT labels are one column (a fit refuses several).
+    Once per predict."""
+    if rows <= 0 or cols <= 0:
+        return
+    for j in range(cols):  # driver-loop: over the outputs (one decode of its column each)
+        if labels[j].is_text():
+            raise Error("RuntimeError: mojolearn core: a multi-output fit holds numeric labels only")
+        if codes_dtype == MEMBER_I64:
+            _decode_rows[DType.int64](labels[j], codes, dst, dst_dtype, rows, cols, column_major, j, j + 1)
+        else:
+            _decode_rows[DType.int32](labels[j], codes, dst, dst_dtype, rows, cols, column_major, j, j + 1)
 
 
 def member_labels_codes_columns(labels: List[MemberLabels], y: MemberMatrix, est: String,
@@ -767,3 +884,166 @@ def member_labels_codes_columns(labels: List[MemberLabels], y: MemberMatrix, est
     codes = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
     member_convert(Int(table.unsafe_ptr()), MEMBER_I32, rows, Int(codes.unsafe_ptr()), MEMBER_I32, outputs, rows, True)
     _ = len(table)
+
+
+#: scikit-learn's type_of_target of a y of more than one column (`_outputs_target_type`)
+comptime _TARGET_MULTILABEL = 0
+comptime _TARGET_MULTICLASS = 1
+comptime _TARGET_CONTINUOUS = 2
+
+
+def _target_type_name(which: Int) -> String:
+    if which == _TARGET_MULTILABEL:
+        return "multilabel-indicator"
+    if which == _TARGET_MULTICLASS:
+        return "multiclass-multioutput"
+    return "continuous-multioutput"
+
+
+def _outputs_target_type(values: Int, is_int: Bool, count: Int, input_name: String, dtype_name: String) raises -> Int:
+    """scikit-learn's `type_of_target` of a y of more than one column (audit labels-2d D1), over `count` dense words
+    at `values` (int64 when `is_int`, else float64; the cell order does not matter): `is_multilabel` first (at most
+    two distinct values in the WHOLE matrix, integers or integral floats: "multilabel-indicator", whatever the two
+    values are: {1, 2} too), then a float that is not integral: a NaN or an infinity refused in `_assert_all_finite`'s
+    words, else "continuous-multioutput"; else "multiclass-multioutput". Once per multi-output score; the cells split
+    over row tasks, each keeping up to three distinct values and its flags, merged in task order (no fold: the answer
+    does not depend on the split)."""
+    var tasks = host_predict_task_count_work(count, count * 4)
+    var chunk = host_predict_chunk(count, tasks)
+    # per task: [distinct seen (0..3), value 0, value 1, value 2, flags (1 not integral, 2 NaN, 4 infinity)]
+    var found = List[UInt64](length=max(tasks, 1) * 5, fill=UInt64(0))
+    var at = Int(found.unsafe_ptr())
+
+    def _scan(t: Int) {imm values, imm is_int, imm count, imm chunk, imm at}:
+        var dst = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at + 40 * t)
+        var ints = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=values)
+        var floats = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values)
+        var seen = 0
+        var flags = UInt64(0)
+        var lo = t * chunk
+        var hi = min(lo + chunk, count)
+        for i in range(lo, hi):  # native input marshaling: this task's cells
+            var key: UInt64
+            if is_int:
+                key = ints[i]
+            else:
+                var v = floats[i]
+                if v != v:
+                    flags |= 2
+                    continue
+                if v - v != 0.0:
+                    flags |= 4
+                    continue
+                # a float of magnitude 2^52 or more is an integer; below it the truncation tells
+                if abs(v) < 4503599627370496.0 and Float64(Int(v)) != v:
+                    flags |= 1
+                key = bitcast[DType.uint64](v + 0.0)  # -0.0 + 0.0 is +0.0: one value, as NumPy's unique
+            if seen < 3:
+                var fresh = True
+                for s in range(seen):  # small-loop(at most three kept values)
+                    if dst[1 + s] == key:
+                        fresh = False
+                if fresh:
+                    dst[1 + seen] = key
+                    seen += 1
+            elif is_int:
+                break  # three distinct integers: multiclass-multioutput, nothing else to learn here
+        dst[0] = UInt64(seen)
+        dst[4] = flags
+
+    if tasks <= 1:
+        _scan(0)
+    else:
+        host_parallelize(_scan, tasks)
+    var flags = UInt64(0)
+    var kept = List[UInt64]()
+    for t in range(max(tasks, 1)):  # driver-loop: over the row tasks' answers (the union of their values)
+        flags |= found[5 * t + 4]
+        for s in range(Int(found[5 * t])):  # small-loop(at most three values a task)
+            var key = found[5 * t + 1 + s]
+            var fresh = True
+            for u in range(len(kept)):  # small-loop(at most three kept values)
+                if kept[u] == key:
+                    fresh = False
+            if fresh and len(kept) < 3:
+                kept.append(key)
+    _ = len(found)  # written by the tasks through `at`
+    if (flags & 2) != 0:
+        raise Error("ValueError: Input " + input_name + " contains NaN.")
+    if (flags & 4) != 0:
+        raise Error("ValueError: Input " + input_name + " contains infinity or a value too large for dtype('"
+            + dtype_name + "').")
+    if len(kept) < 3 and (flags & 1) == 0:
+        return _TARGET_MULTILABEL
+    if (flags & 1) != 0:
+        return _TARGET_CONTINUOUS
+    return _TARGET_MULTICLASS
+
+
+def member_labels_check_outputs_targets(labels: List[MemberLabels], y: MemberMatrix, predicted: Int, rows: Int) raises:
+    """A multi-output classifier's SCORE (lane labels-2d; audit labels-2d D1): scikit-learn's `accuracy_score` of a
+    y of more than one column, `_check_targets`: the type of y_true (the caller's y, read as given) and of y_pred
+    (`predicted`, rows x outputs int32 codes of `labels`, decoded once); different types are "a mix", and a type other
+    than multilabel-indicator "is not supported", each in its words. A multilabel-indicator pair is then scored by
+    subset accuracy (`member_labels_subset_misses`). Once per score, after the predict (scikit-learn predicts first).
+    A y of one column never comes here (scikit-learn types it as binary or multiclass)."""
+    var outputs = len(labels)
+    var count = rows * outputs
+    if count <= 0:
+        return
+    var dtype = y.dtype & _LAYOUT_MASK
+    var true_int = dtype == MEMBER_I32 or dtype == MEMBER_I64
+    var wide = MEMBER_I64 if true_int else MEMBER_F64
+    var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
+    var first = y.data + y.offset * y.stride * bytes
+    var truth = List[UInt64](unsafe_uninit_length=count)  # every word written by the convert below
+    if (y.dtype & 256) != 0:
+        # column-major: outputs x rows contiguous (the order of the cells does not change the type)
+        member_convert(first, dtype, rows, Int(truth.unsafe_ptr()), wide, outputs, rows, False)
+    else:
+        member_convert(first, dtype, y.stride, Int(truth.unsafe_ptr()), wide, rows, outputs, False)
+    var type_true = _outputs_target_type(Int(truth.unsafe_ptr()), true_int, count, "y_true",
+                                         "float32" if dtype == MEMBER_F32 else "float64")
+    _ = len(truth)
+    var pred_dtype = labels[0].dtype  # every output of one fit holds the same kind (MEMBER_I64 or MEMBER_F64)
+    var guess = List[UInt64](unsafe_uninit_length=count)  # every cell decoded below
+    member_labels_decode_columns(labels, predicted, Int(guess.unsafe_ptr()), pred_dtype, rows, outputs, False,
+                                 MEMBER_I32)
+    var type_pred = _outputs_target_type(Int(guess.unsafe_ptr()), pred_dtype == MEMBER_I64, count, "y_pred", "float64")
+    _ = len(guess)
+    if type_true != type_pred:
+        raise Error("ValueError: Classification metrics can't handle a mix of " + _target_type_name(type_true)
+            + " and " + _target_type_name(type_pred) + " targets")
+    if type_true != _TARGET_MULTILABEL:
+        raise Error("ValueError: " + _target_type_name(type_true) + " is not supported")
+
+
+def member_labels_subset_misses(codes: Int, predicted: Int, rows: Int, outputs: Int) -> List[Int32]:
+    """A multi-output SCORE's rows (lane labels-2d): scikit-learn's accuracy of a multilabel indicator is the SUBSET
+    accuracy, a row right only when every output is. `codes` (the y codes) and `predicted` are rows x outputs int32
+    row-major; the answer is one word per row, 0 when the row is right and 1 when it is not, which the one accuracy
+    (plain or weighted) then reads against a truth of zeros. Once per score; the rows split over the host's cores
+    (each row its own word: no fold, so the split moves no bit)."""
+    var missed = List[Int32](unsafe_uninit_length=max(rows, 1))  # every row's word is written below
+    var dst = Int(missed.unsafe_ptr())
+    var tasks = host_predict_task_count_work(rows, rows * outputs)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def _rows(t: Int) {imm codes, imm predicted, imm dst, imm rows, imm outputs, imm chunk}:
+        var truth = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
+        var guess = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=predicted)
+        var written = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(lo + chunk, rows)
+        for r in range(lo, hi):  # native output marshaling: this task's rows
+            var miss = Int32(0)
+            for j in range(outputs):  # native output marshaling: one row's outputs
+                if truth[r * outputs + j] != guess[r * outputs + j]:
+                    miss = Int32(1)
+            written[r] = miss
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+    return missed^

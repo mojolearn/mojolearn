@@ -1,6 +1,6 @@
-diff --git a/autograd/model_verify_report.mojo b/autograd/model_verify_report.mojo
---- a/autograd/model_verify_report.mojo
-+++ b/autograd/model_verify_report.mojo
+diff --git a/core/model_verify_report.mojo b/core/model_verify_report.mojo
+--- a/core/model_verify_report.mojo
++++ b/core/model_verify_report.mojo
 @@ -240,7 +240,7 @@
          var y = json_item(dr, outs, k)
          var b = json_item(de, eouts, k) if k < n_eout else -1

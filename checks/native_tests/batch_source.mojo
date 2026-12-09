@@ -44,9 +44,10 @@ from autograd.ops_api import (
 )
 from autograd.optimizer_requests import OpsOptimizerRequest, OpsOptimizerExtras
 from autograd.batch_source import (
-    BatchSource, BatchSourceSpec, BS_FIELD_STEPS, BS_FIELD_LENGTHS, BS_FIELD_MASK, BS_FIELD_TARGETS,
+    BatchSource, BS_FIELD_STEPS, BS_FIELD_LENGTHS, BS_FIELD_MASK, BS_FIELD_TARGETS,
     batch_source_open, batch_source_saved, batch_source_seal,
 )
+from core.batch_source_spec import BatchSourceSpec
 from autograd.program_runtime import train_program_source
 from autograd.program_training_checkpoint import program_training_save, program_training_load
 from autograd.batch_source import ProgramTrainingSource

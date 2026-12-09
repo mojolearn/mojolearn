@@ -14,6 +14,16 @@ from core.split_unit_map import SPLIT_UNIT_CLUSTER
 from cluster.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
 )
+# lane untangle2-meta (2026-12-09, O5): Graph (x_neighbors/ code) from the stats unit: its rows (no kind rule, no route
+# words: core/member_route_resolve.mojo's `_with_kind` over its row) and its admission answer, unchanged
+from core.split_unit import split_with_kind
+from x_neighbors.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
+from x_neighbors.member_admit_stats import member_admit_stats_answer
+# audit untangle2-meta (2026-12-09, OWED O10): the resident k-means fit SeqMC's HMM init asks once per fit
+# (cluster/seam_kmeans_resident.mojo), on the caller's context and buffers, launched here where its kernels are compiled
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.seam_ids_meta import SEAM_KMEANS_ROWS_RESIDENT
+from cluster.estimator import kmeans_fit_rows_resident
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
@@ -37,7 +47,25 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         return
     if member_admit_cluster_answer(seam, aa, na, pp, np):
         return
+    if member_admit_stats_answer(seam, aa, na, pp, np):  # lane untangle2-meta: Graph's X-shape rule (SEAM_ADMIT_SHAPE)
+        return
     if front_seam_cluster_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_door_family.mojo (440)
+        return
+    if seam == SEAM_KMEANS_ROWS_RESIDENT:
+        # audit untangle2-meta (O10, id 545; core/seam_ids_meta.mojo's layout): once per HMM fit, after the per-call
+        # seams above. The caller's context and buffers by address; the result is not read (as the single form).
+        var ctx = MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var x = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        var centroids = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+        var labels = MutPointer[DeviceBuffer[DType.uint32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
+        var tol = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
+        var seed = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 5))
+        var over = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 6))
+        _ = kmeans_fit_rows_resident(
+            ctx[], x[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), centroids, labels[],
+            max_iter=split_int(pp, np, 4), tol=tol[], seed=seed[], n_init=split_int(pp, np, 5),
+            init=split_int(pp, np, 6), metric=split_int(pp, np, 7), oversampling_factor=over[],
+        )
         return
     raise split_not_here("cluster", "seam " + String(seam))
 
@@ -54,7 +82,23 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         return
     var family = split_int(pp, np, 0)
     if not fam2d_route_serves(family):
-        raise split_not_here("cluster", "the " + member_family_name(family) + " member family")
+        # lane untangle2-meta (O5; audit 2026-12-09: asked only after the cluster families, so their route questions
+        # pay no added compare): Graph, as the stats unit answered it (no kind rule, no route words)
+        if not graph_route_serves(family):
+            raise split_not_here("cluster", "the " + member_family_name(family) + " member family")
+        if operation == SPLIT_OP_REFUSAL:
+            split_put_text(split_int(aa, na, 0), graph_route_refusal(family, split_int(pp, np, 2),
+                split_int(pp, np, 3), split_int(pp, np, 4)))
+        elif operation == SPLIT_OP_ROUTE:
+            split_put_plan(split_int(aa, na, 0), split_with_kind(graph_route(family, split_int(pp, np, 2),
+                split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
+        elif operation == SPLIT_OP_NEW_KIND:
+            split_put_result(result, -1)  # no kind-dependent rule (core/member_route_resolve.mojo MEMBER_ROUTE_KIND_NONE)
+        elif operation == SPLIT_OP_WORDS:
+            pass  # no route words
+        else:
+            raise split_not_here("cluster", "operation " + String(operation))
+        return
     if operation == SPLIT_OP_REFUSAL:
         split_put_text(split_int(aa, na, 0), fam2d_route_refusal(family, split_int(pp, np, 1), split_int(pp, np, 2),
             split_int(pp, np, 3), split_int(pp, np, 4)))
