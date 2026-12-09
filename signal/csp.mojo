@@ -1669,7 +1669,7 @@ def csp_inverse_host(x: Int, n: Int, k: Int, c: Int, patterns: List[Float32], ds
 # ---------------------------------------------------------------- the epochs' covariances as a function
 
 #: pyriemann.utils.covariance.covariances' estimators served (`estimator=`)
-comptime COVS_SCM = 0    # X X' / T (no centring)
+comptime COVS_SCM = 0    # centred X X' / T (pyriemann 0.12 covariance_scm, assume_centered=False)
 comptime COVS_COV = 1    # np.cov: centred, divisor T - 1 (the default)
 comptime COVS_LWF = 2    # sklearn ledoit_wolf(X.T): centred, divisor T, Ledoit-Wolf shrinkage
 comptime COVS_OAS = 3    # sklearn oas(X.T)
@@ -1679,10 +1679,11 @@ comptime COVS_ESTIMATORS = 5
 
 def csp_covariances_on[B: CspColumn](mut col: B, n: Int, c: Int, t: Int, estimator: Int, dst_addr: Int) raises:
     """pyriemann.utils.covariance.covariances(X, estimator) of N epochs x C channels x T times into the caller's
-    float32 N x C x C words: every epoch's Gram in one launch (CSP's own `gram`), centred first except for 'scm'
-    (`center`), divided by T (T - 1 for 'cov'), the shrinkage of 'lwf' / 'oas' through the one shrinkage body
-    (`shrink`: scikit-learn's estimators on X.T, assume_centered=False), 'corr' normalized (`corr`). The same
-    operations on every column."""
+    float32 N x C x C words: every epoch's Gram in one launch (CSP's own `gram`), centred first for every estimator
+    (`center`; pyriemann 0.12's covariance_scm centres too: assume_centered=False, the weights 1 / T: native-fix2,
+    was no centring for 'scm', 80 words off the oracle), divided by T (T - 1 for 'cov'), the shrinkage of
+    'lwf' / 'oas' through the one shrinkage body (`shrink`: scikit-learn's estimators on X.T,
+    assume_centered=False), 'corr' normalized (`corr`). The same operations on every column."""
     if estimator < 0 or estimator >= COVS_ESTIMATORS:
         raise Error("RuntimeError: covariances: unknown estimator code " + String(estimator))
     var cc = c * c
@@ -1696,8 +1697,7 @@ def csp_covariances_on[B: CspColumn](mut col: B, n: Int, c: Int, t: Int, estimat
     var info = A.take(4 * n)
     var rk = A.take(n)
     col.begin(A.top)
-    if estimator != COVS_SCM:
-        col.center(n, c, t)
+    col.center(n, c, t)
     col.gram(n, c, t, -1, g)
     var divisor = Float32(t - 1) if estimator == COVS_COV else Float32(t)
     col.scale_rows(n, cc, g, -1, 0, divisor, g)
