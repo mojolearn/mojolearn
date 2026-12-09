@@ -1047,10 +1047,16 @@ end
         X = permutedims(reshape(case.x, case.cols, case.rows))
         Y = permutedims(reshape(case.y, case.outputs, case.rows))
         method = getfield(Mojolearn, Symbol(case.method))
-        fitted = fit!(model_of(case.estimator, Pair{Symbol,Any}[]), X, Y)
+        # lane fault-arms (2026-12-09): a META made from a nested base (MultiOutputClassifier(estimator = ...)): the base
+        # made with its defaults and handed over (the core clones it at construction)
+        nested = get(case, :nested, nothing)
+        kw = nested === nothing ? Pair{Symbol,Any}[] :
+             Pair{Symbol,Any}[Symbol(nested[1]) => model_of(nested[2], Pair{Symbol,Any}[])]
+        fitted = fit!(model_of(case.estimator, kw), X, Y)
         parts = method(fitted, X)
         @test parts isa AbstractVector && length(parts) == case.outputs
         @test [size(p) for p in parts] == [(case.rows, k) for k in case.counts]
+        get(case, :whole, true) || continue  # a META fits a 2-D label matrix only: no one-output answer
         whole = method(fit!(model_of(case.estimator, Pair{Symbol,Any}[]), X, Y[:, 1]), X)
         @test whole isa AbstractMatrix && size(whole) == (case.rows, case.counts[1])
     end

@@ -1747,11 +1747,22 @@ def conformance_jl(conformance, plans, function_conformance=None):
         if c["estimator"] not in served:
             out.append("# LEFT: %s: split case: not offered in Julia" % c["estimator"])
             continue
+        # lane fault-arms (2026-12-09): a META's nested base (param, class) or nothing, and whether a one-output fit
+        # is compared (split_cases "nested" / "whole")
+        nested = c.get("nested")
+        if nested is not None and nested["estimator"] not in served:
+            out.append("# LEFT: %s: split case: its nested base %s is not offered in Julia" % (
+                c["estimator"], nested["estimator"]))
+            continue
         splits.append("  (estimator = %s, method = %s, rows = %d, cols = %d, outputs = %d, counts = Int64[%s],\n"
+                      "   nested = %s, whole = %s,\n"
                       "   x = Float64[%s],\n   y = Float64[%s])" % (
                           jl_string(c["estimator"]), jl_string(split_method_name(served[c["estimator"]], c["method"])),
                           c["rows"], c["cols"], c["outputs"],
-                          ", ".join(str(int(k)) for k in c["counts"]), ", ".join(jl_float(v) for v in c["x"]),
+                          ", ".join(str(int(k)) for k in c["counts"]),
+                          "(%s, %s)" % (jl_string(nested["param"]), jl_string(nested["estimator"]))
+                          if nested is not None else "nothing",
+                          "true" if c.get("whole", True) else "false", ", ".join(jl_float(v) for v in c["x"]),
                           ", ".join(jl_float(v) for v in c["y"])))
     out.append("const SPLIT_CASES = Any[%s]" % (("\n" + ",\n".join(splits) + "\n") if splits else ""))
     function_cases, function_left = function_cases_jl(function_conformance, plan.position_outputs_by_function(plans))
