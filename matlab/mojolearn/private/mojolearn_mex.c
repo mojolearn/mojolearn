@@ -39,10 +39,11 @@
  *
  * THREADS (capi/mojolearn_core.h "THREADS"): MATLAB and Octave call a MEX function from their one interpreter thread,
  * one call at a time (a thread-based pool cannot run MEX functions; a process-based pool is another process with its own
- * library), so every rule the header leaves to the caller holds by construction: one state is used by one thread, and
- * the ONE PROCESS-WIDE ADAPTER LOCK the header asks for every kind without MOJOLEARN_GIL_FREE and every function is that
- * one thread itself. mojolearn_model_save's sizing and copy calls are made back to back inside one command, the one
- * operation of the state the header asks for. This file holds no lock and starts no thread.
+ * library), so every rule the header leaves to the caller holds by construction: one state is used by one thread. The
+ * PROCESS-WIDE LOCK is the core's (core/process_lock.mojo): the core takes it itself for every call that names a state
+ * of a kind without MOJOLEARN_GIL_FREE, every function call, every load, a meta-estimator's construction and the
+ * verify. mojolearn_model_save's sizing and copy calls are made back to back inside one command, the one operation of
+ * the state the header asks for. This file holds no lock and starts no thread.
  *
  * COST: every command is one public call: one or two core calls (an output's size, then the call) and the allocation of
  * its MATLAB result. Nothing here loops over the data except the boundary copies listed in duty 3.

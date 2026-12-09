@@ -46,13 +46,12 @@
  * a TEXT attribute at its NULs (ml_text_attribute, once per read).
  *
  * THREADS (capi/mojolearn_core.h "THREADS", ABI 10): R calls this glue from its main thread only, one .Call at a time,
- * so every rule the header leaves to the caller holds by construction: one state is used by one thread; the ONE
- * PROCESS-WIDE ADAPTER LOCK the header asks for every call that names a state of a kind without MOJOLEARN_GIL_FREE
- * (decision (b), replacing the per-family locks of ABI 9) and for every function call without it is R's own single
- * thread (no second R thread can enter the core while a .Call runs); mojolearn_model_save's sizing and copy calls are
- * made back to back inside one .Call (ml_model_save), the one operation of the state the header asks for. The glue
- * holds no lock and starts no thread; mojolearn_function_describe's *flags are read and not needed. The error text is
- * read on the thread whose call refused (ml_raise_core, at once).
+ * so every rule the header leaves to the caller holds by construction: one state is used by one thread. The
+ * PROCESS-WIDE LOCK is the core's (core/process_lock.mojo): the core takes it itself for every call that names a state
+ * of a kind without MOJOLEARN_GIL_FREE, every function call, every load, a meta-estimator's construction and the
+ * verify. mojolearn_model_save's sizing and copy calls are made back to back inside one .Call (ml_model_save), the one
+ * operation of the state the header asks for. The glue holds no lock and starts no thread; mojolearn_function_describe's
+ * *flags are read and not needed. The error text is read on the thread whose call refused (ml_raise_core, at once).
  */
 #include <float.h>
 #include <limits.h>
