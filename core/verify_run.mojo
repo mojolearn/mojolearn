@@ -115,7 +115,7 @@ from core.member_digest import member_file_digest, MemberFileDigest  # lane veri
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR
 from core.device_route import DEVICE_CPU, VENDOR_METAL
 from core.function_route import function_find, function_sizes, function_run, function_plan_at
-from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_STATE
+from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPUT_SCALAR
 # lane integ2 (misc-a2 W-VERIFY-SAVE, lm1b W-V2): the verify's scratch files and the C library's save body
 from core.verify_scratch import verify_scratch_write, verify_scratch_remove, verify_scratch_text, VERIFY_DIR_MARK
 from core.archive_member_entry import archive_model_save
@@ -1949,7 +1949,7 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
                 ref field = result[].arrays[k]
                 var state_out = False
                 for q in range(len(plan[].layout.outputs)):  # small-loop(the function's outputs)
-                    if (plan[].layout.outputs[q].kind == FUNCTION_OUTPUT_STATE
+                    if (plan[].layout.outputs[q].is_state
                             and plan[].layout.outputs[q].name == field.name):
                         state_out = True
                 if state_out and len(field.data) >= 8:
@@ -2955,7 +2955,7 @@ def _function_state(name: String, keys: List[String], values: List[SchemaValue],
                 var state_out = False
                 for q in range(len(plan[].layout.outputs)):  # small-loop(the function's outputs)
                     ref o = plan[].layout.outputs[q]
-                    if o.name == field.name and (o.kind == FUNCTION_OUTPUT_STATE or (
+                    if o.name == field.name and (o.is_state or (
                             plan[].layout.result_object and field.dtype == MEMBER_I64)):
                         state_out = True
                 if state_out and len(field.data) >= 8:
@@ -3166,7 +3166,7 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                     continue
                 var state_out = False
                 for q in range(len(plan[].layout.outputs)):  # small-loop(the function's outputs)
-                    if plan[].layout.outputs[q].kind == FUNCTION_OUTPUT_STATE and plan[].layout.outputs[q].name == field.name:
+                    if plan[].layout.outputs[q].is_state and plan[].layout.outputs[q].name == field.name:
                         state_out = True
                 if state_out and len(field.data) >= 8:
                     # lm1b W-V3 (wired by lane integ2): a STATE output is hashed as the minted state's member digest,
