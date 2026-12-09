@@ -868,7 +868,14 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
         else
             throw(ArgumentError("$key: a $(typeof(x)) is not a value the core takes inside a nested value"))
         end
-        occursin('\0', text) && throw(ArgumentError("$key holds a text with a NUL character"))
+        if kind == _VALUE.str
+            # thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node's word 2 is its UTF-8 byte
+            # length + 1, so a text holding NUL reaches the core whole (the old encoder's "s<hex>;": the same digest)
+            exact = Int64(ncodeunits(text) + 1)
+        else
+            # (a BYTES / BIGINT / RECORD / OTHER text: hex, digits or a type's name, NUL-ended)
+            occursin('\0', text) && throw(ArgumentError("$key holds a text with a NUL character"))
+        end
         append!(texts, codeunits(text)); push!(texts, 0x00)
         words[2j + 1] = kind | (Int64(count) << 8)
         words[2j + 2] = exact
