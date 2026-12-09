@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """A resident Spectral handle owned by native query/cache Arc references."""
-from core.spectral_native_api import SpectralDriver
+from spectral.spectral_native_api import SpectralDriver
 
 
 @fieldwise_init

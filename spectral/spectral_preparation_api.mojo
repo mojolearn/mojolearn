@@ -4,7 +4,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.hostptr import f32_ptr, i32_ptr
-from core.dense_coo import nonzero_f32_count, nonzero_f32_fill
+from spectral.dense_coo import nonzero_f32_count, nonzero_f32_fill
 
 comptime SPECTRAL_PREPARATION_ABI = "mojolearn.spectral.preparation.v1"
 comptime SPECTRAL_PREPARATION_COUNT = 5

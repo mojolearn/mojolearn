@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Device spectral adapter: the existing numerical entries and their image context."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.spectral_native_api import (
+from spectral.spectral_native_api import (
     SpectralFitRequest, SpectralEmbeddingRequest, SpectralQueryShape,
     SPECTRAL_CAP_DENSE, SPECTRAL_CAP_RESIDENT, SPECTRAL_CAP_AFFINITY, SPECTRAL_CAP_DEV_STORE, SPECTRAL_RBF,
     SPECTRAL_CAP_DEV_QUERY,

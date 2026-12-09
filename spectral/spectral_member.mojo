@@ -164,14 +164,14 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.spectral_assignment_api import (
     SpectralAssignmentDriver, SpectralAssignmentOutput, SpectralAssignmentRequest,
 )
-from core.spectral_native_api import (
+from spectral.spectral_native_api import (
     SpectralDriver, SpectralInput, SpectralStateView, SpectralFitOptions, SpectralFitRequest,
     SpectralQueryShape, SpectralQueryRequest, SpectralPrepareRequest, SpectralResidentQueryRequest,
     SPECTRAL_DATASET, SPECTRAL_CAP_RESIDENT,
 )
 from spectral.cfb_spectral_run import _sc_check_shape, _se_check_shape, spectral_eigenpairs_fit, _sc_refusal
-from core.spectral_native_api import SpectralEmbeddingRequest, SpectralEmbeddingOptions
-from core.spectral_native_api import SPECTRAL_DENSE, SPECTRAL_GRAPH
+from spectral.spectral_native_api import SpectralEmbeddingRequest, SpectralEmbeddingOptions
+from spectral.spectral_native_api import SPECTRAL_DENSE, SPECTRAL_GRAPH
 from spectral.spectral_member_kinds import SPECTRAL_KIND_DIFFMAP
 # Kind 2's bodies (lane N-SIGSPEC, pass 3): DiffusionMap's two fit forms, pseudotime, export / import, outputs
 from spectral.diffmap_member import (
@@ -179,21 +179,21 @@ from spectral.diffmap_member import (
     DIFFMAP_SPARSE_LAYOUT_BIT,
 )
 from core.member_abi import MEMBER_FAMILY_QUERY
-from core.spectral_native_api import (
+from spectral.spectral_native_api import (
     SPECTRAL_RBF, SPECTRAL_KNN, SPECTRAL_KNN_REFUSED, SPECTRAL_CAP_AFFINITY, SPECTRAL_CAPABILITIES,
 )
-from core.spectral_native_api import SPECTRAL_DATASET_STORE, SPECTRAL_CAP_DEV_STORE, SPECTRAL_CAP_DEV_QUERY
+from spectral.spectral_native_api import SPECTRAL_DATASET_STORE, SPECTRAL_CAP_DEV_STORE, SPECTRAL_CAP_DEV_QUERY
 from core.entry_table import EntryRef, entry_ref_mode, entry_ref_vendor, entry_ref_unresolved
 from core.fold_x_word import fold_x_word
 from core.arena_cache_run import arena_cache_free, arena_store_read
 from metrics.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in, member_scope_rows_done_in
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE
-from core.spectral_preparation_api import (
+from spectral.spectral_preparation_api import (
     SpectralPreparationDriver, SpectralCOOCountRequest, SpectralCOOFillRequest, SpectralKNNRequest,
     SpectralAffinityStatus, SpectralCOOStorage,
 )
-from core.spectral_affinity_plan import SpectralRBFRequest, spectral_rbf_affinity
+from spectral.spectral_affinity_plan import SpectralRBFRequest, spectral_rbf_affinity
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The existing base image's COO helpers and device kNN affinity kernel."""
-from core.spectral_preparation_api import SpectralPreparationBackend, SpectralCOOFillRequest, SpectralKNNRequest
+from spectral.spectral_preparation_api import SpectralPreparationBackend, SpectralCOOFillRequest, SpectralKNNRequest
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr
 from core.mojolearn_shell_impl import nonzero_f64_count_host, nonzero_f64_fill_host
-from core.dense_coo_device import knn_affinity_f32_device
+from spectral.dense_coo_device import knn_affinity_f32_device
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The existing CPU base image's COO and precomputed-neighbor helpers."""
-from core.spectral_preparation_api import SpectralPreparationBackend, SpectralCOOFillRequest, SpectralKNNRequest
+from spectral.spectral_preparation_api import SpectralPreparationBackend, SpectralCOOFillRequest, SpectralKNNRequest
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr
 from core.core_host_impl import nonzero_f64_count, nonzero_f64_fill
-from core.dense_coo_host import knn_affinity_f32
+from spectral.dense_coo_host import knn_affinity_f32
 
 
 struct SpectralPreparationHost(SpectralPreparationBackend):

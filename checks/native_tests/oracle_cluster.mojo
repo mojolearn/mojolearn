@@ -65,14 +65,14 @@ from core.agglo_native_api import (
 )
 from hierarchy.solver_descriptor_host import hierarchy_solver_host_v1
 from hierarchy.cluster_descriptor_host import hierarchy_cluster_host_v1
-from core.spectral_native_api import (
+from spectral.spectral_native_api import (
     SpectralDriver, SpectralInput, SpectralStateView, SpectralFitOptions, SpectralFitRequest, SPECTRAL_GRAPH,
 )
-from core.spectral_affinity_plan import SpectralRBFRequest, spectral_rbf_affinity
-from core.spectral_preparation_api import (
+from spectral.spectral_affinity_plan import SpectralRBFRequest, spectral_rbf_affinity
+from spectral.spectral_preparation_api import (
     SpectralPreparationDriver, SpectralCOOCountRequest, SpectralCOOFillRequest, spectral_preparation_native_v1,
 )
-from core.spectral_preparation_host import SpectralPreparationHost
+from spectral.spectral_preparation_host import SpectralPreparationHost
 from x_decomp.descriptor_host import x_decomp_host_v1
 from spectral.spectral_native_host import SpectralHostKernels
 from spectral.spectral_native_provider import spectral_native_v1

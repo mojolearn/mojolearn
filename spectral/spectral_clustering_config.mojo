@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Validated clustering configuration, separate from archive/public attributes."""
-from core.spectral_native_api import SpectralFitOptions
+from spectral.spectral_native_api import SpectralFitOptions
 
 
 @fieldwise_init
