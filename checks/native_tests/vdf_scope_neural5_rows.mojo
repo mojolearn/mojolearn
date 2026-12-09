@@ -41,12 +41,12 @@ from x_decomp.pca_randomized_dev import DevRDev
 from x_decomp.member_store import x_decomp_store_v1
 from x_decomp.ipca_owner import ipca_transform_run
 from x_decomp.tsvd_owner import tsvd_randomized_fit_run
-from core.msel_device_x import msel_fold_store, msel_device_x_context
-from core.pca_native_api import PCAQueryRequest, PCAFoldStore
-from core.pca_native_fold import PCAFoldKernels
+from model_selection.msel_device_x import msel_fold_store, msel_device_x_context
+from x_decomp.pca_native_api import PCAQueryRequest, PCAFoldStore
+from x_decomp.pca_native_fold import PCAFoldKernels
 from decomposition.pca_native_device import PCADeviceKernels
-from core.tsvd_native_api import TSVDQueryRequest, TSVDFitRequest, TSVD_TSQR
-from core.tsvd_native_fold import TSVDFoldKernels
+from x_decomp.tsvd_native_api import TSVDQueryRequest, TSVDFitRequest, TSVD_TSQR
+from x_decomp.tsvd_native_fold import TSVDFoldKernels
 from decomposition.tsvd_native_device import TSVDDeviceKernels
 from x_decomp.tsvd_native_decomp import TSVDDecompKernels
 

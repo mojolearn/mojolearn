@@ -114,7 +114,7 @@ from core.column_stats import (
     divide_columns_by_nonzero_kernel,
     xty_kernel,
 )
-from core.gemm import gemm_nt, gemm_nt_gram, gemv_n
+from gemm.gemm import gemm_nt, gemm_nt_gram, gemv_n
 from core.identity_trace import IdentityTrace
 from core.classical_identical_controls.fg_linear_controls import IDN_JACOBI_ROUND_ROBIN
 from decomposition.impl.linalg.detail.pca import _eig_rr_device

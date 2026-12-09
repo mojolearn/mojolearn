@@ -65,8 +65,8 @@ from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 from core.host_bytes_equal import host_bytes_equal
 from core.hotpath_impl_rows import uniform_init_f32, normal_init_f32
 from core.hotpath_impl import cast_elements
-from core.training_embedding_inputs import embedding_cast_refusal
-from core.xcnn_entry_table import XC_RES_ALLOC, XC_RES_FREE
+from training.training_embedding_inputs import embedding_cast_refusal
+from x_cnn.xcnn_entry_table import XC_RES_ALLOC, XC_RES_FREE
 from sequence.xseq_native_common_run import xseq_stream_child_seed
 from sequence.neural_model_ops import (  # the leaf (split-stack-nn)
     SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE,
@@ -2645,6 +2645,11 @@ def _nn_graph_layer_member(operation: Int, address: Int) raises -> Int:
         # MoEBlock.forward writes x's width (float32); every other method sizes its outputs by its dst block
         call[].out_cols = call[].x.cols if kind == NN_GRAPH_KIND_MOE else 0
         call[].out_dtype = MEMBER_F32
+        # lane rt4-neural (smoke 3347bc5613: "MoEBlock.forward's output is not sized by the core"): the core sizes a
+        # query only when its member answers the rows (core/member_host_door.mojo `member_host_call_result`); forward
+        # writes x's shape, so x's rows. One compare per OUTPUTS call
+        if kind == NN_GRAPH_KIND_MOE and call[].x.rows > 0:
+            call[].dst.rows = call[].x.rows
     else:
         member_unsupported(_name(kind), operation)
     return 0

@@ -31,11 +31,11 @@ core/gp_native_host.mojo (host 0).
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, CPU_COLUMN_BUILD, require
 from core.fold_x_word import fold_x_word
-from core.gp_native_api import (
+from gaussian_process.gp_native_api import (
     GPRFitRequest, GPRQueryRequest, GPROptimizeRequest, GPCFitRequest, GPCFitAllRequest, GPCQueryAllRequest,
     GP_ROUTE_RESIDENT,
 )
-from core.gp_native_storage import GPKernelStorage
+from gaussian_process.gp_native_storage import GPKernelStorage
 from gaussian_process.gp_native_host import GPHostKernels
 from gaussian_process.gp_native_device import GPDeviceKernels
 from core.native_descriptor_abi import NativeDescriptorCall

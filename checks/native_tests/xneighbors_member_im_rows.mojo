@@ -27,7 +27,7 @@ from core.fold_x_device import FOLD_X_STORE
 from core.fold_x_word import fold_x_word
 from x_neighbors.native_descriptor_host import xn_native_v1 as xn_host_v1
 from x_neighbors.native_descriptor_device import xn_native_v1 as xn_device_v1
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run
 from neighbors.neighbors_local_run import imp_keep_plan, ImpKeepPlan
 

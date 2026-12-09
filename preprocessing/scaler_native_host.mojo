@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Adapters to existing scaler kernels, preserving the provider image."""
-from core.scaler_native_api import ScalerNativeKernels, ScalerFitRequest, ScalerTransformRequest, MinMaxFitRequest, MinMaxTransformRequest, ScalerFitTransformRequest
+from preprocessing.scaler_native_api import ScalerNativeKernels, ScalerFitRequest, ScalerTransformRequest, MinMaxFitRequest, MinMaxTransformRequest, ScalerFitTransformRequest
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from preprocessing.mojolearn_preprocessing_host_impl import load, ptr, validate_standard, standard_fit_host_into, standard_transform_host_into
 from preprocessing.mojolearn_preprocessing_host_impl import validate_dimensions, minmax_fit_host_into, minmax_transform_host_into

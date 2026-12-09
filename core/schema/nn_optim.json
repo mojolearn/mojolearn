@@ -330,8 +330,8 @@
       "conformance_verify": {"construct": {"lr": 0.25}, "fit": false, "calls": [
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
         {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
-        {"method": "state_dict", "digest": true}],
-        "note": "the stepped state digested through state_dict (the factored state), as every other optimizer's lane (genfix: a lane digests exactly one call)"},
+        {"method": "state_items", "digest": true}],
+        "note": "the stepped state digested through state_items (the factored state: row_var / col_var / variance); state_dict is refused by the product in Python's words (Adafactor has no optimizer checkpoint), so the lane reads the state as Python's attribute does (lane rt4-neural, smoke 3347bc5613; genfix: a lane digests exactly one call)"},
       "doc": "Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.",
       "signature": ["params", "lr", "beta2_decay", "eps", "d", "weight_decay", "maximize", "numeric_mode", "*", "device"],
       "words": 9, "fixed": {"0": 6},

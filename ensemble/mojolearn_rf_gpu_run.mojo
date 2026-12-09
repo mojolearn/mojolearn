@@ -29,7 +29,7 @@ from ensemble.forest_inference_run import (
     forest_predict_resident_labels_gpu_native, forest_gpu_resident_caps,
     forest_resident_rows_native,
 )
-from core.forest_fit_request import (
+from ensemble.forest_fit_request import (
     ForestFitArgs,
     fit_loop_put,
     XF_CAP_DEVICE_SCAN,
@@ -38,7 +38,7 @@ from core.forest_fit_request import (
     XF_CAP_ADA,
     XF_CAP_DEV_ROWS,
 )
-from core.forest_store_transport import forest_store_words, forest_store_admit
+from ensemble.forest_store_transport import forest_store_words, forest_store_admit
 from ensemble.mojolearn_rf_run import RF_STORE, rf_store_ctx
 from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch

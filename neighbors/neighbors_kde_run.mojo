@@ -13,8 +13,8 @@ from std.memory import unsafe_memcpy
 from core.admitted_input import admitted_cast_f32_words, ADMITTED_ALL_FINITE
 from core.cast_in import CAST_KIND_FLOAT
 from core.host_finite_scan import host_finite_status
-from core.kde_native_api import KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_RESIDENT, KDE_CAP_IMMUTABLE
-from core.kde_native_state import KDEFitKey
+from kde.kde_native_api import KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_RESIDENT, KDE_CAP_IMMUTABLE
+from kde.kde_native_state import KDEFitKey
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 # The tree-traversal knob a brute-force KDE accepts at its default only.

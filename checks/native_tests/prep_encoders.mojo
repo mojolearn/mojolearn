@@ -40,15 +40,15 @@ across host cores.
 """
 from std.math import isnan, ceil, nan
 from std.memory import bitcast
-from core.prep_encode_prog_run import EncProgram
-from core.prep_encode_cats_run import (
+from x_prep.prep_encode_prog_run import EncProgram
+from x_prep.prep_encode_cats_run import (
     CatAuto, CatBlock, CatFit, InfrequentFit, CAT_NONE, CAT_FIT_UNIQUE, cat_fit_stage, cat_auto_held, cat_auto_state,
     cat_codes_stage, cat_infrequent_stage, cat_grouped_sizes,
 )
-from core.prep_encode_ordinal_run import (
+from x_prep.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_auto_clash,
 )
-from core.prep_encode_onehot_run import (
+from x_prep.prep_encode_onehot_run import (
     OneHotApply, OneHotInverse, onehot_transform_stage, onehot_inverse_stage, onehot_auto_drops, onehot_widths,
     onehot_total, OH_DROP_NONE, OH_DROP_FIRST, OH_DROP_IF_BINARY,
 )

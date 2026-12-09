@@ -10,16 +10,16 @@ Python API/protocol suites remain responsible for public admission.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require as _require
-from core.linear_boundary_types import linear_predict_request_from_spans
-from core.linear_fit_types import (
+from glm.linear_boundary_types import linear_predict_request_from_spans
+from glm.linear_fit_types import (
     LinearFitRequest,
     LF_FLAGS, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP, LF_RIDGE, LF_OLS,
     LF_OLS_RESIDENT, LF_MODE, LF_HAS_OLS_RESIDENT,
     linear_fit_check_spans, ridge_fit_check_spans,
 )
-from core.linear_fit_run import linear_ridge_run
-from core.linear_ols_run import linear_ols_plan
-from core.linear_tsqr_run import LinearKit
+from glm.linear_fit_run import linear_ridge_run
+from glm.linear_ols_run import linear_ols_plan
+from glm.linear_tsqr_run import LinearKit
 from core.native_descriptor_abi import NativeDescriptorCall
 from checks.native_tests.linear_boundary_fixtures import plan_descriptor, storage_descriptor
 

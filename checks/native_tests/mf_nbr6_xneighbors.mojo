@@ -39,15 +39,15 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MemberRef, MEMBER_F64, MEMBER_I32, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
     MEMBER_OP_DECISION, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_TRANSFORM, MEMBER_IMPORT_DONE, member_call,
 )
-from core.xneighbors_member import (
+from x_neighbors.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_OCSVM, XNEIGHBORS_KIND_KERNEL_PCA, XNEIGHBORS_KIND_IMPUTER,
     XNEIGHBORS_KIND_SCHI2, XNEIGHBORS_KIND_SVGP, OC_BLOCK_VECTORS, OC_BLOCK_DUAL, OC_BLOCK_SUPPORT,
     OC_BLOCK_SCALARS, OC_GAMMA_VALUE, KP_BLOCK_ROWS, KP_BLOCK_VALUES, KP_BLOCK_VECTORS, KP_BLOCK_COLUMNS,
     KP_BLOCK_TOTAL, KP_BLOCK_GAMMA, SV_BLOCK_Z, SV_BLOCK_ALPHA, SV_BLOCK_C, SV_BLOCK_SCALARS,
 )
 from core.kpca_native_plan import KPCA_PRECOMPUTED
-from core.neighbors_native_driver import XnDriver
-from core.ocsvm_resident_api import OcResidentDriver
+from neighbors.neighbors_native_driver import XnDriver
+from svm.ocsvm_resident_api import OcResidentDriver
 from svm.svc_ocsvm_native_run import (
     OC_SOLVE_GRAM, OC_QUERY_GRAM_PRECOMPUTED, OcFitRequest, OcQueryRequest, oc_fit_run, oc_decision_run,
 )

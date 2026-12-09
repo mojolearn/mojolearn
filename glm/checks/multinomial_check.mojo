@@ -90,7 +90,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.column_stats import STATS_TPB
-from core.gemm import PINNED_GEMM_TPB, gemm_nt, pinned_gemm_nt_kernel
+from gemm.gemm import PINNED_GEMM_TPB, gemm_nt, pinned_gemm_nt_kernel
 from core.identity_trace import IdentityTrace, first_divergence
 from glm.impl.qn.glm_base import GLMDims, GLMWithData
 from glm.host.qn_oracle import host_qnt_sum_strided, host_qnt_fold, host_qnt_tiles, HOST_QNT_ROWS

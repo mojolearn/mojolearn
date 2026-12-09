@@ -39,7 +39,7 @@ from x_cluster.bodies import SplitMix64
 from x_cluster.post_bodies import FM_VAL
 from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS
 from checks.numerics import portable_exp64
-from core.harmony_api import HarmonyFitResult
+from x_cluster.harmony_api import HarmonyFitResult
 from x_cluster.harmony_bodies import hm_parts_words
 
 comptime HM_WINDOW = 3

@@ -31,7 +31,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 
 from core.column_stats import TRANSPOSE_TILE, transpose_kernel
-from core.gemm import gemv_n
+from gemm.gemm import gemv_n
 from gemm.checks.gemm_identical import identical_gemm
 from gemm.contract import OP_TN
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz

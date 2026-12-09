@@ -45,7 +45,7 @@ from xtrees.shap_host import shap_prepare, tree_shap_values
 from std.math import log, exp
 from core.entry_table import EntryRef
 from core.host_predict_threads import host_predict_workers
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.native_tests.testsuite_cases import assert_same_words
 from xtrees.glue_runs import publish_x_trees_glue
@@ -59,7 +59,7 @@ from xtrees.agnostic_values_run import (
 from xtrees.trees_meta_vote_run import (
     VoteMember, CalPair, CalFit, STACK_PROBA, STACK_PREDICT, ada_classifier_run, ADA_PROBA,
 )
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from x_neighbors.native_descriptor_host import xn_native_v1
 from neighbors.label_propagation_run import LpQueryRequest
 from core.entry_table import entry_ref_word
@@ -70,8 +70,8 @@ from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_abi import XP_OP_COUNT
 from core.device_route import DEVICE_CPU
 from glm.logistic_member import logistic_member_v2
-from core.logistic_native_api import QnNativeDriver
-from core.logistic_route import LogisticRoute, logistic_route_pack
+from glm.logistic_native_api import QnNativeDriver
+from glm.logistic_route import LogisticRoute, logistic_route_pack
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT_PROBA,

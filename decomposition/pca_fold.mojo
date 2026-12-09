@@ -25,14 +25,14 @@ words as the host-address path: no bit changes.
 """
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.device_zero import enqueue_fill
-from core.msel_device_x import msel_device_x_f32
+from model_selection.msel_device_x import msel_device_x_f32
 from decomposition.impl.linalg.detail.pca import pca_transform, pca_validate
 from decomposition.impl.linalg.detail.svd_full import pca_full_validate
 from decomposition.estimator import (
     pca_fit_cov_device_x, pca_fit_full_device_x, tsvd_fit_device, _tsvd_explained_tail, pca_whiten_transform_x,
     inverse_transform_scores_dev, pca_whiten_inverse_transform_scores,
 )
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from decomposition.impl.pca_owner import pca_keep_finish, pca_project_x
 
 

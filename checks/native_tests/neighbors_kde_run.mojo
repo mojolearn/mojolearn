@@ -8,7 +8,7 @@ Independent fixtures run across the host's cores.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.kde_native_api import KDE_CAP_RESIDENT, KDE_CAP_IMMUTABLE
+from kde.kde_native_api import KDE_CAP_RESIDENT, KDE_CAP_IMMUTABLE
 from neighbors.neighbors_kde_run import (
     KDE_DEFAULT_LEAF_SIZE, kde_refuse_bandwidth_name, kde_bandwidth_positive, kde_refuse_bandwidth,
     kde_refuse_algorithm, kde_refuse_tree_knobs, kde_refuse_names, kde_check_metric_params_count,

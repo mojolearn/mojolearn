@@ -6,7 +6,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from std.memory import bitcast
 from core.sequential_input_plan import SequenceInputPlan
 from core.borrowed_buffer import BorrowedBufferLayout
-from core.affinity_preference_plan import AffinityPreferencePlan
+from x_cluster.affinity_preference_plan import AffinityPreferencePlan
 
 comptime AFFINITY_PREFERENCE_PLAN_FIXTURES = 11
 

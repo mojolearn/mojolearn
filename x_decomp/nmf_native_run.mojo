@@ -7,9 +7,9 @@ route and fit request, and the native checks reach them through the member.
 
 Every function is the expression the door (and, where named, the member) wrote inline before; no value changes.
 """
-from core.nmf_native_api import NMFFitRequest
+from x_decomp.nmf_native_api import NMFFitRequest
 from x_decomp.nmf import NmfArgs
-from x_decomp.nmf_owner import NMF_INIT_RANDOM, NMF_INIT_NNDSVDA
+from x_decomp.nmf_words import NMF_INIT_RANDOM, NMF_INIT_NNDSVDA  # the leaf (split-stack-linalg): no solver import
 
 #: The loss word UNPACK reads from `beta_loss` (by name, or a number equal to 0, 1 or 2 before any conversion).
 comptime NMF_LOSS_OTHER = -1

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Existing resident OneClassSVM solver, with unchanged compiled route flags."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.ocsvm_resident_api import OcResidentKernels, OcResidentRequest
+from svm.ocsvm_resident_api import OcResidentKernels, OcResidentRequest
 from x_neighbors.ocsvm_dev import op_ocsvm_x, OCSVM_CLS2_RES, OCSVM_IDN_RES
 
 

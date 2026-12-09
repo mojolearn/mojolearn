@@ -287,6 +287,18 @@ def stage(m, dest):
     for u in m["units"]:
         entries += u["member_rows"] + u["function_rows"]
     entries += m["front"].get("function_rows", [])
+    # round 3 (sub-lane split-stack-prep W0b): what the unit roots and the overlays' split forms import, staged too
+    # (a stack unit's imports need not be reached by any rows file); the generated modules (core/split_unit_map,
+    # core/split_hooks_*) are written below, so only the files that exist in the checkout are entries
+    split_sources = [u["root"] for u in m["units"]] + list(m["front"]["overlay"].values())
+    for rel in split_sources:
+        path = REPO / rel
+        if not path.is_file():
+            continue
+        for dotted in re.findall(r"^\s*from ([\w.]+) import", path.read_text(), re.M):
+            candidate = dotted_file(dotted)
+            if (REPO / candidate).is_file() and candidate not in entries:
+                entries.append(candidate)
     paths = native_stage.sources(REPO, entries, adapter_tops=set(native_stage.ADAPTER_TOPS) - {"capi"})
     for p in paths:
         rel = p.relative_to(REPO)

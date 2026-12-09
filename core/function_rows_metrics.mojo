@@ -16,16 +16,16 @@ from core.entry_table import EntryRef, entry_ref_word
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.function_call import FunctionRoute
-from core.metrics_reg_entry import (
+from metrics.metrics_reg_entry import (
     metrics_reg_entry_v1, METRICS_REG_ABI, METRICS_REG_OPERATION_COUNT, METRICS_REG_FLAG_RANGES,
     METRICS_REG_FLAG_OUTPUT_RANGES, METRICS_REG_FLAG_STORE,
 )
-from core.metrics_cls_entry import metrics_cls_entry_v1, METRICS_CLS_ABI, METRICS_CLS_OPERATION_COUNT
-from core.metrics_cluster_entry import metrics_cluster_entry_v1, METRICS_CLUSTER_ABI, METRICS_CLUSTER_OPERATION_COUNT
-from core.metrics_curve_entry import metrics_curve_entry_v1, METRICS_CURVE_ABI, METRICS_CURVE_OPERATION_COUNT
-from core.metrics_rank_entry import metrics_rank_entry_v1, METRICS_RANK_ABI, METRICS_RANK_OPERATION_COUNT
-from x_metrics.descriptor_host import metrics_program_host_v1
-from x_metrics.descriptor_device import metrics_program_device_v1
+from metrics.metrics_cls_entry import metrics_cls_entry_v1, METRICS_CLS_ABI, METRICS_CLS_OPERATION_COUNT
+from metrics.metrics_cluster_entry import metrics_cluster_entry_v1, METRICS_CLUSTER_ABI, METRICS_CLUSTER_OPERATION_COUNT
+from metrics.metrics_curve_entry import metrics_curve_entry_v1, METRICS_CURVE_ABI, METRICS_CURVE_OPERATION_COUNT
+from metrics.metrics_rank_entry import metrics_rank_entry_v1, METRICS_RANK_ABI, METRICS_RANK_OPERATION_COUNT
+# the column's metric program (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
+from x_prep.seam_prep import seam_metrics_program_host, seam_metrics_program_device
 
 #: The metrics tables (the refusal's words name them with every rows file's; core/function_route.mojo's
 #: FUNCTION_ROUTE_OWN_TABLES before the move).
@@ -43,16 +43,17 @@ def fn_metrics_route_serves(table: String) -> Bool:
             or table == METRICS_CURVE_ABI or table == METRICS_RANK_ABI)
 
 
-def _metrics_row(entry: NativeDescriptorCall, operations: Int, program_slot: Int, flags_slot: Int) -> FunctionRoute:
+def _metrics_row(entry: NativeDescriptorCall, operations: Int, program_slot: Int,
+                 flags_slot: Int) raises -> FunctionRoute:
     """One metrics table's row: its entry, the column's program entry at address `program_slot`, the column's
     range flags OR-ed into int `flags_slot`."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     var route = FunctionRoute(EntryRef(entry, entry_ref_word(m, v, operations)))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.companion(program_slot, metrics_program_host_v1)
+        route.companion(program_slot, seam_metrics_program_host())
     else:
-        route.companion(program_slot, metrics_program_device_v1)
+        route.companion(program_slot, seam_metrics_program_device())
     route.or_word(flags_slot, _METRICS_COLUMN_FLAGS)
     return route^
 

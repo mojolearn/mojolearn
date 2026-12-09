@@ -16,7 +16,7 @@ The networkx call itself (the reference) and the public attributes stay in Pytho
 across the host cores.
 """
 from core.host_parallel import host_parallelize
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.graph_fit_run import LouvainRequest, louvain_fit_run
 from x_neighbors.native_descriptor_host import xn_native_v1
 from checks.native_tests.py2mojo_fixture_words import fixture_f64

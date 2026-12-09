@@ -55,7 +55,7 @@ from gemm.contract import OP_TN as _SVGP_OP_TN
 from x_linear.ff import ff_of, ff_add, ff_sub, ff_mul, ff_div, ff_sqrt, ff_ld, ff_st
 from std.memory import bitcast, unsafe_memcpy
 from std.atomic import Atomic
-from core.cc_label_bodies import cc_hook_edge, cc_jump_node
+from x_neighbors.cc_label_bodies import cc_hook_edge, cc_jump_node
 from std.math import sqrt
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx

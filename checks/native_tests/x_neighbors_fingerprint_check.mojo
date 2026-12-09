@@ -17,7 +17,7 @@
 
 Nothing is read from a fixture pack: every fingerprint is generated here by a fixed integer recurrence.
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.fp_run import (
     FpRows, FpRadiusOutcome, fp_pairs_run, fp_knn_run, fp_radius_run, fp_metric_word, fp_neighbors_check,
     fp_width_check, KNN_DIST_FP_TANIMOTO, KNN_DIST_FP_MINMAX, fp_knn_metric_code, fp_knn_metric_word,

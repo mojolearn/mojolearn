@@ -31,7 +31,7 @@ stored as binary64 words in `fixtures/tsa_ets_statsforecast/` by
 from std.math import isnan
 from checks.native_tests.tsa_metrics_fixture_words import TSA_FIXTURE_DIR
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
-from core.xseq_entry_table import XS_ETS
+from sequence.xseq_entry_table import XS_ETS
 from sequence.exec import HostExec
 from sequence.xseq_glue import xseq_glue_run
 from sequence.xseq_glue_device import xseq_glue_device_run

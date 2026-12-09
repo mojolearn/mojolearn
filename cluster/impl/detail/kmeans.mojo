@@ -65,7 +65,7 @@ from std.math import fma
 from std.math import ceil, log
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from cluster.checks.plus_plus import (
     PLUS_PLUS_TPB,
     adopt_candidate_min_kernel,

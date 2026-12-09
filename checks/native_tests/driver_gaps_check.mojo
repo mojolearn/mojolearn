@@ -23,7 +23,7 @@ driver_gaps_mixed_protocols.patch admits a group whose peers speak different ver
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.cross_vendor_native_run import (
+from training.cross_vendor_native_run import (
     CROSS_PROTOCOL, CROSS_PROTOCOL_V2, CROSS_DEFECT_NONE, CrossCoordinatorState, cross_coordinator_clear,
     cross_coordinator_admit,
 )

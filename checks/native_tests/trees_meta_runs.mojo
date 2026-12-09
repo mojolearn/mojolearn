@@ -22,7 +22,7 @@ from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
 from core.member_abi import MemberPlan, MEMBER_OP_PREDICT, MEMBER_I32, MEMBER_F32
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.glue_calls import xt_ref
 from xtrees.trees_meta_vote_run import (
@@ -32,7 +32,7 @@ from xtrees.trees_meta_vote_run import (
     ADA_CODES,
 )
 from core.arena_prog_run import MetricRoute
-from core.mcls_ranking_run import roc_ovr_micro_run
+from metrics.mcls_ranking_run import roc_ovr_micro_run
 from x_metrics.descriptor_host import metrics_program_host_v1
 
 comptime CASES = 9

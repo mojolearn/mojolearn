@@ -21,13 +21,10 @@ from x_decomp.decomp_owner_kit import (
     kit_rand, kit_rows,
 )
 
-#: the init codes the caller passes
-comptime NMF_INIT_RANDOM = 0
-comptime NMF_INIT_NNDSVD = 1
-comptime NMF_INIT_NNDSVDA = 2
-comptime NMF_INIT_NNDSVDAR = 3
-comptime NMF_INIT_GIVEN = 4  # W and H given (init='custom')
-comptime NMF_TRANSFORM = 5  # H fixed (transform): W from the solver's start
+#: the init codes the caller passes (x_decomp/nmf_words.mojo: moved unchanged, split-stack-linalg 2026-12-08)
+from x_decomp.nmf_words import (
+    NMF_INIT_RANDOM, NMF_INIT_NNDSVD, NMF_INIT_NNDSVDA, NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM,
+)
 #: `_F32_EPS` and the smallest normal float32 (`_err`'s floors)
 comptime _F32_EPS = 1.1920928955078125e-07
 comptime _F32_TINY = 1.1754943508222875e-38

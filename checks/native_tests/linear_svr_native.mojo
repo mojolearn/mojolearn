@@ -8,9 +8,9 @@ For balanced +/-1 targets, t=1-epsilon. Squared loss minimizes
 w=1/2 while it remains outside the epsilon tube. No solver computes an oracle.
 """
 from core.host_parallel import host_parallelize
-from core.logistic_native_api import QnFitRequest, QnQueryRequest, QN_NATIVE_DECISION
-from core.linear_svc_native_api import LinearSvcDriver
-from core.qn_single_fit import QnSingleFitPlan
+from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QN_NATIVE_DECISION
+from glm.linear_svc_native_api import LinearSvcDriver
+from glm.qn_single_fit import QnSingleFitPlan
 from glm.host.linear_svc_native_host import linear_svc_host_v1
 from glm.linear_svc_native_device import linear_svc_device_v1
 from std.sys.compile import is_defined

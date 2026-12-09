@@ -41,7 +41,7 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import ftz, identical_mul_add
-from core.classical_distance import direct_distance_step
+from neighbors.classical_distance import direct_distance_step
 from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 from core.device_fold import device_exclusive_scan_total_from
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len

@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE FRONT'S CALLS INTO THE META FAMILIES (lane split-seams-a, round 3, 2026-12-08; the form of core/seam_neural.mojo):
+the places the core's shared code (the C entry, core/member_state_ops.mojo, core/member_host_params.mojo,
+core/member_meta_archive.mojo, core/conformal_held_result.mojo) calls a META member's own body: Ensemble's admission by
+name, its fit-time admission, its RESULT attributes, its plan store's release, a fitted nested clone, a fitted META's
+nested view and a loaded META's nested plans and words, a search's notices. In the single library they are these direct calls, inlined (@always_inline: the same code as
+before, no call added). A split build stages capi/split/front/core/seam_meta.mojo over this file: the same names, each
+call made through the meta unit's entry (core/split_unit.mojo SPLIT_OP_SEAM; ids in core/seam_ids_a.mojo), so the front
+compiles no META member. The words and types they take are core/meta_words.mojo's (model-free, both sides).
+
+Each is called once per construction, fit admission, attribute read, free, save, load, notice read or verify lane run
+(each wrapper says which); none is on a fit's inner loop, a predict's or a step's path.
+"""
+from core.member_abi import MemberPlan, MemberMatrix
+from core.member_labels import MemberLabels
+from core.member_schema_types import SchemaValue, SchemaEstimator
+from core.member_state_table import MemberStatePtr
+from core.result_store import ResultArray
+from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView
+from ensemble.meta_admit_named import meta_admit_named, meta_admit_renew, meta_admit_result
+from ensemble.meta_admit import meta_admit_release
+from causal.meta_admit_causal import meta_admit_causal_release
+from ensemble.meta_admit_result import meta_fitted_clone
+from core.meta_admit_search import meta_search_notices_keep
+from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
+# (the Parallel / Conformal state calls of core/member_state_ops.mojo are core/seam_meta_state.mojo, the cross-vendor
+# port word of core/core_verify.mojo is core/seam_cross_vendor.mojo: conformal_member imports member_host_params, which
+# imports this module, so one module each keeps the import graph free of a cycle)
+
+
+@always_inline
+def seam_meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                          mut nested: List[MetaNested]) raises -> MemberPlan:
+    """core/meta_admit_named.mojo `meta_admit_named` (once per META construction by name)."""
+    return meta_admit_named(e, keys, values, nested)
+
+
+@always_inline
+def seam_meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
+                          fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
+    """core/meta_admit_named.mojo `meta_admit_renew` (once per fit of a state `meta_admit_renews` names)."""
+    return meta_admit_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
+
+
+@always_inline
+def seam_meta_admit_result(entry: MemberStatePtr, name: String) raises -> List[ResultArray]:
+    """core/meta_admit_named.mojo `meta_admit_result` (once per RESULT attribute read of a META state)."""
+    return meta_admit_result(entry, name)
+
+
+@always_inline
+def seam_meta_admit_release(plan: MemberPlan):
+    """core/meta_admit.mojo `meta_admit_release` (once per free or failed construction; a plan of another family
+    pays `meta_admit_handle`'s compare)."""
+    meta_admit_release(plan)
+
+
+@always_inline
+def seam_meta_admit_causal_release(plan: MemberPlan):
+    """core/meta_admit_causal.mojo `meta_admit_causal_release` (once per failed construction)."""
+    meta_admit_causal_release(plan)
+
+
+@always_inline
+def seam_meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
+                           labels: List[MemberLabels]) raises -> Int:
+    """core/meta_admit_result.mojo `meta_fitted_clone` (once per handle read of a fitted nested estimator)."""
+    return meta_fitted_clone(index, keys, values, src, src_state, labels)
+
+
+@always_inline
+def seam_meta_state_view(state: Int) raises -> MetaStateView:
+    """core/ensemble_member.mojo `meta_state_view` (once per attribute read, clone or save of a fitted META)."""
+    return meta_state_view(state)
+
+
+@always_inline
+def seam_meta_state_nested_plan(state: Int, u: Int, family: Int, kind: Int) raises -> MemberPlan:
+    """core/ensemble_member.mojo `meta_state_nested_plan` (once per nested state of a META load)."""
+    return meta_state_nested_plan(state, u, family, kind)
+
+
+@always_inline
+def seam_meta_state_nested_words(state: Int, words: List[List[Float64]]) raises:
+    """core/ensemble_member.mojo `meta_state_nested_words` (once per META load)."""
+    meta_state_nested_words(state, words)
+
+
+@always_inline
+def seam_meta_search_notices_keep(entry: MemberStatePtr) raises:
+    """core/meta_admit_search.mojo `meta_search_notices_keep` (once per notice read of a search)."""
+    meta_search_notices_keep(entry)
+
+

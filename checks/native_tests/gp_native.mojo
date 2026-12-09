@@ -9,7 +9,7 @@ order graphs on the one physical GPU, retaining parallelism inside every kernel.
 """
 from std.math import isfinite, sqrt
 from core.host_parallel import host_parallelize
-from core.gp_native_api import (
+from gaussian_process.gp_native_api import (
     GPDriver,
     GPRFitRequest,
     GPRQueryRequest,

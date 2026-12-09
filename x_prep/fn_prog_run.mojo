@@ -24,13 +24,13 @@ CARE: once per call: the route (a few word writes, compile-time constants, `fam2
 input (a handful), the arena (the door's own), ONE transport run. Nothing per element here. State: none (a second
 binary compiling this file holds no copy of anything).
 """
-from core.prep_encode_prog_run import EncProgram
-from core.x_prep_native_owner_run import XprepRunInput
-from core.prep_x_record import (
+from x_prep.prep_encode_prog_run import EncProgram
+from x_prep.x_prep_native_owner_run import XprepRunInput
+from x_prep.prep_x_record import (
     _execute_at, _enc_arena_words, _PUT_WORDS, PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES,
     PREP_ROUTE_DEV_PUT,
 )
-from core.host_zero_arena import HostZeroArena
+from x_prep.host_zero_arena import HostZeroArena
 from core.device_route import DeviceRoute
 from core.member_abi import MemberCall, MemberPlan
 from core.member_families import MEMBER_FAMILY_SELECT

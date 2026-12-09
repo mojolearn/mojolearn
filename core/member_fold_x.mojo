@@ -36,7 +36,7 @@ from core.arena_cache_run import (
     ARENA_PREFIX_X_PREP, ARENA_STORE_PUT, arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows,
     arena_cache_free,
 )
-from core.prep_entry_table import xp_transport_call
+from x_prep.prep_entry_table import xp_transport_call
 
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

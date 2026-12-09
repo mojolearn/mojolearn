@@ -4,7 +4,7 @@
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.host_parallel import host_parallelize
-from core.logistic_model_state import (
+from glm.logistic_model_state import (
     LogisticFitLayout, logistic_target_count, logistic_fit_target_count,
     logistic_publish_coefficients,
 )

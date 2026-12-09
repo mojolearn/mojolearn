@@ -38,7 +38,7 @@ one d x d eigendecomposition for the precision); per query one program over the 
 is serial by nature (a handful of stage records).
 """
 from std.memory import unsafe_memcpy
-from core.prep_classify_prog_run import (
+from x_prep.prep_classify_prog_run import (
     ClsProgram, ClsBorrowed, ClsBorrowedDone, ClsRunPlan, ClsDaMode, CLS_NONE, cls_buffer, cls_scalar,
     cls_da_stats, cls_qda_cov, cls_borrowed_run, CLS_OP_EIGH, CLS_OP_SYM_FN, CLS_OP_DA_POOL,
 )

@@ -81,21 +81,21 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.seed_u64 import seed_word_of
 from core.entry_table import EntryRef
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     ensemble_member_v2, meta_plan_mint, meta_plan_mint_with, meta_plan_release, META_VOTE_CLASSIFIER,
     META_STACK_CLASSIFIER, META_OVR, META_CALIBRATED, META_PARAM_COUNT, META_BLOCK_NESTED, META_BLOCK_WIDTHS,
     META_ADA_CLASSIFIER, META_ADA_REGRESSOR, META_BLOCK_ADA, META_SEARCH_CLASSIFIER, META_MULTI_CLASSIFIER,
     META_BLOCK_SEARCH, META_SEARCH_WORDS, META_SEARCH_HEAD,
 )
-from core.msel_scorer_run import MselScorerOptions, msel_scorer_group_words, SCORER_GROUP_WORDS
+from model_selection.msel_scorer_run import MselScorerOptions, msel_scorer_group_words, SCORER_GROUP_WORDS
 from core.arena_prog_run import MetricRoute
 from core.entry_table import entry_ref_unresolved
 from core.member_abi import MEMBER_OP_SCORE
-from core.msel_search_run import MselSearchPlan, msel_search_run
+from model_selection.msel_search_run import MselSearchPlan, msel_search_run
 from core.entry_table import entry_ref_gil_free
 from core.forest_calls import xf_ref, xf_caps
-from core.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF
-from core.forest_fit_request import XF_CAP_SESSION
+from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF
+from ensemble.forest_fit_request import XF_CAP_SESSION
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX, MEMBER_OP_NEW
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST
 from checks.native_tests.bm_rest_boost_fits import publish_host_images, trees_key
@@ -105,8 +105,8 @@ from checks.native_tests.mf_ada_fits import (
 )
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_config, predict, argmax_rows, RF_SQUARED
 from glm.logistic_member import logistic_member_v2
-from core.logistic_native_api import QnNativeDriver
-from core.logistic_route import LogisticRoute, logistic_route_pack
+from glm.logistic_native_api import QnNativeDriver
+from glm.logistic_route import LogisticRoute, logistic_route_pack
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT,
@@ -115,7 +115,7 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_set_run import MemberSetRun, member_set_fit, member_set_run_release, MEMBER_SET_WORKER
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from glm.host.logistic_native_host import qn_host_native_v1
 from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.glue_calls import xt_ref, xt_device_folds

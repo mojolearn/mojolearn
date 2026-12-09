@@ -66,11 +66,17 @@ from core.member_families import (
 )
 # wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1 and W-META-1
 from core.member_schema_types import SCHEMA_FITTED_PREFIT, SCHEMA_VALUE_ESTIMATOR_LIST
-from core.meta_admit_result import meta_fitted_clone
 from core.member_state_table import member_state_mint, member_state_release
-from core.meta_admit_causal import meta_admit_causal_release
-from core.host_forest_admit import host_forest_serves, host_forest_new_named
-from core.ensemble_member import meta_state_view, META_BLOCK_NESTED, META_EXPORT_RELEASE, META_ITERIMP
+from ensemble.host_forest_admit import host_forest_serves, host_forest_new_named
+# lane split-seams-a: the META members through core/seam_meta.mojo (inlined direct calls in the single library; the meta
+# unit in a split build), their words and types from core/meta_words.mojo
+from core.seam_meta import (
+    seam_meta_fitted_clone, seam_meta_admit_causal_release, seam_meta_state_view, seam_meta_admit_release,
+    seam_meta_admit_named,
+)
+from core.meta_words import (
+    MetaNested, META_BLOCK_NESTED, META_EXPORT_RELEASE, META_ITERIMP, meta_admit_search_serves,
+)
 from core.member_host_door import (
     MemberNamed, member_host_new_named, member_host_new_admitted, member_host_nested_fit, member_host_names,
     member_host_set_params_refusal,
@@ -78,9 +84,6 @@ from core.member_host_door import (
 # lane AUDIT-W2-CORE: member_host_shape is defined in member_host_surface (member_host_door only imports it); import
 # it from its own module, not through another module's import
 from core.member_host_surface import member_host_shape
-from core.meta_admit import MetaNested, meta_admit_release
-from core.meta_admit_named import meta_admit_named
-from core.meta_admit_search import meta_admit_search_serves
 from core.member_state_table import member_state_find, member_state_find_held
 # lane core-params
 from core.member_schema_types import (
@@ -111,7 +114,7 @@ def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String
     construction."""
     schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
     var nested = List[MetaNested]()
-    var plan = meta_admit_named(e, keys, values, nested)
+    var plan = seam_meta_admit_named(e, keys, values, nested)
     var kept = plan.copy()  # the six words name the plan store entry a refusal below must release
     try:
         var made = member_host_new_admitted(index, keys, values, plan^)
@@ -122,10 +125,10 @@ def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String
                 member_host_nested_fit(made.record, nested[u].index, nested[u].keys, nested[u].values)
         return made^
     except error:
-        meta_admit_release(kept)
+        seam_meta_admit_release(kept)
         # lane causal (W7; applied by lane wire-core): admitted causal settings of a construction refused after the
         # admission and before the member's NEW took them (a taken handle is ignored); one compare for other plans
-        meta_admit_causal_release(kept)
+        seam_meta_admit_causal_release(kept)
         raise error^
 
 
@@ -201,7 +204,7 @@ def _free_made(mut made: MemberNamed):
         _ = member_call(made.plan.member, MEMBER_OP_FREE, call)
     except:
         pass
-    meta_admit_release(made.plan)
+    seam_meta_admit_release(made.plan)
 
 
 def _named_state(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:
@@ -297,7 +300,7 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             var handle: Int
             if prefit:
                 try:
-                    handle = meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
+                    handle = seam_meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
                                                src[].state, src[].record.labels)
                 except error:
                     if e.family != MEMBER_FAMILY_EXPLAIN or e.kind > 2:
@@ -765,7 +768,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         if plan.family == MEMBER_FAMILY_ENSEMBLE and plan.kind != META_ITERIMP:
             # the carried nested states are the new state's now: the old state lets go of them (META_EXPORT_RELEASE,
             # THE NESTED ADOPTION) so its FREE below does not free them (lane META-SAVE)
-            var held = meta_state_view(state)
+            var held = seam_meta_state_view(state)
             for u in range(len(held.states)):  # small-loop(the nested states of one META, once per set_params)
                 var release = MemberCall(plan.route, state)
                 release.block = META_BLOCK_NESTED
@@ -785,7 +788,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         _ = member_call(plan.member, MEMBER_OP_FREE, old)
     except:
         pass  # the new state is made; the old member's refusal has no state to report on
-    meta_admit_release(plan)
+    seam_meta_admit_release(plan)
     plan = made.plan.copy()
     state = made.state
     swap(record, made.record)
@@ -911,7 +914,7 @@ def member_host_pending_drop(mut record: MemberSchemaRecord):
             _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
         except:
             pass
-        meta_admit_release(entry[].plan)
+        seam_meta_admit_release(entry[].plan)
         member_state_release(handle)
     except:
         pass
@@ -936,7 +939,7 @@ def member_host_apply_pending(mut plan: MemberPlan, mut state: Int, mut record: 
         _ = member_call(plan.member, MEMBER_OP_FREE, old)
     except:
         pass
-    meta_admit_release(plan)
+    seam_meta_admit_release(plan)
     plan = entry[].plan.copy()
     state = entry[].state
     swap(record, entry[].record)  # the entry holds the old record now; its table slot goes below
@@ -1027,10 +1030,25 @@ def _param_deep(record: MemberSchemaRecord, key: String) raises -> SchemaValue:
     if cut < 0:
         return _param_of(record, key)
     ref e = schema_estimator_ref(record.index)[]
-    var handle = _param_handle(e, record.keys, record.values, String(key[byte=0:cut]), key)
+    var head = String(key[byte=0:cut])
+    var handle = _param_handle(e, record.keys, record.values, head, key)
     var rest = String(key[byte=cut + 2:])
+    var first = True
     while True:  # small-loop(the depth of one key)
-        var entry = _newest_entry(handle)
+        var live = 0
+        try:
+            live = Int(_newest_entry(handle))
+        except error:
+            # rt4 (2026-12-08; smoke 3347bc5613 p3search :489): a META made from a model file or handed out as a search's
+            # best_estimator_ (core/member_meta_archive.mojo THE LOAD step 2: its children made by name, cloned by the
+            # admission, then freed) names freed nested handles; the settings are read from the copy the META kept at
+            # construction, by the save's rule (`_save_template`: the first unused entry of the class). One level (a
+            # deeper key through a freed child has no copy to walk); a live handle pays one try
+            if not first or rest.find("__") >= 0:
+                raise error^
+            return _kept_nested_param(record, e, head, handle, rest, key)
+        first = False
+        var entry = MemberStatePtr(unsafe_from_address=live)
         var at = rest.find("__")
         if at < 0:
             return _param_of(entry[].record, rest)
@@ -1038,6 +1056,68 @@ def _param_deep(record: MemberSchemaRecord, key: String) raises -> SchemaValue:
         handle = _param_handle(inner, entry[].record.keys, entry[].record.values, String(rest[byte=0:at]), key)
         var tail = String(rest[byte=at + 2:])
         rest = tail^
+
+
+def _kept_nested_param(record: MemberSchemaRecord, e: SchemaEstimator, head: String, handle: Int, name: String,
+                       key: String) raises -> SchemaValue:
+    """get_params()[key] of a FREED nested estimator (`handle`, named by `head`), parameter `name`, from the copy the
+    META kept at its construction (`record.nested_index / _keys / _values`): the entry the model file's save takes for
+    it (core/member_meta_archive.mojo `_save_template`: the class's entries in order, one per freed handle of that
+    class before it among the record's values), its value, else the class's default. Refused in the live path's words
+    when no copy is kept. Once per such read (rt4); modelled on `_param_of` and `_save_template`."""
+    var want = -1
+    for k in range(len(record.keys)):  # small-loop(the state's named values, once per such read)
+        if record.keys[k] != head:
+            continue
+        ref v = record.values[k]
+        for i in range(len(v.handles)):  # small-loop(one value's handles: one, or a list's few)
+            if Int(v.handles[i]) == handle and i < len(v.nested):
+                want = v.nested[i].index
+                break
+        break
+    if want < 0:
+        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
+    # its place among the freed handles of its class before it, in the save's order (the record's values in order)
+    var ordinal = 0
+    for k in range(len(record.keys)):  # small-loop(the state's named values, once per such read)
+        ref v = record.values[k]
+        if v.kind != SCHEMA_VALUE_ESTIMATOR and v.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            continue
+        var done = False
+        for i in range(len(v.handles)):  # small-loop(one value's handles)
+            var h = Int(v.handles[i])
+            if h == handle and record.keys[k] == head:
+                done = True
+                break
+            var cls = v.nested[i].index if i < len(v.nested) else -1
+            if h <= 0 or cls != want:
+                continue
+            var freed = False
+            try:
+                _ = member_state_find_held(h)
+            except:
+                freed = True
+            if freed:
+                ordinal += 1
+        if done:
+            break
+    var seen = 0
+    for j in range(len(record.nested_index)):  # small-loop(the nested estimators the construction kept)
+        if record.nested_index[j] != want:
+            continue
+        if seen < ordinal:
+            seen += 1
+            continue
+        ref kept_keys = record.nested_keys[j]
+        for q in range(len(kept_keys)):  # small-loop(the kept estimator's named values)
+            if kept_keys[q] == name:
+                return record.nested_values[j][q].copy()
+        ref c = schema_estimator_ref(want)[]
+        for p in range(len(c.params)):  # small-loop(the kept estimator's class parameters)
+            if c.params[p].name == name:
+                return c.params[p].default_value.copy()
+        raise Error("KeyError: '" + key + "'")
+    raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
 
 
 def _param_handle(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], head: String,

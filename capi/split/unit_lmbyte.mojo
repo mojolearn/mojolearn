@@ -9,10 +9,11 @@ from core.member_families import member_family_name
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM,
     SEAM_SCHEMA_HOOK, SEAM_BYTE_LM_MODEL_SAVE, SEAM_BYTE_LM_FROM_CHECKPOINT, SEAM_BYTE_LM_DIGEST,
-    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_function_route, split_put_result,
+    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result,
     split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_LMBYTE
+from core.split_unit_fn import split_put_function_route
 from core.split_hooks_lmbyte import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from core.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
 from core.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route

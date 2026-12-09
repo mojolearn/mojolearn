@@ -87,13 +87,13 @@ from checks.native_tests.testsuite_cases import check_cases, check_cases_serial,
 from checks.native_tests.bm_rest_iterimp_host import (
     HostIterRunner, PREP_ITERIMP_DIR, ii_request, ii_output, ii_transform, pos_inf, neg_inf,
 )
-from core.prep_encode_imputer_run import IMP_MEAN, IMP_MEDIAN
+from x_prep.prep_encode_imputer_run import IMP_MEAN, IMP_MEDIAN
 from x_prep.iterimp_run import (
     iterimp_fit, iterimp_prepare, iterimp_member_rounds, iterimp_member_free, IterImpFitted, IterImpMember,
     IterImpMemberFit, II_NONE, II_ASCENDING, II_DESCENDING, II_RANDOM, IterImpHeldStep, IterImpApply,
     IterImpStep, iterimp_member_transform, iterimp_class_values, iterimp_class_codes, II_CONTINUOUS_WORDS,
 )
-from core.prep_encode_imputer_run import ImputerApply
+from x_prep.prep_encode_imputer_run import ImputerApply
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
@@ -107,14 +107,14 @@ from core.member_families import (
     MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_LOGISTIC,
 )
 from glm.logistic_member import logistic_member_v2
-from core.logistic_native_api import QnNativeDriver
-from core.logistic_route import LogisticRoute, logistic_route_pack
+from glm.logistic_native_api import QnNativeDriver
+from glm.logistic_route import LogisticRoute, logistic_route_pack
 from glm.host.logistic_native_host import qn_host_native_v1
 from core.naive_bayes_member import naive_bayes_member_v2
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_abi import XP_OP_COUNT
 from glm.linear_member import linear_member_v2
-from core.xlinear_member import xlinear_member_v2
+from x_linear.xlinear_member import xlinear_member_v2
 from glm.host.linear_fit_native import linear_fit_host_v1
 from glm.host.linear_predict_native import linear_predict_host_v1
 from x_linear.ridge_descriptor_host import ridge_fit_host_v1

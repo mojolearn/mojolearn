@@ -168,7 +168,7 @@ from core.host_column import HOST_COLUMN, host_launch, launch_count
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.rms_norm_body import rms_sq_step, rms_rstd, rms_scale
+from autograd.rms_norm_body import rms_sq_step, rms_rstd, rms_scale
 from autograd.kernels.mamba1_scan_body import m1_a_from_a_log
 from core.step_phase import step_count_sync
 from std.memory import bitcast

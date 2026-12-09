@@ -18,7 +18,7 @@ from std.math import floor
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef
 from core.base_helpers_calls import base_reduce_stat
-from core.xseq_entry_table import (
+from sequence.xseq_entry_table import (
     XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_GARCH_SIMULATE,
 )
 from sequence.xseq_door_run import xseq_run_glue

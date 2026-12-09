@@ -19,11 +19,11 @@ from core.transport_header import (
 )
 from core.native_posix_transport_run import posix_close, posix_clock, posix_socket_prepare
 from core.native_transport_run import transport_send_words, transport_receive_into
-from core.byte_checkpoint_native_run import (
+from training.byte_checkpoint_native_run import (
     byte_checkpoint_write, ByteCheckpointWriteFailure, byte_checkpoint_read_header, byte_checkpoint_read_arrays,
 )
 
-from core.parallel_worker_frame import (
+from parallel.parallel_worker_frame import (
     WireRecord, WireTensor, wire_frame_words, wire_frame_header, wire_frame_body,
     WIRE_FRAME_HEADER_WORDS, WIRE_REQUEST, WIRE_MAP, WIRE_TEXT, WIRE_BYTES, WIRE_BYTEARRAY, WIRE_TENSOR,
     WIRE_U1, WIRE_F4,

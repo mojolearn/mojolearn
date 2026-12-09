@@ -14,7 +14,7 @@ from std.memory import unsafe_memcpy
 from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, TARGET_COLUMN, lib_smem_page_fits_for
 
 from checks.vendor import COMPILED_VENDOR
-from core.householder_qr import qr_factor, qr_slice_count
+from x_decomp.householder_qr import qr_factor, qr_slice_count
 from core.fold_x_device import fold_x_fill
 from gemm.afn_apple_fast import (
     AFN_EPI_NONE,

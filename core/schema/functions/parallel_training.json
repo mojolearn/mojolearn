@@ -9,7 +9,7 @@
       "doc": "Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.",
       "signature": ["parts", "*", "device", "shard_tensors"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 4, "host": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
+      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 4, "host": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "training/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 1, "count": {"int": 0}}],
       "arrays": [

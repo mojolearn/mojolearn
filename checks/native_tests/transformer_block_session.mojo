@@ -20,7 +20,7 @@ Run in a fresh process.
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from core.entry_table import EntryRef, entry_ref_call
-from core.neural_entry_table import (
+from transformer.neural_entry_table import (
     NeuralEntryKey,
     neural_entry_vendor,
     neural_ref,
@@ -32,7 +32,7 @@ from core.neural_entry_table import (
     NEURAL_BLOCK_SESSION_CLOSE,
     NEURAL_BLOCK_SESSION_CREATE,
 )
-from core.transformer_block_session import TransformerBlockSession, transformer_block_session_of
+from transformer.transformer_block_session import TransformerBlockSession, transformer_block_session_of
 from transformer.neural_entry_device import publish_neural_transformer_device
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require

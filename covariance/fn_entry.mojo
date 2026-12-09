@@ -19,13 +19,14 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.prep_classify_prog_run import ClsRunPlan, ClsBorrowed
+from x_prep.prep_classify_prog_run import ClsRunPlan, ClsBorrowed
 from core.naive_bayes_member import (
     naive_bayes_route_image_flags, NB_ROUTE_OUT, NB_ROUTE_SCRATCH, NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE,
     NB_ROUTE_TAKE_ROWS,
 )
-from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_device import x_prep_transport_device_v1
+# the x_prep transport through the prep stack's entry (x_prep/seam_prep.mojo: the entry itself in the single library,
+# the prep unit's in a split build; once per function call, kept in the run plan)
+from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device
 from x_prep.transport_abi import XP_OP_COUNT
 from covariance.words import (
     COVARIANCE_FN_ABI, COV_FN_FIT, COV_FN_SHRUNK, COV_FN_LOGLIK, COVARIANCE_FN_OPERATION_COUNT, COVARIANCE_FN_ADDRESSES,
@@ -38,17 +39,17 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
-def cov_fn_plan[DEVICE: Bool]() -> ClsRunPlan:
+def cov_fn_plan[DEVICE: Bool]() raises -> ClsRunPlan:
     """The run plan of this column's x_prep transport (core/naive_bayes_member.mojo `_run_plan` over the route the
-    member's row builds)."""
+    member's row builds). Raises only in a split build, when the prep unit cannot be loaded."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     var flags = naive_bayes_route_image_flags[DEVICE]()
     var entry: EntryRef
     comptime if DEVICE:
-        entry = EntryRef(x_prep_transport_device_v1, entry_ref_word(m, v, XP_OP_COUNT))
+        entry = EntryRef(seam_xp_transport_device(), entry_ref_word(m, v, XP_OP_COUNT))
     else:
-        entry = EntryRef(x_prep_transport_host_v1, entry_ref_word(m, v, XP_OP_COUNT))
+        entry = EntryRef(seam_xp_transport_host(), entry_ref_word(m, v, XP_OP_COUNT))
     var dev_store = (flags & NB_ROUTE_DEV_STORE) != 0
     return ClsRunPlan(entry, (flags & NB_ROUTE_OUT) != 0, (flags & NB_ROUTE_SCRATCH) != 0,
                       (flags & NB_ROUTE_RANGES) != 0, dev_store, dev_store and (flags & NB_ROUTE_TAKE_ROWS) != 0)

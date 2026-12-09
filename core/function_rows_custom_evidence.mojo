@@ -13,7 +13,7 @@ plan."""
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.model_verify_entry import model_verify_fn_entry_v1, MODEL_VERIFY_ABI, MODEL_VERIFY_OPERATION_COUNT
+from autograd.model_verify_entry import model_verify_fn_entry_v1, MODEL_VERIFY_ABI, MODEL_VERIFY_OPERATION_COUNT
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_CUSTOM_EVIDENCE_ROUTE_TABLES = "mojolearn.model_verify.v1"

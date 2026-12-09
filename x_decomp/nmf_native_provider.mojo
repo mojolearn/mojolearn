@@ -8,9 +8,9 @@ from x_decomp.pca_randomized import RDev
 from x_decomp.decomp_owner_kit import DecompDev
 from x_decomp.nmf import nmf_args_checked
 from x_decomp.nmf_owner import nmf_run, nmf_inverse_run
-from core.pca_native_api import pca_vendor_code
+from x_decomp.pca_native_api import pca_vendor_code
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.nmf_native_api import (
+from x_decomp.nmf_native_api import (
     NMF_NATIVE_ABI, NMF_CAP_FIT, NMF_CAP_INVERSE, NMFNativeKernels,
     NMFFitRequest, NMFFitResult, NMFInverseRequest, nmf_native_dispatch,
 )

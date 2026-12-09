@@ -9,7 +9,7 @@ plan holds the row it returns)."""
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.cross_vendor_fn_entry import cross_vendor_fn_entry_v1, CV_FN_ABI, CV_FN_OPERATION_COUNT
+from training.cross_vendor_fn_entry import cross_vendor_fn_entry_v1, CV_FN_ABI, CV_FN_OPERATION_COUNT
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_P1C_ROUTE_TABLES = "mojolearn.cross_vendor.functions.v1"

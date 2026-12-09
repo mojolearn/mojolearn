@@ -16,7 +16,7 @@ the installed-wheel IVF tests and the plan suites.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.ivf_entry_table import (
+from ivf.ivf_entry_table import (
     IVF_IMAGE_FULL, IVF_IMAGE_SEARCH, IVF_OPERATION_COUNT, IVF_OP_BUILD, IVF_OP_BUILD_RESIDENT, IVF_OP_EXTEND,
     IVF_OP_INDEX_EXPORT, IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE, IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH,
     IvfEntryKey, IvfIndexSpans, IvfIndexWords, ivf_ops_check_spans, ivf_ops_entry,

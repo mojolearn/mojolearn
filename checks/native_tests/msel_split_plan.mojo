@@ -27,14 +27,14 @@ Two plans of the same inputs give the same rows word for word; train and test ar
 every row. The gather of the caller's x and y by those rows stays in the Python file.
 """
 from std.testing import TestSuite
-from core.msel_split_plan_run import msel_plan_strat_shuffle
+from model_selection.msel_split_plan_run import msel_plan_strat_shuffle
 from x_metrics.descriptor_host import metrics_program_host_v1
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import entry_ref_unresolved
-from core.msel_entry_table import MselEntryKey
-from core.msel_helpers_host import publish_msel_helpers_host
-from core.msel_helpers_calls import msel_helpers_ref
-from core.msel_split_plan_run import (
+from model_selection.msel_entry_table import MselEntryKey
+from model_selection.msel_helpers_host import publish_msel_helpers_host
+from model_selection.msel_helpers_calls import msel_helpers_ref
+from model_selection.msel_split_plan_run import (
     MSEL_LABELS_ALIGNED, MselCodes, MselHeld, MselSeed, MselSplitPlan, MselSplitRoute, msel_first_seen_enc,
     msel_plan_default_folds, msel_plan_group_kfold, msel_plan_group_set, msel_plan_indexed, msel_plan_select,
     msel_plan_time_series, msel_seed_refusal, msel_split_fill,

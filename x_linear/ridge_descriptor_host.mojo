@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The host column of the native weighted/one-feature Ridge fit request."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.linear_fit_types import (
+from glm.linear_fit_types import (
     RIDGE_FIT_ABI, ridge_fit_check_spans, ridge_fit_targets, ridge_fit_result_words, ridge_fit_work_words,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError

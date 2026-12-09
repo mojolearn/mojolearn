@@ -79,10 +79,10 @@ from transformer.impl.llama.int15_block import (
     llama_int15_plan_name,
 )
 # lane fixed15-parts-native (2026-11-25): the profile per part.
-from core.numeric_profile_parts import (
+from transformer.numeric_profile_parts import (
     NP_MASK_FIXED15_V1, NP_PART_COUNT, NP_PART_HEAD, NP_PART_CONTEXT, np_part_name, np_part_on,
 )
-from core.numeric_profile_parts_sabotage import (
+from transformer.numeric_profile_parts_sabotage import (
     np_parts_sabotage_device, np_parts_sabotage_host, np_parts_sabotage_name,
 )
 from core.identity_trace import IdentityTrace

@@ -29,9 +29,9 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 from core.naive_bayes_member import naive_bayes_route_image_flags
-from core.covariance_member import covariance_member_v2
-from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_device import x_prep_transport_device_v1
+from covariance.covariance_member import covariance_member_v2
+# the transport (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
+from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device
 from x_prep.transport_abi import XP_OP_COUNT
 
 #: The families this file routes, for the resolver's refusal words.
@@ -76,10 +76,10 @@ def finance_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Me
     route.mode = m
     route.vendor = v
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.entry = EntryRef(x_prep_transport_host_v1, entry_ref_word(m, v, XP_OP_COUNT))
+        route.entry = EntryRef(seam_xp_transport_host(), entry_ref_word(m, v, XP_OP_COUNT))
         route.flags = naive_bayes_route_image_flags[False]()
     else:
-        route.entry = EntryRef(x_prep_transport_device_v1, entry_ref_word(m, v, XP_OP_COUNT))
+        route.entry = EntryRef(seam_xp_transport_device(), entry_ref_word(m, v, XP_OP_COUNT))
         route.flags = naive_bayes_route_image_flags[True]()
     plan.member = MemberRef(EntryRef(covariance_member_v2, 0), 0)
     plan.route = route

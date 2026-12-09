@@ -72,7 +72,7 @@ from transformer.checks.transformer_fixture import RMS_EPS, ROPE_THETA
 from transformer.impl.llama.fused_attention import fused_forward_supported_head_dim
 # Lane x4: the public decode session runs the attention step op.
 from transformer.attn_step_session import AttnStepArm, attn_step_ints, attn_step_same_layout
-from core.weight_epoch import WeightKey
+from transformer.weight_epoch import WeightKey
 from autograd.block_step_ops import AttnPrefill
 from transformer.impl.llama.modeling_llama import (
     ATTN_PATH_EAGER,

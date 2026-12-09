@@ -10,7 +10,7 @@ counts, the imputed rows before column selection) is native scratch of this
 module, never a public array. The operations and their order are the public
 method's.
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from core.host_parallel import host_parallelize
 from neighbors.neighbors_local_run import (
     ImpFitColumns, ImpKeepPlan, imp_cells_length, imp_colmiss_length, imp_read_count, imp_fit_columns,

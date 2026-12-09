@@ -35,7 +35,7 @@ tokenizer/impl/unicode_table_generated.mojo
 # models.Tokenizer's NFC tables (tokenizer/tools/gen_unicode_nfc.py, run by the same script; lane lm3b 2026-12-07)
 tokenizer/impl/unicode_nfc_generated.mojo
 # repr(str)'s non-printable ranges (tokenizer/tools/gen_unicode_printable.py, the same script; lane lm1b 2026-12-07)
-tokenizer/impl/unicode_printable_generated.mojo
+core/unicode_printable_generated.mojo
 core/archive_unicode_names_generated.mojo
 
 # Agent worktrees: transient, and each is its own git repo

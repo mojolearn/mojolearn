@@ -25,16 +25,15 @@ from decomposition.impl.pca_rank import pca_rank_finish
 from core.soft_f64 import sf64_from_f32
 from std.memory import bitcast
 from x_decomp.pca_mle import mle_scratch_words, pca_mle_rank_host
-from x_decomp.cells import F32Ptr
-from x_decomp.host import HostExec
-from x_decomp.pca_randomized import NoRDev, pca_randomized_fit_run
+# the randomized fit is the linalg stack's coarse entry (split-stack-linalg, 2026-12-08): a whole fit, once per fit
+from x_decomp.seam_linalg import seam_pca_randomized_fit_host
 from decomposition.host.pca_oracle import (
     host_pca_fit,
     host_pca_validate,
     host_tsvd_explained,
     host_tsvd_fit,
 )
-from core.estimators_host_positive import _positive
+from glm.estimators_host_positive import _positive
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -172,10 +171,8 @@ def pca_randomized_owned_host_run(
     decomp lane's randomized driver on the host executor, then with
     `project` X's projection at `op`. Returns the noise variance.
     `finite_word` (lane a8d): as `pca_randomized_fit_run`'s."""
-    var noise = pca_randomized_fit_run[HostExec, NoRDev, False](
-        F32Ptr(unsafe_from_address=x_address), F32Ptr(unsafe_from_address=Int(cp)),
-        F32Ptr(unsafe_from_address=Int(mp)), F32Ptr(unsafe_from_address=Int(ep)),
-        F32Ptr(unsafe_from_address=Int(rp)), F32Ptr(unsafe_from_address=Int(sp)),
+    var noise = seam_pca_randomized_fit_host(
+        x_address, Int(cp), Int(mp), Int(ep), Int(rp), Int(sp),
         nr, nf, nc, oversamples, iterations, auto_iterations, seed, finite_word,
     )
     if finite_word != 0 and MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] != 0:

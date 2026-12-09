@@ -7,7 +7,7 @@ field of the trainer's native state (`ByteLmTrainerState`,
 bindings/byte_lm_trainer_native_run.mojo), which also holds the step request
 words; it is no longer a Python object (lane byte-state, 2026-11-21)."""
 from core.state_registry import StateHandle
-from core.byte_lm_entry_table import ByteLmEntryKey
+from training.byte_lm_entry_table import ByteLmEntryKey
 from core.entry_table import EntryRef
 from training.byte_lm_entry_table_sessions import byte_lm_sessions_ref, byte_lm_resident_open, byte_lm_resident_close
 

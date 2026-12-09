@@ -24,7 +24,7 @@ from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_words
 from core.shared_slot import SharedSlot
-from core.xcnn_entry_table import (
+from x_cnn.xcnn_entry_table import (
     XcnnEntryKey, xcnn_table_publish, xcnn_entry_vendor, xcnn_op_name, XC_ENTRY_ABI, XC_OP_COUNT,
     XC_RES_ALLOC, XC_RES_ALLOC_NOFILL, XC_RES_FREE, XC_RES_UPLOAD, XC_RES_DOWNLOAD, XC_GEMM, XC_CONV2D_FORWARD,
     XC_CONV2D_BACKWARD, XC_MAXPOOL2D_FORWARD, XC_MAXPOOL2D_BACKWARD, XC_AVGPOOL2D_FORWARD, XC_AVGPOOL2D_BACKWARD,

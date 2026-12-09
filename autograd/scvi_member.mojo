@@ -100,7 +100,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.cluster_member_words import member_words_take_text
-from core.lm_corpus_files_run import corpus_run_read, corpus_run_write_bytes, corpus_run_mkdirs
+from tokenizer.lm_corpus_files_run import corpus_run_read, corpus_run_write_bytes, corpus_run_mkdirs
 # sub-lane split-stack-nn (round 3 untangle): the typed values from the leaf autograd/scvi_types.mojo, the whole fit
 # and the whole inference through the stack's seam (autograd/seam_nnrt_scvi.mojo: the direct call in the single
 # library, the stack unit in a split build); this member compiles no tape, session or executor

@@ -27,7 +27,7 @@ from std.math import isfinite
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.kmeans_variants_api import VariantsSpan
-from core.hdbscan_fit_api import (
+from hdbscan.hdbscan_fit_api import (
     HdbscanFitDriver,
     HdbscanFitOptions,
     HdbscanFitRequest,
@@ -36,7 +36,7 @@ from core.hdbscan_fit_api import (
     HdbscanPredictionPlan,
     HDBSCAN_FIT_HOST,
 )
-from core.hdbscan_query_api import (
+from hdbscan.hdbscan_query_api import (
     HdbscanQueryDriver,
     HdbscanQueryDimensions,
     HdbscanQueryBuffers,

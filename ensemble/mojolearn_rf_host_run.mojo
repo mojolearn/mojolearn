@@ -39,7 +39,7 @@ from checks.kernel_matrix import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from ensemble.forest_host_predict import rf_host_predict, rf_host_trees
-from core.forest_fit_request import ForestFitArgs, XF_CAP_STRICT, XF_CAP_DART, forest_export_verify_lists, fit_loop_put
+from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_STRICT, XF_CAP_DART, forest_export_verify_lists, fit_loop_put
 from xtrees.dart_host import DART_HOST, DART_HOST_SESSIONS
 from ensemble.nan_refusal import RF_NONFINITE_REFUSAL
 from core.host_finite_scan import host_all_finite_f32
@@ -59,9 +59,9 @@ from ensemble.host.rf_oracle import (
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from ensemble.forest_export_run import ForestExportRegistry
 from ensemble.forest_export_binding_impl import validate_forest_export_destinations
-from core.forest_fit_request import XF_CAP_SESSION
+from ensemble.forest_fit_request import XF_CAP_SESSION
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
-from core.forest_entry_table import FOREST_TABLE_RF
+from ensemble.forest_entry_table import FOREST_TABLE_RF
 from core.native_descriptor_abi import NativeDescriptorError
 from ensemble.forest_host_strict_run import (
     forest_host_strict_predict, forest_strict_prepare_host_native, forest_strict_release_host_native,

@@ -49,8 +49,8 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.samba_entry_table import SAMBA_PRIMITIVE_OPERATIONS
-from core.generator_draw_run import (
+from training.samba_entry_table import SAMBA_PRIMITIVE_OPERATIONS
+from training.generator_draw_run import (
     GeneratorDrawRequest, generator_draw_run, generator_stream_next, generator_kaiming_uniform_bound,
     generator_xavier_scale, generator_kaiming_normal_std, generator_uniform_span, generator_dropout_scale,
     GENERATOR_UNIFORM, GENERATOR_NORMAL, GENERATOR_DROPOUT, GENERATOR_DROPOUT_BACKWARD, generator_index_check,

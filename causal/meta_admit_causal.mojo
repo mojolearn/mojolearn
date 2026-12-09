@@ -1,0 +1,731 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE CAUSAL FAMILY'S ADMISSION, BY NAME (lane causal, E3a META-CAUSAL, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md
+3.3, 3.5, 3.7 row CAUSAL, 7.2 row E3a): what the C library does, once per construction of a causal estimator made by
+name, that the Python doors do at each fit on Python objects: read the constructor's fields and the nested models
+(bindings/causal_unpack.mojo `logit_spec`, `linear_spec`, `clip_pair`, `float_pair`, `alpha_level`;
+bindings/causal_ipw_door.mojo `_estimand`, `_weighting`, `trim_rule`; bindings/causal_dr_door.mojo `_seed` and the
+DRLearner field checks; bindings/causal_match_door.mojo's field reads; bindings/causal_uplift_door.mojo `_pair`,
+`_common_checks`) and admit the nuisance models as the linear family's members on this library's column
+(bindings/causal_members_unpack.mojo `logit_member`, `linear_member`; the fit arguments the door overrides on a
+default template, every other parameter its default). The result: the causal state's NEW words
+(causal/causal_plans.mojo CAUSAL_W_*, the settings as numbers) and its admitted settings handed to the member
+(`causal_plans_mint`; NEW word 1).
+
+THE CONTRACT (core/meta_admit_named.mojo, the E1 kind lanes' form):
+  meta_admit_causal_serves(e)                     e's family is CAUSAL (all seven classes)
+  meta_admit_causal(e, keys, values, mut nested)  the admitted plan: this library's route of the CAUSAL family and
+                                                  e's kind (core/member_route_resolve.mojo `member_route`), its NEW
+                                                  words; `nested` stays empty (the door runs no nested estimator's own
+                                                  fit-stage checks: it reads five of its fields and admits a fresh
+                                                  member from a default template)
+and, for the causal function entry (causal/fn_entry.mojo, compute_propensity_score):
+  causal_logit_admit(spec, c, penalty_none, who)  the LogisticRegression member of `spec` on this column
+  causal_propensity_settings(handle)              a LogisticRegressionPropensityModel state's admitted settings
+
+THE DOOR'S ORDER IS KEPT. The doors read each field at FIT, after the data, and refuse there. Here nothing a Python
+constructor accepts is refused: each field's refusal (Python's own conversion words: float(), int(), len(); then the
+door's) is kept in `CausalNested.refusals` under its field code (CAUSAL_R_*), and the member raises it at the point
+of the fit where the door reads that field (causal/causal_member.mojo). A nested model given by state handle is read
+from the state's named values (the C state table, core/member_state_table.mojo `member_state_find`: its given values,
+else its schema defaults) when the causal estimator is made: the caller may free the nested handle at once (spec
+3.3: the META clones the nested specification); Python reads the object at each fit (a later set_params of the
+nested state is not seen: make the causal estimator again, or set_params on it, which admits again).
+
+THE NUISANCE MEMBERS are made as fn_entry's default model was (one body now: `causal_logit_admit`): the leaf
+schema's words for the door's overrides (core/member_schema.mojo `schema_words_staged_on`), this library's route, the
+family's capability union and the kind's mask asked once; the leaf schema's construct- and fit-stage checks of
+those values run here (the door's leaf admission, `logistic_member_admit` / `linear_member_admit`, checks them) and
+their refusal is kept as the CAUSAL_R_ADMIT refusal.
+
+SECOND BINARY: compiled into the C library (and the Mojo API) only: it imports the route resolver and the C state
+table. No state of its own (the hand-off store is causal/causal_plans.mojo's).
+Cost (AGENTS.md "Care"): once per construction (and once per compute_propensity_score call for its default model):
+a handful of value reads, one route and one capability probe per nuisance model. Nothing per call or row.
+Serial by nature.
+"""
+from core.seed_u64 import seed_word_of
+from core.member_abi import (
+    MemberPlan, MemberCall, member_call, member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_CAN_FIT,
+    MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
+)
+from core.device_route import DEVICE_CPU
+from core.member_families import MEMBER_FAMILY_CAUSAL
+from core.member_schema import schema_words_staged_on, schema_check_on, schema_repr
+from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_table import (
+    SCHEMA_INDEX_LOGISTICREGRESSION, SCHEMA_INDEX_LINEARREGRESSION, SCHEMA_INDEX_RIDGE,
+)
+from core.member_schema_types import (
+    SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT,
+)
+from core.member_schema_text import schema_param_index, schema_parse_float, schema_parse_int, schema_float_repr
+from core.member_lent import lent_len, lent_f64_ptr
+from core.member_route_resolve import member_route, member_route_words
+from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
+from core.member_state_table import member_state_find
+from ensemble.meta_admit import MetaNested
+from causal.nuisance import LogitSpec, LinearSpec, REG_OLS, REG_RIDGE
+from causal.propensity import TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP
+from causal.ipw import EST_ATE, EST_ATT, W_HORVITZ_THOMPSON, W_HAJEK, W_STABILIZED
+from causal.causal_plans import (
+    CausalNested, causal_plans_mint, causal_plans_release, CAUSAL_REG_MODEL0, CAUSAL_REG_MODEL1, CAUSAL_REG_CATE0,
+    CAUSAL_REG_CATE1, CAUSAL_REG_FINAL, CAUSAL_R_SPEC, CAUSAL_R_ADMIT, CAUSAL_R_CLIP, CAUSAL_R_ESTIMAND,
+    CAUSAL_R_WEIGHTING, CAUSAL_R_ALPHA, CAUSAL_R_TRIM, CAUSAL_R_CV, CAUSAL_R_FINAL, CAUSAL_R_FEATURIZER, CAUSAL_R_MC,
+    CAUSAL_R_CATEGORIES, CAUSAL_R_MINP, CAUSAL_R_SEED, CAUSAL_R_MISSING, CAUSAL_R_CALIPER, CAUSAL_R_RATIO,
+    CAUSAL_R_JOBS, CAUSAL_KIND_PROPENSITY, CAUSAL_KIND_IPW, CAUSAL_KIND_DR, CAUSAL_KIND_MATCH, CAUSAL_KIND_S,
+    CAUSAL_KIND_T, CAUSAL_KIND_X, CAUSAL_W_KIND, CAUSAL_W_STORE, CAUSAL_WORDS_PROPENSITY, CAUSAL_WORDS_IPW,
+    CAUSAL_WORDS_DR, CAUSAL_WORDS_MATCH, CAUSAL_WORDS_META, CAUSAL_W_P_INTERCEPT, CAUSAL_W_P_CLIP,
+    CAUSAL_W_IPW_ESTIMAND, CAUSAL_W_IPW_WEIGHTING, CAUSAL_W_IPW_ALPHA, CAUSAL_W_IPW_CLIP, CAUSAL_W_IPW_TRIM,
+    CAUSAL_W_DR_CV, CAUSAL_W_DR_MINP, CAUSAL_W_DR_SEED, CAUSAL_W_M_HAS_CALIPER, CAUSAL_W_M_CALIPER,
+    CAUSAL_W_M_REPLACE, CAUSAL_W_M_RATIO, CAUSAL_W_M_SHUFFLE, CAUSAL_W_M_SEED, causal_kind_name,
+)
+
+
+def meta_admit_causal_serves(e: SchemaEstimator) -> Bool:
+    """Whether this admission serves schema estimator `e`: every class of the CAUSAL family. One compare."""
+    return e.family == MEMBER_FAMILY_CAUSAL
+
+
+# ------------------------------------------------------------------ Python's conversions of a named value
+
+
+def _type_name(v: SchemaValue) -> String:
+    """Python's type(v).__name__ of a named value (the doors print it: "(got int)"); a nested estimator's class name."""
+    if v.kind == SCHEMA_VALUE_INT:
+        return "int"
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        return "float"
+    if v.kind == SCHEMA_VALUE_BOOL:
+        return "bool"
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return "str"
+    if v.kind == SCHEMA_VALUE_NONE:
+        return "NoneType"
+    if v.kind == SCHEMA_VALUE_NUMBERS:
+        return "tuple"
+    if v.kind == SCHEMA_VALUE_ARRAY:
+        return "ndarray"
+    if v.kind == SCHEMA_VALUE_DICT:
+        return "dict"
+    if v.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+        return "list"
+    if v.kind == SCHEMA_VALUE_ESTIMATOR:
+        try:
+            return member_state_find(_handle(v))[].record.name.copy()
+        except:
+            return "object"
+    return "object"
+
+
+def _handle(v: SchemaValue) -> Int:
+    """The state handle of an ESTIMATOR value (0: none)."""
+    if len(v.handles) > 0:
+        return Int(v.handles[0])
+    return Int(v.integer)
+
+
+def _count(v: SchemaValue) -> Int:
+    """len() of a sequence value (-1: Python's len() refuses it)."""
+    if v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
+        if len(v.numbers) == 0 and v.lent_count > 0:
+            return lent_len(v) if v.cols <= 0 else lent_len(v) // v.cols
+        return len(v.numbers) if v.cols <= 0 else len(v.numbers) // v.cols
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return v.text.byte_length()
+    if v.kind == SCHEMA_VALUE_DICT:
+        return len(v.keys) if len(v.keys) > 0 else len(v.numbers) // 2
+    if v.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+        return len(v.handles)
+    return -1
+
+
+def _element(v: SchemaValue, k: Int) -> Float64:
+    """Element k of a NUMBERS / ARRAY value (a vector's)."""
+    if len(v.numbers) == 0 and v.lent_count > 0:
+        return lent_f64_ptr(v)[k]
+    return v.numbers[k]
+
+
+def _float_of_text(text: String) raises -> Float64:
+    var parsed = schema_parse_float(text)
+    if not parsed.ok:
+        raise Error("ValueError: could not convert string to float: " + schema_repr(SchemaValue(SCHEMA_VALUE_TEXT, 0.0,
+            text.copy())))
+    return parsed.number
+
+
+def _float(v: SchemaValue) raises -> Float64:
+    """Python's float(v), in its words."""
+    if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL:
+        return v.number
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return _float_of_text(v.text)
+    raise Error("TypeError: float() argument must be a string or a real number, not '" + _type_name(v) + "'")
+
+
+def _int(v: SchemaValue) raises -> Int:
+    """Python's int(v), in its words (a float truncates toward zero)."""
+    if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_BOOL:
+        return Int(v.integer)
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        var x = v.number
+        if x != x:
+            raise Error("ValueError: cannot convert float NaN to integer")
+        if x > 9.2e18 or x < -9.2e18:
+            raise Error("OverflowError: cannot convert float infinity to integer")
+        return Int(x)
+    if v.kind == SCHEMA_VALUE_TEXT:
+        var parsed = schema_parse_int(v.text)
+        if not parsed.ok:
+            raise Error("ValueError: invalid literal for int() with base 10: " + schema_repr(v))
+        return Int(parsed.integer)
+    raise Error("TypeError: int() argument must be a string, a bytes-like object or a real number, not '"
+        + _type_name(v) + "'")
+
+
+def _truthy(v: SchemaValue) -> Bool:
+    """Python's bool(v)."""
+    if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL:
+        return v.number != 0.0
+    if v.kind == SCHEMA_VALUE_NONE:
+        return False
+    if v.kind == SCHEMA_VALUE_ESTIMATOR:
+        return True
+    return _count(v) > 0
+
+
+def _is_text(v: SchemaValue, word: String) -> Bool:
+    return v.kind == SCHEMA_VALUE_TEXT and v.text == word
+
+
+def _pair(v: SchemaValue, who: String, name: String) raises -> Tuple[Float64, Float64]:
+    """The door's `float_pair`: len() == 2, then float() of each element."""
+    var n = _count(v)
+    if n < 0:
+        raise Error("TypeError: object of type '" + _type_name(v) + "' has no len()")
+    if n != 2:
+        raise Error("ValueError: " + who + ": " + name + " must be a pair of numbers")
+    if v.kind == SCHEMA_VALUE_TEXT:
+        var bytes = v.text.as_bytes()
+        return (_float_of_text(chr(Int(bytes[0]))), _float_of_text(chr(Int(bytes[1]))))
+    if v.kind == SCHEMA_VALUE_DICT:
+        raise Error("KeyError: 0")
+    if v.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+        raise Error("TypeError: float() argument must be a string or a real number, not '" + _nested_name(
+            Int(v.handles[0])) + "'")
+    return (_element(v, 0), _element(v, 1))
+
+
+def _nested_name(handle: Int) -> String:
+    try:
+        return member_state_find(handle)[].record.name.copy()
+    except:
+        return "object"
+
+
+def _final(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], name: String) -> SchemaValue:
+    """Parameter `name`'s final value: the one given, else its schema default (what the Python attribute holds)."""
+    for k in range(len(keys)):  # small-loop(the named values of one construction)
+        if keys[k] == name:
+            return values[k].copy()
+    var j = schema_param_index(e, name)
+    if j >= 0:
+        return e.params[j].default_value.copy()
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None"))
+
+
+def _nested_final(handle: Int, name: String) raises -> SchemaValue:
+    """A nested state's parameter `name` (its given value, else its schema default): the Python attribute the door
+    reads (`py_attr(model, name)`)."""
+    var entry = member_state_find(handle)
+    ref record = entry[].record
+    for k in range(len(record.keys)):  # small-loop(the nested state's named values)
+        if record.keys[k] == name:
+            return record.values[k].copy()
+    if record.index >= 0:
+        ref e = schema_estimator_ref(record.index)[]
+        var j = schema_param_index(e, name)
+        if j >= 0:
+            return e.params[j].default_value.copy()
+    raise Error("AttributeError: '" + record.name + "' object has no attribute '" + name + "'")
+
+
+# ------------------------------------------------------------------ the nuisance models (the door's logit_spec / linear_spec)
+
+
+struct _Logit(Copyable, Movable):
+    """The door's `logit_spec` result and what its `logit_member` writes into the template: C and penalty."""
+    var spec: LogitSpec
+    var c: Float64
+    var penalty_none: Bool
+
+    def __init__(out self):
+        self.spec = LogitSpec(1.0, 1.0e-4, 1000, True)
+        self.c = 1.0
+        self.penalty_none = False
+
+
+def _logit_fields(c_v: SchemaValue, pen_v: SchemaValue, cw_v: SchemaValue, check_cw: Bool, tol_v: SchemaValue,
+                  it_v: SchemaValue, fi_v: SchemaValue, who: String, name: String) raises -> _Logit:
+    """`logit_spec`'s reads of a model's fields, in its order and words (bindings/causal_unpack.mojo:215-232)."""
+    var out = _Logit()
+    var c = _float(c_v)
+    if not (c > 0.0):
+        raise Error("ValueError: " + who + ": " + name + ".C must be positive")
+    var l2 = 1.0 / c
+    if pen_v.kind == SCHEMA_VALUE_NONE:
+        l2 = 0.0
+        out.penalty_none = True
+    elif not _is_text(pen_v, "l2"):
+        raise Error("NotImplementedError: " + who + ": " + name + ".penalty must be 'l2' or None in a causal fit")
+    if check_cw and cw_v.kind != SCHEMA_VALUE_NONE:
+        raise Error("NotImplementedError: " + who + ": " + name + ".class_weight must be None in a causal fit")
+    var tol = _float(tol_v)
+    if not (tol > 0.0):
+        raise Error("ValueError: " + who + ": " + name + ".tol must be positive")
+    var max_iter = _int(it_v)
+    if max_iter < 1:
+        raise Error("ValueError: " + who + ": " + name + ".max_iter must be at least 1")
+    out.spec = LogitSpec(l2, tol, max_iter, _truthy(fi_v))
+    out.c = c
+    return out^
+
+
+def _logit_of(v: SchemaValue, who: String, name: String) raises -> _Logit:
+    """`logit_spec(model)`: None or 'auto' is LogisticRegression(); a LogisticRegression or
+    LogisticRegressionPropensityModel state is read for C, penalty, tol, max_iter and fit_intercept; anything else is
+    refused in the door's words."""
+    if v.kind == SCHEMA_VALUE_NONE or _is_text(v, "auto"):
+        return _Logit()
+    var cls = _type_name(v)
+    if v.kind != SCHEMA_VALUE_ESTIMATOR or (cls != "LogisticRegression" and cls != "LogisticRegressionPropensityModel"):
+        raise Error("TypeError: " + who + ": " + name + " must be None, a mojolearn LogisticRegression or a mojolearn "
+            + "LogisticRegressionPropensityModel; a causal fit runs no other estimator (got " + cls + ")")
+    var h = _handle(v)
+    var lr = cls == "LogisticRegression"
+    var cw = _nested_final(h, "class_weight") if lr else SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None"))
+    return _logit_fields(_nested_final(h, "C"), _nested_final(h, "penalty"), cw, lr, _nested_final(h, "tol"),
+                         _nested_final(h, "max_iter"), _nested_final(h, "fit_intercept"), who, name)
+
+
+def _linear_of_handle(h: Int, kind: Int, cls: String, who: String, name: String) raises -> LinearSpec:
+    if kind != SCHEMA_VALUE_ESTIMATOR or (cls != "LinearRegression" and cls != "Ridge"):
+        raise Error("TypeError: " + who + ": " + name + " must be None, a mojolearn LinearRegression or a mojolearn "
+            + "Ridge; a causal fit runs no other estimator (got " + cls + ")")
+    var intercept = _truthy(_nested_final(h, "fit_intercept"))
+    if cls == "Ridge":
+        var alpha = _float(_nested_final(h, "alpha"))
+        if not (alpha >= 0.0):
+            raise Error("ValueError: " + who + ": " + name + ".alpha must be non-negative")
+        return LinearSpec(REG_RIDGE, alpha, intercept)
+    return LinearSpec(REG_OLS, 0.0, intercept)
+
+
+def _linear_of(v: SchemaValue, who: String, name: String) raises -> LinearSpec:
+    """`linear_spec(model)`: None or 'auto' is LinearRegression(); a LinearRegression (its fit_intercept) or Ridge
+    (alpha >= 0, fit_intercept) state; anything else refused in the door's words."""
+    if v.kind == SCHEMA_VALUE_NONE or _is_text(v, "auto"):
+        return LinearSpec(REG_OLS, 0.0, True)
+    return _linear_of_handle(_handle(v) if v.kind == SCHEMA_VALUE_ESTIMATOR else 0, v.kind, _type_name(v), who, name)
+
+
+def _linear_pair(v: SchemaValue, who: String, name: String) raises -> Tuple[LinearSpec, LinearSpec]:
+    """econml's `models` (the door's `_pair`): one estimator for both arms, or two (control, treated)."""
+    if v.kind == SCHEMA_VALUE_ESTIMATOR_LIST or v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
+        if _count(v) != 2:
+            raise Error("ValueError: " + who + ": " + name + " must be one estimator or two (control, treated)")
+        if v.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            # a tuple of two numbers: each element's class is float
+            raise Error("TypeError: " + who + ": " + name + "[0] must be None, a mojolearn LinearRegression or a "
+                + "mojolearn Ridge; a causal fit runs no other estimator (got float)")
+        var h0 = Int(v.handles[0])
+        var h1 = Int(v.handles[1])
+        var s0 = _linear_of_handle(h0, SCHEMA_VALUE_ESTIMATOR if h0 > 0 else SCHEMA_VALUE_TEXT, _nested_name(h0)
+            if h0 > 0 else String("str"), who, name + "[0]")
+        var s1 = _linear_of_handle(h1, SCHEMA_VALUE_ESTIMATOR if h1 > 0 else SCHEMA_VALUE_TEXT, _nested_name(h1)
+            if h1 > 0 else String("str"), who, name + "[1]")
+        return (s0^, s1^)
+    var one = _linear_of(v, who, name)
+    return (one.copy(), one.copy())
+
+
+# ------------------------------------------------------------------ the nuisance members (the door's logit_member / linear_member)
+
+
+def _admitted_flags(mut plan: MemberPlan, who: String, cls: String) raises -> Int:
+    """The family's capability union (core/member_abi.mojo `member_resolve`'s ask) and the kind's mask; the door's
+    ImportError when the member cannot fit and export (bindings/causal_members_unpack.mojo:87-90)."""
+    var probe = MemberCall(plan.route)
+    plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
+    var mask = member_kind_capabilities(plan)
+    if (mask & (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT)) != (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT):
+        raise Error("ImportError: " + who + ": the " + cls + " member cannot fit and export its coefficients")
+    return mask
+
+
+def _leaf_plan(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberPlan:
+    """A leaf estimator's member on this library's column from its named values: the leaf schema's construct- and
+    fit-stage checks (its admission's), its words, its route (what `mojolearn_estimator_new_named` makes)."""
+    ref e = schema_estimator_ref(index)[]
+    schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
+    schema_check_on(e, keys, values, SCHEMA_STAGE_FIT, True)
+    var packed = schema_words_staged_on(e, keys, values)
+    var plan = member_route(e.family, e.kind, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
+    member_route_words(e.family, e.kind, plan, packed.words)
+    plan.params = packed.words.copy()
+    return plan^
+
+
+def _bool_value(b: Bool) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if b else 0.0, Int64(1 if b else 0), String("True") if b else String("False"))
+
+
+def causal_logit_admit(mut spec: LogitSpec, c: Float64, penalty_none: Bool, who: String) raises:
+    """The door's `logit_member`: LogisticRegression with the door's overrides (C, penalty, tol, max_iter,
+    fit_intercept, class_weight None; every other parameter its default) as the linear family's member on this
+    library's column; `spec.plan`, `spec.parallel` (MEMBER_GIL_FREE on the CPU route) and `spec.release`
+    (bindings/causal_members_unpack.mojo `_on_workers` and its release rule)."""
+    var keys: List[String] = ["C", "penalty", "tol", "max_iter", "fit_intercept", "class_weight"]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, c, schema_float_repr(c)))
+    if penalty_none:
+        values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")))
+    else:
+        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, spec.tol, schema_float_repr(spec.tol)))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(spec.max_iter), Int64(spec.max_iter), String(spec.max_iter)))
+    values.append(_bool_value(spec.intercept))
+    values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")))
+    var plan = _leaf_plan(SCHEMA_INDEX_LOGISTICREGRESSION, keys, values)
+    plan.classes = 2
+    var mask = _admitted_flags(plan, who, "LogisticRegression")
+    spec.parallel = (mask & MEMBER_GIL_FREE) != 0 and plan.route.device == DEVICE_CPU
+    spec.release = (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0
+    spec.plan = plan^
+
+
+def causal_linear_admit(mut spec: LinearSpec, who: String) raises:
+    """The door's `linear_member`: LinearRegression (fit_intercept) or Ridge (alpha, fit_intercept), every other
+    parameter its default, as the linear family's member on this library's column."""
+    var keys: List[String] = ["fit_intercept"]
+    var values = List[SchemaValue]()
+    values.append(_bool_value(spec.intercept))
+    var index = SCHEMA_INDEX_LINEARREGRESSION
+    var cls = String("LinearRegression")
+    if spec.kind == REG_RIDGE:
+        keys.append("alpha")
+        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, spec.alpha, schema_float_repr(spec.alpha)))
+        index = SCHEMA_INDEX_RIDGE
+        cls = "Ridge"
+    var plan = _leaf_plan(index, keys, values)
+    plan.classes = 0
+    var mask = _admitted_flags(plan, who, cls)
+    spec.parallel = (mask & MEMBER_GIL_FREE) != 0 and plan.route.device == DEVICE_CPU
+    spec.release = (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0
+    spec.plan = plan^
+
+
+# ------------------------------------------------------------------ the fields of each class, in its door's order
+
+
+def _keep(mut settings: CausalNested, field: Int, error: Error):
+    if settings.refusals[field].byte_length() == 0:
+        settings.refusals[field] = String(error)
+
+
+def _clip(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: String,
+          mut words: List[Float64], at: Int, mut settings: CausalNested):
+    """`clip_pair(clip_bounds)`: 0 < lower <= upper < 1."""
+    try:
+        var lh = _pair(_final(e, keys, values, "clip_bounds"), who, "clip_bounds")
+        if not (lh[0] > 0.0 and lh[0] <= lh[1] and lh[1] < 1.0):
+            raise Error("ValueError: " + who + ": clip_bounds must satisfy 0 < lower <= upper < 1")
+        words[at] = lh[0]
+        words[at + 1] = lh[1]
+    except error:
+        _keep(settings, CAUSAL_R_CLIP, error)
+
+
+def _seed(v: SchemaValue, who: String) raises -> Int:
+    """random_state: None is 0 (an identical fit needs one stream); an integer >= 0 otherwise."""
+    if v.kind == SCHEMA_VALUE_NONE:
+        return 0
+    var s = _int(v)
+    if s < 0:
+        raise Error("ValueError: " + who + ": random_state must be None or a non-negative integer")
+    return s
+
+
+def _admit_logit(mut settings: CausalNested, lg: _Logit, who: String):
+    try:
+        causal_logit_admit(settings.logit, lg.c, lg.penalty_none, who)
+    except error:
+        _keep(settings, CAUSAL_R_ADMIT, error)
+
+
+def _admit_reg(mut settings: CausalNested, which: Int, who: String):
+    try:
+        causal_linear_admit(settings.regs[which], who)
+    except error:
+        _keep(settings, CAUSAL_R_ADMIT, error)
+
+
+def _propensity(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: String,
+                mut words: List[Float64], mut settings: CausalNested):
+    """LogisticRegressionPropensityModel.fit (bindings/causal_ipw_door.mojo `causal_propensity_fit`): logit_spec of
+    the model itself, its member, clip_pair; predict reads fit_intercept and clip_bounds."""
+    var lg = _Logit()
+    var spec_ok = True
+    try:
+        lg = _logit_fields(_final(e, keys, values, "C"), _final(e, keys, values, "penalty"),
+                           SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")), False, _final(e, keys, values, "tol"),
+                           _final(e, keys, values, "max_iter"), _final(e, keys, values, "fit_intercept"), who, "model")
+        settings.logit = lg.spec.copy()
+    except error:
+        spec_ok = False
+        _keep(settings, CAUSAL_R_SPEC, error)
+    if spec_ok:
+        _admit_logit(settings, lg, who)
+    words[CAUSAL_W_P_INTERCEPT] = 1.0 if _truthy(_final(e, keys, values, "fit_intercept")) else 0.0
+    _clip(e, keys, values, who, words, CAUSAL_W_P_CLIP, settings)
+
+
+def _ipw(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: String, mut words: List[Float64],
+         mut settings: CausalNested):
+    """IPWEstimator.fit (bindings/causal_ipw_door.mojo `causal_ipw_fit` :456-462): estimand, weighting, alpha,
+    clip_bounds, trim, then logit_spec(propensity_model); its member when no scores are given."""
+    var v = _final(e, keys, values, "estimand")
+    if _is_text(v, "ate"):
+        words[CAUSAL_W_IPW_ESTIMAND] = Float64(EST_ATE)
+    elif _is_text(v, "att"):
+        words[CAUSAL_W_IPW_ESTIMAND] = Float64(EST_ATT)
+    else:
+        settings.refusals[CAUSAL_R_ESTIMAND] = "ValueError: " + who + ": estimand must be 'ate' or 'att'"
+    v = _final(e, keys, values, "weighting")
+    if _is_text(v, "horvitz_thompson"):
+        words[CAUSAL_W_IPW_WEIGHTING] = Float64(W_HORVITZ_THOMPSON)
+    elif _is_text(v, "hajek"):
+        words[CAUSAL_W_IPW_WEIGHTING] = Float64(W_HAJEK)
+    elif _is_text(v, "stabilized"):
+        words[CAUSAL_W_IPW_WEIGHTING] = Float64(W_STABILIZED)
+    else:
+        settings.refusals[CAUSAL_R_WEIGHTING] = ("ValueError: " + who
+            + ": weighting must be 'horvitz_thompson', 'hajek' or 'stabilized'")
+    try:
+        var alpha = _float(_final(e, keys, values, "alpha"))
+        if not (alpha > 0.0 and alpha < 1.0):
+            raise Error("ValueError: " + who + ": alpha must be in (0, 1)")
+        words[CAUSAL_W_IPW_ALPHA] = alpha
+    except error:
+        _keep(settings, CAUSAL_R_ALPHA, error)
+    _clip(e, keys, values, who, words, CAUSAL_W_IPW_CLIP, settings)
+    # trim_rule: None, 'crump', or a (lower, upper) pair with 0 <= lower <= upper <= 1
+    words[CAUSAL_W_IPW_TRIM] = Float64(TRIM_NONE)
+    words[CAUSAL_W_IPW_TRIM + 1] = 0.0
+    words[CAUSAL_W_IPW_TRIM + 2] = 1.0
+    try:
+        var t = _final(e, keys, values, "trim")
+        if t.kind == SCHEMA_VALUE_NONE:
+            pass
+        elif t.kind == SCHEMA_VALUE_TEXT:
+            if t.text != "crump":
+                raise Error("ValueError: " + who + ": trim must be None, 'crump' or a (lower, upper) pair")
+            words[CAUSAL_W_IPW_TRIM] = Float64(TRIM_CRUMP)
+        else:
+            var lh = _pair(t, who, "trim")
+            if not (lh[0] >= 0.0 and lh[0] <= lh[1] and lh[1] <= 1.0):
+                raise Error("ValueError: " + who + ": trim bounds must satisfy 0 <= lower <= upper <= 1")
+            words[CAUSAL_W_IPW_TRIM] = Float64(TRIM_BOUNDS)
+            words[CAUSAL_W_IPW_TRIM + 1] = lh[0]
+            words[CAUSAL_W_IPW_TRIM + 2] = lh[1]
+    except error:
+        _keep(settings, CAUSAL_R_TRIM, error)
+    try:
+        var lg = _logit_of(_final(e, keys, values, "propensity_model"), who, "propensity_model")
+        settings.logit = lg.spec.copy()
+        _admit_logit(settings, lg, who)
+    except error:
+        _keep(settings, CAUSAL_R_SPEC, error)
+
+
+def _dr(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: String, mut words: List[Float64],
+        mut settings: CausalNested):
+    """DRLearner.fit (bindings/causal_dr_door.mojo `causal_dr_fit` :128-160): cv, model_final, featurizer, mc_iters,
+    categories, min_propensity, random_state, then logit_spec(model_propensity), linear_spec(model_regression), and
+    the three members (propensity, regression, the final least-squares model)."""
+    try:
+        var k = _int(_final(e, keys, values, "cv"))
+        if k < 2:
+            raise Error("ValueError: DRLearner: cv must be an integer >= 2")
+        words[CAUSAL_W_DR_CV] = Float64(k)
+    except error:
+        _keep(settings, CAUSAL_R_CV, error)
+    if _final(e, keys, values, "model_final").kind != SCHEMA_VALUE_NONE:
+        settings.refusals[CAUSAL_R_FINAL] = ("NotImplementedError: DRLearner: model_final must be None (the final CATE "
+            + "model is the least-squares regression of the pseudo-outcome on X)")
+    if _final(e, keys, values, "featurizer").kind != SCHEMA_VALUE_NONE:
+        settings.refusals[CAUSAL_R_FEATURIZER] = "NotImplementedError: DRLearner: featurizer must be None; pass the features in X"
+    if _final(e, keys, values, "mc_iters").kind != SCHEMA_VALUE_NONE:
+        settings.refusals[CAUSAL_R_MC] = "NotImplementedError: DRLearner: mc_iters must be None (one cross-fitting split)"
+    if not _is_text(_final(e, keys, values, "categories"), "auto"):
+        settings.refusals[CAUSAL_R_CATEGORIES] = ("NotImplementedError: DRLearner: categories must be 'auto' (the "
+            + "treatment is 0 or 1)")
+    try:
+        var mp = _float(_final(e, keys, values, "min_propensity"))
+        if not (mp > 0.0 and mp < 0.5):
+            raise Error("ValueError: DRLearner: min_propensity must be in (0, 0.5)")
+        words[CAUSAL_W_DR_MINP] = mp
+    except error:
+        _keep(settings, CAUSAL_R_MINP, error)
+    try:
+        words[CAUSAL_W_DR_SEED] = seed_word_of(_seed(_final(e, keys, values, "random_state"), who))  # exact bits
+    except error:
+        _keep(settings, CAUSAL_R_SEED, error)
+    var lg = _Logit()
+    var specs_ok = True
+    try:
+        lg = _logit_of(_final(e, keys, values, "model_propensity"), who, "model_propensity")
+        settings.logit = lg.spec.copy()
+        settings.regs[CAUSAL_REG_MODEL0] = _linear_of(_final(e, keys, values, "model_regression"), who,
+                                                      "model_regression")
+    except error:
+        specs_ok = False
+        _keep(settings, CAUSAL_R_SPEC, error)
+    if specs_ok:
+        _admit_logit(settings, lg, who)
+        _admit_reg(settings, CAUSAL_REG_MODEL0, who)
+        _admit_reg(settings, CAUSAL_REG_FINAL, who)
+
+
+def _match(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: String, mut words: List[Float64],
+           mut settings: CausalNested):
+    """NearestNeighborMatch.match / estimate_att (bindings/causal_match_door.mojo :43-64): caliper, replace, ratio,
+    shuffle, random_state, n_jobs."""
+    try:
+        var c = _final(e, keys, values, "caliper")
+        if c.kind != SCHEMA_VALUE_NONE:
+            var caliper = _float(c)
+            if not (caliper >= 0.0):
+                raise Error("ValueError: NearestNeighborMatch: caliper must be None or a non-negative number")
+            words[CAUSAL_W_M_HAS_CALIPER] = 1.0
+            words[CAUSAL_W_M_CALIPER] = caliper
+    except error:
+        _keep(settings, CAUSAL_R_CALIPER, error)
+    words[CAUSAL_W_M_REPLACE] = 1.0 if _truthy(_final(e, keys, values, "replace")) else 0.0
+    try:
+        var ratio = _int(_final(e, keys, values, "ratio"))
+        if ratio < 1:
+            raise Error("ValueError: NearestNeighborMatch: ratio must be an integer >= 1")
+        words[CAUSAL_W_M_RATIO] = Float64(ratio)
+    except error:
+        _keep(settings, CAUSAL_R_RATIO, error)
+    words[CAUSAL_W_M_SHUFFLE] = 1.0 if _truthy(_final(e, keys, values, "shuffle")) else 0.0
+    try:
+        words[CAUSAL_W_M_SEED] = seed_word_of(_seed(_final(e, keys, values, "random_state"), who))  # exact bits
+    except error:
+        _keep(settings, CAUSAL_R_SEED, error)
+    try:
+        var jobs = _final(e, keys, values, "n_jobs")
+        if jobs.kind != SCHEMA_VALUE_NONE and _int(jobs) != -1:
+            raise Error("ValueError: NearestNeighborMatch: n_jobs must be -1 (the host's cores are always used)")
+    except error:
+        _keep(settings, CAUSAL_R_JOBS, error)
+
+
+def _meta(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: String, mut settings: CausalNested):
+    """The S-, T- and X-learner's fit (bindings/causal_uplift_door.mojo `causal_meta_fit` :61-66, :131-164):
+    categories and allow_missing first, then the models in the door's order and their members."""
+    if not _is_text(_final(e, keys, values, "categories"), "auto"):
+        settings.refusals[CAUSAL_R_CATEGORIES] = ("NotImplementedError: " + who + ": categories must be 'auto' (the "
+            + "treatment is 0 or 1)")
+    if _truthy(_final(e, keys, values, "allow_missing")):
+        settings.refusals[CAUSAL_R_MISSING] = "NotImplementedError: " + who + ": allow_missing must be False (X must be finite)"
+    var kind = e.kind
+    var lg = _Logit()
+    var specs_ok = True
+    try:
+        if kind == CAUSAL_KIND_S:
+            settings.regs[CAUSAL_REG_MODEL0] = _linear_of(_final(e, keys, values, "overall_model"), who, "overall_model")
+        else:
+            var ms = _linear_pair(_final(e, keys, values, "models"), who, "models")
+            settings.regs[CAUSAL_REG_MODEL0] = ms[0].copy()
+            settings.regs[CAUSAL_REG_MODEL1] = ms[1].copy()
+            if kind == CAUSAL_KIND_X:
+                var cm = _final(e, keys, values, "cate_models")
+                if cm.kind == SCHEMA_VALUE_NONE:
+                    settings.regs[CAUSAL_REG_CATE0] = ms[0].copy()
+                    settings.regs[CAUSAL_REG_CATE1] = ms[1].copy()
+                else:
+                    var cs = _linear_pair(cm, who, "cate_models")
+                    settings.regs[CAUSAL_REG_CATE0] = cs[0].copy()
+                    settings.regs[CAUSAL_REG_CATE1] = cs[1].copy()
+                lg = _logit_of(_final(e, keys, values, "propensity_model"), who, "propensity_model")
+                settings.logit = lg.spec.copy()
+    except error:
+        specs_ok = False
+        _keep(settings, CAUSAL_R_SPEC, error)
+    if not specs_ok:
+        return
+    _admit_reg(settings, CAUSAL_REG_MODEL0, who)
+    if kind != CAUSAL_KIND_S:
+        _admit_reg(settings, CAUSAL_REG_MODEL1, who)
+    if kind == CAUSAL_KIND_X:
+        _admit_reg(settings, CAUSAL_REG_CATE0, who)
+        _admit_reg(settings, CAUSAL_REG_CATE1, who)
+        _admit_logit(settings, lg, who)
+
+
+def _words_of(kind: Int) -> Int:
+    if kind == CAUSAL_KIND_PROPENSITY:
+        return CAUSAL_WORDS_PROPENSITY
+    if kind == CAUSAL_KIND_IPW:
+        return CAUSAL_WORDS_IPW
+    if kind == CAUSAL_KIND_DR:
+        return CAUSAL_WORDS_DR
+    if kind == CAUSAL_KIND_MATCH:
+        return CAUSAL_WORDS_MATCH
+    return CAUSAL_WORDS_META
+
+
+def meta_admit_causal(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                      mut nested: List[MetaNested]) raises -> MemberPlan:
+    """The admitted plan of causal estimator `e` from its checked named values (module note). Once per construction;
+    `nested` is left empty (module note). Refuses only what Python refuses at construction (the construct stage ran
+    before; here: an unknown class kind, a route this library cannot make, a nested handle that is no live state)."""
+    var kind = e.kind
+    if kind < CAUSAL_KIND_PROPENSITY or kind > CAUSAL_KIND_X:
+        raise Error("RuntimeError: mojolearn core: unknown causal estimator kind " + String(kind))
+    var who = causal_kind_name(kind)
+    var packed = schema_words_staged_on(e, keys, values)
+    var plan = member_route(e.family, kind, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
+    member_route_words(e.family, kind, plan, packed.words)
+    var words = List[Float64]()
+    swap(words, packed.words)
+    while len(words) < _words_of(kind):  # small-loop(the class's few NEW words)
+        words.append(0.0)
+    words[CAUSAL_W_KIND] = Float64(kind)
+    var settings = CausalNested()
+    if kind == CAUSAL_KIND_PROPENSITY:
+        _propensity(e, keys, values, who, words, settings)
+    elif kind == CAUSAL_KIND_IPW:
+        _ipw(e, keys, values, who, words, settings)
+    elif kind == CAUSAL_KIND_DR:
+        _dr(e, keys, values, who, words, settings)
+    elif kind == CAUSAL_KIND_MATCH:
+        _match(e, keys, values, who, words, settings)
+    else:
+        _meta(e, keys, values, who, settings)
+    var handle = causal_plans_mint(settings^)
+    words[CAUSAL_W_STORE] = Float64(handle)
+    plan.params = words^
+    return plan^
+
+
+def meta_admit_causal_release(plan: MemberPlan):
+    """A construction that failed after `meta_admit_causal` and before the member's NEW took the settings: they go
+    (never raises; a plan of another family, or settings already taken, are left alone)."""
+    if plan.family != MEMBER_FAMILY_CAUSAL or len(plan.params) <= CAUSAL_W_STORE:
+        return
+    causal_plans_release(Int(plan.params[CAUSAL_W_STORE]))

@@ -8,7 +8,7 @@ retain their normal parallel dispatch; no timing or identity is performed.
 """
 
 from std.testing import TestSuite
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from x_neighbors.native_descriptor_host import xn_native_v1
 from x_decomp.descriptor_host import x_decomp_host_v1
 from core.kpca_native_plan import KPCANeighborDriver, kpca_fit_global_mean

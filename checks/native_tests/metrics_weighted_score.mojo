@@ -48,10 +48,10 @@ from checks.native_tests.testsuite_cases import check_cases, fixture_f32, fixtur
 from std.sys.compile import is_defined
 from std.math import sqrt
 from core.arena_prog_run import MetricArenaOwner, MetricProgramInput, metrics_plan_execute
-from core.mcls_classify_run import McSums, mc_count_tail
-from core.mcls_common_run import MC_NONE
-from core.metrics_reg_run import _Reg, reg_raw_values
-from core.metrics_program_plan import MetricProgramPlan, metric_term
+from metrics.mcls_classify_run import McSums, mc_count_tail
+from metrics.mcls_common_run import MC_NONE
+from metrics.metrics_reg_run import _Reg, reg_raw_values
+from metrics.metrics_program_plan import MetricProgramPlan, metric_term
 from core.native_descriptor_abi import NativeDescriptorCall
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1

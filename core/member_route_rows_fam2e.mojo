@@ -70,11 +70,11 @@ from core.member_route_rows import member_route_row_device
 from core.native_descriptor_call import native_descriptor_call
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.seq_member_rows import SEQ_ROUTE_STORE
-from core.decomp_kit_run import (
+from x_decomp.decomp_kit_run import (
     DK_HAS_DEV_SVD, DK_HAS_DEV_LU, DK_HAS_DEV_CODE_ROWS, DK_HAS_DEV_EIGH_TO, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS,
     DK_HAS_IDN_FLAGS,
 )
-from core.mani_kit_run import MImage
+from x_decomp.mani_kit_run import MImage
 # the x_decomp images (PLS, XDecomp, the manifold kinds' and UMAP's start images)
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT, XD_CAPABILITIES
 from x_decomp.descriptor_host import x_decomp_host_v1
@@ -97,8 +97,8 @@ from core.decomposition_member import (
     decomposition_member_v2, DECOMP_ROUTE_FUSED, DECOMP_ROUTE_TSQR, DECOMP_ROUTE_TSQR_MISSING, DECOMP_ROUTE_RANDOMIZED,
     DECOMP_ROUTE_RESIDENT, DECOMP_KIND_PCA,
 )
-from core.pca_native_api import PCA_NATIVE_COUNT
-from core.tsvd_native_api import TSVD_NATIVE_COUNT, TSVD_CAP_FUSED, TSVD_CAP_RESIDENT, TSVD_CAP_TSQR, TSVD_CAP_RANDOMIZED
+from x_decomp.pca_native_api import PCA_NATIVE_COUNT
+from x_decomp.tsvd_native_api import TSVD_NATIVE_COUNT, TSVD_CAP_FUSED, TSVD_CAP_RESIDENT, TSVD_CAP_TSQR, TSVD_CAP_RANDOMIZED
 from x_decomp.tsvd_run import TSVD_QFIX_BIT
 from decomposition.pca_native_host import PCAHostKernels, pca_host_native_v1
 from decomposition.pca_native_device import PCADeviceKernels, pca_device_native_v1
@@ -106,38 +106,38 @@ from decomposition.tsvd_native_host import TSVDHostKernels, tsvd_host_native_v1
 from decomposition.tsvd_native_device import TSVDDeviceKernels, tsvd_device_native_v1
 from x_decomp.tsvd_native_decomp import TSVDDecompKernels, tsvd_decomp_native_v1
 # XDecomp
-from core.xdecomp_member import (
+from x_decomp.xdecomp_member import (
     xdecomp_member_v2, XDECOMP_ROUTE_RESIDENT, XDECOMP_ROUTE_NMF_INVERSE, XDECOMP_ROUTE_POOL,
     XDECOMP_ROUTE_KIT_RESIDENT, XDECOMP_ROUTE_KIT_SHIFT,
     XDECOMP_KIND_ISOMAP, XDECOMP_KIND_LLE, XDECOMP_KIND_MDS, XDECOMP_KIND_CMDS, XDECOMP_LLE_HELPER_WORD,
     XDECOMP_KIND_IPCA, XDECOMP_KIND_NMF, XDECOMP_KIND_DL, XDECOMP_KIND_MBSPCA, XDECOMP_KIND_ENVELOPE,
     XDECOMP_KIND_ALS,
 )
-from core.ipca_native_api import IPCA_NATIVE_COUNT
-from core.nmf_native_api import NMF_NATIVE_COUNT
+from x_decomp.ipca_native_api import IPCA_NATIVE_COUNT
+from x_decomp.nmf_native_api import NMF_NATIVE_COUNT
 from x_decomp.ipca_native_provider import ipca_native_v1
 from x_decomp.nmf_native_provider import nmf_native_v1
 # Manifold: UMAP
-from core.manifold_member import manifold_member_v2, MF_INIT_WORD, MANIFOLD_INIT_RANDOM, MANIFOLD_INIT_PCA
-from core.neighbors_entry_table_umap import UMAP_OPERATION_COUNT
+from umap.manifold_member import manifold_member_v2, MF_INIT_WORD, MANIFOLD_INIT_RANDOM, MANIFOLD_INIT_PCA
+from umap.neighbors_entry_table_umap import UMAP_OPERATION_COUNT
 from umap.ops_entry_host import umap_ops_host_v1
 from umap.ops_entry_device import umap_ops_device_v1
 # Cholesky
 from cholesky.cholesky_member import (
     cholesky_member_v2, CHOLESKY_IMAGE_WORD, CHOLESKY_RECORD_WORD, CHOLESKY_JITTER_WORD,
 )
-from core.gp_native_api import GPDriver, GP_NATIVE_COUNT
+from gaussian_process.gp_native_api import GPDriver, GP_NATIVE_COUNT
 from gaussian_process.gp_native_provider import gp_native_v1
 from gaussian_process.gp_native_device import GPDeviceKernels
 from core.neural_descriptor_run import NeuralDescriptorRecord, neural_descriptor_record_call
-from core.linalg_ops_lowbit_run import LIN_OPERATION_COUNT, LIN_OP_CHOL_JITTER
+from x_decomp.linalg_ops_lowbit_run import LIN_OPERATION_COUNT, LIN_OP_CHOL_JITTER
 from gemm.host.linalg_dispatch import linalg_native_v1, LINALG_NATIVE_ABI_NAME
 # TSNE
 from x_ann.tsne_member import tsne_member_v2
-from core.neighbors_entry_table_ann import ANN_OPERATION_COUNT
-from core.decomp_entry_table_pca import PCA_OPERATION_COUNT
-from x_ann.ops_entry_host import ann_ops_host_v1
-from x_ann.ops_entry_device import ann_ops_device_v1
+from x_ann.neighbors_entry_table_ann import ANN_OPERATION_COUNT
+from x_decomp.decomp_entry_table_pca import PCA_OPERATION_COUNT
+# the ANN entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a split build)
+from neighbors.seam_entries import nbr_ann_host_entry, nbr_ann_device_entry
 from decomposition.pca_ops_entry_host import pca_ops_host_v1
 from decomposition.pca_ops_entry_device import pca_ops_device_v1
 
@@ -358,7 +358,7 @@ def cholesky_route_row(mode: Int, vendor: Int) -> DeviceRoute:
     return route^
 
 
-def tsne_route_row(mode: Int, vendor: Int) -> DeviceRoute:
+def tsne_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     """TSNE (x_ann/tsne_member.mojo; bindings/mani_tsne_native_unpack.mojo `_tsne_public_plan`): `entry` the ANN
     operations entry, `second` the decomposition image's PCA owned-fit entry. The Python plan fills `second` for
     init='pca' only; the member reads it for init='pca' only (x_ann/tsne_member.mojo:200), so a route of every init
@@ -367,10 +367,10 @@ def tsne_route_row(mode: Int, vendor: Int) -> DeviceRoute:
     route.mode = mode
     route.vendor = vendor
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.entry = EntryRef(ann_ops_host_v1, entry_ref_word(mode, vendor, ANN_OPERATION_COUNT))
+        route.entry = EntryRef(nbr_ann_host_entry(), entry_ref_word(mode, vendor, ANN_OPERATION_COUNT))
         route.second = EntryRef(pca_ops_host_v1, entry_ref_word(mode, vendor, PCA_OPERATION_COUNT))
     else:
-        route.entry = EntryRef(ann_ops_device_v1, entry_ref_word(mode, vendor, ANN_OPERATION_COUNT))
+        route.entry = EntryRef(nbr_ann_device_entry(), entry_ref_word(mode, vendor, ANN_OPERATION_COUNT))
         route.second = EntryRef(pca_ops_device_v1, entry_ref_word(mode, vendor, PCA_OPERATION_COUNT))
     route.has_second = True
     return route^

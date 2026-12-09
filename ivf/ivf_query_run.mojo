@@ -7,7 +7,7 @@ Typed Mojo only, no Python import: the door (bindings/ivf_ops_native_door.mojo)
 unpacks, calls these and packs. No arithmetic lives here; the bodies are the
 table entries'.
 """
-from core.ivf_entry_table import (
+from ivf.ivf_entry_table import (
     IvfEntryKey, IvfIndexSpans, IvfIndexWords, ivf_build_call, ivf_build_resident_call, ivf_extend_call,
     ivf_index_export_call, ivf_index_prepare_call, ivf_index_release_call, ivf_index_search_call,
     ivf_ops_entry, ivf_search_call,

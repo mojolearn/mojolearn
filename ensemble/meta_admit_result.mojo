@@ -1,0 +1,493 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE FITTED NESTED ESTIMATORS AS C STATES (lane p3-e0b, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3):
+the handle-valued attributes of the meta-estimators, in the ONE form lane E1c's audit gave best_estimator_ (a RESULT
+of the C entry `mojolearn_estimator_result`: an int64 field of NEW state handles the CALLER OWNS, freed with
+mojolearn_member_free, and an int64 `family` field beside it). Every attribute below is that form:
+
+  estimators_               VotingClassifier / VotingRegressor (the fitted clones in order, 'drop' left out),
+                            StackingClassifier / StackingRegressor (the bases fitted on every row), OneVsRestClassifier
+                            (the units), MultiOutputClassifier / MultiOutputRegressor (one per output), BaggingClassifier
+                            / BaggingRegressor (the members), AdaBoostClassifier / AdaBoostRegressor (the kept rounds)
+  named_estimators_         Voting* / Stacking*: one handle per entry of the `estimators` the state was made with, in
+                            their order (0 for an entry 'drop': scikit-learn's Bunch holds 'drop' there); the names are
+                            the caller's (get_param('estimators'))
+  final_estimator_          Stacking*: the final estimator (a one-element field)
+  calibrated_classifiers_   CalibratedClassifierCV: each kept pair's fitted base (its calibrators stay in the state:
+                            predict_proba reads them; RESULT p3-e0b "C FORM")
+  estimator_                RFE: the final estimator fitted on the selected columns
+  imputation_sequence_      IterativeImputer over a supplied estimator: each step's fitted estimator, with
+                            `feat_idx` (int64 [steps]), `neighbor_feat_idx` (int64, every step's neighbours one after
+                            the other) and `neighbor_counts` (int64 [steps]); the built-in estimator is refused in words
+  (best_estimator_ of a search: core/meta_admit_search.mojo `_best_estimator`, through `meta_fitted_clone` below)
+
+THE CLONE (`meta_fitted_clone`): a NEW C state of the nested estimator's class made by name with the values it was
+made with (core/member_host_door.mojo `member_host_new_named`, the one construction every C state takes; a Bagging's
+or an AdaBoost's member with its `_sub_seed(seed, u)` random_state, as the Python PACK's clones), the fitted nested
+state's blocks copied in (`meta_fitted_copy`: the save / restore walk of capi/mojolearn_core.h
+`mojolearn_member_export` / `_import`), its labels kept as the Python PACK labels that member (the class CODES a
+vote, a stack, a Bagging, an AdaBoost and a OneVsRest fit their members on: scikit-learn's encoded fits; the
+meta-estimator's own labels for an RFE's estimator_, a calibrated pair's base and a MultiOutputClassifier's output),
+minted in the state table. It is INDEPENDENT of the meta-estimator: a later fit or free of the meta-estimator does
+not touch it, and freeing it does not touch the meta-estimator. Each read makes new states: read once, keep the
+handles.
+
+ONE CLONE PER READ, NOT A CACHE (audit-p3-e0b, decided from what Python does). Python's `estimators_` is a list of
+references to the fitted objects: a user looping over it pays nothing per item, and a reference taken before a refit
+keeps the OLD fitted estimator alive (scikit-learn's fit makes new clones; the old objects live while referenced). The
+C form keeps both properties at one cost per READ, never per item: one read answers every handle of the attribute in
+one RESULT (a loop over the RESULT's field reads no state), and each handle is the caller's own state, which survives
+the meta-estimator's refit and free as a Python reference does. A cache of clones inside the META state was rejected:
+(1) the handles are the CALLER's to free (mojolearn_member_free), so a cached handle handed out twice is freed twice
+or held by a freed owner; reference-counted holders (core/member_state_table.mojo `member_state_hold`) defer a FREE
+but never survive a REFIT of the holder, whose nested states `_drop_states` frees; (2) invalidating at refit would
+leave a caller's earlier handles dangling, which Python never does. Adapters that expose the attribute as a property
+read it once per access of the whole list (the generated runtimes cache nothing: a user who wants the list twice keeps
+the handles).
+
+THE TRAINING ROWS OF A CLONE (kNN, a kernel estimator, GP: MEMBER_BORROWS_FIT kinds). The clone's IMPORT copies every
+block, so a clone of a neighbors member holds its own copy of the training set: O(rows x features) per clone per read.
+Shared read-only storage was weighed and rejected: the one lent form the ABI has (MEMBER_REFS_LENT on IMPORT) is read
+by three members only (hierarchy, Spectral, Gp) and pins words of the META's nested state, which the META's next fit or
+FREE releases while the caller's handle must outlive both (a Python reference to an old fitted KNeighborsClassifier
+keeps its own `_fit_X`). The copy is therefore the contract, bounded by the read: it is paid once per read of a handle
+attribute, never by a fit, a predict or any other operation, and only by the caller who asks for the handles.
+
+IS A FITTED CLONE SAFE FOR AN ESTIMATOR THAT KEEPS READING ITS TRAINING ARRAYS (MEMBER_BORROWS_FIT: neighbors, GP,
+kernel ridge ...)? Yes, by THE LIFETIME RULE (core/member_abi.mojo): the C owner's fit sends MEMBER_EXPORT_OWN to the
+meta-estimator after its fit (core/member_host_door.mojo, a kind with MEMBER_BORROWS_FIT, which every META kind
+answers), and the META member forwards it to every nested state (core/ensemble_member.mojo `_export`), so a nested
+state reads only words it owns; its exported block VIEWS point into those words, and IMPORT without
+MEMBER_REFS_LENT (flags 0 here) COPIES every block into the new state. The clone therefore holds its own copy of the
+training rows and outlives the meta-estimator. (Lane E1c's doubt, answered by reading those three places; RUN OWED:
+the smoke case "a clone predicts after the meta-estimator is freed".)
+
+THE PUBLICATION BLOCKS. A member's walk by index may hand out derived PUBLICATION views (coef_ / intercept_ computed
+from its own weight words) that its IMPORT refuses (glm/logistic_member.mojo `_import`: "imports its scalars and weight
+blocks, not block 1"; lane E0's DEVIATION 2). The walk imports every block in order; a refusal of a non-final block
+named MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT or MEMBER_BLOCK_FEATURE_IMPORTANCES (the shared names a member derives
+from what it imports) is passed over, and the final block's MEMBER_IMPORT_DONE check still refuses an incomplete
+state in the member's words (RESULT p3-e0b SHARED NEEDS: the member owners make IMPORT pass over their own derived
+blocks, as the ABI's RESTORE contract says; then this tolerance goes).
+
+C_PENDING (refused in words): a nested META member as a clone (a whole META state's copy: core/member_host_door.mojo
+makes no ENSEMBLE state by name; the clone needs the plan store copy and every nested state's walk); THE BATCHED ROUTE
+of a Bagging (its one forest holds every member tree: estimators_ as tree states needs the forest member's per-tree
+export); IterativeImputer's initial_imputer_ (a SimpleImputer state made from the kept statistics needs the Prep
+member's import of them) and its built-in estimator's steps (BayesianRidge states made from the ridge's run words).
+
+SECOND BINARY: compiled into the C library only (it reads the C state table); no state of its own. Cost: once per
+attribute read: one construction, one walk of the nested state's blocks (one copy each) and one mint per handle;
+nothing per call, fit or row of any other operation. Serial by nature: a handful of nested members, each a metadata
+construction and a block copy (the member's IMPORT copies over its own row tasks).
+"""
+from std.memory import bitcast
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_call,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FREE, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_F64, MEMBER_I64,
+)
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_host_door import member_host_new_named
+from core.member_labels import MemberLabels
+from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
+)
+from core.member_state_table import MemberStatePtr, member_state_mint, member_state_find, member_state_release
+from core.result_store import ResultArray
+from ensemble.ensemble_member import (
+    MetaStateView, meta_state_view, META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER,
+    META_STACK_REGRESSOR, META_OVR, META_CALIBRATED, META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER,
+    META_ADA_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
+    META_ITERIMP,
+)
+from x_prep.meta_iterimp_owner import MetaIterImpSteps, meta_iterimp_steps
+from xtrees.trees_boost_run import _sub_seed
+
+comptime _PENDING = "NotImplementedError: mojolearn core C API: "
+
+
+# ------------------------------------------------------------ the walk and the clone (ONE body: every handle attribute)
+
+
+def _derived(block: Int) -> Bool:
+    """A shared PUBLICATION block name a member derives from what it imports (module note)."""
+    return block == MEMBER_BLOCK_COEF or block == MEMBER_BLOCK_INTERCEPT or block == MEMBER_BLOCK_FEATURE_IMPORTANCES
+
+
+def meta_fitted_copy(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state: Int) raises:
+    """THE FITTED STATE COPIED (the save / restore walk of capi/mojolearn_core.h `mojolearn_member_export` /
+    `_import`, in core; lane E1c's `_copy_fitted`, moved here as the one body): every block of `src_state` exported by
+    index and imported by its name into `dst_state` (COPIED in: flags 0, no MEMBER_REFS_LENT), the last with
+    MEMBER_IMPORT_DONE and the fit's class count (`src.classes`); a derived publication block an IMPORT refuses is
+    passed over (module note). Once per clone; one copy of the fitted blocks."""
+    var probe = MemberCall(src.route, src_state)
+    probe.block = 0
+    probe.flags = MEMBER_BLOCK_BY_INDEX
+    _ = member_call(src.member, MEMBER_OP_EXPORT, probe)
+    var count = probe.out_cols
+    if count < 1:
+        raise Error("RuntimeError: mojolearn core C API: the fitted nested estimator exports no fitted block")
+    for i in range(count):  # driver-loop: over the nested state's fitted blocks (once per clone)
+        var out = MemberCall(src.route, src_state)
+        out.block = i
+        out.flags = MEMBER_BLOCK_BY_INDEX
+        _ = member_call(src.member, MEMBER_OP_EXPORT, out)
+        var view = out.dst
+        if view.rows > 1 and (view.stride != view.cols or view.offset != 0):
+            raise Error("RuntimeError: mojolearn core C API: block " + String(i) + " of the fitted nested estimator is "
+                + "not a dense row-major view (stride " + String(view.stride) + ")")
+        var last = i == count - 1
+        var into = MemberCall(dst.route, dst_state)
+        into.block = out.block  # the block's name, as the walk answers it
+        into.flags = MEMBER_IMPORT_DONE if last else 0
+        into.classes = src.classes
+        into.x = MemberMatrix(view.data, view.rows, view.cols, view.dtype)
+        try:
+            _ = member_call(dst.member, MEMBER_OP_IMPORT, into)
+        except error:
+            if last or not _derived(out.block):
+                raise error^
+            # a derived publication block this member's IMPORT does not take (module note): passed over
+
+
+def meta_named_state(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
+    """(lane lack-a3) A NEW C state of schema estimator `index` made by name with `keys` / `values` and minted (no fit:
+    a specification such as a search's scorer_, a make_scorer state); its handle, which the CALLER OWNS. On a refused
+    mint the state is freed. Once per handle read."""
+    var made = member_host_new_named(index, keys, values)
+    var kept = MemberSchemaRecord()
+    swap(kept, made.record)
+    try:
+        return member_state_mint(made.plan.copy(), made.state, kept^)
+    except error:
+        var free = MemberCall(made.plan.route, made.state)
+        try:
+            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass  # best effort: the first refusal is raised
+        raise error^
+
+
+def meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue], src: MemberPlan, src_state: Int,
+                      labels: List[MemberLabels]) raises -> Int:
+    """A NEW C state of schema estimator `index` made by name with `keys` / `values`, the fitted nested state
+    `src_state` (on `src`) copied into it (`meta_fitted_copy`), `labels` kept as its fit's classes (none: a regressor,
+    or a classifier answering class codes), minted in the state table: its handle, which the CALLER OWNS (module note).
+    On a refusal the new state is freed and nothing is minted. Once per handle read."""
+    if index < 0:
+        raise Error("RuntimeError: mojolearn core C API: a fitted nested estimator was not made by name (no schema "
+            + "estimator to clone it from)")
+    if schema_estimator_ref(index)[].family == MEMBER_FAMILY_ENSEMBLE:
+        raise Error(_PENDING + "a fitted nested meta-estimator is not handed out as a state yet (owed: a META state's "
+            + "whole copy, its plan store entry and every nested state's walk; core/meta_admit_result.mojo)")
+    var made = member_host_new_named(index, keys, values)
+    var handle = 0
+    try:
+        meta_fitted_copy(src, src_state, made.plan, made.state)
+        if len(labels) > 0:
+            made.record.keep_labels(labels[0].copy())
+        var kept = MemberSchemaRecord()
+        swap(kept, made.record)
+        handle = member_state_mint(made.plan.copy(), made.state, kept^)
+    except error:
+        var free = MemberCall(made.plan.route, made.state)
+        try:
+            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass  # best effort: the first refusal is raised
+        raise error^
+    return handle
+
+
+# ------------------------------------------------------------ RESULT arrays
+
+
+def _i64_field(var name: String, values: List[Int]) -> ResultArray:
+    var data = List[UInt8](capacity=8 * len(values))
+    for i in range(len(values)):  # driver-loop: over one field's values (once per read)
+        var bits = UInt64(values[i]) if values[i] >= 0 else ~UInt64(-values[i] - 1)
+        for b in range(8):  # small-loop(one int64's bytes, little-endian)
+            data.append(UInt8((bits >> UInt64(8 * b)) & 255))
+    return ResultArray(name^, MEMBER_I64, 1, len(values), 0, data^)
+
+
+def _handles_result(var name: String, handles: List[Int], families: List[Int]) -> List[ResultArray]:
+    """The one form (module note): `name` int64 [n] handles the caller owns, `family` int64 [n]."""
+    var out = List[ResultArray]()
+    out.append(_i64_field(name^, handles))
+    out.append(_i64_field(String("family"), families))
+    return out^
+
+
+def _release_all(handles: List[Int], families: List[Int]):
+    """A read that refuses after some clones were minted frees them (nothing is handed out half): each one's member
+    FREE, then its state-table entry released (core/member_state_table.mojo `member_state_release`, as the C free)."""
+    for i in range(len(handles)):  # small-loop(the clones minted so far)
+        if handles[i] == 0:
+            continue
+        try:
+            var entry = member_state_find(handles[i])
+            var free = MemberCall(entry[].plan.route, entry[].state)
+            _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
+            member_state_release(handles[i])
+        except:
+            pass
+    _ = len(families)
+
+
+# ------------------------------------------------------------ labels of a clone
+
+
+def _code_labels(held: List[Int32], k: Int) -> List[MemberLabels]:
+    """The labels a member fitted on class CODES holds (the Python PACK's `_codes_list(held, k)`): its held codes,
+    or 0 .. k-1; none for a regressor (k 0)."""
+    var out = List[MemberLabels]()
+    if k < 1:
+        return out^
+    var words = List[UInt64]()
+    if len(held) > 0:
+        for c in range(len(held)):  # small-loop(a unit's held classes)
+            words.append(bitcast[DType.uint64](Int64(Int(held[c]))))
+    else:
+        for c in range(k):  # small-loop(the classes)
+            words.append(bitcast[DType.uint64](Int64(c)))
+    out.append(MemberLabels(MEMBER_I64, words^))
+    return out^
+
+
+def _own_labels(record: MemberSchemaRecord, output: Int, held: List[Int32], k: Int) -> List[MemberLabels]:
+    """The labels of a member fitted on the meta-estimator's own classes (an RFE's estimator_, a calibrated pair's
+    base, a MultiOutputClassifier's output `output`): the meta-estimator's numeric labels of that output at the held
+    codes; class codes when the fit was given codes (no labels kept) or its labels are TEXT."""
+    var out = List[MemberLabels]()
+    if k < 1:
+        return out^
+    if output >= len(record.labels) or record.labels[output].is_text():
+        return _code_labels(held, k)
+    ref labels = record.labels[output]
+    if len(held) == 0:
+        out.append(labels.copy())
+        return out^
+    var words = List[UInt64]()
+    for c in range(len(held)):  # small-loop(a unit's held classes)
+        words.append(labels.words[Int(held[c])])
+    out.append(MemberLabels(labels.dtype, words^))
+    return out^
+
+
+def _held(view: MetaStateView, u: Int) -> List[Int32]:
+    return view.held[u].copy() if u < len(view.held) else List[Int32]()
+
+
+def _seeded(keys: List[String], values: List[SchemaValue], seed: Int, mut out_keys: List[String],
+            mut out_values: List[SchemaValue]):
+    """The nested values with random_state = `seed` (a Bagging's / an AdaBoost's member: the Python PACK's
+    `_pack_member(..., _sub_seed(seed, u))`)."""
+    out_keys = keys.copy()
+    out_values = values.copy()
+    var value = SchemaValue(SCHEMA_VALUE_INT, Float64(seed), Int64(seed), String(""))
+    for i in range(len(out_keys)):  # small-loop(the nested estimator's named values)
+        if out_keys[i] == "random_state":
+            out_values[i] = value.copy()
+            return
+    out_keys.append(String("random_state"))
+    out_values.append(value^)
+
+
+# ------------------------------------------------------------ THE ATTRIBUTES
+
+
+def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[ResultArray]:
+    """The handle-valued attribute `name` of the fitted META state `entry` (module note) as RESULT arrays; refused in
+    Python's AttributeError words for an attribute the class does not have (core/meta_admit_named.mojo
+    `meta_admit_result` hands a search's to core/meta_admit_search.mojo). Once per read."""
+    ref record = entry[].record
+    if len(entry[].plan.params) > 0 and Int(entry[].plan.params[0]) == META_ITERIMP:
+        return _iterimp_result(entry, name)
+    var view = meta_state_view(entry[].state)
+    var kind = view.kind
+    var vote = kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR
+    var stack = kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR
+    var handles = List[Int]()
+    var families = List[Int]()
+    try:
+        if name == "estimators_" and (vote or stack or kind == META_OVR or kind == META_MULTI_CLASSIFIER
+                                      or kind == META_MULTI_REGRESSOR or kind == META_BAG_CLASSIFIER
+                                      or kind == META_BAG_REGRESSOR or kind == META_ADA_CLASSIFIER
+                                      or kind == META_ADA_REGRESSOR):
+            var count = view.bases if stack else len(view.states)
+            if (kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR) and view.batched:
+                raise Error(_PENDING + record.name + ".estimators_ of THE BATCHED ROUTE is not handed out yet (its "
+                    + "one forest holds every member tree; owed: the forest member's per-tree export into tree states, "
+                    + "core/meta_admit_result.mojo); bootstrap_features=True or a max_features below 1.0 fits the "
+                    + "members one by one")
+            for u in range(count):  # driver-loop: over the fitted nested members (one clone each)
+                handles.append(_clone_unit(record, view, u))
+                families.append(view.plans[u].family)
+            return _handles_result(String("estimators_"), handles, families)
+        if name == "named_estimators_" and (vote or stack):
+            var listed = _record_value(record, "estimators")
+            var u = 0
+            for j in range(len(listed.handles)):  # small-loop(the estimators the state was made with)
+                if Int(listed.handles[j]) == SCHEMA_HANDLE_DROP:
+                    handles.append(0)
+                    families.append(-1)
+                    continue
+                handles.append(_clone_unit(record, view, u))
+                families.append(view.plans[u].family)
+                u += 1
+            return _handles_result(String("named_estimators_"), handles, families)
+        if name == "final_estimator_" and stack:
+            handles.append(_clone_unit(record, view, view.bases))
+            families.append(view.plans[view.bases].family)
+            return _handles_result(String("final_estimator_"), handles, families)
+        if name == "calibrated_classifiers_" and kind == META_CALIBRATED:
+            for u in range(len(view.states)):  # driver-loop: over the kept pairs (one clone of each base)
+                handles.append(_clone_unit(record, view, u))
+                families.append(view.plans[u].family)
+            return _handles_result(String("calibrated_classifiers_"), handles, families)
+        if name == "classes_" and kind == META_MULTI_CLASSIFIER:
+            return _multi_classes(record, view)
+        if name == "estimator_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR):
+            handles.append(_clone_unit(record, view, 0))
+            families.append(view.plans[0].family)
+            return _handles_result(String("estimator_"), handles, families)
+    except error:
+        _release_all(handles, families)
+        raise error^
+    raise Error("AttributeError: '" + record.name + "' object has no attribute '" + name + "'")
+
+
+def _multi_classes(record: MemberSchemaRecord, view: MetaStateView) raises -> List[ResultArray]:
+    """MultiOutputClassifier.classes_ (a list of each output's sorted labels, `_trees_multioutput.py`): `classes_`
+    float64, every output's labels one output after the other, and `class_counts` int64 [t]. A fit given class
+    codes (no labels kept) answers each output's codes 0 .. count-1; TEXT labels are one column only (refused at fit)."""
+    var values = List[Float64]()
+    var counts = List[Int]()
+    var outputs = len(view.states)
+    for j in range(outputs):  # small-loop(the outputs)
+        var count = view.plans[j].classes if j < len(view.plans) else 0
+        if j < len(record.labels) and not record.labels[j].is_text():
+            ref labels = record.labels[j]
+            count = labels.count()
+            for c in range(count):  # small-loop(one output's classes)
+                if labels.dtype == MEMBER_I64:
+                    values.append(Float64(Int(bitcast[DType.int64](labels.words[c]))))
+                else:
+                    values.append(bitcast[DType.float64](labels.words[c]))
+        else:
+            for c in range(count):  # small-loop(one output's class codes)
+                values.append(Float64(c))
+        counts.append(count)
+    var data = List[UInt8](capacity=8 * len(values))
+    for i in range(len(values)):  # driver-loop: over the labels (once per read)
+        var bits = bitcast[DType.uint64](values[i])
+        for b in range(8):  # small-loop(one float64's bytes, little-endian)
+            data.append(UInt8((bits >> UInt64(8 * b)) & 255))
+    var out = List[ResultArray]()
+    out.append(ResultArray(String("classes_"), MEMBER_F64, 1, len(values), 0, data^))
+    out.append(_i64_field(String("class_counts"), counts))
+    return out^
+
+
+def _nested_of(view: MetaStateView, u: Int) -> Int:
+    """The record's nested estimator (its schema index, keys, values) nested member `u` was cloned from: a vote's
+    and a stack's members in order (the final last), every unit kind's one base."""
+    var kind = view.kind
+    if (kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR or kind == META_STACK_CLASSIFIER
+            or kind == META_STACK_REGRESSOR):
+        return u
+    return 0
+
+
+def _clone_unit(record: MemberSchemaRecord, view: MetaStateView, u: Int) raises -> Int:
+    """Nested member `u` of `view` cloned (`meta_fitted_clone`) from the nested estimator it was made from, with the
+    labels the Python PACK gives that member (module note) and a Bagging's / an AdaBoost's sub-seed."""
+    if u < 0 or u >= len(view.states) or view.states[u] == 0:
+        raise Error("RuntimeError: mojolearn core C API: the meta-estimator holds no fitted nested member " + String(u))
+    var n = _nested_of(view, u)
+    if n >= len(record.nested_index):
+        raise Error("RuntimeError: mojolearn core C API: the meta-estimator's record holds no nested estimator " + String(n))
+    var kind = view.kind
+    var k = view.classes
+    var labels = List[MemberLabels]()
+    if kind == META_OVR:
+        var two: List[Int32] = [Int32(0), Int32(1)]
+        labels = _code_labels(two, 2)
+    elif kind == META_RFE_CLASSIFIER or kind == META_CALIBRATED:
+        labels = _own_labels(record, 0, _held(view, u), k)
+    elif kind == META_MULTI_CLASSIFIER:
+        var outputs_k = view.plans[u].classes
+        labels = _own_labels(record, u, _held(view, u), outputs_k)
+    elif (kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER
+          or kind == META_ADA_CLASSIFIER):
+        labels = _code_labels(_held(view, u), k)
+    if (kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR or kind == META_ADA_CLASSIFIER
+            or kind == META_ADA_REGRESSOR) and view.seed >= 0:
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _seeded(record.nested_keys[n], record.nested_values[n], _sub_seed(view.seed, u), keys, values)
+        return meta_fitted_clone(record.nested_index[n], keys, values, view.plans[u], view.states[u], labels)
+    return meta_fitted_clone(record.nested_index[n], record.nested_keys[n], record.nested_values[n], view.plans[u],
+                             view.states[u], labels)
+
+
+def _record_value(record: MemberSchemaRecord, name: String) -> SchemaValue:
+    """The state's named value `name` (an ESTIMATOR_LIST's handles and names), else an empty list."""
+    for i in range(len(record.keys)):  # small-loop(the state's named values)
+        if record.keys[i] == name:
+            return record.values[i].copy()
+    return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, 0.0, String(""))
+
+
+def _iterimp_result(entry: MemberStatePtr, name: String) raises -> List[ResultArray]:
+    """IterativeImputer's handle attributes: `imputation_sequence_` over a supplied estimator (each step's fitted
+    estimator cloned, a classifier step with its classes; `feat_idx`, `neighbor_feat_idx`, `neighbor_counts`);
+    the built-in estimator's steps and `initial_imputer_` refused in words (module note C_PENDING)."""
+    ref record = entry[].record
+    if name == "initial_imputer_":
+        raise Error(_PENDING + "IterativeImputer.initial_imputer_ is not handed out as a state yet (owed: a "
+            + "SimpleImputer state made from the kept statistics_, the Prep member's IMPORT of its statistics block; "
+            + "core/meta_iterimp_owner.mojo keeps them)")
+    if name != "imputation_sequence_":
+        raise Error("AttributeError: 'IterativeImputer' object has no attribute '" + name + "'")
+    var steps = meta_iterimp_steps(entry[].state)
+    if not steps.member:
+        raise Error(_PENDING + "IterativeImputer.imputation_sequence_ of the built-in estimator is not handed out as "
+            + "states yet (owed: a BayesianRidge state per step made from the ridge's fitted vectors in the kept run "
+            + "words, core/meta_iterimp_owner.mojo `seq_coef` / `seq_inter`, by the linear member's IMPORT); give "
+            + "estimator=BayesianRidge() to read the steps")
+    if len(record.nested_index) < 1:
+        raise Error("RuntimeError: mojolearn core C API: the IterativeImputer's record holds no nested estimator")
+    var handles = List[Int]()
+    var families = List[Int]()
+    var feats = List[Int]()
+    var neighbors = List[Int]()
+    var counts = List[Int]()
+    try:
+        for s in range(len(steps.states)):  # driver-loop: over the fitted imputation steps (one clone each)
+            var plan = steps.plan.copy()
+            var labels = List[MemberLabels]()
+            if s < len(steps.classes) and len(steps.classes[s]) > 0:
+                plan.classes = len(steps.classes[s])
+                var words = List[UInt64]()
+                for c in range(len(steps.classes[s])):  # small-loop(a classifier step's class values)
+                    words.append(bitcast[DType.uint64](Float64(steps.classes[s][c])))
+                labels.append(MemberLabels(MEMBER_F64, words^))
+            handles.append(meta_fitted_clone(record.nested_index[0], record.nested_keys[0], record.nested_values[0],
+                                             plan, steps.states[s], labels))
+            families.append(plan.family)
+            feats.append(steps.features[s])
+            counts.append(len(steps.neighbors[s]))
+            for q in range(len(steps.neighbors[s])):  # small-loop(one step's neighbour features)
+                neighbors.append(steps.neighbors[s][q])
+    except error:
+        _release_all(handles, families)
+        raise error^
+    var out = _handles_result(String("imputation_sequence_"), handles, families)
+    out.append(_i64_field(String("feat_idx"), feats))
+    out.append(_i64_field(String("neighbor_feat_idx"), neighbors))
+    out.append(_i64_field(String("neighbor_counts"), counts))
+    return out^

@@ -7,7 +7,7 @@
       "doc": "Evaluate an estimator by cross-validation and return one score per fold.",
       "signature": ["estimator", "X", "y", "*", "cv", "scoring", "groups", "n_jobs", "error_score", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.msel.cv.v1", "operation": 0, "host": "core/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 25, "floats": 2},
+      "entry": {"table": "mojolearn.msel.cv.v1", "operation": 0, "host": "model_selection/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 25, "floats": 2},
       "takes_estimator": true,
       "entry_result": true,
       "result_object": true,

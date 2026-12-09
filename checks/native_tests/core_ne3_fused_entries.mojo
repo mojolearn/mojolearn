@@ -51,12 +51,12 @@ from std.math import exp, log, sqrt, cos
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.neighbors_native_driver import XnDriver
-from core.ocsvm_plan import (
+from neighbors.neighbors_native_driver import XnDriver
+from svm.ocsvm_plan import (
     OcWeights, OcFitState, oc_f32_address, oc_i32_address, oc_take_rows, oc_kernel, oc_variance,
     oc_kernel_product, oc_fused_labels, oc_decision,
 )
-from core.nearest_centroid_plan import NcFitPlan, NcQueryPlan, NcLabelCodes
+from neighbors.nearest_centroid_plan import NcFitPlan, NcQueryPlan, NcLabelCodes
 from neighbors.neighbors_local_run import nc_proba_mode
 from neighbors.neighbors_graph_run import XnOpRequest, xn_f32_word
 from neighbors.neighbors_semi_run import (
