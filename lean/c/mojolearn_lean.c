@@ -2428,14 +2428,12 @@ static const char *ml_inputs_sparse(ml_input *x, ml_input *y, ml_input *w, int64
         x->a.sp.flags |= MOJOLEARN_SPARSE_DENSIFY;
         x->a.sp.reserved = 0;
     }
-    if (x->given && !x->a.sparse && x->a.rank == 4) {
+    if (x->given && !x->a.sparse && x->a.rank == 4 && (inputs & MOJOLEARN_INPUT_X4)) {
         /* ABI 15 (lane forms-b round 2, MOJOLEARN_INPUT_X4: a CNN's n x c x h x w images): a Lean NDArray is dense
          * row-major, so the same buffer IS the n x (c * h * w) C-order matrix the core reads: described as that (no
-         * copy). Any other method's X is a matrix or rows x steps x features: refused before the call. */
-        if (!(inputs & MOJOLEARN_INPUT_X4)) {
-            return ml_fail("X of rank 4 (n x c x h x w) is taken only by a method of images; this method takes a "
-                           "matrix or a rows x steps x features array");
-        }
+         * copy). (Deleted, lane thin5-g3: this file's refusal of a rank-4 X for every other method. Such an X goes as
+         * its rank-4 strided descriptor: an x_lead_rows / x_any_rank method takes it, any other is refused by the
+         * core in its words, mojolearn_member_output_form_x / the call's strided admission.) */
         int64_t chw = x->a.ext[1] * x->a.ext[2] * x->a.ext[3];
         x->a.rank = 2;
         x->a.ext[1] = chw;
