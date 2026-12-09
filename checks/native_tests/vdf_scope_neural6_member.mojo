@@ -47,7 +47,7 @@ from core.member_abi import (
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
     MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX,
 )
-from x_decomp.decomposition_member import (
+from decomposition.decomposition_member import (
     decomposition_member_v2, DECOMP_ROUTE_FUSED, DECOMP_ROUTE_RANDOMIZED, DECOMP_ROUTE_RESIDENT,
     DECOMP_ROUTE_FOLD, DECOMP_ROUTE_XD_STORE,
 )

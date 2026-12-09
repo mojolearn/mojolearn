@@ -18,7 +18,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
-from x_decomp.decomposition_member import decomposition_member_v2
+from decomposition.decomposition_member import decomposition_member_v2
 from extratrees.extra_trees_member import extra_trees_member_v2
 from ensemble.forest_member import forest_member_v2
 from svm.kernel_svm_member import kernel_svm_member_v2
@@ -38,7 +38,7 @@ from gaussian_process.gp_member import gp_member_v2
 from training.mlp_member import mlp_member_v2
 from sequence.sequence_member import sequence_member_v2
 from x_cnn.cnn_member import cnn_member_v2
-from x_decomp.pls_member import pls_member_v2
+from decomposition.pls_member import pls_member_v2
 from tsa.forecast_member import forecast_member_v2
 from sequence.forecast_seq_member import forecast_seq_member_v2
 from core.member_abi import (

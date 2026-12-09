@@ -64,7 +64,7 @@ def pls_host_admit(operation: Int, x: MemberMatrix, y: MemberMatrix, est: String
         same words, core/decomp_kit_run.mojo `borrow_tested`): every operation (fit, predict, transform,
         inverse_transform);
       y finite at a fit ("Input y contains NaN or infinity (<estimator>).", the door's `public_target` refusal).
-    Left to the member (x_decomp/pls_member.mojo `_fit`, on every path): the sample counts of X and y, n >= 2,
+    Left to the member (decomposition/pls_member.mojo `_fit`, on every path): the sample counts of X and y, n >= 2,
     1 <= n_components <= bound, the query widths. `y is None` is the C API's missing required input."""
     _finite_or_refuse(x, est, "X")
     if operation == MEMBER_OP_FIT:

@@ -88,9 +88,9 @@ from x_decomp.seam_linalg import (
     seam_linalg_native,
 )
 # PLS
-from x_decomp.pls_member import pls_member_v2
+from decomposition.pls_member import pls_member_v2
 # Decomposition: PCA, TruncatedSVD
-from x_decomp.decomposition_member import (
+from decomposition.decomposition_member import (
     decomposition_member_v2, DECOMP_ROUTE_FUSED, DECOMP_ROUTE_TSQR, DECOMP_ROUTE_TSQR_MISSING, DECOMP_ROUTE_RANDOMIZED,
     DECOMP_ROUTE_RESIDENT, DECOMP_KIND_PCA,
 )
@@ -102,7 +102,7 @@ from decomposition.pca_native_device import PCADeviceKernels, pca_device_native_
 from decomposition.tsvd_native_host import TSVDHostKernels, tsvd_host_native_v1
 from decomposition.tsvd_native_device import TSVDDeviceKernels, tsvd_device_native_v1
 # XDecomp
-from x_decomp.xdecomp_member import (
+from decomposition.xdecomp_member import (
     xdecomp_member_v2, XDECOMP_ROUTE_RESIDENT, XDECOMP_ROUTE_NMF_INVERSE, XDECOMP_ROUTE_POOL,
     XDECOMP_ROUTE_KIT_RESIDENT, XDECOMP_ROUTE_KIT_SHIFT,
     XDECOMP_KIND_ISOMAP, XDECOMP_KIND_LLE, XDECOMP_KIND_MDS, XDECOMP_KIND_CMDS, XDECOMP_LLE_HELPER_WORD,
@@ -175,7 +175,7 @@ def _xdecomp_table(mode: Int, vendor: Int) raises -> EntryRef:
 
 
 def pls_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
-    """PLSRegression / PLSCanonical / CCA (x_decomp/pls_member.mojo: `entry`, `flags`, `fifth`): the x_decomp table,
+    """PLSRegression / PLSCanonical / CCA (decomposition/pls_member.mojo: `entry`, `flags`, `fifth`): the x_decomp table,
     flags = 1 (keyed) | 2 (resident: a GPU image) | DK_HAS_* << 2; on a GPU column the image's device pool as the
     scope transport in `fifth` with SEQ_ROUTE_STORE, as `_pls_route` adds it (read only under a scope, which no C
     call carries: the plain X path is the same)."""
