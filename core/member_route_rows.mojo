@@ -29,7 +29,7 @@ public call (C, compile-time names), never per row. Serial by nature.
 """
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef
-from preprocessing.scaler_member import SCALER_ROUTE_DIRECT, SCALER_ROUTE_STORE
+from core.scaler_route_words import SCALER_ROUTE_DIRECT, SCALER_ROUTE_STORE  # lane untangle-front: moved unchanged
 
 
 @always_inline

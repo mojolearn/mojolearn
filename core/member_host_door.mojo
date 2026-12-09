@@ -161,7 +161,7 @@ from core.member_partial_classes import (
     member_partial_classes_refused, member_partial_classes_codes, member_partial_labels, member_labels_given_order,
     member_labels_given_value, member_labels_in_order,
 )
-from model_selection.split_grid import split_grid_words
+from core.split_grid_words import split_grid_words  # lane untangle-front: moved unchanged out of model_selection/
 from x_prep.prep_target_splits import PrepSplitsHeld, prep_target_splits, prep_target_cv_capture
 from core.gbdt_names import gbdt_schema_names  # lane split-seams-a: the model-free alias table (moved unchanged)
 from core.member_names import member_feature_names
@@ -174,7 +174,7 @@ from core.member_schema_state import (
 from core.seam_metrics import (
     seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2, seam_score_r2_weighted,
 )
-from metrics.metrics_reg_run import reg_check_weights
+from core.reg_check_weights import reg_check_weights  # lane untangle-front: moved unchanged out of metrics/
 from core.member_route_resolve import member_route_refusal, member_route_serves
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_decode_rows, member_labels_codes,
