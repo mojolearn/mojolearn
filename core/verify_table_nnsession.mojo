@@ -8180,6 +8180,8 @@ def _lane_155() raises -> VerifyLane:
     lane.calls.append(call_7^)
     var call_8 = VerifyCall(String(""))
     call_8.function = String("optimize.minimize")
+    call_8.keys.append(String("fun"))
+    call_8.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
     call_8.ref_keys.append(String("user_objective"))
     call_8.ref_calls.append(7)
     call_8.keys.append(String("method"))
@@ -8243,6 +8245,8 @@ def _lane_156() raises -> VerifyLane:
     lane.calls.append(call_7^)
     var call_8 = VerifyCall(String(""))
     call_8.function = String("optimize.minimize")
+    call_8.keys.append(String("fun"))
+    call_8.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
     call_8.ref_keys.append(String("user_objective"))
     call_8.ref_calls.append(7)
     call_8.keys.append(String("method"))
@@ -8552,8 +8556,10 @@ def _lane_159() raises -> VerifyLane:
     call_10.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
     call_10.keys.append(String("shuffle"))
     call_10.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    call_10.arrays.append(VerifyArray(String("targets"), 0, _shape([Int64(4), Int64(1)]), verify_hex_bytes(String("0000803f000000bf0000803e0000403f"))))
+    call_10.keys.append(String("targets"))
+    call_10.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     call_10.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("0000003f000080be0000803f0000403f000000bf0000803e000080bf0000003e0000003f0000803e0000403f000040bf"))))
+    call_10.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(4), Int64(1)]), verify_hex_bytes(String("0000803f000000bf0000803e0000403f"))))
     call_10.tamper = True
     lane.calls.append(call_10^)
     var call_11 = VerifyCall(String("run"))
@@ -24420,7 +24426,23 @@ def _lane_388() raises -> VerifyLane:
     call_7.ref_keys.append(String("param"))
     call_7.ref_calls.append(0)
     call_7.digest = True
+    call_7.keep_picks.append(String("json:state:momentum_buffer"))
     lane.calls.append(call_7^)
+    var call_8 = VerifyCall(String("numpy"))
+    call_8.ref_keys.append(String("h"))
+    call_8.ref_calls.append(8)
+    call_8.digest = True
+    lane.calls.append(call_8^)
+    var call_9 = VerifyCall(String("numpy"))
+    call_9.ref_keys.append(String("h"))
+    call_9.ref_calls.append(0)
+    call_9.digest = True
+    lane.calls.append(call_9^)
+    var call_10 = VerifyCall(String("learning_rate"))
+    call_10.ref_keys.append(String("optimizer"))
+    call_10.ref_calls.append(4)
+    call_10.digest = True
+    lane.calls.append(call_10^)
     lane.digest_call = 7
     return lane^
 
@@ -24480,7 +24502,29 @@ def _lane_389() raises -> VerifyLane:
     call_7.ref_keys.append(String("param"))
     call_7.ref_calls.append(0)
     call_7.digest = True
+    call_7.keep_picks.append(String("json:state:exp_avg"))
+    call_7.keep_picks.append(String("json:state:exp_avg_sq"))
     lane.calls.append(call_7^)
+    var call_8 = VerifyCall(String("numpy"))
+    call_8.ref_keys.append(String("h"))
+    call_8.ref_calls.append(8)
+    call_8.digest = True
+    lane.calls.append(call_8^)
+    var call_9 = VerifyCall(String("numpy"))
+    call_9.ref_keys.append(String("h"))
+    call_9.ref_calls.append(9)
+    call_9.digest = True
+    lane.calls.append(call_9^)
+    var call_10 = VerifyCall(String("numpy"))
+    call_10.ref_keys.append(String("h"))
+    call_10.ref_calls.append(0)
+    call_10.digest = True
+    lane.calls.append(call_10^)
+    var call_11 = VerifyCall(String("learning_rate"))
+    call_11.ref_keys.append(String("optimizer"))
+    call_11.ref_calls.append(4)
+    call_11.digest = True
+    lane.calls.append(call_11^)
     lane.digest_call = 7
     return lane^
 
@@ -24540,7 +24584,29 @@ def _lane_390() raises -> VerifyLane:
     call_7.ref_keys.append(String("param"))
     call_7.ref_calls.append(0)
     call_7.digest = True
+    call_7.keep_picks.append(String("json:state:exp_avg"))
+    call_7.keep_picks.append(String("json:state:exp_avg_sq"))
     lane.calls.append(call_7^)
+    var call_8 = VerifyCall(String("numpy"))
+    call_8.ref_keys.append(String("h"))
+    call_8.ref_calls.append(8)
+    call_8.digest = True
+    lane.calls.append(call_8^)
+    var call_9 = VerifyCall(String("numpy"))
+    call_9.ref_keys.append(String("h"))
+    call_9.ref_calls.append(9)
+    call_9.digest = True
+    lane.calls.append(call_9^)
+    var call_10 = VerifyCall(String("numpy"))
+    call_10.ref_keys.append(String("h"))
+    call_10.ref_calls.append(0)
+    call_10.digest = True
+    lane.calls.append(call_10^)
+    var call_11 = VerifyCall(String("learning_rate"))
+    call_11.ref_keys.append(String("optimizer"))
+    call_11.ref_calls.append(4)
+    call_11.digest = True
+    lane.calls.append(call_11^)
     lane.digest_call = 7
     return lane^
 
@@ -25281,6 +25347,7 @@ def _lane_414() raises -> VerifyLane:
     call_7.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     call_7.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
     call_7.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
+    call_7.digest = True
     lane.calls.append(call_7^)
     var call_8 = VerifyCall(String("optimizer_state"))
     call_8.ref_keys.append(String("optimizer"))
@@ -25288,8 +25355,25 @@ def _lane_414() raises -> VerifyLane:
     call_8.ref_keys.append(String("param"))
     call_8.ref_calls.append(1)
     call_8.digest = True
+    call_8.keep_picks.append(String("json:state:exp_avg"))
+    call_8.keep_picks.append(String("json:state:exp_avg_sq"))
     lane.calls.append(call_8^)
-    lane.digest_call = 8
+    var call_9 = VerifyCall(String("numpy"))
+    call_9.ref_keys.append(String("h"))
+    call_9.ref_calls.append(9)
+    call_9.digest = True
+    lane.calls.append(call_9^)
+    var call_10 = VerifyCall(String("numpy"))
+    call_10.ref_keys.append(String("h"))
+    call_10.ref_calls.append(10)
+    call_10.digest = True
+    lane.calls.append(call_10^)
+    var call_11 = VerifyCall(String("numpy"))
+    call_11.ref_keys.append(String("h"))
+    call_11.ref_calls.append(1)
+    call_11.digest = True
+    lane.calls.append(call_11^)
+    lane.digest_call = 7
     return lane^
 
 
@@ -25361,6 +25445,7 @@ def _lane_415() raises -> VerifyLane:
     call_8.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     call_8.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
     call_8.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
+    call_8.digest = True
     lane.calls.append(call_8^)
     var call_9 = VerifyCall(String("optimizer_state"))
     call_9.ref_keys.append(String("optimizer"))
@@ -25368,8 +25453,25 @@ def _lane_415() raises -> VerifyLane:
     call_9.ref_keys.append(String("param"))
     call_9.ref_calls.append(1)
     call_9.digest = True
+    call_9.keep_picks.append(String("json:state:exp_avg"))
+    call_9.keep_picks.append(String("json:state:exp_avg_sq"))
     lane.calls.append(call_9^)
-    lane.digest_call = 9
+    var call_10 = VerifyCall(String("numpy"))
+    call_10.ref_keys.append(String("h"))
+    call_10.ref_calls.append(10)
+    call_10.digest = True
+    lane.calls.append(call_10^)
+    var call_11 = VerifyCall(String("numpy"))
+    call_11.ref_keys.append(String("h"))
+    call_11.ref_calls.append(11)
+    call_11.digest = True
+    lane.calls.append(call_11^)
+    var call_12 = VerifyCall(String("numpy"))
+    call_12.ref_keys.append(String("h"))
+    call_12.ref_calls.append(1)
+    call_12.digest = True
+    lane.calls.append(call_12^)
+    lane.digest_call = 8
     lane.same_as = String("identity.graph.broadcast_relu_training")
     return lane^
 
@@ -25442,6 +25544,7 @@ def _lane_416() raises -> VerifyLane:
     call_8.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     call_8.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
     call_8.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
+    call_8.digest = True
     lane.calls.append(call_8^)
     var call_9 = VerifyCall(String("optimizer_state"))
     call_9.ref_keys.append(String("optimizer"))
@@ -25449,8 +25552,25 @@ def _lane_416() raises -> VerifyLane:
     call_9.ref_keys.append(String("param"))
     call_9.ref_calls.append(1)
     call_9.digest = True
+    call_9.keep_picks.append(String("json:state:exp_avg"))
+    call_9.keep_picks.append(String("json:state:exp_avg_sq"))
     lane.calls.append(call_9^)
-    lane.digest_call = 9
+    var call_10 = VerifyCall(String("numpy"))
+    call_10.ref_keys.append(String("h"))
+    call_10.ref_calls.append(10)
+    call_10.digest = True
+    lane.calls.append(call_10^)
+    var call_11 = VerifyCall(String("numpy"))
+    call_11.ref_keys.append(String("h"))
+    call_11.ref_calls.append(11)
+    call_11.digest = True
+    lane.calls.append(call_11^)
+    var call_12 = VerifyCall(String("numpy"))
+    call_12.ref_keys.append(String("h"))
+    call_12.ref_calls.append(1)
+    call_12.digest = True
+    lane.calls.append(call_12^)
+    lane.digest_call = 8
     lane.same_as = String("identity.graph.broadcast_relu_training")
     return lane^
 

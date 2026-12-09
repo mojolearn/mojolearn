@@ -78371,6 +78371,39 @@
                   0.0,
                   0.0
                 ]
+              },
+              {
+                "key": "COV",
+                "dtype": "F64",
+                "rows": 25,
+                "cols": 0,
+                "data": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  1.0
+                ]
               }
             ]
           },
@@ -95778,6 +95811,10 @@
             "function": "optimize.minimize",
             "values": [
               {
+                "key": "fun",
+                "kind": "none"
+              },
+              {
                 "key": "user_objective",
                 "ref": "$uo"
               },
@@ -95945,6 +95982,10 @@
           {
             "function": "optimize.minimize",
             "values": [
+              {
+                "key": "fun",
+                "kind": "none"
+              },
               {
                 "key": "user_objective",
                 "ref": "$uo"
@@ -96747,20 +96788,6 @@
             "tamper": true,
             "arrays": [
               {
-                "key": "targets",
-                "dtype": "F32",
-                "shape": [
-                  4,
-                  1
-                ],
-                "data": [
-                  1.0,
-                  -0.5,
-                  0.25,
-                  0.75
-                ]
-              },
-              {
                 "key": "arrays",
                 "dtype": "F32",
                 "shape": [
@@ -96780,6 +96807,20 @@
                   0.25,
                   0.75,
                   -0.75
+                ]
+              },
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  1
+                ],
+                "data": [
+                  1.0,
+                  -0.5,
+                  0.25,
+                  0.75
                 ]
               }
             ],
@@ -96807,6 +96848,11 @@
                 "key": "shuffle",
                 "kind": "bool",
                 "integer": 0
+              },
+              {
+                "key": "targets",
+                "kind": "bool",
+                "integer": 1
               }
             ]
           },
@@ -125237,7 +125283,7 @@
       "name": "identity.m-gridsearch-methods.transform",
       "verify": {
         "estimator": "GridSearchCV",
-        "fixture": "shared",
+        "fixture": "counts",
         "fit_method": "fit",
         "fit_form": "xy",
         "before_fit": false,
@@ -222290,6 +222336,39 @@
                 "ref": "$x"
               }
             ],
+            "also": {
+              "$m": "json:state:momentum_buffer"
+            },
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$m"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$x"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "learning_rate",
+            "values": [
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              }
+            ],
             "digest": true
           }
         ]
@@ -222440,6 +222519,50 @@
                 "ref": "$x"
               }
             ],
+            "also": {
+              "$m": "json:state:exp_avg",
+              "$v": "json:state:exp_avg_sq"
+            },
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$m"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$v"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$x"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "learning_rate",
+            "values": [
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              }
+            ],
             "digest": true
           }
         ]
@@ -222588,6 +222711,50 @@
               {
                 "key": "param",
                 "ref": "$x"
+              }
+            ],
+            "also": {
+              "$m": "json:state:exp_avg",
+              "$v": "json:state:exp_avg_sq"
+            },
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$m"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$v"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$x"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "learning_rate",
+            "values": [
+              {
+                "key": "optimizer",
+                "ref": "$opt"
               }
             ],
             "digest": true
@@ -224789,7 +224956,8 @@
                 "kind": "bool",
                 "integer": 1
               }
-            ]
+            ],
+            "digest": true
           },
           {
             "method": "optimizer_state",
@@ -224800,6 +224968,40 @@
               },
               {
                 "key": "param",
+                "ref": "$w"
+              }
+            ],
+            "also": {
+              "$m": "json:state:exp_avg",
+              "$v": "json:state:exp_avg_sq"
+            },
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$m"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$v"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
                 "ref": "$w"
               }
             ],
@@ -225054,7 +225256,8 @@
                 "kind": "bool",
                 "integer": 1
               }
-            ]
+            ],
+            "digest": true
           },
           {
             "method": "optimizer_state",
@@ -225065,6 +225268,40 @@
               },
               {
                 "key": "param",
+                "ref": "$w"
+              }
+            ],
+            "also": {
+              "$m": "json:state:exp_avg",
+              "$v": "json:state:exp_avg_sq"
+            },
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$m"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$v"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
                 "ref": "$w"
               }
             ],
@@ -225320,7 +225557,8 @@
                 "kind": "bool",
                 "integer": 1
               }
-            ]
+            ],
+            "digest": true
           },
           {
             "method": "optimizer_state",
@@ -225331,6 +225569,40 @@
               },
               {
                 "key": "param",
+                "ref": "$w"
+              }
+            ],
+            "also": {
+              "$m": "json:state:exp_avg",
+              "$v": "json:state:exp_avg_sq"
+            },
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$m"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$v"
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
                 "ref": "$w"
               }
             ],

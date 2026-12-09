@@ -1715,7 +1715,7 @@ def _lane_71() raises -> VerifyLane:
 
 def _lane_72() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.m-gridsearch-methods.transform"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
+    lane.fixture = 1
     lane.fit_form = 0
     var make_0 = VerifyMake(String("LinearDiscriminantAnalysis"))
     lane.makes.append(make_0^)
