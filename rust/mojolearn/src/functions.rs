@@ -23578,7 +23578,7 @@ pub mod model_selection {
             self
         }
 
-        /// The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, MOJOLEARN_VALUE_FOLD_PAIRS) (default `None`).
+        /// The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, given as one TREE) (default `None`).
         pub fn cv(mut self, cv: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"cv", cv.into());
@@ -23679,7 +23679,7 @@ pub mod model_selection {
     }
 
     impl<'a> CheckCv<'a> {
-        /// The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (MOJOLEARN_VALUE_FOLD_PAIRS: a splitter of them is returned) (default `5`).
+        /// The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (given as one TREE: a splitter of them is returned) (default `5`).
         pub fn cv(mut self, cv: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"cv", cv.into());

@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(64176325797863677LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(351952500175789402LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -11294,7 +11294,7 @@ namespace model_selection {
 struct split_descriptor_params {
     /// estimator or None, default None: The estimator given to cross_val_score; required when cv is None or an integer (a classifier's default folds are stratified).
     std::optional<Value> estimator;
-    /// int or estimator or None, default None: The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, MOJOLEARN_VALUE_FOLD_PAIRS).
+    /// int or estimator or None, default None: The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, given as one TREE).
     std::optional<Value> cv;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -11364,7 +11364,7 @@ namespace model_selection {
 
 /// The parameters of check_cv (Python's names); a field left unset is not sent: the core's default applies.
 struct check_cv_params {
-    /// int or estimator or None, default 5: The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (MOJOLEARN_VALUE_FOLD_PAIRS: a splitter of them is returned).
+    /// int or estimator or None, default 5: The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (given as one TREE: a splitter of them is returned).
     std::optional<Value> cv;
     /// bool, default False: Whether the estimator is a classifier.
     std::optional<Value> classifier;
@@ -16981,6 +16981,10 @@ inline AnyArray numeric_profile_measured(const numeric_profile_measured_params &
 /// Python: digest(value=None). Returns the array value (U8 [m]).
 inline AnyArray digest(const Input &value, const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("digest");  // found once per process
+    if (value.dtype() != MOJOLEARN_DTYPE_F32 && value.dtype() != MOJOLEARN_DTYPE_F64 && value.dtype() != MOJOLEARN_DTYPE_I32 && value.dtype() != MOJOLEARN_DTYPE_I64) {
+        AnyArray digest(const Value &, const Keywords &);
+        return digest(Value::array_item(value), keywords);
+    }
     static const char *const names[] = {"value"};
     const Input arrays[] = {value};
     detail::Pack values;

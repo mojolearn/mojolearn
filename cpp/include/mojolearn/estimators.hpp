@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 64176325797863677LL;
+inline constexpr std::int64_t schema_hash = 351952500175789402LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -38752,7 +38752,7 @@ private:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
     }
 public:
-    /// split(X): Python's split, lazily: one window of at most 4096 splits read from the core at a time (split_window); walk it with next(Outputs &).
+    /// split(X): Python's split, lazily: one window of at most 4096 splits read from the core at a time (split_window); walk it with next(Outputs &). It views X and this model: keep both alive while you walk it.
     Windows split(const Input &X, const Keywords &keywords = Keywords()) {
         const std::int64_t total_ = detail::count_of(get_n_splits(X), "n_splits");
         return Windows([this, X, keywords](std::int64_t start_, std::int64_t count_) {

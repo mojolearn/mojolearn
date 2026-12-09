@@ -69,36 +69,7 @@ def grid (m : InverseRealVectorSHT) : IO Value := Runtime.attr m.model "grid" 0
 /-- The normalization. (Python's `norm`, shape scalar.) -/
 def norm (m : InverseRealVectorSHT) : IO Value := Runtime.attr m.model "norm" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : InverseRealVectorSHT) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : InverseRealVectorSHT) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : InverseRealVectorSHT) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `InverseRealVectorSHT` with the same parameters. -/
-def clone (m : InverseRealVectorSHT) : IO InverseRealVectorSHT := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : InverseRealVectorSHT) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : InverseRealVectorSHT) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : InverseRealVectorSHT) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : InverseRealVectorSHT) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : InverseRealVectorSHT) : IO ByteArray := m.model.saveState
-
-/-- A `InverseRealVectorSHT` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO InverseRealVectorSHT := do return ⟨← Estimator.loadState bytes "InverseRealVectorSHT"⟩
+mojolearn_common InverseRealVectorSHT "InverseRealVectorSHT"
 
 end InverseRealVectorSHT
 
@@ -226,42 +197,9 @@ def k_ (m : ARIMA) : IO Value := Runtime.attr m.model "k_" 0
 /-- Whether fit had to copy y to reach float32 C order. (Python's `input_copied_`, shape scalar.) -/
 def inputCopied_ (m : ARIMA) : IO Value := Runtime.attr m.model "input_copied_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : ARIMA) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+mojolearn_common ARIMA "ARIMA"
 
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : ARIMA) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : ARIMA) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `ARIMA` with the same parameters. -/
-def clone (m : ARIMA) : IO ARIMA := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : ARIMA) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : ARIMA) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : ARIMA) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : ARIMA) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : ARIMA) : IO ByteArray := m.model.saveState
-
-/-- A `ARIMA` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO ARIMA := do return ⟨← Estimator.loadState bytes "ARIMA"⟩
-
-/-- The model file bytes (the format Python's `save` writes). -/
-def saveModel (m : ARIMA) : IO ByteArray := m.model.saveModel
-
-/-- A fitted `ARIMA` from model file bytes (refused for another class). -/
-def loadModel (bytes : ByteArray) : IO ARIMA := do return ⟨← Estimator.loadModel bytes "ARIMA"⟩
+mojolearn_model_file ARIMA "ARIMA"
 
 end ARIMA
 
@@ -324,36 +262,7 @@ def info_ (m : AutoTheta) : IO Value := Runtime.attr m.model "info_" 0
 /-- The theta model used for each series. (Python's `model_`, shape [s].) -/
 def model_ (m : AutoTheta) : IO Value := Runtime.attr m.model "model_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : AutoTheta) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : AutoTheta) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : AutoTheta) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `AutoTheta` with the same parameters. -/
-def clone (m : AutoTheta) : IO AutoTheta := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : AutoTheta) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : AutoTheta) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : AutoTheta) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : AutoTheta) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : AutoTheta) : IO ByteArray := m.model.saveState
-
-/-- A `AutoTheta` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO AutoTheta := do return ⟨← Estimator.loadState bytes "AutoTheta"⟩
+mojolearn_common AutoTheta "AutoTheta"
 
 end AutoTheta
 
@@ -416,36 +325,7 @@ def info_ (m : Theta) : IO Value := Runtime.attr m.model "info_" 0
 /-- The theta model used for each series. (Python's `model_`, shape [s].) -/
 def model_ (m : Theta) : IO Value := Runtime.attr m.model "model_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : Theta) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : Theta) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : Theta) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `Theta` with the same parameters. -/
-def clone (m : Theta) : IO Theta := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : Theta) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : Theta) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : Theta) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : Theta) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : Theta) : IO ByteArray := m.model.saveState
-
-/-- A `Theta` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO Theta := do return ⟨← Estimator.loadState bytes "Theta"⟩
+mojolearn_common Theta "Theta"
 
 end Theta
 
@@ -508,36 +388,7 @@ def info_ (m : OptimizedTheta) : IO Value := Runtime.attr m.model "info_" 0
 /-- The theta model used for each series. (Python's `model_`, shape [s].) -/
 def model_ (m : OptimizedTheta) : IO Value := Runtime.attr m.model "model_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : OptimizedTheta) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : OptimizedTheta) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : OptimizedTheta) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `OptimizedTheta` with the same parameters. -/
-def clone (m : OptimizedTheta) : IO OptimizedTheta := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : OptimizedTheta) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : OptimizedTheta) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : OptimizedTheta) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : OptimizedTheta) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : OptimizedTheta) : IO ByteArray := m.model.saveState
-
-/-- A `OptimizedTheta` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO OptimizedTheta := do return ⟨← Estimator.loadState bytes "OptimizedTheta"⟩
+mojolearn_common OptimizedTheta "OptimizedTheta"
 
 end OptimizedTheta
 
@@ -600,36 +451,7 @@ def info_ (m : DynamicTheta) : IO Value := Runtime.attr m.model "info_" 0
 /-- The theta model used for each series. (Python's `model_`, shape [s].) -/
 def model_ (m : DynamicTheta) : IO Value := Runtime.attr m.model "model_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : DynamicTheta) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : DynamicTheta) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : DynamicTheta) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `DynamicTheta` with the same parameters. -/
-def clone (m : DynamicTheta) : IO DynamicTheta := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : DynamicTheta) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : DynamicTheta) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : DynamicTheta) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : DynamicTheta) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : DynamicTheta) : IO ByteArray := m.model.saveState
-
-/-- A `DynamicTheta` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO DynamicTheta := do return ⟨← Estimator.loadState bytes "DynamicTheta"⟩
+mojolearn_common DynamicTheta "DynamicTheta"
 
 end DynamicTheta
 
@@ -692,36 +514,7 @@ def info_ (m : DynamicOptimizedTheta) : IO Value := Runtime.attr m.model "info_"
 /-- The theta model used for each series. (Python's `model_`, shape [s].) -/
 def model_ (m : DynamicOptimizedTheta) : IO Value := Runtime.attr m.model "model_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : DynamicOptimizedTheta) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : DynamicOptimizedTheta) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : DynamicOptimizedTheta) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `DynamicOptimizedTheta` with the same parameters. -/
-def clone (m : DynamicOptimizedTheta) : IO DynamicOptimizedTheta := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : DynamicOptimizedTheta) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : DynamicOptimizedTheta) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : DynamicOptimizedTheta) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : DynamicOptimizedTheta) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : DynamicOptimizedTheta) : IO ByteArray := m.model.saveState
-
-/-- A `DynamicOptimizedTheta` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO DynamicOptimizedTheta := do return ⟨← Estimator.loadState bytes "DynamicOptimizedTheta"⟩
+mojolearn_common DynamicOptimizedTheta "DynamicOptimizedTheta"
 
 end DynamicOptimizedTheta
 
@@ -786,36 +579,7 @@ def info_ (m : ETS) : IO Value := Runtime.attr m.model "info_" 0
 /-- Final seasonal states, for seasonal models only. (Python's `seasonal_states_`, shape [s,m].) -/
 def seasonalStates_ (m : ETS) : IO Value := Runtime.attr m.model "seasonal_states_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : ETS) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : ETS) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : ETS) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `ETS` with the same parameters. -/
-def clone (m : ETS) : IO ETS := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : ETS) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : ETS) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : ETS) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : ETS) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : ETS) : IO ByteArray := m.model.saveState
-
-/-- A `ETS` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO ETS := do return ⟨← Estimator.loadState bytes "ETS"⟩
+mojolearn_common ETS "ETS"
 
 end ETS
 
@@ -876,36 +640,7 @@ def info_ (m : DampedETS) : IO Value := Runtime.attr m.model "info_" 0
 /-- Final seasonal states, for seasonal models only. (Python's `seasonal_states_`, shape [s,m].) -/
 def seasonalStates_ (m : DampedETS) : IO Value := Runtime.attr m.model "seasonal_states_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : DampedETS) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : DampedETS) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : DampedETS) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `DampedETS` with the same parameters. -/
-def clone (m : DampedETS) : IO DampedETS := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : DampedETS) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : DampedETS) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : DampedETS) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : DampedETS) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : DampedETS) : IO ByteArray := m.model.saveState
-
-/-- A `DampedETS` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO DampedETS := do return ⟨← Estimator.loadState bytes "DampedETS"⟩
+mojolearn_common DampedETS "DampedETS"
 
 end DampedETS
 
@@ -950,36 +685,7 @@ def forecast (m : CrostonClassic) (y : NDArray) (h : Arg := .unset) (level : Arg
 /-- The fitted demand rate of each series; the point forecast. (Python's `mean_`, shape [s].) -/
 def mean_ (m : CrostonClassic) : IO Value := Runtime.attr m.model "mean_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : CrostonClassic) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : CrostonClassic) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : CrostonClassic) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `CrostonClassic` with the same parameters. -/
-def clone (m : CrostonClassic) : IO CrostonClassic := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : CrostonClassic) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : CrostonClassic) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : CrostonClassic) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : CrostonClassic) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : CrostonClassic) : IO ByteArray := m.model.saveState
-
-/-- A `CrostonClassic` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO CrostonClassic := do return ⟨← Estimator.loadState bytes "CrostonClassic"⟩
+mojolearn_common CrostonClassic "CrostonClassic"
 
 end CrostonClassic
 
@@ -1024,36 +730,7 @@ def forecast (m : CrostonOptimized) (y : NDArray) (h : Arg := .unset) (level : A
 /-- The fitted demand rate of each series; the point forecast. (Python's `mean_`, shape [s].) -/
 def mean_ (m : CrostonOptimized) : IO Value := Runtime.attr m.model "mean_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : CrostonOptimized) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : CrostonOptimized) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : CrostonOptimized) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `CrostonOptimized` with the same parameters. -/
-def clone (m : CrostonOptimized) : IO CrostonOptimized := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : CrostonOptimized) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : CrostonOptimized) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : CrostonOptimized) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : CrostonOptimized) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : CrostonOptimized) : IO ByteArray := m.model.saveState
-
-/-- A `CrostonOptimized` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO CrostonOptimized := do return ⟨← Estimator.loadState bytes "CrostonOptimized"⟩
+mojolearn_common CrostonOptimized "CrostonOptimized"
 
 end CrostonOptimized
 
@@ -1098,36 +775,7 @@ def forecast (m : CrostonSBA) (y : NDArray) (h : Arg := .unset) (level : Arg := 
 /-- The fitted demand rate of each series; the point forecast. (Python's `mean_`, shape [s].) -/
 def mean_ (m : CrostonSBA) : IO Value := Runtime.attr m.model "mean_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : CrostonSBA) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : CrostonSBA) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : CrostonSBA) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `CrostonSBA` with the same parameters. -/
-def clone (m : CrostonSBA) : IO CrostonSBA := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : CrostonSBA) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : CrostonSBA) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : CrostonSBA) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : CrostonSBA) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : CrostonSBA) : IO ByteArray := m.model.saveState
-
-/-- A `CrostonSBA` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO CrostonSBA := do return ⟨← Estimator.loadState bytes "CrostonSBA"⟩
+mojolearn_common CrostonSBA "CrostonSBA"
 
 end CrostonSBA
 
@@ -1199,36 +847,7 @@ def y_ (m : GARCH) : IO Value := Runtime.attr m.model "y_" 0
 /-- The variance forecast the fit stored, series by horizon. (Python's `forecast_`, shape [s,h].) -/
 def forecast_ (m : GARCH) : IO Value := Runtime.attr m.model "forecast_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : GARCH) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : GARCH) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : GARCH) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `GARCH` with the same parameters. -/
-def clone (m : GARCH) : IO GARCH := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : GARCH) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : GARCH) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : GARCH) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : GARCH) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : GARCH) : IO ByteArray := m.model.saveState
-
-/-- A `GARCH` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO GARCH := do return ⟨← Estimator.loadState bytes "GARCH"⟩
+mojolearn_common GARCH "GARCH"
 
 end GARCH
 
@@ -1303,36 +922,7 @@ def nobs (m : VAR) : IO Value := Runtime.attr m.model "nobs" 0
 /-- Residual degrees of freedom. (Python's `df_resid`, shape scalar.) -/
 def dfResid (m : VAR) : IO Value := Runtime.attr m.model "df_resid" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : VAR) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : VAR) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : VAR) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `VAR` with the same parameters. -/
-def clone (m : VAR) : IO VAR := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : VAR) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : VAR) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : VAR) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : VAR) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : VAR) : IO ByteArray := m.model.saveState
-
-/-- A `VAR` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO VAR := do return ⟨← Estimator.loadState bytes "VAR"⟩
+mojolearn_common VAR "VAR"
 
 end VAR
 
@@ -1408,36 +998,7 @@ def weights (m : STL) : IO Value := Runtime.attr m.model "weights" 0
 /-- The decomposition settings, in this order: period, seasonal, seasonal_deg, seasonal_jump, trend, trend_deg, trend_jump, low_pass, low_pass_deg, low_pass_jump, robust (1 or 0). trend and low_pass are the lengths used (statsmodels' defaults when None was given). (Python's `config`, shape [c].) -/
 def config (m : STL) : IO Value := Runtime.attr m.model "config" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : STL) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : STL) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : STL) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `STL` with the same parameters. -/
-def clone (m : STL) : IO STL := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : STL) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : STL) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : STL) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : STL) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : STL) : IO ByteArray := m.model.saveState
-
-/-- A `STL` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO STL := do return ⟨← Estimator.loadState bytes "STL"⟩
+mojolearn_common STL "STL"
 
 end STL
 
@@ -1534,42 +1095,9 @@ def nIter_ (m : ExponentialSmoothing) : IO Value := Runtime.attr m.model "n_iter
 /-- Why the optimizer stopped, per series. (Python's `criterion_`, shape [s].) -/
 def criterion_ (m : ExponentialSmoothing) : IO Value := Runtime.attr m.model "criterion_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : ExponentialSmoothing) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+mojolearn_common ExponentialSmoothing "ExponentialSmoothing"
 
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : ExponentialSmoothing) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : ExponentialSmoothing) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `ExponentialSmoothing` with the same parameters. -/
-def clone (m : ExponentialSmoothing) : IO ExponentialSmoothing := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : ExponentialSmoothing) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : ExponentialSmoothing) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : ExponentialSmoothing) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : ExponentialSmoothing) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : ExponentialSmoothing) : IO ByteArray := m.model.saveState
-
-/-- A `ExponentialSmoothing` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO ExponentialSmoothing := do return ⟨← Estimator.loadState bytes "ExponentialSmoothing"⟩
-
-/-- The model file bytes (the format Python's `save` writes). -/
-def saveModel (m : ExponentialSmoothing) : IO ByteArray := m.model.saveModel
-
-/-- A fitted `ExponentialSmoothing` from model file bytes (refused for another class). -/
-def loadModel (bytes : ByteArray) : IO ExponentialSmoothing := do return ⟨← Estimator.loadModel bytes "ExponentialSmoothing"⟩
+mojolearn_model_file ExponentialSmoothing "ExponentialSmoothing"
 
 end ExponentialSmoothing
 
@@ -1630,36 +1158,7 @@ def modelsState_ (m : AutoARIMA) : IO Value := Runtime.attr m.model "models_stat
 /-- Distinct chosen models, one row (p, d, q, P, D, Q, s, k) each, in the order they were tried. (Python's `models`, shape [m,c].) -/
 def models (m : AutoARIMA) : IO Value := Runtime.attr m.model "models" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : AutoARIMA) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : AutoARIMA) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : AutoARIMA) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `AutoARIMA` with the same parameters. -/
-def clone (m : AutoARIMA) : IO AutoARIMA := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : AutoARIMA) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : AutoARIMA) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : AutoARIMA) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : AutoARIMA) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : AutoARIMA) : IO ByteArray := m.model.saveState
-
-/-- A `AutoARIMA` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO AutoARIMA := do return ⟨← Estimator.loadState bytes "AutoARIMA"⟩
+mojolearn_common AutoARIMA "AutoARIMA"
 
 end AutoARIMA
 
@@ -1751,36 +1250,7 @@ def start_ (m : ProphetForecaster) : IO Value := Runtime.attr m.model "start_" 0
 /-- Span of the history in days (1 for a single instant). (Python's `t_scale_`, shape scalar.) -/
 def tScale_ (m : ProphetForecaster) : IO Value := Runtime.attr m.model "t_scale_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : ProphetForecaster) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : ProphetForecaster) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : ProphetForecaster) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `ProphetForecaster` with the same parameters. -/
-def clone (m : ProphetForecaster) : IO ProphetForecaster := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : ProphetForecaster) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : ProphetForecaster) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : ProphetForecaster) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : ProphetForecaster) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : ProphetForecaster) : IO ByteArray := m.model.saveState
-
-/-- A `ProphetForecaster` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO ProphetForecaster := do return ⟨← Estimator.loadState bytes "ProphetForecaster"⟩
+mojolearn_common ProphetForecaster "ProphetForecaster"
 
 end ProphetForecaster
 
@@ -1928,42 +1398,9 @@ def oobScore_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "o
 /-- Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`. (Python's `oob_decision_function_`, shape [n,c].) -/
 def oobDecisionFunction_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "oob_decision_function_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : RandomForestClassifier) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+mojolearn_common RandomForestClassifier "RandomForestClassifier"
 
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : RandomForestClassifier) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : RandomForestClassifier) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `RandomForestClassifier` with the same parameters. -/
-def clone (m : RandomForestClassifier) : IO RandomForestClassifier := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : RandomForestClassifier) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : RandomForestClassifier) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : RandomForestClassifier) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : RandomForestClassifier) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : RandomForestClassifier) : IO ByteArray := m.model.saveState
-
-/-- A `RandomForestClassifier` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO RandomForestClassifier := do return ⟨← Estimator.loadState bytes "RandomForestClassifier"⟩
-
-/-- The model file bytes (the format Python's `save` writes). -/
-def saveModel (m : RandomForestClassifier) : IO ByteArray := m.model.saveModel
-
-/-- A fitted `RandomForestClassifier` from model file bytes (refused for another class). -/
-def loadModel (bytes : ByteArray) : IO RandomForestClassifier := do return ⟨← Estimator.loadModel bytes "RandomForestClassifier"⟩
+mojolearn_model_file RandomForestClassifier "RandomForestClassifier"
 
 end RandomForestClassifier
 
@@ -2096,42 +1533,9 @@ def oobScore_ (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "oo
 /-- Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`. (Python's `oob_prediction_`, shape [n,t].) -/
 def oobPrediction_ (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "oob_prediction_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : RandomForestRegressor) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+mojolearn_common RandomForestRegressor "RandomForestRegressor"
 
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : RandomForestRegressor) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : RandomForestRegressor) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `RandomForestRegressor` with the same parameters. -/
-def clone (m : RandomForestRegressor) : IO RandomForestRegressor := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : RandomForestRegressor) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : RandomForestRegressor) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : RandomForestRegressor) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : RandomForestRegressor) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : RandomForestRegressor) : IO ByteArray := m.model.saveState
-
-/-- A `RandomForestRegressor` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO RandomForestRegressor := do return ⟨← Estimator.loadState bytes "RandomForestRegressor"⟩
-
-/-- The model file bytes (the format Python's `save` writes). -/
-def saveModel (m : RandomForestRegressor) : IO ByteArray := m.model.saveModel
-
-/-- A fitted `RandomForestRegressor` from model file bytes (refused for another class). -/
-def loadModel (bytes : ByteArray) : IO RandomForestRegressor := do return ⟨← Estimator.loadModel bytes "RandomForestRegressor"⟩
+mojolearn_model_file RandomForestRegressor "RandomForestRegressor"
 
 end RandomForestRegressor
 
@@ -2320,42 +1724,9 @@ def fitLoop_ (m : GradientBoosting) : IO Value := Runtime.attr m.model "fit_loop
 /-- The fitted model text. (Python's `model_`, shape scalar.) -/
 def model_ (m : GradientBoosting) : IO Value := Runtime.attr m.model "model_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : GradientBoosting) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+mojolearn_common GradientBoosting "GradientBoosting"
 
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : GradientBoosting) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : GradientBoosting) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `GradientBoosting` with the same parameters. -/
-def clone (m : GradientBoosting) : IO GradientBoosting := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : GradientBoosting) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : GradientBoosting) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : GradientBoosting) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : GradientBoosting) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : GradientBoosting) : IO ByteArray := m.model.saveState
-
-/-- A `GradientBoosting` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO GradientBoosting := do return ⟨← Estimator.loadState bytes "GradientBoosting"⟩
-
-/-- The model file bytes (the format Python's `save` writes). -/
-def saveModel (m : GradientBoosting) : IO ByteArray := m.model.saveModel
-
-/-- A fitted `GradientBoosting` from model file bytes (refused for another class). -/
-def loadModel (bytes : ByteArray) : IO GradientBoosting := do return ⟨← Estimator.loadModel bytes "GradientBoosting"⟩
+mojolearn_model_file GradientBoosting "GradientBoosting"
 
 end GradientBoosting
 
@@ -2521,42 +1892,9 @@ def fitLoop_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model
 /-- As on GradientBoosting. (Python's `model_`, shape scalar.) -/
 def model_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "model_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : GradientBoostingClassifier) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+mojolearn_common GradientBoostingClassifier "GradientBoostingClassifier"
 
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : GradientBoostingClassifier) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : GradientBoostingClassifier) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `GradientBoostingClassifier` with the same parameters. -/
-def clone (m : GradientBoostingClassifier) : IO GradientBoostingClassifier := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : GradientBoostingClassifier) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : GradientBoostingClassifier) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : GradientBoostingClassifier) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : GradientBoostingClassifier) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : GradientBoostingClassifier) : IO ByteArray := m.model.saveState
-
-/-- A `GradientBoostingClassifier` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO GradientBoostingClassifier := do return ⟨← Estimator.loadState bytes "GradientBoostingClassifier"⟩
-
-/-- The model file bytes (the format Python's `save` writes). -/
-def saveModel (m : GradientBoostingClassifier) : IO ByteArray := m.model.saveModel
-
-/-- A fitted `GradientBoostingClassifier` from model file bytes (refused for another class). -/
-def loadModel (bytes : ByteArray) : IO GradientBoostingClassifier := do return ⟨← Estimator.loadModel bytes "GradientBoostingClassifier"⟩
+mojolearn_model_file GradientBoostingClassifier "GradientBoostingClassifier"
 
 end GradientBoostingClassifier
 
@@ -2708,42 +2046,9 @@ def fitLoop_ (m : GradientBoostingRegressor) : IO Value := Runtime.attr m.model 
 /-- As on GradientBoosting. (Python's `model_`, shape scalar.) -/
 def model_ (m : GradientBoostingRegressor) : IO Value := Runtime.attr m.model "model_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : GradientBoostingRegressor) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+mojolearn_common GradientBoostingRegressor "GradientBoostingRegressor"
 
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : GradientBoostingRegressor) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : GradientBoostingRegressor) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `GradientBoostingRegressor` with the same parameters. -/
-def clone (m : GradientBoostingRegressor) : IO GradientBoostingRegressor := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : GradientBoostingRegressor) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : GradientBoostingRegressor) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : GradientBoostingRegressor) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : GradientBoostingRegressor) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : GradientBoostingRegressor) : IO ByteArray := m.model.saveState
-
-/-- A `GradientBoostingRegressor` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO GradientBoostingRegressor := do return ⟨← Estimator.loadState bytes "GradientBoostingRegressor"⟩
-
-/-- The model file bytes (the format Python's `save` writes). -/
-def saveModel (m : GradientBoostingRegressor) : IO ByteArray := m.model.saveModel
-
-/-- A fitted `GradientBoostingRegressor` from model file bytes (refused for another class). -/
-def loadModel (bytes : ByteArray) : IO GradientBoostingRegressor := do return ⟨← Estimator.loadModel bytes "GradientBoostingRegressor"⟩
+mojolearn_model_file GradientBoostingRegressor "GradientBoostingRegressor"
 
 end GradientBoostingRegressor
 
@@ -2840,42 +2145,9 @@ def testLossCurve_ (m : OrderedRMSE) : IO Value := Runtime.attr m.model "test_lo
 /-- The fitted model text. (Python's `model_`, shape scalar.) -/
 def model_ (m : OrderedRMSE) : IO Value := Runtime.attr m.model "model_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : OrderedRMSE) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+mojolearn_common OrderedRMSE "OrderedRMSE"
 
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : OrderedRMSE) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : OrderedRMSE) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `OrderedRMSE` with the same parameters. -/
-def clone (m : OrderedRMSE) : IO OrderedRMSE := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : OrderedRMSE) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : OrderedRMSE) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : OrderedRMSE) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : OrderedRMSE) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : OrderedRMSE) : IO ByteArray := m.model.saveState
-
-/-- A `OrderedRMSE` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO OrderedRMSE := do return ⟨← Estimator.loadState bytes "OrderedRMSE"⟩
-
-/-- The model file bytes (the format Python's `save` writes). -/
-def saveModel (m : OrderedRMSE) : IO ByteArray := m.model.saveModel
-
-/-- A fitted `OrderedRMSE` from model file bytes (refused for another class). -/
-def loadModel (bytes : ByteArray) : IO OrderedRMSE := do return ⟨← Estimator.loadModel bytes "OrderedRMSE"⟩
+mojolearn_model_file OrderedRMSE "OrderedRMSE"
 
 end OrderedRMSE
 
@@ -2970,42 +2242,9 @@ def testLossCurve_ (m : ExperimentalTwoLevelFeatureFreq) : IO Value := Runtime.a
 /-- The fitted model text. (Python's `model_`, shape scalar.) -/
 def model_ (m : ExperimentalTwoLevelFeatureFreq) : IO Value := Runtime.attr m.model "model_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : ExperimentalTwoLevelFeatureFreq) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+mojolearn_common ExperimentalTwoLevelFeatureFreq "ExperimentalTwoLevelFeatureFreq"
 
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : ExperimentalTwoLevelFeatureFreq) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : ExperimentalTwoLevelFeatureFreq) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `ExperimentalTwoLevelFeatureFreq` with the same parameters. -/
-def clone (m : ExperimentalTwoLevelFeatureFreq) : IO ExperimentalTwoLevelFeatureFreq := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : ExperimentalTwoLevelFeatureFreq) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : ExperimentalTwoLevelFeatureFreq) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : ExperimentalTwoLevelFeatureFreq) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : ExperimentalTwoLevelFeatureFreq) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : ExperimentalTwoLevelFeatureFreq) : IO ByteArray := m.model.saveState
-
-/-- A `ExperimentalTwoLevelFeatureFreq` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO ExperimentalTwoLevelFeatureFreq := do return ⟨← Estimator.loadState bytes "ExperimentalTwoLevelFeatureFreq"⟩
-
-/-- The model file bytes (the format Python's `save` writes). -/
-def saveModel (m : ExperimentalTwoLevelFeatureFreq) : IO ByteArray := m.model.saveModel
-
-/-- A fitted `ExperimentalTwoLevelFeatureFreq` from model file bytes (refused for another class). -/
-def loadModel (bytes : ByteArray) : IO ExperimentalTwoLevelFeatureFreq := do return ⟨← Estimator.loadModel bytes "ExperimentalTwoLevelFeatureFreq"⟩
+mojolearn_model_file ExperimentalTwoLevelFeatureFreq "ExperimentalTwoLevelFeatureFreq"
 
 end ExperimentalTwoLevelFeatureFreq
 
@@ -3084,36 +2323,7 @@ def modelSha256 (m : HostGBDT) : IO Value := Runtime.attr m.model "model_sha256"
 /-- Name of the prediction engine, 'sequential'. (Python's `inference_engine`, shape scalar.) -/
 def inferenceEngine (m : HostGBDT) : IO Value := Runtime.attr m.model "inference_engine" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : HostGBDT) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : HostGBDT) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : HostGBDT) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `HostGBDT` with the same parameters. -/
-def clone (m : HostGBDT) : IO HostGBDT := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : HostGBDT) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : HostGBDT) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : HostGBDT) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : HostGBDT) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : HostGBDT) : IO ByteArray := m.model.saveState
-
-/-- A `HostGBDT` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO HostGBDT := do return ⟨← Estimator.loadState bytes "HostGBDT"⟩
+mojolearn_common HostGBDT "HostGBDT"
 
 end HostGBDT
 
@@ -3188,36 +2398,7 @@ def converged_ (m : VariogramModel) : IO Value := Runtime.attr m.model "converge
 /-- [psill, range, nugget] as float32. (Python's `variogram_model_parameters_`, shape [p].) -/
 def variogramModelParameters_ (m : VariogramModel) : IO Value := Runtime.attr m.model "variogram_model_parameters_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : VariogramModel) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : VariogramModel) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : VariogramModel) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `VariogramModel` with the same parameters. -/
-def clone (m : VariogramModel) : IO VariogramModel := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : VariogramModel) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : VariogramModel) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : VariogramModel) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : VariogramModel) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : VariogramModel) : IO ByteArray := m.model.saveState
-
-/-- A `VariogramModel` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO VariogramModel := do return ⟨← Estimator.loadState bytes "VariogramModel"⟩
+mojolearn_common VariogramModel "VariogramModel"
 
 end VariogramModel
 
@@ -3319,36 +2500,7 @@ def nIter_ (m : SimpleKriging) : IO Value := Runtime.attr m.model "n_iter_" 0
 /-- Whether the variogram fit's stopping test held (set only when variogram_parameters is None). (Python's `converged_`, shape scalar.) -/
 def converged_ (m : SimpleKriging) : IO Value := Runtime.attr m.model "converged_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : SimpleKriging) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : SimpleKriging) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : SimpleKriging) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `SimpleKriging` with the same parameters. -/
-def clone (m : SimpleKriging) : IO SimpleKriging := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : SimpleKriging) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : SimpleKriging) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : SimpleKriging) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : SimpleKriging) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : SimpleKriging) : IO ByteArray := m.model.saveState
-
-/-- A `SimpleKriging` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO SimpleKriging := do return ⟨← Estimator.loadState bytes "SimpleKriging"⟩
+mojolearn_common SimpleKriging "SimpleKriging"
 
 end SimpleKriging
 
@@ -3448,36 +2600,7 @@ def nIter_ (m : OrdinaryKriging) : IO Value := Runtime.attr m.model "n_iter_" 0
 /-- Whether the variogram fit's stopping test held (set only when variogram_parameters is None). (Python's `converged_`, shape scalar.) -/
 def converged_ (m : OrdinaryKriging) : IO Value := Runtime.attr m.model "converged_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : OrdinaryKriging) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : OrdinaryKriging) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : OrdinaryKriging) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `OrdinaryKriging` with the same parameters. -/
-def clone (m : OrdinaryKriging) : IO OrdinaryKriging := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : OrdinaryKriging) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : OrdinaryKriging) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : OrdinaryKriging) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : OrdinaryKriging) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : OrdinaryKriging) : IO ByteArray := m.model.saveState
-
-/-- A `OrdinaryKriging` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO OrdinaryKriging := do return ⟨← Estimator.loadState bytes "OrdinaryKriging"⟩
+mojolearn_common OrdinaryKriging "OrdinaryKriging"
 
 end OrdinaryKriging
 
@@ -3587,36 +2710,7 @@ def nIter_ (m : UniversalKriging) : IO Value := Runtime.attr m.model "n_iter_" 0
 /-- Whether the variogram fit's stopping test held (set only when variogram_parameters is None). (Python's `converged_`, shape scalar.) -/
 def converged_ (m : UniversalKriging) : IO Value := Runtime.attr m.model "converged_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : UniversalKriging) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : UniversalKriging) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : UniversalKriging) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `UniversalKriging` with the same parameters. -/
-def clone (m : UniversalKriging) : IO UniversalKriging := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : UniversalKriging) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : UniversalKriging) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : UniversalKriging) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : UniversalKriging) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : UniversalKriging) : IO ByteArray := m.model.saveState
-
-/-- A `UniversalKriging` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO UniversalKriging := do return ⟨← Estimator.loadState bytes "UniversalKriging"⟩
+mojolearn_common UniversalKriging "UniversalKriging"
 
 end UniversalKriging
 
@@ -3723,36 +2817,7 @@ def nIter_ (m : OrdinaryKriging3D) : IO Value := Runtime.attr m.model "n_iter_" 
 /-- Whether the variogram fit's stopping test held (set only when variogram_parameters is None). (Python's `converged_`, shape scalar.) -/
 def converged_ (m : OrdinaryKriging3D) : IO Value := Runtime.attr m.model "converged_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : OrdinaryKriging3D) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : OrdinaryKriging3D) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : OrdinaryKriging3D) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `OrdinaryKriging3D` with the same parameters. -/
-def clone (m : OrdinaryKriging3D) : IO OrdinaryKriging3D := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : OrdinaryKriging3D) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : OrdinaryKriging3D) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : OrdinaryKriging3D) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : OrdinaryKriging3D) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : OrdinaryKriging3D) : IO ByteArray := m.model.saveState
-
-/-- A `OrdinaryKriging3D` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO OrdinaryKriging3D := do return ⟨← Estimator.loadState bytes "OrdinaryKriging3D"⟩
+mojolearn_common OrdinaryKriging3D "OrdinaryKriging3D"
 
 end OrdinaryKriging3D
 
@@ -3874,42 +2939,9 @@ def kernel_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "k
 /-- Whether fit had to copy X to reach float32 C order. (Python's `input_copied_`, shape scalar.) -/
 def inputCopied_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "input_copied_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : GaussianProcessRegressor) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+mojolearn_common GaussianProcessRegressor "GaussianProcessRegressor"
 
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : GaussianProcessRegressor) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : GaussianProcessRegressor) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `GaussianProcessRegressor` with the same parameters. -/
-def clone (m : GaussianProcessRegressor) : IO GaussianProcessRegressor := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : GaussianProcessRegressor) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : GaussianProcessRegressor) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : GaussianProcessRegressor) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : GaussianProcessRegressor) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : GaussianProcessRegressor) : IO ByteArray := m.model.saveState
-
-/-- A `GaussianProcessRegressor` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO GaussianProcessRegressor := do return ⟨← Estimator.loadState bytes "GaussianProcessRegressor"⟩
-
-/-- The model file bytes (the format Python's `save` writes). -/
-def saveModel (m : GaussianProcessRegressor) : IO ByteArray := m.model.saveModel
-
-/-- A fitted `GaussianProcessRegressor` from model file bytes (refused for another class). -/
-def loadModel (bytes : ByteArray) : IO GaussianProcessRegressor := do return ⟨← Estimator.loadModel bytes "GaussianProcessRegressor"⟩
+mojolearn_model_file GaussianProcessRegressor "GaussianProcessRegressor"
 
 end GaussianProcessRegressor
 
@@ -4023,42 +3055,9 @@ def estimators_ (m : GaussianProcessClassifier) : IO Value := Runtime.attr m.mod
 /-- Whether fit had to copy X to reach float32 C order. (Python's `input_copied_`, shape scalar.) -/
 def inputCopied_ (m : GaussianProcessClassifier) : IO Value := Runtime.attr m.model "input_copied_" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : GaussianProcessClassifier) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+mojolearn_common GaussianProcessClassifier "GaussianProcessClassifier"
 
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : GaussianProcessClassifier) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : GaussianProcessClassifier) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `GaussianProcessClassifier` with the same parameters. -/
-def clone (m : GaussianProcessClassifier) : IO GaussianProcessClassifier := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : GaussianProcessClassifier) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : GaussianProcessClassifier) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : GaussianProcessClassifier) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : GaussianProcessClassifier) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : GaussianProcessClassifier) : IO ByteArray := m.model.saveState
-
-/-- A `GaussianProcessClassifier` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO GaussianProcessClassifier := do return ⟨← Estimator.loadState bytes "GaussianProcessClassifier"⟩
-
-/-- The model file bytes (the format Python's `save` writes). -/
-def saveModel (m : GaussianProcessClassifier) : IO ByteArray := m.model.saveModel
-
-/-- A fitted `GaussianProcessClassifier` from model file bytes (refused for another class). -/
-def loadModel (bytes : ByteArray) : IO GaussianProcessClassifier := do return ⟨← Estimator.loadModel bytes "GaussianProcessClassifier"⟩
+mojolearn_model_file GaussianProcessClassifier "GaussianProcessClassifier"
 
 end GaussianProcessClassifier
 
@@ -4097,36 +3096,7 @@ def theta (m : ConstantKernel) : IO Value := Runtime.attr m.model "theta" 0
 /-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
 def bounds (m : ConstantKernel) : IO Value := Runtime.attr m.model "bounds" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : ConstantKernel) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : ConstantKernel) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : ConstantKernel) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `ConstantKernel` with the same parameters. -/
-def clone (m : ConstantKernel) : IO ConstantKernel := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : ConstantKernel) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : ConstantKernel) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : ConstantKernel) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : ConstantKernel) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : ConstantKernel) : IO ByteArray := m.model.saveState
-
-/-- A `ConstantKernel` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO ConstantKernel := do return ⟨← Estimator.loadState bytes "ConstantKernel"⟩
+mojolearn_common ConstantKernel "ConstantKernel"
 
 end ConstantKernel
 
@@ -4165,36 +3135,7 @@ def theta (m : WhiteKernel) : IO Value := Runtime.attr m.model "theta" 0
 /-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
 def bounds (m : WhiteKernel) : IO Value := Runtime.attr m.model "bounds" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : WhiteKernel) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : WhiteKernel) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : WhiteKernel) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `WhiteKernel` with the same parameters. -/
-def clone (m : WhiteKernel) : IO WhiteKernel := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : WhiteKernel) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : WhiteKernel) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : WhiteKernel) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : WhiteKernel) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : WhiteKernel) : IO ByteArray := m.model.saveState
-
-/-- A `WhiteKernel` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO WhiteKernel := do return ⟨← Estimator.loadState bytes "WhiteKernel"⟩
+mojolearn_common WhiteKernel "WhiteKernel"
 
 end WhiteKernel
 
@@ -4233,36 +3174,7 @@ def theta (m : RBF) : IO Value := Runtime.attr m.model "theta" 0
 /-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
 def bounds (m : RBF) : IO Value := Runtime.attr m.model "bounds" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : RBF) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : RBF) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : RBF) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `RBF` with the same parameters. -/
-def clone (m : RBF) : IO RBF := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : RBF) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : RBF) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : RBF) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : RBF) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : RBF) : IO ByteArray := m.model.saveState
-
-/-- A `RBF` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO RBF := do return ⟨← Estimator.loadState bytes "RBF"⟩
+mojolearn_common RBF "RBF"
 
 end RBF
 
@@ -4303,36 +3215,7 @@ def theta (m : Matern) : IO Value := Runtime.attr m.model "theta" 0
 /-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
 def bounds (m : Matern) : IO Value := Runtime.attr m.model "bounds" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : Matern) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : Matern) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : Matern) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `Matern` with the same parameters. -/
-def clone (m : Matern) : IO Matern := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : Matern) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : Matern) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : Matern) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : Matern) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : Matern) : IO ByteArray := m.model.saveState
-
-/-- A `Matern` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO Matern := do return ⟨← Estimator.loadState bytes "Matern"⟩
+mojolearn_common Matern "Matern"
 
 end Matern
 
@@ -4371,36 +3254,7 @@ def theta (m : TanimotoKernel) : IO Value := Runtime.attr m.model "theta" 0
 /-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
 def bounds (m : TanimotoKernel) : IO Value := Runtime.attr m.model "bounds" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : TanimotoKernel) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : TanimotoKernel) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : TanimotoKernel) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `TanimotoKernel` with the same parameters. -/
-def clone (m : TanimotoKernel) : IO TanimotoKernel := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : TanimotoKernel) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : TanimotoKernel) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : TanimotoKernel) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : TanimotoKernel) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : TanimotoKernel) : IO ByteArray := m.model.saveState
-
-/-- A `TanimotoKernel` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO TanimotoKernel := do return ⟨← Estimator.loadState bytes "TanimotoKernel"⟩
+mojolearn_common TanimotoKernel "TanimotoKernel"
 
 end TanimotoKernel
 
@@ -4439,36 +3293,7 @@ def theta (m : MinMaxKernel) : IO Value := Runtime.attr m.model "theta" 0
 /-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
 def bounds (m : MinMaxKernel) : IO Value := Runtime.attr m.model "bounds" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : MinMaxKernel) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : MinMaxKernel) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : MinMaxKernel) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `MinMaxKernel` with the same parameters. -/
-def clone (m : MinMaxKernel) : IO MinMaxKernel := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : MinMaxKernel) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : MinMaxKernel) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : MinMaxKernel) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : MinMaxKernel) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : MinMaxKernel) : IO ByteArray := m.model.saveState
-
-/-- A `MinMaxKernel` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO MinMaxKernel := do return ⟨← Estimator.loadState bytes "MinMaxKernel"⟩
+mojolearn_common MinMaxKernel "MinMaxKernel"
 
 end MinMaxKernel
 
@@ -4507,36 +3332,7 @@ def theta (m : Sum) : IO Value := Runtime.attr m.model "theta" 0
 /-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
 def bounds (m : Sum) : IO Value := Runtime.attr m.model "bounds" 0
 
-/-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
-def setParams (m : Sum) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
-  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
-
-/-- scikit-learn's `get_params()[key]`, by Python name. -/
-def getParam (m : Sum) (key : String) : IO Value := m.model.getParam key
-
-/-- scikit-learn's `get_params(deep)`. -/
-def getParams (m : Sum) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
-
-/-- scikit-learn's `clone`: a new unfitted `Sum` with the same parameters. -/
-def clone (m : Sum) : IO Sum := do return ⟨← m.model.clone⟩
-
-/-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
-def digest (m : Sum) : IO String := m.model.digest
-
-/-- The digest of the training records. -/
-def trainingDigest (m : Sum) : IO String := m.model.trainingDigest
-
-/-- 'identical' or 'fast': the numeric mode the model runs in. -/
-def numericModeUsed (m : Sum) : IO String := m.model.numericModeUsed
-
-/-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
-def vendorUsed (m : Sum) : IO String := m.model.vendorUsed
-
-/-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
-def saveState (m : Sum) : IO ByteArray := m.model.saveState
-
-/-- A `Sum` from `saveState`'s bytes (refused for another class). -/
-def loadState (bytes : ByteArray) : IO Sum := do return ⟨← Estimator.loadState bytes "Sum"⟩
+mojolearn_common Sum "Sum"
 
 end Sum
 

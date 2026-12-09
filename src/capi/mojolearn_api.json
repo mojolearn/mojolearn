@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 64176325797863677,
+  "schema_hash": 351952500175789402,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -21,8 +21,7 @@
     "callable": 14,
     "tensors": 10,
     "bytes": 15,
-    "tree": 16,
-    "fold_pairs": 17
+    "tree": 16
   },
   "value_flags": {
     "lent": 256,
@@ -224048,7 +224047,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, MOJOLEARN_VALUE_FOLD_PAIRS).",
+          "doc": "The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, given as one TREE).",
           "reading": "cv"
         },
         {
@@ -224396,7 +224395,7 @@
           "default": 5,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (MOJOLEARN_VALUE_FOLD_PAIRS: a splitter of them is returned).",
+          "doc": "The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (given as one TREE: a splitter of them is returned).",
           "reading": "cv"
         },
         {

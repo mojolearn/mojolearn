@@ -8461,7 +8461,7 @@ def split_descriptor(X, y, *, estimator=_FD_F_model_selection_split_descriptor[0
         are stratified).
     cv : int or estimator or None, default=None
         The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train,
-        test) index pairs, MOJOLEARN_VALUE_FOLD_PAIRS).
+        test) index pairs, given as one TREE).
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -8508,7 +8508,7 @@ def check_cv(cv=_FD_F_model_selection_check_cv[0], y=None, *, classifier=_FD_F_m
     y : array (F32/F64/I32/I64/labels), optional
     cv : int or estimator or None, default=5
         The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a
-        list of (train, test) index pairs (MOJOLEARN_VALUE_FOLD_PAIRS: a splitter of them is returned).
+        list of (train, test) index pairs (given as one TREE: a splitter of them is returned).
     classifier : bool, default=False
         Whether the estimator is a classifier.
     shuffle : bool, default=False

@@ -7278,7 +7278,7 @@ Describe a cross-validation split so a run can be reproduced: digests of X, y, g
 - `y`: an array (F32/F64/I32/I64).
 - `groups`: an array (F32/F64/I32/I64), optional.
 - `estimator` (default `nothing`): The estimator given to cross_val_score; required when cv is None or an integer (a classifier's default folds are stratified).
-- `cv` (default `nothing`): The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, MOJOLEARN_VALUE_FOLD_PAIRS).
+- `cv` (default `nothing`): The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, given as one TREE).
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (schema, n_rows, n_features, X_sha256, y_sha256, groups_sha256, fold_assignment_sha256, n_folds, fold_sizes, sha256).
@@ -7305,7 +7305,7 @@ default_folds(y; n_splits = Mojolearn._UNSET, classifier = Mojolearn._UNSET, dev
 Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
 
 - `y`: an array (F32/F64/I32/I64/labels), optional.
-- `cv` (default `5`): The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (MOJOLEARN_VALUE_FOLD_PAIRS: a splitter of them is returned).
+- `cv` (default `5`): The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (given as one TREE: a splitter of them is returned).
 - `classifier` (default `false`): Whether the estimator is a classifier.
 - `shuffle` (default `false`): Passed to the KFold or StratifiedKFold built from an int.
 - `random_state` (default `nothing`): Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split.

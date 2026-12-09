@@ -497,7 +497,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    TimeSeriesSplit.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    LeaveOneOut.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
    LeaveOneOut.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
-   LeavePOut.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
    LeavePOut.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    LeaveOneGroupOut.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
    LeaveOneGroupOut.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
@@ -920,11 +919,12 @@ from mojo_api.member import (
     named_none, named_tuple_texts, SparseInput, CSRAnswer,
     lend_f32,
     Table,
+    Windows, count_value,
 )
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 64176325797863677
+comptime MOJO_API_SCHEMA_HASH = 351952500175789402
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -9210,7 +9210,7 @@ struct MultiOutputClassifier(Movable):
     def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
         var answer = self.member.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
-        return answer.list_float64(String("predict_proba"))
+        return answer.list_f64(String("predict_proba"))
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -11944,7 +11944,7 @@ struct RandomForestClassifier(Movable):
     def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
         var answer = self.member.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
-        return answer.list_float32(String("predict_proba"))
+        return answer.list_f32(String("predict_proba"))
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -17207,9 +17207,9 @@ struct ByteLanguageModelConfig(Movable):
         """Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values) (shape [t], I64)."""
         return self.member.attribute_as_f64(String("offsets"))
 
-    def parameter_shapes(self) raises -> List[Float64]:
-        """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (shape [s], I64)."""
-        return self.member.attribute_as_f64(String("parameter_shapes"))
+    def parameter_shapes(self) raises -> List[Int]:
+        """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (Python's ragged of int)."""
+        return self.member.attribute_ints(String("parameter_shapes"))
 
     def _parameter_shape_ends(self) raises -> List[Float64]:
         """Where each tensor's dimensions end in parameter_shapes (shape [p], I64)."""
@@ -17305,9 +17305,9 @@ struct LanguageModelConfig(Movable):
         """Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values) (shape [t], I64)."""
         return self.member.attribute_as_f64(String("offsets"))
 
-    def parameter_shapes(self) raises -> List[Float64]:
-        """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (shape [s], I64)."""
-        return self.member.attribute_as_f64(String("parameter_shapes"))
+    def parameter_shapes(self) raises -> List[Int]:
+        """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (Python's ragged of int)."""
+        return self.member.attribute_ints(String("parameter_shapes"))
 
     def _parameter_shape_ends(self) raises -> List[Float64]:
         """Where each tensor's dimensions end in parameter_shapes (shape [p], I64)."""
@@ -23052,7 +23052,7 @@ struct KNeighborsClassifier(Movable):
     def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
         var answer = self.member.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
-        return answer.list_float32(String("predict_proba"))
+        return answer.list_f32(String("predict_proba"))
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -23506,7 +23506,7 @@ struct RadiusNeighborsClassifier(Movable):
     def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
         var answer = self.member.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
-        return answer.list_float32(String("predict_proba"))
+        return answer.list_f32(String("predict_proba"))
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -40614,7 +40614,7 @@ struct ParallelQueries(Movable):
         return self.member.call_named(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def last_shards_(self) raises -> List[Float64]:
-        """One row per block of the last query: its first row, its end row and its device (Python: a list of dicts) (shape [m,3], I64)."""
+        """One row per block of the last query: its first row, its end row and its device (Python: a list of dicts) (Python's records of float)."""
         return self.member.attribute_as_f64(String("last_shards_"))
 
     def clone(self) raises -> Self:
@@ -40690,7 +40690,7 @@ struct ReferenceShardedNeighbors(Movable):
         return self.member.call_result(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
     def last_shards_(self) raises -> List[Float64]:
-        """One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device (shape [m,6], I64)."""
+        """One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device (Python's records of float)."""
         return self.member.attribute_as_f64(String("last_shards_"))
 
     def clone(self) raises -> Self:
@@ -47496,6 +47496,11 @@ struct LeavePOut(Movable):
             values.append(named_int(count.value()))
         return self.member.call_named(MEMBER_OP_TRANSFORM, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def split(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Windows:
+        """Python's `split`, lazily: a `Windows` of at most 4096 splits read from the core at a time (`split_window`), the count read once (`get_n_splits`). Walk it with `while w.has_next(): var window = w.next(model.member, f32_matrix(x, rows, cols, "X"))`, `x` kept alive while walking."""
+        var answer = self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue](), MemberMatrix(), MemberMatrix())
+        return Windows(count_value(answer, String("n_splits")), 4096, MEMBER_OP_TRANSFORM, 1)
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted LeavePOut of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -50344,7 +50349,7 @@ struct DecisionTreeClassifier(Movable):
     def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
         var answer = self.member.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
-        return answer.list_float32(String("predict_proba"))
+        return answer.list_f32(String("predict_proba"))
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -55803,9 +55808,9 @@ struct LogisticRegressionCV(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def scores_(self) raises -> List[Float32]:
-        """The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes) (shape [f,m], F32)."""
-        return self.member.attribute_f32(String("scores_"))
+    def scores_(self) raises -> List[Float64]:
+        """The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes) (Python's labels_dict of float)."""
+        return self.member.attribute_as_f64(String("scores_"))
 
     def Cs_(self) raises -> List[Float64]:
         """The grid of C values searched (Python's list of float)."""

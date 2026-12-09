@@ -664,16 +664,8 @@ pub const MOJOLEARN_VALUE_CALLABLE: i64 = 14;
 /// it: a "json_text" param gets its JSON text, a param_grid its candidates, a param-groups param its ParamGroup states.
 /// An adapter only lays its value out.
 pub const MOJOLEARN_VALUE_TREE: i64 = 16;
-/// ABI 15: EXPLICIT FOLDS (a cv given as a list of (train, test) index pairs): integers[i] W int64 words at tuples[i],
-/// THE FOLDS WORDS [P, n_train_0 .. n_train_{P-1}, n_test_0 .. n_test_{P-1}, every pair's train rows end to end, every
-/// pair's test rows end to end]. Copied once. The core makes an `_IterableCV` splitter of them for a `cv` parameter
-/// (a handle the caller never sees, freed exactly once by what keeps it: with the state for a construction, set_params
-/// or a search's grid entry; with the RESULT for a call that keeps one, at mojolearn_result_free; after the call
-/// otherwise, and at once on a refusal), or takes them as `_IterableCV`'s own cv. Travels through the calls that take
-/// `handles`. An adapter only lays the pairs out.
-pub const MOJOLEARN_VALUE_FOLD_PAIRS: i64 = 17;
-/// ABI 15 (lane wiring-core): or-ed into a FOLD_PAIRS kind: its rows count from 1 (a 1-based language: Julia, R); the
-/// core takes 1 off each row once, at admission. No adapter shifts an index.
+/// ABI 15 (lane wiring-core): or-ed into a TREE kind holding explicit folds: their rows count from 1 (a 1-based language:
+/// Julia, R); the core takes 1 off each row once, at admission. No adapter shifts an index.
 pub const MOJOLEARN_VALUE_BASE1: i64 = 512;
 /// ABI 15 (lane wiring-rows): or-ed into an INTEGERS kind: its 0 / 1 elements are a BOOLEAN array's (NumPy bool, a list
 /// of bools, a logical vector), which a parameter that tells a mask from indices reads (TotalCountNormalizer's columns).
@@ -695,8 +687,12 @@ pub const MOJOLEARN_TREE_ARRAY: i64 = 23;
 /// value node; EVERY field: the core keeps those whose key is a text not starting with '_'); MOJOLEARN_TREE_OTHER 27: any
 /// other value, its text the type's name (refused in Python's words where it is reached). An ARRAY node of the digest
 /// is item k of its "items" array list (word 2 = k; a bool array lent with MOJOLEARN_DTYPE_BOOL). The core writes the
-/// structure text from the tree (core/runtime_digest_value.mojo), so a digest is the same bits as before. A node of
-/// these kinds given to any other reader (a param_grid, a json_text param) is refused in its words.
+/// structure text from the tree (core/member_param_tree.mojo `tree_digest_structure`), so a digest is the same bits as
+/// before. A node of these kinds given to any other reader (a param_grid, a json_text param) is refused in its words.
+/// A TEXT LEAF WITH ITS LENGTH (thin-core audit): a TEXT node's word 2 may be its UTF-8 byte length + 1; the core then
+/// reads exactly that many bytes from the texts buffer (a NUL byte among them is part of the text) and skips the NUL
+/// that still follows them. Word 2 = 0 is the NUL-ended form, as before. Every adapter sends the length for the TEXT
+/// leaves of digest's tree, so a text holding NUL digests as the old encoders' "s<hex of every byte>;".
 pub const MOJOLEARN_TREE_BYTES: i64 = 24;
 /// `#define MOJOLEARN_TREE_BIGINT` of the header.
 pub const MOJOLEARN_TREE_BIGINT: i64 = 25;
@@ -743,7 +739,7 @@ pub const MOJOLEARN_LENT_MIN_ELEMENTS: i64 = 64;
 /// ABI 15 (lane adapters-thin, rows 25, 26): or-ed into the kind of a FLOAT value given BY NAME at the top level (not a
 /// TREE node, not a NUMBERS item): the double came from a language whose numbers are untyped (R, MATLAB: 8 is a
 /// double), so the core decides int or float by the parameter's value type, the rule those adapters applied, verbatim:
-/// a WHOLE finite double (|v| < 2^53) given to a parameter whose value type takes an int is an INT when the type takes
+/// a WHOLE finite double (|v| < 9.2e18, inside int64) given to a parameter whose value type takes an int is an INT when the type takes
 /// no float or |v| > 1, else it stays a FLOAT (max_features = 1 is the fraction 1.0, max_features = 3 the count 3).
 /// Typed languages never set it.
 pub const MOJOLEARN_VALUE_UNTYPED: i64 = 1024;
@@ -1053,7 +1049,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 64176325797863677;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 351952500175789402;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -7101,7 +7097,8 @@ extern "C" {
     /// adapter filters a field name.
     pub fn mojolearn_result_name(result: i64, index: i64, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
     /// ABI 15 (lane adapters-thin, rows 11-15): THE FORM OF A RESULT, one call: form[4] = (MOJOLEARN_RESULT_FORM_*: the form
-    /// the core wrote in "@form", else MOJOLEARN_RESULT_FORM_VALUE for exactly one public field and _FIELDS otherwise;
+    /// the core wrote in "@form", else MOJOLEARN_RESULT_FORM_VALUE for exactly one public field of a RESULT that is not
+    /// nested (a nested RESULT of one field, a container of one item, is _FIELDS: its structure stands) and _FIELDS otherwise;
     /// the public field count (mojolearn_result_count's); 1 when the RESULT is NESTED (it holds "@nesting": read the three
     /// nesting fields by name and build the value by the grammar beside MOJOLEARN_NESTING_LIST), else 0; 0 reserved).
     /// VALUE: the answer is the one field itself (rank 0 a number, a rank-0 TEXT one string, MOJOLEARN_DTYPE_NONE the
@@ -7110,6 +7107,14 @@ extern "C" {
     /// language answers the form; a typed wrapper whose return type is fixed reads its fields by name. Any thread; one read
     /// of the RESULT's few names (no copy).
     pub fn mojolearn_result_form(result: i64, form: *mut i64) -> i64;
+    /// ABI 15 (thin-core audit of lane adapters-thin, its remainder 4; same bump, no signature changed): A C-ORDER COPY OF A
+    /// DESCRIBED ARRAY. The elements of the array `src` describes (data, dtype, rank 0 .. 8, extents, byte strides of any
+    /// sign) written to `dst` in C order, each element's bytes as stored (no conversion, no byte swap), the rows split
+    /// across the host's cores (core/array_contiguous.mojo). `dst_bytes` must hold the element count times the element size
+    /// of the dtype; a shorter dst, a NULL src / data / dst, a dtype with no element size or a rank outside 0 .. 8 is
+    /// refused in words and nothing is written. A language's own array type made from a column-major, strided or read-only
+    /// buffer (the Python Array.from_buffer without NumPy) calls it; no adapter walks strides. Any thread.
+    pub fn mojolearn_array_contiguous(src: *const mojolearn_strided, dst: *mut c_void, dst_bytes: i64) -> i64;
     /// ABI 11 (THE ONE LIST row 2, audit-p3-f1b): the WARNINGS a RESULT carries (a function call's, a method's), in the
     /// order Python raises them: notice `index` (0, 1, ...) into buf (UTF-8 with its NUL; the text buffer protocol: *length
     /// first, always; a buffer too short refused, nothing written; buf NULL asks the length) and *category
