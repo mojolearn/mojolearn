@@ -570,6 +570,14 @@ class CommittedOwed(unittest.TestCase):
             if len(set(names)) != len(names):
                 raise SystemExit(f"--define: a name is given twice: {text!r}")
             return ",".join(entries)
+        # the parser above is the live builder's rule, held to it (audit of lane leftovers-tools, 2026-12-09): a define
+        # starts with a letter or _ and holds only [A-Za-z0-9_=.-] (tools/ops/capi_build.sh --define), and capi_arms.sh
+        # splits ARM=DEFINES at the commas into one --define each
+        build = open(os.path.join(HERE, "ops", "capi_build.sh")).read()
+        self.assertIn('case "$d" in [A-Za-z_]*) ;; *) echo "capi_build: --define', build)
+        self.assertIn('case "$d" in *[!A-Za-z0-9_=.-]*) echo "capi_build: --define', build)
+        arms = open(os.path.join(HERE, "ops", "capi_arms.sh")).read()
+        self.assertIn("for d in $(printf '%s' \"$csv\" | tr ',' ' '); do", arms)
         doc = json.load(open(os.path.join(PC.OUT_DIR, "owed-pre0867.json")))
         # lane fx-verdicts6, 2026-11-20: the matrix-units route is the default of the fast set. Its old path
         # (MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF), the one family name that meant something only in a fast set, was
