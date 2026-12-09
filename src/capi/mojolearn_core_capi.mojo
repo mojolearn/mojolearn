@@ -216,6 +216,7 @@ from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
+from core.member_abi import MEMBER_X_FP_WORDS  # lane doors-data D5
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
@@ -366,6 +367,11 @@ struct _StridedHeld(Movable):
         self.y_source = -1
 
 
+#: lane doors-data D5: the dtypes a fingerprint X is taken in by pointer (bit 1 << MOJOLEARN_DTYPE_*: U8 4, U32 9, I8 10,
+#: BOOL 16, I16 17, U16 18, U64 19)
+comptime _ACCEPT_FP_WORDS = (1 << 4) | (1 << 9) | (1 << 10) | (1 << 16) | (1 << 17) | (1 << 18) | (1 << 19)
+
+
 def _keep_label_source(entry: MemberStatePtr, held: _StridedHeld):
     """lane doors-data D1 (the deleted door gp_labels_native_door.mojo:246; scikit-learn's classes_ = np.unique(y)
     keeps y's dtype): after a successful fit given a y the core converted from a label dtype beyond the four core
@@ -392,8 +398,12 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         table_call_in(call, family, held.x)  # lane forms-c: the one body the Mojo API's Member calls too
     elif (call.x.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.x.data != 0:
         var given = (mask & MEMBER_X_AS_GIVEN) != 0
-        var a = admission_array(call.x.data, ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS,
-                                ADMIT_RANK_2 | 8, "X", False, not given, held.x)
+        var accept = ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS
+        if (mask & MEMBER_X_FP_WORDS) != 0:
+            # lane doors-data D5: fingerprint words (uint8 / int8 / bool / int16 / uint16 / uint32 / uint64) by pointer,
+            # their bytes read as packed bits by the k-NN member; one AND for every other state
+            accept |= _ACCEPT_FP_WORDS
+        var a = admission_array(call.x.data, accept, ADMIT_RANK_2 | 8, "X", False, not given, held.x)
         var steps = 0
         if a.rank == 3:
             steps = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.x.data)[7])  # extents[1]

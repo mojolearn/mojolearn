@@ -672,7 +672,14 @@
           "name": "algorithm",
           "type": "enum",
           "default": "auto",
-          "spellings": {"auto": 0, "rbc": 0},
+          "spellings": {"auto": 0, "rbc": 0, "brute": 0},
+          "refuse_when": [
+            {"if": {"all": [{"param": "@self", "in": ["brute"]}, {"param": "metric", "not_codes": [200, 201]}]},
+             "text": "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way"},
+            {"if": {"all": [{"param": "@self", "in": ["rbc"]}, {"param": "metric", "codes": [200, 201]}]},
+             "text": "mojolearn RadiusNeighbors: algorithm={repr} is refused with metric={param_repr:metric}. The fingerprint metrics are searched by brute force (every query row against every fitted row), so 'auto' and 'brute' are the two accepted; the random ball cover ('rbc') carries the Minkowski family only, and 'kd_tree' / 'ball_tree' are not built"}
+          ],
+          "note": "lane doors-data D5 (the deleted door neighbors_fp_radius_door.mojo:69 `radius_fp_refusals`): with metric 'tanimoto' / 'jaccard' / 'minmax' (codes 200 / 201) the search is brute force: 'auto' and 'brute' are taken and 'rbc' refused; with every other metric 'auto' and 'rbc' as before.",
           "enum_text": "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way",
           "kind_texts": [
             "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way",
@@ -683,7 +690,7 @@
           ],
           "stage": "fit_xy",
           "value": "str",
-          "doc": "'auto' and 'rbc' both search the exact random ball cover."
+          "doc": "'auto' and 'rbc' both search the exact random ball cover; with a fingerprint metric ('tanimoto', 'jaccard', 'minmax') the search is brute force and 'auto' or 'brute' is taken."
         },
         {
           "name": "radius",

@@ -280,7 +280,13 @@ comptime MEMBER_LABEL_TRANSFORMER = 17179869184  # 2^34: TRANSFORM's y labels lo
 #: layout, stride) and admits or converts it itself with a core body (core/admitted_input.mojo admitted_cast_f32 /
 #: admitted_cast_f64). No family list: ProphetForecaster's time column, Pelt's float64 signal, the survival kinds, the
 #: splitters, the biomedical time-varying fit opt in through their kind-exact CAPABILITIES answer.
-comptime MEMBER_X_AS_GIVEN = 34359738368          # 2^35 (capability): X reaches the member as the caller gave it (no float32 cast; the member admits its dtype)
+comptime MEMBER_X_AS_GIVEN = 34359738368         # 2^35 (capability): X reaches the member as the caller gave it (no float32 cast; the member admits its dtype)
+#: lane doors-data D5 (capability, never a call flag; the same number as the call flag MEMBER_Y_UNTESTED, another
+#: word): X may be FINGERPRINT WORDS (the k-NN member form on the 'tanimoto' / 'jaccard' / 'minmax' metrics): the C
+#: entry takes an X described as uint8 / int8 / bool / int16 / uint16 / uint32 / uint64 by pointer (capi
+#: `_strided_in`; the deleted door fingerprint_input_unpack.mojo `fp_input` read the words as their bytes), never
+#: converted to float32; the core's cast passes those dtypes through to the member
+comptime MEMBER_X_FP_WORDS = 68719476736  # 2^36
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1

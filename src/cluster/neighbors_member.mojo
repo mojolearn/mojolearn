@@ -203,6 +203,10 @@ from cluster.ann_member_form import (
 from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_BLOCK_SCALARS
 # parity-main G05: an ANN search's filter (`_ann_search_flags`), one byte per indexed row as the door took it
 from core.member_abi import MEMBER_U8
+# lane doors-data D5: the fingerprint word dtypes the member form reads, and the capability that has the C entry take
+# them by pointer (core/member_abi.mojo MEMBER_X_FP_WORDS)
+from core.member_abi import MEMBER_I8, MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_X_FP_WORDS
+from core.member_convert import member_convert
 from cluster.neighbors_ann_query_run import ann_mask_refusal
 comptime _ANN_FILTER_DTYPE = MEMBER_U8
 
@@ -1076,40 +1080,57 @@ def _fp_x(slot: _SlotPtr, x: MemberMatrix, estimator: String, fitted: Bool) rais
     fp_shape_check(estimator, x.rows if x.given() else 0, x.cols if x.given() else 0, "X")
     if x.home != MEMBER_HOME_HOST or x.data == 0:
         raise Error("TypeError: a " + estimator + " member reads fingerprint rows as host words")
-    if fitted:
-        knn_check_width(x.cols, slot[].features)
     var minmax = fp_knn_metric_word(slot[].metric) == FP_MINMAX
+    var dtype = x.dtype & 255
     if minmax:
+        if fitted:
+            knn_check_width(x.cols, slot[].features)
         if x.dense_host(MEMBER_F32):
             return _FpX(x.data, x.rows, x.cols, List[Float32]())
-        if not x.dense_host(MEMBER_U8):
+        # counts of any integer or bool dtype (lane doors-data D5: the deleted door fingerprint_input_unpack.mojo
+        # `fp_input` admitted MinMax counts as float32 of any number) widened ONCE to float32 over row tasks by the one
+        # output converter (was a uint8-only loop here)
+        if _fp_word_bytes(dtype) == 0 or not _fp_dense(x):
             raise Error("TypeError: " + estimator + ": X must hold the MinMax counts as numbers")
         var n = x.rows
         var c = x.cols
-        var held = List[Float32](length=max(n * c, 1), fill=Float32(0.0))
-        var src = x.data
-        var dst = Int(held.unsafe_ptr())
-        var tasks = max(host_predict_task_count_work(n, n * c), 1)
-        var chunk = host_predict_chunk(n, tasks)
-
-        def _widen(t: Int) {imm src, imm dst, imm n, imm c, imm chunk}:
-            var bytes = _U8P(unsafe_from_address=src)
-            var words = _F32P(unsafe_from_address=dst)
-            var lo = t * chunk
-            var hi = min(lo + chunk, n)
-            for i in range(lo * c, hi * c):  # native input marshaling: this task's rows' counts
-                words[i] = Float32(Int(bytes[i]))
-
-        if tasks <= 1:
-            _widen(0)
-        else:
-            host_parallelize(_widen, tasks)
-        return _FpX(dst, n, c, held^)
-    if not x.dense_host(MEMBER_U8):
+        var held = List[Float32](unsafe_uninit_length=max(n * c, 1))  # every count written by the convert
+        member_convert(x.data, dtype, c, Int(held.unsafe_ptr()), MEMBER_F32, n, c, False)
+        return _FpX(Int(held.unsafe_ptr()), n, c, held^)
+    # Tanimoto / Jaccard (lane doors-data D5; the deleted door's `fp_input`): the caller's integer WORDS of any width
+    # (uint8 bytes, uint16 / uint32 / uint64 words, the signed ones) or BOOLEAN rows, one column per bit, read as their
+    # bytes as they are: the popcount of the AND / OR of the bytes is the same Tanimoto index (a bool byte is 0 or 1),
+    # no value converted and no packing step. The width the search reads is in bytes; a query's columns are checked
+    # against the fitted width in the caller's own units
+    var item = _fp_word_bytes(dtype)
+    if item == 0 or not _fp_dense(x):
         raise Error("TypeError: " + estimator + ": X must hold bit-packed fingerprints as an integer array "
                     + "(numpy.packbits(bits, axis=1) gives uint8 rows; uint32 or uint64 words also serve) or boolean "
                     + "rows with one column per bit, got an array of kind 'f'")
-    return _FpX(x.data, x.rows, x.cols, List[Float32]())
+    if fitted and x.cols * item != slot[].features:
+        knn_check_width(x.cols, slot[].features // item)  # the k-NN words when the columns differ
+        raise Error("ValueError: X has " + String(x.cols * item) + " fingerprint bytes per row, but " + estimator
+                    + " was fitted on " + String(slot[].features) + " bytes per row")
+    return _FpX(x.data, x.rows, x.cols * item, List[Float32]())
+
+
+def _fp_word_bytes(dtype: Int) -> Int:
+    """The bytes of one fingerprint word of `dtype` (lane doors-data D5): uint8 / int8 / bool 1, uint16 / int16 2,
+    uint32 4, uint64 8; 0 for any other dtype (a float, or an int32 / int64 the core cast to float32 first)."""
+    if dtype == MEMBER_U8 or dtype == MEMBER_I8 or dtype == MEMBER_BOOL:
+        return 1
+    if dtype == MEMBER_U16 or dtype == MEMBER_I16:
+        return 2
+    if dtype == MEMBER_U32:
+        return 4
+    if dtype == MEMBER_U64:
+        return 8
+    return 0
+
+
+def _fp_dense(x: MemberMatrix) -> Bool:
+    """A dense row-major host view (no layout bit, its rows packed)."""
+    return (x.dtype & ~255) == 0 and x.home == MEMBER_HOME_HOST and (x.rows <= 1 or x.stride == x.cols) and x.offset == 0
 
 
 def _fp_fit_rows(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
@@ -3578,15 +3599,17 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             # THE IVF KIND (lane IVF): its door-form fit and family queries only; nothing is borrowed after
             # FIT; the GIL rule is the image key's (see THE IVF KIND), so no MEMBER_GIL_* bit is claimed.
             return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
+        # lane doors-data D5: a fingerprint-metric state takes X as fingerprint words (MEMBER_X_FP_WORDS); 0 otherwise
+        var fp_words = MEMBER_X_FP_WORDS if _fp_state(kind) else 0
         if kind[].unsupervised:
-            return _POINTS
+            return _POINTS | fp_words
         if kind[].kind >= NB_KIND_RADIUS_CLASSIFIER:
             # lane M-NBR: the radius estimators' member form reads whole host views (no fold form)
             if kind[].regressor:
                 # lane AUDIT-P3-M-NBR: the member form's predict leaves scikit-learn's "predicting NaN" notice
-                return _REGRESSOR | (MEMBER_CAN_NOTICES if kind[].member_form else 0)
-            return _CLASSIFIER
-        return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds
+                return _REGRESSOR | (MEMBER_CAN_NOTICES if kind[].member_form else 0) | fp_words
+            return _CLASSIFIER | fp_words
+        return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds | fp_words
     if operation == MEMBER_OP_NEW:
         # Six words; THE DOOR ROUTE (lane L4c) may append the estimator's
         # class name for its refusals: [6] its UTF-8 byte count, then the

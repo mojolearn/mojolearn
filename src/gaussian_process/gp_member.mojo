@@ -126,6 +126,13 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_REFS_LENT
+# lane doors-data P7: fingerprint words under a Tanimoto-only kernel
+from core.member_abi import (
+    MEMBER_U8, MEMBER_I8, MEMBER_BOOL, MEMBER_U16, MEMBER_I16, MEMBER_U32, MEMBER_U64, MEMBER_X_FP_WORDS,
+)
+from core.member_convert import member_convert
+from gaussian_process.gp_fp_words_run import gp_fp_unpack_bits
+from gaussian_process.checks.kernels import GP_K_CONST, GP_K_WHITE, GP_K_SUM, GP_K_PROD, GP_K_TANIMOTO
 # the C path's method keywords as option words (lane M-GP's sample_y / log_marginal_likelihood; audit-p3-m-gp: used
 # but never imported, a first-build compile error)
 from core.member_abi import MEMBER_FIT_OPTIONS
@@ -238,6 +245,11 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     var x_slot: Int
     var x_store: EntryRef
     var x_owned: List[Float32]
+    # lane doors-data P7: a Tanimoto-only kernel's fit / query X of packed fingerprint WORDS, unpacked to one 0 / 1
+    # float32 column per bit (`_fp_words_in`); the fit's buffer is what X_train_ borrows until THE LIFETIME RULE copies
+    # it. Never emptied by `clear` (a fit's clear runs while its X reads this buffer); replaced by the next such call
+    var fp_fit: List[Float32]
+    var fp_query: List[Float32]
     var y_fit: Int
     var y_owned: List[Float32]
     var factor: List[Float32]
@@ -312,6 +324,8 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.x_slot = -1
         self.x_store = entry_ref_unresolved()
         self.x_owned = List[Float32]()
+        self.fp_fit = List[Float32]()
+        self.fp_query = List[Float32]()
         self.y_fit = 0
         self.y_owned = List[Float32]()
         self.factor = List[Float32]()
@@ -2251,7 +2265,86 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int, address: Int) raises:
         raise Error(failure)
 
 
+def _tanimoto_only(slot: _Slot) -> Bool:
+    """lane doors-data P7 (the deleted door gp_fp_words_unpack.mojo `_gp_tanimoto_only`): the state's kernel has a
+    Tanimoto leaf and no other feature-reading leaf (only constants, white noise, sums and products beside it). A walk
+    of the kernel's postfix nodes (model structure, a handful), once per call that asks."""
+    var tanimoto = False
+    for i in range(len(slot[].base.kinds)):  # driver-loop: over the kernel tree's nodes (model structure)
+        var k = Int(slot[].base.kinds[i])
+        if k == GP_K_TANIMOTO:
+            tanimoto = True
+        elif k != GP_K_CONST and k != GP_K_WHITE and k != GP_K_SUM and k != GP_K_PROD:
+            return False
+    return tanimoto
+
+
+def _fp_word_item(dtype: Int) -> Int:
+    """Bytes of one integer / bool word the GP member admits for fingerprints (0: a dtype the core casts itself)."""
+    if dtype == MEMBER_U8 or dtype == MEMBER_I8 or dtype == MEMBER_BOOL:
+        return 1
+    if dtype == MEMBER_U16 or dtype == MEMBER_I16:
+        return 2
+    if dtype == MEMBER_U32:
+        return 4
+    if dtype == MEMBER_U64:
+        return 8
+    return 0
+
+
+def _fp_words_in(slot: _Slot, call: _Call, fit: Bool) raises -> Bool:
+    """lane doors-data P7 (the deleted door gp_fp_words_unpack.mojo `gp_fp_words_source`): an X of integer or bool
+    WORDS (taken by pointer by the C entry for a Tanimoto-only kernel: MEMBER_X_FP_WORDS) as the float32 rows the
+    member reads, into the slot's own buffer (`fp_fit` / `fp_query`), `call.x` pointed at it (the caller restores its
+    view after the operation). UNSIGNED words under a Tanimoto-only kernel are packed bits: one 0 / 1 column per bit,
+    byte b of a row its columns 8 b .. 8 b + 7, most significant bit first (gaussian_process/gp_fp_words_run.mojo
+    `gp_fp_unpack_bits`, one parallel pass); signed words, bools and any other kernel read them as counts (one
+    conversion over row tasks). False (nothing done) for every float X: one compare."""
+    var x = call[].x
+    var dtype = x.dtype & 255
+    var item = _fp_word_item(dtype)
+    if item == 0 or not x.given() or x.home == MEMBER_HOME_DEVICE or call[].row_index.rows > 0:
+        return False
+    if (x.dtype & ~255) != 0 or (x.rows > 1 and x.stride != x.cols) or x.offset != 0:
+        raise Error("TypeError: a Gp member reads fingerprint words as a dense row-major host view")
+    var n = x.rows
+    var unsigned = dtype == MEMBER_U8 or dtype == MEMBER_U16 or dtype == MEMBER_U32 or dtype == MEMBER_U64
+    var bits = unsigned and _tanimoto_only(slot)
+    var cols = x.cols * item * 8 if bits else x.cols
+    var held = List[Float32](unsafe_uninit_length=max(n * cols, 1))  # every word written below
+    if n > 0 and cols > 0:
+        if bits:
+            gp_fp_unpack_bits(x.data, n, x.cols * item, Int(held.unsafe_ptr()))
+        else:
+            member_convert(x.data, dtype, x.cols, Int(held.unsafe_ptr()), MEMBER_F32, n, x.cols, False)
+    var view = MemberMatrix(Int(held.unsafe_ptr()), n, cols, MEMBER_F32)
+    if fit:
+        slot[].fp_fit = held^
+    else:
+        slot[].fp_query = held^
+    call[].x = view
+    return True
+
+
 def _gp_member_whole(operation: Int, address: Int) raises -> Int:
+    var call = _Call(unsafe_from_address=address)
+    # lane doors-data P7: fingerprint words read by a FIT or a query of a live GP (not a kernel specification) are
+    # admitted first (`_fp_words_in`), the caller's view restored after; one compare for every other call
+    if (call[].state != 0 and call[].x.given() and _fp_word_item(call[].x.dtype & 255) != 0 and (
+            operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_STD
+            or operation == MEMBER_OP_PREDICT_PROBA)):
+        var fp_slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        if not _spec(fp_slot):
+            var saved = call[].x
+            if _fp_words_in(fp_slot, call, operation == MEMBER_OP_FIT):
+                try:
+                    return _gp_member_body(operation, address)
+                finally:
+                    call[].x = saved
+    return _gp_member_body(operation, address)
+
+
+def _gp_member_body(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
@@ -2266,7 +2359,9 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
         var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
         if _spec(held):
             return 0
-        return _CAN_GPC if _gpc(held) else _CAN_GPR
+        # lane doors-data P7: a Tanimoto-only kernel takes X as fingerprint words (the C entry passes them by pointer)
+        var fp_words = MEMBER_X_FP_WORDS if _tanimoto_only(held) else 0
+        return (_CAN_GPC if _gpc(held) else _CAN_GPR) | fp_words
     if operation == MEMBER_OP_NEW:
         call[].state = _parse(call)
         return 0

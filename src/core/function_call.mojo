@@ -158,7 +158,8 @@ comptime FUNCTION_DTYPE_C64 = 2048
 comptime FUNCTION_DTYPE_C128 = 4096
 comptime FUNCTION_DTYPE_F16 = 8192
 #: lane wiring-rows (parity-main G08 W8): int16 / uint16 / uint64 (MOJOLEARN_DTYPE_I16 17, _U16 18, _U64 19), CAST
-#: SOURCES only (an array's `cast_from`: origin/main's `_typed_kind` took them and cast once); never taken as given
+#: SOURCES (an array's `cast_from`: origin/main's `_typed_kind` took them and cast once); taken as given only by an
+#: array whose "dtypes" lists them (lane doors-data D5: the fingerprint functions' packed words, read as their bytes)
 comptime FUNCTION_DTYPE_I16 = 16384
 comptime FUNCTION_DTYPE_U16 = 32768
 comptime FUNCTION_DTYPE_U64 = 65536
@@ -1926,10 +1927,20 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
             continue
         var key = array_keys[i] if i < len(array_keys) else String("")
         var ndims = 511  # any rank 0 .. 8 (an array no spec names: its own checks refuse it)
+        var accept = _STRIDED_ACCEPT
         for s in range(len(plan.layout.arrays)):  # small-loop(the function's array specs)
             ref spec = plan.layout.arrays[s]
             if spec.name != key:
                 continue
+            # lane doors-data D5 / P10: an array whose spec takes int16 / uint16 / uint64 AS GIVEN (the fingerprint
+            # functions' words: their bits, never a value) is taken by pointer, not converted to int64 (where a uint64
+            # word above 2^63 is refused, never wrapped). Three bit tests per described array
+            if (spec.dtypes & FUNCTION_DTYPE_I16) != 0:
+                accept |= 1 << _FUNCTION_DTYPE_I16_CODE
+            if (spec.dtypes & FUNCTION_DTYPE_U16) != 0:
+                accept |= 1 << _FUNCTION_DTYPE_U16_CODE
+            if (spec.dtypes & FUNCTION_DTYPE_U64) != 0:
+                accept |= 1 << _FUNCTION_DTYPE_U64_CODE
             if spec.any_rank or spec.rank == FUNCTION_RANK_ANY:
                 ndims = 511
             elif spec.rank == FUNCTION_RANK_1_OR_2:
@@ -1942,7 +1953,7 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
         var desc = arrays[i].data
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
         var one = List[UInt64]()
-        var a = admission_array(desc, _STRIDED_ACCEPT, ndims, key, True, False, one)
+        var a = admission_array(desc, accept, ndims, key, True, False, one)
         held.append(one^)
         var view: FunctionView
         if a.rank <= 2:
