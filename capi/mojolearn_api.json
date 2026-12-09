@@ -181123,8 +181123,11 @@
             "I32",
             "I64"
           ],
-          "shape": "[m,n,k]",
-          "rank": 3,
+          "shape": "[m,n] or [m,n,k]",
+          "rank": [
+            2,
+            3
+          ],
           "optional": false,
           "inplace": false,
           "order": "C"
@@ -181268,8 +181271,11 @@
             "I32",
             "I64"
           ],
-          "shape": "[m,n,k]",
-          "rank": 3,
+          "shape": "[m,n] or [m,n,k]",
+          "rank": [
+            2,
+            3
+          ],
           "optional": false,
           "inplace": false,
           "order": "C"
@@ -181378,8 +181384,11 @@
             "I32",
             "I64"
           ],
-          "shape": "[m,n,k]",
-          "rank": 3,
+          "shape": "[m,n] or [m,n,k]",
+          "rank": [
+            2,
+            3
+          ],
           "optional": false,
           "inplace": false,
           "order": "C"
@@ -181471,8 +181480,11 @@
             "I32",
             "I64"
           ],
-          "shape": "[m,n,k]",
-          "rank": 3,
+          "shape": "[m,n] or [m,n,k]",
+          "rank": [
+            2,
+            3
+          ],
           "optional": false,
           "inplace": false,
           "order": "C"
@@ -236287,7 +236299,6 @@
       "path": "parallel_ensemble.fit_boosting",
       "doc": "Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.",
       "devices": [
-        "cpu",
         "gpu"
       ],
       "modes": [

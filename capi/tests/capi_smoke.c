@@ -543,8 +543,10 @@ static void schema_case(void) {
           "RandomForestClassifier.predict: op %lld role %lld dtype %lld", (long long)op, (long long)role, (long long)dt);
     OK(mojolearn_estimator_method(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, "fit", 0, NULL, 0, NULL, NULL, NULL, &in, &out,
                                   NULL, NULL, NULL));
+    /* MOJOLEARN_INPUT_Y_VECTOR (ABI 15, lane old-python-core r2): the fit's y is "y:labels[n]", one axis; the check
+       predated the bit (lane fix-trees-meta, smoke 2afcec3334 "inputs 32799" = these five bits | Y_VECTOR) */
     CHECK(in == (MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS |
-                 MOJOLEARN_INPUT_WEIGHTS) &&
+                 MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR) &&
               out == MOJOLEARN_OUTPUT_SELF, "RandomForestClassifier.fit inputs %lld output %lld", (long long)in,
           (long long)out);
     REFUSED(mojolearn_estimator_method(MOJOLEARN_EST_RIDGE, "transform", 0, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL,

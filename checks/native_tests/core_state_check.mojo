@@ -206,6 +206,9 @@ def test_nesting_fields_list_each_path_once() raises:
     var counts = _I64P(unsafe_from_address=Int(fields[2].data.unsafe_ptr()))
     require(forms[0] == Int64(RESULT_FORM_LIST) and forms[1] == Int64(RESULT_FORM_TUPLE), "the forms")
     require(counts[0] == 2 and counts[1] == 2, "the counts")
+    # lane fix-trees-meta (native checks 193a89cbe1: "the forms"): `forms` / `counts` read the fields' words through
+    # addresses; the fields are named again here (freed at their last named use before: AGENTS.md part 6)
+    _ = len(fields)
 
 
 def main() raises:

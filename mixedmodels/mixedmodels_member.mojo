@@ -401,6 +401,48 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
     return found^
 
 
+def _owned_words(w: List[Float64], kind: Int) raises -> List[Float64]:
+    """The NEW words with every LENT array's elements in them (its count word positive, its elements as the tail a
+    copied array has): the words of a model that owns its data. Audit fix-trees-meta I (smoke 193a89cbe1
+    smoke_lent.h:133, "the lent and the copied MixedLM digests differ"): Results.model (MM_B_MODEL) handed out the
+    state's words as they are, so a lent fit's model carried the caller's ADDRESS (and a negative count) where a copied
+    fit's carried the data: two equal fits answered two digests, and the model state read the caller's memory past
+    the call that lent it (the lent contract keeps that memory alive for THIS state, not for a state made from it).
+    Once per read of `model`; a state with no lent array copies its words as before."""
+    var found = _arrays(w, kind)
+    var lent = False
+    for a in range(len(found)):  # small-loop(the model's arrays: at most six)
+        if found[a].given and found[a].form != MM_GROUPS_TEXT and found[a].address != Int(w.unsafe_ptr()) + 8 * found[a].start:
+            lent = True
+    if not lent:
+        return w.copy()
+    var dst = List[Float64](capacity=len(w))
+    for k in range(MM_HEAD):  # small-loop(the head words, once per read)
+        dst.append(w[k])
+    var end = MM_HEAD
+    var order = _order(kind)
+    for i in range(len(order)):  # small-loop(the arrays of one model: at most six)
+        var arr = found[order[i]]
+        if not arr.given:
+            continue
+        var base = MM_ARRAY_BASE + 3 * order[i]
+        var slots = member_words_byte_slots(arr.bytes) if arr.form == MM_GROUPS_TEXT else member_tail_slots(w[base + 1])
+        if arr.form == MM_GROUPS_TEXT:
+            for k in range(slots):  # data movement: the labels' words, once per read
+                dst.append(w[arr.start + k])
+        else:
+            var count = arr.rows * arr.cols
+            if member_tail_lent(w[base + 1]):
+                dst[base + 1] = Float64(count)  # the copied form's count word
+            var src = _ptr(w, arr)
+            for k in range(count):  # data movement: the array's elements into the owned words, once per read
+                dst.append(src[k])
+        end = arr.start + slots
+    for k in range(end, len(w)):  # small-loop(any words after the arrays)
+        dst.append(w[k])
+    return dst^
+
+
 @always_inline
 def _ptr(w: List[Float64], a: _Arr) -> F64P:
     """Where array `a`'s elements are (lane LENT: the state's words, or the caller's memory of a lent array)."""
@@ -1048,11 +1090,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             # Results.model (decision (d), core/member_host_door.mojo `member_host_attribute_state`): word 0 the
             # member kind of the new state, then its NEW words (this model's own, the data included); one copy,
             # made only when read and kept until the state's next operation
-            var count = len(slot[].params)
+            # (audit fix-trees-meta I) a lent array's elements put in the model's own words (`_owned_words`)
+            var own = _owned_words(slot[].params, slot[].kind)
+            var count = len(own)
             var made = List[Float64](length=count + 1, fill=Float64(slot[].kind))
             if count > 0:
                 unsafe_memcpy(dest=F64P(unsafe_from_address=Int(made.unsafe_ptr()) + 8),
-                              src=F64P(unsafe_from_address=Int(slot[].params.unsafe_ptr())), count=count)
+                              src=F64P(unsafe_from_address=Int(own.unsafe_ptr())), count=count)
+            _ = len(own)  # read through its address above
             _set(slot, MM_B_MODEL, made^, 1, count + 1)
             known = True
         if not known or k < 0 or k >= MM_BLOCKS:

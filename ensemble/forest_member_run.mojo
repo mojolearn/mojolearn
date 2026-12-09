@@ -2550,6 +2550,28 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 return 0
             call[].classes = known[].classes
             classifier = known[].classifier
+            if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+                # lane fix-trees-meta (smoke 2afcec3334: "RandomForestClassifier.apply's output is not sized by the
+                # core", and staged_predict / predict_with_leaves, every tree class): the C path's row queries asked
+                # as themselves (core/member_host_door.mojo `member_host_call_result`, a query with no size rule) are
+                # answered here from the fitted shape `_auxiliary` checks: rows X's, apply int32 rows x trees,
+                # staged_predict float32 rows x (trees * outputs), predict_with_leaves float32 rows x outputs and its
+                # second output (the leaves, int32 rows x trees) as `dst.cols`. One compare on every other OUTPUTS
+                var which = call[].block
+                if which == FM_QUERY_APPLY or which == FM_QUERY_STAGED or which == FM_QUERY_WITH_LEAVES:
+                    _require_fitted(known, estimator)
+                    call[].dst.rows = call[].x.rows
+                    if which == FM_QUERY_APPLY:
+                        call[].out_cols = known[].trees
+                        call[].out_dtype = MEMBER_I32
+                    elif which == FM_QUERY_STAGED:
+                        call[].out_cols = known[].trees * known[].outputs
+                        call[].out_dtype = MEMBER_F32
+                    else:
+                        call[].out_cols = known[].outputs
+                        call[].out_dtype = MEMBER_F32
+                        call[].dst.cols = known[].trees
+                    return 0
         else:
             if not call[].params or call[].param_count < 1:
                 raise Error("member ABI: a forest member answers OUTPUTS without a state from its parameter words")

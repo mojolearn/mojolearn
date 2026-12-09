@@ -8225,8 +8225,6 @@ def _lane_277() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     lane.keys.append(String("score_function"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("NewtonL2")))
-    lane.keys.append(String("leaf_estimation_method"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("Gradient")))
     lane.keys.append(String("random_state"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
     lane.roundtrip = True

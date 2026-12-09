@@ -321,7 +321,6 @@ def _lane_13() raises -> VerifyLane:
     lane.fit_method = String("")
     lane.call_method = String("match")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("treatment"))
     lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
@@ -867,7 +866,7 @@ def _lane_59() raises -> VerifyLane:
     lane.call_method = String("to_nmtran")
     lane.call_input = 0
     lane.file_names.append(String("nmtran-run.ctl"))
-    lane.file_texts.append(String("$PROBLEM nmtran\n$THETA (0, 2) (0, 20)\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  TVCL = THETA(1)\n  IF (TIME.GT.2) TVCL = THETA(1)*1.1\n  CL = TVCL*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1)) + EPS(2)\n$OMEGA 0.09 0.04\n$SIGMA 0.01 0.1\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=2\n$COVARIANCE\n"))
+    lane.file_texts.append(String("$PROBLEM nmtran\n$THETA (0, 2) (0, 20) (0, 1.1)\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  TVCL = THETA(1)\n  IF (TIME.GT.2) TVCL = TVCL*THETA(3)\n  CL = TVCL*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1)) + EPS(2)\n$OMEGA 0.09 0.04\n$SIGMA 0.01 0.1\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=2\n$COVARIANCE\n"))
     lane.file_binary.append(False)
     lane.file_tamper.append(24)
     return lane^
@@ -1365,7 +1364,6 @@ def _lane_89() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(9), String("")))
     lane.call_method = String("match")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("treatment"))
     lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
@@ -1383,7 +1381,6 @@ def _lane_90() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
     lane.call_method = String("match")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("treatment"))
     lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
@@ -1401,7 +1398,6 @@ def _lane_91() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
     lane.call_method = String("match")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("treatment"))
     lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
@@ -5770,7 +5766,7 @@ def _lane_383() raises -> VerifyLane:
     lane.function_path = String("pharmacometrics.read_nmtran")
     lane.tamper_value = String("control_stream")
     lane.keys.append(String("control_stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("$PROBLEM nmtran\n$THETA (0, 2) (0, 20)\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  TVCL = THETA(1)\n  IF (TIME.GT.2) TVCL = THETA(1)*1.1\n  CL = TVCL*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1)) + EPS(2)\n$OMEGA 0.09 0.04\n$SIGMA 0.01 0.1\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=2\n$COVARIANCE\n")))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("$PROBLEM nmtran\n$THETA (0, 2) (0, 20) (0, 1.1)\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  TVCL = THETA(1)\n  IF (TIME.GT.2) TVCL = TVCL*THETA(3)\n  CL = TVCL*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1)) + EPS(2)\n$OMEGA 0.09 0.04\n$SIGMA 0.01 0.1\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=2\n$COVARIANCE\n")))
     return lane^
 
 
@@ -5849,7 +5845,7 @@ def _lane_388() raises -> VerifyLane:
 def _lane_389() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.chem-read"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("chem.read_smiles")
-    lane.arrays.append(VerifyArray(String("smiles"), 5, _shape([Int64(5), Int64(38)]), verify_hex_bytes(String("5b4e48342b5d2e5b436c2d5d005b31334348335d2f433d432f43283d4f295b4f2d5d20616372796c617465207469746c6500633163635b6e485d6331006331636363636331633163636363633100464328462928462943234e00"))))
+    lane.arrays.append(VerifyArray(String("smiles"), 5, _shape([Int64(5), Int64(90)]), verify_hex_bytes(String("5b4e48342b5d2e5b436c2d5d005b31334348335d2f433d432f43283d4f295b4f2d5d20616372796c617465207469746c6500633163635b6e485d6331006331636363636331633163636363633100464328462928462943234e00"))))
     return lane^
 
 
@@ -5864,7 +5860,7 @@ def _lane_390() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     lane.keys.append(String("include_redundant_environments"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(22)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f00633163636e63633100"))))
+    lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(44)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f00633163636e63633100"))))
     return lane^
 
 
@@ -5879,14 +5875,14 @@ def _lane_391() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
     lane.keys.append(String("count"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(22)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f00633163636e63633100"))))
+    lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(44)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f00633163636e63633100"))))
     return lane^
 
 
 def _lane_392() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.chem-descriptors"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("chem.molecular_descriptors")
-    lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(22)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f005b4e48342b5d2e5b436c2d5d00"))))
+    lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(48)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f005b4e48342b5d2e5b436c2d5d00"))))
     return lane^
 
 
@@ -7524,7 +7520,7 @@ def _lane_516() raises -> VerifyLane:
     lane.arrays.append(VerifyArray(String("conc"), 0, _shape([Int64(20)]), verify_hex_bytes(String("00000000cdcc4c403333a3400000c040cdcc8c4066664640cdcc0c40cdcc8c3f295c0f3e000000000000004000008040000080400000c03f9a99193f0000803e000000000000803f0000003f00000000"))))
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(20)]), verify_hex_bytes(String("000000000000003f0000803f00000040000080400000c04000000041000040410000c041000000000000803f0000004000004040000000410000404100008041000000000000803f0000004000008040"))))
     lane.arrays.append(VerifyArray(String("subject"), 3, _shape([Int64(20)]), verify_hex_bytes(String("01000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000300000000000000030000000000000003000000000000000300000000000000"))))
-    lane.arrays.append(VerifyArray(String("dose"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000004940"))))
+    lane.arrays.append(VerifyArray(String("dose"), 1, List[Int64](), verify_hex_bytes(String("0000000000004940"))))
     return lane^
 
 
@@ -7541,7 +7537,7 @@ def _lane_517() raises -> VerifyLane:
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(20)]), verify_hex_bytes(String("000000000000003f0000803f00000040000080400000c04000000041000040410000c041000000000000803f0000004000004040000000410000404100008041000000000000803f0000004000008040"))))
     lane.arrays.append(VerifyArray(String("subject"), 3, _shape([Int64(20)]), verify_hex_bytes(String("01000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000300000000000000030000000000000003000000000000000300000000000000"))))
     lane.arrays.append(VerifyArray(String("dose"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000594000000000000054400000000000003440"))))
-    lane.arrays.append(VerifyArray(String("duration"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000e03f"))))
+    lane.arrays.append(VerifyArray(String("duration"), 1, List[Int64](), verify_hex_bytes(String("000000000000e03f"))))
     return lane^
 
 
@@ -7631,8 +7627,8 @@ def _lane_524() raises -> VerifyLane:
     lane.arrays.append(VerifyArray(String("partition_coefficients"), 1, _shape([Int64(3), Int64(12)]), verify_hex_bytes(String("333333333333f33f6666666666660640666666666666e63f3333333333330b40666666666666fe3fcdccccccccccec3f9a999999999901409a99999999990d40000000000000f83f333333333333e33fcdcccccccccc04409a9999999999f13fcdcccccccccc08409a9999999999e93f333333333333fb3f33333333333303403333333333330f40cdccccccccccf43f9a9999999999e13f33333333333307409a9999999999f93f6666666666660a40666666666666ee3fcdcccccccccc0040000000000000e83fcdccccccccccfc3f0000000000000c40cdccccccccccf03f0000000000000440cdcccccccccce43f0000000000000840666666666666f63f6666666666660240333333333333eb3fcdcccccccccc0c40333333333333ff3f"))))
     lane.arrays.append(VerifyArray(String("hepatic_clint"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000344000000000008041400000000000002440"))))
     lane.arrays.append(VerifyArray(String("renal_clearance"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000000840"))))
-    lane.arrays.append(VerifyArray(String("fraction_unbound"), 1, _shape([Int64(1)]), verify_hex_bytes(String("333333333333d33f"))))
-    lane.arrays.append(VerifyArray(String("blood_to_plasma"), 1, _shape([Int64(1)]), verify_hex_bytes(String("cdccccccccccec3f"))))
+    lane.arrays.append(VerifyArray(String("fraction_unbound"), 1, List[Int64](), verify_hex_bytes(String("333333333333d33f"))))
+    lane.arrays.append(VerifyArray(String("blood_to_plasma"), 1, List[Int64](), verify_hex_bytes(String("cdccccccccccec3f"))))
     lane.arrays.append(VerifyArray(String("bioavailability"), 1, _shape([Int64(1)]), verify_hex_bytes(String("666666666666e63f"))))
     lane.arrays.append(VerifyArray(String("lag"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000e03f"))))
     lane.arrays.append(VerifyArray(String("vmax"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000004440"))))
@@ -7659,7 +7655,7 @@ def _lane_525() raises -> VerifyLane:
     lane.arrays.append(VerifyArray(String("partition_coefficients"), 1, _shape([Int64(3), Int64(12)]), verify_hex_bytes(String("333333333333f33f6666666666660640666666666666e63f3333333333330b40666666666666fe3fcdccccccccccec3f9a999999999901409a99999999990d40000000000000f83f333333333333e33fcdcccccccccc04409a9999999999f13fcdcccccccccc08409a9999999999e93f333333333333fb3f33333333333303403333333333330f40cdccccccccccf43f9a9999999999e13f33333333333307409a9999999999f93f6666666666660a40666666666666ee3fcdcccccccccc0040000000000000e83fcdccccccccccfc3f0000000000000c40cdccccccccccf03f0000000000000440cdcccccccccce43f0000000000000840666666666666f63f6666666666660240333333333333eb3fcdcccccccccc0c40333333333333ff3f"))))
     lane.arrays.append(VerifyArray(String("hepatic_clint"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000344000000000008041400000000000002440"))))
     lane.arrays.append(VerifyArray(String("renal_clearance"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000000840"))))
-    lane.arrays.append(VerifyArray(String("fraction_unbound"), 1, _shape([Int64(1)]), verify_hex_bytes(String("333333333333d33f"))))
+    lane.arrays.append(VerifyArray(String("fraction_unbound"), 1, List[Int64](), verify_hex_bytes(String("333333333333d33f"))))
     return lane^
 
 
@@ -7684,8 +7680,8 @@ def _lane_527() raises -> VerifyLane:
     lane.function_path = String("portfolio.min_variance")
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(2), Int64(4), Int64(4)]), verify_hex_bytes(String("0ad7a3703d0ab73ffa7e6abc7493883ffa7e6abc7493783ffca9f1d24d6270bffa7e6abc7493883fb81e85eb51b8ae3ffca9f1d24d62803f7b14ae47e17a743ffa7e6abc7493783ffca9f1d24d62803fb81e85eb51b8be3fba490c022b87863ffca9f1d24d6270bf7b14ae47e17a743fba490c022b87863f9a9999999999a93fec51b81e85ebb13f7b14ae47e17a843f00000000000000007b14ae47e17a743f7b14ae47e17a843f0ad7a3703d0ab73ffa7e6abc7493883f00000000000000000000000000000000fa7e6abc7493883f9a9999999999a93ffa7e6abc7493783f7b14ae47e17a743f0000000000000000fa7e6abc7493783f295c8fc2f528bc3f"))))
     lane.arrays.append(VerifyArray(String("mu"), 1, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("b81e85eb51b8ae3f7b14ae47e17ab43f9a9999999999a93f9a9999999999b93f0ad7a3703d0ab73f7b14ae47e17aa43fec51b81e85ebb13fb81e85eb51b8ae3f"))))
-    lane.arrays.append(VerifyArray(String("weight_bounds_lower"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000e0bf"))))
-    lane.arrays.append(VerifyArray(String("weight_bounds_upper"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000f03f"))))
+    lane.arrays.append(VerifyArray(String("weight_bounds_lower"), 1, List[Int64](), verify_hex_bytes(String("000000000000e0bf"))))
+    lane.arrays.append(VerifyArray(String("weight_bounds_upper"), 1, List[Int64](), verify_hex_bytes(String("000000000000f03f"))))
     return lane^
 
 
@@ -7693,7 +7689,7 @@ def _lane_528() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-portfolio-qp.minvar-box"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("portfolio.min_variance")
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(5), Int64(5)]), verify_hex_bytes(String("0ad7a3703d0ab73ffa7e6abc7493883ffa7e6abc7493783ffca9f1d24d6270bf7b14ae47e17a843ffa7e6abc7493883fb81e85eb51b8ae3ffca9f1d24d62803f7b14ae47e17a743ffa7e6abc749368bffa7e6abc7493783ffca9f1d24d62803fb81e85eb51b8be3fba490c022b87863f79e9263108ac7c3ffca9f1d24d6270bf7b14ae47e17a743fba490c022b87863f9a9999999999a93ffca9f1d24d62703f7b14ae47e17a843ffa7e6abc749368bf79e9263108ac7c3ffca9f1d24d62703f7b14ae47e17ab43f"))))
-    lane.arrays.append(VerifyArray(String("weight_bounds_lower"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000000000"))))
+    lane.arrays.append(VerifyArray(String("weight_bounds_lower"), 1, List[Int64](), verify_hex_bytes(String("0000000000000000"))))
     lane.arrays.append(VerifyArray(String("weight_bounds_upper"), 1, _shape([Int64(5)]), verify_hex_bytes(String("cdccccccccccdc3f666666666666d63f000000000000e03f9a9999999999d93f9a9999999999e13f"))))
     return lane^
 
@@ -7705,8 +7701,8 @@ def _lane_529() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
     lane.arrays.append(VerifyArray(String("mu"), 1, _shape([Int64(3), Int64(5)]), verify_hex_bytes(String("7b14ae47e17ab43fb81e85eb51b8ae3fb81e85eb51b8be3f9a9999999999a93f0ad7a3703d0ab73f295c8fc2f528bc3f7b14ae47e17aa43fec51b81e85ebb13fb81e85eb51b8ae3fa4703d0ad7a3c03f9a9999999999a93f0ad7a3703d0ab73f9a9999999999b93fb81e85eb51b89e3fec51b81e85ebb13f"))))
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(5), Int64(5)]), verify_hex_bytes(String("0ad7a3703d0ab73ffa7e6abc7493883ffa7e6abc7493783ffca9f1d24d6270bf7b14ae47e17a843ffa7e6abc7493883fb81e85eb51b8ae3ffca9f1d24d62803f7b14ae47e17a743ffa7e6abc749368bffa7e6abc7493783ffca9f1d24d62803fb81e85eb51b8be3fba490c022b87863f79e9263108ac7c3ffca9f1d24d6270bf7b14ae47e17a743fba490c022b87863f9a9999999999a93ffca9f1d24d62703f7b14ae47e17a843ffa7e6abc749368bf79e9263108ac7c3ffca9f1d24d62703f7b14ae47e17ab43f"))))
-    lane.arrays.append(VerifyArray(String("weight_bounds_lower"), 1, _shape([Int64(1)]), verify_hex_bytes(String("00000000000024c0"))))
-    lane.arrays.append(VerifyArray(String("weight_bounds_upper"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000002440"))))
+    lane.arrays.append(VerifyArray(String("weight_bounds_lower"), 1, List[Int64](), verify_hex_bytes(String("00000000000024c0"))))
+    lane.arrays.append(VerifyArray(String("weight_bounds_upper"), 1, List[Int64](), verify_hex_bytes(String("0000000000002440"))))
     return lane^
 
 
@@ -7736,7 +7732,7 @@ def _lane_532() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
     lane.arrays.append(VerifyArray(String("mu"), 1, _shape([Int64(2), Int64(5)]), verify_hex_bytes(String("7b14ae47e17ab43fb81e85eb51b8ae3fb81e85eb51b8be3f9a9999999999a93f0ad7a3703d0ab73f295c8fc2f528bc3f7b14ae47e17aa43fec51b81e85ebb13fb81e85eb51b8ae3fa4703d0ad7a3c03f"))))
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(5), Int64(5)]), verify_hex_bytes(String("0ad7a3703d0ab73ffa7e6abc7493883ffa7e6abc7493783ffca9f1d24d6270bf7b14ae47e17a843ffa7e6abc7493883fb81e85eb51b8ae3ffca9f1d24d62803f7b14ae47e17a743ffa7e6abc749368bffa7e6abc7493783ffca9f1d24d62803fb81e85eb51b8be3fba490c022b87863f79e9263108ac7c3ffca9f1d24d6270bf7b14ae47e17a743fba490c022b87863f9a9999999999a93ffca9f1d24d62703f7b14ae47e17a843ffa7e6abc749368bf79e9263108ac7c3ffca9f1d24d62703f7b14ae47e17ab43f"))))
-    lane.arrays.append(VerifyArray(String("weight_bounds_lower"), 1, _shape([Int64(1)]), verify_hex_bytes(String("9a9999999999a93f"))))
+    lane.arrays.append(VerifyArray(String("weight_bounds_lower"), 1, List[Int64](), verify_hex_bytes(String("9a9999999999a93f"))))
     lane.arrays.append(VerifyArray(String("weight_bounds_upper"), 1, _shape([Int64(5)]), verify_hex_bytes(String("cdccccccccccdc3f666666666666d63f000000000000e03f9a9999999999d93f9a9999999999e13f"))))
     return lane^
 
@@ -7746,8 +7742,8 @@ def _lane_533() raises -> VerifyLane:
     lane.function_path = String("portfolio.max_sharpe")
     lane.arrays.append(VerifyArray(String("mu"), 1, _shape([Int64(5)]), verify_hex_bytes(String("9a9999999999a93f0ad7a3703d0ab73f9a9999999999b93fb81e85eb51b89e3fec51b81e85ebb13f"))))
     lane.arrays.append(VerifyArray(String("cov"), 1, _shape([Int64(5), Int64(5)]), verify_hex_bytes(String("0ad7a3703d0ab73ffa7e6abc7493883ffa7e6abc7493783ffca9f1d24d6270bf7b14ae47e17a843ffa7e6abc7493883fb81e85eb51b8ae3ffca9f1d24d62803f7b14ae47e17a743ffa7e6abc749368bffa7e6abc7493783ffca9f1d24d62803fb81e85eb51b8be3fba490c022b87863f79e9263108ac7c3ffca9f1d24d6270bf7b14ae47e17a743fba490c022b87863f9a9999999999a93ffca9f1d24d62703f7b14ae47e17a843ffa7e6abc749368bf79e9263108ac7c3ffca9f1d24d62703f7b14ae47e17ab43f"))))
-    lane.arrays.append(VerifyArray(String("weight_bounds_lower"), 1, _shape([Int64(1)]), verify_hex_bytes(String("00000000000059c0"))))
-    lane.arrays.append(VerifyArray(String("weight_bounds_upper"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000f03f"))))
+    lane.arrays.append(VerifyArray(String("weight_bounds_lower"), 1, List[Int64](), verify_hex_bytes(String("00000000000059c0"))))
+    lane.arrays.append(VerifyArray(String("weight_bounds_upper"), 1, List[Int64](), verify_hex_bytes(String("000000000000f03f"))))
     return lane^
 
 
