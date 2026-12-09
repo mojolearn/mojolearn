@@ -261,7 +261,14 @@ def _solve(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].dst, "the output buffer")
     var n = Int(slot[].scalars[0])
     var nrhs = call[].x.cols
-    if call[].x.rows != n or call[].dst.rows != n or call[].dst.cols != nrhs:
+    if call[].x.rows != n:
+        # audit deleted-doors-audit: the deleted door's refusal and class (old bindings/linalg_native_door.mojo:548-550);
+        # was the ABI's unclassed words below. One compare per solve
+        raise Error("ValueError: mojolearn Cholesky: B has " + String(call[].x.rows) + " rows, the factor is "
+                    + String(n) + " x " + String(n))
+    if nrhs < 1:
+        raise Error("ValueError: mojolearn Cholesky: B must have at least one column")  # the door's :551-552
+    if call[].dst.rows != n or call[].dst.cols != nrhs:
         raise Error("member ABI: a Cholesky solve reads B and writes dst as n x nrhs")
     var info = Int(slot[].scalars[1])
     var nb = Int(slot[].scalars[2])
