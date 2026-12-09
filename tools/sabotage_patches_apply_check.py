@@ -8,8 +8,9 @@ WHY. A sabotage arm proves its verify lane can fail by applying its patch, build
 proved nothing, and nothing said so before a build. This check runs before a build (`tools/prebuild_check.py --only
 audits`), so a merge that moves the code a patch faults is caught at once and the patch is re-cut in the same wave.
 
-WHAT IT CHECKS. Every `*/sabotage/*.patch` (and deeper `*/sabotage/**/*.patch`) of the commit, with
-`git apply --cached --check` against the commit's own tree, read into a private index (no worktree, no checkout):
+WHAT IT CHECKS. Every `src/*/sabotage/*.patch` (and deeper `src/*/sabotage/**/*.patch`) of the commit, with
+`git apply --cached --check --directory=src` against the commit's own tree (the patches and every table string are
+relative to the Mojo import root, src/; printed paths are too), read into a private index (no worktree, no checkout):
 the patch must apply with no fuzz (git apply never fuzzes; an offset is allowed, as `git apply` would apply it).
 And every such patch must be NAMED by something that runs it (lane patch-recut follow-up, 2026-11-23: 93 patches
 applied but nothing ran them, so they proved nothing): the patch column of an arm in
@@ -49,6 +50,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# src/ is the Mojo import root (2026-12-09): the patches sit under it, their paths and every table string are
+# import-root-relative (`core/sabotage/x.patch`), and `git apply --directory=src` applies them to the tree.
+SRC_DIR = "src"
+SRC_PREFIX = SRC_DIR + "/"
 PATTERNS = ("*/sabotage/*.patch", "*/sabotage/**/*.patch")
 PERMANENT_RECORD = "experiments/removed/"
 ARM_TABLE = "tools/identity_lanes/coverage_sabotage.tsv"
@@ -67,14 +72,15 @@ def git(root, *args, env=None, input_bytes=None):
 
 
 def sabotage_patches(root, commit):
-    """(checked, excluded): the commit's sabotage patch paths, sorted; the permanent-record ones apart."""
+    """(checked, excluded): the commit's sabotage patch paths, sorted; the permanent-record ones apart. Checked paths
+    are import-root-relative (under src/, prefix stripped); excluded ones stay repository-relative."""
     p = git(root, "ls-tree", "-r", "--name-only", commit)
     if p.returncode != 0:
         raise SystemExit(f"SABPATCH ERROR git ls-tree {commit}: {p.stderr.decode(errors='replace').strip()[-300:]}")
     paths = [line for line in p.stdout.decode().splitlines()
              if line.endswith(".patch") and "/sabotage/" in f"/{line}"
              and any(fnmatch.fnmatch(line, pat) for pat in PATTERNS)]
-    checked = sorted(x for x in paths if not x.startswith(PERMANENT_RECORD))
+    checked = sorted(x[len(SRC_PREFIX):] for x in paths if x.startswith(SRC_PREFIX))
     excluded = sorted(x for x in paths if x.startswith(PERMANENT_RECORD))
     return checked, excluded
 
@@ -106,11 +112,11 @@ def named_patches(root, commit, paths, missing=None, tree_paths=frozenset()):
 
 
 def check_one(root, commit, env, patch):
-    """None when PATCH applies to the commit's tree, else git's first line of complaint."""
-    blob = git(root, "show", f"{commit}:{patch}")
+    """None when PATCH (import-root-relative) applies to the commit's tree, else git's first line of complaint."""
+    blob = git(root, "show", f"{commit}:{SRC_PREFIX}{patch}")
     if blob.returncode != 0:
         return f"cannot read the patch: {blob.stderr.decode(errors='replace').strip()[:200]}"
-    r = git(root, "apply", "--cached", "--check", "-", env=env, input_bytes=blob.stdout)
+    r = git(root, "apply", "--cached", "--check", f"--directory={SRC_DIR}", "-", env=env, input_bytes=blob.stdout)
     if r.returncode == 0:
         return None
     lines = (r.stderr or r.stdout).decode(errors="replace").strip().splitlines()
@@ -132,7 +138,9 @@ def main(argv=None):
     sha = rp.stdout.decode().strip()
     checked, excluded = sabotage_patches(a.root, sha)
     tree = git(a.root, "ls-tree", "-r", "--name-only", sha, "--", "tools/identity_lanes").stdout.decode().splitlines()
-    all_paths = frozenset(git(a.root, "ls-tree", "-r", "--name-only", sha).stdout.decode().splitlines())
+    # the table strings (patches, drivers) are import-root-relative: compare them with the src/ tree, prefix stripped
+    all_paths = frozenset(x[len(SRC_PREFIX):] for x in
+                          git(a.root, "ls-tree", "-r", "--name-only", sha, "--", SRC_DIR).stdout.decode().splitlines())
     missing = []
     named = named_patches(a.root, sha, tree, missing, all_paths)
     orphans = [p for p in checked if p not in named]
