@@ -6260,7 +6260,33 @@ def manifest_framework_adapters():
         if not isinstance(doc, dict) or not isinstance(doc.get("adapter"), str):
             raise SchemaError("%s: a framework adapter table names its \"adapter\"" % path.relative_to(SRC))
         out[doc["adapter"]] = doc
+    if "mudata" in out and "anndata" in out:
+        # lane extras-into-core (2026-12-09): the MuData front-end's docstrings, assembled here from the AnnData rows'
+        # docs and mudata.json's doc_rule (the old mudata.py `_doc`), so no adapter assembles text
+        out["mudata"] = dict(out["mudata"], docs=mudata_docs(out["anndata"], out["mudata"]))
     return out
+
+
+def mudata_docs(anndata, mudata):
+    """{row name: the MuData function's docstring} for every exposed AnnData row (lane "main"): mudata.json's doc_rule
+    "assembly" (the old mojolearn.adapters.mudata `_doc`): the row's doc (inspect.cleandoc) split at its first line,
+    the joint or matrix "where" text after it, and its first 'adata : AnnData' replaced by 'mdata : MuData' and the
+    `mod` parameter's text (its joint words empty for a row that reads a modality's matrix)."""
+    import inspect
+    rule = mudata.get("doc_rule") or {}
+    joint_sources = set(mudata.get("joint_sources") or [])
+    docs = {}
+    for row in anndata.get("functions", []):
+        if row.get("lane") != "main":
+            continue
+        joint = row.get("source") in joint_sources
+        head, _, rest = inspect.cleandoc(row.get("doc", "")).partition("\n")
+        where = rule["where_joint"] if joint else rule["where_matrix"]
+        parameter = rule["mod_parameter"].format(joint=rule["joint"] if joint else "",
+                                                 joint_text=rule["joint_text"] if joint else "")
+        docs[row["name"]] = head + "\n\n" + where + "\n" + rest.replace("adata : AnnData", "mdata : MuData\n" + parameter,
+                                                                        1)
+    return docs
 
 
 #: lane wire5-gen (ABI 14, docs/plans/WIRE_MOVE_CONTRACT.md "wire5-gen half"): the header words every adapter runtime
