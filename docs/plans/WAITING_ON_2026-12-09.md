@@ -93,9 +93,24 @@ Nothing written by any lane today has been compiled or run.
 - A cleanup audit of `tools/` (182k lines) for dead scripts and old Python-only paths: not started.
 - The CPU box lease ends about 18:00 UTC: pull its results first; rent again for the compile round.
 
+## 6b. Product gaps reported by the parity-tests audit's readers (unverified; each needs a fix or a reason)
+
+- Core refusals that lost their "ValueError:" class word, so Python raises MojolearnError: gbdt_schema.mojo:927-984,
+  x_decomp/fn_entry.mojo:114, the prep / select / iterative-imputer admissions, admitted_f32_plan.mojo:142, eigh.
+- `UnsupportedModel` has no `.source`. `linalg.qr` returns 4 fields, not R.
+- `CausalLM.load` checks the path before the profile; `CausalLM.vendor_used()` / `check()` are missing.
+- The Python adapter calls `__array__` / `__bool__` / `__fspath__` hooks instead of refusing them (_runtime.py:1121).
+- The parity-tests audit's helpers left about 135 uncommitted Python test files (Andrew stopped that: no new Python
+  test files) and 28 Mojo checks in the parity-tests worktree; four tracked Python test files were overwritten there
+  (neighbors, cholesky, spectral, causal_lm_device) and must be restored from git before that branch is merged.
+- 1,336 old test functions were read as having no successor check (chunk reports in briefs-20261209/parity-audit-E/):
+  the missing behaviour checks belong in Mojo native checks, not Python.
+
 ## 7. Decisions that are Andrew's
 
 - When to release (nothing here starts one).
 - Any "decided design" behaviour difference from the old doors that the doors audit finds has no decision record
   (list arrives with that audit).
 - Whether the process lock moves into the core (open from the lost-mechanisms audit).
+- `device='cpu'` beside a GPU column is now refused (the old package allowed it): keep or restore.
+- The four old R single-cell helpers (`sce_normalize`, `sce_variable_genes`, `sce_reduce`, `sce_cluster`): kept for now.
