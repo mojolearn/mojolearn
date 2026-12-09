@@ -215,9 +215,11 @@ def test_list_form_companion_makes_the_result_call():
 
 def test_x_table_reads_the_plan_key():
     # lane forms-c: a method whose plan says x_table documents the Table X; an X of a stated element type does not
-    assert "X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE)" in text_of(
-        estimator([fit()]))
-    assert "X may be a `Table`" not in text_of(estimator([fit(x_dtype="I64")]))
+    # (lane thin4-g1, D4: said once, in the type's doc, naming the methods)
+    text = text_of(estimator([fit()]))
+    assert "/// The X of `fit` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE)" in text
+    assert text.count("may be a `Table`") == 1
+    assert "may be a `Table`" not in text_of(estimator([fit(x_dtype="I64")]))
     assert {"Table", "TableColumn", "CodeElement"} <= rs.RUNTIME_NAMES
 
 

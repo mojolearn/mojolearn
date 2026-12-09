@@ -927,11 +927,8 @@ def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
     caller hands over; the runtime adds nothing (an Input of shape {n, c, h, w} already is n rows of c*h*w)."""
     out = []
-    if m.get("x_table"):
-        # lane forms-c (plan.TABLE_FORM, method key x_table): the X of rows may be THE TABLE X (mojolearn.hpp Table:
-        # Input(const Table &), MOJOLEARN_X_TABLE), its columns lent for the call
-        out.append("    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its "
-                   "columns are lent for the call.")
+    # (lane forms-c, plan.TABLE_FORM, method key x_table: the X of rows may be THE TABLE X; lane thin4-g1, D4: said once
+    # in the class doc, class_lines, no longer on each method)
     if m.get("x_rank4"):
         out.append("    /// X may be rank 4 (n x c x h x w, a CNN's images): Input(data, {n, c, h, w}) goes as n rows of "
                    "c*h*w values in C order (MOJOLEARN_INPUT_X4).")
@@ -1545,11 +1542,15 @@ def class_lines(e, top, left_classes=None):
             raise Refused("cpp_template: %s takes its data at construction (construct_input data), and C++ offers no fit "
                           "form to run it" % e["name"])
     made_by = (" Python makes it with %s(...); here its constructor." % e["python_def"]) if e.get("python_def") else ""
+    # lane thin4-g1 (D4, docs-once): THE TABLE X said once for the class (was one line on every method taking X)
+    table = [m["public"] for m, _form in e.get("cpp_methods") or [] if m.get("x_table")]
+    table_doc = (["///", "/// The X of %s may be a mojolearn::Table (numbers, texts and categorical columns, "
+                  "MOJOLEARN_X_TABLE): its columns are lent for the call." % ", ".join(table)] if table else [])
     out = ["/// %s" % comment(e["doc"]),
            "///",
            "/// Role: %s. Kernels exist for: %s (modes: %s); every model runs on the column of the linked core library "
            "(mojolearn::column()).%s%s" % (e["role"], ", ".join(e.get("devices", [])), ", ".join(e.get("modes", [])),
-                                           made_by, renamed_note(e["name"], cls)),
+                                           made_by, renamed_note(e["name"], cls))] + table_doc + [
            "class %s : public Model {" % cls,
            "public:",
            "    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's "

@@ -1178,11 +1178,8 @@ def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
     caller hands over; the runtime adds nothing."""
     out = []
-    if m.get("x_table"):
-        # lane forms-c (plan.TABLE_FORM, method key x_table): the X of rows may be THE TABLE X (runtime.rs Table: a
-        # `View::from(&table)`, MOJOLEARN_X_TABLE), its columns lent for the call
-        out.append("    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as "
-                   "`&table`; its columns are lent for the call.")
+    # (lane forms-c, plan.TABLE_FORM, method key x_table: the X of rows may be THE TABLE X; lane thin4-g1, D4: said once
+    # in the type's doc, no longer on each method)
     if m.get("x_rank4"):
         # MOJOLEARN_INPUT_X4 (capi/mojolearn_core.h): a rank-4 X passed as n x (c*h*w), C order, no steps word
         out.append("    /// X may be rank 4 (n x c x h x w, a CNN's images): give it as [`View::images`] (n rows of c*h*w "
@@ -1616,6 +1613,11 @@ def estimator_rs(e):
     out += doc(str(e["doc"]))
     if e.get("python_def"):
         out += ["///", "/// Python makes it with `%s(...)`; here its builder." % e["python_def"]]
+    # lane thin4-g1 (D4, docs-once): THE TABLE X said once for the type (was one line on every method taking X)
+    table = [x["public"] for x, _k, _d in e.get("rust_methods") or [] if x.get("x_table")]
+    if table:
+        out += ["///", "/// The X of %s may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): "
+                "give it as `&table`; its columns are lent for the call." % ", ".join("`%s`" % t for t in table)]
     out += ["///",
             "/// Made by [`%s::builder`] with the Python class's parameters: only the ones set are sent; the core" % name,
             "/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.",
