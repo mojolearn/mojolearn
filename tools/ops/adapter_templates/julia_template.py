@@ -1037,11 +1037,13 @@ def method_def(e, m):
     # feature 6: a method returning Python's result object (STL fit's DecomposeResult): the NamedTuple of its fields
     if m["result_object_attributes"]:
         call = "_result_object(model, %s, %s)" % (slot, call)
-    sb = m.get("split_by_attribute")
+    sb = plan.split_by_attribute(m)
     if sb:
-        # lane adapter-split-key (plan.split_by_attribute): one (n, k_j) view per output, k_j from the core
-        # (src/runtime.jl `_split_outputs`); a one-output fit's answer whole
-        call = "_split_outputs(model, %s, %d, %s)" % (jl_string(sb["attribute"]), sb["word"], call)
+        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter): one array for one output, else one
+        # (n, k_j) view per output, k_j the values of the named attribute (src/runtime.jl `_split_outputs`); the
+        # docstring says so in the rule's words
+        call = "_split_outputs(model, %s, %s)" % (jl_string(sb), call)
+        lines.append('"""\n    %s(%s)\n\n%s\n"""' % (method_name(m), ", ".join(args), doc_line(plan.split_doc(sb))))
     lines.append("%s%s(%s; %s) = %s" % ("Base." if m.get("julia_base") else "", method_name(m), ", ".join(args),
                                          ", ".join(kws), call))
     return lines
