@@ -175,7 +175,9 @@ from transformer.native_block_dispatch import transformer_block_v1
 # image the door's `_causal_layer_run_bound` reaches for a fixed15 block) and the GPU column's quantizer (linalg op 6,
 # the door's `_model_quantize15`)
 from training.neural_host_dispatch import neural_host_dispatch
-from gemm.linalg_dispatch import linalg_native_v1
+# the GPU column's linalg table: the linalg stack's coarse entry (x_decomp/seam_linalg.mojo `seam_linalg_native`,
+# sub-lane split-stack-linalg; once per block load; a split build asks the linalg unit once per process)
+from x_decomp.seam_linalg import seam_linalg_native
 # the GPU column's RESIDENT decode sessions (item 1 of lane nn3b): the Transformer's registry decode session behind
 # the CausalLM session entry the door's TransformerDecodeSession holds (bindings/transformer_decode_pyapi_door.mojo
 # `transformer_decode_init`: CREATE, PIN, OPEN, then PINNED per call), and the Mamba resident sessions with the bodies
@@ -1035,7 +1037,7 @@ def _profile_parts(blk: _SlotPtr) raises:
         if blk[].parts == 0:
             return
         var shapes = _weight_shapes(blk[])
-        var linalg = EntryRef(linalg_native_v1, 0)
+        var linalg = EntryRef(seam_linalg_native(), 0)
         for j in range(7):  # small-loop(the seven projections q, k, v, o, gate, up, down; once per load)
             var hi = List[Int8]()
             var lo = List[Int8]()

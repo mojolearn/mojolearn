@@ -150,8 +150,9 @@ from mamba.nn_block_member import (
 )
 from training.neural_host_dispatch import neural_host_dispatch
 from training.native_primitive_dispatch import native_primitive_v1
-from gemm.host.linalg_dispatch import linalg_native_v1 as causal_linalg_host_v1
-from gemm.linalg_dispatch import linalg_native_v1 as causal_linalg_device_v1
+# the column's linalg table: the linalg stack's coarse entry (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg;
+# a split build asks the linalg unit once per process): resolved per load / plan build, never per token
+from x_decomp.seam_linalg import seam_linalg_native
 from core.numeric_profile_parts import NP_MASK_FIXED15_V1, NP_MASK_FP32_V1, NP_PART_HEAD, np_part_on
 from core.numeric_profile_parts_sabotage import np_parts_sabotage_device, np_block_parts
 
@@ -181,12 +182,10 @@ def _prim_entry() -> EntryRef:
 
 
 @always_inline
-def _lin_entry() -> EntryRef:
-    """The int15 quantizer and GEMM of this library's column (the door's CAUSAL_TABLE_LINALG: ops 6 and 5)."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return EntryRef(causal_linalg_host_v1, 0)
-    else:
-        return EntryRef(causal_linalg_device_v1, 0)
+def _lin_entry() raises -> EntryRef:
+    """The int15 quantizer and GEMM of this library's column (the door's CAUSAL_TABLE_LINALG: ops 6 and 5): gemm's
+    host / device `linalg_native_v1`, from the linalg stack's entry (`seam_linalg_native`)."""
+    return EntryRef(seam_linalg_native(), 0)
 
 
 def _quantize15(rows: Int, cols: Int, source: Int, mut hi: List[Int8], mut lo: List[Int8], mut ex: List[Int32]) raises:

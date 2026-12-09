@@ -5,17 +5,37 @@ tools/ops/capi_split.py, overlay in tools/ops/capi_units.json): the same names, 
 entries and words once per route or function plan, the PCA fits once per fit (the single form's note); the unit is
 opened at its first use and kept, then each call is one acquire load and one indirect call. An entry answered here is
 the linalg unit's own function: every later member call through the EntryRef the row builds goes straight into the
-linalg unit, the same one indirect call as in the single library. Imports none of the stack's executors, tables or
-kernels."""
+linalg unit, the same one indirect call as in the single library. The entry addresses are kept per section in the
+process slot MojolearnSplitLinalgEntriesV1 (one unit call per table per process, then one acquire load). Imports none
+of the stack's executors, tables or kernels."""
+from std.atomic import Atomic, Ordering
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.split_unit import split_unit_seam
+from core.shared_slot import SharedSlot
+from core.split_unit import split_unit_seam, SPLIT_SECTION, SPLIT_SECTIONS
 from core.split_unit_map import SPLIT_UNIT_LINALG
 from x_decomp.seam_linalg_ids import (
     SEAM_LINALG_ENTRY, SEAM_LINALG_WORD, SEAM_LINALG_PCA_RANDOMIZED_HOST, SEAM_LINALG_PCA_RANDOMIZED_DEVICE,
     LINALG_ENTRY_XD_TABLE, LINALG_ENTRY_XD_STORE, LINALG_ENTRY_TSVD_DECOMP, LINALG_ENTRY_IPCA, LINALG_ENTRY_NMF,
-    LINALG_ENTRY_KPCA_EIGEN, LINALG_ENTRY_LINALG_NATIVE, LINALG_ENTRY_LINEAR_TSQR,
+    LINALG_ENTRY_KPCA_EIGEN, LINALG_ENTRY_LINALG_NATIVE, LINALG_ENTRY_LINEAR_TSQR, LINALG_ENTRY_COUNT,
     LINALG_WORD_TSVD_DECOMP_CAPS, LINALG_WORD_TSVD_DECOMP_QFIX,
 )
+
+
+struct SplitLinalgEntries(Defaultable, Movable):
+    """The linalg unit's entry tables, per section (one library kind: core/split_unit.mojo SPLIT_SECTION) and code:
+    `entries[section * LINALG_ENTRY_COUNT + which]` the thin C function's address, 0 until the first answer (each
+    word written once with a release store, read with an acquire load; two threads that race on the first answer
+    write the same address). So an entry named again (a weight's quantizer at a model load, every construction's
+    route) is one acquire load after the first, as the single library's direct reference costs nothing."""
+    var entries: List[Int64]
+
+    def __init__(out self):
+        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
+        self.entries = List[Int64](length=SPLIT_SECTIONS * LINALG_ENTRY_COUNT, fill=Int64(0))
+
+
+comptime _ENTRIES = SharedSlot[SplitLinalgEntries, "MojolearnSplitLinalgEntriesV1", 1]
+comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
 
 
 @always_inline
@@ -29,14 +49,22 @@ def _call_of(address: Int) -> NativeDescriptorCall:
 
 
 def _entry(which: Int) raises -> NativeDescriptorCall:
-    """Entry table `which` (x_decomp/seam_linalg_ids.mojo LINALG_ENTRY_*) of this column, from the linalg unit."""
-    var address = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=address))]
-    var ints: List[Int] = [which]
-    _ = split_unit_seam(SPLIT_UNIT_LINALG, SEAM_LINALG_ENTRY, addresses, ints^)
-    var found = address
+    """Entry table `which` (x_decomp/seam_linalg_ids.mojo LINALG_ENTRY_*) of this column: the linalg unit's answer
+    at the first use in the process, kept in the slot; afterwards one acquire load."""
+    if which < 0 or which >= LINALG_ENTRY_COUNT:
+        raise Error("RuntimeError: mojolearn core: no linalg entry table " + String(which))
+    var slot = _ENTRIES.get_or_create_ptr()
+    var word = rebind[_WordPtr](slot[].entries.unsafe_ptr()) + (SPLIT_SECTION * LINALG_ENTRY_COUNT + which)
+    var found = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if found == 0:
-        raise Error("RuntimeError: mojolearn core: the linalg unit answered no entry table " + String(which))
+        var address = 0
+        var addresses: List[Int] = [Int(UnsafePointer(to=address))]
+        var ints: List[Int] = [which]
+        _ = split_unit_seam(SPLIT_UNIT_LINALG, SEAM_LINALG_ENTRY, addresses, ints^)
+        found = address
+        if found == 0:
+            raise Error("RuntimeError: mojolearn core: the linalg unit answered no entry table " + String(which))
+        Atomic.store[ordering=Ordering.RELEASE](word, Int64(found))
     return _call_of(found)
 
 
