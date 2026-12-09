@@ -391,7 +391,7 @@ def _ensure_origin_elf(binary, lief):
             if "$ORIGIN" not in list(entry.paths):
                 entry.append("$ORIGIN")
             return
-    binary.add(lief.ELF.DynamicEntryRpath(["$ORIGIN"]))
+    binary.add(lief.ELF.DynamicEntryRpath("$ORIGIN"))  # the one-path constructor
 
 
 #: where this build host's glibc keeps libm.so.6 / libmvec.so.1 (Debian/Ubuntu multiarch first, then RHEL, then plain)
