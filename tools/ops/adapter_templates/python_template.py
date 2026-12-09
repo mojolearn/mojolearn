@@ -326,6 +326,53 @@ def default_literal(p):
     return py_value(p.get("default"))
 
 
+#: a "default_python" that is a bare Python name (the old package's spelling: mu=GM_EARTH, score_func=f_classif)
+_DEFAULT_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _default_names(node, found):
+    """Every bare name a "default_python" of the plans spells (`default_literal` writes it as itself)."""
+    if isinstance(node, dict):
+        v = node.get("default_python")
+        if isinstance(v, str) and _DEFAULT_NAME.match(v) and v not in ("None", "True", "False"):
+            found.add(v)
+        for x in node.values():
+            if isinstance(x, (dict, list)):
+                _default_names(x, found)
+    elif isinstance(node, list):
+        for x in node:
+            if isinstance(x, (dict, list)):
+                _default_names(x, found)
+    return found
+
+
+def default_name_lines(plans, in_functions):
+    """The module-level bindings of the bare names the defaults spell (audit deleted-api-audit: `default_literal`
+    wrote GM_EARTH, f_classif, ... into the signatures and the _FD_ tuples with nothing binding them, so importing the
+    generated module raised NameError): a public constant's value (the manifest's constants), or, in the estimators'
+    module, the public function of that name (imported from the functions' module, which imports no estimator). Any
+    other bare name is refused here, never generated."""
+    constants = {}
+    for c in plans["constants"]:
+        constants.setdefault(c["name"], c)
+    top_functions = {f["name"] for f in plans["functions"] if not f.get("module") and "." not in f["name"]}
+    out = []
+    for name in sorted(_default_names(plans, set())):
+        if name in ("_INF", "_NAN"):
+            continue  # bound by every module's header
+        if name in constants and constants[name].get("form", "value") == "value":
+            out.append("%s = %s  # the public constant (its default here)" % (name, py_value(constants[name]["value"])))
+        elif name in top_functions and not in_functions:
+            out.append("from ._generated_functions import %s  # noqa: E402,F401 (the public function, a default here)"
+                       % name)
+        elif name in top_functions:
+            continue  # the functions' module: no function's default names a function (SelectKBest's score_func does)
+        else:
+            raise Refused("default_python %r is a bare name that is neither a public constant nor a top-level "
+                          "function: write its value (a Python literal) in the schema" % name)
+    return out + ([""] if out else [])
+
+
 def doc_text(text):
     """Text inside a docstring: backslashes escaped, no closing quotes."""
     return text.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
@@ -2438,6 +2485,7 @@ def estimators_py(plans):
             # lane old-python-core r2 F4: python_answer "torch" (ImportedProgram.run_torch)
             "                       _torch_inputs, _torch_answer)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
+    out += default_name_lines(plans, False)
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
     taken = {e["name"] for e in estimators} | RUNTIME_NAMES
@@ -2956,6 +3004,7 @@ def functions_py(plans):
             "from ._runtime import _per_key, _chains, _unchain  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
+    out += default_name_lines(plans, True)
     slots = []
     # lane adapter-fix (2026-12-06): every function is a def of ONE file, so two modules' functions of one leaf name
     # (linalg.expm and pharmacometrics.expm, linalg.matmul and the top-level matmul, ...) were two defs of one name: the
