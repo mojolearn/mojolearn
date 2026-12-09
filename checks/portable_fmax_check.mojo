@@ -102,8 +102,8 @@ from checks.numerics import (
 # original, which `_total_order_key` is a deliberate second copy of. The
 # fifteen `pinned_mul` copies (DEVIATION 720) that stood beside
 # `identical_mul` were deleted by lane/dedupe-pinned-mul: every site now calls
-# `identical_mul` itself, and `tools/test_lane_select.py` refuses a second
-# definition of either name.
+# `identical_mul` itself (the refusal of a second definition was a test of the
+# old lane selector, tools/test_lane_select.py, deleted with the old package).
 #
 # IF THE EXTRATREES TREE IS MID-EDIT AND THIS GATE WILL NOT BUILD, this
 # import and the check that uses it are the first thing to lift out -- it is

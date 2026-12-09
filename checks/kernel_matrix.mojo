@@ -39,10 +39,9 @@ comptime COLUMN_SPEC_BASELINE = 7
 #: never NVIDIA's or AMD's measured schedule and never Apple's repairs (the
 #: kNN zero-FMA repair and preflight, the two-level quantize search, the
 #: subnormal-flushing compare), because a CPU FMA rounds once and flushes
-#: nothing. FAST rows never reach it: every `build_*_host.sh` is IDENTICAL
-#: only. `bindings/build_byte_lm_host.sh` and `bindings/build_forest_host.sh`
-#: pass `-D MOJOLEARN_COLUMN_CPU`, and each host binding carries
-#: `comptime assert TARGET_COLUMN == COLUMN_CPU`.
+#: nothing. FAST rows never reach it: the C library's CPU column is IDENTICAL
+#: only (`tools/ops/capi_build.sh --target host` passes
+#: `-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1`).
 comptime COLUMN_CPU = 8
 
 #: THE TPU AND TRAINIUM COLUMNS (2026-09-14, lane/declared-graph-columns).
