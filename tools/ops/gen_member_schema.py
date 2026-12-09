@@ -6415,6 +6415,13 @@ def manifest_estimators(estimators):
            "estimators": []}
     layout = public_layout()
     formats = model_formats()
+    # lane deleted-api-audit: the SPEC classes a family spells with a Python operator (gp_kernels.json's Sum
+    # "Kernel.__add__", Product "Kernel.__mul__"): {family: {"__add__": "Sum", ...}}, given below to every SPEC class
+    # of that family as "python_operators" (the old package's Kernel.__add__ / __mul__ at e8b04101e1^)
+    operators = {}
+    for e in estimators:
+        if isinstance(e.get("python_operator"), str):
+            operators.setdefault(e["_family_name"], {})[e["python_operator"].split(".", 1)[1]] = e["name"]
     for e in estimators:
         by_name = {p["name"]: p for p in e["params"]}
         params = []
@@ -6488,6 +6495,8 @@ def manifest_estimators(estimators):
         # (audit-a3-rust SN6, audit-a3-python SN5: mojolearn_model_save serves it; its tag or null), the module-level
         # def that makes it (R2-F8b), a constructor taking the data (sigspec T1)
         entry["modules"] = estimator_modules(e, layout)
+        if e["role"] == "spec" and operators.get(e["_family_name"]):
+            entry["python_operators"] = dict(sorted(operators[e["_family_name"]].items()))
         served, tag = formats.get(e["name"], (False, None))
         if not served and isinstance(e.get("model_file"), str):
             # lane wire-gen2 (nn2a2 W5): a class whose file the schema names (Sequential's MLCKPT01)

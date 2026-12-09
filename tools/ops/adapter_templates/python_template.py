@@ -2175,6 +2175,14 @@ def class_lines(e):
                 "        return tuple(self._read_result(%r))" % pname.encode("utf-8")]
     for pname, private in read_props:
         out += ["", "    %s = property(%s)" % (pname, private)]
+    # lane deleted-api-audit (the manifest's "python_operators": {"__add__": "Sum", "__mul__": "Product"}): a SPEC
+    # value Python spells with an operator (the old package's Kernel.__add__ / __mul__, bindings/mojolearn/_gp_impl.py
+    # :127-131 at e8b04101e1^, scikit-learn's k1 + k2 and k1 * k2): the named class made from both operands; the core
+    # admits them (a kernel specification each) as that class's k1 and k2
+    for op, cls in sorted((e.get("python_operators") or {}).items()):
+        out += ["", "    def %s(self, other):" % op,
+                '        """self %s other: %s(self, other)."""' % ({"__add__": "+", "__mul__": "*"}.get(op, op), cls),
+                "        return %s(self, other)" % cls]
     if e["model_file_stated"] is False and any(m["name"] == "state_dict" for m in e["offered_methods"]) and any(
             m["name"] == "load_state_dict" for m in e["offered_methods"]):
         # lane adapt2 (nn2b2): pickling of a class with no model file, Python's: its get_params(), then its
