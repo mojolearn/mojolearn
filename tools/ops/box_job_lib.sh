@@ -315,10 +315,13 @@ apt_install_first() {   # log, package patterns...: install the first that apt k
 }
 install_nsight() {   # nsys and ncu by apt when the pod has neither; the CUDA keyring/repository added when apt knows none
     # (uses $RES/logs and records how each came in $J/tools-how.txt)
-    local log="$RES/logs/apt-nsight.log" distro got
+    local log="$RES/logs/apt-nsight.log" distro got _policy
     if find_tool nsys > /dev/null && find_tool ncu > /dev/null; then return 0; fi
     DEBIAN_FRONTEND=noninteractive apt-get update -qq >> "$log" 2>&1
-    if ! apt-cache policy 2> /dev/null | grep -q developer.download.nvidia.com; then
+    # capture then test, never `apt-cache policy | grep -q` (audit of lane pipefail-scripts, 2026-12-09): this file is
+    # sourced by pipefail jobs (paper_compare_job.sh, attribution_job.sh, call_profile_job.sh), so grep's early exit
+    # could SIGPIPE apt-cache's long listing and read a known NVIDIA repository as absent (keyring re-installed)
+    if ! { _policy=$(apt-cache policy 2> /dev/null) && grep -q developer.download.nvidia.com <<< "$_policy"; }; then
         distro=$(. /etc/os-release 2> /dev/null; echo "ubuntu${VERSION_ID//./}")
         curl -fsSL -o /root/cuda-keyring.deb \
             "https://developer.download.nvidia.com/compute/cuda/repos/$distro/x86_64/cuda-keyring_1.1-1_all.deb" >> "$log" 2>&1 \
