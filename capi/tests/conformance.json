@@ -254699,8 +254699,7 @@
         {
           "key": "dose",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             50.0
           ]
@@ -254828,8 +254827,7 @@
         {
           "key": "duration",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             0.5
           ]
@@ -255489,8 +255487,7 @@
         {
           "key": "fraction_unbound",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             0.3
           ]
@@ -255498,8 +255495,7 @@
         {
           "key": "blood_to_plasma",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             0.9
           ]
@@ -255807,8 +255803,7 @@
         {
           "key": "fraction_unbound",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             0.3
           ]

@@ -7520,7 +7520,7 @@ def _lane_516() raises -> VerifyLane:
     lane.arrays.append(VerifyArray(String("conc"), 0, _shape([Int64(20)]), verify_hex_bytes(String("00000000cdcc4c403333a3400000c040cdcc8c4066664640cdcc0c40cdcc8c3f295c0f3e000000000000004000008040000080400000c03f9a99193f0000803e000000000000803f0000003f00000000"))))
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(20)]), verify_hex_bytes(String("000000000000003f0000803f00000040000080400000c04000000041000040410000c041000000000000803f0000004000004040000000410000404100008041000000000000803f0000004000008040"))))
     lane.arrays.append(VerifyArray(String("subject"), 3, _shape([Int64(20)]), verify_hex_bytes(String("01000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000300000000000000030000000000000003000000000000000300000000000000"))))
-    lane.arrays.append(VerifyArray(String("dose"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000004940"))))
+    lane.arrays.append(VerifyArray(String("dose"), 1, List[Int64](), verify_hex_bytes(String("0000000000004940"))))
     return lane^
 
 
@@ -7537,7 +7537,7 @@ def _lane_517() raises -> VerifyLane:
     lane.arrays.append(VerifyArray(String("time"), 0, _shape([Int64(20)]), verify_hex_bytes(String("000000000000003f0000803f00000040000080400000c04000000041000040410000c041000000000000803f0000004000004040000000410000404100008041000000000000803f0000004000008040"))))
     lane.arrays.append(VerifyArray(String("subject"), 3, _shape([Int64(20)]), verify_hex_bytes(String("01000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000300000000000000030000000000000003000000000000000300000000000000"))))
     lane.arrays.append(VerifyArray(String("dose"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000594000000000000054400000000000003440"))))
-    lane.arrays.append(VerifyArray(String("duration"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000e03f"))))
+    lane.arrays.append(VerifyArray(String("duration"), 1, List[Int64](), verify_hex_bytes(String("000000000000e03f"))))
     return lane^
 
 
@@ -7627,8 +7627,8 @@ def _lane_524() raises -> VerifyLane:
     lane.arrays.append(VerifyArray(String("partition_coefficients"), 1, _shape([Int64(3), Int64(12)]), verify_hex_bytes(String("333333333333f33f6666666666660640666666666666e63f3333333333330b40666666666666fe3fcdccccccccccec3f9a999999999901409a99999999990d40000000000000f83f333333333333e33fcdcccccccccc04409a9999999999f13fcdcccccccccc08409a9999999999e93f333333333333fb3f33333333333303403333333333330f40cdccccccccccf43f9a9999999999e13f33333333333307409a9999999999f93f6666666666660a40666666666666ee3fcdcccccccccc0040000000000000e83fcdccccccccccfc3f0000000000000c40cdccccccccccf03f0000000000000440cdcccccccccce43f0000000000000840666666666666f63f6666666666660240333333333333eb3fcdcccccccccc0c40333333333333ff3f"))))
     lane.arrays.append(VerifyArray(String("hepatic_clint"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000344000000000008041400000000000002440"))))
     lane.arrays.append(VerifyArray(String("renal_clearance"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000000840"))))
-    lane.arrays.append(VerifyArray(String("fraction_unbound"), 1, _shape([Int64(1)]), verify_hex_bytes(String("333333333333d33f"))))
-    lane.arrays.append(VerifyArray(String("blood_to_plasma"), 1, _shape([Int64(1)]), verify_hex_bytes(String("cdccccccccccec3f"))))
+    lane.arrays.append(VerifyArray(String("fraction_unbound"), 1, List[Int64](), verify_hex_bytes(String("333333333333d33f"))))
+    lane.arrays.append(VerifyArray(String("blood_to_plasma"), 1, List[Int64](), verify_hex_bytes(String("cdccccccccccec3f"))))
     lane.arrays.append(VerifyArray(String("bioavailability"), 1, _shape([Int64(1)]), verify_hex_bytes(String("666666666666e63f"))))
     lane.arrays.append(VerifyArray(String("lag"), 1, _shape([Int64(1)]), verify_hex_bytes(String("000000000000e03f"))))
     lane.arrays.append(VerifyArray(String("vmax"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000004440"))))
@@ -7655,7 +7655,7 @@ def _lane_525() raises -> VerifyLane:
     lane.arrays.append(VerifyArray(String("partition_coefficients"), 1, _shape([Int64(3), Int64(12)]), verify_hex_bytes(String("333333333333f33f6666666666660640666666666666e63f3333333333330b40666666666666fe3fcdccccccccccec3f9a999999999901409a99999999990d40000000000000f83f333333333333e33fcdcccccccccc04409a9999999999f13fcdcccccccccc08409a9999999999e93f333333333333fb3f33333333333303403333333333330f40cdccccccccccf43f9a9999999999e13f33333333333307409a9999999999f93f6666666666660a40666666666666ee3fcdcccccccccc0040000000000000e83fcdccccccccccfc3f0000000000000c40cdccccccccccf03f0000000000000440cdcccccccccce43f0000000000000840666666666666f63f6666666666660240333333333333eb3fcdcccccccccc0c40333333333333ff3f"))))
     lane.arrays.append(VerifyArray(String("hepatic_clint"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000344000000000008041400000000000002440"))))
     lane.arrays.append(VerifyArray(String("renal_clearance"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000000840"))))
-    lane.arrays.append(VerifyArray(String("fraction_unbound"), 1, _shape([Int64(1)]), verify_hex_bytes(String("333333333333d33f"))))
+    lane.arrays.append(VerifyArray(String("fraction_unbound"), 1, List[Int64](), verify_hex_bytes(String("333333333333d33f"))))
     return lane^
 
 
