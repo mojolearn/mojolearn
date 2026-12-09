@@ -65,7 +65,7 @@ func TestErrorCarriesTheCoreText(t *testing.T) {
 
 func TestCloseTwiceAndAClosedModel(t *testing.T) {
 	x := fixtureOf(t, "shared").X()
-	s, err := NewStandardScaler(StandardScalerParams{})
+	s, err := NewStandardScaler()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestUnreachableModelsAreFreed(t *testing.T) {
 	// 1,000 models made and dropped: each finalizer frees its state once
 	x := fixtureOf(t, "shared").X()
 	for i := 0; i < 1000; i++ {
-		s, err := NewStandardScaler(StandardScalerParams{})
+		s, err := NewStandardScaler()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -108,7 +108,7 @@ func TestUnreachableModelsAreFreed(t *testing.T) {
 	}
 	runtime.GC()
 	runtime.GC()
-	s, err := NewStandardScaler(StandardScalerParams{})
+	s, err := NewStandardScaler()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,12 +125,12 @@ func TestFloat32IsReadAsItIsAndFloat64IsCastByTheCore(t *testing.T) {
 	for i, v := range x64.Data {
 		x32.Data[i] = float32(v) // the fixture's values are exact in float32
 	}
-	a, err := NewStandardScaler(StandardScalerParams{})
+	a, err := NewStandardScaler()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	b, err := NewStandardScaler(StandardScalerParams{})
+	b, err := NewStandardScaler()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestFloat32IsReadAsItIsAndFloat64IsCastByTheCore(t *testing.T) {
 }
 
 func TestAMatrixOfTheWrongLengthIsRefusedBeforeTheCore(t *testing.T) {
-	s, err := NewStandardScaler(StandardScalerParams{})
+	s, err := NewStandardScaler()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestAMatrixOfTheWrongLengthIsRefusedBeforeTheCore(t *testing.T) {
 // A text label holding a NUL byte cannot travel in the TEXT form (capi/mojolearn_core.h "THE LABELS RULE": "a label
 // containing a NUL byte cannot be passed"): refused before the core, naming the label.
 func TestALabelHoldingANULByteIsRefusedBeforeTheCore(t *testing.T) {
-	rf, err := NewRandomForestClassifier(RandomForestClassifierParams{})
+	rf, err := NewRandomForestClassifier()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,14 +187,14 @@ func TestALabelHoldingANULByteIsRefusedBeforeTheCore(t *testing.T) {
 }
 
 func TestNestedEstimatorValues(t *testing.T) {
-	closed, err := NewStandardScaler(StandardScalerParams{})
+	closed, err := NewStandardScaler()
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = closed.Close()
 	_, err = byName("KMeans", With("n_clusters", Nested(closed)))
 	expectOwnRefusal(t, err, "ValueError", "a closed StandardScaler was given as an estimator value")
-	live, err := NewStandardScaler(StandardScalerParams{})
+	live, err := NewStandardScaler()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestNestedEstimatorValues(t *testing.T) {
 
 func TestModelsOnSeveralGoroutines(t *testing.T) {
 	x := fixtureOf(t, "shared").X()
-	shared, err := NewKMeans(KMeansParams{NClusters: Some(2), RandomState: Some(0)})
+	shared, err := NewKMeans(Set("n_clusters", 2), Set("random_state", 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestModelsOnSeveralGoroutines(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			s, err := NewStandardScaler(StandardScalerParams{})
+			s, err := NewStandardScaler()
 			if err != nil {
 				errs <- err
 				return
@@ -274,7 +274,7 @@ func TestModelsOnSeveralGoroutines(t *testing.T) {
 // buffer of the length + 1 bytes takes the text. KMeans' init defaults to 'k-means++' (9 bytes; scikit-learn's
 // documented default, core/schema/kmeans.json).
 func TestTheTextBufferProtocol(t *testing.T) {
-	km, err := NewKMeans(KMeansParams{})
+	km, err := NewKMeans()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +312,7 @@ func TestTheTextBufferProtocol(t *testing.T) {
 func TestQueryMethodSizing(t *testing.T) {
 	fx := fixtureOf(t, "shared")
 	x, y := fx.X(), Vector(fx.yCodes)
-	nb, err := NewGaussianNB(GaussianNBParams{})
+	nb, err := NewGaussianNB()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +337,7 @@ func TestQueryMethodSizing(t *testing.T) {
 		t.Errorf("predict_proba %d x %d, predict_log_proba %d x %d, predict_joint_log_proba %d x %d; want %d x 2 each",
 			p.Rows, p.Cols, lp.Rows, lp.Cols, jp.Rows, jp.Cols, fx.rows)
 	}
-	knn, err := NewKNeighborsClassifier(KNeighborsClassifierParams{NNeighbors: Some(3)})
+	knn, err := NewKNeighborsClassifier(Set("n_neighbors", 3))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -366,7 +366,7 @@ func TestSaveAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	fx := fixtureOf(t, "shared")
-	km, err := NewKMeans(KMeansParams{NClusters: Some(2), RandomState: Some(7)})
+	km, err := NewKMeans(Set("n_clusters", 2), Set("random_state", 7))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +441,7 @@ func TestSaveAndRestore(t *testing.T) {
 	}
 	q := &Matrix[float64]{Rows: 2, Cols: 2, Data: []float64{1, 2, 18, 2}}
 	for _, y := range []Array{Vector(numbers), text} {
-		rf, err := NewRandomForestClassifier(RandomForestClassifierParams{NEstimators: Some(10), RandomState: Some(0)})
+		rf, err := NewRandomForestClassifier(Set("n_estimators", 10), Set("random_state", 0))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -523,12 +523,12 @@ func TestOneProcessWideLock(t *testing.T) {
 	if lockFor(0, true) != &adapterLock || lockFor(gilFree, true) != nil || lockFor(gilFree, false) != &adapterLock {
 		t.Fatalf("lockFor: want adapterLock without GIL_FREE or with an unread mask, nil with GIL_FREE")
 	}
-	km, err := NewKMeans(KMeansParams{})
+	km, err := NewKMeans()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer km.Close()
-	sc, err := NewStandardScaler(StandardScalerParams{})
+	sc, err := NewStandardScaler()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -548,7 +548,7 @@ func TestARefitIsSizedByItsOwnX(t *testing.T) {
 	for i := range wide.Data {
 		wide.Data[i] = float64(i%7) - 3
 	}
-	sc, err := NewStandardScaler(StandardScalerParams{})
+	sc, err := NewStandardScaler()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -571,7 +571,7 @@ func TestARefitIsSizedByItsOwnX(t *testing.T) {
 func fitted3(t *testing.T) (*KMeans, *Matrix[float64]) {
 	t.Helper()
 	x := fixtureOf(t, "shared").X()
-	km, err := NewKMeans(KMeansParams{NClusters: Some(3), RandomState: Some(0)})
+	km, err := NewKMeans(Set("n_clusters", 3), Set("random_state", 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -692,8 +692,7 @@ func TestAnAttributeShapedByTheState(t *testing.T) {
 		kind string
 		want []int
 	}{{"full", []int{2, x.Cols, x.Cols}}, {"diag", []int{2, x.Cols}}} {
-		gm, err := NewGaussianMixture(GaussianMixtureParams{NComponents: Some(2), CovarianceType: Some(c.kind),
-			RandomState: Some(0)})
+		gm, err := NewGaussianMixture(Set("n_components", 2), Set("covariance_type", c.kind), Set("random_state", 0))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -719,7 +718,7 @@ func TestAnAttributeShapedByTheState(t *testing.T) {
 // get_feature_names_out (the NAMES form: one TEXT field of a RESULT, as Labels).
 func TestGetFeatureNamesOut(t *testing.T) {
 	x := fixtureOf(t, "shared").X()
-	pca, err := NewPCA(PCAParams{NComponents: Some(Int(2))})
+	pca, err := NewPCA(Set("n_components", 2))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -739,7 +738,7 @@ func TestGetFeatureNamesOut(t *testing.T) {
 // A SPLITTER (role splitter, no fit) and its RESULT methods: every row is tested once over the folds.
 func TestASplittersFolds(t *testing.T) {
 	x := fixtureOf(t, "shared").X()
-	kf, err := NewKFold(KFoldParams{NSplits: Some(3)})
+	kf, err := NewKFold(Set("n_splits", 3))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -767,8 +766,8 @@ func TestASplittersFolds(t *testing.T) {
 
 // THE CONTAINER PROTOCOL (__len__ / __getitem__ / __iter__ as Len / At / Items): a grid of 2 x 3 candidates.
 func TestAContainersProtocol(t *testing.T) {
-	g, err := NewParameterGrid(ParameterGridParams{ParamGrid: Some([]Grid{{0, "a", []Value{Int(1), Int(2)}},
-		{0, "b", []Value{Str("x"), Str("y"), Str("z")}}})})
+	g, err := NewParameterGrid(Set("param_grid", []Grid{{0, "a", []Value{Int(1), Int(2)}},
+		{0, "b", []Value{Str("x"), Str("y"), Str("z")}}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -787,7 +786,7 @@ func TestAContainersProtocol(t *testing.T) {
 
 // get_params' ELEMENTS (mojolearn_estimator_get_param_items): a tuple comes back whole.
 func TestParamReadsATuplesElements(t *testing.T) {
-	mm, err := NewMinMaxScaler(MinMaxScalerParams{FeatureRange: Some([]float64{0, 2})})
+	mm, err := NewMinMaxScaler(Set("feature_range", []float64{0, 2}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -839,7 +838,7 @@ func TestACSRIsOneDescriptor(t *testing.T) {
 // set_params on a FITTED model keeps its fit (ABI 10): the new value is read back and the model still transforms.
 func TestSetParamsKeepsTheFit(t *testing.T) {
 	x := fixtureOf(t, "shared").X()
-	sc, err := NewStandardScaler(StandardScalerParams{})
+	sc, err := NewStandardScaler()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -847,7 +846,7 @@ func TestSetParamsKeepsTheFit(t *testing.T) {
 	if err := sc.Fit(x); err != nil {
 		t.Fatal(err)
 	}
-	if err := sc.SetParams(StandardScalerParams{WithMean: Some(false)}); err != nil {
+	if err := sc.SetParams(Set("with_mean", false)); err != nil {
 		t.Fatal(err)
 	}
 	if v, err := sc.Param("with_mean"); err != nil || v != false {
@@ -863,7 +862,7 @@ func TestSetParamsKeepsTheFit(t *testing.T) {
 func TestPartialFitOnTextLabels(t *testing.T) {
 	fx := fixtureOf(t, "shared")
 	x, ty := fx.X(), textLabels(fx.yCodes)
-	nb, err := NewGaussianNB(GaussianNBParams{})
+	nb, err := NewGaussianNB()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -886,7 +885,7 @@ func TestPartialFitOnTextLabels(t *testing.T) {
 // A TEXT y FOR TRANSFORM and a method without X (ABI 10): LabelEncoder fits on y alone and transforms text labels to
 // their codes.
 func TestALabelTransformerTakesTextWithoutX(t *testing.T) {
-	le, err := NewLabelEncoder(LabelEncoderParams{})
+	le, err := NewLabelEncoder()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -910,7 +909,7 @@ func TestALabelTransformerTakesTextWithoutX(t *testing.T) {
 func TestACSRWhereNoSparseIsTakenIsRefusedInWords(t *testing.T) {
 	x := fixtureOf(t, "shared").X()
 	s := &CSR{Rows: 2, Cols: 3, Indptr: []int64{0, 1, 3}, Indices: []int64{2, 0, 1}, Data: []float64{1, 2, 3}}
-	km, err := NewKMeans(KMeansParams{NClusters: Some(2)})
+	km, err := NewKMeans(Set("n_clusters", 2))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -920,7 +919,7 @@ func TestACSRWhereNoSparseIsTakenIsRefusedInWords(t *testing.T) {
 	} else if _, ok := err.(*Error); !ok {
 		t.Errorf("KMeans.Fit(CSR): want an *Error, got %T: %v", err, err)
 	}
-	lr, err := NewLinearRegression(LinearRegressionParams{})
+	lr, err := NewLinearRegression()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1101,7 +1100,7 @@ func TestTheSecondWaveForms(t *testing.T) {
 
 	params := &Matrix[float32]{Rows: 1, Cols: 3, Data: []float32{0.5, -1, 0.25}}
 	grads := &Matrix[float32]{Rows: 1, Cols: 3, Data: []float32{0.25, 0.5, -0.5}}
-	opt, err := NewSGD([]Array{params}, SGDParams{Lr: Some(0.5)})
+	opt, err := NewSGD([]Array{params}, Set("lr", 0.5))
 	if err != nil {
 		t.Fatal(err)
 	}

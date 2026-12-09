@@ -1210,8 +1210,8 @@ func NestedList(items ...ListItem) Value {
 	return Value{kind: C.MOJOLEARN_VALUE_ESTIMATOR_LIST, integer: int64(len(items)), items: items}
 }
 
-// Option is one named parameter of a constructor or a function: the generated options (KMeansNClusters(3)),
-// With for any name, or a ParamGrid entry. Only the options given are sent: every other parameter takes the
+// Option is one named parameter of a constructor or a function: Set(name, v) (a constructor's, by its table), a
+// function's generated options, With for any name as a Value, or a ParamGrid entry. Only the options given are sent: every other parameter takes the
 // core's default.
 type Option struct {
 	key   string
@@ -1221,10 +1221,15 @@ type Option struct {
 	// dstOf: a function's out= (Dst): the caller's array written as that output, never a named value
 	dstOf string
 	dst   Array
+
+	// raw / pending: lane thin6-g1 (Set): a Go value given by name, made the core's value by the parameter table's
+	// row when the construction reads it (paramOptions), else by its Go type
+	raw     any
+	pending bool
 }
 
-// With is the parameter named key with value v (the core refuses an unknown name in Python's words). A name the
-// generated options do not spell (an alias a **kwargs parameter takes, as GradientBoosting's) passes through as given.
+// With is the parameter named key with value v (the core refuses an unknown name in Python's words). A name no
+// table holds (an alias a **kwargs parameter takes, as GradientBoosting's) passes through as given.
 func With(key string, v Value) Option { return Option{key: key, value: v} }
 
 // Dst is a function's out= argument (the manifest's "dst_of"): the core writes the output named output into a, the
@@ -1235,6 +1240,12 @@ func Dst(output string, a Array) Option { return Option{dstOf: output, dst: a} }
 // valueOptions sorts constructor / SetParams options into keys and values (a grid entry to grids when grids is not
 // nil); a Dst, which only a function takes, is refused in words.
 func valueOptions(what string, opts []Option, grids *[]*gridEntry) ([]string, []Value, error) {
+	// lane thin6-g1: a Set value not yet made the core's (a path with no parameter table: Model.SetParams) by its Go
+	// type
+	opts, err := paramOptions(nil, opts)
+	if err != nil {
+		return nil, nil, err
+	}
 	keys := make([]string, 0, len(opts))
 	values := make([]Value, 0, len(opts))
 	for _, o := range opts {
@@ -1401,7 +1412,7 @@ func gridValues(grids []*gridEntry) ([]string, []Value) {
 	return params, values
 }
 
-// CallOption is a method's keyword argument (the generated method options, or Keyword for any name) or its
+// CallOption is a method's keyword argument (Arg(name, v) by the method's keyword table, or Keyword for any name) or its
 // sample weights (SampleWeight).
 type CallOption struct {
 	key    string
@@ -1411,6 +1422,10 @@ type CallOption struct {
 	// lane wire-gen2 (lack-a2 W10): a fit keyword whose value is ARRAYS (KeywordArrays), sent in the array block
 	arrays []Array
 	isA    bool
+	// raw / pending: lane thin6-g1 (Arg): a Go value given by name, made the core's value by the method's keyword
+	// table row in the call (splitCall), else by its Go type
+	raw     any
+	pending bool
 }
 
 // KeywordArrays is a fit keyword whose value is one array or a tuple of arrays (GradientBoosting's
@@ -1742,6 +1757,10 @@ type methodInfo struct {
 	// sparseSame (lane wire-gen2, C60 "output" "same" / "csr", contract A3.6): a *CSR X is answered as a *CSR, read
 	// from the call's RESULT (sparseCall)
 	sparseSame bool
+
+	// keywords: lane thin6-g1, the method's keyword table (the generated <Type><Method>Keywords), which splitCall
+	// reads to make an Arg value the core's; nil for a method of no keywords
+	keywords ParamTable
 }
 
 // TOMBSTONE (audit-w2-gen, 2026-12-06): methodInfo.opByCore / callOp (an operation read from the core once because the
@@ -2171,8 +2190,9 @@ func resultNotices(result C.int64_t) ([]Warning, error) {
 	}
 }
 
-// splitCall sorts a method's options into its sample weights and its keywords.
-func splitCall(opts []CallOption) (Array, []string, []Value) {
+// splitCall sorts a method's options into its sample weights and its keywords; an Arg value is made the core's by
+// the method's keyword table row (md.keywords), else by its Go type (lane thin6-g1).
+func splitCall(md *methodInfo, opts []CallOption) (Array, []string, []Value, error) {
 	var weight Array
 	var keys []string
 	var values []Value
@@ -2184,10 +2204,21 @@ func splitCall(opts []CallOption) (Array, []string, []Value) {
 		if o.isA {
 			continue // a keyword array: the array block's (fitArrays)
 		}
+		v := o.value
+		if o.pending {
+			var table ParamTable
+			if md != nil {
+				table = md.keywords
+			}
+			var err error
+			if v, err = table.valueOf(o.key, o.raw, ParamVector); err != nil {
+				return nil, nil, nil, err
+			}
+		}
 		keys = append(keys, o.key)
-		values = append(values, o.value)
+		values = append(values, v)
 	}
-	return weight, keys, values
+	return weight, keys, values, nil
 }
 
 // fit runs a fit method (fit, fit_predict, fit_transform, partial_fit) on the model's state: X, y and the weights
@@ -2215,7 +2246,10 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if err != nil {
 		return nil, err
 	}
-	weight, keys, values := splitCall(opts)
+	weight, keys, values, err := splitCall(md, opts)
+	if err != nil {
+		return nil, err
+	}
 	wv, err := yViewOf(weight)
 	if err != nil {
 		return nil, err
@@ -2440,7 +2474,10 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	if err != nil {
 		return nil, err
 	}
-	weight, keys, values := splitCall(opts)
+	weight, keys, values, err := splitCall(md, opts)
+	if err != nil {
+		return nil, err
+	}
 	wv, err := yViewOf(weight)
 	if err != nil {
 		return nil, err
@@ -2496,7 +2533,10 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 	if err != nil {
 		return 0, err
 	}
-	weight, keys, values := splitCall(opts)
+	weight, keys, values, err := splitCall(md, opts)
+	if err != nil {
+		return 0, err
+	}
 	wv, err := yViewOf(weight)
 	if err != nil {
 		return 0, err
@@ -2630,7 +2670,10 @@ func (m *Model) fitArrays(md *methodInfo, x, y Array, opts []CallOption) error {
 	if err != nil {
 		return err
 	}
-	weight, keys, values := splitCall(opts)
+	weight, keys, values, err := splitCall(md, opts)
+	if err != nil {
+		return err
+	}
 	wv, err := yViewOf(weight)
 	if err != nil {
 		return err
@@ -2847,7 +2890,10 @@ func callRagged[T uint8 | int64](m *Model, md *methodInfo, items [][]T, opts []C
 	if err := m.live(); err != nil {
 		return nil, err
 	}
-	_, keys, values := splitCall(opts)
+	_, keys, values, err := splitCall(md, opts)
+	if err != nil {
+		return nil, err
+	}
 	p, err := pack(keys, values)
 	if err != nil {
 		return nil, err
@@ -3002,7 +3048,10 @@ func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64
 	if err != nil {
 		return 0, err
 	}
-	weight, keys, values := splitCall(opts)
+	weight, keys, values, err := splitCall(md, opts)
+	if err != nil {
+		return 0, err
+	}
 	wv, err := yViewOf(weight)
 	if err != nil {
 		return 0, err
@@ -3393,7 +3442,10 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	if err != nil {
 		return nil, err
 	}
-	weight, keys, values := splitCall(opts)
+	weight, keys, values, err := splitCall(md, opts)
+	if err != nil {
+		return nil, err
+	}
 	wv, err := yViewOf(weight)
 	if err != nil {
 		return nil, err
@@ -4720,6 +4772,11 @@ func (f *function) requiredArrays() (int, error) {
 // call allocated here and written by the core, a data-sized one copied once out of the core's RESULT.
 func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	if err := f.resolve(); err != nil {
+		return nil, err
+	}
+	// (lane thin6-g1: a Set value by its Go type; a function has no parameter table)
+	opts, err := paramOptions(nil, opts)
+	if err != nil {
 		return nil, err
 	}
 	keys := make([]string, 0, len(opts))
