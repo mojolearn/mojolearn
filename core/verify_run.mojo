@@ -149,7 +149,7 @@ from core.verify_types import VERIFY_OUTCOME_UNSTABLE, VERIFY_REPEATS_MAX
 # lane split-seams-a: the Coordinator's port word through core/seam_cross_vendor.mojo (a split front compiles no
 # cross_vendor member)
 from core.seam_cross_vendor import seam_cross_vendor_port_word
-from training.cross_vendor_socket_run import cross_socket_open
+from core.seam_verify import seam_cross_socket_open  # audit verify-parts (untangle-front OWED 4): no family import
 from core.native_posix_transport_run import posix_close
 # lane verify-in-core round 2 (sub-lane P): a fit's keyword arrays, set_params, array refs between calls, kept INOUT
 # arrays, value tampers and binary files in a sub-directory of the scratch directory
@@ -1743,7 +1743,7 @@ def _peer_knock(port: Int):
     """One connection to the lane's listening call, closed at once: a peer that failed after the call listened makes
     the call's accept return (its hello read is refused) instead of waiting its accept_timeout."""
     try:
-        var fd = cross_socket_open(String(_PEER_HOST), port, 5.0, False)
+        var fd = seam_cross_socket_open(String(_PEER_HOST), port, 5.0, False)  # once per knock
         posix_close(fd)
     except:
         pass  # the call's own timeout ends it
