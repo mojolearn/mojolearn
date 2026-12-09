@@ -20,8 +20,9 @@
 // referenced to the case's end (the header's BORROWED INPUTS rule: GCNConv's forward borrows x until its next
 // backward). A failing check names the case (lane.name), the call index and its op.
 //
-// Serial by nature: the cases share one library load and its process state, as the C runner's; a case is a handful
-// of small calls (the record count is small: the conversion lanes' cases).
+// PARALLEL PLAN: the cases are independent units, each a parallel subtest (GOMAXPROCS of them at once, every core);
+// the core's process lock serializes the calls of a kind that is not free-threaded; each case's files are uniquely
+// named.
 
 package mojolearn
 
@@ -1004,6 +1005,9 @@ func TestMemberCases(t *testing.T) {
 			t.Errorf("member cases: an M record is not an object")
 			continue
 		}
-		t.Run(r.field("lane").text()+"."+r.field("name").text(), func(t *testing.T) { runMemberCase(t, r, col) })
+		t.Run(r.field("lane").text()+"."+r.field("name").text(), func(t *testing.T) {
+			t.Parallel() // (independent units over every core: the parent's chdir holds until they all end)
+			runMemberCase(t, r, col)
+		})
 	}
 }
