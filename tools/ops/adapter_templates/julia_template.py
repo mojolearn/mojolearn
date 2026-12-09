@@ -395,7 +395,9 @@ def keyword_tail(mp):
     if not refusal or refusal[0] != "keyword":
         return False
     inputs = {i["name"] for i in mp["inputs"]}
-    keywords = set(mp.get("python_positional") or []) - inputs - {"X", "y", "kwargs", "model"}
+    # (an unused name or an input's alias, plan.unused_names, is no keyword the core takes: such an order stays refused)
+    keywords = (set(mp.get("python_positional") or []) - inputs - set(plan.unused_names(mp))
+                - {"X", "y", "kwargs", "model"})
     tail = list(refusal[1])[len(mp["head"]):]
     return bool(tail) and all(n in inputs - {"X", "y"} or n in keywords for n in tail)
 
