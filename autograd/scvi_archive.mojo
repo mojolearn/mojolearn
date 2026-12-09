@@ -303,7 +303,10 @@ def _item(member: NativeArchiveDecoded) raises -> SchemaValue:
         return SchemaValue(SCHEMA_VALUE_FLOAT, _F64P(unsafe_from_address=at)[], String(""))
     if d == "<f4":
         return SchemaValue(SCHEMA_VALUE_FLOAT, Float64(_F32P(unsafe_from_address=at)[]), String(""))
-    if d == "|b1":
+    # lane fix-neural (smoke 2afcec3334: "SCVI.load: member init_use_observed_lib_size has dtype <u1, not a saved
+    # setting"): the npy decoder canonicalises a saved "|b1" member to "<u1" (core/native_archive_npy.mojo:182), as
+    # core/archive_member_common.mojo:476 reads it; SCVI saves no uint8 setting, so "<u1" here is one of its bools
+    if d == "|b1" or d == "<u1":
         var b = _U8P(unsafe_from_address=at)[] != 0
         var v = SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if b else 0.0, String(""))
         return v^
