@@ -221,6 +221,7 @@ from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 
 from capi.capi_abi import CAPI_VALUE_UNTYPED
 from core.member_param_tree import tree_fold_words
 from core.member_untyped import UNTYPED_MARK
+from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
@@ -4831,6 +4832,20 @@ def mojolearn_result_name(result: Int, index: Int, buf: Int, cap: Int, length: I
         if length != 0:
             _put(length, kept[].arrays[at].name.byte_length())
         _copy_name(kept[].arrays[at].name, buf, cap, "the field name")
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_array_contiguous(src: Int, dst: Int, dst_bytes: Int) abi("C") -> Int:
+    """ABI 15 (thin-core audit; adapters-thin remainder 4): the array `src` describes (a `mojolearn_strided`) copied
+    into `dst` in C order, each element's bytes as stored (core/array_contiguous.mojo, the rows across the host's cores):
+    a language's own array type made from a column-major, strided or read-only buffer, with no layout code of its own.
+    `dst_bytes` must hold the element count times the element size (the caller knows both); a shorter dst is refused
+    in words and nothing is written. Any thread; once per copy."""
+    try:
+        array_contiguous(src, dst, dst_bytes)
         return CAPI_OK
     except error:
         return _refused(String(error))

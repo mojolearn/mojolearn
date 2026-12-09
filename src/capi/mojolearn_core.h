@@ -2057,6 +2057,15 @@ int64_t mojolearn_result_name(int64_t result, int64_t index, char *buf, int64_t 
  * of the RESULT's few names (no copy). */
 int64_t mojolearn_result_form(int64_t result, int64_t *form);
 
+/* ABI 15 (thin-core audit of lane adapters-thin, its remainder 4; same bump, no signature changed): A C-ORDER COPY OF A
+ * DESCRIBED ARRAY. The elements of the array `src` describes (data, dtype, rank 0 .. 8, extents, byte strides of any
+ * sign) written to `dst` in C order, each element's bytes as stored (no conversion, no byte swap), the rows split
+ * across the host's cores (core/array_contiguous.mojo). `dst_bytes` must hold the element count times the element size
+ * of the dtype; a shorter dst, a NULL src / data / dst, a dtype with no element size or a rank outside 0 .. 8 is
+ * refused in words and nothing is written. A language's own array type made from a column-major, strided or read-only
+ * buffer (the Python Array.from_buffer without NumPy) calls it; no adapter walks strides. Any thread. */
+int64_t mojolearn_array_contiguous(const mojolearn_strided *src, void *dst, int64_t dst_bytes);
+
 /* ABI 11 (THE ONE LIST row 2, audit-p3-f1b): the WARNINGS a RESULT carries (a function call's, a method's), in the
  * order Python raises them: notice `index` (0, 1, ...) into buf (UTF-8 with its NUL; the text buffer protocol: *length
  * first, always; a buffer too short refused, nothing written; buf NULL asks the length) and *category

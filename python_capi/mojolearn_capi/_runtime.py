@@ -465,6 +465,8 @@ _SIGNATURES = {
     "mojolearn_estimator_get_param_items": (_I, _S, _PD, _I, _PI, _I, _V, _I, _PI, _PI),
     "mojolearn_result_count": (_I, _PI),
     "mojolearn_result_form": (_I, _PI),  # lane adapters-thin (rows 11-15): a RESULT's form in one call
+    # thin-core audit (adapters-thin remainder 4): a described array copied into C order by the core (Array.from_buffer)
+    "mojolearn_array_contiguous": (_V, _V, _I),
     "mojolearn_result_name": (_I, _I, _V, _I, _PI),
     # ABI 11 (lane W2-CAPI, decision (m)): the Python class name of a state (made by name, loaded, cloned, or minted
     # as a handle-valued attribute), the text buffer protocol
@@ -576,6 +578,7 @@ _estimator_clone = _C["mojolearn_estimator_clone"]
 _get_param_items = _C["mojolearn_estimator_get_param_items"]
 _result_count = _C["mojolearn_result_count"]
 _result_form_c = _C["mojolearn_result_form"]  # lane adapters-thin
+_array_contiguous = _C["mojolearn_array_contiguous"]  # thin-core audit
 _result_name = _C["mojolearn_result_name"]
 _estimator_class = _C["mojolearn_estimator_class"]
 _last_error = _C["mojolearn_core_last_error"]
@@ -1759,14 +1762,16 @@ class Array:
 
     @classmethod
     def from_buffer(cls, obj):
-        """A zero-copy view of a writable, C-contiguous buffer-protocol object.
+        """An Array of a buffer-protocol object: a zero-copy view of a writable, C-contiguous buffer, else a C-order
+        copy of it.
 
-        The result keeps ``obj`` alive but does not own it; writes through the result reach ``obj``.
+        A view keeps ``obj`` alive but does not own it; writes through the result reach ``obj``. A read-only,
+        column-major or otherwise strided buffer is copied once into a new C-order Array (writes do not reach ``obj``).
 
         Parameters
         ----------
         obj : buffer-protocol object
-            For example a NumPy array, ``array.array``, ``bytearray`` or ``memoryview``.
+            For example a NumPy array, ``array.array``, ``bytearray``, ``bytes`` or ``memoryview``.
 
         Returns
         -------
@@ -1774,22 +1779,28 @@ class Array:
 
         Raises
         ------
-        ValueError, TypeError
-            For a read-only or non-contiguous buffer, or an unsupported format (no copy is made).
+        TypeError
+            For an unsupported buffer format.
         """
         mv = memoryview(obj)
-        if not mv.c_contiguous:
-            raise ValueError("Array.from_buffer: the buffer is not C-contiguous (no copy is made)")
-        if mv.readonly:
-            raise TypeError("Array.from_buffer: the buffer is read-only; a view needs writable memory "
-                            "(copy it first, for example bytearray(obj))")
         fmt = mv.format.lstrip("@=<")
         typestr = _TYPESTR_OF_FORMAT.get((fmt, mv.itemsize))
         if typestr is None:
             raise TypeError("Array.from_buffer: unsupported buffer format %r (item size %d)" % (mv.format, mv.itemsize))
         if mv.nbytes == 0:
             return cls(bytearray(1), typestr, mv.shape)
-        return cls(obj, typestr, mv.shape)
+        if mv.c_contiguous and not mv.readonly:
+            return cls(obj, typestr, mv.shape)
+        # thin-core audit (adapters-thin remainder 4): any other buffer is DESCRIBED (`_strided_in`) and copied once into
+        # C order by the core (mojolearn_array_contiguous, core/array_contiguous.mojo); no stride is walked here
+        desc = _strided_in(obj, "Array.from_buffer")
+        buf = bytearray(mv.nbytes)
+        dst = (ctypes.c_char * mv.nbytes).from_buffer(buf)
+        rc = _array_contiguous(desc.addr, ctypes.addressof(dst), mv.nbytes)
+        del desc, dst  # (the descriptor and its buffer hold kept alive through the call)
+        if rc:
+            _raise("array_contiguous", rc)
+        return cls(buf, typestr, mv.shape)
 
     @classmethod
     def from_list(cls, nested, dtype="<f8"):

@@ -24,7 +24,8 @@ Cost: no state, no fit: values built in memory. The tests are independent units,
 from std.testing import TestSuite
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_F64, MEMBER_I64
+from core.member_abi import MEMBER_F64, MEMBER_I64, MEMBER_I32
+from core.array_contiguous import array_contiguous, array_contiguous_bytes  # thin-core audit (remainder 4)
 from core.result_store import ResultArray, FunctionResult, RESULT_ANSWER_VALUE, RESULT_ANSWER_FIELDS
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
@@ -246,6 +247,45 @@ def test_container_rows_width_and_items() raises:
     var x = bitcast[DType.float64](MutPointer[UInt64, MutUntrackedOrigin](
         unsafe_from_address=Int(as_read.data.unsafe_ptr()))[])
     require(as_read.dtype == MEMBER_F64 and x == 0.25, "a float read as read is not its float64")
+
+
+def test_array_contiguous_copies_any_layout() raises:
+    # thin-core audit (adapters-thin remainder 4): a column-major 2 x 3 int32 matrix [[1, 2, 3], [4, 5, 6]] stored
+    # [1, 4, 2, 5, 3, 6] (strides 4, 8) and a reversed vector (stride -4) copied into C order by the core
+    var stored: List[Int32] = [1, 4, 2, 5, 3, 6]
+    var desc = List[Int64](length=22, fill=Int64(0))
+    desc[0] = Int64(Int(stored.unsafe_ptr()))
+    desc[1] = Int64(MEMBER_I32)
+    desc[2] = 2
+    desc[6] = 2
+    desc[7] = 3
+    desc[14] = 4
+    desc[15] = 8
+    var need = array_contiguous_bytes(Int(desc.unsafe_ptr()))
+    require(need == 24, "a 2 x 3 int32 copy needs " + String(need) + " bytes, not 24")
+    var out = List[Int32](length=6, fill=Int32(0))
+    array_contiguous(Int(desc.unsafe_ptr()), Int(out.unsafe_ptr()), 24)
+    for i in range(6):  # small-loop(the fixture's six elements)
+        require(out[i] == Int32(i + 1), "C-order element " + String(i) + " is " + String(out[i]))
+    var back = List[Int64](length=22, fill=Int64(0))  # [6, 5, 4] read from the last element with stride -4
+    back[0] = Int64(Int(stored.unsafe_ptr()) + 5 * 4)
+    back[1] = Int64(MEMBER_I32)
+    back[2] = 1
+    back[6] = 3
+    back[14] = -4
+    var rev = List[Int32](length=3, fill=Int32(0))
+    array_contiguous(Int(back.unsafe_ptr()), Int(rev.unsafe_ptr()), 12)
+    require(rev[0] == 6 and rev[1] == 3 and rev[2] == 5, "the reversed vector copied as " + String(rev[0]) + ", "
+            + String(rev[1]) + ", " + String(rev[2]))
+    var refused = False
+    try:
+        array_contiguous(Int(desc.unsafe_ptr()), Int(out.unsafe_ptr()), 20)
+    except error:
+        refused = String(error).find("needs 24 bytes") >= 0
+    require(refused, "a short dst was not refused in words")
+    _ = len(stored)  # read through the descriptors above
+    _ = len(desc)
+    _ = len(back)
 
 
 def main() raises:
