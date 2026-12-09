@@ -4796,15 +4796,14 @@ class FunctionTable {
 public:
     /// `by_key` (adapters4, genfix4 G4-1; generated from the manifest's "fields_by_key"): the outputs that are one
     /// RESULT field per key; every RESULT field no output names goes into that output's `fields`.
-    /// `follows` (adapters4, wire6 W6-6; the manifest's "dtype_follows"): (output, input) of an output allocated in its
-    /// input's dtype when that is float64 (matmul's product).
-    /// `forms` (contract K8: a flag, a handle, states with their families), once per call after it. (lane
+    /// `follows` (the manifest's "dtype_follows"; lane thin3-g1, row 18): the function has an output whose dtype follows
+    /// an input array's (matmul's product): the core says which, once per call after the sizing call
+    /// (mojolearn_function_output_dtypes). (Deleted: the (output, input) pairs and this runtime's float64 rule.)
+    /// `forms` (contract K8: a flag, a handle, the core's state rows), once per call after it. (lane
     /// adapters-thin: a container output, a split output and a list output are the core's: read nested, `tree`.)
-    explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {},
-                           std::initializer_list<std::pair<const char *, const char *>> follows = {},
+    explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {}, bool follows = false,
                            std::initializer_list<OutputForm> forms = {})
-        : by_key_(by_key.begin(), by_key.end()), follows_(follows.begin(), follows.end()),
-          forms_(forms.begin(), forms.end()) {
+        : by_key_(by_key.begin(), by_key.end()), follows_(follows), forms_(forms.begin(), forms.end()) {
         for (const OutputForm &f : forms_) {  // driver-loop: over the function's output forms (once per process)
             std::vector<std::string> words;
             std::string_view items(f.items != nullptr ? f.items : "");
@@ -4998,6 +4997,13 @@ private:
                                          na ? shapes.data() : nullptr, out_ranks.data(), out_shapes.data(),
                                          out_dtypes.data()),
               "function_outputs");
+        if (follows_) {
+            // (row 18: the core sets the dtype of an output that follows an input array; the given out= below still
+            // passes its own dtype)
+            check(mojolearn_function_output_dtypes(id_, na, na ? keys.data() : nullptr, na ? dtypes.data() : nullptr,
+                                                   static_cast<std::int64_t>(n), out_dtypes.data()),
+                  "function_output_dtypes");
+        }
         Outputs result;
         result.entries_.resize(n);
         std::vector<void *> dsts(slots, nullptr);
@@ -5039,17 +5045,6 @@ private:
                 dsts[k] = mine->data();
                 out_dtypes[k] = mine->dtype();
                 continue;
-            }
-            for (const auto &fw : follows_) {
-                // adapters4 (wire6 W6-6): matmul's product in a's dtype when a is float64 (the core refuses a float32
-                // product of float64 inputs); a scan of the call's few arrays
-                if (e.name != fw.first) continue;
-                for (std::size_t i = 0; i < n_arrays; ++i) {
-                    if (arrays[i].present() && fw.second == names[i] &&
-                        (arrays[i].dtype() & 255) == MOJOLEARN_DTYPE_F64) {
-                        out_dtypes[k] = MOJOLEARN_DTYPE_F64;
-                    }
-                }
             }
             e.array = AnyArray(out_dtypes[k], out_ranks[k], s);
             dsts[k] = e.array.raw();
@@ -5110,7 +5105,7 @@ private:
     std::vector<std::string> names_;
     std::vector<std::int64_t> kinds_;
     std::vector<std::string> by_key_;  // the fields-by-key outputs (adapters4, genfix4 G4-1)
-    std::vector<std::pair<std::string, std::string>> follows_;  // (output, input) (adapters4, wire6 W6-6)
+    bool follows_ = false;  // an output's dtype follows an input array's (row 18: the core says which)
     std::vector<OutputForm> forms_;                // the outputs' forms the adapter still applies (see OutputForm)
     std::vector<std::vector<std::string>> words_;  // each form's item types, split once
     std::vector<bool> in_result_;                  // per output: nested or a sizes output (a RESULT field), once

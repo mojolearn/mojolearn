@@ -1895,14 +1895,15 @@ def function_lines(f, scope_names, scope, mode=None):
     # adapters4 (genfix4 G4-1): an output of one RESULT field per key (Outputs::fields)
     by_key = (", {%s}" % ", ".join(cstr(n) for n in f["by_key_outputs"])) if f["by_key_outputs"] else ""
     if f["follows"]:
-        # adapters4 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
-        by_key = "%s, {%s}" % (by_key or ", {}", ", ".join("{%s, %s}" % (cstr(o), cstr(i)) for o, i in f["follows"]))
+        # adapters4 (wire6 W6-6; lane thin3-g1, row 18): an output whose dtype follows an input array's (matmul's
+        # product): the core says which (mojolearn_function_output_dtypes), so only that the function has one is written
+        by_key = "%s, true" % (by_key or ", {}")
     forms = function_forms_cpp(f)
     if forms:
         # lane forms-a (plan.container_of): outputs in a container (Entry::items / rows) or cut by their lengths
         # (Entry::parts), presented once per call (FunctionTable::apply_forms)
         if not f["follows"]:
-            by_key = "%s, {}" % (by_key or ", {}")
+            by_key = "%s, false" % (by_key or ", {}")
         by_key += ", {%s}" % ", ".join(forms)
     out.append("    static const detail::FunctionTable table(%s%s);  // found once per process" % (cstr(f["path"]),
                                                                                                 by_key))

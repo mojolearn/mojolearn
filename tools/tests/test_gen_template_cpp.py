@@ -171,7 +171,7 @@ def test_function_forms_and_the_record_sent_as_its_parts():
     text = cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
     # lane adapters-thin (K3): the split output is the core's (nested, no dst), its sizes output the core's (not
     # offered); the band tuple stays the adapter's this wave (contract K3 (c))
-    assert ('static const detail::FunctionTable table("chem.fp", {}, {}, '
+    assert ('static const detail::FunctionTable table("chem.fp", {}, false, '
             '{{"edges", "", false, 0, false, false, false, 0, "", true, false}, '
             '{"n_bins", "", false, 0, false, false, false, 0, "", false, true}, '
             '{"band", "float", false, 0, false, false, false, 0, "", false, false}});') in text
