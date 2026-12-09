@@ -66,6 +66,21 @@ pays: one compare per named value (the LENT flag), one per fit (`meta_admit_rene
 outputs test), one per y (`_y_view`), one per estimator_result and per notice read (the META / search tests).
 """
 from std.memory import unsafe_memcpy
+# THE EXPERIMENT-DEFINE REFUSALS (lane lost-mechanisms, 2026-12-09; AGENTS.md "Deleting an experiment" part 4): every
+# guard module's constant, asserted in mojolearn_core_abi_version below, so every build of this root (the single
+# library, and the front of a split build) refuses an illegal or removed `-D MOJOLEARN_*` set at compile time. The old
+# package's bindings asserted them in their build functions; nothing reached the family modules after they went
+# (e8b04101e1). Compile-time only: no run-time cost. Each split unit also asserts its own families'
+# (capi/split/unit_*.mojo); tools/experiment_guards.py roots checks both.
+from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
+from core.experiment_guards_base import BASE_GUARDS_OK
+from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
+from core.experiment_guards_decomposition import DECOMPOSITION_GUARDS_OK
+from core.experiment_guards_kernel import KERNEL_GUARDS_OK
+from core.experiment_guards_linear import LINEAR_GUARDS_OK
+from core.experiment_guards_neural import NEURAL_GUARDS_OK
+from core.experiment_guards_series import SERIES_GUARDS_OK
+from core.experiment_guards_trees import TREES_GUARDS_OK
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -416,6 +431,16 @@ def _bad_matrix(name: String, data: Int, rows: Int, cols: Int) -> String:
 
 @export
 def mojolearn_core_abi_version() abi("C") -> Int:
+    # the experiment-define refusals (imports above): compile-time, every build of this root
+    comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
+    comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
+    comptime assert DECOMPOSITION_GUARDS_OK, "invalid integrated experiment configuration (decomposition guards)"
+    comptime assert KERNEL_GUARDS_OK, "invalid integrated experiment configuration (kernel guards)"
+    comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
+    comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"
+    comptime assert SERIES_GUARDS_OK, "invalid integrated experiment configuration (series guards)"
+    comptime assert TREES_GUARDS_OK, "invalid integrated experiment configuration (trees guards)"
     return CAPI_ABI_VERSION
 
 
