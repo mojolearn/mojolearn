@@ -2443,19 +2443,6 @@ inline std::vector<double> reals_of(const AnyArray &a) {
     }
 }
 
-/// An admit method's one data output in its container (plan output "container_form", the adapter's wrap this wave:
-/// Session.shape a tuple of ints, learning_rates a list of floats): its elements as T, empty when absent.
-template <class T>
-std::vector<T> output_items(const Outputs &outputs, std::string_view name) {
-    const Outputs::Entry *e = outputs.find(name);
-    if (e == nullptr || !e->present) return {};
-    const std::vector<double> reals = reals_of(e->array);
-    std::vector<T> out;
-    out.reserve(reals.size());
-    for (double v : reals) out.push_back(static_cast<T>(v));  // driver-loop: over one output's few items
-    return out;
-}
-
 /// THE NESTING of one RESULT (its "@nesting" / "@nesting_forms" / "@nesting_counts" fields, read by name once): the
 /// paths whose form is not a mapping, each with its form (MOJOLEARN_NESTING_LIST / _TUPLE) and count.
 struct Nesting {

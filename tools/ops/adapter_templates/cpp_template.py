@@ -906,15 +906,11 @@ def admit_lines(cls, m, name, shown_name):
     if len(outs) == 1 and kinds[0] == "state":
         return doc + ["    mojolearn::Estimator %s(%s) {" % (name, sig)] + body + [
             "        AdmitResult r_ = %s;" % call, "        return mojolearn::Estimator(std::move(r_.states[0]));", "    }"]
-    if len(outs) == 1 and kinds[0] == "data" and output_container_cpp(outs[0]) is not None:
-        # the one data output in its container (plan output "container_form": the adapter's wrap this wave,
-        # Session.shape's tuple of ints)
-        ctype, elem = output_container_cpp(outs[0])
-        return doc + ["    %s %s(%s) {" % (ctype, name, sig)] + body + [
-            "        return detail::output_items<%s>(%s.outputs, %s);" % (elem, call, cstr(outs[0].get("name"))),
-            "    }"]
-    if len(outs) == 1 and kinds[0] == "data" and plan.output_plan(outs[0])["nested"]:
-        # lane adapters-thin (THE CORE FORMS, plan output "nested"): a list output as the core nested it
+    if len(outs) == 1 and kinds[0] == "data" and method_output_nested(outs[0]):
+        # lane adapters-thin (THE CORE FORMS, plan output "nested"): a list output as the core nested it; lane thin6-g1
+        # (thin5-core D3): a METHOD output's tuple / list too (Session.shape, learning_rates: the core's fields
+        # "<output>.<i>" with the output a TUPLE / LIST in "@nesting"). Deleted: the std::vector wrap of the old plain
+        # field (output_container_cpp, detail::output_items)
         return doc + ["    NestedValue %s(%s) {" % (name, sig)] + body + [
             "        return %s.outputs.take_nested(%s);" % (call, cstr(outs[0].get("name"))),
             "    }"]
@@ -1194,10 +1190,6 @@ def _method_lines(e, cls, m, form, names):
 
 # ---- estimators: attributes ------------------------------------------------------------------------------------------
 
-#: the C++ element of one container item type (plan output "container_form")
-CPP_ITEM = {"int": "std::int64_t", "float": "double", "bool": "bool"}
-
-
 def kept_container(o):
     """(item types, rows, width) of a FUNCTION output whose container the adapter still presents this wave (plan
     output "container_form", plan.output_container: causal's band tuple, model_selection's fold_sizes rows; open
@@ -1211,17 +1203,11 @@ def kept_container(o):
     return items, cf["rows"], width
 
 
-def output_container_cpp(o):
-    """(C++ type, element) of an admit method's one data output in its container (plan output "container_form":
-    Session.shape a tuple of ints, learning_rates a list of floats; the adapter's wrap this wave), or None."""
-    cf = plan.output_container(o)
-    if cf is None or cf["container"] not in ("tuple", "list") or cf["rows"]:
-        return None
-    items = set(cf["item_types"]) or {"float"}
-    if len(items) != 1 or next(iter(items)) not in ("int", "float"):
-        return None
-    elem = CPP_ITEM[next(iter(items))]
-    return "std::vector<%s>" % elem, elem
+def method_output_nested(o):
+    """True when a METHOD's output is answered nested by the core and read by the one nested reader by its name: a
+    split / list output (plan output "nested"), or, lane thin5-core D3 (plan.method_plan), an output with a tuple / list
+    container (Session.shape, learning_rates). A manifest output or its plan both answer the same."""
+    return bool(o.get("nested")) or plan.output_plan(o)["nested"] or plan.output_container(o) is not None
 
 
 def attribute_nested(a):
