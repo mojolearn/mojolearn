@@ -26,7 +26,7 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from core.store_entry_table import STORE_TRANSPORT_ABI, store_table_publish
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
-from x_prep.transport_abi import (
+from core.transport_abi import (
     XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, xp_validate_call,
     xp_vendor_word,
 )

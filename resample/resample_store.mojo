@@ -24,7 +24,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.family_store_transport import family_store_entry
-from x_prep.transport_abi import XP_TRANSPORT_ABI
+from core.transport_abi import XP_TRANSPORT_ABI
 
 #: The scope cache's family prefix of this store (`resident.stats()` lists it under this name).
 comptime RESAMPLE_STORE_PREFIX = "resample"

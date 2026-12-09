@@ -27,7 +27,7 @@ from checks.native_tests.testsuite_cases import check_cases_serial, require
 from checks.native_tests.py2mojo_host_members import host_idn_fam, same_bits
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import (

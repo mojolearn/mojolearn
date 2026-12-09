@@ -16,7 +16,7 @@ from core.entry_table import EntryRef
 from ensemble.forest_calls import ForestExport, xf_fit
 from ensemble.forest_fit_request import ForestFitArgs
 from ensemble.nan_refusal import RF_NONFINITE_REFUSAL
-from ensemble.rf_notices import (
+from core.rf_notices import (
     RF_NOTICE_ALL, RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL,
 )
 

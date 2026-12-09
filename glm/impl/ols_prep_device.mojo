@@ -19,7 +19,7 @@ from max.gpu.host import DeviceContext
 
 from glm.py2mojo_rows import ROWS_SQRT_F32, rows_call, rows_device
 from x_decomp.center_device import center_device, col_sums_device, col_sums_pair_device, scale_rows_device
-from glm.impl.lm_finish import lm_means_finish
+from core.lm_finish import lm_means_finish
 from core.fold_x_device import fold_x_new, fold_x_release
 
 comptime OLS_PREP_SEPARATE = 0

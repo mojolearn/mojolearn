@@ -69,7 +69,7 @@ from core.arena_prog_run import MetricRoute
 from metrics.metrics_cluster_table import CLUSTER_OPERATION_COUNT
 # the x_prep transport (the RFE rounds' programs)
 from x_prep.prep_classify_prog_run import ClsRunPlan
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 # the prep stack's entries: the metric program, the cluster entry, the transport (x_prep/seam_prep.mojo: inlined in the
 # single library, the prep unit's in a split build)
 from x_prep.seam_prep import (

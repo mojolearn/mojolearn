@@ -74,7 +74,7 @@ from core.archive_member_common import ArchiveBlock
 from core.member_abi import MEMBER_U8
 # lane NN2a2 (2026-12-07): Sequential's model file is the MLCKPT01 checkpoint (autograd/model_checkpoint.mojo), not a
 # ZIP: saved and loaded through its member (sequence/sequential_member.mojo), told apart by its magic
-from sequence.sequential_blocks import SEQ_BLOCK_CHECKPOINT
+from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT
 from core.seam_neural import seam_sequential_model_bytes, seam_scvi_file_bytes, seam_scvi_archive_load
 from core.seam_neural import seam_scvi_publish_late
 # lane nn-scvi (W6; applied by lane wire-core2): SCVI's model file (Python's model.npz bytes, "mojolearn-scvi-1") is

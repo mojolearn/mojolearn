@@ -25,7 +25,7 @@ from x_prep.seam_prep import (
     seam_prep_member_store, seam_xp_transport_host, seam_xp_transport_device, seam_metrics_program_host,
     seam_metrics_program_device,
 )
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 # KMeans
 from cluster.kmeans_member import kmeans_member_v2
 from cluster.kmeans_native_api import KMeansNativeDriver, KMEANS_CAPABILITIES, KMEANS_NATIVE_COUNT
@@ -43,7 +43,7 @@ from x_linear.ridge_descriptor_device import ridge_fit_device_v1
 # (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg: once per route; a split build asks the linalg unit)
 from x_decomp.seam_linalg import seam_linear_tsqr
 # LinearRegression / Ridge score (fifth: the x_metrics R^2 program, lane M-NB SHARED NEED 2)
-from x_metrics.descriptor_schema import MP_OPERATION_COUNT
+from core.xmetrics_descriptor_schema import MP_OPERATION_COUNT
 #: The families of this rows file (the resolver's refusal words list them in MEMBER_ROUTE_FAMILIES).
 comptime OWN_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0)"
 

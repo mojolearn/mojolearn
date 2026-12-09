@@ -12,7 +12,7 @@ from glm.linear_fit_types import (
 )
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from glm.impl.lm_finish import lm_intercept
+from core.lm_finish import lm_intercept
 
 
 def linear_prep_x_out(request: LinearFitRequest, host_work: Int) raises -> Int:

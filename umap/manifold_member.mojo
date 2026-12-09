@@ -129,7 +129,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_DOOR, MEMBER_SEEDS_LENT
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_UMAP_NEIGHBORS
-from umap.spectral_init_notice import umap_neighbors_kept, UMAP_ONE_ROW_TRANSFORM
+from core.spectral_init_notice import umap_neighbors_kept, UMAP_ONE_ROW_TRANSFORM
 from umap.curve import fit_umap_curve
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report

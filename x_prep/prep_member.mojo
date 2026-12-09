@@ -275,7 +275,7 @@ from x_prep.prep_x_record import (
     _enc_arena_words, _execute, _execute_at,
 )
 from x_prep.prep_entry_table import xp_transport_call
-from x_prep.transport_abi import XP_MAXABS_FIT_DIRECT
+from core.transport_abi import XP_MAXABS_FIT_DIRECT
 from x_prep.host_zero_arena import HostZeroArena
 from x_prep.robust_native_run import (
     robust_fit_plan, robust_fit_program, robust_fill_fractions, robust_check_features, robust_apply_plan,

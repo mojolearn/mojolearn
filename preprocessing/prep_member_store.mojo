@@ -33,7 +33,7 @@ from preprocessing.estimator import (
     _DEVCTX_SLOT, validate_standard, validate_dimensions,
     standard_fit_on, minmax_fit_on, standard_transform_on, minmax_transform_on,
 )
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call
 
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
 comptime _STORE_NAME = (

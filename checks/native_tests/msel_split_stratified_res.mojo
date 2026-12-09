@@ -60,8 +60,8 @@ from model_selection.msel_helpers_calls import (
 )
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
-from x_metrics.descriptor_schema import MP_MODE, MP_VENDOR
-from x_prep.transport_abi import XP_DEV_LIVE
+from core.xmetrics_descriptor_schema import MP_MODE, MP_VENDOR
+from core.transport_abi import XP_DEV_LIVE
 from x_prep.transport_device import publish_x_prep_transport_device
 from core.store_transport_device import publish_store_transport_device
 from x_prep.prep_entry_table import PrepEntryKey, xp_transport_ref, xp_transport_call

@@ -34,7 +34,7 @@ from core.native_archive_scalar_text import archive_data_word, archive_bytes_rep
 from core.native_archive_unicode import archive_text_equal, archive_text_string
 from std.math import isfinite, trunc
 from core.host_finite_scan import host_finite_status
-from umap.host_archive_native_run import _umap_whole, _umap_real
+from core.host_archive_native_run import _umap_whole, _umap_real
 from core.host_archive_impl import host_archive_unique_i32, host_archive_mean_f64
 
 

@@ -112,7 +112,7 @@ from glm.logistic_route import LogisticRoute, logistic_route_pack
 from glm.host.logistic_native_host import qn_host_native_v1
 from naive_bayes.naive_bayes_member import naive_bayes_member_v2
 from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 from glm.linear_member import linear_member_v2
 from x_linear.xlinear_member import xlinear_member_v2
 from glm.host.linear_fit_native import linear_fit_host_v1

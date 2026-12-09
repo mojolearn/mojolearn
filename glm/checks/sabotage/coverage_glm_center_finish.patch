@@ -111,10 +111,10 @@ index 6ebd557d86..218cc81b95 100644
      _ = dx^
      _ = dy^
      _ = dsx^
-diff --git a/glm/impl/lm_finish.mojo b/glm/impl/lm_finish.mojo
+diff --git a/core/lm_finish.mojo b/core/lm_finish.mojo
 index f38e53d7b3..d339d77d62 100644
---- a/glm/impl/lm_finish.mojo
-+++ b/glm/impl/lm_finish.mojo
+--- a/core/lm_finish.mojo
++++ b/core/lm_finish.mojo
 @@ -94,6 +94,8 @@ def lm_means_finish(
              m = m * r / total
          mean64[j] = m

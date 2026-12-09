@@ -12,7 +12,7 @@ from core.shared_slot import SharedSlot
 from naive_bayes.naive_bayes_member import naive_bayes_member_publish
 from naive_bayes.discriminant_member import discriminant_member_publish
 from x_prep.host.program import run_program_host
-from x_prep.transport_abi import XP_TRANSPORT_ABI, XP_OP_COUNT, XP_RUN, xp_validate_call
+from core.transport_abi import XP_TRANSPORT_ABI, XP_OP_COUNT, XP_RUN, xp_validate_call
 
 
 def x_prep_transport_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

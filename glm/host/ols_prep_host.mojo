@@ -6,7 +6,7 @@ routines (`glm/host/center_host.mojo`, `glm/impl/lm_finish.mojo`,
 `core/py2mojo_rows.mojo` ROWS_SQRT_F32's `rows_host`), so the same words."""
 from glm.py2mojo_rows import ROWS_SQRT_F32, rows_call, rows_host
 from x_decomp.center_host import center_on_cpu, col_sums_on_cpu, scale_rows_on_cpu
-from glm.impl.lm_finish import lm_means_finish
+from core.lm_finish import lm_means_finish
 
 comptime OLS_PREP_HOST_SEPARATE = 0
 comptime OLS_PREP_HOST_PAIRED = 1

@@ -26,7 +26,7 @@ from x_prep.seam_prep import (
     seam_xp_transport_host, seam_xp_transport_device, seam_scaler_native_host, seam_scaler_native_device,
     seam_prep_program_host, seam_prep_program_device,
 )
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 # Gp (GaussianProcessRegressor, GaussianProcessClassifier)
 from gaussian_process.gp_member import gp_member_v2
 from gaussian_process.gp_native_provider import gp_native_v1

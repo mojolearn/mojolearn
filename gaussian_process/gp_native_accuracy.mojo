@@ -5,7 +5,7 @@ from core.hostptr import f32_ptr
 from core.labels_accuracy_plan import LabelAccuracyPlan, label_accuracy_plan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from x_metrics.descriptor_schema import MP_CAPABILITIES, MP_HAS_RANGES, MP_RUN, MP_RUN_OUT, MP_RUN_RANGES
+from core.xmetrics_descriptor_schema import MP_CAPABILITIES, MP_HAS_RANGES, MP_RUN, MP_RUN_OUT, MP_RUN_RANGES
 
 
 struct GPCAccuracyProgram(Movable):

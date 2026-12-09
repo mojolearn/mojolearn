@@ -41,7 +41,7 @@ from gaussian_process.gp_native_device import GPDeviceKernels
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_prep.transport_device import x_prep_transport_device_v1
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_READ
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_READ
 
 comptime FN = 40
 comptime FD = 4

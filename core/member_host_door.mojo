@@ -206,7 +206,7 @@ from core.member_schema_text import schema_float_repr
 from core.member_schema_table import schema_estimator, SCHEMA_ESTIMATOR_COUNT
 # lane wire-core3 (lack-b3 W-SEQ-*): a recurrent classifier's steps in the label and score paths (a leaf over
 # sequence/xseq_neural_run.mojo, which the schema table above already imports)
-from sequence.member_sequence_steps import (
+from core.member_sequence_steps import (
     sequence_valid_step_classes, sequence_codes_valid, sequence_score_lengths, sequence_score_predict_words,
     sequence_step_weights,
 )

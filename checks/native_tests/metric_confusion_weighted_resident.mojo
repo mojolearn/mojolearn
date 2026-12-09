@@ -41,7 +41,7 @@ from metrics.metrics_cluster_table import cluster_union_codes
 from core.cast_in import CAST_KIND_SIGNED
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_LIVE
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_LIVE
 from x_prep.transport_device import x_prep_transport_device_v1
 from metrics.slot_inputs import metric_slot_create
 from metrics.slot_entry_device import metric_slot_run

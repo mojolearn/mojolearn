@@ -36,7 +36,7 @@ operations with no independent numerical work to split.
 """
 from core.entry_table import EntryRef, entry_ref_word, entry_table_publish, entry_table_resolve
 from core.native_descriptor_abi import NativeDescriptorCall
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 
 comptime STORE_TRANSPORT_ABI = "mojolearn.store.transport.v1"
 

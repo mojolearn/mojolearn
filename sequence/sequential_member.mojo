@@ -222,7 +222,7 @@ from autograd.sequential_compile_admit import (
 )
 from autograd.sequential_compile_admit import seq_compile_amp_at  # lane mixed-precision
 from autograd.amp_words import NN_AMP_MARK, NN_AMP_WORDS
-from sequence.sequential_blocks import SEQ_BLOCK_CHECKPOINT  # lane split-build: the block word in a model-free module
+from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT  # lane split-build: the block word in a model-free module
 
 comptime _NAME = "Sequential"
 comptime _CHUNK = 256

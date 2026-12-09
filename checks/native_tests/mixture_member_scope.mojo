@@ -35,7 +35,7 @@ from mixture.host.gmm_native_host import gmm_native_host_v1
 from mixture.gmm_native_device import gmm_native_device_v1
 from mixture.mixture_store import mixture_store_v1
 from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_cache_live
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 
 comptime _ROWS = 96
 comptime _D = 3

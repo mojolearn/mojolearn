@@ -23,7 +23,7 @@ from std.memory import unsafe_memcpy, ArcPointer
 from core.entry_table import EntryRef
 from x_prep.host_zero_arena import HostZeroArena
 from x_prep.prep_entry_table import xp_transport_call
-from x_prep.transport_abi import XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS
+from core.transport_abi import XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS
 from core.arena_prog_run import _add_input, _merge_pairs, _pad
 from core.entry_table import entry_ref_unresolved
 from core.arena_state import ARENA_CACHES, ARENA_HANDLE_NONE, DeviceCacheState, arena_handle

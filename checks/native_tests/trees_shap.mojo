@@ -67,7 +67,7 @@ from core.device_route import DeviceRoute
 from core.member_families import MEMBER_FAMILY_NAIVE_BAYES
 from naive_bayes.naive_bayes_member import naive_bayes_member_v2, NB_KIND_GAUSSIAN, NB_KIND_CATEGORICAL
 from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 from core.device_route import DEVICE_CPU
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver

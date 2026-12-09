@@ -32,7 +32,7 @@ from naive_bayes.naive_bayes_member import naive_bayes_route_image_flags
 from covariance.covariance_member import covariance_member_v2
 # the transport (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 
 #: The families this file routes, for the resolver's refusal words.
 comptime FINANCE_ROUTE_FAMILIES = "Covariance"

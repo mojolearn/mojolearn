@@ -41,7 +41,7 @@ from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_DEVICE_SCAN, XF_CA
 from ensemble.forest_store_transport import forest_store_words, forest_store_admit
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_abi import NativeDescriptorError
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch
 from ensemble.forest_inference_model import resident_release, resident_stage_input, resident_unstage_input
 from extratrees.estimator import FitResult

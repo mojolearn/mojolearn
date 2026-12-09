@@ -20,7 +20,7 @@
    "leaves": [
     {"module": "x_prep/common.mojo", "reason": "per-element preprocessing words; imports only checks/"},
     {"module": "x_prep/prims.mojo", "reason": "the preprocessing inner kernels (per column, per row); imports only common.mojo and checks/"},
-    {"module": "x_prep/transport_abi.mojo", "reason": "the transport ABI words; no imports"}
+    {"module": "core/transport_abi.mojo", "reason": "the transport ABI words; no imports"}
    ]},
   {"dir": "metrics", "unit": "prep", "all_leaves": false,
    "leaves": [

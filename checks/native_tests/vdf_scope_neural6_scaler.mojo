@@ -42,7 +42,7 @@ from preprocessing.scaler_native_device import ScalerDeviceKernels
 from preprocessing.scaler_native_host import ScalerHostKernels
 from x_decomp.pca_native_api import pca_vendor_code
 from core.fold_x_device import FOLD_X_STORE
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 from x_prep.transport_device import x_prep_transport_device_v1
 from x_prep.transport_host import x_prep_transport_host_v1
 from preprocessing.prep_member_store import prep_member_store_v1

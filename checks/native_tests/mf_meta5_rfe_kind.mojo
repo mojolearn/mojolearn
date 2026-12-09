@@ -51,7 +51,7 @@ from naive_bayes.discriminant_member import discriminant_member_v2
 from x_prep.prep_classify_prog_run import ClsRunPlan
 from x_prep.prep_select_run import RfeFitPlan, rfe_fit_run, rfe_member_source, RFE_SELECT_COUNT
 from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 from xtrees.glue_runs import publish_x_trees_glue
 
 comptime DIR = "checks/native_tests/fixtures/prep_sel_mf/"

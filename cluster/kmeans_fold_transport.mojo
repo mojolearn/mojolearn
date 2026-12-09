@@ -17,7 +17,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_word
 from model_selection.msel_device_x import msel_fold_store, msel_device_x_context
-from x_prep.transport_abi import XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call
+from core.transport_abi import XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call
 
 #: The scope cache's family prefix of this store.
 comptime KMEANS_FOLD_PREFIX = "kmeans_fold"

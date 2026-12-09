@@ -23,7 +23,7 @@ from core.device_store import DeviceStore
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, xp_validate_call
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, xp_validate_call
 
 
 def family_store_op(mut store: DeviceStore, ctx: DeviceContext, family: String, op: Int, a: List[Int],

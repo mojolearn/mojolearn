@@ -15,7 +15,7 @@ from x_decomp.tsvd_native_api import (
     TSVD_RANDOMIZED, TSVD_TSQR, TSVDNativeKernels, TSVDFitRequest, TSVDFitResult,
     TSVDQueryRequest, tsvd_native_dispatch,
 )
-from x_decomp.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_COV, TSVD_CSR_FIT, TSVD_CSR_PROJECT
+from core.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_COV, TSVD_CSR_FIT, TSVD_CSR_PROJECT
 
 
 def _decomp_pointer(address: Int) raises -> F32Ptr:

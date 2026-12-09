@@ -9,7 +9,7 @@ from glm.linear_tsqr_run import linear_tsqr_solve
 from glm.linear_fit_run import linear_prep_x_out, linear_prep_x_in
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from glm.impl.lm_finish import lm_intercept
+from core.lm_finish import lm_intercept
 from x_decomp.descriptor_schema import XD_MODE, XD_VENDOR, XD_FLAGS, XD_TSQR_R, XD_OLS_TSQR_R
 
 

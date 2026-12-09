@@ -76,7 +76,7 @@ from core.member_route_rule import (
 from core.member_route_rows import member_route_row_device
 from core.native_descriptor_abi import NativeDescriptorCall
 # the score entries (fifth)
-from x_metrics.descriptor_schema import MP_OPERATION_COUNT
+from core.xmetrics_descriptor_schema import MP_OPERATION_COUNT
 from metrics.metrics_entry_table import MR_OP_COUNT
 # the prep stack's entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import (

@@ -58,7 +58,7 @@ from naive_bayes.naive_bayes_member import (
     NB_BLOCK_CLASS_COUNT, NB_BLOCK_CATEGORIES,
 )
 from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 
 comptime NB_N = 600
 comptime NB_D = 6

@@ -12,7 +12,7 @@ Serial by nature: one table publication per image, one locked read per member ca
 """
 from core.entry_table import EntryRef, entry_ref_word, entry_table_publish, entry_table_resolve
 from core.native_descriptor_abi import NativeDescriptorCall
-from x_prep.transport_abi import XP_TRANSPORT_ABI, XP_OP_COUNT
+from core.transport_abi import XP_TRANSPORT_ABI, XP_OP_COUNT
 
 #: The scope cache's family prefix of the metrics image's store (SpectralClustering and UMAP).
 comptime METRICS_STORE_PREFIX = "metrics"

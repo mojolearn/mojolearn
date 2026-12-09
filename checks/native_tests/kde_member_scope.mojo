@@ -38,7 +38,7 @@ from kde.kde_native_host import KDEHostKernels
 from kde.kde_native_device import KDEDeviceKernels
 from glm.estimators_store import estimators_store_v1
 from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_cache_live
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 
 comptime _ROWS = 96
 comptime _D = 3

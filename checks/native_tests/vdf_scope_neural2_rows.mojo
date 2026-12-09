@@ -59,7 +59,7 @@ from x_decomp.tsvd_native_api import TSVDFitRequest, TSVD_GRAM, TSVD_EXPLAINED, 
 from x_decomp.tsvd_native_fold import TSVDFoldKernels
 from decomposition.tsvd_native_device import TSVDDeviceKernels
 from core.native_descriptor_call import native_descriptor_call
-from x_prep.transport_abi import XP_DEV_TAKE_ROWS
+from core.transport_abi import XP_DEV_TAKE_ROWS
 
 comptime CASES = 6
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

@@ -28,7 +28,7 @@ from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
 from core.entry_table import EntryRef, entry_ref_unresolved
 from x_prep.prep_entry_table import xp_transport_call
 from core.fold_x_device import fold_x_slot, fold_x_word
-from x_prep.transport_abi import XP_DEV_TAKE_ROWS, XP_DEV_FREE
+from core.transport_abi import XP_DEV_TAKE_ROWS, XP_DEV_FREE
 from core.base_helpers_calls import (
     base_assign_fold_i64, base_check_indices_i64, base_count_fold_hits_i64, base_mark_split_roles_f32,
     base_row_means_f64, base_reduce_stat, base_reduce_stat_int, base_gather_rows_bytes,

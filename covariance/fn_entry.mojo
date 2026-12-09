@@ -27,7 +27,7 @@ from naive_bayes.naive_bayes_member import (
 # the x_prep transport through the prep stack's entry (x_prep/seam_prep.mojo: the entry itself in the single library,
 # the prep unit's in a split build; once per function call, kept in the run plan)
 from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 from covariance.words import (
     COVARIANCE_FN_ABI, COV_FN_FIT, COV_FN_SHRUNK, COV_FN_LOGLIK, COVARIANCE_FN_OPERATION_COUNT, COVARIANCE_FN_ADDRESSES,
     COVARIANCE_FN_INTS, COVARIANCE_FN_FLOATS, COV_KINDS, COV_KIND_SHRUNK,

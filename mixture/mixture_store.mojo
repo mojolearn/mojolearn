@@ -20,7 +20,7 @@ from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.family_store_transport import family_store_entry
 from core.native_descriptor_call import native_descriptor_report
-from x_prep.transport_abi import XP_TRANSPORT_ABI
+from core.transport_abi import XP_TRANSPORT_ABI
 from mixture.estimator import _binding_ctx
 
 #: The scope cache's family prefix of this store.

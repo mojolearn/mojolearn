@@ -24,7 +24,7 @@ from core.entry_table import EntryRef, entry_ref_unresolved
 from x_prep.prep_entry_table import xp_transport_call
 from core.fold_x_device import fold_x_slot, fold_x_word
 from core.host_parallel import host_parallelize, host_widen_index_i64
-from x_prep.transport_abi import XP_DEV_TAKE_ROWS, XP_DEV_FREE
+from core.transport_abi import XP_DEV_TAKE_ROWS, XP_DEV_FREE
 
 # `svc_pair_epilogue`'s row-glue modes (svm/impl/svc_rows.mojo GLUE_*).
 comptime SVC_GLUE_SELECT = 7

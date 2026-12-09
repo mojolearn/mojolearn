@@ -33,7 +33,7 @@ from preprocessing.scaler_fit_impl import (
     scaler_all_finite, scaler_check_stats, scaler_check_missing, scaler_refuse_infinite_columns,
     scaler_feature_indices, scaler_fill,
 )
-from x_prep.transport_abi import XP_RUN, XP_RUN_RANGES
+from core.transport_abi import XP_RUN, XP_RUN_RANGES
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 

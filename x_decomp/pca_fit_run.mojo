@@ -30,7 +30,7 @@ Every moved decision, old site -> new site (each the door's expression, so no va
     n_oversamples < 0          inline                                           pca_check_oversamples
     entry capability refusals  inline (randomized branch / else)                pca_check_solver_caps
 """
-from x_decomp.pca_exact_run import pca_too_small
+from core.pca_exact_run import pca_too_small
 from x_decomp.pca_native_api import PCA_CAP_EXACT, PCA_CAP_FULL, PCA_CAP_RANDOMIZED
 
 #: The n_components kinds UNPACK reads (exact type tests, as the door made them).

@@ -45,7 +45,7 @@ numerical work to split.
 """
 from core.entry_table import EntryRef, entry_ref_word, entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 
 comptime XSEQ_GLUE_ABI = "mojolearn.sequence.x_sequence.glue.v1"
 comptime XS_THETA = 0

@@ -45,7 +45,7 @@ from glm.p3_linear_impl import ols_predict_device_targets
 from core.entry_table import EntryRef, entry_ref_word
 from glm.linear_score_run import member_r2_score, member_r2_score_slot
 from x_metrics.descriptor_device import metrics_program_device_v1
-from x_metrics.descriptor_schema import MP_MODE, MP_VENDOR, MP_OPERATION_COUNT
+from core.xmetrics_descriptor_schema import MP_MODE, MP_VENDOR, MP_OPERATION_COUNT
 from svm.impl.scale_gamma_device import scale_gamma_limbs_device
 from svm.impl.scale_gamma_limbs import SG_SLOTS
 from kernel_methods.scale_gamma_exact import SGX_BAD

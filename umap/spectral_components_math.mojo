@@ -35,7 +35,7 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
-from umap.spectral_init_notice import umap_init_fallback_words
+from core.spectral_init_notice import umap_init_fallback_words
 
 
 comptime SC_SABOTAGE_SOLVE = is_defined["MOJOLEARN_UMAP_SPECTRAL_SABOTAGE_SOLVE"]()

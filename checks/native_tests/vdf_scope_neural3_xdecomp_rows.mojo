@@ -29,7 +29,7 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 from core.native_descriptor_call import native_descriptor_call
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
 from x_decomp.cells import F32Ptr
 from x_decomp.device import DevExec
 from x_decomp.pca_randomized_dev import DevRDev

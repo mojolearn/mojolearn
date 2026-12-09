@@ -70,7 +70,7 @@ from core.arena_state import (
 from core.entry_table import EntryRef, entry_ref_mode, entry_ref_vendor, ENTRY_REF_GIL_FREE_SHIFT
 from x_prep.prep_entry_table import PrepEntryKey, xp_transport_ref, xp_transport_call
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_LIVE, XP_DEV_TAKE_ROWS, XP_DEV_READ
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_LIVE, XP_DEV_TAKE_ROWS, XP_DEV_READ
 
 #: The transport operations every family store answers (the x_prep numbering).
 comptime ARENA_STORE_PUT = XP_DEV_PUT

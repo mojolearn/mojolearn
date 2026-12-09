@@ -9,7 +9,7 @@ from glm.linear_model_state import LinearModelState, linear_state_predict_reques
 from glm.linear_score_program import LinearR2Layout
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from x_metrics.descriptor_schema import (
+from core.xmetrics_descriptor_schema import (
     MP_MODE, MP_VENDOR, MP_CAPABILITIES, MP_HAS_RANGES, MP_HAS_STORE, MP_RUN_OUT, MP_RUN_RANGES,
     MP_DEV_FIRST_NONFINITE,
 )

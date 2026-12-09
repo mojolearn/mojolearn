@@ -82,7 +82,7 @@ from x_decomp.mani_kit_run import MImage
 # words from the stack's leaves
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT, XD_CAPABILITIES
 from x_decomp.resident_flags import IDN_SVD_RESIDENT, IDN_LU_RESIDENT, IDN_CODE_RESIDENT, IDN_EIGH_RESIDENT
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 from x_decomp.seam_linalg import (
     seam_xd_table, seam_xd_store, seam_tsvd_decomp, seam_tsvd_decomp_caps, seam_tsvd_decomp_qfix, seam_ipca, seam_nmf,
     seam_linalg_native,

@@ -22,7 +22,7 @@ Serial by nature: each operation is one slot bookkeeping update on one context.
 from model_selection.msel_device_x import msel_fold_store, msel_device_x_context
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call
 
 
 def _fold_store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:

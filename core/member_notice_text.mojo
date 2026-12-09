@@ -37,8 +37,8 @@ from core.member_notices import (
 )
 from core.member_schema_text import schema_float_g
 from core.numeric_profile_table import np_speed_text
-from ensemble.rf_notices import rf_notice_text, RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL, RF_NOTICE_ALL
-from umap.spectral_init_notice import umap_init_fallback_words, umap_neighbors_truncated_words
+from core.rf_notices import rf_notice_text, RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL, RF_NOTICE_ALL
+from core.spectral_init_notice import umap_init_fallback_words, umap_neighbors_truncated_words
 
 #: A warning's Python class (`member_notice_category_name`): builtins.UserWarning, builtins.RuntimeWarning, and
 #: scikit-learn's sklearn.exceptions.UndefinedMetricWarning (a UserWarning subclass in scikit-learn).

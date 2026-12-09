@@ -98,7 +98,7 @@ from x_prep.prep_encode_imputer_run import IMP_MEDIAN
 # the transport and the Scrublet table (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a
 # split build)
 from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device, seam_scrublet_ops_publish
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 from x_prep.prep3 import PREP3_MAXABS
 from x_prep.cat_cls2 import CAT_CLS2_PACK
 from x_prep.fastpt import PTIMPUTE_FLAGS

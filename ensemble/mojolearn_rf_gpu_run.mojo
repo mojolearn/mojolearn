@@ -40,7 +40,7 @@ from ensemble.forest_fit_request import (
 )
 from ensemble.forest_store_transport import forest_store_words, forest_store_admit
 from ensemble.mojolearn_rf_run import RF_STORE, rf_store_ctx
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_abi import NativeDescriptorError

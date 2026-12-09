@@ -17,7 +17,7 @@ from x_ann.mani_umap_run import (
     umap_check_embedding, umap_check_transform_state, umap_check_transform_input, umap_transform_reuses_fit,
     umap_check_transform_output,
 )
-from umap.spectral_init_notice import umap_neighbors_kept, umap_neighbors_truncated_words
+from core.spectral_init_notice import umap_neighbors_kept, umap_neighbors_truncated_words
 
 comptime MANI_UMAP_RUN_FIXTURES = 18
 
