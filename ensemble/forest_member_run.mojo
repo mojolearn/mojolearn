@@ -2368,6 +2368,11 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
                 + "stride (" + String(slot[].mo.n_outputs) + " x " + String(slot[].mo.stride) + " != "
                 + String(slot[].outputs) + ")")
     elif slot[].classifier and slot[].classes != slot[].outputs:
+        if slot[].classes >= 2 and slot[].outputs > slot[].classes and slot[].outputs % slot[].classes == 0:
+            # lane trees-multioutput: the leaf width of a multi-output classifier, imported without its per-output
+            # class counts (a reader that does not pass them: HostForest's file import); built on this refusal only
+            raise Error("NotImplementedError: mojolearn: this forest classifier was fit on several label outputs; "
+                + "its import needs each output's class count (load it with the estimator's own load)")
         raise Error("member ABI: a forest classifier's class count differs from its outputs")
     if len(slot[].imp) > 0 and len(slot[].imp) != slot[].features:
         raise Error("member ABI: the forest feature importances block holds one word per feature")

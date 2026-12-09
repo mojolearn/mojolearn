@@ -336,6 +336,11 @@ def _flat_forest(mut s: ExplainState, family: Int) raises:
     """The flat forest of a forest, a decision tree or an ExtraTrees model (the door's `_flat` :262-274): the
     member's five arrays, the output count, scales 1 / n_trees, initial values 0."""
     var scalars = _f64_words(_export(s.model, MEMBER_BLOCK_SCALARS))
+    if len(scalars) >= 5 and Int(scalars[4]) >= 2 and Int(scalars[4]) != Int(scalars[3]):
+        # lane trees-multioutput: a multi-output tree classifier (its class word, the stride, below its leaf width
+        # n_outputs x stride: ensemble/forest_member_run.mojo `mo`); one compare per explainer construction
+        raise Error("NotImplementedError: mojolearn: TreeExplainer explains a tree classifier of one label output; "
+            + "this model was fit on several outputs: explain each output's model of MultiOutputClassifier instead")
     s.k = max(Int(scalars[3]), 1)
     s.offsets = _i32(_export(s.model, _FM_OFFSETS), "offsets")
     s.colid = _i32(_export(s.model, _FM_COLID), "colid")
