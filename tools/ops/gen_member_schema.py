@@ -8103,7 +8103,11 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
                              "cost_allow", "expect_refusal",
                              # lane verify-in-core round 2 (sub-lane P): the key of the FLOAT / INT / TEXT value the
                              # tamper moves when the lane gives no numeric array (core VerifyLane.tamper_value)
-                             "tamper_value"}
+                             "tamper_value",
+                             # doors-device-audit (B): a function lane equal to another lane of the run, and a
+                             # function lane run inside a caller-held resident scope (core VerifyLane.same_as /
+                             # .resident)
+                             "same_as", "resident"}
 
 
 def check_verify_lanes(estimators, functions=()):
@@ -8159,11 +8163,22 @@ def check_verify_lanes(estimators, functions=()):
                     problem("%s %s" % (path.name, name), "tamper_value %r names no float, int or str value of the "
                             "lane" % (tv,))
                     continue
+            if "same_as" in x and (x["same_as"] == name or x["same_as"] not in names):
+                problem("%s %s" % (path.name, name), "same_as %r names no other lane of the files" % (x["same_as"],))
+                continue
+            if "resident" in x and x["resident"] is not True:
+                problem("%s %s" % (path.name, name), "resident takes true (the lane runs inside a resident scope of "
+                        "its thread)")
+                continue
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
                                    "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {}),
                                    "expect_refusal": str(x.get("expect_refusal") or "")})
             if tv is not None:
                 function_lanes[-1]["tamper_value"] = str(tv)
+            if "same_as" in x:
+                function_lanes[-1]["same_as"] = str(x["same_as"])  # doors-device-audit (B)
+            if x.get("resident") is True:
+                function_lanes[-1]["resident"] = True  # doors-device-audit (B)
             continue
         if not isinstance(x, dict) or not _keys(x, VERIFY_LANE_KEYS, w):
             continue
