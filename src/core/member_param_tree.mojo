@@ -394,13 +394,22 @@ def tree_fold_words(value: SchemaValue, base1: Bool) raises -> List[Float64]:
             return List[Float64]()
         var pair_sides = List[Int]()
         var pair_lens = List[Int]()
+        var listed_side = False
         j += 1
         for _ in range(sides):  # small-loop(the sides of one fold)
             if j >= n:
                 return List[Float64]()
             var sk = tree_kind(value, j)
+            if sk == SCHEMA_VALUE_INT:
+                # one row (R's 4L, MATLAB's 4: a language whose one-element vector is a scalar): a side of one row,
+                # beside a side that is a list (a pair of two ints is no fold: a nested list of numbers)
+                pair_sides.append(j)
+                pair_lens.append(1)
+                j += 1
+                continue
             if sk != TREE_LIST and sk != TREE_TUPLE:
                 return List[Float64]()
+            listed_side = True
             var items = tree_count(value, j)
             for k in range(items):  # small-loop(one side's rows: shape check only)
                 if j + 1 + k >= n or tree_kind(value, j + 1 + k) != SCHEMA_VALUE_INT:
@@ -408,6 +417,8 @@ def tree_fold_words(value: SchemaValue, base1: Bool) raises -> List[Float64]:
             pair_sides.append(j + 1)
             pair_lens.append(items)
             j += 1 + items
+        if not listed_side:
+            return List[Float64]()  # sides of single ints only: a nested list of numbers, no fold
         if sides != 2:
             raise Error("ValueError: each explicit fold must contain exactly train and test indices")
         side_at.append(pair_sides[0])
