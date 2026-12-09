@@ -202,12 +202,10 @@ IMPORT_ENVIRONMENT = {
 
 
 def _allocation():
-    """tools/ops/allocation.py of this tree (lane old-python-tools moved it out of the old package), loaded by path;
-    bindings/mojolearn/_allocation.py, its byte copy, only until that move is merged into this tree."""
+    """tools/ops/allocation.py of this tree (lane old-python-tools moved it out of the old package), loaded by path.
+    (Its fallback to the old package's copy, bindings/mojolearn/_allocation.py, went with bindings/: lane tools-clean.)"""
     import importlib.util
     path = ROOT / "tools" / "ops" / "allocation.py"
-    if not path.exists():
-        path = ROOT / "bindings" / "mojolearn" / "_allocation.py"
     spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -218,7 +216,7 @@ ALLOCATION = _allocation()
 
 
 def cores():
-    """The cores of this allocation from the one allocation function (bindings/mojolearn/_allocation.py `cores`: the
+    """The cores of this allocation from the one allocation function (tools/ops/allocation.py `cores`: the
     job's MOJOLEARN_ALLOC_CORES, else affinity capped by the cgroup v2 or v1 quota); a rented pod's visible CPUs are
     the host's (L40S: 128 visible, 14 allocated), and a worker per visible CPU oversubscribes the pod nine times."""
     return ALLOCATION.cores()[0]

@@ -1,2 +1,0 @@
-# Known gaps of tools/new_api_verify_table.py (lane verify-new-api, 2026-12-02), each with its owner or the run that
-# closes it. TAB separated: public name, column, reason. --check fails on a stale row.

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run a command in NUMERIC_IDENTICAL mode -- BY BUILD DEFINE, touching no file.
 #
-#   tools/with_identical_mode.sh pixi run mojo run -I . cluster/kmeans_main.mojo
+#   tools/with_identical_mode.sh pixi run mojo run -I src src/cluster/kmeans_main.mojo
 #   tools/with_identical_mode.sh pixi run check-kmeans-identity
 #   tools/with_identical_mode.sh bash tools/extratrees/check.sh
 #
