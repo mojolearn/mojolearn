@@ -26038,9 +26038,8 @@ pub mod optimize {
     /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
     ///
     /// Its outputs: `x` (data), `jac` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data). Optional arguments through [`Minimize`].
-    pub fn minimize<'a>(fun: Option<&str>, x0: impl Into<ArrayRef<'a>>) -> Minimize<'a> {
+    pub fn minimize<'a>(x0: impl Into<ArrayRef<'a>>) -> Minimize<'a> {
         let mut call = FunctionCall::new();
-        call.value(c"fun", match fun { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         call.array(c"x0", x0.into());
         Minimize { call }
     }
@@ -26052,6 +26051,13 @@ pub mod optimize {
     }
 
     impl<'a> Minimize<'a> {
+        /// The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words (default `None`).
+        pub fn fun(mut self, fun: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"fun", fun.into());
+            self
+        }
+
         /// the array `args_0` (F32).
         pub fn args_0(mut self, args_0: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
@@ -26115,7 +26121,7 @@ pub mod optimize {
             self
         }
 
-        /// A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it (default `None`).
+        /// A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself (default `None`).
         pub fn user_objective(mut self, user_objective: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"user_objective", user_objective.into());

@@ -9938,10 +9938,11 @@ def minimize(fun, x0, args=(), method=_FD_F_optimize_minimize[1], jac=_FD_F_opti
     user_objective_int_words : array (I64), optional
     user_objective_float_words : array (F32), optional
     user_objective_parameters : array (F32), optional
-    fun : str or None
-        A built-in objective's name (Python's str fun: any other text is refused in its unknown-objective words). A
-        UserObjective is user_objective (its saved program's path) or the user_objective_* record arrays; giving
-        none is Python's missing-argument refusal, giving two is refused.
+    fun : str or estimator or None, default=None
+        The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a
+        UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with
+        user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's
+        words.
     args_2 : float or None, default=None
         The third of args: logistic's alpha.
     method : str, default='L-BFGS-B'
@@ -9955,7 +9956,7 @@ def minimize(fun, x0, args=(), method=_FD_F_optimize_minimize[1], jac=_FD_F_opti
         fatol, adaptive, initial_simplex, disp).
     user_objective : estimator or None, default=None
         A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give
-        fun=None with it.
+        fun=None with it, or give the UserObjective as fun itself.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None

@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_PROB_LANE_COUNT = 68
+comptime VERIFY_PROB_LANE_COUNT = 69
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -699,6 +699,18 @@ def _lane_39() raises -> VerifyLane:
 
 
 def _lane_40() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.lda-transform-zero-width"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("LinearDiscriminantAnalysis")
+    lane.call_method = String("transform")
+    lane.call_input = 1
+    lane.batch = True
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_41() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.gp-lml-theta"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -733,7 +745,7 @@ def _lane_40() raises -> VerifyLane:
     return lane^
 
 
-def _lane_41() raises -> VerifyLane:
+def _lane_42() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.gp-fingerprint"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -749,7 +761,7 @@ def _lane_41() raises -> VerifyLane:
     return lane^
 
 
-def _lane_42() raises -> VerifyLane:
+def _lane_43() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-multinomial-nb"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -760,7 +772,7 @@ def _lane_42() raises -> VerifyLane:
     return lane^
 
 
-def _lane_43() raises -> VerifyLane:
+def _lane_44() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-bernoulli-nb"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -771,7 +783,7 @@ def _lane_43() raises -> VerifyLane:
     return lane^
 
 
-def _lane_44() raises -> VerifyLane:
+def _lane_45() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-qda"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -782,7 +794,7 @@ def _lane_44() raises -> VerifyLane:
     return lane^
 
 
-def _lane_45() raises -> VerifyLane:
+def _lane_46() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-da-solvers"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -795,7 +807,7 @@ def _lane_45() raises -> VerifyLane:
     return lane^
 
 
-def _lane_46() raises -> VerifyLane:
+def _lane_47() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-da-solvers.lsqr_auto"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -810,7 +822,7 @@ def _lane_46() raises -> VerifyLane:
     return lane^
 
 
-def _lane_47() raises -> VerifyLane:
+def _lane_48() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-nb-weights"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -830,7 +842,7 @@ def _lane_47() raises -> VerifyLane:
     return lane^
 
 
-def _lane_48() raises -> VerifyLane:
+def _lane_49() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-nb-weights.categorical"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -841,7 +853,7 @@ def _lane_48() raises -> VerifyLane:
     return lane^
 
 
-def _lane_49() raises -> VerifyLane:
+def _lane_50() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-complement-nb"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -854,7 +866,7 @@ def _lane_49() raises -> VerifyLane:
     return lane^
 
 
-def _lane_50() raises -> VerifyLane:
+def _lane_51() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-categorical-nb"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -865,7 +877,7 @@ def _lane_50() raises -> VerifyLane:
     return lane^
 
 
-def _lane_51() raises -> VerifyLane:
+def _lane_52() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-priors"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -876,7 +888,7 @@ def _lane_51() raises -> VerifyLane:
     return lane^
 
 
-def _lane_52() raises -> VerifyLane:
+def _lane_53() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-priors.gaussian_nb"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -887,7 +899,7 @@ def _lane_52() raises -> VerifyLane:
     return lane^
 
 
-def _lane_53() raises -> VerifyLane:
+def _lane_54() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-nb-partial"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -912,7 +924,7 @@ def _lane_53() raises -> VerifyLane:
     return lane^
 
 
-def _lane_54() raises -> VerifyLane:
+def _lane_55() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-neighbors-gp-cov"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -943,7 +955,7 @@ def _lane_54() raises -> VerifyLane:
     return lane^
 
 
-def _lane_55() raises -> VerifyLane:
+def _lane_56() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-neighbors-gp-cov.fixed"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 2
     lane.fit_form = 0
@@ -976,7 +988,7 @@ def _lane_55() raises -> VerifyLane:
     return lane^
 
 
-def _lane_56() raises -> VerifyLane:
+def _lane_57() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.QuadraticDiscriminantAnalysis.reg_param"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -987,7 +999,7 @@ def _lane_56() raises -> VerifyLane:
     return lane^
 
 
-def _lane_57() raises -> VerifyLane:
+def _lane_58() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.GaussianProcessClassifier.latent_mean_and_variance"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -999,7 +1011,7 @@ def _lane_57() raises -> VerifyLane:
     return lane^
 
 
-def _lane_58() raises -> VerifyLane:
+def _lane_59() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.GaussianProcessClassifier.log_marginal_likelihood"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -1010,7 +1022,7 @@ def _lane_58() raises -> VerifyLane:
     return lane^
 
 
-def _lane_59() raises -> VerifyLane:
+def _lane_60() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.GaussianNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -1022,7 +1034,7 @@ def _lane_59() raises -> VerifyLane:
     return lane^
 
 
-def _lane_60() raises -> VerifyLane:
+def _lane_61() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.MultinomialNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -1034,7 +1046,7 @@ def _lane_60() raises -> VerifyLane:
     return lane^
 
 
-def _lane_61() raises -> VerifyLane:
+def _lane_62() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.BernoulliNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -1046,7 +1058,7 @@ def _lane_61() raises -> VerifyLane:
     return lane^
 
 
-def _lane_62() raises -> VerifyLane:
+def _lane_63() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ComplementNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -1058,7 +1070,7 @@ def _lane_62() raises -> VerifyLane:
     return lane^
 
 
-def _lane_63() raises -> VerifyLane:
+def _lane_64() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.CategoricalNB.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -1070,7 +1082,7 @@ def _lane_63() raises -> VerifyLane:
     return lane^
 
 
-def _lane_64() raises -> VerifyLane:
+def _lane_65() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.LinearDiscriminantAnalysis.predict_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -1082,7 +1094,7 @@ def _lane_64() raises -> VerifyLane:
     return lane^
 
 
-def _lane_65() raises -> VerifyLane:
+def _lane_66() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.LinearDiscriminantAnalysis.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -1094,7 +1106,7 @@ def _lane_65() raises -> VerifyLane:
     return lane^
 
 
-def _lane_66() raises -> VerifyLane:
+def _lane_67() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.QuadraticDiscriminantAnalysis.predict_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -1108,7 +1120,7 @@ def _lane_66() raises -> VerifyLane:
     return lane^
 
 
-def _lane_67() raises -> VerifyLane:
+def _lane_68() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.QuadraticDiscriminantAnalysis.predict_joint_log_proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -1263,6 +1275,8 @@ def _lanes_1(at: Int) raises -> VerifyLane:
         return _lane_66()
     if at == 67:
         return _lane_67()
+    if at == 68:
+        return _lane_68()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the prob table")
 
 
@@ -1270,9 +1284,9 @@ def verify_prob_lane(at: Int) raises -> VerifyLane:
     """Lane `at` of this table with its inputs (its reference is the front's), built fresh (its own lists)."""
     if at >= 0 and at < 64:
         return _lanes_0(at)
-    if at >= 0 and at < 68:
+    if at >= 0 and at < 69:
         return _lanes_1(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 68 lanes of the prob table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 69 lanes of the prob table")
 
 
 def verify_prob_answer(aa: Int, na: Int) raises:

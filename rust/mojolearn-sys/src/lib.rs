@@ -869,12 +869,23 @@ pub const MOJOLEARN_FUNCTION_SIZE_WORDS: i64 = 10;
 /// reads or writes PROCESS STATE, so two equal calls may answer differently by design (set_numeric_profile returns the
 /// default it replaces; activity_begin / activity_end start and read the activity record). Its schema says so.
 pub const MOJOLEARN_FUNCTION_PROCESS_STATE: i64 = 536870912;
+/// ZERO WIDTH (ABI 15, lane parity-api): *out_cols MOJOLEARN_COLS_ZERO_WIDTH says the output has *out_rows rows and NO
+/// column (scikit-learn's (n, 0): LinearDiscriminantAnalysis.transform of a fit whose projection has rank 0, alone or
+/// through a search's best_estimator_). It is never a buffer size: allocate nothing, and call
+/// mojolearn_member_call_named with n_dst 0 (mojolearn_member_output_form answers rank 2, extents (rows, 0) and
+/// MOJOLEARN_CALL_FORM_RESULT): the call still checks the state and X in its own words, writes nothing, and keeps the
+/// output in the RESULT field named as the method's output, of rank 2 and extents (rows, 0). A dst of cols 0 is a
+/// VECTOR, so mojolearn_member_call with a dst cannot express it. An answer of *out_cols 0 is no size (the member does
+/// not size this output): the call that follows refuses it in words, never as an empty result.
+pub const MOJOLEARN_COLS_ZERO_WIDTH: i64 = -2;
 /// ABI 14 (lane core-labels-out, rows 5, 7): THE PRESENTED FORM of an output, asked as mojolearn_member_outputs is (same
 /// op, flags, rows, features, targets) plus the coming y's dtype word (-1 none; with MOJOLEARN_LAYOUT_Y_MATRIX for a 2-D
 /// y) for a fit-output ask. form[8]: rows, cols, dtype (a class-coded output of a fit on numeric labels: the fit's y
 /// dtype; on TEXT labels: MOJOLEARN_DTYPE_TEXT), rank (1 .. 3), extent0, extent1, extent2, call form
 /// (MOJOLEARN_CALL_FORM_DST: a dst of rows x cols laid out at that rank; MOJOLEARN_CALL_FORM_RESULT: no dst,
-/// mojolearn_member_call_named with n_dst 0, the output in the RESULT field named as the method's output).
+/// mojolearn_member_call_named with n_dst 0, the output in the RESULT field named as the method's output). A ZERO-WIDTH
+/// output (MOJOLEARN_COLS_ZERO_WIDTH above; ABI 15, lane parity-api) is form rows, cols 0, its dtype, rank 2, extents
+/// (rows, 0), MOJOLEARN_CALL_FORM_RESULT: cols 0 with the RESULT form and rank 2 is never a vector.
 pub const MOJOLEARN_CALL_FORM_DST: i64 = 0;
 /// `#define MOJOLEARN_CALL_FORM_RESULT` of the header.
 pub const MOJOLEARN_CALL_FORM_RESULT: i64 = 1;
@@ -983,7 +994,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 479716518572060693;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 63920133726982104;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6591,21 +6602,7 @@ extern "C" {
     /// (const): an in-place transform (StandardScaler(copy=False)) is the caller passing its own X buffer as dst, of the
     /// same dtype, layout and shape (ABI 8).
     pub fn mojolearn_member_call(family: i64, state: i64, op: i64, x: *const c_void, rows: i64, cols: i64, x_dtype: i64, y: *const c_void, y_rows: i64, y_cols: i64, y_dtype: i64, weights: *const c_void, weights_len: i64, weights_dtype: i64, dst: *mut c_void, dst_rows: i64, dst_cols: i64, dst_dtype: i64, flags: i64, value: *mut f64) -> i64;
-    /// THE TWO-CALL PROTOCOL (ask, allocate, call). ASK: the output of `op` with the coming call's `flags` (its query + 1
-    /// and MOJOLEARN_X_STEPS(t), exactly as mojolearn_member_call / _call_named take them) for `rows` x `features` X and
-    /// `targets` y columns: *out_rows its rows, *out_cols its columns per row, *out_dtype its MOJOLEARN_DTYPE_* (-1: the
-    /// member does not say; the family's documented dtype holds; a classifier fitted on numeric labels: PREDICT's labels'
-    /// dtype, float64 or int64; on TEXT labels: int32, the class index). ALLOCATE out_rows x out_cols of that dtype (or
-    /// another the call converts to, "DTYPES"). CALL with that dst. A QUERY method is sized by its schema rule: the size of
-    /// the method the schema names for it (predict_log_proba and predict_joint_log_proba as predict_proba: the class count),
-    /// one float64 for a score query; a query whose shape names a size the inputs do not give (kneighbors' k, sample's
-    /// n_samples) and a method
-    /// without X are REFUSED in words, never answered with the base operation's width. A FIT OUTPUT (fit_transform,
-    /// fit_predict) is asked with op = the fit's fit_output and MOJOLEARN_SIZE_FIT_OUTPUT or-ed into flags (ABI 10,
-    /// decision (e)): the core answers from the constructor settings and THIS input's rows / features, whether the state
-    /// is fitted or not (a refit on wider X is never sized by the last fit: core/member_host_door.mojo
-    /// `member_host_fit_outputs_sized`), else refuses in the member's words. ABI 9 amended (lane P3-W1B: flags, rows,
-    /// *out_rows added). out_rows and out_dtype may be NULL; out_cols may not.
+    /// `mojolearn_member_outputs` of the header.
     pub fn mojolearn_member_outputs(family: i64, state: i64, op: i64, flags: i64, rows: i64, features: i64, targets: i64, out_rows: *mut i64, out_cols: *mut i64, out_dtype: *mut i64) -> i64;
     /// `mojolearn_member_output_form` of the header.
     pub fn mojolearn_member_output_form(family: i64, state: i64, op: i64, flags: i64, rows: i64, features: i64, targets: i64, y_dtype: i64, form: *mut i64) -> i64;
@@ -7017,6 +7014,9 @@ extern "C" {
     /// refused, nothing written. A field of rank above 2 answers its row-major flat view (rows = its first extent). ABI 10
     /// (decision (a)): a TEXT field (*dtype MOJOLEARN_DTYPE_TEXT; get_feature_names_out's names) is *rows NUL-ended UTF-8
     /// values back to back and *cols its BYTE count: dst_bytes >= *cols, copied as stored (dst_dtype -1 or TEXT).
+    /// ABI 15 (lane parity-api): a ZERO-WIDTH field (rows x 0: MOJOLEARN_COLS_ZERO_WIDTH above) answers *rows its rows,
+    /// *cols MOJOLEARN_COLS_ZERO_WIDTH (never 0, which is a vector) and copies nothing; mojolearn_result_shape answers
+    /// rank 2 and extents (rows, 0).
     pub fn mojolearn_result_get(result: i64, name: *const c_char, dst: *mut c_void, dst_bytes: i64, dst_dtype: i64, rows: *mut i64, cols: *mut i64, dtype: *mut i64) -> i64;
     /// Field `name`'s rank (0 .. 8) and its extents into shape[0 .. 7] (the unused ones 0).
     pub fn mojolearn_result_shape(result: i64, name: *const c_char, rank: *mut i64, shape: *mut i64) -> i64;

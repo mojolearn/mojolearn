@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 479716518572060693;
+pub const SCHEMA_HASH: i64 = 63920133726982104;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -8610,6 +8610,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
             FnCase { source: "derived: 'quadratic' is 1/2 x'Ax - b'x (optimize.py:309); A = 2 I, b = (2, 4): x = A^-1 b = (1, 2), fun = 1/2 (2 + 8) - (2 + 8) = -5", values: &[("fun", CaseValue::Str("quadratic"))], arrays: &[FnArray { key: "x0", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }, FnArray { key: "args_0", dtype: "F64", rows: 2, cols: 2, data: &[2.0, 0.0, 0.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "args_1", dtype: "F64", rows: 2, cols: 0, data: &[2.0, 4.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "x", values: &[1.0, 2.0], tolerance: 0.001, text: None, dtype: None, shape: Some(&[2]) }, FnExpect { name: "fun", values: &[-5.0], tolerance: 0.001, text: None, dtype: None, shape: Some(&[]) }], refusal: None },
             FnCase { source: "bindings/optimize_door.mojo:858-859: a str fun names a built-in objective; any other text is Python's unknown objective (a saved program is user_objective, never fun)", values: &[("fun", CaseValue::Str("rosenbrok"))], arrays: &[FnArray { key: "x0", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.optimize.minimize: unknown objective 'rosenbrok' ('rosenbrock', 'quadratic', 'least_squares', 'logistic')") },
             FnCase { source: "bindings/optimize_door.mojo:1060-1062 (an unknown method)", values: &[("fun", CaseValue::Str("rosenbrock")), ("method", CaseValue::Str("BFGS"))], arrays: &[FnArray { key: "x0", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: mojolearn.optimize.minimize: method 'BFGS' is not available: use 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'") },
+            FnCase { source: "parity-api (2026-12-09): no objective (fun=None, no user_objective, no record arrays) is refused in the library's words (optimize/optimize_fn_entry.mojo `_minimize`), never Python's missing-argument words", values: &[("fun", CaseValue::None)], arrays: &[FnArray { key: "x0", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 0.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: mojolearn.optimize.minimize: no objective: give fun (a built-in objective's name: 'rosenbrock', 'quadratic', 'least_squares', 'logistic'; or a mojolearn.optimize.UserObjective), user_objective (a UserObjective) or the user_objective record arrays") },
         ],
     },
     FunctionCase {

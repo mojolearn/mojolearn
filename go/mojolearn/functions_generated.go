@@ -14065,14 +14065,9 @@ func OptimizeMinimize(x0 Array, args0 Array, args1 Array, bounds Array, constrai
 	return fnOptimizeMinimize.call([]fnArray{{"x0", x0, rankAsGiven}, {"args_0", args0, rankAsGiven}, {"args_1", args1, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"constraints", constraints, rankAsGiven}, {"user_objective_int_words", userObjectiveIntWords, rankAsGiven}, {"user_objective_float_words", userObjectiveFloatWords, rankAsGiven}, {"user_objective_parameters", userObjectiveParameters, rankAsGiven}}, opts)
 }
 
-// OptimizeMinimizeFun sets fun: A built-in objective's name (Python's str fun: any other text is refused in its unknown-objective words). A UserObjective is user_objective (its saved program's path) or the user_objective_* record arrays; giving none is Python's missing-argument refusal, giving two is refused. One of 'rosenbrock', 'quadratic', 'least_squares', 'logistic'. Required.
-func OptimizeMinimizeFun(v string) Option {
-	return With("fun", Str(v))
-}
-
-// OptimizeMinimizeFunNone sets fun to None.
-func OptimizeMinimizeFunNone() Option {
-	return With("fun", None())
+// OptimizeMinimizeFun sets fun (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words. One of 'rosenbrock', 'quadratic', 'least_squares', 'logistic'. Default: None.
+func OptimizeMinimizeFun(v Value) Option {
+	return With("fun", v)
 }
 
 // OptimizeMinimizeArgs2 sets args_2: The third of args: logistic's alpha. Default: None.
@@ -14115,7 +14110,7 @@ func OptimizeMinimizeOptions(v Value) Option {
 	return With("options", v)
 }
 
-// OptimizeMinimizeUserObjective sets user_objective: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it. Default: None.
+// OptimizeMinimizeUserObjective sets user_objective: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself. Default: None.
 func OptimizeMinimizeUserObjective(v Estimator) Option {
 	return With("user_objective", Nested(v))
 }

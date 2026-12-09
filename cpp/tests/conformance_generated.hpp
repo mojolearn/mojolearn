@@ -15,7 +15,7 @@
 
 namespace conformance {
 
-inline constexpr std::int64_t schema_hash = 479716518572060693LL;
+inline constexpr std::int64_t schema_hash = 63920133726982104LL;
 
 struct Fixture {
     const char *name;
@@ -5322,6 +5322,7 @@ inline constexpr double function_367_1_e0[] = {1.0, 2.0};
 inline constexpr double function_367_1_e1[] = {-5.0};
 inline constexpr double function_367_2_a0[] = {0.0, 0.0};
 inline constexpr double function_367_3_a0[] = {0.0, 0.0};
+inline constexpr double function_367_4_a0[] = {0.0, 0.0};
 inline constexpr float function_371_0_a0[] = {1.0f, 2.0f, 3.0f, 2.0f, 1.0f, 2.0f};
 inline constexpr double function_381_1_a0[] = {1.0, 2.0, 3.0, 4.0};
 inline constexpr double function_381_1_e0[] = {2.5};
@@ -7510,7 +7511,8 @@ inline std::vector<FunctionEntry> function_entries() {
                                 {FunctionCase{"definition (scipy.optimize.rosen): Rosenbrock's minimum is x = (1, 1) with value 0 and gradient 0; L-BFGS-B started there stops there, successfully; unbatched: x (2,), fun a scalar", mojolearn::Keywords{{"fun", mojolearn::Value("rosenbrock")}}, {FunctionArray{"x0", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_367_0_a0, {}}}, {FunctionExpect{"x", function_367_0_e0, 2, 0.0, nullptr, -1, true, {std::int64_t(2LL)}}, FunctionExpect{"fun", function_367_0_e1, 1, 0.0, nullptr, -1, true, {}}, FunctionExpect{"success", function_367_0_e2, 1, 0.0, nullptr, -1, true, {}}}, nullptr},
                                  FunctionCase{"derived: 'quadratic' is 1/2 x'Ax - b'x (optimize.py:309); A = 2 I, b = (2, 4): x = A^-1 b = (1, 2), fun = 1/2 (2 + 8) - (2 + 8) = -5", mojolearn::Keywords{{"fun", mojolearn::Value("quadratic")}}, {FunctionArray{"x0", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_367_1_a0, {}}, FunctionArray{"args_0", MOJOLEARN_DTYPE_F64, 2LL, 2LL, function_367_1_a1, {}}, FunctionArray{"args_1", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_367_1_a2, {}}}, {FunctionExpect{"x", function_367_1_e0, 2, 0.001, nullptr, -1, true, {std::int64_t(2LL)}}, FunctionExpect{"fun", function_367_1_e1, 1, 0.001, nullptr, -1, true, {}}}, nullptr},
                                  FunctionCase{"bindings/optimize_door.mojo:858-859: a str fun names a built-in objective; any other text is Python's unknown objective (a saved program is user_objective, never fun)", mojolearn::Keywords{{"fun", mojolearn::Value("rosenbrok")}}, {FunctionArray{"x0", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_367_2_a0, {}}}, {}, "ValueError: mojolearn.optimize.minimize: unknown objective 'rosenbrok' ('rosenbrock', 'quadratic', 'least_squares', 'logistic')"},
-                                 FunctionCase{"bindings/optimize_door.mojo:1060-1062 (an unknown method)", mojolearn::Keywords{{"fun", mojolearn::Value("rosenbrock")}, {"method", mojolearn::Value("BFGS")}}, {FunctionArray{"x0", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_367_3_a0, {}}}, {}, "ValueError: mojolearn.optimize.minimize: method 'BFGS' is not available: use 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'"}}});
+                                 FunctionCase{"bindings/optimize_door.mojo:1060-1062 (an unknown method)", mojolearn::Keywords{{"fun", mojolearn::Value("rosenbrock")}, {"method", mojolearn::Value("BFGS")}}, {FunctionArray{"x0", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_367_3_a0, {}}}, {}, "ValueError: mojolearn.optimize.minimize: method 'BFGS' is not available: use 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'"},
+                                 FunctionCase{"parity-api (2026-12-09): no objective (fun=None, no user_objective, no record arrays) is refused in the library's words (optimize/optimize_fn_entry.mojo `_minimize`), never Python's missing-argument words", mojolearn::Keywords{{"fun", mojolearn::Value(mojolearn::none)}}, {FunctionArray{"x0", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_367_4_a0, {}}}, {}, "TypeError: mojolearn.optimize.minimize: no objective: give fun (a built-in objective's name: 'rosenbrock', 'quadratic', 'least_squares', 'logistic'; or a mojolearn.optimize.UserObjective), user_objective (a UserObjective) or the user_objective record arrays"}}});
     out.push_back(FunctionEntry{"parallel_classical.fit_logistic", nullptr, false, "TypeError: fit_logistic() got an unexpected keyword argument 'bogus'",
                                 true, "estimator", mojolearn::Value("bogus"), "TypeError: requires mojolearn.LogisticRegression",
                                 true, 2,

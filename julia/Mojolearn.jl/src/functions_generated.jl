@@ -8012,13 +8012,13 @@ Minimize a built-in objective or a user objective (a saved mojolearn.ops program
 - `user_objective_int_words`: an array (I64), optional.
 - `user_objective_float_words`: an array (F32), optional.
 - `user_objective_parameters`: an array (F32), optional.
-- `fun` (required): A built-in objective's name (Python's str fun: any other text is refused in its unknown-objective words). A UserObjective is user_objective (its saved program's path) or the user_objective_* record arrays; giving none is Python's missing-argument refusal, giving two is refused.
+- `fun` (default `nothing`): The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words.
 - `args_2` (default `nothing`): The third of args: logistic's alpha.
 - `method` (default `"L-BFGS-B"`): 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'.
 - `jac` (default `nothing`): None or True (the analytic gradient).
 - `tol` (default `nothing`): Sets ftol and gtol (L-BFGS-B) or xatol and fatol (Nelder-Mead), nonnegative.
 - `options` (default `nothing`): scipy's options (L-BFGS-B: maxcor, ftol, gtol, maxiter, maxls, disp; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, initial_simplex, disp).
-- `user_objective` (default `nothing`): A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it.
+- `user_objective` (default `nothing`): A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 

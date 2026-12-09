@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "479716518572060693",
+  schema_hash = "63920133726982104",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -3821,7 +3821,12 @@ function_conformance <- list(
            values = list("fun" = "rosenbrock", "method" = "BFGS"),
            arrays = list("x0" = c(0, 0)),
            expect = list(),
-           refusal = "ValueError: mojolearn.optimize.minimize: method 'BFGS' is not available: use 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'"))),
+           refusal = "ValueError: mojolearn.optimize.minimize: method 'BFGS' is not available: use 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'"),
+      list(source = "parity-api (2026-12-09): no objective (fun=None, no user_objective, no record arrays) is refused in the library's words (optimize/optimize_fn_entry.mojo `_minimize`), never Python's missing-argument words", skip = NULL,
+           values = list("fun" = NULL),
+           arrays = list("x0" = c(0, 0)),
+           expect = list(),
+           refusal = "TypeError: mojolearn.optimize.minimize: no objective: give fun (a built-in objective's name: 'rosenbrock', 'quadratic', 'least_squares', 'logistic'; or a mojolearn.optimize.UserObjective), user_objective (a UserObjective) or the user_objective record arrays"))),
     list(path = "parallel_classical.fit_logistic", skip = NULL, unknown_keyword = "TypeError: fit_logistic() got an unexpected keyword argument 'bogus'", refusal = list(param = "estimator", value = "bogus", text = "TypeError: requires mojolearn.LogisticRegression"),
          required_arrays = 2L, owes_case = FALSE, twice = TRUE,
          cases = list(

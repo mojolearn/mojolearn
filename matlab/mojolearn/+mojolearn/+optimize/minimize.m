@@ -10,13 +10,13 @@ function varargout = minimize(varargin)
 %     user_objective_int_words: an array (I64), optional.
 %     user_objective_float_words: an array (F32), optional.
 %     user_objective_parameters: an array (F32), optional.
-%     fun: A built-in objective's name (Python's str fun: any other text is refused in its unknown-objective words). A UserObjective is user_objective (its saved program's path) or the user_objective_* record arrays; giving none is Python's missing-argument refusal, giving two is refused (str|None, required).
+%     fun: The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words (str|estimator|None, default null).
 %     args_2: The third of args: logistic's alpha (float|None, default null).
 %     method: 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP' (str, default "L-BFGS-B").
 %     jac: None or True (the analytic gradient) (bool|None, default null).
 %     tol: Sets ftol and gtol (L-BFGS-B) or xatol and fatol (Nelder-Mead), nonnegative (float|None, default null).
 %     options: scipy's options (L-BFGS-B: maxcor, ftol, gtol, maxiter, maxls, disp; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, initial_simplex, disp) (dict|None, default null).
-%     user_objective: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it (estimator|None, default null).
+%     user_objective: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself (estimator|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: x, jac, fun, status, success, message, nit, nfev
@@ -25,8 +25,8 @@ function varargout = minimize(varargin)
 persistent spec;
 if isempty(spec)
     spec = struct('positional', {{'fun', 'x0', 'args_0', 'args_1', 'args_2', 'method', 'jac', 'bounds', 'tol', 'options'}}, 'array_names', {{'x0', 'args_0', 'args_1', 'constraints', 'bounds', 'user_objective_int_words', 'user_objective_float_words', ...
-    'user_objective_parameters'}}, 'array_ranks', [13, 13, 13, 13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0, 0, 0, 0]), 'param_names', {{'fun', 'args_2', 'method', 'jac', 'tol', 'options', 'user_objective', 'numeric_mode', 'device'}}, 'param_types', {{'str|None', 'float|None', 'str', 'bool|None', 'float|None', 'dict|None', 'estimator|None', 'str|None', ...
-    'str|None'}}, 'output_names', {{'x', 'jac', 'fun', 'status', 'success', 'message', 'nit', 'nfev'}});
+    'user_objective_parameters'}}, 'array_ranks', [13, 13, 13, 13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0, 0, 0, 0]), 'param_names', {{'fun', 'args_2', 'method', 'jac', 'tol', 'options', 'user_objective', 'numeric_mode', 'device'}}, 'param_types', {{'str|estimator|None', 'float|None', 'str', 'bool|None', 'float|None', 'dict|None', 'estimator|None', ...
+    'str|None', 'str|None'}}, 'output_names', {{'x', 'jac', 'fun', 'status', 'success', 'message', 'nit', 'nfev'}});
 end
 [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function('optimize.minimize', spec, varargin{:});
 end

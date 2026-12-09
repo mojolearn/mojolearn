@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 479716518572060693,
+  "schema_hash": 63920133726982104,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -95848,6 +95848,175 @@
       }
     },
     {
+      "name": "identity.usermodel-optimize.lbfgsb.fun-state",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  2
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "tensor",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  2
+                ],
+                "data": [
+                  1.0,
+                  -0.5
+                ]
+              }
+            ],
+            "as": "$c"
+          },
+          {
+            "method": "sub",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$c"
+              }
+            ],
+            "as": "$d"
+          },
+          {
+            "method": "mul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$d"
+              },
+              {
+                "key": "b",
+                "ref": "$d"
+              }
+            ],
+            "as": "$q"
+          },
+          {
+            "method": "sum",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$q"
+              }
+            ],
+            "as": "$f"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$f"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "on": "$p",
+            "method": "save",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "{verify_dir}/p3-userobjective-fun.prog"
+              }
+            ]
+          },
+          {
+            "make": "UserObjective",
+            "values": [
+              {
+                "key": "program",
+                "kind": "str",
+                "text": "{verify_dir}/p3-userobjective-fun.prog"
+              }
+            ],
+            "as": "$uo"
+          },
+          {
+            "function": "optimize.minimize",
+            "values": [
+              {
+                "key": "fun",
+                "ref": "$uo"
+              },
+              {
+                "key": "method",
+                "kind": "str",
+                "text": "L-BFGS-B"
+              }
+            ],
+            "arrays": [
+              {
+                "key": "x0",
+                "dtype": "F64",
+                "shape": [
+                  3,
+                  2
+                ],
+                "data": [
+                  0.0,
+                  0.0,
+                  2.0,
+                  -1.0,
+                  -1.5,
+                  0.5
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "same_as": "identity.usermodel-optimize.lbfgsb"
+      }
+    },
+    {
       "name": "identity.usermodel-optimize.nelder-mead",
       "verify": {
         "estimator": "Session",
@@ -125284,6 +125453,86 @@
       "verify": {
         "estimator": "GridSearchCV",
         "fixture": "counts",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LinearDiscriminantAnalysis",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "tol",
+            "values": [
+              {
+                "param": "tol",
+                "kind": "float",
+                "value": 0.0001
+              },
+              {
+                "param": "tol",
+                "kind": "float",
+                "value": 0.001
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "transform",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
+      "name": "identity.lda-transform-zero-width",
+      "verify": {
+        "estimator": "LinearDiscriminantAnalysis",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "transform",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
+      "name": "identity.m-gridsearch-methods.transform-zero-width",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "shared",
         "fit_method": "fit",
         "fit_form": "xy",
         "before_fit": false,
@@ -271552,6 +271801,77 @@
           }
         ],
         "digest": "make:0"
+      },
+      "expect_refusal": ""
+    },
+    {
+      "name": "identity.lm-corpus-prepare.rank-file",
+      "function": "lm_corpus.prepare",
+      "values": [],
+      "arrays": [],
+      "verify": {
+        "files": [
+          {
+            "name": "lm1-corpus.txt",
+            "source": "checks/oracle_fixtures/tokenizer_lm1/corpus.txt",
+            "tamper_at": 0
+          },
+          {
+            "name": "lm1-ranks.tsv",
+            "source": "checks/oracle_fixtures/tokenizer_lm1/ranks.tsv",
+            "tamper_at": -1
+          }
+        ],
+        "values": [
+          {
+            "key": "corpus",
+            "kind": "str",
+            "text": "{verify_dir}/lm1-corpus.txt"
+          },
+          {
+            "key": "vocab",
+            "kind": "str",
+            "text": "{verify_dir}/lm1-ranks.tsv"
+          },
+          {
+            "key": "cache_dir",
+            "kind": "str",
+            "text": "{verify_dir}/lm1-cache"
+          }
+        ],
+        "state_fields": [
+          "corpus"
+        ],
+        "after": [
+          {
+            "method": "batches",
+            "values": [
+              {
+                "key": "batch",
+                "kind": "int",
+                "integer": 1
+              },
+              {
+                "key": "length",
+                "kind": "int",
+                "integer": 3
+              }
+            ],
+            "as": "$b"
+          },
+          {
+            "on": "$b",
+            "method": "ids",
+            "values": [
+              {
+                "key": "step_index",
+                "kind": "int",
+                "integer": 0
+              }
+            ],
+            "digest": true
+          }
+        ]
       },
       "expect_refusal": ""
     }

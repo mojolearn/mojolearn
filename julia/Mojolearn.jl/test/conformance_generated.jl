@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 479716518572060693
+const CONFORMANCE_SCHEMA_HASH = 63920133726982104
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -3559,7 +3559,9 @@ const FUNCTION_CASES = Any[
     (source = "bindings/optimize_door.mojo:858-859: a str fun names a built-in objective; any other text is Python's unknown objective (a saved program is user_objective, never fun)", values = Pair{Symbol,Any}[Symbol("fun") => "rosenbrok"], arrays = Pair{Symbol,Any}[Symbol("x0") => Float64[0.0, 0.0]],
       expect = Any[], refusal = "ValueError: mojolearn.optimize.minimize: unknown objective 'rosenbrok' ('rosenbrock', 'quadratic', 'least_squares', 'logistic')"),
     (source = "bindings/optimize_door.mojo:1060-1062 (an unknown method)", values = Pair{Symbol,Any}[Symbol("fun") => "rosenbrock", Symbol("method") => "BFGS"], arrays = Pair{Symbol,Any}[Symbol("x0") => Float64[0.0, 0.0]],
-      expect = Any[], refusal = "ValueError: mojolearn.optimize.minimize: method 'BFGS' is not available: use 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'"),]),
+      expect = Any[], refusal = "ValueError: mojolearn.optimize.minimize: method 'BFGS' is not available: use 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'"),
+    (source = "parity-api (2026-12-09): no objective (fun=None, no user_objective, no record arrays) is refused in the library's words (optimize/optimize_fn_entry.mojo `_minimize`), never Python's missing-argument words", values = Pair{Symbol,Any}[Symbol("fun") => nothing], arrays = Pair{Symbol,Any}[Symbol("x0") => Float64[0.0, 0.0]],
+      expect = Any[], refusal = "TypeError: mojolearn.optimize.minimize: no objective: give fun (a built-in objective's name: 'rosenbrock', 'quadratic', 'least_squares', 'logistic'; or a mojolearn.optimize.UserObjective), user_objective (a UserObjective) or the user_objective record arrays"),]),
   (path = "parallel_classical.fit_logistic", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: fit_logistic() got an unexpected keyword argument 'bogus'", refusal = (param = "estimator", value = "bogus", stage = "construct", text = "TypeError: requires mojolearn.LogisticRegression"),
    cases = Any[
     (source = "core/function_route.mojo _column_refusal (Python's CPU-only install: core/parallel_plan_run.mojo plan_vendor_admit)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[],

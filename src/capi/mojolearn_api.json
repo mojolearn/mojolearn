@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 479716518572060693,
+  "schema_hash": 63920133726982104,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -233330,12 +233330,11 @@
       "params": [
         {
           "name": "fun",
-          "value": "str|None",
+          "value": "str|estimator|None",
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "A built-in objective's name (Python's str fun: any other text is refused in its unknown-objective words). A UserObjective is user_objective (its saved program's path) or the user_objective_* record arrays; giving none is Python's missing-argument refusal, giving two is refused.",
-          "required": true,
+          "doc": "The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words.",
           "choices": [
             "rosenbrock",
             "quadratic",
@@ -233401,7 +233400,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it.",
+          "doc": "A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself.",
           "reading": "estimator",
           "roles": [
             "spec"
@@ -233673,7 +233672,10 @@
           "nit",
           "nfev"
         ]
-      }
+      },
+      "python_required": [
+        "fun"
+      ]
     },
     {
       "name": "fit_logistic",
