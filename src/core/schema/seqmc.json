@@ -278,7 +278,7 @@
         {"name": "startprob_", "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "The start probabilities."},
         {"name": "transmat_", "block": "FAMILY+1", "shape": "[k,k]", "dtype": "F64", "doc": "Row i is the distribution of the next state after state i."},
         {"name": "means_", "block": "FAMILY+2", "shape": "[k,d]", "dtype": "F64", "doc": "The mean of each state."},
-        {"name": "covars_", "block": "FAMILY+3", "shape": "[k,q]", "dtype": "F64", "doc": "The covariance matrices (diagonal), hmmlearn's (K, D, D) form flattened to K rows of D*D, row-major."},
+        {"name": "covars_", "block": "FAMILY+3", "shape": "[k,d,d]", "dtype": "F64", "doc": "The covariance matrix of each state (diagonal), hmmlearn's (n_components, n_features, n_features) form.", "note": "audit deleted-api-audit: the old package's covars_ was (n_components, n_features, n_features) as hmmlearn's (bindings/mojolearn/_seqmc_hmm.py:300 at e8b04101e1^); the block keeps K rows of D*D and the core presents it rank 3 over the fitted features (core/member_schema_run.mojo SCHEMA_RANK3_FEATURES), as GaussianMixture's covariances_; it was presented [k, D*D]."},
         {"name": "n_features", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The number of features the model emits."},
         {"name": "monitor_history_", "block": "FAMILY+4", "shape": "[h]", "dtype": "F64", "doc": "ConvergenceMonitor.history: the log-likelihoods of the last two iterations (two or fewer)."},
         {"name": "monitor_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "ConvergenceMonitor.iter: iterations made."},
