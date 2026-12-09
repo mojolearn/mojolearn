@@ -1948,6 +1948,10 @@ def slot_lines(e, m):
     if m.get("python_result") == "flat_dict" and not is_admit(m) and any(o.get("named") for o in m.get("outputs", [])):
         # adapters3 (wire6 W6-3): Sequential.layers: the RESULT's dotted fields and @nesting as Python's value
         extra.append("flat=True")
+    elif m.get("pairs"):
+        # lane thin2-core (THE PAIRS FORM): the core answers the window's splits as the list of (train, test) pairs
+        # ("<j>.0" / "<j>.1" with "@nesting"): read as the one nested value, nothing cut here
+        extra.append("flat=True")
     if m.get("protocol"):
         extra.append("protocol=%r" % m["protocol"])
     if m.get("output_key"):

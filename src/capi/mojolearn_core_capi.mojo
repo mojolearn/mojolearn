@@ -3505,6 +3505,15 @@ def _outputs_add_base(entry: MemberStatePtr, op: Int, method_query: Int, dst: Me
         _add_base(dst.data, dst.rows * max(dst.cols, 1), dst.dtype, base)
     if (pos & 2) != 0 and second.data != 0:
         _add_base(second.data, second.rows * max(second.cols, 1), second.dtype, base)
+    if m.fold_pairs:
+        # lane thin2-core (THE PAIRS FORM): the window's (train, test) pairs "<j>.0" / "<j>.1" are the positions
+        # outputs' rows, cut by the core under new names: every public field takes the base (the "@" nesting fields
+        # never). Once per window call of a 1-based state
+        if (pos & 1) != 0:
+            for f in range(len(kept)):  # small-loop(the RESULT's fields: two per split of the window)
+                if not kept[f].name.startswith("@"):
+                    _add_base(Int(kept[f].data.unsafe_ptr()), kept[f].count(), kept[f].dtype, base)
+        return
     for k in range(len(m.out_names)):  # small-loop(the method's outputs: a handful)
         if ((pos >> k) & 1) == 0:
             continue

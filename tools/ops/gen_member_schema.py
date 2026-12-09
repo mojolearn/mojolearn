@@ -826,7 +826,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # audit doors-meta H (manifest only): a method whose answer every adapter ITERATES lazily, a window at a
                # time: {"window": <the method answering the splits [start, start + count)>, "total": <the method
                # giving their count>, "chunk": <the splits a window asks>} (LeavePOut.split over split_window)
-               "iterated"}
+               "iterated",
+               # lane thin2-core (THE PAIRS FORM, core/member_result.mojo `member_result_pairs`): [first, second], a
+               # method whose outputs are [first, first_ends, second, second_ends] answered by the core as the LIST of
+               # (first, second) pairs ("<j>.0" / "<j>.1", "@nesting"); every "iterated" window method states it
+               "pairs"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
 PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
@@ -2682,6 +2686,19 @@ def check_method(e, m, where):
             wp = [q.get("name") for q in wm.get("params", []) if isinstance(q, dict)]
             if wp[:2] != ["start", "count"]:
                 problem(w, "iterated's window method %r takes start and count first" % it["window"])
+            if not wm.get("pairs"):
+                # lane thin2-core: a window's splits reach every adapter as (train, test) pairs, cut by the core
+                problem(w, "iterated's window method %r states \"pairs\" (the core answers its splits as pairs)"
+                        % it["window"])
+    if "pairs" in m:
+        # lane thin2-core (THE PAIRS FORM): [first, second] of outputs [first, first_ends, second, second_ends], int64
+        pr = m["pairs"]
+        outs = [o.get("name") for o in m.get("outputs") or [] if isinstance(o, dict)]
+        if not (isinstance(pr, list) and len(pr) == 2 and all(isinstance(x, str) and x for x in pr)
+                and outs == [pr[0], pr[0] + "_ends", pr[1], pr[1] + "_ends"]
+                and all(o.get("dtype") == "I64" for o in m["outputs"])):
+            problem(w, "pairs is [first, second] of a method whose outputs are [first, first_ends, second, "
+                    "second_ends], int64")
     if "python_state_dict" in m:
         sdk = m["python_state_dict"]
         arr_names = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
@@ -5336,6 +5353,9 @@ def method_pass3_lines(e, m, k, texts):
             out.append("    m%d.list_attribute = %d" % (k, names.index(m["split_by_attribute"])))
     if isinstance(m.get("nested_result"), str) and m["nested_result"]:
         out.append("    m%d.nested_separator = String(%s)" % (k, json.dumps(m["nested_result"])))
+    if m.get("pairs"):
+        # lane thin2-core (THE PAIRS FORM): the core answers the splits as the list of (first, second) pairs
+        out.append("    m%d.fold_pairs = True" % k)
     # lane runtime-decisions (an output's "none_negative"): the integer fields the core answers as None when negative
     none_neg = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
                    and o.get("none_negative"))
@@ -6154,7 +6174,9 @@ def manifest_method(m):
                 "fit_keywords_of", "x_vector_row", "x_vector_column", "x_any_rank",
                 "y_structured", "split_by_attribute", "x_lead_rows",
                 # audit doors-meta H: an answer every adapter iterates a window at a time
-                "iterated"):
+                "iterated",
+                # lane thin2-core: the window's answer is the list of (first, second) pairs (THE PAIRS FORM)
+                "pairs"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):

@@ -1890,3 +1890,22 @@ def test_the_committed_manifest_carries_the_repository_model_formats():
     for name, e in entries.items():
         if e.get("model_file") and not formats.get(name, (False,))[0]:
             assert name in named, name
+
+
+def test_pairs_form_is_checked_and_written():
+    # lane thin2-core (THE PAIRS FORM): "pairs" names [first, second] of outputs [first, first_ends, second,
+    # second_ends] (int64), and every "iterated" window method states it (GEN's `mK.fold_pairs = True`:
+    # method_pass3_lines)
+    outs = [{"name": n, "kind": "data", "dtype": "I64", "block": "FAMILY+%d" % i, "doc": n}
+            for i, n in enumerate(("train", "train_ends", "test", "test_ends"))]
+    window = {"name": "split_window", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,d]"], "outputs": outs,
+              "pairs": ["train", "test"]}
+    e = est([param()])
+    assert not any("pairs is" in x for x in method_problems(e, window))
+    assert any("pairs is" in x for x in method_problems(e, dict(window, pairs=["train", "rows"])))
+    split = {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "outputs": outs,
+             "iterated": {"window": "split_window", "total": "split_window", "chunk": 8}}
+    unpaired = dict(window)
+    del unpaired["pairs"]
+    e2 = est([param()], methods=[unpaired])
+    assert any("states \"pairs\"" in x for x in method_problems(e2, split))

@@ -116,6 +116,7 @@ from core.member_result import member_result_array, member_result_labels, member
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_negative  # lane runtime-decisions (an output's "none_negative")
 from core.member_result import member_result_list_by, member_result_list_sizes  # audit runtime-decisions ("list_by")
+from core.member_result import member_result_pairs  # lane thin2-core: THE PAIRS FORM (a window method's "pairs")
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
@@ -2658,6 +2659,11 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
         # RESULT call of such a method; one length test for every other
         for f in range(len(result)):  # small-loop(the fields of one result)
             result[f].name = result[f].name.replace(method.nested_separator, ".")
+    if method.fold_pairs and len(method.out_names) >= 3:
+        # lane thin2-core (THE PAIRS FORM, core/member_result.mojo): an "iterated" window method's splits answered as
+        # the list of (train, test) pairs, cut by the core (was every adapter's cut by train_ends / test_ends). Once
+        # per window call; one Bool test for every other RESULT
+        member_result_pairs(result, method.out_names[0], method.out_names[2])
 
 
 def member_host_list_attribute(record: MemberSchemaRecord, operation: Int, query: Int) -> Int:

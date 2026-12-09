@@ -1315,6 +1315,10 @@ struct SchemaMethod(Copyable, Movable):
     # nested_result (lane adapters-thin, row 10): the separator of the method's RESULT field names ("__" for bayes'
     # summary) the core answers as dotted names ("a.b"), so every adapter reads them nested; "" none
     var nested_separator: String
+    # lane thin2-core (THE PAIRS FORM, core/member_result.mojo `member_result_pairs`): the method's "pairs" (an
+    # "iterated" window method: LeavePOut.split_window): its outputs are [first, first_ends, second, second_ends] and
+    # its RESULT answers the LIST of (first, second) pairs; GEN writes `mK.fold_pairs = True`. False: one Bool test
+    var fold_pairs: Bool
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1407,6 +1411,7 @@ struct SchemaMethod(Copyable, Movable):
         self.list_by_rows = False
         self.list_attribute = -1
         self.nested_separator = String("")
+        self.fold_pairs = False
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")

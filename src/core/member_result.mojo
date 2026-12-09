@@ -480,3 +480,95 @@ def member_result_list_by(mut result: List[ResultArray], at: Int, sizes: List[In
     for j in range(len(parts)):  # small-loop(the list's items)
         result.insert(at + j, parts[j].copy())
     nesting.as_list(name, len(sizes))
+
+
+# ---- THE PAIRS FORM (lane thin2-core, 2026-12-09; a window method's "pairs": LeavePOut.split_window, the window of an
+# "iterated" split; was every adapter's cut by the ends: python_capi `_folds_of`, the C++ / Rust / Go `Windows`, the
+# R / Julia / MATLAB iterators undone because they yielded the four flat vectors)
+#
+# A splitter answers every split's two sides END TO END: <first> (train rows of every split), <first>_ends (where each
+# split's train rows end), <second>, <second>_ends. The pairs form replaces those four fields by the LIST of the splits'
+# (first, second) pairs in the nested grammar (core/result_store.mojo): fields "<j>.0" (split j's first side) and
+# "<j>.1" (its second), each rank 1 in the field's dtype; "@nesting" lists every "<j>" as a TUPLE of 2, then the root ""
+# as a LIST of the splits. Split order is the member's (scikit-learn's: LeavePOut's lexicographic combinations). Every
+# adapter then yields the pairs as it reads any nested RESULT and cuts nothing. Ends that decrease or pass their field
+# are refused. Once per window call; one memcpy per side per split (the bytes the four fields held, once).
+
+
+def _pair_ends(field: ResultArray) raises -> List[Int]:
+    """The split ends an int64 rank-1 field holds (`member_result_pairs`)."""
+    if field.dtype != MEMBER_I64:
+        raise Error("RuntimeError: mojolearn core: the split ends " + field.name + " are not int64")
+    var n = field.count()
+    var out = List[Int](capacity=n)
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))
+    for i in range(n):  # native data loop (one end per split of the window)
+        out.append(Int(words[i]))
+    return out^
+
+
+def _pair_side(whole: ResultArray, lo: Int, hi: Int, var name: String) raises -> ResultArray:
+    """Rows [lo, hi) of the rank-1 field `whole` as a field of its own named `name` (one memcpy)."""
+    var n = whole.count()
+    if lo < 0 or hi < lo or hi > n:
+        raise Error("RuntimeError: mojolearn core: a split of " + whole.name + " runs from " + String(lo) + " to "
+            + String(hi) + ", past its " + String(n) + " rows")
+    var item = whole.byte_count() // max(n, 1)
+    var k = hi - lo
+    var data = List[UInt8](length=max(k * item, 8), fill=UInt8(0))
+    if k > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(whole.data.unsafe_ptr())
+                          + lo * item),
+                      count=k * item)
+    return ResultArray(name^, whole.dtype, 1, k, 0, data^)
+
+
+def member_result_pairs(mut result: List[ResultArray], first: String, second: String) raises:
+    """THE PAIRS FORM (above): the fields `first`, `first`_ends, `second`, `second`_ends of `result` replaced by the
+    list of (first, second) pairs "<j>.0" / "<j>.1" with their "@nesting" fields. A missing field, ends of different
+    counts, or ends that decrease or pass their field are refused in words. Serial by nature: it appends the RESULT's
+    fields in split order, one memcpy of a few rows per side (the splits themselves were computed across the host's
+    workers by the member, model_selection/split_member.mojo `_lpo_window`)."""
+    var first_ends = first + "_ends"
+    var second_ends = second + "_ends"
+    var at_a = -1
+    var at_a_ends = -1
+    var at_b = -1
+    var at_b_ends = -1
+    for f in range(len(result)):  # small-loop(the fields of one result: the four)
+        if result[f].name == first:
+            at_a = f
+        elif result[f].name == first_ends:
+            at_a_ends = f
+        elif result[f].name == second:
+            at_b = f
+        elif result[f].name == second_ends:
+            at_b_ends = f
+    if at_a < 0 or at_a_ends < 0 or at_b < 0 or at_b_ends < 0:
+        raise Error("RuntimeError: mojolearn core: the pairs answer needs the fields " + first + ", " + first_ends
+            + ", " + second + " and " + second_ends)
+    var a_ends = _pair_ends(result[at_a_ends])
+    var b_ends = _pair_ends(result[at_b_ends])
+    if len(a_ends) != len(b_ends):
+        raise Error("RuntimeError: mojolearn core: " + first_ends + " holds " + String(len(a_ends)) + " splits and "
+            + second_ends + " " + String(len(b_ends)))
+    var n = len(a_ends)
+    var kept = List[ResultArray](capacity=len(result) - 4 + 2 * n + 3)
+    for f in range(len(result)):  # small-loop(the fields of one result: any beside the four)
+        if f != at_a and f != at_a_ends and f != at_b and f != at_b_ends:
+            kept.append(result[f].copy())
+    var nesting = ResultNesting()
+    var a = 0
+    var b = 0
+    for j in range(n):  # native data loop (the window's splits: one pair each, written once into its fields)
+        kept.append(_pair_side(result[at_a], a, a_ends[j], String(j) + ".0"))
+        kept.append(_pair_side(result[at_b], b, b_ends[j], String(j) + ".1"))
+        nesting.as_tuple(String(j), 2)
+        a = a_ends[j]
+        b = b_ends[j]
+    nesting.as_list(String(""), n)  # the root after its items: a reader folding the deepest paths first meets it last
+    var declared = nesting.fields()
+    for d in range(len(declared)):  # small-loop(the three nesting fields)
+        kept.append(declared[d].copy())
+    result = kept^
