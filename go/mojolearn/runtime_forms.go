@@ -320,8 +320,9 @@ func dictOf[K comparable, V any](keys []K, values []V) (map[K]V, error) {
 
 // outputForm is one function output's form the adapter still applies this wave (generated): a container of its items
 // (plan output "container_form": fold_sizes' rows, causal's band); round 2 (lane wiring-core's function output keys):
-// boolean: a flag read as Go's bool (plan bool_outputs); family: the output of the member family of each state handle
-// this output holds (state_family); handleFamily / given: one handle of that family, the caller's own model when it is
+// boolean: a flag read as Go's bool (plan bool_outputs); stateRows: NEW states the core answers as int64 rows (family,
+// handle) (state_family; lane thin3-g1, rows 16-17: its families output is a sizes output, it leaves); handleFamily /
+// given: one handle of that family, the caller's own model when it is
 // the one given as that param (handle_family / given_param). Lane adapters-thin (K3 (a), (b)): nested: an output the
 // core answers nested in the RESULT (no dst; read whole, Output.Items / Map); sizes: the output another is cut by (no
 // dst; the core leaves it: not offered).
@@ -332,7 +333,7 @@ type outputForm struct {
 	rows         bool
 	width        int
 	boolean      bool
-	family       string
+	stateRows    bool
 	handle       bool
 	handleFamily int64
 	given        string
@@ -432,19 +433,24 @@ func applyForms(out Outputs, forms []outputForm, keys []string, values []Value) 
 			}
 			out[k].Container = m
 			continue
-		case f.family != "":
-			fams, ok := out.Get(f.family)
-			drop[f.family] = true
-			if !ok || out[k].Array == nil || fams.Array == nil {
+		case f.stateRows:
+			// (lane thin3-g1, rows 16-17: the core's int64 rows (family, handle), n x 2; deleted: the families
+			// output's lookup and its short-list fallback)
+			if out[k].Array == nil {
 				continue
 			}
-			hs, fs := elementsOf[int64](out[k].Array), elementsOf[int64](fams.Array)
-			models := make([]Estimator, len(hs))
-			for i, h := range hs { // small-loop(the call's fitted models, one per fold)
-				if h == 0 || i >= len(fs) {
+			w, ok := out[k].Array.(*Matrix[int64])
+			if !ok || len(w.Data)%2 != 0 {
+				return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: the states of %s are not the core's "+
+					"(family, handle) rows", f.name))
+			}
+			models := make([]Estimator, len(w.Data)/2)
+			for i := range models { // small-loop(the call's fitted models, one per fold)
+				fam, h := w.Data[2*i], w.Data[2*i+1]
+				if h == 0 {
 					continue // (a failed fit: nil)
 				}
-				m, err := wrapClass(C.int64_t(fs[i]), C.int64_t(h))
+				m, err := wrapClass(C.int64_t(fam), C.int64_t(h))
 				if err != nil {
 					return nil, err
 				}

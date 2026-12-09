@@ -1181,15 +1181,17 @@ def function_forms(f):
     items = []
     bools = set(f.get("bool_outputs") or [])
     sizes = set(f.get("sizes_outputs") or [])
+    state_rows = set(f.get("state_rows_outputs") or [])
     for o in f["outputs"]:
         # lane forms-a round 2 (lane wiring-core's function output keys): a flag read as Go's bool (plan
-        # `bool_outputs`); NEW state handles with their families output (state_family); one handle of a known family
-        # (handle_family), the caller's own model when it is the one given as given_param
+        # `bool_outputs`); NEW states as the core's (family, handle) rows (state_rows_outputs; lane thin3-g1: their
+        # families output is a sizes output); one handle of a known family (handle_family), the caller's own model
+        # when it is the one given as given_param
         if o["name"] in bools:
             items.append("{name: %s, boolean: true}" % go_str(o["name"]))
             continue
-        if o.get("state_family"):
-            items.append("{name: %s, family: %s}" % (go_str(o["name"]), go_str(o["state_family"])))
+        if o["name"] in state_rows:
+            items.append("{name: %s, stateRows: true}" % go_str(o["name"]))
             continue
         if "handle_family" in o:
             items.append("{name: %s, handle: true, handleFamily: %d, given: %s}" % (
@@ -1776,9 +1778,9 @@ def function_go(names, f):
     lists = bool(f["item_list_outputs"])
     by_key = ", byKey: []string{%s}" % ", ".join(go_str(n) for n in f["by_key_outputs"]) if f["by_key_outputs"] else ""
     if f["follows"]:
-        # adapters4 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
-        by_key += ", follows: map[string]string{%s}" % ", ".join("%s: %s" % (go_str(o), go_str(i))
-                                                                for o, i in f["follows"])
+        # adapters4 (wire6 W6-6): an output whose dtype follows an input array's (matmul's product); lane thin3-g1
+        # (row 18): the core says which (mojolearn_function_output_dtypes), so only that the function has one
+        by_key += ", follows: true"
     forms = function_forms(f)
     if forms:
         # kept containers (Output.Container), nested and sizes outputs (the core's: no dst; Items / Map), flags, handles,

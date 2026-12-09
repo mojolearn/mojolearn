@@ -4451,23 +4451,13 @@ type function struct {
 	// byKey: the outputs that are one RESULT field per key (adapters4, genfix4 G4-1; generated from the manifest's
 	// "fields_by_key"): every RESULT field no output names goes into that output's Fields
 	byKey []string
-	// follows: output name -> the input whose float64 dtype it is allocated in (adapters4, wire6 W6-6: matmul's
-	// product; generated from the manifest's "dtype_follows")
-	follows map[string]string
+	// follows: the function has an output whose dtype follows an input array's (adapters4, wire6 W6-6: matmul's
+	// product; generated from the manifest's "dtype_follows"; lane thin3-g1, row 18: the core says which,
+	// mojolearn_function_output_dtypes)
+	follows bool
 	// forms: lane forms-a, the outputs presented in a container or split by their lengths (generated from
 	// plan.container_of; applyForms, once per call)
 	forms []outputForm
-}
-
-// followsF64: the input named `input` is present and float64 (its dtype word's low byte), among the call's arrays (a
-// scan of the call's few arrays, once per followed output).
-func (f *function) followsF64(input string, names []string, dtypes []C.int64_t) bool {
-	for i, n := range names {
-		if n == input {
-			return dtypes[i]&255 == C.MOJOLEARN_DTYPE_F64
-		}
-	}
-	return false
 }
 
 // inResult: output name is one the core answers in the RESULT and the adapter reads whole (lane adapters-thin, K3: a
@@ -4606,7 +4596,6 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	}
 	defer p.free()
 	var akeys []*C.char
-	var anames []string // the present arrays' names, beside akeys (adapters4: a followed input's dtype)
 	var adata []unsafe.Pointer
 	var aranks, adtypes []C.int64_t
 	var ashapes []*C.int64_t
@@ -4639,7 +4628,6 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		}
 		v.pinTo(&p.pin)
 		akeys = append(akeys, p.cstring(a.name))
-		anames = append(anames, a.name)
 		adata = append(adata, v.ptr)
 		aranks = append(aranks, C.int64_t(len(extents)))
 		ashapes = append(ashapes, shape)
@@ -4671,6 +4659,16 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	if err != nil {
 		return nil, err
 	}
+	if f.follows {
+		// (row 18, lane thin3-g1: the core sets the dtype of an output that follows an input array, matmul's product
+		// of a float64 `a`, before the out= check below; deleted: followsF64 and the float64 rule)
+		err = ccall("function_output_dtypes", func() C.int64_t {
+			return C.mojolearn_function_output_dtypes(f.id, nArrays, akeysPtr, adtypesPtr, C.int64_t(nOut), &sdtypes[0])
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
 	out := make(Outputs, nOut)
 	dsts := make([]unsafe.Pointer, nOut+1)
 	dranks := make([]C.int64_t, nOut+1)
@@ -4697,12 +4695,6 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 					"takes no out= array", f.path, f.names[k]))
 			}
 			continue
-		}
-		if follow, ok := f.follows[f.names[k]]; ok && f.followsF64(follow, anames, adtypes) {
-			// adapters4 (wire6 W6-6): matmul's product in a's dtype when a is float64 (the core refuses a float32
-			// product of float64 inputs); its extents the core's. adapters5: set before the out= check, so a float64
-			// out= array is taken (it was refused against the float32 answer) and one allocation path serves both.
-			sdtypes[k] = C.MOJOLEARN_DTYPE_F64
 		}
 		var a Array
 		var dv arrayView
