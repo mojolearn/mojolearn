@@ -26,6 +26,23 @@ from core.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route
 # the late-bound members (core/member_late_entry.mojo)
 from core.parallel_member import parallel_member_v1
 from core.conformal_member import conformal_member_v1
+# the front's calls into this unit (core/seam_meta.mojo: SPLIT_OP_SEAM, ids core/seam_ids_a.mojo), answered with the
+# direct calls that module makes in the single library (lane split-seams-a)
+from core.split_unit import SPLIT_OP_SEAM
+from core.seam_ids_a import SEAM_CROSS_VENDOR_PORT_WORD
+from core.cross_vendor_member import cross_vendor_port_word
+
+
+comptime _IntAt = MutPointer[Int, MutUntrackedOrigin]
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): ints [seam id, words...], addresses as the seam lays out."""
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_CROSS_VENDOR_PORT_WORD:
+        _IntAt(unsafe_from_address=split_int(aa, na, 0))[] = cross_vendor_port_word(split_int(pp, np, 1))
+    else:
+        raise split_not_here("meta", "seam " + String(seam))
 
 
 def _refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
@@ -86,6 +103,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
     else:
         raise split_not_here("meta", "operation " + String(operation))
 

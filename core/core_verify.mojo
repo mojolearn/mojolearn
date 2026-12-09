@@ -139,7 +139,8 @@ from std.os import getenv  # lane rt2: MOJOLEARN_VERIFY_TRACE, read once per run
 from core.verify_types import VERIFY_PORT_MARK
 # lane core-verify-commands: the selection, the repeats, the same-run equality and the challenge's bump
 from core.verify_types import VERIFY_OUTCOME_UNSTABLE, VERIFY_REPEATS_MAX
-from core.cross_vendor_member import cross_vendor_slot
+# lane split-seams-a: the Coordinator's port word through core/seam_meta.mojo (a split front compiles no cross_vendor member)
+from core.seam_meta import seam_cross_vendor_port_word
 from core.cross_vendor_socket_run import cross_socket_open
 from core.native_posix_transport_run import posix_close
 # lane verify-in-core round 2 (sub-lane P): a fit's keyword arrays, set_params, array refs between calls, kept INOUT
@@ -1435,8 +1436,8 @@ def _peer_port(server: Int, stop_at: Int) raises -> Int:
     """The port the Coordinator `server` (its CROSS_VENDOR handle) listens on once its run bound it (`bound_port`, -1
     before; stored with a release by core/cross_vendor_member.mojo `_coordinator_run`), polled each millisecond with an
     acquire load; refused when the run failed first (the word at `stop_at` turned nonzero) or after _PEER_WAIT_NS."""
-    var slot = cross_vendor_slot(server, False)  # heap-held: its address never moves while it lives
-    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].bound_port)))
+    # the slot is heap-held: the word's address never moves while the state lives (one seam call per lane run)
+    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=seam_cross_vendor_port_word(server))
     var stop = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at)
     var start = perf_counter_ns()
     while True:  # driver-loop: over one-millisecond polls until the lane's call listens
