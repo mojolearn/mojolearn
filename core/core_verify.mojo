@@ -100,7 +100,7 @@ from core.verify_types import (
 from core.verify_table import (
     VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, VERIFY_LANE_NAMES, VERIFY_COVERAGE_COUNT,
     VERIFY_COVERAGE_NAMES, VERIFY_COVERAGE_FLAGS, VERIFY_COVERAGE_WHY, verify_lane_table, verify_lane_at,
-    verify_lane_expected, verify_lane_family,
+    verify_lane_expected, verify_lane_family, VERIFY_TABLE_UNITS,
 )
 # the ask of a lane's table (generated: the single library's direct calls; a split build stages the unit-entry form)
 from core.verify_lanes import verify_lanes_answer
@@ -522,14 +522,42 @@ def verify_outcomes_selected(selected: List[Int], flags: Int, repeats: Int, bump
     return out^
 
 
-def verify_select(names: List[String], prefix: String, quick: Bool) raises -> List[Int]:
+def verify_unit_names() -> List[String]:
+    """The verify's units (its tables), in table order: the units of the split library that hold families or function
+    tables (core/verify_table.mojo VERIFY_TABLE_UNITS; tools/ops/capi_units.json). Once per selection."""
+    return _lines(VERIFY_TABLE_UNITS)
+
+
+def _unit_tables(units: List[String]) raises -> List[Bool]:
+    """Per table: whether `units` names its unit; an unknown unit refused in words, naming the units (lane
+    verify-parts). Once per selection."""
+    var known = verify_unit_names()
+    var wanted = List[Bool](length=len(known), fill=False)
+    for i in range(len(units)):  # small-loop(the units asked for)
+        var found = False
+        for t in range(len(known)):  # small-loop(the verify's units, about 21)
+            if known[t] == units[i]:
+                wanted[t] = True
+                found = True
+        if not found:
+            var listing = String("")
+            for t in range(len(known)):  # small-loop(the verify's units, for the refusal's words)
+                listing += (", " if t > 0 else "") + known[t]
+            raise Error("ValueError: " + _WORDS + "no unit named '" + units[i] + "' (the units: " + listing + ")")
+    return wanted^
+
+
+def verify_select(names: List[String], prefix: String, quick: Bool, units: List[String]) raises -> List[Int]:
     """Lane core-verify-commands: the lanes of a selection, in lane order. `names` (the old `--lanes`): those lanes,
     each refused in words when the table has none of that name; else `prefix` (a profile of the old single-family
     commands: "graph.", "distributed.", "partitioned."): every lane whose name starts with it (none: refused in
     words); else every lane. `quick` (the old `--quick`: "one lane per family"): of those, the first lane of each
     estimator family (its schema family) and of each function module (the path before its first '.'). Once per run.
     (Sub-lane split-verify: an estimator lane's family is the front's index word, written by the generator from the
-    family of the schema estimator the lane makes; was read from the schema after building the lane.)"""
+    family of the schema estimator the lane makes; was read from the schema after building the lane.)
+    `units` (lane verify-parts, 2026-12-09: `--units`): of those, the lanes whose table is one of these units'
+    (answered from the index alone: no lane is built, no unit is asked); an unknown unit is refused in words, and a
+    selection that leaves no lane is refused in words."""
     var all = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
     var picked = List[Int]()
     if len(names) > 0:
@@ -555,6 +583,17 @@ def verify_select(names: List[String], prefix: String, quick: Bool) raises -> Li
             raise Error("ValueError: " + _WORDS + "no lane's name starts with '" + prefix + "'")
     else:
         picked = verify_all_lanes()
+    if len(units) > 0:
+        # lane verify-parts: the lanes of the units asked for, from the index's table word (no lane built)
+        var wanted = _unit_tables(units)
+        var kept = List[Int](capacity=len(picked))
+        for i in range(len(picked)):  # small-loop(the selected lanes, once per run)
+            var t = verify_lane_table(picked[i])
+            if t >= 0 and t < len(wanted) and wanted[t]:
+                kept.append(picked[i])
+        if len(kept) == 0:
+            raise Error("ValueError: " + _WORDS + "no lane of the selection is in the units asked for")
+        picked = kept^
     if not quick:
         return picked^
     var seen = List[String]()

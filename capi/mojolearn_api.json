@@ -261730,6 +261730,11 @@
           "name": "as_json",
           "array": false,
           "keyword_only": true
+        },
+        {
+          "name": "units",
+          "array": false,
+          "keyword_only": true
         }
       ],
       "params": [
@@ -261797,6 +261802,14 @@
           "keyword_only": true,
           "stage": "construct",
           "doc": "Print the evidence document instead of the human report."
+        },
+        {
+          "name": "units",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both."
         }
       ],
       "arrays": [],

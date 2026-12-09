@@ -3269,7 +3269,7 @@ def main_py(plans):
     selectors = [s for s in CLI_SELECTORS if s[1] in specs]
     out = [HEAD, REGEN, '"""python -m mojolearn: the verify commands of the core (core-verify-commands W-VC4).',
            "",
-           "`verify [--lanes L] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane (--all,",
+           "`verify [--lanes L] [--units U] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane (--all,",
            "--classic and --neural too; --coverage lists the core's coverage); a selector",
            "(--tamper-test, --cross-check SCOPE, --compare A B, --commitment DOC, --challenge DOC --challenge-from A B,",
            "--report, --recipe RECIPE) runs that check; env, check-fixture, install-reference, identity, verify-model,",

@@ -106,7 +106,7 @@ def _answer(lines: List[String], code: Int, report_text: String) raises -> Strin
 def profile_lanes(prefix: String, family_lanes: List[String]) raises -> List[Int]:
     """The lanes of a profile: every lane whose name starts with `prefix`, then the family's own schema lanes that this
     library's table holds (one lookup each), in lane order."""
-    var picked = verify_select(List[String](), prefix, False)
+    var picked = verify_select(List[String](), prefix, False, List[String]())
     for i in range(len(family_lanes)):  # small-loop(the family's schema lanes: one or two)
         try:
             var k = verify_lane_find(family_lanes[i])

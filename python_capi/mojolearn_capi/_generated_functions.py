@@ -14708,10 +14708,10 @@ def select_d(y, D=_FD_F_select_d[0], s=_FD_F_select_d[1], d_max=_FD_F_select_d[2
     return _function_call(_F_select_d, (('y', y),), (('D', D, _FD_F_select_d[0]), ('s', s, _FD_F_select_d[1]), ('d_max', d_max, _FD_F_select_d[2]), ('pval_threshold', pval_threshold, _FD_F_select_d[3]), ('device', device, _FD_F_select_d[4])))
 
 _F_verify_lanes = _Function('verify_lanes', {}, json_outputs=('value',))
-_FD_F_verify_lanes = (None, None, False, 1, False, False, None, False)
+_FD_F_verify_lanes = (None, None, False, 1, False, False, None, False, None)
 
 
-def verify_lanes(*, lanes=_FD_F_verify_lanes[0], profile=_FD_F_verify_lanes[1], quick=_FD_F_verify_lanes[2], repeats=_FD_F_verify_lanes[3], tamper=_FD_F_verify_lanes[4], smoke=_FD_F_verify_lanes[5], out=_FD_F_verify_lanes[6], as_json=_FD_F_verify_lanes[7]):
+def verify_lanes(*, lanes=_FD_F_verify_lanes[0], profile=_FD_F_verify_lanes[1], quick=_FD_F_verify_lanes[2], repeats=_FD_F_verify_lanes[3], tamper=_FD_F_verify_lanes[4], smoke=_FD_F_verify_lanes[5], out=_FD_F_verify_lanes[6], as_json=_FD_F_verify_lanes[7], units=_FD_F_verify_lanes[8]):
     """Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with
     quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between
     runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must
@@ -14739,12 +14739,15 @@ def verify_lanes(*, lanes=_FD_F_verify_lanes[0], profile=_FD_F_verify_lanes[1], 
         Write the evidence document there.
     as_json : bool, default=False
         Print the evidence document instead of the human report.
+    units : str or None, default=None
+        Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster,
+        ...; an unknown name is refused with the list). With lanes or profile, the lanes of both.
 
     Returns
     -------
     its output
     """
-    return _function_call(_F_verify_lanes, (), (('lanes', lanes, _FD_F_verify_lanes[0]), ('profile', profile, _FD_F_verify_lanes[1]), ('quick', quick, _FD_F_verify_lanes[2]), ('repeats', repeats, _FD_F_verify_lanes[3]), ('tamper', tamper, _FD_F_verify_lanes[4]), ('smoke', smoke, _FD_F_verify_lanes[5]), ('out', out, _FD_F_verify_lanes[6]), ('as_json', as_json, _FD_F_verify_lanes[7])))
+    return _function_call(_F_verify_lanes, (), (('lanes', lanes, _FD_F_verify_lanes[0]), ('profile', profile, _FD_F_verify_lanes[1]), ('quick', quick, _FD_F_verify_lanes[2]), ('repeats', repeats, _FD_F_verify_lanes[3]), ('tamper', tamper, _FD_F_verify_lanes[4]), ('smoke', smoke, _FD_F_verify_lanes[5]), ('out', out, _FD_F_verify_lanes[6]), ('as_json', as_json, _FD_F_verify_lanes[7]), ('units', units, _FD_F_verify_lanes[8])))
 
 _F_verify_tamper_test = _Function('verify_tamper_test', {}, json_outputs=('value',))
 _FD_F_verify_tamper_test = (None, False)
