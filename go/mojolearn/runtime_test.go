@@ -519,6 +519,18 @@ func TestShapes(t *testing.T) {
 // (Deleted, lane g1-size2, wave 6 decision 5: TestOneProcessWideLock, the test of this package's adapterLock /
 // lockFor. The process-wide lock is the core's, checked by src/checks/native_tests/process_lock_check.mojo.)
 
+// A REFUSAL'S FIELDS (core/refusal_fields.mojo; gaps-core FOR 3: UnsupportedModel's source): the trailing
+// "\n@name: value" lines leave the text and become Fields; a message's own continuation lines stay.
+func TestARefusalsFieldLinesBecomeItsFields(t *testing.T) {
+	text, fields := splitFields("UnsupportedModel: cannot import\n  op Foo\n@source: /tmp/m.onnx\n@kind: onnx")
+	if text != "UnsupportedModel: cannot import\n  op Foo" || fields["source"] != "/tmp/m.onnx" || len(fields) != 2 {
+		t.Fatalf("splitFields: %q %v", text, fields)
+	}
+	if text, fields := splitFields("ValueError: bad"); text != "ValueError: bad" || fields != nil {
+		t.Fatalf("splitFields of a plain refusal: %q %v", text, fields)
+	}
+}
+
 // THE REFIT SIZING FLAG (MOJOLEARN_SIZE_FIT_OUTPUT): a second fit_transform on wider X is sized by that X, never by
 // the last fit.
 func TestARefitIsSizedByItsOwnX(t *testing.T) {

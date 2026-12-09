@@ -164,13 +164,49 @@ inline constexpr Special passthrough_step{MOJOLEARN_HANDLE_PASSTHROUGH};
 /// arguments; 0: this adapter refused before any call).
 class Error : public std::runtime_error {
 public:
-    explicit Error(const std::string &text, std::int64_t code = 0)
-        : std::runtime_error(text), kind_(kind_of(text)), code_(code) {}
+    /// A refusal from its text. Its FIELDS (core/refusal_fields.mojo: trailing lines "\n@<name>: <value>", the named
+    /// values a refusal carries besides its message; an import refusal's "source", the path it was given, as Python's
+    /// UnsupportedModel.source) are taken off the text: what() is the message, field(name) each value.
+    explicit Error(const std::string &text, std::int64_t code = 0) : Error(split_fields(text), code) {}
 
     const std::string &kind() const noexcept { return kind_; }
     std::int64_t code() const noexcept { return code_; }
+    /// The value of the refusal's field `name` ("source"), "" when it has none.
+    std::string field(const std::string &name) const {
+        for (const auto &f : fields_) {  // small-loop(a refusal's few fields)
+            if (f.first == name) return f.second;
+        }
+        return std::string();
+    }
+    /// Every field of the refusal (name, value), in the core's order.
+    const std::vector<std::pair<std::string, std::string>> &fields() const noexcept { return fields_; }
 
 private:
+    struct Split {
+        std::string text;
+        std::vector<std::pair<std::string, std::string>> fields;
+    };
+
+    Error(Split s, std::int64_t code)
+        : std::runtime_error(s.text), kind_(kind_of(s.text)), code_(code), fields_(std::move(s.fields)) {}
+
+    // The text without its trailing field lines, and those fields in their order (on the refusal path only).
+    static Split split_fields(const std::string &full) {
+        Split s{full, {}};
+        for (;;) {  // small-loop(a refusal's few field lines)
+            const std::size_t at = s.text.rfind("\n@");
+            if (at == std::string::npos) break;
+            const std::size_t colon = s.text.find(": ", at + 2);
+            if (colon == std::string::npos) break;
+            std::string name = s.text.substr(at + 2, colon - at - 2);
+            std::string value = s.text.substr(colon + 2);
+            if (name.find('\n') != std::string::npos || value.find('\n') != std::string::npos) break;
+            s.fields.insert(s.fields.begin(), std::make_pair(std::move(name), std::move(value)));
+            s.text.erase(at);
+        }
+        return s;
+    }
+
     // The text before the first ": " when it is one identifier (the Python class word), else "".
     static std::string kind_of(const std::string &text) {
         const std::size_t end = text.find(": ");
@@ -186,6 +222,7 @@ private:
 
     std::string kind_;
     std::int64_t code_;
+    std::vector<std::pair<std::string, std::string>> fields_;
 };
 
 template <class T>

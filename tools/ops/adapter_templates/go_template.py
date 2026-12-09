@@ -93,7 +93,7 @@ RUNTIME_NAMES = {
     # unexported (runtime.go, conformance_test.go, runtime_test.go)
     "dtypeOf", "arrayView", "viewOf", "splitText", "packText", "newMatrixOf", "newTensorOf",
     "elemSize", "newError", "kindOf", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr",
-    "checkLibrary", "wrapState", "gridEntry", "packed", "pack", "estimatorInfo",
+    "checkLibrary", "wrapState", "splitFields", "gridEntry", "packed", "pack", "estimatorInfo",
     "methodInfo", "nilModel", "newModel", "splitCall", "attributeAs", "attributeScalar",
     "attributeVector", "attributeTensor", "attributeAsLocked", "pinViews", "restoreModel", "loadModel", "loadModelFile", "coreMethod", "function",
     "fnArray", "resultField", "resultOutputs", "rank1or2", "digestCap", "digestRead", "abiVersion",

@@ -624,14 +624,42 @@ func elemSize(dt int64) int64 {
 // Error is a refusal: the core's full text (the same words the Python package raises) and its Kind, the Python
 // class word that starts the text ("ValueError", "TypeError", "AttributeError", ...; "" when the text starts with
 // none). This package's own refusals (a closed model, a Matrix whose Data does not match its shape) use the same
-// form.
+// form. Fields are the named values a refusal carries besides its message (core/refusal_fields.mojo: its trailing
+// lines "\n@<name>: <value>", taken off Text): an import refusal's "source", the path it was given (Python's
+// UnsupportedModel.source); nil when it has none.
 type Error struct {
-	Kind string
-	Text string
+	Kind   string
+	Text   string
+	Fields map[string]string
 }
 
-// Error returns the full text.
+// Error returns the full text (without its field lines).
 func (e *Error) Error() string { return e.Text }
+
+// Field is the value of the refusal's field name ("source"), "" when it has none.
+func (e *Error) Field(name string) string { return e.Fields[name] }
+
+// splitFields is text without its trailing field lines, and those fields (nil when none): a field line begins with
+// "@" right after a newline and is one "name: value" line. Read on the refusal path only.
+func splitFields(text string) (string, map[string]string) {
+	var fields map[string]string
+	for { // small-loop(a refusal's few field lines)
+		at := strings.LastIndex(text, "\n@")
+		if at < 0 {
+			break
+		}
+		name, value, ok := strings.Cut(text[at+2:], ": ")
+		if !ok || strings.Contains(name, "\n") || strings.Contains(value, "\n") {
+			break
+		}
+		if fields == nil {
+			fields = map[string]string{}
+		}
+		fields[name] = value
+		text = text[:at]
+	}
+	return text, fields
+}
 
 func newError(kind, text string) *Error {
 	return &Error{Kind: kind, Text: kind + ": " + text}
@@ -664,8 +692,8 @@ func lastError(what string, rc int64) *Error {
 	}
 	buf := make([]byte, n+1)
 	C.mojolearn_core_last_error((*C.char)(unsafe.Pointer(&buf[0])), C.int64_t(len(buf)))
-	text := string(buf[:n])
-	return &Error{Kind: kindOf(text), Text: text}
+	text, fields := splitFields(string(buf[:n]))
+	return &Error{Kind: kindOf(text), Text: text, Fields: fields}
 }
 
 // ccall runs one C call that may refuse and, when it does, reads its text, both on one OS thread.

@@ -109,18 +109,37 @@ impl ErrorKind {
     }
 }
 
-/// A refusal: the core's full text (or this adapter's, in the same form) and its class word.
+/// A refusal: the core's text (or this adapter's, in the same form), its class word and its FIELDS: the named values a
+/// refusal carries besides its message (core/refusal_fields.mojo: trailing lines "\n@<name>: <value>"; an import
+/// refusal's `source`, the path it was given, as Python's `UnsupportedModel.source`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error {
     kind: ErrorKind,
     text: String,
+    fields: Vec<(String, String)>,
 }
 
 /// The result of every fallible call of this crate.
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// `text` without its trailing field lines, and those fields in their order (core/refusal_fields.mojo: a field line
+/// begins with "@" right after a newline, `name: value`, the value one line). Read on the refusal path only.
+fn split_fields(mut text: String) -> (String, Vec<(String, String)>) {
+    let mut fields = Vec::new();
+    while let Some(at) = text.rfind("\n@") {
+        let Some((name, value)) = text[at + 2..].split_once(": ") else { break };
+        if name.contains('\n') || value.contains('\n') {
+            break;
+        }
+        fields.insert(0, (name.to_owned(), value.to_owned()));
+        text.truncate(at);
+    }
+    (text, fields)
+}
+
 impl Error {
-    fn from_text(text: String) -> Error {
+    fn from_text(full: String) -> Error {
+        let (text, fields) = split_fields(full);
         let kind = match text.split_once(": ") {
             Some((word, _))
                 if word.starts_with(|c: char| c.is_ascii_uppercase())
@@ -130,7 +149,17 @@ impl Error {
             }
             _ => ErrorKind::Other(String::new()),
         };
-        Error { kind, text }
+        Error { kind, text, fields }
+    }
+
+    /// The value of the refusal's field `name` (`"source"`: the path an import refusal was given), or None.
+    pub fn field(&self, name: &str) -> Option<&str> {
+        self.fields.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
+    }
+
+    /// Every field of the refusal (name, value), in the core's order.
+    pub fn fields(&self) -> &[(String, String)] {
+        &self.fields
     }
 
     /// An error this adapter raises itself (a buffer that cannot hold its shape, a text with a NUL byte, ...), in the
@@ -144,7 +173,7 @@ impl Error {
         &self.kind
     }
 
-    /// The whole text, class word included, exactly as the core wrote it.
+    /// The whole text, class word included, exactly as the core wrote it, without its field lines ([`Error::field`]).
     pub fn text(&self) -> &str {
         &self.text
     }
@@ -7269,6 +7298,20 @@ pub(crate) fn record_part<'a>(record: &'a Outputs, name: &str) -> Option<ArrayRe
 #[cfg(test)]
 mod forms_tests {
     use super::*;
+
+    #[test]
+    fn a_refusals_field_lines_become_its_fields() {
+        // core/refusal_fields.mojo: "\n@<name>: <value>" lines after the message (gaps-core FOR 3: UnsupportedModel's
+        // source); the message keeps its own continuation lines (two spaces), the class word is read as before
+        let e = Error::from_text("UnsupportedModel: cannot import\n  op Foo\n@source: /tmp/m.onnx\n@kind: onnx".to_owned());
+        assert_eq!(e.text(), "UnsupportedModel: cannot import\n  op Foo");
+        assert_eq!(e.field("source"), Some("/tmp/m.onnx"));
+        assert_eq!(e.fields().len(), 2);
+        assert_eq!(e.fields()[0].0, "source");
+        assert_eq!(e.kind(), &ErrorKind::from_word("UnsupportedModel"));
+        let plain = Error::from_text("ValueError: bad".to_owned());
+        assert!(plain.fields().is_empty() && plain.text() == "ValueError: bad" && plain.field("source").is_none());
+    }
 
     #[test]
     fn fold_pairs_are_one_tree() {
