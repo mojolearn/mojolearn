@@ -18,8 +18,8 @@
  *                has the same digest_ as CausalLM.load(dir) (the class's contract: agreement with the plain path); a
  *                layer map of the wrong length is refused in the door's words
  *   distributed  a captured one-parameter linear program, Program.distribute(devices=[0], logical_shards=2,
- *                optimizer=sgd) -> fit (2 epochs, mse, full batch) -> state -> save -> Session.load_distributed ->
- *                state: the same parameters and step (identical mode)
+ *                optimizer=sgd) -> fit (2 epochs, mse, full batch): two finite epoch losses (the save / load round
+ *                trip is the core verify lane distributed.checkpoint_restored)
  */
 #ifndef MOJOLEARN_SMOKE_P1C2_H
 #define MOJOLEARN_SMOKE_P1C2_H
@@ -370,42 +370,9 @@ static void p1c2_distributed_part(void) {
     CHECK(p1c2_f32(result, "loss_curve", curve, 2) == 2 && isfinite(curve[0]) && isfinite(curve[1]),
           "DistributedProgram.fit: two finite epoch losses");
     if (result) mojolearn_result_free(result);
-    float w_fit[2] = {0}, w_loaded[2] = {0};
-    OK(p1c2_call(made[0], made[1], 2202, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL,
-                 NULL, &result));
-    CHECK(p1c2_f32(result, "parameters_0", w_fit, 2) == 2, "DistributedProgram.state: parameters_0");
-    int64_t step = p1c2_i64(result, "step");
-    if (result) mojolearn_result_free(result);
-    char path[512];
-    const char *tmp = getenv("TMPDIR");
-    snprintf(path, sizeof path, "%s/mojolearn-capi-p1c2-dist-%ld.mlck", tmp && *tmp ? tmp : "/tmp", (long)getpid());
-    int64_t tkind[1] = {MOJOLEARN_VALUE_TEXT};
-    const char *ttext[1] = {path};
-    double tnum[1] = {0}; /* leftovers-a: numbers / integers are NULL only with n 0 (mojolearn_core.h) */
-    int64_t tint[1] = {0};
-    OK(p1c2_call(made[0], made[1], 2204, 1, tkind, tnum, tint, ttext, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL,
-                 NULL, NULL, &result));
-    if (result) mojolearn_result_free(result);
-    /* Session.load_distributed(path, devices=[0]) */
-    int64_t lkinds[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_NUMBERS};
-    double lnumbers[2] = {0.0, 0.0};
-    int64_t lintegers[2] = {0, 1};
-    const char *ltexts[2] = {path, NULL};
-    const double *ltuples[2] = {NULL, dev0};
-    int64_t loaded[2] = {0, 0};
-    void *ldsts[1] = {loaded};
-    OK(p1c2_call(family, state, 10, 2, lkinds, lnumbers, lintegers, ltexts, ltuples, 0, NULL, NULL, NULL, NULL, 1, ldsts,
-                 prank, pshape, pdtype, NULL));
-    if (loaded[1] != 0) {
-        OK(p1c2_call(loaded[0], loaded[1], 2202, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL,
-                     NULL, NULL, NULL, &result));
-        CHECK(p1c2_f32(result, "parameters_0", w_loaded, 2) == 2 && memcmp(w_fit, w_loaded, sizeof w_fit) == 0,
-              "Session.load_distributed restores the same parameters");
-        CHECK(p1c2_i64(result, "step") == step, "Session.load_distributed restores the same step");
-        if (result) mojolearn_result_free(result);
-        OK(mojolearn_member_free(loaded[0], loaded[1]));
-    }
-    unlink(path);
+    /* lane csmoke-b: state -> save -> Session.load_distributed -> state (the same parameters and step) deleted: its
+       twin is the core verify lane distributed.checkpoint_restored (core/schema/verify_lanes.json: the same calls,
+       its whole state() digest same_as distributed.checkpoint_saved) */
     OK(mojolearn_member_free(made[0], made[1]));
     OK(mojolearn_member_free(family, state));
 }

@@ -9,11 +9,8 @@
  *     #include "smoke_p3autoarima.h"    (before int main)
  *     smoke_p3autoarima();              (after column_conformance_case(); in main)
  *
- * The series are built here from integers (every product exact, so no contraction can change a value; the generator
- * tools/ops/gen_autoarima_parity_fixture.py builds the same float32 words). Expectations are properties of the
- * Python behaviour (file:line beside each) or the Python path's own result on the same series and column, stored once
- * by the orchestrator in smoke_p3autoarima_fixture.h (RUN OWED: the generator above; without it the parity part
- * prints that it is owed and the property parts still run). No number is invented:
+ * The series are built here from integers (every product exact, so no contraction can change a value). Expectations
+ * are properties of the Python behaviour (file:line beside each). No number is invented:
  *
  *   ONE CANDIDATE   search(d=0, p=1, q=0, fit_intercept=True) leaves the single order (1, 0, 0, 0, 0, 0, 0, 1) for
  *                   every series (the door's grid: bindings/autoarima_search_pyapi_door.mojo:300-317; s, P, Q clipped
@@ -25,8 +22,7 @@
  *   GRID            search(d=[0, 1], p=[1, 2], q=[0, 1]): d_ in {0, 1}; order_ row i is (p, d_[i], q, 0, 0, 0, 0, k)
  *                   with p in {1, 2}, q in {0, 1}, k in {0, 1} (:300-317); every row is one of `models`, the models
  *                   are distinct and in trial order; ic_ finite; a second state given the same calls gives the same
- *                   order_, ic_ and forecast bits (one body, no randomness); with the fixture, d_, order_, ic_ and
- *                   forecast(3) equal the Python path's bits.
+ *                   order_, ic_ and forecast bits (one body, no randomness).
  *   REFUSALS        the doors' words: fit before search (tsa_autoarima_native_door.mojo:74), d_ before search (a
  *                   plain attribute), models before search is Python's [] (_x_sequence_autoarima.py: set at
  *                   construction, autoarima_lifecycle_pyapi_door.mojo:153), predict before fit (the public door's
@@ -39,7 +35,7 @@
  *
  *   PROBES          (audit-p3-n-autoarima) D of any kind without a season is accepted (the door reads D only with
  *                   one, :163-164); D / d / fit_intercept of a kind the door's `_options` refuses and h=nan are
- *                   refused; with the fixture, in Python's own words (the generator records them).
+ *                   refused.
  *
  * search is the PARTIAL_FIT operation (MOJOLEARN_OP_PARTIAL_FIT), fit the FIT, predict the plain PREDICT and forecast
  * the PREDICT query 1 (flags 2), all X-less; endog is the constructor's ARRAY, lent by the core at every fit.
@@ -48,11 +44,10 @@
 #ifndef MOJOLEARN_SMOKE_P3AUTOARIMA_H
 #define MOJOLEARN_SMOKE_P3AUTOARIMA_H
 
-#if defined(__has_include)
-#if __has_include("smoke_p3autoarima_fixture.h")
-#include "smoke_p3autoarima_fixture.h"
-#endif
-#endif
+/* lane csmoke-b (2026-12-09): the Python-path parity parts (smoke_p3autoarima_fixture.h, P3AA_FIXTURE /
+ * P3AA_FIX_PROBES and their RUN OWED notes) are deleted: their generator tools/ops/gen_autoarima_parity_fixture.py
+ * went with the old Python tools (4deadb5338), the fixture was never written, and the old Python path is no reference
+ * (AGENTS.md "The old Python-only code is not used"). The probes keep their stated properties. */
 
 enum { AA_S = 4, AA_T = 60, AA_W = 8, AA_H = 3 };
 
@@ -231,57 +226,31 @@ static int64_t aa_probe(int64_t family, int64_t state, const char *key, int64_t 
     return aa_stage(family, state, MOJOLEARN_OP_PARTIAL_FIT, n, k, kk, nn, ii, tx, NULL);
 }
 
-/* one probe: Python's words from the fixture when it exists (`want`, "" accepted), else the property stated */
-static void aa_probe_expect(int64_t rc, const char *what, const char *want, int refused_without_fixture) {
-    if (want != NULL) {
-        if (want[0] == '\0') {
-            CHECK(rc == 0, "%s: Python accepts it, the C library refused: %s", what, last_error());
-        } else {
-            CHECK(rc != 0, "%s: Python refuses it (%s), the C library accepted it", what, want);
-            if (rc != 0) EXPECT_TEXT(want);
-        }
-        return;
-    }
-    if (refused_without_fixture) {
+/* one probe: the property stated (refused, or accepted) */
+static void aa_probe_expect(int64_t rc, const char *what, int refused) {
+    if (refused) {
         CHECK(rc != 0, "%s was not refused", what);
     } else {
         CHECK(rc == 0, "%s was refused: %s", what, last_error());
     }
 }
 
-#ifdef P3AA_FIX_PROBES
-#define AA_WANT(name) P3AA_FIX_TEXT_##name
-#else
-#define AA_WANT(name) NULL
-#endif
-
 static void aa_probe_case(const double *wide) {
     int64_t family = -1, state = 0;
     OK(aa_new(wide, &family, &state));
     /* D is read only with a season (bindings/autoarima_search_pyapi_door.mojo:163-164): any D is accepted without */
-    aa_probe_expect(aa_probe(family, state, "D", MOJOLEARN_VALUE_TEXT, "x", 0, 0, 1), "search(D='x') without s",
-                    AA_WANT(D_STR_NO_SEASON), 0);
-    aa_probe_expect(aa_probe(family, state, "D", MOJOLEARN_VALUE_NONE, NULL, 0, 1, 1), "search(s=4, D=None)",
-                    AA_WANT(D_NONE_SEASON), 1);
-    aa_probe_expect(aa_probe(family, state, "D", MOJOLEARN_VALUE_FLOAT, NULL, 1.0, 1, 1), "search(s=4, D=1.0)",
-                    AA_WANT(D_FLOAT_SEASON), 1);
-    aa_probe_expect(aa_probe(family, state, "d", MOJOLEARN_VALUE_NONE, NULL, 0, 0, 0), "search(d=None)",
-                    AA_WANT(D_NONE), 1);
-    aa_probe_expect(aa_probe(family, state, "d", MOJOLEARN_VALUE_TEXT, "1", 0, 0, 0), "search(d='1')",
-                    AA_WANT(D_TEXT), 1);
-    aa_probe_expect(aa_probe(family, state, "d", MOJOLEARN_VALUE_FLOAT, NULL, 1.5, 0, 0), "search(d=1.5)",
-                    AA_WANT(D_FLOAT), 1);
+    aa_probe_expect(aa_probe(family, state, "D", MOJOLEARN_VALUE_TEXT, "x", 0, 0, 1), "search(D='x') without s", 0);
+    aa_probe_expect(aa_probe(family, state, "D", MOJOLEARN_VALUE_NONE, NULL, 0, 1, 1), "search(s=4, D=None)", 1);
+    aa_probe_expect(aa_probe(family, state, "D", MOJOLEARN_VALUE_FLOAT, NULL, 1.0, 1, 1), "search(s=4, D=1.0)", 1);
+    aa_probe_expect(aa_probe(family, state, "d", MOJOLEARN_VALUE_NONE, NULL, 0, 0, 0), "search(d=None)", 1);
+    aa_probe_expect(aa_probe(family, state, "d", MOJOLEARN_VALUE_TEXT, "1", 0, 0, 0), "search(d='1')", 1);
+    aa_probe_expect(aa_probe(family, state, "d", MOJOLEARN_VALUE_FLOAT, NULL, 1.5, 0, 0), "search(d=1.5)", 1);
     aa_probe_expect(aa_probe(family, state, "fit_intercept", MOJOLEARN_VALUE_NONE, NULL, 0, 0, 1),
-                    "search(fit_intercept=None)", AA_WANT(K_NONE), 1);
+                    "search(fit_intercept=None)", 1);
     aa_probe_expect(aa_probe(family, state, "fit_intercept", MOJOLEARN_VALUE_TEXT, "no", 0, 0, 1),
-                    "search(fit_intercept='no')", AA_WANT(K_TEXT), 1);
+                    "search(fit_intercept='no')", 1);
     /* h: `_number(h) != 1e-8` refuses a NaN (autoarima_search_pyapi_door.mojo:156) */
-    aa_probe_expect(aa_probe(family, state, "h", MOJOLEARN_VALUE_FLOAT, NULL, NAN, 0, 1), "search(h=nan)",
-                    AA_WANT(H_NAN), 1);
-#ifndef P3AA_FIX_PROBES
-    printf("capi_smoke: AutoARIMA option-kind probe words are RUN OWED (tools/ops/gen_autoarima_parity_fixture.py "
-           "--write)\n");
-#endif
+    aa_probe_expect(aa_probe(family, state, "h", MOJOLEARN_VALUE_FLOAT, NULL, NAN, 0, 1), "search(h=nan)", 1);
     OK(mojolearn_member_free(family, state));
 }
 
@@ -422,16 +391,6 @@ static void aa_grid_case(const double *wide) {
     CHECK(memcmp(order, order2, sizeof order) == 0 && memcmp(d, d2, sizeof d) == 0 && memcmp(ic, ic2, sizeof ic) == 0 &&
               memcmp(fc, fc2, sizeof fc) == 0 && n_models == n_models2,
           "two AutoARIMA states given the same search and fit differ");
-#ifdef P3AA_FIXTURE
-    /* the Python path's bits on this column (tools/ops/gen_autoarima_parity_fixture.py, stored once) */
-    CHECK(memcmp(d, P3AA_FIX_D, sizeof d) == 0, "AutoARIMA d_ differs from the Python path's");
-    CHECK(memcmp(order, P3AA_FIX_ORDER, sizeof order) == 0, "AutoARIMA order_ differs from the Python path's");
-    CHECK(memcmp(ic, P3AA_FIX_IC_BITS, sizeof ic) == 0, "AutoARIMA ic_ differs from the Python path's (bits)");
-    CHECK(memcmp(fc, P3AA_FIX_FORECAST_BITS, sizeof fc) == 0, "AutoARIMA forecast(3) differs from the Python path's");
-#else
-    printf("capi_smoke: AutoARIMA parity with the Python path is RUN OWED (tools/ops/gen_autoarima_parity_fixture.py "
-           "--write: capi/tests/smoke_p3autoarima_fixture.h)\n");
-#endif
 }
 
 static void smoke_p3autoarima(void) {

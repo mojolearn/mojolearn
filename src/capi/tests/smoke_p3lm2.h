@@ -21,9 +21,6 @@
  *      and the trainer's digest_ (the documented equality); a GPU library refuses it naming the CPU library.
  *   6. refusals in the door's words: float32 ids, an id outside the vocabulary, step_result='lean' with
  *      resident=False.
- *   7. LM2_DIGEST_AFTER_3: the digest_ Python's LanguageModelTrainer gives for the same model after the same three
- *      steps (RUN OWED: the orchestrator writes it once from Python, lm2-RESULT.md; empty = not recorded yet, then only
- *      the C-side properties above are checked).
  */
 #ifndef MOJOLEARN_SMOKE_P3LM2_H
 #define MOJOLEARN_SMOKE_P3LM2_H
@@ -34,9 +31,9 @@
 #define LM2_N 168
 #define LM2_T 11
 #define LM2_STEPS 3
-/* RUN OWED (lm2-RESULT.md): Python's digest_ / training_digest_ of the same trainer after the same three steps */
-#define LM2_DIGEST_AFTER_3 ""
-#define LM2_TRAINING_DIGEST_AFTER_3 ""
+/* lane csmoke-b: LM2_DIGEST_AFTER_3 / LM2_TRAINING_DIGEST_AFTER_3 (Python's digests, never recorded: empty, so their
+   check never ran) are deleted with that check; the old Python is no reference (AGENTS.md "The old Python-only code is
+   not used") */
 
 static const float lm2_cycle[8] = {0.125f, -0.0625f, 0.03125f, -0.25f, 0.1875f, -0.125f, 0.0625f, -0.03125f};
 
@@ -455,10 +452,6 @@ static void smoke_p3lm2(void) {
     lm2_digests(f2, s2, d2, t2);
     CHECK(strcmp(d1, d2) == 0 && strcmp(t1, t2) == 0, "%s: train_steps digests %s / %s != train_step's %s / %s", est,
           d2, t2, d1, t1);
-    if (LM2_DIGEST_AFTER_3[0])
-        CHECK(strcmp(d1, LM2_DIGEST_AFTER_3) == 0 && strcmp(t1, LM2_TRAINING_DIGEST_AFTER_3) == 0,
-              "%s: digests %s / %s differ from Python's %s / %s", est, d1, t1, LM2_DIGEST_AFTER_3,
-              LM2_TRAINING_DIGEST_AFTER_3);
 
     /* 3. evaluate, logits, next_bytes */
     int32_t ids[LM2_B * (LM2_L + 1)];
