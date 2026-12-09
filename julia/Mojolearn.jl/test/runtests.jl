@@ -61,7 +61,7 @@ function _case_value(toks::Vector{SubString{String}}, at::Ref{Int})
 end
 
 function _read_cases(path::AbstractString)
-    records = Dict{String,Vector{Any}}(k => Any[] for k in ("F", "E", "S", "V", "X"))
+    records = Dict{String,Vector{Any}}(k => Any[] for k in ("F", "E", "S", "V", "X", "M"))
     counts, hash = Dict{String,Int}(), Int64(0)
     for line in eachline(path)  # driver-loop: over the file's records
         isempty(line) && continue
@@ -72,6 +72,8 @@ function _read_cases(path::AbstractString)
             continue
         end
         toks = split(line, '\t')
+        # (a record kind this runner does not know is an error naming it: a future kind is never skipped silently)
+        haskey(records, toks[1]) || error("conformance.cases: a record of kind $(repr(toks[1])), which this runner does not know")
         push!(records[String(toks[1])], _case_value(toks, Ref(2)))
     end
     return records, counts, hash
@@ -289,7 +291,7 @@ for f in _RECORDS["X"]
 end
 
 @testset "the case file: every record read, the counts as its header states" begin
-    for k in ("F", "E", "S", "V", "X")
+    for k in ("F", "E", "S", "V", "X", "M")
         println("cases $k $(length(_RECORDS[k]))")
         @test length(_RECORDS[k]) == get(_COUNTS, k, -1)
     end
@@ -1219,6 +1221,38 @@ end
         end
     end
     end  # cd
+end
+
+# ---- the member cases (record kind M, lane mrun-g2: test/member_cases.jl; the reference capi/tests/member_cases_run.h)
+include("member_cases.jl")
+
+@testset "member cases (M records): make, call, read, compare through the public API" begin
+    replayed, other = 0, 0
+    skipped = String[]
+    # replayed at the repository root, as the C runner (a case's {case_dir} and repository paths are relative to it)
+    cd(normpath(joinpath(@__DIR__, "..", "..", ".."))) do
+        for r in _RECORDS["M"]
+            if !(r isa AbstractDict)
+                @error "member cases: an M record is not an object" r
+                @test false
+                continue
+            end
+            c, how = mc_run_case(r)
+            if how === :column
+                other += 1
+            elseif how === :replayed
+                replayed += 1
+                foreach(msg -> @error(msg), c.fails)
+                @test isempty(c.fails)
+            else
+                # SKIPPED with the case's name and the reason: counted as broken, never as passed
+                push!(skipped, "member case $(c.lane).$(c.name): $how")
+                @test_skip "member case $(c.lane).$(c.name)" == ""
+            end
+        end
+    end
+    println("member cases: $replayed replayed, $other of another column, $(length(skipped)) skipped")
+    foreach(s -> println("  SKIPPED ", s), skipped)
 end
 
 @testset "explicit folds: (train, test) pairs travel as ONE TREE, rows as given, marked BASE1" begin
