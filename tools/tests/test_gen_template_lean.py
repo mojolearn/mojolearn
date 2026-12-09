@@ -293,6 +293,22 @@ def test_container_forms():
     assert "Runtime.shapeOutputs" not in text
 
 
+def test_python_only_containers_keep_the_ff270fa293_list():
+    # thin2-g3: a container only Python presents (labels_dict, ragged, records, named) answers the flat typed list it
+    # answered at ff270fa293 (Runtime.contain); a rows_tuple keeps the read
+    attrs = [{"name": "scores_", "shape": "[f,m]", "doc": "S.", "container": "labels_dict", "keys_from": "classes_"},
+             {"name": "parameter_shapes", "shape": "[s]", "doc": "P.", "container": "ragged", "item_types": ["int"],
+              "keys_from": "_parameter_shape_ends"},
+             {"name": "last_shards_", "shape": "[m,3]", "doc": "L.", "container": "records",
+              "item_keys": ["start", "end", "device"]},
+             {"name": "pairs_", "shape": "[r,2]", "doc": "R.", "container": "rows_tuple"}]
+    text, _ = offered_text(estimator([fit(), method("predict")], attrs))
+    assert 'Runtime.contain "labels_dict" #[] false (← Runtime.attr m.model "scores_" 0)' in text
+    assert 'Runtime.contain "ragged" #["int"] false (← Runtime.attr m.model "parameter_shapes" 0)' in text
+    assert 'Runtime.contain "records" #[] false (← Runtime.attr m.model "last_shards_" 0)' in text
+    assert '(m : Toy) : IO Value := Runtime.attr m.model "pairs_" 0' in text
+
+
 def test_round2_function_output_keys():
     # lane forms-b round 2: bool_outputs, state_family, handle_family + given_param, split_ends (true / "offsets")
     f = {"path": "model_selection.cross_validate", "name": "cross_validate", "module": "model_selection", "doc": "CV.",

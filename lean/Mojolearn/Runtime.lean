@@ -598,9 +598,11 @@ def columnInts (v : Value) (name : String) : Array Int64 :=
 /-! THE CONTAINERS (lane adapters-thin, THE CORE FORMS of tools/ops/adapter_templates/plan.py): the core answers a
 tuple, a list, rows of a flat read, a CSR matrix and a function output cut by its sizes as a NESTED RESULT, which the C
 file's one reader (c/mojolearn_lean.c `ml_result_read`) answers as `Value.tuple` / `.list` / `.fields` / a CSR
-`NDArray`; nothing here casts, pairs, zips or squares. (Deleted: typedItems, contain, natOf, csrRecord, slice,
-lengthsOf, shapeOutputs.) What stays is the one map an adapter still builds from two reads: a STATE attribute keyed by
-another (plan `keyed_states`: SurvivalX's fitters_ by causes_, `containDict`). -/
+`NDArray`; nothing here pairs, zips or squares. (Deleted: natOf, csrRecord, slice, lengthsOf, shapeOutputs.) What
+stays is the one map an adapter still builds from two reads: a STATE attribute keyed by another (plan `keyed_states`:
+SurvivalX's fitters_ by causes_, `containDict`), and, restored by lane thin2-g3, `contain` for the six attributes whose
+container only Python presents (plan `python_container`: labels_dict, ragged, records, named), which answered a flat
+`Value.list` of typed items at ff270fa293 and keep doing so until Andrew decides otherwise. -/
 
 /-- The items of a read in Python's row-major order: an array's elements (an integer dtype as `.int`, a bool as
 `.bool`, text as `.text`, any other dtype as `.float`), a list's or tuple's items, a number alone as one item. -/
@@ -629,6 +631,30 @@ def typedItem (t : String) (v : Value) : Value :=
   | "bool", .int i => .bool (i != 0)
   | "bool", .float f => .bool (f != 0.0)
   | _, other => other
+
+/-- The items in their stated types, the types cycled (none: as read). -/
+def typedItems (types : Array String) (xs : Array Value) : Array Value :=
+  if types.isEmpty then xs
+  else (Array.range xs.size).map fun k => typedItem types[k % types.size]! xs[k]!
+
+/-- A read as a tuple / list of its items (`container` "tuple", else a list), each in its stated type; with `rows` one
+container per row (a flat read of pairs: one per pair). Python's None stays `.none`. Restored by lane thin2-g3 as it
+was at ff270fa293, for the attributes whose container only Python presents (the template's `python_container_read`):
+their public Lean answer stays the flat list it was. Once per read of such an attribute. -/
+def contain (container : String) (types : Array String) (rows : Bool) (v : Value) : Value :=
+  let make := fun (xs : Array Value) =>
+    let ys := typedItems types xs
+    if container == "tuple" then Value.tuple ys else Value.list ys
+  match v with
+  | .none => .none
+  | .array a =>
+    if rows then
+      let width := if a.shape.size ≥ 2 then a.shape[1]! else 2
+      let all := items v
+      let n := if width == 0 then 0 else all.size / width
+      .list ((Array.range n).map fun r => make (all.extract (r * width) (r * width + width)))
+    else make (items v)
+  | other => make (items other)
 
 /-- A STATE read (a list of models) as a map keyed by `keys` (another read's values, typed by the first stated type):
 Python's dict built from the two reads, in their order (plan `keyed_states`). -/
