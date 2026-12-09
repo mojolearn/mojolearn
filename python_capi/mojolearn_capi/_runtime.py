@@ -1948,6 +1948,44 @@ _ARRAY_DTYPES = {"float32": "<f4", "float64": "<f8", "float16": "<f2", "int32": 
                  "i1": "|i1", "u4": "<u4", "u1": "|u1", "<i1": "|i1", "<u1": "|u1"}
 
 
+class resident:
+    """``with mojolearn.resident():`` keeps the large inputs (X, y, sample weights) of this thread's GPU calls on
+    the device for the block: each input buffer is uploaded once and read there by every later call of the block;
+    a buffer whose contents changed is uploaded again, so results are the same with and without the block. Nested
+    blocks share the outermost one. On the CPU library it keeps nothing.
+
+    Parameters
+    ----------
+    min_words : int, default=65536
+        Inputs smaller than this many 4-byte elements are not kept on the device.
+    """
+
+    # glue (lane doors-device, P1): the core's resident_open / resident_close / resident_stats
+    # (core/resident_scope.mojo), the old package's `mojolearn._arena_io.resident` as a Python context manager
+    __slots__ = ("min_words", "_scope")
+
+    def __init__(self, min_words=65536):
+        self.min_words = min_words
+        self._scope = None
+
+    def __enter__(self):
+        from ._generated_functions import resident_open
+        self._scope = resident_open(self.min_words)
+        return self
+
+    def __exit__(self, *exc):
+        from ._generated_functions import resident_close
+        scope, self._scope = self._scope, None
+        if scope is not None:
+            resident_close(scope)
+        return False
+
+    def stats(self):
+        """{family: [uploads, hits]} of this block's scope (or of this thread's open scope), or None."""
+        from ._generated_functions import resident_stats
+        return resident_stats(-1 if self._scope is None else self._scope)
+
+
 def _array_reduce(a, what):
     # glue (lane doors-device, P11): the generated `array_reduce` (core/schema/functions/runtime.json), imported at the
     # first reduction (the generated functions import this module)
