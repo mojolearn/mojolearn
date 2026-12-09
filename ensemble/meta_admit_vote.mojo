@@ -95,7 +95,7 @@ from ensemble.ensemble_member import (
     META_MULTI_HOST_DECODE,
     meta_plan_split, meta_state_folds, meta_state_split, meta_state_base_word,
 )
-from x_neighbors.xneighbors_member import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING, LP_MARKER_WORD
+from x_neighbors.xneighbors_kinds import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING, LP_MARKER_WORD  # untangle-series-stats: the words' leaf
 from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_I64
 from core.member_labels import MemberLabels, MEMBER_CLASSES_LABELS
 from core.member_state_table import MemberStatePtr, member_state_find
@@ -105,8 +105,8 @@ from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
 from model_selection.split_member import split_spec_of_handle
 from std.memory import bitcast
 from xtrees.trees_meta_vote_run import STACK_PREDICT, STACK_PROBA, STACK_DECISION
-# THE ONE-PROGRAM RIDGE's build rule, one source (a fast GPU build: glm/impl/ridge_multi.mojo), read at compile time
-from glm.impl.ridge_multi import MULTIOUT_RIDGE
+# THE ONE-PROGRAM RIDGE's build rule, one source (a fast GPU build: glm/impl/ridge_multi_route.mojo), read at compile time
+from glm.impl.ridge_multi_route import MULTIOUT_RIDGE  # untangle-series-stats: the switch's leaf, not the kernels
 
 #: The C words of the fallback list (module note), each followed by the meta-estimator's class name. (Lane p3-e0b
 #: deleted `_SPLITTER_PENDING` and `_CAL_MARKER_PENDING`: a SPLIT cv and a calibrated LabelPropagation /
