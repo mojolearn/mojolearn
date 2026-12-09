@@ -121,6 +121,19 @@ its own template and generated files):
 - PYTHON and MATLAB keep their current form unless Andrew says otherwise (their API-changing compact forms remain
   part of decision 6).
 
+**Eighth item (2026-12-10): the Mojo API's generated wrappers, compact form.** Not done in the fourth adapter pass. The
+compact form puts what every generated estimator struct repeats (save, load, digest, get_params, set_params, free, the
+common fit / predict shells) into ONE trait whose methods have bodies ("trait default methods": a trait normally only
+lists the methods a struct must write itself; a default method is one the trait writes once and every struct that
+adopts the trait gets without repeating it). Estimate from the template: about 57,200 -> 49,500 generated lines. Why
+it waits: no trait in this repository has a method with a body, the toolchain's standard library is not available here
+as source to check against, and lanes do not compile; code in a form the compiler may refuse would break every
+generated Mojo estimator at once. Owed, in the compile round: (1) a ten-line trial (one trait with a default method,
+two structs adopting it, one of them overriding it) compiled on the box with the pinned toolchain; (2) if it compiles
+and runs, the template change in one lane (`tools/ops/adapter_templates/mojo_template.py` only), same public names and
+signatures; (3) if it does not, record the ask for Modular and keep the generated form (AGENTS.md "Wait for Mojo and
+Modular").
+
 Order from here: merge the second wave (four lanes) -> one audit-and-fix lane per group -> the third pass per language
 (the "AFTER thin2-core" edits each language lane wrote down: lazy splits as pairs, caller-buffer list call, typed
 container items, result-container rows, the cross-language digest case) with the `_runtime.py` re-audit in the Python
