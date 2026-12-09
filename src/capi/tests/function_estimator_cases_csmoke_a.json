@@ -1,0 +1,12 @@
+{
+  "source": "lane csmoke-a (2026-12-09, plan docs/plans/WAITING_ON_2026-12-09.md section 1c 'Sixth item'): the checks of the hand-written C smoke headers smoke_adapters_thin.h .. smoke_p1c.h that call a function on an estimator STATE and compare it with the plain method, moved here as data in the estimator-case form of function_estimator_cases_p1a.json / _p1b.json (make, prefit, the function's values and arrays, same_as the plain method on a second state made the same way); each case's fixture names the header and line it came from (the C was deleted in the same change).",
+  "fixtures": {
+    "p1b_X": {"dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}
+  },
+  "cases": [
+    {"function": "parallel_preprocessing.transform_scaler", "column": "any", "fixture": "capi/tests/smoke_p1b.h:102-109 (lane P1b): transform_scaler of a fitted StandardScaler (devices (0,)) answers the plain transform bit for bit (function_estimator_cases_p1b.json covers MinMaxScaler)",
+     "make": {"estimator": "StandardScaler", "construct": []}, "prefit": {"arrays": [{"key": "X", "fixture": "p1b_X"}]},
+     "values": [{"key": "devices", "kind": "integers", "integers": [0]}], "arrays": [{"key": "X", "fixture": "p1b_X"}],
+     "same_as": {"method": "transform", "arrays": [{"key": "X", "fixture": "p1b_X"}]}}
+  ]
+}
