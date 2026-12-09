@@ -16,6 +16,7 @@ from checks.native_tests.parity_a_refusals_check_suite import run_checks as refu
 from checks.native_tests.parity_a_inputs_check_suite import run_checks as inputs_checks
 from checks.native_tests.parity_a_models_check_suite import run_checks as models_checks
 from checks.native_tests.parity_a_tail_check_suite import run_checks as tail_checks
+from checks.native_tests.parity_a_tail2_check_suite import run_checks as tail2_checks
 
 
 def test_device_boundary() raises:
@@ -60,6 +61,10 @@ def test_models_boundary() raises:
 
 def test_long_tail() raises:
     tail_checks()
+
+
+def test_long_tail_two() raises:
+    tail2_checks()
 
 
 def main() raises:
