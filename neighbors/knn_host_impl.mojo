@@ -11,14 +11,6 @@ no Python import, word for word as it was in the binding (lane thin-core,
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32, u32_ptr
 from neighbors.impl.ball_cover.common import rbc_validate_metric
 from neighbors.impl.ball_cover.knn import RBC_KNN_MAX_K
-from cluster.host.kmeans_oracle import (
-    INIT_ARRAY,
-    host_kmeans_fit,
-    host_kmeans_predict,
-    host_kmeans_score,
-    host_kmeans_transform,
-    host_kmeans_validate,
-)
 from neighbors.impl.distance.detail.distance_ops import DIST_INNER_PRODUCT
 from neighbors.knn_host_predict import (
     host_rbc_radius_counts,
@@ -38,50 +30,15 @@ from neighbors.knn_host_predict import (
 )
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 
 
 # TOMBSTONE: the transpose_to_f32 (only the core host transpose exports called it) deleted 2026-11-23 on lane/sab-host-missed-cls (no product caller); code recoverable at 4519097d38.
 
-
-def nonzero_f64_count(sp: _F64P, count: Int) -> Int:
-    """How many of the `count` float64 values at `sp` satisfy `v != 0.0`."""
-    var nz = 0
-    for i in range(count):
-        if sp.unsafe_load(i) != 0.0:
-            nz += 1
-    return nz
-
-
-def nonzero_f64_fill(
-    sp: _F64P, nr: Int, nc: Int, rp: _I32P, cp: _I32P, vp: _F32P, cap: Int
-) raises -> Int:
-    """COO triples of every `v != 0.0` of a row-major float64 `[nr, nc]`
-    matrix, row-major scan order; raises past `cap` nonzeros."""
-    var k = 0
-    var overflow = False
-    for r in range(nr):
-        var base = r * nc
-        for c in range(nc):
-            var v = sp.unsafe_load(base + c)
-            if v != 0.0:
-                if k >= cap:
-                    overflow = True
-                    break
-                rp.unsafe_store(k, Int32(r))
-                cp.unsafe_store(k, Int32(c))
-                vp.unsafe_store(k, v.cast[DType.float32]())
-                k += 1
-        if overflow:
-            break
-    if overflow:
-        raise Error(
-            "nonzero_f64_fill: more than " + String(cap)
-            + " nonzero entries; count first with nonzero_f64_count"
-        )
-    return k
+# lane untangle-front (2026-12-09): nonzero_f64_count / nonzero_f64_fill moved unchanged to spectral/nonzero_host.mojo
+# and the k-means bodies to cluster/kmeans_host_impl.mojo (this file was core/core_host_impl.mojo; shared code never
+# imports family code).
 
 
 def knn_search_host(
@@ -546,111 +503,3 @@ def rbc_knn_search_host(
     for i in range(nq * kk):
         xp[i] = out_idx[i]
         dp[i] = out_dist[i]
-
-
-def kmeans_fit_host(
-    x_address: Int,
-    centroids_address: Int,
-    lp: _U32P,
-    weights_address: Int,
-    ns: Int,
-    nf: Int,
-    nc: Int,
-    nw: Int,
-    mi: Int,
-    tl: Float64,
-    sd: UInt64,
-    ninit: Int,
-    ii: Int,
-    mm: Int,
-    ovs: Float64,
-) raises -> Tuple[Float64, Int, Float64, Float64, Int, Int]:
-    """Fit k-means on the host; writes the centroids and labels and returns
-    (inertia, n_iter, sum_scale, weight_scale, loop_iterations, loop_ns):
-    the last two are the fit loop (`host_fit_main`'s two clock reads)."""
-    host_kmeans_validate(ns, nf, nc, nw)
-    var x = read_f32(x_address, ns * nf)
-    var centroids: List[Float32]
-    if ii == INIT_ARRAY:
-        centroids = read_f32(centroids_address, nc * nf)
-    else:
-        centroids = List[Float32](length=nc * nf, fill=Float32(0.0))
-    var weights = List[Float32]()
-    if nw != 0:
-        weights = read_f32(weights_address, nw)
-    var labels = List[UInt32](length=ns, fill=UInt32(0))
-    var r = host_kmeans_fit(
-        x, ns, nf, nc, centroids, labels, weights, nw, mi, tl, sd,
-        ninit, ii, mm, ovs,
-    )
-    var cp = f32_ptr(centroids_address)
-    for i in range(nc * nf):
-        cp[i] = centroids[i]
-    for i in range(ns):
-        lp[i] = labels[i]
-    return (r.inertia, r.n_iter, r.sum_scale, r.weight_scale, r.loop_iterations, r.loop_ns)
-
-
-def kmeans_predict_host(
-    x_address: Int, centroids_address: Int, lp: _U32P, ns: Int, nf: Int, nc: Int, mm: Int
-) raises:
-    """The nearest centroid of every row on the host (`host_kmeans_predict`)."""
-    if ns < 1 or nf < 1 or nc < 1:
-        raise Error(
-            "kmeans_predict needs n_samples, n_features and n_clusters >= 1: got "
-            + String(ns)
-            + ", "
-            + String(nf)
-            + ", "
-            + String(nc)
-        )
-    var x = read_f32(x_address, ns * nf)
-    var centroids = read_f32(centroids_address, nc * nf)
-    var labels = List[UInt32](length=ns, fill=UInt32(0))
-    host_kmeans_predict(x, ns, nf, centroids, nc, mm, labels)
-    for i in range(ns):
-        lp[i] = labels[i]
-
-
-def kmeans_score_host(
-    x_address: Int, centroids_address: Int, weights_address: Int, ns: Int, nf: Int, nc: Int, nw: Int, mm: Int
-) raises -> Float64:
-    """`KMeans.score`'s inertia on the host (`host_kmeans_score`, lane
-    mf-kmeans5); `nw` 0 for unit weights (`weights_address` not read)."""
-    if ns < 1 or nf < 1 or nc < 1:
-        raise Error(
-            "kmeans_score needs n_samples, n_features and n_clusters >= 1: got "
-            + String(ns)
-            + ", "
-            + String(nf)
-            + ", "
-            + String(nc)
-        )
-    var x = read_f32(x_address, ns * nf)
-    var centroids = read_f32(centroids_address, nc * nf)
-    var weights = List[Float32]()
-    if nw != 0:
-        weights = read_f32(weights_address, nw)
-    return host_kmeans_score(x, ns, nf, centroids, nc, mm, weights, nw)
-
-
-def kmeans_transform_host(
-    x_address: Int, centroids_address: Int, op: _F32P, ns: Int, nf: Int, nc: Int, mm: Int
-) raises:
-    """The distance from every row to every centroid on the host
-    (`host_kmeans_transform`)."""
-    if ns < 1 or nf < 1 or nc < 1:
-        raise Error(
-            "kmeans_transform needs n_samples, n_features and n_clusters >= 1: got "
-            + String(ns)
-            + ", "
-            + String(nf)
-            + ", "
-            + String(nc)
-        )
-    var x = read_f32(x_address, ns * nf)
-    var centroids = read_f32(centroids_address, nc * nf)
-    var out = List[Float32](length=ns * nc, fill=Float32(0.0))
-    host_kmeans_transform(x, ns, nf, centroids, nc, mm, out)
-    for i in range(ns * nc):
-        op[i] = out[i]

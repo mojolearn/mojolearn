@@ -35,146 +35,30 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.label_encode import host_unique_inverse, LABEL_KIND_F64
 from model_selection.msel_split_plan_run import (
-    MselSeed, MselSplitRoute, MselSplitPlan, MselCodes, MselSizeWord, msel_size_none, msel_split_route_none,
-    msel_split_fill, msel_code_counts, MSEL_LABELS_SORTED, msel_plan_kfold, msel_plan_stratified,
-    msel_plan_group_kfold, msel_plan_strat_group, msel_plan_time_series, msel_plan_shuffle,
+    MselSplitPlan, MselCodes, msel_split_fill, msel_code_counts, MSEL_LABELS_SORTED, msel_plan_kfold,
+    msel_plan_stratified, msel_plan_group_kfold, msel_plan_strat_group, msel_plan_time_series, msel_plan_shuffle,
     msel_plan_group_shuffle, msel_plan_strat_shuffle, msel_plan_select, msel_plan_group_set,
     msel_plan_leave_one_out, msel_plan_leave_p_out, msel_repeated_check, msel_plan_repeat,
     msel_shuffle_sizes_run,
 )
 
+# The spec words (MSEL_SPEC_*, msel_spec_stratified / _has_n_splits / _grouped), MselSplitSpec and MselSides moved
+# unchanged to core/msel_split_words.mojo (lane untangle-front, 2026-12-09: core/member_schema_state.mojo's record holds
+# a cv spec, and shared code never imports family or stack code); imported back for every caller that names them here.
+from core.msel_split_words import (
+    MSEL_SPEC_NONE, MSEL_SPEC_KFOLD, MSEL_SPEC_STRATIFIED_KFOLD, MSEL_SPEC_GROUP_KFOLD,
+    MSEL_SPEC_STRATIFIED_GROUP_KFOLD, MSEL_SPEC_TIME_SERIES, MSEL_SPEC_LOO, MSEL_SPEC_LPO, MSEL_SPEC_LOGO,
+    MSEL_SPEC_LPGO, MSEL_SPEC_PREDEFINED, MSEL_SPEC_SHUFFLE, MSEL_SPEC_GROUP_SHUFFLE, MSEL_SPEC_STRATIFIED_SHUFFLE,
+    MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_REPEATED_STRATIFIED_KFOLD, MSEL_SPEC_LISTED, msel_spec_stratified,
+    msel_spec_has_n_splits, msel_spec_grouped, MselSplitSpec, MselSides, MselSeed, MselSplitRoute, MselSizeWord,
+    msel_size_none, msel_split_route_none,
+)
+
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
-#: The splitter of a spec: the public door's SPLITTER_* codes
-#: (bindings/msel_split_door.mojo), the same numbers.
-comptime MSEL_SPEC_NONE = 0
-comptime MSEL_SPEC_KFOLD = 1
-comptime MSEL_SPEC_STRATIFIED_KFOLD = 2
-comptime MSEL_SPEC_GROUP_KFOLD = 3
-comptime MSEL_SPEC_STRATIFIED_GROUP_KFOLD = 4
-comptime MSEL_SPEC_TIME_SERIES = 5
-comptime MSEL_SPEC_LOO = 6
-comptime MSEL_SPEC_LPO = 7
-comptime MSEL_SPEC_LOGO = 8
-comptime MSEL_SPEC_LPGO = 9
-comptime MSEL_SPEC_PREDEFINED = 10
-comptime MSEL_SPEC_SHUFFLE = 11
-comptime MSEL_SPEC_GROUP_SHUFFLE = 12
-comptime MSEL_SPEC_STRATIFIED_SHUFFLE = 13
-comptime MSEL_SPEC_REPEATED_KFOLD = 14
-comptime MSEL_SPEC_REPEATED_STRATIFIED_KFOLD = 15
-#: A user's (train, test) index pairs (a list, or an `_IterableCV`'s stored
-#: pairs; the door's `_IterableCV` code), read once at UNPACK.
-comptime MSEL_SPEC_LISTED = 16
-
 comptime _CHUNK = 64
 comptime _INDEX_SPAN = 16777216
-
-
-def msel_spec_stratified(kind: Int) -> Bool:
-    """The splitters that read the class labels (on a regressor, its
-    targets' values: `msel_spec_sides_targets`, lane mf-del5)."""
-    return (kind == MSEL_SPEC_STRATIFIED_KFOLD or kind == MSEL_SPEC_STRATIFIED_GROUP_KFOLD
-            or kind == MSEL_SPEC_STRATIFIED_SHUFFLE or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD)
-
-
-def msel_spec_has_n_splits(kind: Int) -> Bool:
-    """The splitters whose scikit-learn class stores an `n_splits` attribute
-    (`_BaseKFold`: the KFold family and TimeSeriesSplit; `BaseShuffleSplit`:
-    the shuffle family). LeaveOneOut, LeavePOut, the group-out splitters,
-    PredefinedSplit, the repeated splitters and an iterable store none
-    (scikit-learn's `hasattr(cv, "n_splits")` is False for them)."""
-    return (kind == MSEL_SPEC_KFOLD or kind == MSEL_SPEC_STRATIFIED_KFOLD or kind == MSEL_SPEC_GROUP_KFOLD
-            or kind == MSEL_SPEC_STRATIFIED_GROUP_KFOLD or kind == MSEL_SPEC_TIME_SERIES
-            or kind == MSEL_SPEC_SHUFFLE or kind == MSEL_SPEC_GROUP_SHUFFLE or kind == MSEL_SPEC_STRATIFIED_SHUFFLE)
-
-
-def msel_spec_grouped(kind: Int) -> Bool:
-    """The splitters that read `groups`."""
-    return (kind == MSEL_SPEC_GROUP_KFOLD or kind == MSEL_SPEC_STRATIFIED_GROUP_KFOLD or kind == MSEL_SPEC_LOGO
-            or kind == MSEL_SPEC_LPGO or kind == MSEL_SPEC_GROUP_SHUFFLE)
-
-
-struct MselSplitSpec(Copyable, Movable, Defaultable):
-    """One of our splitters as UNPACK read it (`kind` MSEL_SPEC_*; NONE: no
-    splitter). `k`: n_splits (the KFold family, TimeSeriesSplit, the
-    shuffle family's split count, a repeated splitter's per-repeat folds),
-    p (LeavePOut), n_groups (LeavePGroupsOut). `shuffle` / `seed`: the
-    KFold family's; the shuffle family and a repeated splitter draw from
-    `seed` (a repeated splitter's base seed). `repeats`: n_repeats. The
-    shuffle family's sizes after the default substitution (`test`,
-    `train`, `sum_over`, `sum_text`). TimeSeriesSplit's test_size (`ts`,
-    `has_ts`), gap and max_train_size (0: none). PredefinedSplit's test_fold
-    as sorted-order codes (`folds`, `fold_classes` of them) and the codes it
-    splits on (`wants`: every fold value but -1). `route`: the entries the
-    splitters call (pinned by the admission); `sabotage`: the door's
-    dormant negative control word. LISTED: the user's pairs (`listed_train`,
-    `listed_test`, int64 rows as given). `int_cv`: the spec stands for an
-    integer cv (an unshuffled KFold of `k` folds; its caller applies its own
-    integer rules first). `rows_helpers`: the caller's base helper table
-    (an x_linear CV member's, for its fold-id and role passes)."""
-
-    var kind: Int
-    var k: Int
-    var shuffle: Bool
-    var seed: MselSeed
-    var repeats: Int
-    var test: MselSizeWord
-    var train: MselSizeWord
-    var sum_over: Bool
-    var sum_text: String
-    var ts: Int
-    var has_ts: Bool
-    var gap: Int
-    var max_train: Int
-    var folds: List[Int32]
-    var fold_classes: Int
-    var wants: List[Int]
-    var route: MselSplitRoute
-    var sabotage: Bool
-    var listed_train: List[List[Int64]]
-    var listed_test: List[List[Int64]]
-    var int_cv: Bool
-    var rows_helpers: EntryRef
-    #: TimeSeriesSplit (lane mf-lin6, a strict reader): a max_train_size the
-    #: door could not read, and its words; raised at fit after the plan's own
-    #: refusals and only when the plan makes a split, as the door does.
-    var max_train_unread: Bool
-    var max_train_refusal: String
-    #: A MULTI-OUTPUT CLASSIFIER's StratifiedShuffleSplit (lane mf-rows8d):
-    #: the index of the first of its per-output label words in the search
-    #: plan's label words (output-major, each output's labels by class code,
-    #: each NumPy's `str` of it), the words the joined rows are made of
-    #: (`msel_joined_row_codes`); -1: none (a regressor's are its values).
-    var row_words: Int
-
-    def __init__(out self):
-        self.kind = MSEL_SPEC_NONE
-        self.k = 0
-        self.shuffle = False
-        self.seed = MselSeed(0, False)
-        self.repeats = 0
-        self.test = msel_size_none()
-        self.train = msel_size_none()
-        self.sum_over = False
-        self.sum_text = String("")
-        self.ts = 0
-        self.has_ts = False
-        self.gap = 0
-        self.max_train = 0
-        self.folds = List[Int32]()
-        self.fold_classes = 0
-        self.wants = List[Int]()
-        self.route = msel_split_route_none()
-        self.sabotage = False
-        self.listed_train = List[List[Int64]]()
-        self.listed_test = List[List[Int64]]()
-        self.int_cv = False
-        self.rows_helpers = entry_ref_unresolved()
-        self.max_train_unread = False
-        self.max_train_refusal = String("")
-        self.row_words = -1
 
 
 struct MselGroupCodes(Movable):
@@ -265,22 +149,7 @@ def msel_group_codes_run(address: Int, wide: Bool, n: Int) raises -> MselGroupCo
     return out^
 
 
-struct MselSides(Movable):
-    """Every split of one fit, in split order: the int64 train and test rows
-    of each, and one entry per splitter warning (the least populated class's
-    row count, for StratifiedKFold's "least populated class" notice)."""
-
-    var train: List[List[Int64]]
-    var test: List[List[Int64]]
-    var least: List[Int]
-
-    def __init__(out self):
-        self.train = List[List[Int64]]()
-        self.test = List[List[Int64]]()
-        self.least = List[Int]()
-
-    def splits(self) -> Int:
-        return len(self.test)
+# MselSides: core/msel_split_words.mojo (lane untangle-front, moved unchanged; imported above).
 
 
 def _least_held(codes: Int, n: Int, classes: Int) -> Int:

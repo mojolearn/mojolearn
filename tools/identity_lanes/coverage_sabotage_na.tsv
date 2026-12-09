@@ -36,7 +36,7 @@ core/array_helpers_impl.mojo:check_lengths_i64	a validator, reached only on the 
 core/hotpath_impl.mojo:count_mask_u8	its return value sizes the split outputs
 core/host_helpers_impl.mojo:all_finite_f32	a validator: its only fault refuses finite input and would mask every other arm
 core/host_helpers_impl.mojo:all_finite_f64	a validator: its only fault refuses finite input and would mask every other arm
-core/core_host_impl.mojo:nonzero_f64_count	returns a buffer size (the COO capacity)
+spectral/nonzero_host.mojo:nonzero_f64_count	returns a buffer size (the COO capacity)
 core/cast_in.mojo:cast_w64_bits	integer words also carry the pandas indexer, so a step could index out of range
 core/cast_in.mojo:label_kind_of	no fault reaches a lane: every kind sorts the fixtures' non-negative labels alike
 core/label_encode.mojo:LABEL_KIND_U64	a comptime constant; no lane passes uint64 labels

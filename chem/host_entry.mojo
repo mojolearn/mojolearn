@@ -5,7 +5,7 @@
 call (core/function_call.mojo) and by every generated adapter. Python-free: it holds the sequence the door holds
 between its UNPACK and its PACK (bindings/chem_door.mojo `chem_read_smiles` .. `chem_maxmin`, `_smiles_batch`,
 `_fp_out`) and CALLS the family's own bodies (chem/chem_host.mojo `host_read_smiles`, chem/run.mojo's request and
-`run_request_host`, chem/door_run.mojo's checks, chem/select.mojo `maxmin_seed_picks`, neighbors/fp_run.mojo
+`run_request_host`, chem/door_run.mojo's checks, chem/select.mojo `maxmin_seed_picks`, neighbors/fp_words.mojo
 `fp_metric_word` / `fp_shape_check`; the device column's typed table chem/native_entry.mojo `chem_native_v1`), never
 a copy. The door keeps its own sequence until the Python pass, which switches it here. `chem.DESCRIPTOR_NAMES` is a
 manifest constant (core/schema/constants/constants.json).
@@ -55,7 +55,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMB
 from core.member_convert import member_convert
 from core.host_parallel import host_parallelize
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
-from neighbors.fp_run import fp_metric_word, fp_shape_check
+from neighbors.fp_words import fp_metric_word, fp_shape_check  # untangle-series-stats: the words' leaf, not the run
 from chem.graph import GL
 from chem.chem_host import MolBatch, host_read_smiles, host_check
 from chem.run import ChemRequest, RUN_MORGAN, RUN_PATH, RUN_DESC, RUN_BUTINA, RUN_MAXMIN, run_request_host

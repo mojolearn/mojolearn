@@ -1216,7 +1216,11 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
                     found = k
                     break
             if found < 0:
-                if p.forms[i].enum_text.byte_length() > 0:
+                # lane fix-neural (smoke 2afcec3334: the recurrent models refused 'rmsprop', 'adagrad', 'adamw', 'lion',
+                # 'adamax', 'nadam' with "optimizer must be one of [... 'rmsprop' ...]"): a spelling form's enum_text
+                # refuses only a text NO spelling form of the union lists; one listed by a later form (one spelling
+                # form per optimizer code, sequence.json) is read there. One scan of the forms on this miss path only
+                if p.forms[i].enum_text.byte_length() > 0 and not _union_spelled(p, value.text):
                     return _refuse(validate, schema_format_at(p.forms[i].enum_text, value, e, finals, at))
                 continue
             code = p.forms[i].codes[found] if found < len(p.forms[i].codes) else Float64(found)

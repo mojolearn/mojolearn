@@ -5,7 +5,7 @@
 # moved from mcls_ranking.mojo, where they built on the Python-holding
 # `McProg`; same stage records in the same order.
 from std.memory import bitcast
-from metrics.metrics_program_plan import MetricProgramPlan
+from core.metrics_program_plan import MetricProgramPlan
 from metrics.mcls_common_run import MC_NONE
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
 from checks.numerics import pinned_mul_f64

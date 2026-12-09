@@ -186,6 +186,7 @@ def _pool(c: OracleCase, kind: Int) raises -> List[List[Float64]]:
         gs = [o[0], o[1], o[3]]
     var dx = List[Float32](length=len(x), fill=Float32(0))
     nn_cnn_backward_into(p, cnn_entry(), addr(g), gs, addr(dx))
+    _ = slot.kind  # audit fix-neural: `p` points at `slot`, whose last named use was out_shape before the backward
     var out = List[List[Float64]]()
     out.append(widen(y))
     out.append(widen(dx))
@@ -208,6 +209,8 @@ def _adaptive(c: OracleCase, maxed: Bool) raises -> List[List[Float64]]:
     var dx = List[Float32](length=len(x), fill=Float32(0))
     nn_cnn_forward_into(p, cnn_entry(), addr(x), xs, addr(y))
     nn_cnn_backward_into(p, cnn_entry(), addr(g), gs, addr(dx))
+    _ = slot.kind  # lane fix-neural (native checks 193a89cbe1: "input has 4 channels, the layer 0"): `p` points at
+    # `slot`, freed at its last named use (the pointer's construction), so the calls read a destroyed slot; kept here
     var out = List[List[Float64]]()
     out.append(widen(y))
     out.append(widen(dx))
@@ -344,6 +347,7 @@ def _dropout() raises:
     require(not same, "Dropout2d: two training forwards drew the same mask (the call counter)")
     _ = x^
     _ = g^
+    _ = slot.kind  # audit fix-neural: `p` points at `slot`, last named in the mask loop before the second forward
 
 
 def _block() raises:
@@ -376,6 +380,7 @@ def _block() raises:
         require(dx[i] == want, "BasicBlock of zero convolutions: dx word " + String(i) + " is not g where x > 0")
     _ = x^
     _ = g^
+    _ = slot.kind  # lane fix-neural: `p` points at `slot`; kept past the calls that read it (AGENTS.md part 6)
 
 
 def _unit(unit: Int) raises:

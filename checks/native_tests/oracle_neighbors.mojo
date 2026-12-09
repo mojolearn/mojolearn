@@ -30,7 +30,7 @@ from checks.native_tests.oracle_fixture import (
     OracleCase, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
 )
 from core.hostptr import f32_ptr, i32_ptr, u32_ptr
-from core.core_host_impl import knn_search_host, knn_classify_host, knn_regress_host
+from neighbors.knn_host_impl import knn_search_host, knn_classify_host, knn_regress_host
 from neighbors.knn_host_predict import KNN_HOST_WEIGHTS_UNIFORM, KNN_HOST_WEIGHTS_DISTANCE
 from neighbors.neighbors_native_driver import XnDriver
 from neighbors.nearest_centroid_plan import NcFitPlan, NcLabelCodes

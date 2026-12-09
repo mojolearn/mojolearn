@@ -56,6 +56,7 @@ stage runs across the cores or the device inside the RUN.
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 from core.entry_table import EntryRef
+from core.meta_iterimp_words import MetaIterImpSteps  # audit verify-parts: moved there, imported back
 from core.member_abi import (
     MemberPlan, MemberRef, MemberCall, MemberMatrix, member_call, member_call_from_spans, member_call_of, member_free,
     member_new, member_unsupported, member_output_dtype,
@@ -665,27 +666,8 @@ def _ridge_steps(slot: _SlotPtr, posterior: Bool) -> List[IterImpStep]:
     return steps^
 
 
-struct MetaIterImpSteps(Movable):
-    """A FITTED C IterativeImputer's imputation steps as the C attribute `imputation_sequence_` reads them (lane
-    p3-e0b; core/meta_admit_result.mojo): whether a supplied estimator fitted them (`member`; the built-in Bayesian
-    ridge keeps run words, no states), its plan and schema index, and per step the feature, its neighbours, its
-    state (still OWNED by this state: a reader clones it) and a classifier step's classes. Copied once per read."""
-    var member: Bool
-    var plan: MemberPlan
-    var index: Int
-    var states: List[Int]
-    var features: List[Int]
-    var neighbors: List[List[Int]]
-    var classes: List[List[Float32]]
-
-    def __init__(out self):
-        self.member = False
-        self.plan = MemberPlan()
-        self.index = -1
-        self.states = List[Int]()
-        self.features = List[Int]()
-        self.neighbors = List[List[Int]]()
-        self.classes = List[List[Float32]]()
+# MetaIterImpSteps moved unchanged to core/meta_iterimp_words.mojo (audit verify-parts, 2026-12-09: the shared digest
+# reads the steps through core/seam_verify.mojo); imported back at the top of this module.
 
 
 def meta_iterimp_steps(state: Int) raises -> MetaIterImpSteps:

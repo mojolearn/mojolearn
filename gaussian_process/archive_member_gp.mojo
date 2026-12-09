@@ -229,6 +229,10 @@ def archive_load_gpr(members: List[NativeArchiveDecoded], saved: String) raises 
     load.block(archive_block_f32(_B_KPARAMS, params, 1, nodes))
     load.block(archive_block_f32(_B_KSCALES, scales, 1, stored))  # last: MEMBER_IMPORT_DONE
     load.not_held(String("y_train_"))
+    # lane fix-classical (smoke 2afcec3334: "no fitted-shape reading for the Gp member family", 3 verify lanes): the
+    # loaded state's n_features_in_ (the Gp family keeps the shape its fit saw, core/member_host_surface.mojo
+    # `member_host_shape`; an import had none): d features, one target column, as the fit kept them
+    load.fitted_shape(d, 1, 0)
     return load^
 
 
@@ -339,6 +343,9 @@ def archive_load_gpc(members: List[NativeArchiveDecoded], saved: String) raises 
     load.block(fit_block^)  # last: MEMBER_IMPORT_DONE
     load.classes = k
     archive_load_classes(load, members[b[5]])
+    # lane fix-classical: the loaded state's fitted shape (d features, the one column of class codes, k classes), as
+    # the fit kept it (`archive_load_gpr`'s note)
+    load.fitted_shape(d, 1, k)
     return load^
 
 

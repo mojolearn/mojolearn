@@ -32,7 +32,7 @@ from preprocessing.scaler_fit_impl import (
     scaler_counts, scaler_counts_f32, scaler_counts_i64, scaler_counts_f64, scaler_equal_f32, scaler_equal_i64,
     scaler_merge_count_only, scaler_narrow_counts,
 )
-from preprocessing.scaler_native_api import (
+from core.scaler_native_api import (
     ScalerDriver, PrepProgramDriver, ScalerFitRequest, ScalerTransformRequest, MinMaxFitRequest,
     MinMaxTransformRequest, PrepProgramRequest, SCALER_OP_DIRECT,
 )

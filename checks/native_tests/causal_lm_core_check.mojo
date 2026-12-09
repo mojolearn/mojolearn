@@ -159,6 +159,7 @@ def run_case(index: Int) raises:
             worst = max(worst, abs(stepped[k] - whole[3 * _V + k]))
         require(worst < Float32(1e-4), label + ": step after forward differs by " + String(worst))
         require(st.positions == 4, label + ": positions " + String(st.positions))
+        _ = len(logits)  # lane fix-neural: kept past the forward that wrote through its address (AGENTS.md part 6)
     elif index == 3:
         var again = _model(False)
         var moved = _model(True)
@@ -233,6 +234,8 @@ def run_case(index: Int) raises:
             got = String(error)
         require(got.startswith("TypeError: CausalLMState: layers[0].k_cache must be a float32 array"),
                 label + ": a wrong shape gave '" + got + "'")
+        _ = len(logits)  # lane fix-neural: kept past the forward that wrote through its address (AGENTS.md part 6)
+        _ = st.positions  # lane fix-neural: `bad` views st's k_cache; st is kept past the refused construction
     elif index == 7:
         # the per-part numeric_profile dict (models/causal_lm.py load docstring; python/_numeric_profile.py resolve):
         # the canonical form drops overrides equal to the preset's, lm_head is not a TransformerBlock part
@@ -274,6 +277,7 @@ def run_case(index: Int) raises:
             worst = max(worst, abs(stepped[k] - whole[4 * _V + k]))
         require(worst < Float32(1e-4), label + ": the second step on the kept plan differs by " + String(worst))
         require(st.positions == 5, label + ": positions " + String(st.positions))
+        _ = len(logits)  # lane fix-neural: kept past the forward that wrote through its address (AGENTS.md part 6)
     else:
         var st = causal_core_allocate(m, 1, 3)
         var longer: List[Int32] = [1, 2, 3, 4]
@@ -284,6 +288,7 @@ def run_case(index: Int) raises:
         except error:
             got = String(error)
         require(got == "CausalLM: sequence exceeds allocated state capacity", label + ": '" + got + "'")
+        _ = len(logits)  # lane fix-neural: kept past the refused forward that read its address (AGENTS.md part 6)
 
 
 def _host_fixture(unit: Int) raises:

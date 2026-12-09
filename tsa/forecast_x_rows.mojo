@@ -55,7 +55,7 @@ from sequence.prophet_member_form import prophet_member_v2, FX_KIND_PROPHET
 # the x_sequence glue entries (Croston, GARCH, VAR, STL): the neural stack's table of the column, through its seam
 # (sub-lane split-stack-nn: autograd/seam_nnrt_entries.mojo; once per route, the same pointer in the single library)
 from autograd.seam_nnrt_entries import nnrt_entry_xseq_glue
-from sequence.xseq_entry_table import XS_OP_COUNT
+from core.xseq_entry_table import XS_OP_COUNT
 # the Holt-Winters operations entries (ExponentialSmoothing)
 from tsa.tsa_ops_host import tsa_hw_ops_host_v1
 from tsa.tsa_ops_device import tsa_hw_ops_device_v1

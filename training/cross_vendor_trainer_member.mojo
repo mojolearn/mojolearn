@@ -89,7 +89,7 @@ from core.member_state_table import member_state_at
 from core.result_store import ResultArray
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from parallel.parallel_entry_table import PB_OPERATION_COUNT
+from core.parallel_entry_table import PB_OPERATION_COUNT
 from parallel.parallel_base_entry_host import parallel_base_host_v1
 from parallel.parallel_base_entry_device import parallel_base_device_v1
 from core.device_work_lock import device_work_at, DeviceWorkHold

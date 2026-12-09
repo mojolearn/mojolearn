@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE PREP STACK'S COARSE ENTRIES (sub-lane split-stack-prep, round 3, 2026-12-08; the rule: x_prep/seam_prep_ids.mojo).
+"""THE PREP STACK'S COARSE ENTRIES (sub-lane split-stack-prep, round 3, 2026-12-08; the rule: core/seam_ids_prep.mojo).
 A family's route row, function plan or score that runs a whole prep-stack operation (x_prep/, preprocessing/,
 metrics/, x_metrics/) names the stack's entry through these functions. In the single library they are the entries
 themselves, inlined (@always_inline: the same pointer the row named before, no call added). A split build stages
@@ -12,7 +12,7 @@ call, per Scaler route, per Scrublet construction: the caller keeps the pointer 
 the same one indirect call through it. None is called per row, element, iteration or fitted-model call.
 """
 from core.native_descriptor_abi import NativeDescriptorCall
-from preprocessing.scaler_native_api import scaler_native_v1, prep_program_v1
+from core.scaler_native_api import scaler_native_v1, prep_program_v1
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_device import x_prep_transport_device_v1
 from x_prep.host.scorecard_host import scorecard_ops_host_v1

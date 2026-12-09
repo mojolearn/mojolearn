@@ -1,4 +1,38 @@
 {
+  "note": "THE CORE VERIFY'S REFERENCES, MERGED VIEW: derived by tools/ops/gen_verify_table.py from core/verify_references/<unit>.json (one file per unit, lane verify-parts); never edited by hand, never a source. `recorded`: the last record run's stamp",
+  "recorded": {
+    "date": "2026-12-07",
+    "report": "verify-cpu-94fd33cfac.log",
+    "commit": "94fd33cfac",
+    "library_version": "0.9.1",
+    "column": "cpu identical",
+    "schema_hash": 815358638501866117,
+    "lanes": 637,
+    "new_version": false
+  },
+  "units": {
+    "linear": {},
+    "prepsel": {},
+    "metricsfn": {},
+    "kernel": {},
+    "prob": {},
+    "trees": {},
+    "cluster": {},
+    "decomposition": {},
+    "nnmodels": {},
+    "nnsession": {},
+    "nnlayer": {},
+    "nnscvi": {},
+    "lmtok": {},
+    "lmbyte": {},
+    "lmcausal": {},
+    "series": {},
+    "stats": {},
+    "meta": {},
+    "recipe": {},
+    "evidence": {},
+    "formats": {}
+  },
   "lanes": {
     "estimator:ARDRegression": "667d9428099441cb22e929d284daf454c89f4aa8e5d3bedd7120254f8294dc7e",
     "estimator:ARIMA": "ba91eeb473a394e57b5821f08bd16c670452c4791b2295cde29ff5eaa69ebf27",
@@ -637,16 +671,5 @@
     "function:vario_estimate": "1812b296ec4fd5d30de7da463e12ddcbc56b1b2374c11806e449cb4f608345c8",
     "function:wilcoxon": "21aae624137385921642631fd66993f0544e97aaa44f01cfda5cf55c18f390b7",
     "function:woe_transform": "aaa25f043691cd8f4c0adf6c1ae96533a6d88afa79bfffe4e0d58b653f317aea"
-  },
-  "recorded": {
-    "date": "2026-12-07",
-    "report": "verify-cpu-94fd33cfac.log",
-    "commit": "94fd33cfac",
-    "library_version": "0.9.1",
-    "column": "cpu identical",
-    "schema_hash": 815358638501866117,
-    "lanes": 637,
-    "new_version": false
-  },
-  "note": "THE CORE VERIFY'S REFERENCES: one digest per lane, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand"
+  }
 }

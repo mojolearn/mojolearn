@@ -236,7 +236,7 @@
      "estimator": "LanguageModelInference", "construct_of": "LanguageModelInference",
      "make": [{"estimator": "ByteLanguageModelConfig", "construct": {"batch": 1, "length": 4, "d_model": 4, "n_heads": 2, "n_kv": 1, "head_dim": 2, "intermediate": 4, "n_layers": 1, "vocab_size": 8}}],
      "refs": {"shape": 0}, "fit": false,
-     "calls": [{"method": "loss", "arrays": [{"name": "ids", "dtype": "I32", "shape": [1, 5], "values": [1, 2, 3, 4, 5]}], "keywords": {"threaded": false}, "digest": true}]},
+     "calls": [{"method": "loss", "arrays": [{"key": "X", "dtype": "I32", "shape": [1, 5], "data": [1, 2, 3, 4, 5]}], "keywords": {"threaded": false}, "digest": true}]},
 
     {"lane": "identity.public-sparse-encode.lasso_cd", "old_case": "tools/identity_lanes/public_gap_methods.py:public-sparse-encode", "profile": "identity",
      "note": "sparse_encode algorithm 'lasso_cd' (alpha 0.125, max_iter 30); the existing lane is the threshold algorithm.",

@@ -4,14 +4,13 @@ from x_decomp.nmf import NmfArgs
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
+# the table codes and their count live together in the leaf (the decomposition rows read the count; one table,
+# one module: tools/ops/check_hand_numbers.py)
+from x_decomp.nmf_native_words import (
+    NMF_NATIVE_COUNT, NMF_MODE, NMF_VENDOR, NMF_CAPABILITIES, NMF_FIT, NMF_INVERSE,
+)
 
 comptime NMF_NATIVE_ABI = "mojolearn.nmf.native.v1"
-comptime NMF_NATIVE_COUNT = 5
-comptime NMF_MODE = 0
-comptime NMF_VENDOR = 1
-comptime NMF_CAPABILITIES = 2
-comptime NMF_FIT = 3
-comptime NMF_INVERSE = 4
 comptime NMF_CAP_FIT = 1
 comptime NMF_CAP_INVERSE = 2
 

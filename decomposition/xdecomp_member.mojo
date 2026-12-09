@@ -4308,6 +4308,34 @@ def _fa_width(asked: Int, requested: Float64, features: Int, fitted: Int) raises
     return Int(requested) if requested >= 0.5 else features
 
 
+def _query_outputs(slot: _Slot, call: _Call) raises:
+    """The size of a fitted state's schema QUERY (lane fix-classical), as the query itself writes it:
+    MinCovDet / EllipticEnvelope (kind 14) get_precision (TRANSFORM query 1, `_derived_mcd`: p x p) and mahalanobis
+    (SCORE_SAMPLES query `_MCD_QUERY_MAHALANOBIS`, `_query_mcd`: one value per X row); FactorAnalysis get_covariance /
+    get_precision (TRANSFORM queries 1 / 2, `_derived_fa`: d x d). Every other query is refused in member-ABI words
+    (the core's "not sized" refusal: its dsts are passed). `call.dst.rows` the rows, `out_cols`, float32. Once per
+    sizing call; nothing on the queries themselves."""
+    var op = call[].flags & ~(MEMBER_FAMILY_QUERY | MEMBER_FIT_OPTIONS)
+    var kind = slot[].kind()
+    call[].classes = 0
+    call[].out_dtype = MEMBER_F32
+    var square = (kind == XDECOMP_KIND_ENVELOPE and op == MEMBER_OP_TRANSFORM and call[].block == 1) or (
+        kind == XDECOMP_KIND_FA and op == MEMBER_OP_TRANSFORM and (call[].block == 1 or call[].block == 2))
+    var per_row = kind == XDECOMP_KIND_ENVELOPE and op == MEMBER_OP_SCORE_SAMPLES and (
+        call[].block == _MCD_QUERY_MAHALANOBIS)
+    if not square and not per_row:
+        raise Error("member ABI: an XDecomp member sizes no query " + String(call[].block) + " of operation "
+            + String(op))
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+    if square:
+        call[].dst.rows = slot[].features
+        call[].out_cols = slot[].features
+        return
+    call[].dst.rows = call[].x.rows
+    call[].out_cols = 1
+
+
 def _outputs(call: _Call) raises:
     """`call.out_cols` of transform / inverse_transform. Before a fit the
     transform width is known only for an integer n_components."""
@@ -4365,6 +4393,13 @@ def _outputs(call: _Call) raises:
         raise Error("NotFittedError: a " + _kind_name(kind) + " member with this n_components knows its output width "
                     + "after its fit")
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        # lane fix-classical (smoke 2afcec3334: "MinCovDet.get_precision's output is not sized by the core", 5 verify
+        # lanes): a schema query asked AS ITSELF by the core's sizing (core/member_host_door.mojo
+        # `member_host_call_result`: MEMBER_FAMILY_QUERY, `block` the query, sized only when the member answers rows).
+        # One bit test for every other OUTPUTS ask
+        _query_outputs(slot, call)
+        return
     var asked = call[].flags
     if slot[].kind() == XDECOMP_KIND_FA:
         call[].out_cols = _fa_width(asked, slot[].words[1], call[].x.cols, slot[].count if slot[].fitted else -1)

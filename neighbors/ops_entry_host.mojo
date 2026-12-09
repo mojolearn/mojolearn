@@ -20,7 +20,7 @@ from neighbors.neighbors_entry_table import (
     NB_OP_SEARCH, NB_OP_RBC_SEARCH, NB_OP_CLASSIFY_NEIGHBORS, NB_OP_REGRESS_NEIGHBORS,
     NB_CLASSIFY_NEIGHBORS_FIXED,
 )
-from core.core_host_impl import (
+from neighbors.knn_host_impl import (  # lane untangle-front: was core/core_host_impl.mojo (moved unchanged)
     knn_classify_host, knn_regress_host, radius_neighbors_count_host, radius_neighbors_fill_host,
     knn_search_host, rbc_knn_search_host, knn_classify_neighbors_host, knn_regress_neighbors_host,
 )

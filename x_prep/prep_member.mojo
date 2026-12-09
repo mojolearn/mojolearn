@@ -274,7 +274,7 @@ from x_prep.prep_x_record import (
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_MAXABS_DIRECT, _PUT_WORDS, PrepXHeld, _resident_pinned, _x_record, _gathered_record,
     _enc_arena_words, _execute, _execute_at,
 )
-from x_prep.prep_entry_table import xp_transport_call
+from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_MAXABS_FIT_DIRECT
 from x_prep.host_zero_arena import HostZeroArena
 from x_prep.robust_native_run import (

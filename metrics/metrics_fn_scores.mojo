@@ -29,7 +29,7 @@ from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.host_finite_scan import host_all_finite_f32
-from metrics.metrics_program_plan import MetricProgramPlan
+from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import metric_inputs_run
 from metrics.mcls_common_run import MC_NONE
 from metrics.mcls_ranking_run import (

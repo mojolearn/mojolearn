@@ -62,16 +62,24 @@ from model_selection.msel_helpers_calls import (
 )
 # The host-only passes linked into the splitters' unit (lane calltable-msel).
 from core.hotpath_impl_rows import group_fold_assign_i32, strat_alloc_i64, strat_group_plan_i32
-from metrics.metrics_program_plan import MetricProgramPlan
+from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
 from core.native_descriptor_call import native_descriptor_call
 from core.xmetrics_descriptor_schema import MP_MODE, MP_VENDOR
 from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE
-from x_prep.prep_entry_table import xp_transport_call
+from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
 from model_selection.msel_split_run import (
-    MSEL_SPLIT_GOLDEN, MSEL_SPLIT_NONE, MselCounterRng, MselFoldRows, msel_fold_rows_fits, msel_split_mix64,
-    msel_split_signed32, msel_shuffled_fold_rows_plan, msel_stratified_fold_rows_plan,
+    MSEL_SPLIT_NONE, MselFoldRows, msel_fold_rows_fits, msel_shuffled_fold_rows_plan, msel_stratified_fold_rows_plan,
+)
+# The size words (MSEL_SIZE_*, MselSizeWord, msel_size_none), msel_seed_refusal, MselSeed, MselSplitRoute and
+# msel_split_route_none moved unchanged to core/msel_split_words.mojo (lane untangle-front, 2026-12-09: they are the
+# field types of the splitter spec core/member_schema_state.mojo's record holds); imported back for every caller. The
+# counter RNG words of model_selection/msel_split_run.mojo are imported from their defining module too (one hop).
+from core.msel_split_words import (
+    MSEL_SIZE_NONE, MSEL_SIZE_INT, MSEL_SIZE_REAL, MSEL_SIZE_BAD, msel_seed_refusal, MselSeed, MselSplitRoute,
+    msel_split_route_none, MselSizeWord, msel_size_none, MSEL_SPLIT_GOLDEN, MselCounterRng, msel_split_mix64,
+    msel_split_signed32,
 )
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -87,89 +95,15 @@ comptime MSEL_FILL_SELECT = 6   # each split is the rows whose word is one value
 comptime MSEL_FILL_STRAT_SHUFFLE = 7  # each split is one x_metrics program
 comptime MSEL_FILL_LEAVE_ONE = 8  # split s is row s (test) against every other row (`leave_range_i64`)
 
-#: What a `_validate_shuffle_split` size word is (`MselSizeWord.kind`).
-comptime MSEL_SIZE_NONE = 0
-comptime MSEL_SIZE_INT = 1
-comptime MSEL_SIZE_REAL = 2
-comptime MSEL_SIZE_BAD = 3  # a value the door refuses as no native numeric size
-
 #: What the label codes handed to a stratified splitter are.
 comptime MSEL_LABELS_ALIGNED = 0     # sorted-order codes, one per row: first-seen order by first rows
 comptime MSEL_LABELS_SORTED = 1      # sorted-order codes: first-seen order by `first_seen_i32`
 comptime MSEL_LABELS_FIRST_SEEN = 2  # codes already in first-seen order
 
 
-def msel_seed_refusal() -> String:
-    """The words for a random_state that is not None or a non-negative int."""
-    return ("mojolearn model_selection: random_state must be None or a non-negative int; "
-            + "numpy RandomState / Generator objects are NOT IMPLEMENTED (their stream "
-            + "is numpy's, x_metrics/split.mojo DEVIATION 6108)")
-
-
 def msel_mix_seed(seed: UInt64, r: Int) -> Int:
     """`_mix_seed(seed, r)`: repeat r's seed."""
     return Int(msel_split_mix64(seed * MSEL_SPLIT_GOLDEN + UInt64(0x632BE59BD9B4E019) * UInt64(r + 1)) >> 1)
-
-
-@fieldwise_init
-struct MselSeed(ImplicitlyCopyable, Movable):
-    """A splitter's seed as UNPACK read it. `bad` is refused where the
-    splitter first draws (after its size refusals, as before), not at
-    UNPACK."""
-
-    var value: UInt64
-    var bad: Bool
-
-    def rng(self) raises -> MselCounterRng:
-        if self.bad:
-            raise Error(msel_seed_refusal())
-        return MselCounterRng(self.value, 0)
-
-
-struct MselSplitRoute(ImplicitlyCopyable, Movable):
-    """The compiled entries one split operation calls, resolved once by
-    UNPACK: the model-selection helper table and the x_metrics program
-    runner with its two range switches. An entry the splitter never calls
-    is `entry_ref_unresolved()`.
-
-    `store` (lane vdf-scope-split2, 2026-11-24): the program image has a
-    resident input store on its range route (bindings/arena_prog_run.mojo
-    `MetricRoute.store`, read once by UNPACK), so a program input may be a
-    slot of that store (`MselProgSlot`). False for the host column, a
-    CPU-only install and the four-word form.
-
-    REMOVED (lane vdf-scope-split2, 2026-11-24): the base helper table entry
-    `base`. Its last splitter calls were StratifiedKFold's past-bounds
-    assignment and fold bincount (moved to the helper table's stored-code
-    forms by lane vdf-scope-split) and StratifiedGroupKFold's
-    `bincount2_i32` (now MH_GROUP_CLASS_COUNTS_RES); UNPACK no longer
-    resolves its key."""
-
-    var helpers: EntryRef
-    var program: NativeDescriptorCall
-    var ranges: Bool
-    var output_ranges: Bool
-    var store: Bool
-
-    def __init__(out self, helpers: EntryRef, program: NativeDescriptorCall, ranges: Bool, output_ranges: Bool):
-        self.helpers = helpers
-        self.program = program
-        self.ranges = ranges
-        self.output_ranges = output_ranges
-        self.store = False
-
-    def __init__(out self, helpers: EntryRef, program: NativeDescriptorCall, ranges: Bool, output_ranges: Bool,
-                 store: Bool):
-        self.helpers = helpers
-        self.program = program
-        self.ranges = ranges
-        self.output_ranges = output_ranges
-        self.store = store and ranges
-
-
-def msel_split_route_none() -> MselSplitRoute:
-    var none = entry_ref_unresolved()
-    return MselSplitRoute(none, none.call, False, False)
 
 
 @fieldwise_init
@@ -1194,24 +1128,7 @@ def msel_plan_repeat(route: MselSplitRoute, n: Int, labels: MselCodes, form: Int
     return msel_plan_kfold(route, n, k, True, seed, False)
 
 
-@fieldwise_init
-struct MselSizeWord(Copyable, Movable):
-    """One `_validate_shuffle_split` size as UNPACK read it (lane mf-split5):
-    MSEL_SIZE_NONE, an integer (`whole`), a real (`real`, read at `bits` of
-    precision: 64 for a Python float or a float64 scalar, 32 or 16 for a
-    NumPy scalar of that width, whose product with the row count NumPy
-    rounds at that width) or a refused value; `text` is the value's `str`
-    for the refusal words."""
-
-    var kind: Int
-    var whole: Int
-    var real: Float64
-    var bits: Int
-    var text: String
-
-
-def msel_size_none() -> MselSizeWord:
-    return MselSizeWord(MSEL_SIZE_NONE, 0, 0.0, 64, String("None"))
+# MselSizeWord and msel_size_none: core/msel_split_words.mojo (lane untangle-front, moved unchanged; imported above).
 
 
 def _size_product(w: MselSizeWord, n: Int, up: Bool) raises -> Int:

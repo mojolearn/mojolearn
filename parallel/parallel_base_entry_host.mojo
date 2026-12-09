@@ -13,7 +13,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hotpath_impl_rows import ordered_fold_f32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from parallel.parallel_entry_table import (
+from core.parallel_entry_table import (
     PARALLEL_TABLE_BASE, PB_ORDERED_FOLD_F32, PB_REBASE_OFFSETS, ParallelEntryKey, parallel_check_spans,
     parallel_table_publish,
 )

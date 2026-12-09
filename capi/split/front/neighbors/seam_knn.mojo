@@ -21,7 +21,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.identity_trace import IdentityTrace
 from core.split_unit import split_unit_seam
 from core.split_unit_map import SPLIT_UNIT_NBR
-from neighbors.seam_ids import (
+from core.seam_ids_nbr import (
     SEAM_NBR_KNN_SEARCH, SEAM_NBR_KNN_SEARCH_SLOT_QUERIES, SEAM_NBR_KNN_SELF_SEARCH_SLOT,
     SEAM_NBR_KNN_SELF_SEARCH_RESIDENT, SEAM_NBR_KNN_SEARCH_DEVICE_RESIDENT, SEAM_NBR_KNN_SELF_SEARCH_DEVICE_INDICES,
     SEAM_NBR_TRUST_EMBEDDED_KNN,

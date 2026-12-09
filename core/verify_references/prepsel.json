@@ -1,0 +1,32 @@
+{
+  "unit": "prepsel",
+  "note": "THE CORE VERIFY'S REFERENCES OF UNIT prepsel (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
+  "recorded": {},
+  "lanes": {
+    "estimator:ArcsinhTransformer": "cda783b2c166f0533f6c2a0b89a9d4412229c3820f8eb1304162a689a33d4e92",
+    "estimator:Binarizer": "f0b05a9700df034051519723d98a3a21ece4f561e76a69380ede7c47d56e90af",
+    "estimator:ClippedStandardScaler": "a1aea7bb172cd7040d2d51a34f278e51c646fe04773258c5cc4c136f98dbcc04",
+    "estimator:HighlyVariableGenes": "783fd9566a078304f114c4e52b97771c1bb431dfbbebc7c6347737a8a32709d6",
+    "estimator:KBinsDiscretizer": "9e9a9d8aeaaf7f41afce2adfea6680885940bfc17fef80416c623fa940a3b46f",
+    "estimator:LabelBinarizer": "0d4e8f596daf8ab91e052ccf7f2cffffcd19379630282810405e4d41ff443e45",
+    "estimator:LabelEncoder": "07961e46cb37ac975eff4af30d8f012e9635612198fd94f7c2e936975d15b5cd",
+    "estimator:Log1pTransformer": "c59a62b1bb36f1734b0d0f5a238603fe804c269ea14e03a05775f4e07721a459",
+    "estimator:MaxAbsScaler": "aa946b4b788b551402e778b4fdbada3b9e442c12b62c4f131672ab14a3cd84e4",
+    "estimator:MultiLabelBinarizer": "c6482a4b866e5bbf3cc632f19b8961f2c8b4d5c6a561d666811dead6cf616b05",
+    "estimator:Normalizer": "16c3addcf21001da33ea7043b739eeaa2bcb09e2becbf828fa45d7911b8fb6d4",
+    "estimator:OneHotEncoder": "c4c93d788b62037fbee9e5c7c18f45dcf22ce8111fbee56ab0eb56f97d4eaa44",
+    "estimator:OrdinalEncoder": "65939b9259fa935ae2142275957e834b4c451fcd7ce5053634bc991ca3150816",
+    "estimator:PolynomialFeatures": "7d95f54b521e2b0377b299b34cdc1c855a5cb84eaeef17dc6cbcb425a2e0f05d",
+    "estimator:PowerTransformer": "f1e3d00bff76b7527aaca711e149d4d93e3f66b55d855727fc20306dadf0ac0a",
+    "estimator:QuantileTransformer": "1803821a7ea6819be9c78b200a8ff752f95481a8e904dfb6ecb16a4b7a548f21",
+    "estimator:RegressOut": "810f5c8c0daa5b7b466601f893175b58d8b63baf10f347bb00d6e8950ee1e1bb",
+    "estimator:RobustScaler": "55aca0ab5959de192d535cf2812532a4fc904b1107c655ff854129e3b3712fcc",
+    "estimator:Scrublet": "6b70da99952854f4d8257a431441ba35bc07de819508b4328c0bc0d17e70cafd",
+    "estimator:SelectKBest": "6fc3a936f6e989db706ab4d06e9950eaa7991cb4a76d5cf605e9cf7130faf931",
+    "estimator:SimpleImputer": "4cb7b49de23847ef4eb53af679206a263dc2673ce8efcb9b18879e5e4c514fe4",
+    "estimator:SplineTransformer": "d1947c4de8b71947729943448c92c37e43129d0e574568e2f2585e7dbe050b49",
+    "estimator:TargetEncoder": "55e01de83038f0e8b9578575548b440133197d7a128227dc8c92dc067f703175",
+    "estimator:TotalCountNormalizer": "2b43d19aa726467ac02393255b90e6c99c842462778994c2f997e71919c7178c",
+    "estimator:VarianceThreshold": "9ea9ad338a06b839e01584e50d4c33578534810ef99134eea016f7b052580a62"
+  }
+}

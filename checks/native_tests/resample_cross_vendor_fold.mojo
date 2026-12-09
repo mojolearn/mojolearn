@@ -31,7 +31,7 @@ field order stay in Python (boundary).
 """
 from std.memory import bitcast
 from core.entry_table import EntryRef
-from parallel.parallel_entry_table import (
+from core.parallel_entry_table import (
     parallel_fold_pair_f32,
     PARALLEL_TABLE_BASE,
     ParallelEntryKey,

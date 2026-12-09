@@ -49,7 +49,7 @@ from x_linear.device import decision_device
 from x_decomp.ops import FP
 from glm.estimator import qn_fit_host, qn_fit_ovr_host, qn_decision_function_device
 from glm.impl.linear_model.qn import QN_LOSS_LOGISTIC
-from core.device_query_x import DeviceQueryX, QueryFold
+from model_selection.device_query_x import DeviceQueryX, QueryFold
 from x_decomp.device import DevExec
 
 

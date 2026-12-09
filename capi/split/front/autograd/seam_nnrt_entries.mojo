@@ -5,26 +5,53 @@ it by tools/ops/capi_split.py, the front's "overlay"): the same names, each aski
 family unit's route rows compile none of the stack's tables. Once per route (a state's construction) or function plan;
 the unit is opened at its first use and kept (core/split_unit.mojo), and the plan then calls the entry through its
 EntryRef as the single library does: nothing is added per call. Imports no stack module."""
+from std.atomic import Atomic, Ordering
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.split_unit import split_unit_seam
+from core.shared_slot import SharedSlot
+from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
 from core.split_unit_map import SPLIT_UNIT_NNRT
 from autograd.seam_nnrt_ids import (
     SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_MODEL, NNRT_ENTRY_XSEQ_GLUE, NNRT_ENTRY_XCNN, NNRT_ENTRY_MAMBA_STATE,
     NNRT_ENTRY_BYTE_LM_SESSIONS, NNRT_ENTRY_BYTE_LM_TRAINER, NNRT_ENTRY_BYTE_LM_GLUE, NNRT_ENTRY_TRAIN_PRIMITIVE,
     NNRT_ENTRY_OPTIMIZER, NNRT_ENTRY_NN2B_FN, NNRT_ENTRY_NN2B2_IMPORT, NNRT_ENTRY_HF_CATALOG,
     NNRT_ENTRY_SESSION_MEMBER, NNRT_ENTRY_NN1_GRADCHECK, NNRT_ENTRY_NN1_SEAL, NNRT_ENTRY_MODEL_VERIFY,
+    NNRT_ENTRY_COUNT,
 )
 
 
+struct SplitNnrtEntries(Defaultable, Movable):
+    """audit-round3 (2026-12-09; capi/split/front/x_decomp/seam_linalg.mojo SplitLinalgEntries' form): the neural
+    stack unit's entry addresses per section (core/split_unit.mojo SPLIT_SECTION): `entries[section *
+    NNRT_ENTRY_COUNT + which]`, 0 until the first answer (written with a release store, read with an acquire load;
+    two first askers store the same address). A route row asking again (every construction of a neural state) is one
+    acquire load, not a unit call with two request lists. The unit is never closed, so an address stays valid."""
+    var entries: List[Int64]
+
+    def __init__(out self):
+        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
+        self.entries = List[Int64](length=SPLIT_SECTIONS * NNRT_ENTRY_COUNT, fill=Int64(0))
+
+
+comptime _ENTRIES = SharedSlot[SplitNnrtEntries, "MojolearnSplitNnrtEntriesV1", 1]
+
+
 def _nnrt_entry(which: Int) raises -> NativeDescriptorCall:
-    """Entry `which` (NNRT_ENTRY_*) of the stack unit on this library's column: its address from the unit, as the
-    thin C function type (core/split_unit.mojo `_entry_of`'s form)."""
-    var address = 0
-    var addresses: List[Int] = [Int(UnsafePointer(to=address))]
-    var ints: List[Int] = [which]
-    _ = split_unit_seam(SPLIT_UNIT_NNRT, SEAM_NNRT_ENTRY, addresses, ints^)
+    """Entry `which` (NNRT_ENTRY_*) of the stack unit on this library's column: its address from the unit at its first
+    use on this section, kept in `SplitNnrtEntries` (afterwards one acquire load), as the thin C function type
+    (core/split_unit.mojo `_entry_of`'s form)."""
+    if which < 0 or which >= NNRT_ENTRY_COUNT:
+        raise Error("RuntimeError: mojolearn core: no neural stack entry " + String(which))
+    var slot = _ENTRIES.get_or_create_ptr()
+    var at = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].entries.unsafe_ptr()) + (
+        SPLIT_SECTION * NNRT_ENTRY_COUNT + which)
+    var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](at))
     if address == 0:
-        raise Error("RuntimeError: mojolearn core: the neural stack unit has no entry " + String(which))
+        var addresses: List[Int] = [Int(UnsafePointer(to=address))]
+        var ints: List[Int] = [which]
+        _ = split_unit_seam(SPLIT_UNIT_NNRT, SEAM_NNRT_ENTRY, addresses, ints^)
+        if address == 0:
+            raise Error("RuntimeError: mojolearn core: the neural stack unit has no entry " + String(which))
+        Atomic.store[ordering=Ordering.RELEASE](at, Int64(address))
     var word = address
     var entry = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
     _ = word

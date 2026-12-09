@@ -27,6 +27,7 @@ from core.native_json_value import JsonDoc
 from autograd.model_verify_report import VerifyGiven
 from autograd.seam_nnrt_ids import SEAM_NN_SEQ_RECIPE_INTO, SEAM_NN_SEQ_RECIPE_LOAD, SEAM_NN_SEQ_FILE_REPORT
 from sequence.archive_unit_nnlayer import archive_unit_nnlayer_answer
+from sequence.front_seam_answer import front_seam_nnlayer_answer  # lane untangle-front: core/seam_door_family.mojo
 
 comptime _KIND_NONE = -1
 
@@ -113,6 +114,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
                 split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 5),
                 split_int(pp, np, 6),
                 MutPointer[VerifyGiven, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))[])
+        elif front_seam_nnlayer_answer(seam, aa, na, pp, np):  # lane untangle-front: Sequential.layers (443)
+            pass
         elif not archive_unit_nnlayer_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_archive.mojo
             raise split_not_here("nnlayer", "seam " + String(seam))
     elif operation == SPLIT_OP_REFUSAL:

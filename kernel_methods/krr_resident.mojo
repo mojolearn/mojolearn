@@ -43,7 +43,7 @@ from std.atomic import Atomic, Ordering
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.identity_trace import IdentityTrace
-from core.device_query_x import DeviceQueryX
+from model_selection.device_query_x import DeviceQueryX
 from core.query_x_held import QueryXBuffers
 from svm.impl.svm_parameter import KernelParams
 from kernel_methods.estimator import (

@@ -13,7 +13,7 @@ diff --git a/metrics/metrics_reg_run.mojo b/metrics/metrics_reg_run.mojo
 index 4bf8388b9b..5c2f485b74 100644
 --- a/metrics/metrics_reg_run.mojo
 +++ b/metrics/metrics_reg_run.mojo
-@@ -573,7 +573,7 @@ def reg_metric_request_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: In
+@@ -576,7 +576,7 @@ def reg_metric_request_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: In
          out = reg_d2_pinball_stages(r, metric_term("pinball"), alpha)
      elif metric == REG_PINBALL:
          # lane mf-score8: `_mean_error(args, "pinball", ..., alpha)`

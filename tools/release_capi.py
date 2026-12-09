@@ -365,7 +365,7 @@ class Release:
             if owed:
                 report = self.rel / "reports" / "cpu.json"
                 raise Owed("the CPU column verified with %d lane(s) that have no recorded reference (%s): record them "
-                           "(python3 tools/ops/gen_verify_table.py --record %s), commit core/verify_references.json "
+                           "(python3 tools/ops/gen_verify_table.py --record %s), commit core/verify_references/, core/verify_references.json "
                            "and core/verify_table.mojo, then `pixi run release %s --refreeze`" % (
                                len(owed), ", ".join(owed[:5]), report, self.version))
         elif not verify and not isinstance(self, Candidate):

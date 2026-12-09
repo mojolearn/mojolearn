@@ -3,7 +3,7 @@
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr as _f32_ptr, f64_ptr as _f64_ptr, i32_ptr as _i32_ptr, read_f32, copy_f32
 from svm.estimator import SvrFitOutputs, svr_fit_host_borrowed, svr_predict_host
-from core.device_query_x import QueryFold
+from model_selection.device_query_x import QueryFold
 
 
 def _c_rows(params: List[Int], slot: Int, n_rows: Int, who: String) raises -> List[Float32]:

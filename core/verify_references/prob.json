@@ -1,0 +1,24 @@
+{
+  "unit": "prob",
+  "note": "THE CORE VERIFY'S REFERENCES OF UNIT prob (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
+  "recorded": {},
+  "lanes": {
+    "estimator:BernoulliNB": "06ec7e4383912bf2d03e231a0699d05496203019e43362ba72b7471589f5ada2",
+    "estimator:CategoricalNB": "41aef103487ad73bbfe76b0f32033494b31f96b89d7f9f62874fc6f78acc8e0c",
+    "estimator:ComplementNB": "1aec7118dd888dcd4a0862471f9d4bb50d460e7301269fda01cd9891b75cca9e",
+    "estimator:ConstantKernel": "4b7dca19bc1d9b594e05ac1dbe6ceacc70c2e241c7e161efb482f2d68882d207",
+    "estimator:GaussianNB": "5e40e6ef0987a47cfce26a7cac5b5d4d5728a034b4d9aaec09c74f33bcf354f0",
+    "estimator:GaussianProcessClassifier": "836aafae290a8d0f6cb894137266262e363501489128d80d20898a2d76a7e94c",
+    "estimator:GaussianProcessRegressor": "871d0c309e88446ead35a8021d6be20e6a032bee34acda0afa8e6e254d911524",
+    "estimator:LinearDiscriminantAnalysis": "33104b18bb1cc2469ab8481b267ad66c39b34d310b6aceb0297bed4db883f391",
+    "estimator:Matern": "0dba8e08e48384330bbe30e487c89de587a32883d428c6789d1269c5d97a50e6",
+    "estimator:MinMaxKernel": "62f0e14223e0e535b87216759bdcfde405c8d790f1e7c7791a9aa59933bba949",
+    "estimator:MultinomialNB": "b3df6e846ddcff1e6953375f54706673bdfb64a902c1277af747f5993962b75a",
+    "estimator:Product": "f369601fe61486ade36efd6fbe5453af9035b90cc5633dc38e416eb37884f9e4",
+    "estimator:QuadraticDiscriminantAnalysis": "1cb8dc32c56884211e8d9eacc3dacf860f6e964ca71677af6bcf75b9b56f4702",
+    "estimator:RBF": "10adaefb84c11d2c7419783c5e478ea9b869fbbb7ade8d40359e7c0ab4ecba15",
+    "estimator:Sum": "9e234cbe9b8b105dffe0faf5d9963b29355f04515bdcaaf7d82a9cdb16968e95",
+    "estimator:TanimotoKernel": "e0262cc14586c5c1d2b9dc4770c19d410b9cf8ba82c2de4147a168ba04a58b11",
+    "estimator:WhiteKernel": "959584225e617bb0f092bb1df4ca5e25ba05ef9484a01adcf7fb7c2ddd6123fd"
+  }
+}

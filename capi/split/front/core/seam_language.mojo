@@ -6,7 +6,7 @@ from core.device_route import DeviceRoute
 from core.split_unit import (
     split_unit_seam, SEAM_BYTE_LM_MODEL_SAVE, SEAM_BYTE_LM_FROM_CHECKPOINT, SEAM_BYTE_LM_DIGEST,
 )
-from training.byte_lm_format import byte_lm_model_format_is
+from core.byte_lm_format import byte_lm_model_format_is  # lane untangle-front: words, moved to core/ (rule d)
 from core.split_unit_map import SPLIT_UNIT_LMBYTE
 
 

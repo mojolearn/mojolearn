@@ -89,7 +89,7 @@ from core.identity_trace import IdentityTrace
 from svm.impl.smosolver import SmoTrace
 from svm.impl.svc_impl import svc_fit, svc_fit_borrowed, svc_predict
 from svm.impl.svr_impl import svr_fit_borrowed, svr_predict
-from core.device_query_x import QueryFold, query_context
+from model_selection.device_query_x import QueryFold, query_context
 from svm.impl.svm_parameter import (
     C_SVC,
     EPSILON_SVR,

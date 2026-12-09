@@ -50,7 +50,7 @@ from core.fitted_resident_store import (
     fitted_resident_stats,
 )
 # TOMBSTONE: check_finite_device on the resident query (the synchronising first-non-finite scan, DEVIATION 636 text) removed 2026-11-09 by lane a7a-device-x-svm-gp-krr: the query's finite word rides back with the decisions (core/device_query_x.mojo). Never reached main: recoverable at 5b5490960d.
-from core.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
+from model_selection.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
 from svm.estimator import _family_ctx, _kernel_params, svc_predict_host, svr_predict_host
 from svm.impl.svc_impl import svc_nan_decision_error, svc_predict_batch_rows, svc_predict_dev_into
 from core.query_x_held import QUERY_X_DECISION_SLOT

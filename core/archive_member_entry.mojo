@@ -89,7 +89,7 @@ from core.seam_neural import seam_scvi_publish_late
 # written and read by its member's own bodies
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 from core.member_abi import MEMBER_BLOCK_FAMILY
-from autograd.scvi_schema import SCVI_FILE_FORMAT  # a words module (no model code)
+from core.scvi_file_format import SCVI_FILE_FORMAT  # a words module (lane untangle-front; was autograd.scvi_schema)
 
 #: the MLCKPT01 container's tag as mojolearn_model_format answers it (training/CHECKPOINT_FORMAT.md: its magic)
 comptime ARCHIVE_SEQUENTIAL_TAG = "MLCKPT01"

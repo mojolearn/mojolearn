@@ -27,7 +27,7 @@ from std.memory import unsafe_memcpy, bitcast
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.native_archive_read import NativeArchiveDecoded, native_archive_read
-from glm.native_archive_linear import native_archive_field_index
+from core.native_archive_fields import native_archive_field_index  # lane untangle-front: moved unchanged
 from core.archive_member_common import (
     archive_zip_bytes, ARCHIVE_C_PYTHON_MINOR, ARCHIVE_C_PYTHON_MICRO, ArchiveLoad, ArchiveBlock, archive_block_f64,
 )
@@ -303,7 +303,10 @@ def _item(member: NativeArchiveDecoded) raises -> SchemaValue:
         return SchemaValue(SCHEMA_VALUE_FLOAT, _F64P(unsafe_from_address=at)[], String(""))
     if d == "<f4":
         return SchemaValue(SCHEMA_VALUE_FLOAT, Float64(_F32P(unsafe_from_address=at)[]), String(""))
-    if d == "|b1":
+    # lane fix-neural (smoke 2afcec3334: "SCVI.load: member init_use_observed_lib_size has dtype <u1, not a saved
+    # setting"): the npy decoder canonicalises a saved "|b1" member to "<u1" (core/native_archive_npy.mojo:182), as
+    # core/archive_member_common.mojo:476 reads it; SCVI saves no uint8 setting, so "<u1" here is one of its bools
+    if d == "|b1" or d == "<u1":
         var b = _U8P(unsafe_from_address=at)[] != 0
         var v = SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if b else 0.0, String(""))
         return v^

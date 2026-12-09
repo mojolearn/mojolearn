@@ -5,7 +5,7 @@
 # read. No Python import (tools/python_free_dirs.sh). Lane
 # metric-programs-2 (2026-11-12): moved from mcls_classify.mojo, where they
 # built on the Python-holding `McProg`; same stage records in the same order.
-from metrics.metrics_program_plan import MetricProgramPlan
+from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run_words
 from std.memory import unsafe_memcpy
 from metrics.mcls_common_run import MC_NONE

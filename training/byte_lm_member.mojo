@@ -154,7 +154,7 @@ from training.byte_lm_glue_abi import (
     BG_ATTENTION_ARM, BG_MEMORY_PROFILE, BG_STEP_GLUE_ARM, byte_lm_glue_read_text, byte_lm_glue_read_int,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from training.byte_lm_format import byte_lm_model_format_is  # lane split-build round 2: moved there, unchanged
+from core.byte_lm_format import byte_lm_model_format_is  # lane split-build round 2: moved there, unchanged (untangle-front: then to core/)
 
 comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
 

@@ -3,7 +3,7 @@
 from std.memory import unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, copy_f32
-from core.device_query_x import QueryFold
+from model_selection.device_query_x import QueryFold
 from core.fitted_resident_store import fitted_lease_close
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError

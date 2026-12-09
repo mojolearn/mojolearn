@@ -16,6 +16,7 @@
    "core/seam_lm_verify.mojo": "capi/split/front/core/seam_lm_verify.mojo",
    "core/seam_cross_vendor.mojo": "capi/split/front/core/seam_cross_vendor.mojo",
    "core/seam_meta.mojo": "capi/split/front/core/seam_meta.mojo",
+   "core/seam_verify.mojo": "capi/split/front/core/seam_verify.mojo",
    "core/seam_meta_state.mojo": "capi/split/front/core/seam_meta_state.mojo",
    "core/seam_trees.mojo": "capi/split/front/core/seam_trees.mojo",
    "core/seam_dart.mojo": "capi/split/front/core/seam_dart.mojo",
@@ -38,7 +39,13 @@
    "neighbors/seam_entries.mojo": "capi/split/front/neighbors/seam_entries.mojo",
    "neighbors/seam_knn.mojo": "capi/split/front/neighbors/seam_knn.mojo",
    "x_ann/seam_graph.mojo": "capi/split/front/x_ann/seam_graph.mojo",
-   "x_decomp/seam_linalg.mojo": "capi/split/front/x_decomp/seam_linalg.mojo"
+   "x_decomp/seam_linalg.mojo": "capi/split/front/x_decomp/seam_linalg.mojo",
+   "gaussian_process/seam_prob.mojo": "capi/split/front/gaussian_process/seam_prob.mojo",
+   "naive_bayes/seam_nb_publish.mojo": "capi/split/front/naive_bayes/seam_nb_publish.mojo",
+   "decomposition/seam_pca_ops.mojo": "capi/split/front/decomposition/seam_pca_ops.mojo",
+   "core/seam_schema_finish.mojo": "capi/split/front/core/seam_schema_finish.mojo",
+   "core/seam_door_family.mojo": "capi/split/front/core/seam_door_family.mojo",
+   "core/seam_capi_results.mojo": "capi/split/front/core/seam_capi_results.mojo"
   },
   "function_rows": ["core/function_rows_verify_commands.mojo"]
  },
@@ -77,7 +84,7 @@
    "note": "Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral (measured 2.7 GiB)"},
   {"unit": "decomposition", "root": "capi/split/unit_decomposition.mojo",
    "member_rows": ["decomposition/member_route_rows_fam2e.mojo"],
-   "function_rows": ["x_decomp/function_rows_f3a.mojo", "x_decomp/function_rows_f3b.mojo", "x_neighbors/function_rows_f7.mojo"],
+   "function_rows": ["decomposition/function_rows_f3a.mojo", "decomposition/function_rows_f3b.mojo", "decomposition/function_rows_f7.mojo"],
    "families": [22, 31, 32, 33, 38, 42], "kind_families": [31, 32], "words_families": [22, 31, 32, 33, 38, 42],
    "note": "Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne; linalg, fft, decomposition, graph and manifold function tables (measured 6.6 GiB)"},
   {"unit": "nnmodels", "root": "capi/split/unit_nnmodels.mojo",

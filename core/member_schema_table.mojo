@@ -41,18 +41,13 @@ from core.member_schema_types import (
 )
 
 from core.seam_lm_finish import seam_byte_lm_config_finish
+from core.seam_schema_finish import seam_gaussian_process_gp_kernel_schema_finish, seam_gaussian_process_gp_schema_finish, seam_glm_linear_svm_schema_finish, seam_glm_logistic_schema_finish, seam_x_linear_sgd_schema_finish, seam_x_linear_xlinear_schema_finish, seam_xtrees_tree_schema_finish
 from core.trees_dart_words import dart_schema_finish
-from gaussian_process.gp_schema import gp_kernel_schema_finish, gp_schema_finish
-from glm.linear_svm_schema import linear_svm_schema_finish
-from glm.logistic_schema import logistic_schema_finish
-from x_linear.sgd_schema import sgd_schema_finish
-from x_linear.xlinear_schema import xlinear_schema_finish
-from xtrees.tree_schema import tree_schema_finish
 from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 283084593961887770
+comptime SCHEMA_HASH = 272278898641771213
 # The package version (capi/VERSION; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -32691,28 +32686,28 @@ def schema_finish(code: Int, kind: Int, mut words: List[Float64]) raises:
         seam_byte_lm_config_finish(kind, words)
         return
     if code == 2:
-        dart_schema_finish(kind, words)
+        seam_gaussian_process_gp_kernel_schema_finish(kind, words)
         return
     if code == 3:
-        gp_kernel_schema_finish(kind, words)
+        seam_gaussian_process_gp_schema_finish(kind, words)
         return
     if code == 4:
-        gp_schema_finish(kind, words)
+        seam_glm_linear_svm_schema_finish(kind, words)
         return
     if code == 5:
-        linear_svm_schema_finish(kind, words)
+        seam_glm_logistic_schema_finish(kind, words)
         return
     if code == 6:
-        logistic_schema_finish(kind, words)
+        seam_x_linear_sgd_schema_finish(kind, words)
         return
     if code == 7:
-        sgd_schema_finish(kind, words)
+        seam_x_linear_xlinear_schema_finish(kind, words)
         return
     if code == 8:
-        xlinear_schema_finish(kind, words)
+        seam_xtrees_tree_schema_finish(kind, words)
         return
     if code == 9:
-        tree_schema_finish(kind, words)
+        dart_schema_finish(kind, words)
         return
     raise Error("mojolearn core: no schema finish " + String(code))
 
@@ -43002,7 +42997,7 @@ def _estimator_48() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.finish = 2
+    e.finish = 9
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.drops_values = False
@@ -43462,7 +43457,7 @@ def _estimator_49() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.finish = 2
+    e.finish = 9
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.drops_values = False
@@ -60945,7 +60940,7 @@ def _estimator_113() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.finish = 4
+    e.finish = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.drops_values = False
@@ -61346,7 +61341,7 @@ def _estimator_114() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.finish = 4
+    e.finish = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.drops_values = False
@@ -61669,7 +61664,7 @@ def _estimator_115() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
-    e.finish = 3
+    e.finish = 2
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     e.drops_values = False
@@ -61714,7 +61709,7 @@ def _estimator_116() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
-    e.finish = 3
+    e.finish = 2
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     e.drops_values = False
@@ -61759,7 +61754,7 @@ def _estimator_117() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
-    e.finish = 3
+    e.finish = 2
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
     e.drops_values = False
@@ -61806,7 +61801,7 @@ def _estimator_118() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
-    e.finish = 3
+    e.finish = 2
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
     e.drops_values = False
@@ -61867,7 +61862,7 @@ def _estimator_119() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
-    e.finish = 3
+    e.finish = 2
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
     e.drops_values = False
@@ -61912,7 +61907,7 @@ def _estimator_120() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
-    e.finish = 3
+    e.finish = 2
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
     e.drops_values = False
@@ -61957,7 +61952,7 @@ def _estimator_121() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
-    e.finish = 3
+    e.finish = 2
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
     e.drops_values = False
@@ -62014,7 +62009,7 @@ def _estimator_122() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
-    e.finish = 3
+    e.finish = 2
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
     e.drops_values = False
@@ -65781,7 +65776,7 @@ def _estimator_139() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.finish = 5
+    e.finish = 4
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(5)
@@ -66062,7 +66057,7 @@ def _estimator_140() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.finish = 5
+    e.finish = 4
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(5)
@@ -73463,7 +73458,7 @@ def _estimator_174() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.finish = 6
+    e.finish = 5
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(6)
@@ -73716,7 +73711,7 @@ def _estimator_175() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.finish = 6
+    e.finish = 5
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.drops_values = False
@@ -136526,7 +136521,7 @@ def _estimator_330() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.finish = 7
+    e.finish = 6
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     e.fixed_index.append(10)
@@ -136960,7 +136955,7 @@ def _estimator_331() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.finish = 7
+    e.finish = 6
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(10)
@@ -137340,7 +137335,7 @@ def _estimator_332() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.finish = 7
+    e.finish = 6
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     e.fixed_index.append(1)
@@ -137669,7 +137664,7 @@ def _estimator_333() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.finish = 7
+    e.finish = 6
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
     e.fixed_index.append(1)
@@ -137984,7 +137979,7 @@ def _estimator_334() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.finish = 7
+    e.finish = 6
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(1)
@@ -138268,7 +138263,7 @@ def _estimator_335() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
     e.devices = 3
     e.modes = 3
-    e.finish = 7
+    e.finish = 6
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
     e.fixed_index.append(1)
@@ -148240,7 +148235,7 @@ def _estimator_375() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.finish = 9
+    e.finish = 8
     e.fit_flags = SCHEMA_FIT_FLAG_FM_FIT_FLAGS_C_CLASSIFIER
     e.mode_word = 8
     e.mode_identical = 0.0
@@ -148685,7 +148680,7 @@ def _estimator_376() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.finish = 9
+    e.finish = 8
     e.fit_flags = SCHEMA_FIT_FLAG_FM_FIT_FLAGS_C
     e.mode_word = 8
     e.mode_identical = 0.0
@@ -157881,7 +157876,7 @@ def _estimator_411() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.finish = 8
+    e.finish = 7
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     e.drops_values = False
@@ -159202,7 +159197,7 @@ def _estimator_418() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.finish = 8
+    e.finish = 7
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
     e.drops_values = False
@@ -159555,7 +159550,7 @@ def _estimator_420() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.finish = 8
+    e.finish = 7
     e.fixed_index.append(0)
     e.fixed_value.append(11.0)
     e.fixed_index.append(7)
@@ -159852,7 +159847,7 @@ def _estimator_421() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.finish = 8
+    e.finish = 7
     e.fixed_index.append(0)
     e.fixed_value.append(12.0)
     e.fixed_index.append(7)
@@ -160194,7 +160189,7 @@ def _estimator_422() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.finish = 8
+    e.finish = 7
     e.fixed_index.append(0)
     e.fixed_value.append(13.0)
     e.drops_values = False
@@ -160500,7 +160495,7 @@ def _estimator_423() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.finish = 8
+    e.finish = 7
     e.fixture = 3
     e.fixed_index.append(0)
     e.fixed_value.append(14.0)

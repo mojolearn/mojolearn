@@ -81,7 +81,7 @@ RESERVED_SHARED = {1 << 57: "lane 2", 1 << 58: "lane 4", 1 << 59: "lane 5", 1 <<
 ALLOWED_SAME_VALUE: dict[frozenset, str] = {
     frozenset(("XDECOMP_BLOCK_SINGULAR", "XDECOMP_BLOCK_RP_INVERSE")):
         "block 65 per kind: IncrementalPCA's singular_values_, the random projections' inverse_components_ "
-        "(x_decomp/xdecomp_member.mojo:114 and :189 document each kind's blocks; older than wave 5)",
+        "(decomposition/xdecomp_member.mojo:114 and :189 document each kind's blocks; older than wave 5)",
 }
 # Words that are not `call.flags` although a line names them with "flags".
 OTHER_FLAG_WORDS = re.compile(r"route\.flags|route_flags|entry\.flags|plan\.flags|packed\.flags|result\.flags|"

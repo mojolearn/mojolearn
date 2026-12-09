@@ -123,8 +123,11 @@ from core.member_route_resolve import (
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_find, MEMBER_STATE_LIBRARY,
     member_state_keep_owned,  # lane wiring-core: a construction owns the folds splitter its FOLD_PAIRS value made
-    member_state_add_index_base,  # lane wiring-core's index base step (moved to the core by old-python-core r4 R)
 )
+# audit-round3 (2026-12-09): the index base step is ONE body, core/index_base.mojo `index_base_add` (`_add_base` above,
+# the body its fault arm capi/sabotage/c_index_base_not_applied.patch breaks); the second copy old-python-core r4 had
+# put in core/member_state_table.mojo (`member_state_add_index_base`, which these calls used, so the arm broke nothing
+# the library ran) is deleted
 # lane wiring-core (parity-wiring's W6 defect): a kept RESULT owns the folds splitters its call made
 from core.result_store import result_hold_states, result_release_states
 from core.member_route_rule import (
@@ -135,7 +138,10 @@ from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_PARALLEL, MEMBER_FAMILY_CONFORMAL,
     MEMBER_FAMILY_EXPLAIN,
 )
-from conformal.conformal_held_result import conformal_held_result, conformal_held_names
+# lane untangle-front (2026-12-09): the conformal held models and CausalLM.blocks through core/seam_capi_results.mojo
+# (inlined direct calls in the single library; the family's unit in a split build), their words core/seam_front_words
+from core.seam_capi_results import seam_conformal_held_result, seam_causal_blocks_result
+from core.seam_front_words import conformal_held_names, CAUSAL_BLOCKS_NAME
 from core.member_schema import schema_find
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
@@ -237,7 +243,6 @@ from core.member_meta_archive import meta_state_save_into, meta_state_load, meta
 from core.member_construct_steps import (
     member_construct_steps, member_construct_fit, member_construct_settings_keys, member_construct_settings_values,
 )
-from transformer.causal_blocks_result import causal_blocks_result, CAUSAL_BLOCKS_NAME
 # lane core-params (rows 12, 17, 20, 26, 27, 33): param groups, get_params keys, frameworks, the call forms
 from core.member_host_params import (
     member_host_lift_groups, member_host_free_minted, member_host_param_names, member_host_framework_state,
@@ -3252,8 +3257,8 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
             schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)  # dst_dtype -1: as stored (ABI 6)
             if which >= 0 and e.attributes[which].positions and entry[].index_base != 0:
                 # lane wiring-core: the state's index base added to a read of positions, once, in the caller's dst
-                member_state_add_index_base(dst, attr.rows * max(attr.cols, 1),
-                                            dst_dtype if dst_dtype >= 0 else attr.dtype, entry[].index_base)
+                _add_base(dst, attr.rows * max(attr.cols, 1),
+                          dst_dtype if dst_dtype >= 0 else attr.dtype, entry[].index_base)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -3274,15 +3279,15 @@ def _outputs_add_base(entry: MemberStatePtr, op: Int, method_query: Int, dst: Me
         return
     var base = entry[].index_base
     if (pos & 1) != 0 and dst.data != 0:
-        member_state_add_index_base(dst.data, dst.rows * max(dst.cols, 1), dst.dtype, base)
+        _add_base(dst.data, dst.rows * max(dst.cols, 1), dst.dtype, base)
     if (pos & 2) != 0 and second.data != 0:
-        member_state_add_index_base(second.data, second.rows * max(second.cols, 1), second.dtype, base)
+        _add_base(second.data, second.rows * max(second.cols, 1), second.dtype, base)
     for k in range(len(m.out_names)):  # small-loop(the method's outputs: a handful)
         if ((pos >> k) & 1) == 0:
             continue
         for f in range(len(kept)):  # small-loop(the RESULT's fields)
             if kept[f].name == m.out_names[k]:
-                member_state_add_index_base(Int(kept[f].data.unsafe_ptr()), kept[f].count(), kept[f].dtype, base)
+                _add_base(Int(kept[f].data.unsafe_ptr()), kept[f].count(), kept[f].dtype, base)
 
 
 def _take_index_base(mut named: _Named) -> Int:
@@ -3308,14 +3313,14 @@ def _function_add_base(function: Int, outs: List[FunctionView], result: Int, bas
             continue
         if specs[k].positions:
             if visible < len(outs) and outs[visible].data != 0:
-                member_state_add_index_base(outs[visible].data, outs[visible].rows * max(outs[visible].cols, 1),
-                                            outs[visible].dtype, base)
+                _add_base(outs[visible].data, outs[visible].rows * max(outs[visible].cols, 1),
+                          outs[visible].dtype, base)
             elif result != 0:
                 var kept = result_at(result)
                 for f in range(len(kept[].arrays)):  # small-loop(the RESULT's fields)
                     if kept[].arrays[f].name == specs[k].name:
-                        member_state_add_index_base(Int(kept[].arrays[f].data.unsafe_ptr()), kept[].arrays[f].count(),
-                                                    kept[].arrays[f].dtype, base)
+                        _add_base(Int(kept[].arrays[f].data.unsafe_ptr()), kept[].arrays[f].count(),
+                                  kept[].arrays[f].dtype, base)
         visible += 1
 
 
@@ -3606,7 +3611,7 @@ def mojolearn_estimator_result(state: Int, name: Int, result: Int) abi("C") -> I
         if e.family == MEMBER_FAMILY_LM_CAUSAL and wanted == CAUSAL_BLOCKS_NAME:
             # interface version 14 (lane core-state W-CS6, row 29): CausalLM.blocks as ONE RESULT of NEW NN_BLOCK states
             # (core/causal_blocks_result.mojo, each made by the body of blocks(i)); one compare for every other family
-            var block_arrays = causal_blocks_result(entry, state)
+            var block_arrays = seam_causal_blocks_result(entry, state)
             var block_made = _result_states(block_arrays, wanted)
             member_result_form(block_arrays, wanted)
             try:
@@ -3621,7 +3626,7 @@ def mojolearn_estimator_result(state: Int, name: Int, result: Int) abi("C") -> I
         if e.family == MEMBER_FAMILY_CONFORMAL and conformal_held_names(wanted):
             # leftovers (misc-a2 W-META-ATTR): a conformal class's held estimator_ / estimators_ as fitted copies the
             # caller owns (core/conformal_held_result.mojo); one compare for every other family
-            var held_arrays = conformal_held_result(entry[].plan, entry[].state, wanted)
+            var held_arrays = seam_conformal_held_result(entry[].plan, entry[].state, wanted)
             var held_made = _result_states(held_arrays, wanted)
             member_result_form(held_arrays, wanted)  # interface version 14 (core-labels-out W4)
             try:

@@ -8,7 +8,7 @@ Python import."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.host_finite_scan import host_all_finite_f32
 from core.hostptr import f32_ptr
-from core.core_host_impl import kmeans_fit_host
+from cluster.kmeans_host_impl import kmeans_fit_host  # lane untangle-front: moved unchanged from core/core_host_impl
 from core.shared_slot import SharedSlot
 from cluster.kmeans_native_api import KMEANS_NATIVE_ABI
 from cluster.kmeans_native_host import kmeans_host_native_v1

@@ -737,7 +737,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "283084593961887770"
+.ml_schema_hash <- "272278898641771213"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, fold_pairs = 17L)
@@ -13340,7 +13340,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "integrated_brier_score" = list(arrays = c("survival_train", "survival_test", "estimate", "times"), values = c(device = "str|None"), outputs = c(score = "scalar")),
   "kpss_test" = list(arrays = c("y"), values = c(d = "int", D = "int", s = "int", pval_threshold = "float", return_statistic = "bool", device = "str|None"), outputs = c(stationary = "array", statistic = "array")),
   "select_d" = list(arrays = c("y"), values = c(D = "int", s = "int", d_max = "int|None", pval_threshold = "float", device = "str|None"), outputs = c(d = "array")),
-  "verify_lanes" = list(arrays = c(), values = c(lanes = "str|None", profile = "str|None", quick = "bool", repeats = "int", tamper = "bool", smoke = "bool", out = "str|None", as_json = "bool"), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verify_lanes" = list(arrays = c(), values = c(lanes = "str|None", profile = "str|None", quick = "bool", repeats = "int", tamper = "bool", smoke = "bool", out = "str|None", as_json = "bool", units = "str|None"), outputs = c(value = "data"), texts = list("value" = "json")),
   "verify_tamper_test" = list(arrays = c(), values = c(lanes = "str|None", as_json = "bool"), outputs = c(value = "data"), texts = list("value" = "json")),
   "verify_cross_check" = list(arrays = c(), values = c(scope = "str", lanes = "str|None", library = "str|None", as_json = "bool"), outputs = c(value = "data"), texts = list("value" = "json")),
   "verify_compare" = list(arrays = c(), values = c(a = "str", b = "str", commitment_a = "str|None", commitment_b = "str|None", challenge_commitment_a = "str|None", challenge_commitment_b = "str|None", as_json = "bool"), outputs = c(value = "data"), texts = list("value" = "json")),
@@ -15010,7 +15010,7 @@ kpss_test <- function(y, d = 0, D = 0, s = 0, pval_threshold = 0.05, return_stat
 select_d <- function(y, D = 0, s = 0, d_max = NULL, pval_threshold = 0.05, ..., device = NULL) .ml_function_call("select_d", list(y = y), list(D = D, s = s, d_max = d_max, pval_threshold = pval_threshold, device = device)[c(!missing(D), !missing(s), !missing(d_max), !missing(pval_threshold), !missing(device))], list(...))
 
 # Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-verify_lanes <- function(..., lanes = NULL, profile = NULL, quick = FALSE, repeats = 1, tamper = FALSE, smoke = FALSE, out = NULL, as_json = FALSE) .ml_function_call("verify_lanes", list(), list(lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json)[c(!missing(lanes), !missing(profile), !missing(quick), !missing(repeats), !missing(tamper), !missing(smoke), !missing(out), !missing(as_json))], list(...))
+verify_lanes <- function(..., lanes = NULL, profile = NULL, quick = FALSE, repeats = 1, tamper = FALSE, smoke = FALSE, out = NULL, as_json = FALSE, units = NULL) .ml_function_call("verify_lanes", list(), list(lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units)[c(!missing(lanes), !missing(profile), !missing(quick), !missing(repeats), !missing(tamper), !missing(smoke), !missing(out), !missing(as_json), !missing(units))], list(...))
 
 # Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
 verify_tamper_test <- function(..., lanes = NULL, as_json = FALSE) .ml_function_call("verify_tamper_test", list(), list(lanes = lanes, as_json = as_json)[c(!missing(lanes), !missing(as_json))], list(...))

@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 283084593961887770,
+  "schema_hash": 272278898641771213,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -67152,6 +67152,11 @@
             "param": "init_params",
             "kind": "str",
             "value": "random"
+          },
+          {
+            "param": "reg_covar",
+            "kind": "float",
+            "value": 0.001
           }
         ],
         "refs": [],
@@ -67933,10 +67938,9 @@
                 ]
               },
               {
-                "key": "exog",
+                "key": "X",
                 "dtype": "F32",
                 "shape": [
-                  1,
                   12,
                   2
                 ],
@@ -67980,10 +67984,9 @@
             ],
             "arrays": [
               {
-                "key": "exog",
+                "key": "X",
                 "dtype": "F32",
                 "shape": [
-                  1,
                   2,
                   2
                 ],
@@ -68054,10 +68057,9 @@
                 ]
               },
               {
-                "key": "exog",
+                "key": "X",
                 "dtype": "F32",
                 "shape": [
-                  1,
                   12,
                   2
                 ],
@@ -68101,10 +68103,9 @@
             ],
             "arrays": [
               {
-                "key": "exog",
+                "key": "X",
                 "dtype": "F32",
                 "shape": [
-                  1,
                   2,
                   2
                 ],
@@ -79158,7 +79159,18 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                3,
+                1
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -79171,7 +79183,7 @@
           {
             "param": "batch_size",
             "kind": "int",
-            "value": 12
+            "value": 1
           },
           {
             "param": "shuffle",
@@ -79198,6 +79210,9 @@
           },
           {
             "method": "relu"
+          },
+          {
+            "method": "flatten"
           },
           {
             "method": "linear",
@@ -79235,57 +79250,15 @@
             "dtype": "I64",
             "shape": [
               2,
-              24
+              3
             ],
             "data": [
               0,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11
+              0
             ],
             "key": "graph"
           }
@@ -79302,7 +79275,18 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                3,
+                1
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -79315,7 +79299,7 @@
           {
             "param": "batch_size",
             "kind": "int",
-            "value": 12
+            "value": 1
           },
           {
             "param": "shuffle",
@@ -79342,6 +79326,9 @@
           },
           {
             "method": "relu"
+          },
+          {
+            "method": "flatten"
           },
           {
             "method": "linear",
@@ -79379,57 +79366,15 @@
             "dtype": "I64",
             "shape": [
               2,
-              24
+              3
             ],
             "data": [
               0,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11
+              0
             ],
             "key": "graph"
           }
@@ -79446,7 +79391,18 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                3,
+                1
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -79459,7 +79415,7 @@
           {
             "param": "batch_size",
             "kind": "int",
-            "value": 12
+            "value": 1
           },
           {
             "param": "shuffle",
@@ -79493,6 +79449,9 @@
             "method": "relu"
           },
           {
+            "method": "flatten"
+          },
+          {
             "method": "linear",
             "values": [
               {
@@ -79528,57 +79487,15 @@
             "dtype": "I64",
             "shape": [
               2,
-              24
+              3
             ],
             "data": [
               0,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11
+              0
             ],
             "key": "graph"
           }
@@ -79595,7 +79512,18 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                3,
+                1
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -79608,7 +79536,7 @@
           {
             "param": "batch_size",
             "kind": "int",
-            "value": 12
+            "value": 1
           },
           {
             "param": "shuffle",
@@ -79642,6 +79570,9 @@
             "method": "relu"
           },
           {
+            "method": "flatten"
+          },
+          {
             "method": "linear",
             "values": [
               {
@@ -79677,57 +79608,15 @@
             "dtype": "I64",
             "shape": [
               2,
-              24
+              3
             ],
             "data": [
               0,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11
+              0
             ],
             "key": "graph"
           }
@@ -79744,7 +79633,18 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                3,
+                1
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -79757,7 +79657,7 @@
           {
             "param": "batch_size",
             "kind": "int",
-            "value": 12
+            "value": 1
           },
           {
             "param": "shuffle",
@@ -79832,6 +79732,9 @@
             ]
           },
           {
+            "method": "flatten"
+          },
+          {
             "method": "linear",
             "values": [
               {
@@ -79867,57 +79770,15 @@
             "dtype": "I64",
             "shape": [
               2,
-              24
+              3
             ],
             "data": [
               0,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11
+              0
             ],
             "key": "graph"
           }
@@ -80697,9 +80558,9 @@
             "method": "load_state_dict",
             "arrays": [
               {
-                "key": "sd",
+                "key": "state",
                 "ref": "$sd",
-                "field": "*"
+                "field": "*dict"
               }
             ]
           },
@@ -80957,9 +80818,9 @@
             "method": "load_state_dict",
             "arrays": [
               {
-                "key": "sd",
+                "key": "state",
                 "ref": "$sd",
-                "field": "*"
+                "field": "*dict"
               }
             ]
           },
@@ -81232,9 +81093,9 @@
             "method": "load_state_dict",
             "arrays": [
               {
-                "key": "sd",
+                "key": "state",
                 "ref": "$sd",
-                "field": "*"
+                "field": "*dict"
               }
             ]
           },
@@ -81494,7 +81355,7 @@
               {
                 "key": "sd",
                 "ref": "$sd",
-                "field": "*"
+                "field": "*dict"
               }
             ]
           },
@@ -81754,7 +81615,7 @@
               {
                 "key": "sd",
                 "ref": "$sd",
-                "field": "*"
+                "field": "*dict"
               }
             ]
           },
@@ -82014,7 +81875,7 @@
               {
                 "key": "sd",
                 "ref": "$sd",
-                "field": "*"
+                "field": "*dict"
               }
             ]
           },
@@ -82274,7 +82135,7 @@
               {
                 "key": "sd",
                 "ref": "$sd",
-                "field": "*"
+                "field": "*dict"
               }
             ]
           },
@@ -82534,7 +82395,7 @@
               {
                 "key": "sd",
                 "ref": "$sd",
-                "field": "*"
+                "field": "*dict"
               }
             ]
           },
@@ -82824,7 +82685,7 @@
               {
                 "key": "sd",
                 "ref": "$sd",
-                "field": "*"
+                "field": "*dict"
               }
             ]
           },
@@ -88155,10 +88016,10 @@
               "outputs": [
                 [
                   "y1",
-                  "I64",
+                  "BOOL",
                   [
-                    "a",
-                    "b"
+                    2,
+                    3
                   ]
                 ],
                 [
@@ -88236,13 +88097,16 @@
               ],
               "nodes": [
                 [
-                  "NonZero",
+                  "Cast",
                   [
                     "x"
                   ],
                   [
                     "y1"
-                  ]
+                  ],
+                  {
+                    "to": 9
+                  }
                 ],
                 [
                   "NonMaxSuppression",
@@ -132854,13 +132718,13 @@
             "method": "loss",
             "arrays": [
               {
-                "name": "ids",
+                "key": "X",
                 "dtype": "I32",
                 "shape": [
                   1,
                   5
                 ],
-                "values": [
+                "data": [
                   1,
                   2,
                   3,
@@ -135627,7 +135491,7 @@
       "name": "identity.x-prep-total-count-normalizer",
       "verify": {
         "estimator": "TotalCountNormalizer",
-        "fixture": "counts",
+        "fixture": "square",
         "fit_method": "fit",
         "fit_form": "xy",
         "before_fit": false,
@@ -135641,7 +135505,7 @@
           {
             "param": "max_fraction",
             "kind": "float",
-            "value": 0.25
+            "value": 0.65
           }
         ],
         "refs": [],
@@ -161760,7 +161624,20 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                2,
+                2,
+                2,
+                2
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [
           {
@@ -161937,7 +161814,20 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                1,
+                2,
+                2,
+                2
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [
           {
@@ -162121,7 +162011,20 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                1,
+                4,
+                4,
+                4
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [
           {
@@ -163946,7 +163849,7 @@
             ]
           },
           {
-            "method": "train_step",
+            "method": "fit",
             "tamper": true,
             "arrays": [
               {
@@ -163976,6 +163879,21 @@
               }
             ],
             "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 1
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 8
+              },
+              {
+                "key": "shuffle",
+                "kind": "bool",
+                "integer": 0
+              },
               {
                 "key": "seed",
                 "kind": "int",
@@ -164060,7 +163978,7 @@
             ]
           },
           {
-            "method": "train_step",
+            "method": "fit",
             "tamper": true,
             "arrays": [
               {
@@ -164090,6 +164008,21 @@
               }
             ],
             "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 1
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 8
+              },
+              {
+                "key": "shuffle",
+                "kind": "bool",
+                "integer": 0
+              },
               {
                 "key": "seed",
                 "kind": "int",
@@ -164463,7 +164396,18 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                6,
+                4
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -164628,7 +164572,18 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                6,
+                4
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -167815,9 +167770,11 @@
             "estimator": "ParamGroup",
             "construct": [
               {
-                "param": "params",
-                "kind": "str",
-                "value": "2.weight"
+                "param": "layers",
+                "kind": "numbers",
+                "value": [
+                  2
+                ]
               },
               {
                 "param": "lr",
@@ -167916,7 +167873,9 @@
               },
               {
                 "key": "param_groups",
-                "ref": "make:0"
+                "refs": [
+                  "make:0"
+                ]
               },
               {
                 "key": "no_decay",
@@ -167945,9 +167904,11 @@
             "estimator": "ParamGroup",
             "construct": [
               {
-                "param": "params",
-                "kind": "str",
-                "value": "2.weight"
+                "param": "layers",
+                "kind": "numbers",
+                "value": [
+                  2
+                ]
               },
               {
                 "param": "lr",
@@ -168051,7 +168012,9 @@
               },
               {
                 "key": "param_groups",
-                "ref": "make:0"
+                "refs": [
+                  "make:0"
+                ]
               },
               {
                 "key": "no_decay",
@@ -168080,9 +168043,11 @@
             "estimator": "ParamGroup",
             "construct": [
               {
-                "param": "params",
-                "kind": "str",
-                "value": "2.weight"
+                "param": "layers",
+                "kind": "numbers",
+                "value": [
+                  2
+                ]
               },
               {
                 "param": "lr",
@@ -168191,7 +168156,9 @@
               },
               {
                 "key": "param_groups",
-                "ref": "make:0"
+                "refs": [
+                  "make:0"
+                ]
               },
               {
                 "key": "no_decay",
@@ -168935,12 +168902,14 @@
           },
           {
             "param": "size",
-            "kind": "numbers",
-            "value": [
-              2,
-              4,
-              4
-            ]
+            "kind": "integers",
+            "value": {
+              "integers": [
+                2,
+                4,
+                4
+              ]
+            }
           },
           {
             "param": "depth",
@@ -169295,12 +169264,14 @@
           },
           {
             "param": "size",
-            "kind": "numbers",
-            "value": [
-              2,
-              4,
-              4
-            ]
+            "kind": "integers",
+            "value": {
+              "integers": [
+                2,
+                4,
+                4
+              ]
+            }
           },
           {
             "param": "depth",
@@ -170164,12 +170135,14 @@
           },
           {
             "param": "size",
-            "kind": "numbers",
-            "value": [
-              4,
-              4,
-              4
-            ]
+            "kind": "integers",
+            "value": {
+              "integers": [
+                4,
+                4,
+                4
+              ]
+            }
           },
           {
             "param": "depth",
@@ -177144,73 +177117,77 @@
             "as": "$b"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "state",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   4
+                ],
+                "data": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 0.0
               }
             ],
             "as": "$rm"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "state",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   4
+                ],
+                "data": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 1.0
               }
             ],
             "as": "$rv"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "state",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   4
+                ],
+                "data": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 0.0
               }
             ],
             "as": "$im"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "state",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   4
+                ],
+                "data": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 1.0
               }
             ],
             "as": "$iv"
@@ -204482,7 +204459,7 @@
               {
                 "key": "units",
                 "kind": "int",
-                "integer": 4
+                "integer": 3
               }
             ]
           },
@@ -208326,7 +208303,7 @@
               {
                 "key": "memory",
                 "kind": "int",
-                "integer": 0
+                "integer": 2
               }
             ]
           },
@@ -213697,6 +213674,10 @@
                 ]
               },
               {
+                "key": "lengths",
+                "absent": true
+              },
+              {
                 "key": "target_lengths",
                 "dtype": "I64",
                 "shape": [
@@ -214470,6 +214451,55 @@
                 "key": "lr",
                 "kind": "float",
                 "number": 0.125
+              }
+            ]
+          },
+          {
+            "method": "loss_and_grads",
+            "tamper": true,
+            "as": "$lg",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  2
+                ],
+                "data": [
+                  0.25,
+                  -0.5,
+                  0.75,
+                  0.125
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "F32",
+                "shape": [
+                  2
+                ],
+                "data": [
+                  0.25,
+                  0.5
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 7
+              }
+            ]
+          },
+          {
+            "method": "apply_gradients",
+            "arrays": [
+              {
+                "key": "grads",
+                "ref": "$lg",
+                "field": "grads"
               }
             ]
           },
@@ -239352,7 +239382,7 @@
         {
           "key": "max_dist",
           "kind": "float",
-          "number": 2.0
+          "number": 1.2
         },
         {
           "key": "n_steps",

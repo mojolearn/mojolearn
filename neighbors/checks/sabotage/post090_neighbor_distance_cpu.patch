@@ -1,7 +1,7 @@
-diff --git a/core/core_host_impl.mojo b/core/core_host_impl.mojo
---- a/core/core_host_impl.mojo
-+++ b/core/core_host_impl.mojo
-@@ -114,7 +114,7 @@
+diff --git a/neighbors/knn_host_impl.mojo b/neighbors/knn_host_impl.mojo
+--- a/neighbors/knn_host_impl.mojo
++++ b/neighbors/knn_host_impl.mojo
+@@ -71,7 +71,7 @@
      # pyglue-numeric: the Python wrapper negated them)
      var neg = metric == DIST_INNER_PRODUCT
      for i in range(nq * kk):
@@ -10,7 +10,7 @@ diff --git a/core/core_host_impl.mojo b/core/core_host_impl.mojo
          xp[i] = out_idx[i]
 
 
-@@ -495,7 +495,7 @@
+@@ -452,7 +452,7 @@
          var dp = f32_ptr(dist_address)
          for p in range(nnz):
              xp[p] = cols[p]

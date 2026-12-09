@@ -2,7 +2,7 @@
 """Typed Cholesky archive schema, saved scalar state and metadata bytes."""
 from std.memory import bitcast
 from core.native_archive_read import NativeArchiveDecoded
-from glm.native_archive_linear import native_archive_string, native_archive_exact
+from core.native_archive_fields import native_archive_string, native_archive_exact  # lane untangle-front
 from core.native_archive_scalar_text import archive_data_word
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_string, archive_uint
 

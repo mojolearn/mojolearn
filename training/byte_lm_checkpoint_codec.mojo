@@ -32,7 +32,7 @@ core's existing parallel code (`all_finite_f32`, core/byte_checkpoint_native_run
 from std.math import isfinite
 from std.memory import unsafe_memcpy
 from core.host_helpers_impl import all_finite_f32
-from training.byte_lm_format import BYTE_LM_JSON_SCHEMA
+from core.byte_lm_format import BYTE_LM_JSON_SCHEMA
 from core.native_json_value import (
     JsonDoc, json_parse, json_parse_unique, json_member, json_kind, json_count, json_item, json_string, json_escape_into,
     JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT,

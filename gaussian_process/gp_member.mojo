@@ -142,7 +142,7 @@ from core.member_families import MEMBER_FAMILY_GP
 from core.member_notices import member_notice_add, MEMBER_NOTICE_GP_RIDGE, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from preprocessing.scaler_native_api import ScalerDriver, PrepProgramDriver, SCALER_OP_DIRECT
+from core.scaler_native_api import ScalerDriver, PrepProgramDriver, SCALER_OP_DIRECT
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime _CHUNK = 256
@@ -2102,6 +2102,40 @@ def _gp_outputs(call: _Call, classifier: Bool, classes: Int) raises:
     call[].classes = 0
 
 
+def _gp_query_outputs(slot: _Slot, call: _Call, classifier: Bool) raises:
+    """The size of a fitted state's family query for the core's sizing ask (lane fix-classical; core/member_host_door.mojo
+    `member_host_call_result` asks a query with no schema size rule AS ITSELF and takes the member's rows): the
+    regressor's COVARIANCE (predict_cov: n x n, the mean its rank-1 second output) and SAMPLE (sample_y: n x
+    n_samples, option word 0); the classifier's LATENT (latent_mean_and_variance: n x 1, the variance its second).
+    Unfitted: the query's own words (`_family_query`, `_gpc_family_query`). Every other query (LML: a RESULT the core
+    keeps) is refused in member-ABI words, the core's "not sized" refusal. Float32. Once per sizing call."""
+    var which = call[].block
+    if not slot[].fitted:
+        if classifier:
+            _gpc_family_query(slot, call)  # raises the unfitted state's words (no query runs unfitted)
+        else:
+            _family_query(slot, call)
+    var q = call[].x.rows
+    call[].classes = 0
+    call[].out_dtype = MEMBER_F32
+    if classifier and which == GP_QUERY_LATENT:
+        call[].dst.rows = q
+        call[].out_cols = 1
+        return
+    if not classifier and which == GP_QUERY_COVARIANCE:
+        call[].dst.rows = q
+        call[].out_cols = q
+        return
+    if not classifier and which == GP_QUERY_SAMPLE:
+        var samples = 1
+        if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
+            samples = Int(_F64P(unsafe_from_address=call[].params)[0])
+        call[].dst.rows = q
+        call[].out_cols = samples
+        return
+    raise Error("member ABI: a Gp member sizes no family query " + String(which))
+
+
 def _gp_member(operation: Int, address: Int) raises -> Int:
     """FOLDS (lane vdf-scope-gp): MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE on a
     GPU route whose every operation of the kind reads THE FOLD X WORD
@@ -2270,6 +2304,11 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
         # FIT NOTICES, by name, either kind (the classifier's are empty).
         call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
                                   MEMBER_NOTICE_WORDS, MEMBER_F64)
+        return 0
+    if operation == MEMBER_OP_OUTPUTS and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        # lane fix-classical (smoke 2afcec3334: "GaussianProcessRegressor.predict_cov's output is not sized by the core",
+        # 4 verify lanes): a family query asked as itself by the core's sizing. One bit test for every other ask
+        _gp_query_outputs(slot, call, classifier)
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         _gp_outputs(call, classifier, slot[].classes if slot[].classes > 0 else call[].classes)

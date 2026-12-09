@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(283084593961887770LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(272278898641771213LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -19950,11 +19950,13 @@ struct verify_lanes_params {
     std::optional<Value> out;
     /// bool, default False: Print the evidence document instead of the human report.
     std::optional<Value> as_json;
+    /// str or None, default None: Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both.
+    std::optional<Value> units;
 
     /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
     detail::Pack pack() const {
         detail::Pack pack_values;
-        pack_values.reserve(8);
+        pack_values.reserve(9);
         if (lanes) pack_values.add("lanes", *lanes);
         if (profile) pack_values.add("profile", *profile);
         if (quick) pack_values.add("quick", *quick);
@@ -19963,12 +19965,13 @@ struct verify_lanes_params {
         if (smoke) pack_values.add("smoke", *smoke);
         if (out) pack_values.add("out", *out);
         if (as_json) pack_values.add("as_json", *as_json);
+        if (units) pack_values.add("units", *units);
         return pack_values;
     }
 };
 
 /// Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-/// Python: verify_lanes(*, lanes=None, profile=None, quick=False, repeats=1, tamper=False, smoke=False, out=None, as_json=False). Returns the array value (U8 [m]).
+/// Python: verify_lanes(*, lanes=None, profile=None, quick=False, repeats=1, tamper=False, smoke=False, out=None, as_json=False, units=None). Returns the array value (U8 [m]).
 inline AnyArray verify_lanes(const verify_lanes_params &params = verify_lanes_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verify_lanes");  // found once per process
     detail::Pack values = params.pack();

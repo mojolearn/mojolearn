@@ -145,7 +145,13 @@ from core.member_families import (
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_NEIGHBORS, member_family_name,
 )
-from neighbors.member_outlier_label import outlier_label_block
+# lane untangle-front (2026-12-09): the door's four family calls (the outlier label, TargetEncoder's splits and cv
+# capture, Sequential.layers) through core/seam_door_family.mojo: inlined direct calls in the single library, the
+# family's unit in a split build; each once per fit, construction or property read
+from core.seam_door_family import (
+    seam_outlier_label_block, seam_prep_target_splits, seam_prep_target_cv_capture, seam_sequential_layers_result,
+)
+from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
 from core.host_parallel import host_parallelize
@@ -161,8 +167,7 @@ from core.member_partial_classes import (
     member_partial_classes_refused, member_partial_classes_codes, member_partial_labels, member_labels_given_order,
     member_labels_given_value, member_labels_in_order,
 )
-from model_selection.split_grid import split_grid_words
-from x_prep.prep_target_splits import PrepSplitsHeld, prep_target_splits, prep_target_cv_capture
+from core.split_grid_words import split_grid_words  # lane untangle-front: moved unchanged out of model_selection/
 from core.gbdt_names import gbdt_schema_names  # lane split-seams-a: the model-free alias table (moved unchanged)
 from core.member_names import member_feature_names
 from core.member_schema_state import (
@@ -174,7 +179,7 @@ from core.member_schema_state import (
 from core.seam_metrics import (
     seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2, seam_score_r2_weighted,
 )
-from metrics.metrics_reg_run import reg_check_weights
+from core.reg_check_weights import reg_check_weights  # lane untangle-front: moved unchanged out of metrics/
 from core.member_route_resolve import member_route_refusal, member_route_serves
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_decode_rows, member_labels_codes,
@@ -219,8 +224,8 @@ from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
 # lane split-seams-a: through core/seam_sequence.mojo (inlined direct calls; the nnmodels unit in a split build)
 from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_state_dict
-# lane wire6 (genfix3's open item): Sequential.layers as the old package's tuples, names included
-from autograd.sequential_layers_result import sequential_layers_result, SEQUENTIAL_LAYERS_QUERY
+# lane wire6 (genfix3's open item): Sequential.layers as the old package's tuples, names included (lane untangle-front:
+# through core/seam_door_family.mojo, imported above)
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 from core.member_families import MEMBER_FAMILY_NN_OPTIM  # old-python-core r2 F13 (`_optim_device_word`)
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
@@ -1370,7 +1375,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if (plan.family == MEMBER_FAMILY_NEIGHBORS and record.kind == _NB_RADIUS_CLASSIFIER and len(settings) > 5
             and settings[5] == 2.0):
         var n_out = max(len(classes), 1) if labels else max(call.y.cols, 1)
-        outlier_pairs = outlier_label_block(record, classes, 0 if labels else call.classes, n_out)
+        outlier_pairs = seam_outlier_label_block(record, classes, 0 if labels else call.classes, n_out)
         outlier_ptrs.append(Int(outlier_pairs.unsafe_ptr()))
         call.arrays = Int(outlier_ptrs.unsafe_ptr())
         call.array_count = 1
@@ -1490,7 +1495,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # compare for every other fit
     var splits_held = PrepSplitsHeld()
     if plan.family == MEMBER_FAMILY_PREP and call.fit_output == MEMBER_OP_TRANSFORM and named >= 0:
-        _ = prep_target_splits(record, call, est, splits_held)
+        _ = seam_prep_target_splits(record, call, est, splits_held)
     try:
         _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):
@@ -2054,7 +2059,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         # layer's NAME included (core/sequential_layers_result.mojo), never codes an adapter maps. One family compare
         # for every other call (the one above already paid it)
         _pending_refuse(record, operation, query)
-        sequential_layers_result(plan, call.state, result)
+        seam_sequential_layers_result(plan, call.state, result)
         return
     if sparse_given(call.x):
         # lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): a method of "output": "csr" answers a sparse X's result as RESULT
@@ -2429,7 +2434,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     var second = MemberMatrix()
     var second_cols = 0
     var second_dtype = MEMBER_F32
-    if len(method.out_dtypes) > 1:
+    # lane fix-classical (smoke 2afcec3334: "a PLSRegression member reads the second operand as a dense host float32
+    # view", 7 verify lanes): a second output written under MEMBER_PAIRED (`second_in_weights`: PLS / CCA transform's
+    # y_scores, inverse_transform's y_reconstructed) exists only when the call gives y, as scikit-learn returns x_scores
+    # alone for transform(X); lent without y, it made the member read an absent y. One compare per call of this path
+    var has_second = len(method.out_dtypes) > 1 and (not method.second_in_weights or call.y.given())
+    if has_second:
         second_dtype = method.out_dtypes[1] if method.out_dtypes[1] >= 0 else MEMBER_F32
         second_cols = 1 if (len(method.out_ranks) > 1 and method.out_ranks[1] == 1) else cols
         second_bytes = List[UInt8](length=max(rows * second_cols * member_dtype_bytes(second_dtype), 8), fill=UInt8(0))
@@ -2445,7 +2455,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         kept.append(ResultArray(name0^, dtype, 1, rows, 0, first^))
     else:
         kept.append(ResultArray(name0^, dtype, 2, rows, cols, first^))
-    if len(method.out_dtypes) > 1:
+    if has_second:
         var name1 = method.out_names[1].copy() if len(method.out_names) > 1 else method.name + "_1"
         if second_cols == 1 and len(method.out_ranks) > 1 and method.out_ranks[1] == 1:
             kept.append(ResultArray(name1^, second_dtype, 1, rows, 0, second_bytes^))
@@ -3550,7 +3560,7 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     if plan.family == MEMBER_FAMILY_PREP:
         # TargetEncoder's cv splitter, its spec copied now (lane parity-large-a round 2; once per construction or
         # set_params, a scan of the few named values; one family compare for every other state)
-        prep_target_cv_capture(record)
+        seam_prep_target_cv_capture(record)
     record.role = e.role
     record.aux_eval_x = e.aux_eval_x  # UMAP's init array lent in eval_x (M-MANI SN3)
     record.forget_at = member_forget_point(e.name)  # decision (p): where a refit of this class forgets (once)
