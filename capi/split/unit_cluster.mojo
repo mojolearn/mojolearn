@@ -37,7 +37,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         return
     if member_admit_cluster_answer(seam, aa, na, pp, np):
         return
-    if front_seam_cluster_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_door_family.mojo (410)
+    if front_seam_cluster_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_door_family.mojo (440)
         return
     raise split_not_here("cluster", "seam " + String(seam))
 

@@ -14,7 +14,7 @@ from core.split_unit_map import SPLIT_UNIT_PROB
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_prob import verify_prob_answer
 from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
-# lane untangle-front: the front's schema-finish seams of the GP family (core/seam_schema_finish.mojo, ids 400-401)
+# lane untangle-front: the front's schema-finish seams of the GP family (core/seam_schema_finish.mojo, ids 430-431)
 from core.split_unit import SPLIT_OP_SEAM
 from gaussian_process.front_seam_answer import front_seam_prob_answer
 

@@ -55,7 +55,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         return
     if host_forest_admit_answer(seam, aa, na, pp, np):
         return
-    if front_seam_trees_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_schema_finish.mojo (406)
+    if front_seam_trees_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_schema_finish.mojo (436)
         return
     raise split_not_here("trees", "seam " + String(seam))
 

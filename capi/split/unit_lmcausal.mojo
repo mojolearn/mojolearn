@@ -33,7 +33,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
             _SP(unsafe_from_address=split_int(aa, na, 0))[], _SP(unsafe_from_address=split_int(aa, na, 1))[],
             _SP(unsafe_from_address=split_int(aa, na, 2))[], _SP(unsafe_from_address=split_int(aa, na, 3))[],
             _SP(unsafe_from_address=split_int(aa, na, 4))[])
-    elif front_seam_lmcausal_answer(seam, aa, na, pp, np):  # lane untangle-front: CausalLM.blocks (415)
+    elif front_seam_lmcausal_answer(seam, aa, na, pp, np):  # lane untangle-front: CausalLM.blocks (445)
         pass
     else:
         raise split_not_here("lmcausal", "seam " + String(seam))

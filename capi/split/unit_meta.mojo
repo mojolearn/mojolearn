@@ -120,7 +120,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         parallel_member_attach(split_int(pp, np, 1), record[], keys[], values[])
     elif seam == SEAM_PAR_TWIN_RELEASE:
         par_twin_release_handle(split_int(pp, np, 1))
-    elif front_seam_meta_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_capi_results.mojo (414)
+    elif front_seam_meta_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_capi_results.mojo (444)
         pass
     elif not split_member_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_split.mojo
         raise split_not_here("meta", "seam " + String(seam))

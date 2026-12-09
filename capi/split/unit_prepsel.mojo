@@ -15,7 +15,7 @@ from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_prepsel import verify_prepsel_answer
 from core.split_unit import SPLIT_OP_SEAM
 from x_prep.member_admit_prepsel import member_admit_prepsel_answer
-from x_prep.front_seam_answer import front_seam_prepsel_answer  # lane untangle-front: TargetEncoder's cv (411-412)
+from x_prep.front_seam_answer import front_seam_prepsel_answer  # lane untangle-front: TargetEncoder's cv (441-442)
 from x_prep.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
 
 
