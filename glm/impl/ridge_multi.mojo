@@ -15,11 +15,8 @@ reference solve's last two ops, glm/impl/ridge.mojo). Y arrives row-major
 kernels, one thread per row. predict is one kernel, one thread per row,
 every target's dot product and intercept, written row-major (n x m).
 """
-from core.classical_fast_nvamd import CF_MULTIOUT_RIDGE
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.xtdz_coalesced import column_mean_launch, xty_launch
 from gemm.gemm import gemv_n
 from core.identity_trace import IdentityTrace

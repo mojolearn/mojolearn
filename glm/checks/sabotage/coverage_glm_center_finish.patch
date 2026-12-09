@@ -134,7 +134,7 @@ diff --git a/glm/impl/ridge_multi.mojo b/glm/impl/ridge_multi.mojo
 index aee4e0a576..ba0f31959a 100644
 --- a/glm/impl/ridge_multi.mojo
 +++ b/glm/impl/ridge_multi.mojo
-@@ -311,6 +311,8 @@ def ridge_predict_multi_buf(
+@@ -307,6 +307,8 @@ def ridge_predict_multi_buf(
      var hout = ctx.enqueue_create_host_buffer[DType.float32](n_rows * n_targets)
      ctx.enqueue_copy(dst_ptr=hout.unsafe_ptr(), src_buf=out_buf)
      ctx.synchronize()
