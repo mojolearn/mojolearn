@@ -208,90 +208,15 @@ static int64_t nn2a_attr_size(int64_t state, const char *name) {
     return r * c;
 }
 
-static void nn2a_sequential_regressor_case(void) {
-    int64_t fa = -1, fb = -1;
-    int64_t a = nn2a_mlp(1, "mse", &fa);
-    int64_t b = nn2a_mlp(1, "mse", &fb);
-    OK(nn2a_fit(fa, a, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
-    OK(nn2a_fit(fb, b, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
-    /* params_: linear(3 -> 8) weight and bias, linear(8 -> 1) weight and bias (the class docstring's layout) */
-    CHECK(nn2a_attr_size(a, "params_") == 3 * 8 + 8 + 8 * 1 + 1, "Sequential params_ holds %lld values, not 41",
-          (long long)nn2a_attr_size(a, "params_"));
-    CHECK(nn2a_attr_size(a, "loss_curve_") == 5, "loss_curve_ holds one loss per epoch (5)");
-    char da[128], db[128];
-    nn2a_digest(fa, a, da, sizeof da);
-    nn2a_digest(fb, b, db, sizeof db);
-    CHECK(da[0] != '\0' && strcmp(da, db) == 0, "two fits of one model and seed: digests %s and %s", da, db);
-    float pred[NN2A_N];
-    for (int i = 0; i < NN2A_N; i++) pred[i] = NAN;
-    OK(mojolearn_member_call(fa, a, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
-                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, pred, NN2A_N, 1, MOJOLEARN_DTYPE_F32, 0,
-                             NULL));
-    for (int i = 0; i < NN2A_N; i++) CHECK(isfinite(pred[i]), "Sequential.predict row %d is %g", i, pred[i]);
-    /* predict_proba of a regression model (bindings/sequential_execution_pack.mojo:912) */
-    float proba[NN2A_N * 2];
-    REFUSED(mojolearn_member_call(fa, a, MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
-                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, proba, NN2A_N, 2,
-                                  MOJOLEARN_DTYPE_F32, 0, NULL), "predict_proba of an mse model");
-    EXPECT_TEXT("ValueError: predict_proba needs a model fitted with cross_entropy, nll or bce_with_logits");
-    mojolearn_member_free(fa, a);
-    mojolearn_member_free(fb, b);
-}
-
-static void nn2a_sequential_classifier_case(void) {
-    int64_t f = -1;
-    int64_t s = nn2a_mlp(2, "cross_entropy", &f);
-    OK(nn2a_fit(f, s, MOJOLEARN_CONFORMANCE_Y_CODES, MOJOLEARN_DTYPE_I32));
-    /* the labels as given (int32 0 / 1): classes_ is their sorted set, predict answers labels of it */
-    CHECK(nn2a_attr_size(s, "classes_") == 2, "classes_ of the two labels");
-    int32_t labels[NN2A_N];
-    for (int i = 0; i < NN2A_N; i++) labels[i] = -7;
-    OK(mojolearn_member_call(f, s, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
-                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, labels, NN2A_N, 1, MOJOLEARN_DTYPE_I32, 0,
-                             NULL));
-    for (int i = 0; i < NN2A_N; i++) CHECK(labels[i] == 0 || labels[i] == 1, "predicted label %d is %d", i, labels[i]);
-    float proba[NN2A_N * 2];
-    OK(mojolearn_member_call(f, s, MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
-                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, proba, NN2A_N, 2, MOJOLEARN_DTYPE_F32, 0,
-                             NULL));
-    for (int i = 0; i < NN2A_N; i++) {
-        float sum = proba[2 * i] + proba[2 * i + 1];
-        CHECK(fabsf(sum - 1.0f) < 1e-5f, "predict_proba row %d sums to %g", i, sum);
-    }
-    mojolearn_member_free(f, s);
-}
-
+/* lane csmoke2-b: nn2a_sequential_regressor_case (params_ 41, loss_curve_ 5, two fits one digest, predict finite,
+   predict_proba of an mse model refused), nn2a_sequential_classifier_case (classes_, predicted labels, proba rows) and
+   the refusals of a Sequential (no layers, linear(0), dropout(1.5), fit before compile, compile('bogus'),
+   lstm(bidirectional=1)) are the member cases csmoke_b.p3nn2a_sequential_*; the layers records stay (their field
+   layout "<i>.<k>" is read by nn2a_layers) */
 static void nn2a_sequential_refusals_case(void) {
     int64_t f = -1, s = 0;
     OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &f, &s));
-    /* the door's words (bindings/sequential_description_pack.mojo :391, :402, :1440, sequential_execution_pack :134,
-       :137), each a ValueError (the door's fallthrough class) */
-    REFUSED(nn2a_fit(f, s, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32), "fit with no layers");
-    EXPECT_TEXT("ValueError: add at least one layer before fit");
-    REFUSED(nn2a_linear(f, s, 0), "linear(0)");
-    EXPECT_TEXT("ValueError: units must be a positive integer");
-    {
-        const char *k[1] = {"p"};
-        int64_t kk[1] = {MOJOLEARN_VALUE_FLOAT};
-        double nn[1] = {1.5};
-        int64_t ii[1] = {0};
-        REFUSED(nn2a_method(f, s, NN2A_Q_DROPOUT, 1, k, kk, nn, ii, NULL), "dropout(1.5)");
-        EXPECT_TEXT("ValueError: p must be in [0, 1)");
-    }
     OK(nn2a_linear(f, s, 1));
-    REFUSED(nn2a_fit(f, s, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32), "fit before compile");
-    EXPECT_TEXT("ValueError: call compile before fit");
-    REFUSED(nn2a_compile(f, s, "bogus"), "compile(loss='bogus')");
-    EXPECT_TEXT("ValueError: loss must name a supported Sequential loss");
-    {
-        /* lstm(4, bidirectional=1): bidirectional must be an exact bool (the door's isinstance check, :626) */
-        const char *k[2] = {"hidden_size", "bidirectional"};
-        int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-        double nn[2] = {4, 1};
-        int64_t ii[2] = {4, 1};
-        REFUSED(nn2a_method(f, s, NN2A_Q_LSTM, 2, k, kk, nn, ii, NULL), "lstm(bidirectional=1)");
-        EXPECT_TEXT("ValueError: bidirectional must be True or False");
-    }
     /* layers: one record per layer, ten words (module note of sequence/sequential_member.mojo) */
     {
         int64_t result = 0;
@@ -377,18 +302,7 @@ static void nn2a_spec_case(void) {
             mojolearn_result_free(result);
         }
     }
-    /* padding_mode other than 'zeros' (bindings/sequential_native_pack.mojo:121-122) */
-    {
-        const char *pk[4] = {"in_channels", "out_channels", "kernel_size", "padding_mode"};
-        int64_t pkk[4] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
-        double pnn[4] = {1, 4, 3, 0};
-        int64_t pii[4] = {1, 4, 3, 0};
-        const char *ptx[4] = {NULL, NULL, NULL, "reflect"};
-        int64_t pf = -1, ps = 0;
-        REFUSED(mojolearn_estimator_new_named("Conv3d", 4, pk, pkk, pnn, pii, ptx, NULL, &pf, &ps),
-                "Conv3d(padding_mode='reflect')");
-        EXPECT_TEXT("ValueError: Conv3d: padding_mode must be 'zeros' (the other padding modes are not supported)");
-    }
+    /* lane csmoke2-b: padding_mode='reflect' is the member case csmoke_b.p3nn2a_conv3d_padding_mode */
     mojolearn_member_free(cf, conv);
     mojolearn_member_free(wf, wrong);
     mojolearn_member_free(f, s);
@@ -421,13 +335,7 @@ static void nn2a_unet_case(void) {
         mojolearn_result_free(result);
     }
     mojolearn_member_free(f, s);
-    /* size 5 with depth 1 (:95-98) */
-    nn[2] = 5;
-    ii[2] = 5;
-    int64_t bf = -1, bs = 0;
-    REFUSED(mojolearn_estimator_new_named("UNet", 5, k, kk, nn, ii, NULL, NULL, &bf, &bs), "UNet(size=5, depth=1)");
-    EXPECT_TEXT("ValueError: UNet: the height and width must be multiples of 2**depth = 2 (each of the 1 poolings "
-                "halves them); got 5 x 5");
+    /* lane csmoke2-b: size 5 with depth 1 refused is the member case csmoke_b.p3nn2a_unet_size */
 }
 
 /* LanguageModel: a named constructor of a compiled Sequential (bindings/sequential_language_model_unpack.mojo) */
@@ -453,17 +361,7 @@ static void nn2a_language_model_case(void) {
         mojolearn_result_free(result);
     }
     mojolearn_member_free(f, s);
-    /* betas=(0.9,) (:150-151) */
-    const double one[1] = {0.9};
-    const double *tuples[1] = {one};
-    const char *k[1] = {"betas"};
-    int64_t kk[1] = {MOJOLEARN_VALUE_NUMBERS};
-    double nn[1] = {0};
-    int64_t ii[1] = {1};
-    int64_t bf = -1, bs = 0;
-    REFUSED(mojolearn_estimator_new_named("LanguageModel", 1, k, kk, nn, ii, NULL, tuples, &bf, &bs),
-            "LanguageModel(betas=(0.9,))");
-    EXPECT_TEXT("ValueError: betas must be a pair of floats");
+    /* lane csmoke2-b: betas=(0.9,) refused is the member case csmoke_b.p3nn2a_language_model_betas */
 }
 
 /* LayerNorm (family 64 kind 14; bindings/sequence_layers_native_door.mojo): properties of the normalization */
@@ -628,8 +526,6 @@ static void smoke_p3nn2a(void) {
     nn2a_unet_case();
     nn2a_spec_case();
     nn2a_lr_schedule_case();
-    nn2a_sequential_regressor_case();
-    nn2a_sequential_classifier_case();
     nn2a_sequential_refusals_case();
     nn2a_checkpoint_case();
     nn2a_train_step_case();
