@@ -21,6 +21,7 @@ from checks.native_tests.parity_a_meta2_check_suite import run_checks as meta2_c
 from checks.native_tests.parity_a_search_check_suite import run_checks as search_checks
 from checks.native_tests.parity_a_members_check_suite import run_checks as members_checks
 from checks.native_tests.parity_a_tail3_check_suite import run_checks as tail3_checks
+from checks.native_tests.parity_a_stats2_check_suite import run_checks as stats2_checks
 
 
 def test_device_boundary() raises:
@@ -85,6 +86,10 @@ def test_members_imputers_and_explainers() raises:
 
 def test_long_tail_three() raises:
     tail3_checks()
+
+
+def test_conformal_causal_mixed_models() raises:
+    stats2_checks()
 
 
 def main() raises:
