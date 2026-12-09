@@ -582,9 +582,26 @@ def _attributes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sch
                 if _absent(error):
                     continue
                 raise error^
+            # lane smoke-rest (smoke 17b5d89640: 5 UMAP lanes "'UMAP' object has no attribute 'graph_'"): a list whose
+            # COUNT is fixed by the schema (`list_count`: UMAP graph_'s three CSR blocks) answers its count without
+            # asking the state, so a state that does not have it (a loaded UMAP: no graph record) answers
+            # AttributeError at its first ITEM; the whole attribute is then absent, as for a count the state refuses.
+            # Was: the item read raised out of the digest (the model-file check's loaded side). One try per item
+            var listed = List[NativeArchiveMember]()
+            var absent = False
             for i in range(items):  # driver-loop: over one list attribute's items (per layer / feature)
-                var item = schema_attribute_item(plan, record, state, e, which, i)
-                members.append(_member(a.name + "[" + String(i) + "]", 2, item, e.name))
+                try:
+                    var item = schema_attribute_item(plan, record, state, e, which, i)
+                    listed.append(_member(a.name + "[" + String(i) + "]", 2, item, e.name))
+                except error:
+                    if _absent(error):
+                        absent = True
+                        break
+                    raise error^
+            if absent:
+                continue
+            while len(listed) > 0:  # small-loop(back in item order: the members are Movable only)
+                members.append(listed.pop(0))
             continue
         var attr = SchemaAttributeRead(0)
         try:
