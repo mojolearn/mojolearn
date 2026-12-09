@@ -116,3 +116,19 @@ gen_member_schema.py, gen_function_schema.py, gen_import_formats.py, gen_verify_
 tools/test_measurement_coverage.py tools/test_bench_board_algos.py -q -n 4`.
 Oracle fixtures: `~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_<family>.py --write` (biomed:
 oracle-venv-np1, which now holds wfdb 6.1.0 beside NumPy 1.23).
+
+## Addendum, 23:55: the push fence, and what is not on GitHub
+
+- The orchestrator reinstalled the push hook (the installed one was stale), which turned the fault-patch fence back
+  on: it refused every push because patches still targeted deleted `bindings/` doors. Fixed on lane/everything
+  f16d778ab1: seven patches recut, 14 moved arms' rows re-pointed, 31 door-only arms retired with dated lines and
+  listed as owed a recut against the core in docs/plans/FAULT_ARMS_OWED_2026-12-08.md (owner: verify-in-core).
+  The fence passes: 2,323 of 2,323 patches apply.
+- Pushed: lane/everything (this file), docs/handoff-update-20261111 (the stray AGENTS.md edits of the main
+  checkout), lane/b2-run, lane/split-build (by the lane, f9e5fc46b5 or later).
+- NOT pushed when this was written (committed locally; each lane was told to merge lane/everything, then push):
+  lane/old-python-core (worktree old-python-core), lane/rt4, lane/verify-in-core, lane/split-coremove,
+  lane/split-stack-nn; and lane/old-toolchains (an old finished lane: four Rust template files committed as found,
+  44b-era tree, refused by the fence; not reviewed, not merged).
+- Uncommitted edits exist only in worktrees of lanes still running (their work in progress).
+- The handoff folder docs/handoffs/ and files named HANDOFF_* are ignored by .gitignore: this file is the tracked copy.
