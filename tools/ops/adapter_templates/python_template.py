@@ -2414,14 +2414,8 @@ def _class_body(e):
             elif a.get("python_method"):
                 # lack-a W5: Python spells it as a zero-argument method (CNNClassifier.weights())
                 rank, want = attribute_entry(a)
-                if a.get("item_shapes_from"):
-                    # lane wiring-rows (parity-main G17 W2): each list item in its shape, read from the named list
-                    # attribute of the core's shapes (CNNClassifier.weights(): (oc, c, k, k), (oc,), ...); views
-                    out.append("    %s = _MethodAttribute(%r, %d, %d, %r, shapes_from=%r)" % (
-                        a["name"], a["name"], rank, want, doc, a["item_shapes_from"]))
-                else:
-                    out.append("    %s = _MethodAttribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want,
-                                                                          doc))
+                # (lane thin7-core: each list item's shape is the core's, item_shapes_from read by the core)
+                out.append("    %s = _MethodAttribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
             elif a.get("state"):
                 # ABI 11: handles wrapped in their class (mojolearn_estimator_result + mojolearn_estimator_class)
                 out.append("    %s = _StateAttribute(%r, %r)" % (a["name"], a["name"], doc))

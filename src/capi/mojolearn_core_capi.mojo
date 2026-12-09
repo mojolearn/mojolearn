@@ -5872,39 +5872,58 @@ def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int
         return _refused(String(error))
 
 
-from core.member_schema_run import schema_attribute_item_rank  # lane thin7-core (item 1 (d))
+from core.member_schema_run import schema_attribute_item_shape  # lane thin7-core (item 1 (d), shapes_from)
 
-#: the forwarded-entry slot of mojolearn_estimator_attribute_item_ranked (counting down: see _FW_SET_ATTRIBUTE)
-comptime _FW_ATTRIBUTE_ITEM_RANKED = 62
+#: the forwarded-entry slot of mojolearn_estimator_attribute_item_shaped (counting down: see _FW_SET_ATTRIBUTE)
+comptime _FW_ATTRIBUTE_ITEM_SHAPED = 62
+
+comptime _Thin7C12 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+
+
+def _thin7_column_call12(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int, a7: Int,
+                         a8: Int, a9: Int, a10: Int, a11: Int) -> Int:
+    """A forwarded entry of twelve words (core/column_forward.mojo's `column_call11` form; that file has none of twelve
+    and is not this lane's)."""
+    var word = address
+    var callee = UnsafePointer(to=word).bitcast[_Thin7C12]()[]
+    _ = word
+    return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11)
 
 
 @export
-def mojolearn_estimator_attribute_item_ranked(estimator: Int, state: Int, attribute: Int, item: Int, dst: Int,
+def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attribute: Int, item: Int, dst: Int,
                                               dst_bytes: Int, dst_dtype: Int, rows: Int, cols: Int, dtype: Int,
-                                              rank: Int) abi("C") -> Int:
-    """mojolearn_estimator_attribute_item with the item's PRESENTED RANK in *rank (lane thin7-core, item 1 (d); was
-    each language's "a one-row item is a vector" rule: python_capi `_read_item`, Lean `ml_attribute_value`): -1 None,
-    0 one integer, 1 a single-row item (its *cols values), 2 rows x cols (a TEXT item's values as stored). The same
-    one call as attribute_item; rank may NOT be NULL."""
-    if rank == 0:
-        return _arguments("mojolearn_estimator_attribute_item_ranked: rank must not be NULL")
+                                              rank: Int, extents: Int) abi("C") -> Int:
+    """mojolearn_estimator_attribute_item with the item's PRESENTED SHAPE (lane thin7-core, item 1: was each language's
+    "a one-row item is a vector" rule, python_capi `_read_item` / Lean `ml_attribute_value`, and Python's reshape of a
+    CNN's weights() by weight_shapes_): *rank -1 None, 0 one integer, else its extents into extents[0 .. 7] (the rest
+    0): the shape the schema's "item_shapes_from" list holds for this item, else [cols] for a single-row item and
+    [rows, cols] otherwise (core/member_schema_run.mojo `schema_attribute_item_shape`). The elements are copied
+    row-major as attribute_item copies them. The same one call; rank and extents may NOT be NULL."""
+    if rank == 0 or extents == 0:
+        return _arguments("mojolearn_estimator_attribute_item_shaped: rank and extents must not be NULL")
     if rows == 0 or cols == 0 or dtype == 0 or attribute == 0:
-        return _arguments("mojolearn_estimator_attribute_item_ranked: attribute, rows, cols and dtype must not be NULL")
+        return _arguments("mojolearn_estimator_attribute_item_shaped: attribute, rows, cols and dtype must not be NULL")
     if state == 0:
-        return _arguments("mojolearn_estimator_attribute_item_ranked: state is 0 (a fitted state)")
+        return _arguments("mojolearn_estimator_attribute_item_shaped: state is 0 (a fitted state)")
     try:
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var which = _attribute_index(e, attribute)
         var entry = _entry(e.family, state)
         if column_forward_owned(entry[].library):  # a CPU state's (one compare), as attribute_item
-            return column_call11(_fwd(_FW_ATTRIBUTE_ITEM_RANKED, "mojolearn_estimator_attribute_item_ranked"),
-                                 estimator, state, attribute, item, dst, dst_bytes, dst_dtype, rows, cols, dtype, rank)
+            return _thin7_column_call12(_fwd(_FW_ATTRIBUTE_ITEM_SHAPED, "mojolearn_estimator_attribute_item_shaped"),
+                                 estimator, state, attribute, item, dst, dst_bytes, dst_dtype, rows, cols, dtype, rank,
+                                 extents)
         with _Thin7LockScope(entry[].process_lock, entry[].record.mask):
             var attr = schema_attribute_item(entry[].plan, entry[].record, entry[].state, e, which, item)
+            var shape = schema_attribute_item_shape(entry[].plan, entry[].record, entry[].state, e, which, item, attr)
             _put(rows, attr.rows)
             _put(cols, attr.cols)
             _put(dtype, CAPI_DTYPE_NONE if attr.none else (SCHEMA_DTYPE_TEXT if attr.text else attr.dtype))
-            _put(rank, schema_attribute_item_rank(attr))
+            _put(rank, shape[0])
+            var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
+            for a in range(8):  # small-loop(the eight extent words)
+                out[a] = Int64(shape[1 + a]) if 1 + a < len(shape) else Int64(0)
             if dst != 0 and not attr.none:
                 schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)
         return CAPI_OK

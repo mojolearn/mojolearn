@@ -556,8 +556,7 @@ PYTHON_ONLY_KEYS = {
                  "C NUMBERS value no longer carries",
     "python_var_kwargs": "Python's **name for a dict parameter",
     # attribute keys
-    # (lane thin4-core D1 d: "split_fields" moved to CORE_READ_KEYS)
-    "item_shapes_from": "Python's list of NumPy arrays each in its own shape (CNNClassifier.weights())",
+    # (lane thin4-core D1 d: "split_fields" moved to CORE_READ_KEYS; lane thin7-core: "item_shapes_from" too)
     # (lane thin4-core D1 e: "item_keys" moved to CORE_READ_KEYS: the core writes records / named)
     # third adapter pass merge (2026-12-10): the core answers a function's state outputs as (family, handle) rows
     # (rows 16-17); Julia, R, Go and Rust read the rows and no longer read this key; Python, C++, Lean, MATLAB and
@@ -630,6 +629,8 @@ X_FORM_KEYS = ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows")
 #: lane adapters-thin: manifest keys NO template reads any more, because the core applies them (THE CORE FORMS above);
 #: each with where the core reads it. A template that names one again is deciding what the core decides.
 CORE_READ_KEYS = {
+    # lane thin7-core (item 1): each list item in the shape the named list holds (SchemaAttribute.item_shapes_at)
+    "item_shapes_from": "core/member_schema_run.mojo `schema_attribute_item_shape`: each item's presented shape",
     "split_by_attribute": "core/member_host_door.mojo: the list form of a several-output fit (CALL_FORM_LIST)",
     "split_by": "core/function_call.mojo: a function output cut by its sizes output into '<output>.<j>' fields",
     "split_ends": "core/function_call.mojo: the sizes output holds ends (or CSR offsets)",

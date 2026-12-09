@@ -5291,6 +5291,14 @@ def estimator_lines(i, e, texts, hooks, finishes):
         if a.get("assignable"):
             # lane thin7-core (item 2): the caller may assign it on a fitted state (mojolearn_estimator_set_attribute)
             body.append("    a%d.assignable = True" % k)
+        if isinstance(a.get("item_shapes_from"), str):
+            # lane thin7-core (item 1; was the manifest-only key of lane wiring-rows G17 W2): each list item in the shape
+            # the named list attribute holds, laid out by the core (SchemaAttribute.item_shapes_at)
+            names = [x["name"] for x in e["attributes"]]
+            if a["item_shapes_from"] not in names:
+                raise SchemaError("%s.%s: item_shapes_from names %r, no attribute of the estimator"
+                                  % (e["name"], a["name"], a["item_shapes_from"]))
+            body.append("    a%d.item_shapes_at = %d" % (k, names.index(a["item_shapes_from"])))
         r3 = a.get("rank3") if isinstance(a.get("rank3"), dict) else {}
         if "lead_word" in r3:
             body.append("    a%d.rank3_kind = %d" % (k, RANK3_KINDS["lead_word"]))
@@ -6965,9 +6973,7 @@ def manifest_estimators(estimators):
                     attr[key] = True
             if "ragged_lengths" in a:
                 attr["ragged_lengths"] = True
-            if isinstance(a.get("item_shapes_from"), str):
-                # lane wiring-rows (G17 W2; manifest only): each list item in the shape the named list attribute holds
-                attr["item_shapes_from"] = a["item_shapes_from"]
+            # (lane thin7-core: "item_shapes_from" is the core's now, SchemaAttribute.item_shapes_at: no manifest word)
             if "text" in a:
                 attr["text"] = a["text"]  # lm1 G2: a U8 attribute a template decodes ("json")
             if "compose" in a:

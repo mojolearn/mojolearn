@@ -524,7 +524,7 @@ _attribute_info = _C["mojolearn_estimator_attribute_info"]
 _attribute = _C["mojolearn_estimator_attribute"]
 _attribute_item = _C["mojolearn_estimator_attribute_item"]
 _set_attribute = _C["mojolearn_estimator_set_attribute"]  # lane thin7-core (item 2)
-_attribute_item_ranked = _C["mojolearn_estimator_attribute_item_ranked"]  # lane thin7-core (item 1 (d))
+_attribute_item_shaped = _C["mojolearn_estimator_attribute_item_shaped"]  # lane thin7-core (item 1)
 _new_with_handles = _C["mojolearn_estimator_new_with_handles"]
 _set_params = _C["mojolearn_estimator_set_params"]
 _get_param = _C["mojolearn_estimator_get_param"]
@@ -4295,27 +4295,15 @@ _FITTED_DESCRIPTORS = (_Attribute, _Contained, _NoneAttribute, _SelfAttribute)
 
 class _MethodAttribute(_Attribute):
     """A fitted attribute Python spells as a zero-argument METHOD (the manifest's "python_method": CNNClassifier's
-    weights()): the same by-name read, through a call. Lane wiring-rows (parity-main G17 W2): `shapes_from` names the
-    list attribute holding each item's shape (the core's, x_cnn/cnn_member.mojo `_BLOCK_SHAPES`): each item is answered
-    in its shape (a view, no copy)."""
-
-    def __init__(self, *args, shapes_from=None):
-        super().__init__(*args)
-        self.shapes_from = shapes_from
+    weights()): the same by-name read, through a call. Each list item comes in the shape the core answers
+    (mojolearn_estimator_attribute_item_shaped: a CNN's weights in their own shapes; lane thin7-core, was the
+    `shapes_from` reshape here)."""
 
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
         key, rank, want = self.key, self.rank, self.want
-        shapes_from = self.shapes_from
-        if not shapes_from:
-            return lambda: obj._read_attribute(key, rank, want)
-
-        def shaped():
-            items = obj._read_attribute(key, rank, want)
-            shapes = getattr(obj, shapes_from)
-            return [item.reshape(tuple(int(v) for v in shape)) for item, shape in zip(items, shapes)]
-        return shaped
+        return lambda: obj._read_attribute(key, rank, want)
 
 
 class _PropertySetter:
@@ -6034,11 +6022,12 @@ class _Estimator:
     def _read_item(self, h, key, i, optional):
         """Item i of a list attribute (mojolearn_estimator_attribute_item): an OPTIONAL item (core-labels-out row 9)
         is MOJOLEARN_DTYPE_NONE (the language's None) or one integer; any other item its stored rows x cols (a TEXT
-        item a list of str). Layout only: its rank is the core's (mojolearn_estimator_attribute_item_ranked; lane
-        thin7-core, was the one-row-is-a-vector rule here)."""
+        item a list of str). Layout only: its shape is the core's (mojolearn_estimator_attribute_item_shaped; lane
+        thin7-core, was the one-row-is-a-vector rule here and the reshape by "item_shapes_from")."""
         rows, cols, dtype, rank = c_int64(), c_int64(), c_int64(), c_int64()
-        rc = _attribute_item_ranked(self._NAME_B, h, key, i, None, 0, -1, byref(rows), byref(cols), byref(dtype),
-                                    byref(rank))
+        ext = (c_int64 * 8)()
+        rc = _attribute_item_shaped(self._NAME_B, h, key, i, None, 0, -1, byref(rows), byref(cols), byref(dtype),
+                                    byref(rank), ext)
         if rc:
             _raise("attribute", rc)
         r, c, code = rows.value, cols.value, dtype.value
@@ -6048,7 +6037,7 @@ class _Estimator:
             return self._read_present(h, key, i, _W["PRESENT_SCALAR"], (), DTYPE_I64)
         if code == DTYPE_TEXT:
             return self._read_present(h, key, i, _W["PRESENT_TEXTS"], (r, c), code)
-        return self._read_present(h, key, i, _W["PRESENT_ARRAY"], (c,) if rank.value == 1 else (r, c), code)
+        return self._read_present(h, key, i, _W["PRESENT_ARRAY"], tuple(ext[:max(rank.value, 0)]), code)
 
     def _read_state(self, key):
         """A HANDLE-VALUED attribute (ABI 10 mojolearn_estimator_result; ABI 11 mojolearn_estimator_class): each

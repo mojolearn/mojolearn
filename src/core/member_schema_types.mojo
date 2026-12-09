@@ -1679,11 +1679,16 @@ struct SchemaAttribute(Copyable, Movable):
     # construction parameter named item_types_of[k] (its given value, else its default: an int value makes an int
     # item, else a float); "" none (the item_types rule). GEN: "item_types_of" {key: param}
     var item_types_of: List[String]
+    # lane thin7-core (item 1, shapes_from; was python_capi `_MethodAttribute`'s reshape by "item_shapes_from"): the
+    # index of the list attribute whose item i is THIS list's item i's shape (core/member_schema_run.mojo
+    # `schema_attribute_item_shape`); -1 none. GEN: "item_shapes_from" (an attribute name)
+    var item_shapes_at: Int
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
         self.assignable = False
         self.item_types_of = List[String]()
+        self.item_shapes_at = -1
         self.source = source
         self.block = block
         self.index = index

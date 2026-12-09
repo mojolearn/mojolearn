@@ -146,6 +146,40 @@ def schema_attribute_item_rank(attr: SchemaAttributeRead) -> Int:
     return 2
 
 
+def schema_attribute_item_shape(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                                which: Int, item: Int, attr: SchemaAttributeRead) raises -> List[Int]:
+    """THE PRESENTED SHAPE OF LIST ITEM `item` (already read as `attr`): [rank, extent 0, ...]. An attribute whose items'
+    shapes another list attribute holds (SchemaAttribute.item_shapes_at, GEN "item_shapes_from": a CNN's weights by
+    weight_shapes_; lane thin7-core, item 1, was python_capi `_MethodAttribute`'s reshape) answers that item's shape,
+    its element count checked against the read (refused in words, never reshaped wrong); any other item the
+    `schema_attribute_item_rank` rule ([cols] or [rows, cols]; [] one integer; [-1] None). Once per item read."""
+    var out = List[Int]()
+    ref a = e.attributes[which]
+    if a.item_shapes_at >= 0 and not attr.none and not attr.text:
+        var shape_read = schema_attribute_item(plan, record, state, e, a.item_shapes_at, item)
+        var r = shape_read.rows * max(shape_read.cols, 1)
+        var dims = List[Int64](length=max(r, 1), fill=Int64(0))
+        if r > 0:
+            schema_attribute_copy(shape_read, Int(dims.unsafe_ptr()), r * 8, MEMBER_I64)
+        var count = 1
+        out.append(r)
+        for k in range(r):  # small-loop(one item's axes: at most 8)
+            count *= Int(dims[k])
+            out.append(Int(dims[k]))
+        if r > 8 or count != attr.rows * max(attr.cols, 1):
+            raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " item " + String(item) + " holds "
+                + String(attr.rows * max(attr.cols, 1)) + " values; its stated shape holds " + String(count))
+        return out^
+    var rank = schema_attribute_item_rank(attr)
+    out.append(rank)
+    if rank == 1:
+        out.append(attr.cols)
+    elif rank == 2:
+        out.append(attr.rows)
+        out.append(attr.cols)
+    return out^
+
+
 def schema_attribute_assign(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
                             which: Int, src: Int, rows: Int, cols: Int, dtype: Int) raises:
     """ASSIGN fitted attribute `which` of `state` (lane thin7-core, item 2; the old package's IncrementalPCA /
