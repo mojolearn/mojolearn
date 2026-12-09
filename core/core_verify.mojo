@@ -1965,6 +1965,11 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> Strin
             raise error^
     var digest = String("")
     try:
+        # rt4 (2026-12-08): the state's OWN family, as mojolearn_estimator_new_named answers it to a C caller: a
+        # construction by name may make another class's state (HostForest's RandomForest* / ExtraTrees* state,
+        # core/host_forest_admit.mojo decision (k)); the class's schema family refused it ("not a live ExtraTrees
+        # state") and its free. One lookup per lane
+        family = member_state_find(handle)[].family
         # lane AUDIT-VERIFY: the fixture is read inside the try (a refused fixture left the made state in the table)
         var fx = verify_fixture(lane.fixture)
         digest = _fixture_fit_digest(member_state_at(family, handle), index, lane, fx, tamper, handle, held)
@@ -2608,7 +2613,8 @@ def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: In
         var handle = _estimator_state(lane, none)
         var free_kind = False
         try:
-            free_kind = (member_state_at(family, handle)[].record.mask & MEMBER_GIL_FREE) != 0
+            # rt4: the state's own entry (a HostForest is a RandomForest* state: the class family refused it here)
+            free_kind = (member_state_find(handle)[].record.mask & MEMBER_GIL_FREE) != 0
         except:
             pass
         if not free_kind:
