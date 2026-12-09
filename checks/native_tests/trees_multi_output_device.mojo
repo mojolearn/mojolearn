@@ -4,7 +4,7 @@
 trees-multioutput, 2026-12-09; the host checks are trees_multi_output.mojo).
 
 The device fit is the GPU image's `rf_multi_classifier_fit_forest` (ensemble/mojolearn_rf_multi_run.mojo: the codes
-packed on the device, `fit_forest` over the multi-output objective), on the same request the member builds; the host
+kept on the device and read by row index, `fit_forest` over the multi-output objective), on the same request the member builds; the host
 fit is `trees_multi_fits.rf_fit_multi` (the host image's `_rf_multi_fit_forest`). The two forests' five arrays
 (offsets, colid, quesval, left child, leaves) must be the same words: the cross-column contract for a new path.
 Cases: the designed two-output stump (decision tree, depth 1), a two-output bootstrap forest on three and two

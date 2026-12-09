@@ -27,8 +27,9 @@ to the single-output arithmetic. Run on a bootstrap forest (sqrt features, three
 decision tree (the weighted objective). Two copies only: a division by three is not exact, so three copies may move
 a near tie.
 
-THE CAPACITY REFUSALS. More class planes than the leaf holds, and a packed code that does not fit int32, are refused
-in words by the member's admission (`multi_output_admit`), before any image.
+THE CAPACITY. More class planes than the leaf holds is refused in words by the member's admission
+(`multi_output_admit`), before any image; nothing grows with the number of outputs (per-output codes, no packed
+joint code): 40 binary outputs are admitted and fit, and keep the summed rule's split.
 
 The cases are independent fits across the host cores (`check_cases`), each with its own parallel builder.
 
@@ -41,7 +42,7 @@ from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_fit, Forest, INT3
 from checks.native_tests.trees_multi_fits import (
     rf_fit_multi, stump_x, stump_y, one_output, STUMP_N, STUMP_D,
 )
-from ensemble.forest_multi_output import multi_output_admit, multi_output_code_fits, MULTI_OUTPUT_PLANES_MAX
+from ensemble.forest_multi_output import multi_output_admit, MULTI_OUTPUT_PLANES_MAX
 
 comptime N = 64
 comptime D = 4
@@ -167,16 +168,25 @@ def _capacity() raises:
     except e:
         refused = String(e).find("class values per leaf") >= 0
     require(refused, "a leaf of more class values than the builder holds was not refused in words")
-    # the packed code: 32 binary outputs need 2^32 codes
-    require(not multi_output_code_fits(32, 2), "32 binary outputs fit the int32 label word")
-    require(multi_output_code_fits(31, 2), "31 binary outputs do not fit the int32 label word")
-    var many = List[Int](length=32, fill=2)
-    refused = False
-    try:
-        _ = multi_output_admit(32, Int(many.unsafe_ptr()), String("DecisionTreeClassifier"))
-    except e:
-        refused = String(e).find("one int32 code") >= 0
-    require(refused, "a packed code beyond int32 was not refused in words")
+    # no limit grows with the outputs (audit trees-multioutput: per-output codes, no packed joint code): 40 binary
+    # outputs (2^40 joint labels) are admitted and fit; the stump's two outputs repeated 20 times each keep the
+    # summed rule's split (feature 0, three rows left: its mean decrease 0.1667 against 0.1563 next)
+    var many = List[Int](length=40, fill=2)
+    var wide = multi_output_admit(40, Int(many.unsafe_ptr()), String("DecisionTreeClassifier"))
+    require(wide.planes() == 80, "40 binary outputs: " + String(wide.planes()) + " planes, want 80")
+    var sx = stump_x()
+    var sy = stump_y()
+    var y40 = List[Int32](length=STUMP_N * 40, fill=Int32(0))
+    for r in range(STUMP_N):  # small-loop(fixture labels)
+        for o in range(40):  # small-loop(the outputs of one row)
+            y40[r * 40 + o] = sy[r * 2 + (o % 2)]
+    var f40 = rf_fit_multi(RfSpec.decision_tree(True, 1), sx, STUMP_N, STUMP_D, y40, 40, 2, List[Float32]())
+    require(f40.outputs == 80, "40-output stump: " + String(f40.outputs) + " leaf values a node, want 80")
+    require(Int(f40.colid[0]) == 0 and _left_count(f40, sx, STUMP_N, STUMP_D) == 3,
+        "40-output stump: root feature " + String(Int(f40.colid[0])) + ", want 0 with three rows left")
+    _ = sx^
+    _ = sy^
+    _ = y40^
     # an admitted shape: counts 2 and 3, stride 3, planes 6, predict_proba's 5 columns
     var counts: List[Int] = [2, 3]
     var shape = multi_output_admit(2, Int(counts.unsafe_ptr()), String("RandomForestClassifier"))

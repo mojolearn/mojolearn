@@ -23,7 +23,7 @@ from ensemble.mojolearn_rf_host_impl import (
     rf_host_weights_from,
 )
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
-from ensemble.forest_multi_output import multi_output_pack_host, multi_output_code_fits, MULTI_OUTPUT_PLANES_MAX
+from ensemble.forest_multi_output import multi_output_row_ids_host, multi_output_codes_ok, MULTI_OUTPUT_PLANES_MAX
 from xtrees.common.weight_compact_host import (
     host_all_unit,
     host_gather_colmajor,
@@ -450,10 +450,11 @@ def _rf_export_verify_native(id: Int, dst: List[Int]) raises -> Int:
 def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHostForest:
     """THE MULTI-OUTPUT CLASSIFIER FIT on the host column (lane trees-multioutput; XF_W_OUTPUTS >= 2): the GPU
     image's `rf_multi_classifier_fit_forest` (ensemble/mojolearn_rf_multi_run.mojo) restated: the per-output codes
-    (rows x n_outputs int32, row-major) packed into one label word a row (ensemble/forest_multi_output.mojo
-    `multi_output_pack_host`, the device kernel's body), the weights read and the zero-weight rows dropped as the
-    single-output classifier's, then `rf_host_fit[MULTI=True]` over `n_outputs * stride` planes. The out-of-bag
-    outputs are refused (the member refuses them first)."""
+    (rows x n_outputs int32, row-major) read in place at `params.y` (checked in [0, stride)), the label word a row
+    the row's original index (ensemble/forest_multi_output.mojo `multi_output_row_ids_host`, the device kernel's
+    rule; audit trees-multioutput: no packed code), the weights read and the zero-weight rows dropped as the
+    single-output classifier's (the kept rows keep their original indices), then `rf_host_fit[MULTI=True]` over
+    `n_outputs * stride` planes. The out-of-bag outputs are refused (the member refuses them first)."""
     var n_outputs = params.outputs
     if params.oob != 0 or params.score != 0:
         raise Error("NotImplementedError: mojolearn: the out-of-bag outputs of a multi-output forest classifier "
@@ -472,28 +473,33 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
         raise Error("rf_classifier_fit: n_rows and n_cols must be >= 1")
     if stride < 2:
         raise Error("rf_classifier_fit: a multi-output fit's class stride must be >= 2")
-    if n_outputs * stride > MULTI_OUTPUT_PLANES_MAX or not multi_output_code_fits(n_outputs, stride):
-        raise Error("rf_classifier_fit: the multi-output fit exceeds the label word or the leaf planes")
+    if n_outputs * stride > MULTI_OUTPUT_PLANES_MAX:
+        raise Error("rf_classifier_fit: the multi-output fit exceeds the leaf planes")
+    if params.y == 0:
+        raise Error("rf_classifier_fit: a multi-output fit needs its per-output codes")
+    if not multi_output_codes_ok(params.y, n_rows, n_outputs, stride):
+        raise Error("rf host: class codes must lie in [0, n_classes) for every output")
     var crit = params.criterion
     _check_criterion("rf_classifier_fit", crit, True)
     var p = _params_from(params, crit)
     var weights = _read_weights(params.weights, n_rows, String("class"))
     var x = _read_x_col_major(params.x, n_rows, n_cols, ROWMAJOR)
-    var packed = List[Int32](length=n_rows, fill=Int32(0))
-    multi_output_pack_host(params.y, Int(packed.unsafe_ptr()), n_rows, n_outputs, stride)
+    var ids = List[Int32](length=n_rows, fill=Int32(0))
+    multi_output_row_ids_host(Int(ids.unsafe_ptr()), n_rows)
     var y_kept = List[Int32]()
-    var n_fit = _host_drop_zero_weight_rows(x, weights, y_kept, Int(packed.unsafe_ptr()), n_rows, n_cols,
+    var n_fit = _host_drop_zero_weight_rows(x, weights, y_kept, Int(ids.unsafe_ptr()), n_rows, n_cols,
                                             p.bootstrap)
     var labels: List[Int32]
     if n_fit == n_rows:
-        labels = packed^
+        labels = ids^
     else:
-        labels = y_kept^  # the kept rows' packed codes (the gather read `packed` above)
+        labels = y_kept^  # the kept rows' original indices (the gather read `ids` above)
     var mwl = _apply_min_weight_fraction(p, _min_weight_fraction(params), weights, n_fit)
+    # the codes stay at `params.y` (the caller's buffer, alive for this call): every tree reads them by index
     var forest = rf_host_fit[True](
         x^, labels, List[Float32](), n_fit, n_cols, n_outputs * stride, True, p,
         Float32(1.0), params.tree_start, weights, params.importance != 0,
-        mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_stride=stride,
+        mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_stride=stride, mo_codes=params.y, mo_rows=n_rows,
     )
     if params.importance != 0:
         rf_host_importance(forest, n_cols, params.importance)

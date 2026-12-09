@@ -2660,6 +2660,7 @@ def fit_forest[
     min_weight_leaf: Float32 = Float32(0),
     notices_to_stderr: Bool = True,
     weights_on_device: Bool = False,
+    label_codes: Int = 0,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
@@ -2671,7 +2672,7 @@ def fit_forest[
         ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
         rf_params, prep, False, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
-        min_weight_leaf, notices_to_stderr, weights_on_device,
+        min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
     )
 
 
@@ -2698,6 +2699,7 @@ def fit_forest_prepared[
     min_weight_leaf: Float32 = Float32(0),
     notices_to_stderr: Bool = True,
     weights_on_device: Bool = False,
+    label_codes: Int = 0,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
@@ -2706,6 +2708,14 @@ def fit_forest_prepared[
     `weights_on_device` (lane n5-prophet-adaboost-loops): `sample_weight`
     holds the fit's n_rows weights although `sample_weight_host` is empty
     (a caller whose weights never leave the device: AdaBoost's rounds).
+
+    `label_codes` (audit trees-multioutput): the device address of a
+    multi-output fit's per-output class codes (rows x n_outputs int32,
+    indexed by the original row; `y` then holds each row's original
+    index), handed to every builder (`Builder.label_codes`,
+    `ObjectiveLike.SetLabelCodes`). 0 for every other fit: the
+    single-output objectives ignore it. The caller keeps the buffer alive
+    past this call.
 
     `min_weight_leaf` (lane sk-kernels) is scikit-learn's least summed
     sample weight per child, read by the weighted objectives only
@@ -3093,6 +3103,7 @@ def fit_forest_prepared[
             )
         )
         builders[len(builders) - 1].min_weight_leaf = min_weight_leaf
+        builders[len(builders) - 1].label_codes = label_codes
 
     # DEVIATION 1908: ONE splits staging for all K slots, so the cycle
     # below reads every in-flight tree's split results back in a single

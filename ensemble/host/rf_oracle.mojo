@@ -1583,6 +1583,7 @@ def _node_best_split[MULTI: Bool = False](
     min_weight_leaf: Float32 = Float32(0),
     mo_outputs: Int = 0,
     mo_stride: Int = 0,
+    mo_codes: Int = 0,
 ) raises -> HostSplit:
     """One node of one sampling round: `phase_setup_kernel`'s column sample,
     then per sampled column `build_histograms_kernel`, `pdf_to_cdf`,
@@ -1590,9 +1591,11 @@ def _node_best_split[MULTI: Bool = False](
     DEVIATION 2502's purity store. Returns the node's slot.
 
     MULTI (lane trees-multioutput, selected once per fit by `rf_host_fit`):
-    a multi-output classifier, `labels_i` the packed codes, `n_classes` the
-    `mo_outputs * mo_stride` planes; the histogram adds each row to one
-    plane per output (its digit of the code), the gain is
+    a multi-output classifier, `labels_i` each row's ORIGINAL index and
+    `mo_codes` the address of the per-output codes (original rows x
+    `mo_outputs` int32, row-major; audit trees-multioutput: no packed
+    code), `n_classes` the `mo_outputs * mo_stride` planes; the histogram
+    adds each row to one plane per output (that output's code), the gain is
     `host_multi_output_gain` on the node's count (the planes sum to
     `mo_outputs` times it) with output 0's left count, no candidate when
     every output is pure, and DEVIATION 2502's mark stays 0 (the device's
@@ -1618,13 +1621,12 @@ def _node_best_split[MULTI: Bool = False](
             var row = Int(row_ids[j])
             var b = Int(q.bins[col * n_rows + row])
             comptime if MULTI:
-                # the multi-output objective's `IncrementHistogram`: output o's digit of the packed code, in
-                # output o's planes, output 0 first
-                var code = Int(labels_i[row])
+                # the multi-output objective's `IncrementHistogram`: output o's code (by the row's original
+                # index) in output o's planes, output 0 first
+                var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mo_codes)
+                var base = Int(labels_i[row]) * mo_outputs
                 for o in range(mo_outputs):  # small-loop(the outputs of one row)
-                    var digit = code % mo_stride
-                    code = code // mo_stride
-                    var moff = (o * mo_stride + digit) * nb + b
+                    var moff = (o * mo_stride + Int(codes[base + o])) * nb + b
                     counts[moff] = counts[moff] + UInt32(1)
                     if weighted:
                         wraw[moff] = wraw[moff] + Int32(weights[row] * wscale)
@@ -1785,13 +1787,18 @@ def rf_host_fit[MULTI: Bool = False](
     notices_to_stderr: Bool = True,
     mo_outputs: Int = 0,
     mo_stride: Int = 0,
+    mo_codes: Int = 0,
+    mo_rows: Int = 0,
 ) raises -> RfHostForest:
     """`fit_forest`, `ensemble/randomforest.mojo:2299-2849`, on the host.
 
     MULTI (lane trees-multioutput): a multi-output classifier, selected ONCE
     per fit by the caller (ensemble/mojolearn_rf_host_run.mojo): `labels_i`
-    the packed codes (ensemble/forest_multi_output.mojo), `n_unique_labels`
-    the `mo_outputs * mo_stride` planes; the device's `fit_forest` over
+    each row's ORIGINAL index (below `mo_rows`), `mo_codes` the address of
+    the per-output codes (`mo_rows` x `mo_outputs` int32, row-major, each
+    below `mo_stride`: checked by the caller; audit trees-multioutput: no
+    packed code), `n_unique_labels` the `mo_outputs * mo_stride` planes;
+    the device's `fit_forest(label_codes=...)` over
     `MultiOutputClassificationObjective` (`_node_best_split`, `_rf_host_tree`).
     A single-output fit instantiates MULTI False: every statement it ran.
 
@@ -1816,12 +1823,14 @@ def rf_host_fit[MULTI: Bool = False](
         if len(labels_i) != n_rows:
             raise Error("rf host: y must hold n_rows class codes")
         comptime if MULTI:
-            # packed codes (each digit below the stride by the pack): their own range
+            # the rows' original indices (the codes' own range is the caller's check)
             if mo_outputs < 2 or mo_stride < 2 or mo_outputs * mo_stride != n_unique_labels:
                 raise Error("rf host: a multi-output fit needs n_outputs x stride class planes")
+            if mo_codes == 0 or mo_rows < n_rows:
+                raise Error("rf host: a multi-output fit needs its per-output codes")
             for r in range(n_rows):
-                if Int(labels_i[r]) < 0:
-                    raise Error("rf host: packed class codes must be nonnegative")
+                if Int(labels_i[r]) < 0 or Int(labels_i[r]) >= mo_rows:
+                    raise Error("rf host: a multi-output row index lies outside the codes")
         else:
             for r in range(n_rows):
                 if Int(labels_i[r]) < 0 or Int(labels_i[r]) >= n_unique_labels:
@@ -1948,14 +1957,14 @@ def rf_host_fit[MULTI: Bool = False](
                 n_unique_labels, n_classes, classification, p, criterion,
                 label_scale, tree_start, n_sampled, original_cols, max_rounds,
                 weight_qcdf=weight_qcdf, retain_importance=retain_importance,
-                min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride,
+                min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride, mo_codes=mo_codes,
             )
     else:
         var tree_chunk = host_predict_chunk(p.n_trees, tree_tasks)
         var failed = List[Bool](length=tree_tasks, fill=False)
         var messages = List[String](length=tree_tasks, fill=String(""))
         var n_trees = p.n_trees
-        def _tree_task(task: Int) {mut trees, mut failed, mut messages, imm x, imm q, imm labels_i, imm labels_f, imm weights, imm weight_cdf, imm weight_qcdf, imm weighted_rows, imm weighted_obj, imm wscale, imm n_rows, imm n_cols, imm n_unique_labels, imm n_classes, imm classification, imm p, imm criterion, imm label_scale, imm tree_start, imm n_sampled, imm original_cols, imm max_rounds, imm tree_chunk, imm n_trees, imm retain_importance, imm min_weight_leaf, imm mo_outputs, imm mo_stride}:
+        def _tree_task(task: Int) {mut trees, mut failed, mut messages, imm x, imm q, imm labels_i, imm labels_f, imm weights, imm weight_cdf, imm weight_qcdf, imm weighted_rows, imm weighted_obj, imm wscale, imm n_rows, imm n_cols, imm n_unique_labels, imm n_classes, imm classification, imm p, imm criterion, imm label_scale, imm tree_start, imm n_sampled, imm original_cols, imm max_rounds, imm tree_chunk, imm n_trees, imm retain_importance, imm min_weight_leaf, imm mo_outputs, imm mo_stride, imm mo_codes}:
             var lo = task * tree_chunk
             var hi = min(lo + tree_chunk, n_trees)
             try:
@@ -1967,7 +1976,7 @@ def rf_host_fit[MULTI: Bool = False](
                         criterion, label_scale, tree_start, n_sampled,
                         original_cols, max_rounds,
                         weight_qcdf=weight_qcdf, retain_importance=retain_importance,
-                        min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride,
+                        min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride, mo_codes=mo_codes,
                     )
             except e:
                 failed[task] = True
@@ -2006,6 +2015,7 @@ def _host_multi_leaf(
     wscale: Float32,
     mo_outputs: Int,
     mo_stride: Int,
+    mo_codes: Int,
 ):
     """One leaf of a multi-output tree at `vleaf[at ..]` (lane trees-multioutput): the device's `leaf_kernel` over
     `MultiOutputClassificationObjective` (its `IncrementHistogram` and `SetLeafVector`): counts (or fixed-point
@@ -2015,12 +2025,13 @@ def _host_multi_leaf(
     var planes = mo_outputs * mo_stride
     var hist = List[UInt32](length=planes, fill=UInt32(0))
     var whist = List[Int32](length=planes if weighted_obj else 0, fill=Int32(0))
+    var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mo_codes)
     for j in range(begin, begin + count):  # native data loop (the leaf's rows)
         var row = Int(row_ids[j])
-        var code = Int(labels_i[row])
+        # `labels_i` holds the row's original index; its per-output codes are at `codes[orig * mo_outputs + o]`
+        var base = Int(labels_i[row]) * mo_outputs
         for o in range(mo_outputs):  # small-loop(the outputs of one row)
-            var plane = o * mo_stride + code % mo_stride
-            code = code // mo_stride
+            var plane = o * mo_stride + Int(codes[base + o])
             if weighted_obj:
                 whist[plane] = whist[plane] + Int32(weights[row] * wscale)
             else:
@@ -2087,6 +2098,7 @@ def _rf_host_tree[MULTI: Bool = False](
     min_weight_leaf: Float32 = Float32(0),
     mo_outputs: Int = 0,
     mo_stride: Int = 0,
+    mo_codes: Int = 0,
 ) raises -> _RfHostTree:
     """Tree `t` of `rf_host_fit`: its row sample, `NodeQueue` walk, splits,
     partitions and leaves (`fit_forest`'s per-tree body,
@@ -2152,7 +2164,7 @@ def _rf_host_tree[MULTI: Bool = False](
                     items[orig], row_ids, q, labels_i, labels_f,
                     classification, n_classes, n_rows, n_cols, p.max_n_bins,
                     p, criterion, label_scale, tree_id, k, sample_offset,
-                    weights, wscale, min_weight_leaf, mo_outputs, mo_stride,
+                    weights, wscale, min_weight_leaf, mo_outputs, mo_stride, mo_codes,
                 )
                 # `_read_splits_host` (`builder.mojo:1733-1763`): a pure node
                 # is a leaf whatever its slot holds.
@@ -2254,11 +2266,11 @@ def _rf_host_tree[MULTI: Bool = False](
         var begin = r_begin[node]
         var count = r_count[node]
         comptime if MULTI:
-            # the multi-output objective's leaf (lane trees-multioutput): each row in one plane per output (its
-            # digit of the packed code), then each output's single-output `SetLeafVector` over its `mo_stride`
+            # the multi-output objective's leaf (lane trees-multioutput): each row in one plane per output (that
+            # output's code), then each output's single-output `SetLeafVector` over its `mo_stride`
             # planes, output after output
             _host_multi_leaf(vleaf, node * n_out, row_ids, begin, count, labels_i, weights, weighted_obj, wscale,
-                             mo_outputs, mo_stride)
+                             mo_outputs, mo_stride, mo_codes)
             continue
         if classification and weighted_obj:
             # `leaf_kernel` over `WeightedClassificationBin`, then

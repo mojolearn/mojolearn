@@ -14,14 +14,18 @@ output o's classes), and the leaf vector is `n_outputs * stride` values in the s
 `tree_.value[node]`, (n_outputs, max_n_classes), flattened). `NumClasses()` answers `n_outputs * stride`: the builder
 sizes its histogram and leaf workspaces from it, so no builder line knows about outputs.
 
-THE LABEL STREAM. The builder moves ONE label word per row through the bootstrap, the sampled-order gathers and the
-partitions (DEVIATION 2001), so a row's labels travel as ONE int32 code, the mixed-radix number
-`sum_o code_o * stride^o` (ensemble/forest_multi_output.mojo `multi_output_pack_body`, made on the device for a GPU
-fit, ensemble/mojolearn_rf_multi_run.mojo). `IncrementHistogram` takes it apart (`code % stride`, then
-`code // stride`, output 0 first) and adds the row to one plane per output. The code must fit in an int32:
-`stride^n_outputs <= 2^31`; a larger fit is refused in words before any image is called
-(ensemble/forest_multi_output.mojo `multi_output_admit`). That is a capacity limit of the int32 label word, never a
-size picked from data.
+THE LABEL STREAM (audit trees-multioutput, 2026-12-09: per-output codes, no joint code). The builder moves ONE label
+word per row through the bootstrap, the sampled-order gathers and the partitions (DEVIATION 2001). For this objective
+that word is the row's ORIGINAL INDEX (the fit writes `y[i] = i` on the device, ensemble/mojolearn_rf_multi_run.mojo
+`rf_multi_row_ids_kernel`; the zero-weight compaction and the bootstrap carry it like any label). The per-output
+class codes stay where the core put them, one int32 per row per output (rows x n_outputs, row-major, on the device),
+and the builder hands their address to the objective (`ObjectiveLike.SetLabelCodes`, `Builder.label_codes`,
+`fit_forest(label_codes=...)`). `IncrementHistogram` reads row r's code of output o at `codes[r * n_outputs + o]` and
+adds the row to one plane per output, output 0 first. There is no packed joint code, so no limit grows with the
+number of outputs: the only limits are the leaf's planes (`n_outputs * stride`, the leaf kernel's shared histogram,
+the same cap a single-output fit's class count has) and device memory (the codes buffer's allocation refuses).
+The lane's first version packed the codes into one int32 (`stride^n_outputs <= 2^31`, at most 31 binary outputs):
+replaced by this.
 
 ONE BODY PER OPERATION. The Gini and entropy arithmetic is the single-output objective's own: each output's gain is
 `ClassificationObjectiveFunction.GainPerSplit` over that output's planes (the inner objective is built with
@@ -44,7 +48,7 @@ node's count), which is scikit-learn's `impurity <= EPSILON` leaf for an exact c
 the builder's column retries, which find no candidate either. The host column applies the same rule.
 
 `labels_are_planes` is False: the column-tile histogram's warp-aggregated count route (kernels/builder_kernels_impl
-.mojo `build_histograms_binned_columns_kernel`, AGG) indexes a plane by the raw label word, which a packed code is
+.mojo `build_histograms_binned_columns_kernel`, AGG) indexes a plane by the raw label word, which a row index is
 not; that route is compiled out for this objective, which then takes the same kernel's per-row `IncrementHistogram`
 loop (integer counts in any order: the same histogram).
 
@@ -77,13 +81,15 @@ struct MultiOutputClassificationObjective[
     comptime DataT = Self.dtype
     comptime LabelT = Self.label_dtype
     comptime BinT = Self.B
-    #: a row's label word is a packed code, not a plane (module note)
+    #: a row's label word is its original index, not a plane (module note)
     comptime labels_are_planes = False
 
     #: one output's objective: `nclasses = stride`, the fit's criterion, min_samples_leaf, min_impurity_decrease
     var inner: ClassificationObjectiveFunction[Self.dtype, Self.label_dtype, Self.B]
     var n_outputs: Int32
     var stride: Int32
+    #: the device address of the per-output codes (rows x n_outputs int32, row-major; `SetLabelCodes`)
+    var codes_addr: Int
 
     @always_inline
     def __init__(
@@ -104,7 +110,8 @@ struct MultiOutputClassificationObjective[
         self.n_outputs = nclasses // stride
         if self.n_outputs < Int32(1):
             self.n_outputs = Int32(1)
-        self.inner = ClassificationObjectiveFunction[Self.dtype, Self.label_dtype, Self.B](
+        self.codes_addr = 0
+        self.inner =ClassificationObjectiveFunction[Self.dtype, Self.label_dtype, Self.B](
             stride, min_samples_leaf, criterion, min_impurity_decrease, scales
         )
 
@@ -115,6 +122,11 @@ struct MultiOutputClassificationObjective[
     @always_inline
     def SetMinWeightLeaf(mut self, min_weight_leaf: Float32):
         self.inner.SetMinWeightLeaf(min_weight_leaf)
+
+    @always_inline
+    def SetLabelCodes(mut self, codes_addr: Int):
+        """The per-output codes' device address (module note, THE LABEL STREAM)."""
+        self.codes_addr = codes_addr
 
     @always_inline
     def PureNodeIsTerminal(self) -> Bool:
@@ -137,14 +149,17 @@ struct MultiOutputClassificationObjective[
         dataset: DatasetView[Self.DataT, Self.LabelT],
         row: Int32,
     ):
-        """The row added to one plane per output: output o's digit of the packed code, in output o's planes."""
-        var code = Int32(Int(label))
+        """The row added to one plane per output: output o's code (`codes[label * n_outputs + o]`, `label` the row's
+        original index) in output o's planes, output 0 first. `row` (the weight's index) is passed through as the
+        single-output objective reads it."""
+        var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=self.codes_addr)
+        var n_out = Int(self.n_outputs)
+        var base = Int(label) * n_out
         var plane_span = Int(n_bins) * Int(self.stride)
-        for o in range(Int(self.n_outputs)):  # small-loop(the outputs of one row)
-            var digit = code % self.stride
-            code = code // self.stride
+        for o in range(n_out):  # small-loop(the outputs of one row)
             self.inner.IncrementHistogram(
-                histogram.unsafe_offset(plane_span * o), n_bins, bin, Scalar[Self.LabelT](Int(digit)), dataset, row
+                histogram.unsafe_offset(plane_span * o), n_bins, bin,
+                Scalar[Self.LabelT](Int(codes[unsafe_offset=base + o])), dataset, row
             )
 
     @always_inline

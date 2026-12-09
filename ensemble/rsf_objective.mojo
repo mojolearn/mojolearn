@@ -57,6 +57,11 @@ struct RsfObjective(ObjectiveLike):
         self.inner.SetMinWeightLeaf(min_weight_leaf)
 
     @always_inline
+    def SetLabelCodes(mut self, codes_addr: Int):
+        """`ObjectiveLike.SetLabelCodes`: a time-slot code is its class plane; nothing to bind."""
+        pass
+
+    @always_inline
     def PureNodeIsTerminal(self) -> Bool:
         """A node whose rows share one code has a zero log-rank variance at every threshold (F2): no split."""
         return self.inner.PureNodeIsTerminal()

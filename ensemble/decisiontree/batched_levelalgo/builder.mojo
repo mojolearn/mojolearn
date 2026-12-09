@@ -1266,6 +1266,12 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
     # (lane sk-kernels; `ObjectiveLike.SetMinWeightLeaf`). 0 from the
     # constructor; `fit_forest` sets it for a weighted objective only.
     var min_weight_leaf: Float32
+    # NOT theirs (audit trees-multioutput, 2026-12-09): the device address of
+    # a multi-output fit's per-output class codes (`ObjectiveLike.
+    # SetLabelCodes`). 0 from the constructor; `fit_forest` sets it for the
+    # multi-output objective only. Handed to each objective built below;
+    # the single-output objectives ignore it (an empty inline body).
+    var label_codes: Int
 
     # --- the workspace, `builder.cuh:176-212` ---------------------------
     # `:207-209` -- `rmm::device_uvector<char> d_buff` and
@@ -1426,6 +1432,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         self.num_outputs = num_outputs
         self.scales = scales
         self.min_weight_leaf = Float32(0)
+        self.label_codes = 0
         self.hist_task_rows = HIST_WORKLOAD_GRANULARITY
 
         # `decisiontree.cuh:251-256`. CRITERION_END is the "unset" sentinel
@@ -1866,6 +1873,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             self.scales,
         )
         objective.SetMinWeightLeaf(self.min_weight_leaf)
+        # `ObjectiveLike.SetLabelCodes` (audit trees-multioutput): an empty inline body for every single-output
+        # objective.
+        objective.SetLabelCodes(self.label_codes)
         return objective^
 
     def _leaf_objective(self) -> Self.O:
@@ -1879,14 +1889,20 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         (`objectives.cuh:142`, `:344`). The asymmetry with `_objective`
         above is theirs and is kept. It is inert -- `SetLeafVector` reads
         neither field -- but a reader diffing the two call sites should
-        find the same difference here that is in their source."""
-        return Self.O(
+        find the same difference here that is in their source.
+
+        `SetLabelCodes` (audit trees-multioutput): the multi-output leaf
+        reads its rows' per-output codes; an empty inline body for every
+        single-output objective."""
+        var objective = Self.O(
             self.num_outputs,
             self.params.min_samples_leaf,
             Int32(self.params.split_criterion),
             Scalar[Self.O.DataT](0),
             self.scales,
         )
+        objective.SetLabelCodes(self.label_codes)
+        return objective^
 
     def _stage_work_items_host(mut self, items: List[NodeWorkItem]):
         """The pinned half of `raft::update_device(d_work_items,

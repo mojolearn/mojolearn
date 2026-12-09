@@ -379,8 +379,8 @@ trait ObjectiveLike(Copyable & Deinitable):
     # NOT theirs (lane trees-multioutput, 2026-12-09). True when a row's label word IS its class plane (the label
     # itself for classification, the one plane for regression): every single-output objective. The column-tile
     # histogram's warp-aggregated count route (kernels/builder_kernels_impl.mojo, AGG) keys a cell by the raw label
-    # and is compiled in only then. False for the multi-output objective, whose label word is a packed code
-    # (multi_output_objective.mojo). A comptime fact of the type: nothing is tested at run time.
+    # and is compiled in only then. False for the multi-output objective, whose label word is the row's original
+    # index (multi_output_objective.mojo). A comptime fact of the type: nothing is tested at run time.
     comptime labels_are_planes: Bool
 
     def __init__(
@@ -422,6 +422,18 @@ trait ObjectiveLike(Copyable & Deinitable):
         nothing. Read only by the WEIGHTED bins' `GainPerSplit`: on the
         unweighted (count) bins the builder's caller folds the bound into
         `min_samples_leaf` instead (`bindings/_mojolearn_rf.mojo`)."""
+        ...
+
+    def SetLabelCodes(mut self, codes_addr: Int):
+        """NOT theirs (audit trees-multioutput, 2026-12-09). The device
+        address of a multi-output fit's per-output class codes (rows x
+        n_outputs int32, row-major, indexed by the ORIGINAL row), which the
+        multi-output objective reads in `IncrementHistogram`: its label
+        word is the row's original index, not a class. The builder calls
+        it once per objective construction (`_objective`,
+        `_leaf_objective`) with its `label_codes` (0 unless the fit passed
+        one). Every single-output objective ignores it: an empty inline
+        body, so their objective, kernels and launches are unchanged."""
         ...
 
     def PureNodeIsTerminal(self) -> Bool:
@@ -576,6 +588,11 @@ struct ClassificationObjectiveFunction[
     def SetMinWeightLeaf(mut self, min_weight_leaf: Float32):
         """See `ObjectiveLike.SetMinWeightLeaf`."""
         self.min_weight_leaf = min_weight_leaf
+
+    @always_inline
+    def SetLabelCodes(mut self, codes_addr: Int):
+        """`ObjectiveLike.SetLabelCodes`: a label is its class plane here; nothing to bind."""
+        pass
 
     @always_inline
     def WeightAt[
@@ -1013,6 +1030,11 @@ struct RegressionObjectiveFunction[
     def SetMinWeightLeaf(mut self, min_weight_leaf: Float32):
         """See `ObjectiveLike.SetMinWeightLeaf`."""
         self.min_weight_leaf = min_weight_leaf
+
+    @always_inline
+    def SetLabelCodes(mut self, codes_addr: Int):
+        """`ObjectiveLike.SetLabelCodes`: a label is its class plane here; nothing to bind."""
+        pass
 
     @always_inline
     def MSEGain[
