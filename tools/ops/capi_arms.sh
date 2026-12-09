@@ -80,7 +80,7 @@ done
 
 if [ "$generate" = 1 ]; then
     # the generated sources capi_build.sh would write per call, written once for every arm of this tree
-    { sh src/tokenizer/tools/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py; } > "$RES/generate.log" 2>&1 \
+    { sh src/tokenizer/tools/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py && python3 tools/ops/embed_framework_tables.py; } > "$RES/generate.log" 2>&1 \
         || { say "generated sources failed: $(tail -n 3 "$RES/generate.log")"; exit 1; }
 fi
 RTDIR=''
