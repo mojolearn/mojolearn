@@ -19,6 +19,8 @@ function rc = run_tests(varargin)
 %   tools/ops/conformance_cases.py writes it; MOJOLEARN_CASES names another, the sabotage copy), read by the small
 %   parser at the end of this file; this runner's skip rules are its own table (case_*: the rules matlab_template.py
 %   applied before). The counts are printed ("cases <kind> <n>", "skipped <n>") and checked against the file's header.
+%   The member cases (record kind M) are replayed last by the member case interpreter (replay_members; the reference
+%   src/capi/tests/member_cases_run.h); a record kind this runner does not know is an error naming it.
 
 here = fileparts(mfilename('fullpath'));
 addpath(fileparts(here));  % matlab/mojolearn: +mojolearn and build_mojolearn
@@ -64,6 +66,7 @@ if shard == 1
 end
 T = replay_estimators(T, shard, nshard, column);
 T = replay_functions(T, shard, nshard);
+T = replay_members(T, shard, nshard, column);
 fprintf('MATLAB tests: passed %d failed %d skipped %d\n', T.passed, T.failed, T.skipped);
 rc = double(T.failed > 0);
 end
@@ -903,9 +906,840 @@ end
 tf = all(ok);
 end
 
+% ---- THE MEMBER CASES (record kind M; lane mrun-g2, 2026-12-09; the form: docs/plans/CONFORMANCE_MEMBER_CASES.md; the
+% records: tools/ops/conformance_cases.py `member_records`; the reference: src/capi/tests/member_cases_run.h, whose
+% function each function below names in brackets)
+%
+% Each M record is ONE CASE: make the case's estimator by name (mojolearn.Model.make: its generated class, else the
+% base class by name, as every estimator the library serves), then each call in order through the PUBLIC API:
+% m.apply(method, 'X', X, 'y', y, 'sample_weight', w, name, value, ...) (any method by its Python name, its outputs in
+% Python's tuple order: the schema's names), m.attribute, m.save_model / Model.model_format / Model.load_model,
+% m.clone, m.set_params, m.fitted_digest. A call's inputs are literal (the record's values and arrays, row-major) or
+% named earlier results ("$k": a state; "$k.field": an output, passed as the adapter answered it). After the call, the
+% refusal that applies on this library's column, or else every expectation that applies, with the C runner's
+% meanings. There is NO per-case code. A failing case names its lane, its name, the call index and its op.
+%
+% MATLAB holds every dtype the expectations name (single, double, int32, int64, uint8, uint32, int8, logical, complex
+% single / double, char / cellstr), so `dtype` is compared exactly. MATLAB has no rank 1 or rank 0: an expected shape
+% [n] matches an n x 1 or 1 x n array, [] a 1 x 1, and a rank above 2 MATLAB's size with its trailing ones dropped.
+% SKIPPED (the case's name and the reason, never passed): an array of dtype BF16 (MATLAB has no 16-bit float), a
+% value MATLAB cannot pass as its kind (stated's reasons), a fit's `classes` word other than "none" / "labels" (the
+% adapter sends the class word itself).
+% Positions: a MATLAB state counts from 1. A value whose parameter type is marked positions is given from 1 (+1 on each
+% value >= 0; -1, the core's none, as it is); an expectation the record marks "positions": true is compared from 1 (the
+% generator owes that mark: lane mrun-g2 RESULT).
+% OWNERSHIP: every model a case makes (its make, a load, a clone, a make call) is deleted at the case's end (its core
+% state freed once, mc_case_free); the case's slots keep every input array alive to then.
+% Serial within a case by nature (its calls share its states); the cases are sharded like the others (--shard i/n).
+
+function T = replay_members(T, shard, nshard, column)
+[R, ~, ~] = read_cases();
+for i = 1:numel(R.M)
+    if mod(i - 1, nshard) ~= shard - 1
+        continue;
+    end
+    r = R.M{i};
+    if ~isa(r, 'containers.Map')
+        T = run_one(T, sprintf('member case %d', i), @() check(false, 'member cases: an M record is not an object'));
+        continue;
+    end
+    T = run_one(T, sprintf('member case %s.%s', g(r, 'lane', '?'), g(r, 'name', '?')), @() member_case(r, column));
+end
+end
+
+function member_case(r, column)
+% one M record [mc_run_case]: raises mojolearn_test:skip (another column, or what MATLAB cannot run) or
+% mojolearn_test:fail (every failure of the case, each naming its call)
+c = containers.Map('KeyType', 'char', 'ValueType', 'any');
+c('lane') = g(r, 'lane', '?');
+c('name') = g(r, 'name', '?');
+c('call') = -1;
+c('op') = 'make';
+c('fails') = {};
+c('column') = column;
+c('slots') = containers.Map('KeyType', 'char', 'ValueType', 'any');
+cleanup = onCleanup(@() mc_case_free(c));
+here = mc_column(column, g(r, 'column', 'any'));
+if isempty(here)
+    check(false, 'member case %s.%s: a column word this runner does not know: %s', c('lane'), c('name'), ...
+          g(r, 'column', ''));
+end
+if ~here
+    skip('member case %s.%s: of another column (%s)', c('lane'), c('name'), g(r, 'column', ''));
+end
+try
+    if mc_files(c, g(r, 'files', {}))
+        est = g(r, 'estimator', []);
+        proceed = true;
+        if ischar(est)
+            [model, err] = mc_try(@() mc_make(c, est, g(r, 'construct', {})));
+            if ~isempty(model)
+                slots = c('slots');
+                slots('$self') = struct('kind', 'state', 'model', model, 'cls', est);
+            end
+            refusal = mc_refusal_here(c, g(r, 'refusal', {}));
+            if ~isempty(refusal)
+                mc_check_refusal(c, err, refusal);
+                proceed = false;
+            elseif ~isempty(err)
+                mc_fail(c, '%s refused: %s', est, err.message);
+                proceed = false;
+            end
+        end
+        calls = g(r, 'calls', {});
+        for k = 1:numel(calls)
+            if ~proceed, break; end
+            c('call') = k - 1;
+            try
+                mc_call(c, calls{k});
+            catch err
+                if strcmp(err.identifier, 'mojolearn_test:mcskip'), rethrow(err); end
+                % (a record this runner cannot read: a FAIL naming the call, never read as a refusal)
+                mc_fail(c, 'the runner could not make the call: %s', one_line(err.message));
+            end
+        end
+    end
+catch err
+    if strcmp(err.identifier, 'mojolearn_test:mcskip')
+        skip('SKIPPED member case %s.%s: %s', c('lane'), c('name'), err.message);
+    end
+    rethrow(err);
+end
+fails = c('fails');
+check(isempty(fails), '%s', strjoin(fails, ' | '));
+end
+
+function mc_fail(c, fmt, varargin)
+% [mc_fail] one failure of the case, naming its call
+if c('call') < 0
+    head = sprintf('member case %s.%s (the make)', c('lane'), c('name'));
+else
+    head = sprintf('member case %s.%s call %d (%s)', c('lane'), c('name'), c('call'), c('op'));
+end
+c('fails') = [c('fails'), {[head ': ' one_line(sprintf(fmt, varargin{:}))]}];
+end
+
+function mc_skip(fmt, varargin)
+error('mojolearn_test:mcskip', fmt, varargin{:});
+end
+
+function mc_broken(fmt, varargin)
+error('mojolearn_test:mcbroken', fmt, varargin{:});
+end
+
+function tf = mc_column(column, word)
+% [mc_column_matches]: true / false; [] for a word this runner does not know (the case fails, never skipped)
+gpu = strcmp(column.device, 'gpu');
+fast = strcmp(column.numeric_mode, 'fast');
+switch word
+    case 'any'
+        tf = true;
+    case 'cpu'
+        tf = ~gpu;
+    case 'gpu'
+        tf = gpu;
+    case 'identical'
+        tf = ~fast;
+    case 'fast'
+        tf = fast;
+    case 'gpu_identical'
+        tf = gpu && ~fast;
+    case 'gpu_fast'
+        tf = gpu && fast;
+    case 'gpu_fast_cuda_hip'
+        tf = gpu && fast && any(strcmp(column.vendor, {'cuda', 'hip'}));
+    otherwise
+        tf = [];
+end
+end
+
+function d = mc_case_dir()
+% [mc_case_dir]: $MOJOLEARN_CASE_DIR, else build/capi (the runner runs from the repository root)
+d = getenv('MOJOLEARN_CASE_DIR');
+if isempty(d)
+    d = 'build/capi';
+end
+end
+
+function s = mc_text(s)
+% [mc_text] every {case_dir} replaced
+if ischar(s)
+    s = strrep(s, '{case_dir}', mc_case_dir());
+end
+end
+
+function v = mc_base1(v)
+% a position value given from 1: +1 on each value >= 0 (-1, the core's none, as it is)
+if isstruct(v) && isfield(v, 'data')
+    v.data = mc_base1(v.data);
+elseif isnumeric(v)
+    v(v >= 0) = v(v >= 0) + 1;
+end
+end
+
+function out = mc_copy(m)
+% a copy of a record's object (a containers.Map of any values; the records are the session's cached ones)
+out = containers.Map('KeyType', 'char', 'ValueType', 'any');
+ks = keys(m);
+for k = 1:numel(ks)
+    out(ks{k}) = m(ks{k});
+end
+end
+
+function tf = mc_is_positions(name, names, types)
+% whether parameter `name` is of a type marked positions (the schema's param types)
+k = find(strcmp(names, name), 1);
+tf = ~isempty(k) && numel(types) >= k && ischar(types{k}) && ~isempty(strfind(types{k}, 'positions'));
+end
+
+% ---- reading an output: the adapter's answer as data [mc_field, mc_element]
+
+function x = mc_flat(v)
+% a MATLAB array read row-major (the last axis varying fastest), as the C runner reads a RESULT field
+if ndims(v) <= 2
+    x = reshape(v.', [], 1);
+else
+    x = reshape(permute(v, ndims(v):-1:1), [], 1);
+end
+end
+
+function f = mc_field(v)
+% one output as data: its dtype word, MATLAB size, elements as double (a complex element its (re, im) parts), texts
+f = struct('dtype', class(v), 'shape', size(v), 'values', zeros(0, 1), 'texts', {{}}, 'has_texts', false, ...
+           'raw', {v});
+if isnumeric(v) && isempty(v) && isequal(size(v), [0 0]) && isa(v, 'double')
+    f.dtype = 'NONE';  % (Python's None is [])
+elseif ischar(v)
+    f.dtype = 'TEXT';
+    f.has_texts = true;
+    f.texts = cellstr(v);
+elseif iscell(v) && ~isempty(v) && all(cellfun(@ischar, v(:)))
+    f.dtype = 'TEXT';
+    f.has_texts = true;
+    f.texts = mc_flat(v);
+elseif isnumeric(v) || islogical(v)
+    words = struct('single', 'F32', 'double', 'F64', 'int32', 'I32', 'int64', 'I64', 'uint8', 'U8', 'uint32', ...
+                   'U32', 'int8', 'I8', 'logical', 'BOOL', 'int16', 'I16', 'uint16', 'U16', 'uint64', 'U64');
+    if isfield(words, class(v))
+        f.dtype = words.(class(v));
+    end
+    x = mc_flat(v);
+    if ~isreal(x)
+        f.dtype = strrep(strrep(f.dtype, 'F32', 'C64'), 'F64', 'C128');
+        x = reshape([double(real(x)).'; double(imag(x)).'], [], 1);
+    end
+    f.values = double(x);
+end
+end
+
+function f = mc_read(c, s, name)
+% [mc_read] output `name` of slot `s` ('' its one output): a field, or [] with the reason recorded. A method's answer
+% is its outputs by the schema's names; an answer of one output is that output ('', its name and 'value' read it)
+f = [];
+if strcmp(s.kind, 'answer') || strcmp(s.kind, 'fields')
+    if isempty(name)
+        if numel(s.values) == 1
+            f = mc_field(s.values{1});
+        else
+            mc_fail(c, 'the call answers %d outputs (%s): the expectation names one (of)', numel(s.values), ...
+                    strjoin(s.names, ', '));
+        end
+        return;
+    end
+    k = find(strcmp(s.names, name), 1);
+    if ~isempty(k) && k <= numel(s.values)
+        f = mc_field(s.values{k});
+        return;
+    end
+    if numel(s.values) == 1 && strcmp(s.kind, 'answer')
+        f = mc_field(s.values{1});
+        return;
+    end
+end
+mc_fail(c, 'the call holds no output %s', name);
+end
+
+function f = mc_read_ref(c, ref)
+% [mc_read_ref] "$k" or "$k.field" of an earlier call
+dot = find(ref == '.', 1);
+if isempty(dot)
+    head = ref;
+    field = '';
+else
+    head = ref(1:dot - 1);
+    field = ref(dot + 1:end);
+end
+slots = c('slots');
+f = [];
+if ~isKey(slots, head)
+    mc_fail(c, '%s: no earlier result %s (refused, or never made)', ref, head);
+    return;
+end
+f = mc_read(c, slots(head), field);
+end
+
+% ---- inputs: values, arrays [mc_values, mc_arrays]
+
+function pairs = mc_values(c, list, names, types)
+% the record's values as a name-value cell row; a value whose parameter is marked positions is given from 1
+pairs = {};
+slots = c('slots');
+for k = 1:numel(list)
+    v = list{k};
+    key = g(v, 'key', '');
+    kind = g(v, 'kind', '');
+    if strcmp(kind, 'estimator')
+        ref = g(v, 'ref', '');
+        state = [];
+        if isKey(slots, ref)
+            state = slots(ref);  % (a containers.Map takes one level of indexing: the slot first, then its field)
+        end
+        if ~isstruct(state) || ~strcmp(state.kind, 'state')
+            mc_broken('value %s: %s is no state of this case', key, ref);
+        end
+        pairs = [pairs, {key, state.model}]; %#ok<AGROW>
+        continue;
+    end
+    if ~any(strcmp(kind, {'int', 'float', 'bool', 'str', 'None', 'numbers', 'integers', 'texts'}))
+        mc_broken('a value of kind %s this runner does not know', kind);
+    end
+    if any(strcmp(kind, {'str', 'texts'}))
+        % ({case_dir} replaced in a copy: the record is the session's cached one)
+        v = mc_copy(v);
+        if strcmp(kind, 'str')
+            v('text') = mc_text(g(v, 'text', ''));
+        else
+            v('texts') = cellfun(@mc_text, g(v, 'texts', {}), 'UniformOutput', false);
+        end
+    end
+    [value, why] = case_value(v);
+    if ~isempty(why)
+        mc_skip('MATLAB cannot pass %s', why);
+    end
+    if mc_is_positions(key, names, types)
+        value = mc_base1(value);
+    end
+    pairs = [pairs, {key, value}]; %#ok<AGROW>
+end
+end
+
+function a = mc_array(c, m)
+% one array of the record: literal (its dtype's MATLAB class, row-major data; X, y and sample_weight of rank 2 or less
+% as MATLAB's own array, a rank-1 one a column; any other with its shape stated, mojolearn.Model.shaped), or "$k.field"
+% (the earlier output as the adapter answered it)
+ref = g(m, 'ref', '');
+if ischar(ref) && ~isempty(ref)
+    f = mc_read_ref(c, ref);
+    if isempty(f)
+        mc_broken('array %s: %s cannot be read', g(m, 'key', ''), ref);
+    end
+    a = f.raw;
+    return;
+end
+key = g(m, 'key', '');
+dtype = g(m, 'dtype', '');
+data = g(m, 'data', {});
+if strcmp(dtype, 'TEXT')
+    a = reshape(cellfun(@char, data, 'UniformOutput', false), [], 1);
+    return;
+end
+classes = struct('F32', 'single', 'F64', 'double', 'I32', 'int32', 'I64', 'int64', 'U8', 'uint8', 'I8', 'int8', ...
+                 'U32', 'uint32', 'C64', 'single', 'C128', 'double', 'BOOL', 'logical');
+if strcmp(dtype, 'BF16')
+    mc_skip('array %s is BF16: MATLAB has no 16-bit float class to pass', key);
+end
+if ~isfield(classes, dtype)
+    mc_broken('array %s: a dtype this runner does not know (%s)', key, dtype);
+end
+shape = nums(g(m, 'shape', {}));
+x = nums(data);
+if any(strcmp(dtype, {'C64', 'C128'}))
+    x = complex(cast(x(1:2:end), classes.(dtype)), cast(x(2:2:end), classes.(dtype)));
+elseif strcmp(dtype, 'BOOL')
+    x = x ~= 0;
+else
+    x = cast(x, classes.(dtype));
+end
+direct = any(strcmp(g(m, 'to', ''), {'x', 'y', 'weights'}));
+if numel(shape) == 0
+    a = x(1);
+    if ~direct
+        a = mojolearn.Model.shaped(a, []);
+    end
+elseif numel(shape) == 1
+    a = reshape(x, [], 1);
+    if ~direct
+        a = mojolearn.Model.shaped(a, shape);
+    end
+elseif numel(shape) == 2
+    a = reshape(x, shape(2), shape(1)).';
+    if ~direct
+        a = mojolearn.Model.shaped(a, shape);
+    end
+else
+    a = mojolearn.Model.shaped(permute(reshape(x, fliplr(shape)), numel(shape):-1:1), shape);
+end
+end
+
+% ---- the calls
+
+function [names, n] = mc_out_names(cls, method)
+% the method's outputs in Python's tuple order (the schema's: a rich method's outputs but self / none, else the
+% method's outputs), and how many outputs the call asks (at least one)
+s = mojolearn.Model.schema_of(cls);
+mi = mojolearn.Model.method_schema(s, method);
+names = {};
+if isfield(mi, 'rich') && ~isempty(mi.rich)
+    names = mi.rich.out_names(~ismember(mi.rich.out_kinds, {'self', 'none'}));
+elseif isfield(mi, 'outputs') && ~isempty(mi.outputs)
+    names = mi.outputs;
+end
+n = max(numel(names), 1);
+end
+
+function out = mc_method(c, on, method, call)
+% [mc_method] a method call through m.apply: X, y and sample_weight by name, the declared arrays and the values by
+% name; its outputs by the schema's names
+classes = g(call, 'classes', 0);
+if ~any(classes == [0 -1])
+    mc_skip('a fit''s classes word %d: the adapter sends the class word itself', classes);
+end
+s = mojolearn.Model.schema_of(on.cls);
+mi = mojolearn.Model.method_schema(s, method);
+pnames = {};
+ptypes = {};
+if isfield(mi, 'param_names'), pnames = mi.param_names; end
+if isfield(mi, 'param_types'), ptypes = mi.param_types; end
+args = mc_values(c, g(call, 'values', {}), pnames, ptypes);
+arrays = g(call, 'arrays', {});
+for k = 1:numel(arrays)
+    a = arrays{k};
+    v = mc_array(c, a);
+    switch g(a, 'to', '')
+        case 'x'
+            args = [{'X', v}, args]; %#ok<AGROW>
+        case 'y'
+            args = [args, {'y', v}]; %#ok<AGROW>
+        case 'weights'
+            args = [args, {'sample_weight', v}]; %#ok<AGROW>
+        otherwise
+            args = [args, {g(a, 'key', ''), v}]; %#ok<AGROW>
+    end
+end
+[names, n] = mc_out_names(on.cls, method);
+outs = cell(1, n);
+[outs{1:n}] = on.model.apply(method, args{:});
+out = struct('kind', 'answer', 'names', {names}, 'values', {outs});
+end
+
+function m = mc_make(c, cls, construct)
+% [mc_make] a model of `cls` by name (its generated class, else the base class: every estimator the library serves);
+% construct values as the E records' (a position parameter given from 1)
+for k = 1:numel(construct)
+    item = construct{k};
+    if ischar(g(item, 'value', []))
+        % ({case_dir} replaced in a copy: the record is the session's cached one)
+        item = mc_copy(item);
+        item('value') = mc_text(item('value'));
+        construct{k} = item;
+    end
+end
+[pairs, why] = named(construct);
+if ~isempty(why)
+    mc_skip('MATLAB cannot pass a construct value: %s', why);
+end
+s = mojolearn.Model.schema_of(cls);
+pnames = {};
+ptypes = {};
+if isfield(s, 'param_names'), pnames = s.param_names; end
+if isfield(s, 'param_types'), ptypes = s.param_types; end
+for k = 1:size(pairs, 1)
+    if mc_is_positions(pairs{k, 1}, pnames, ptypes)
+        pairs{k, 2} = mc_base1(pairs{k, 2});
+    end
+end
+args = reshape(pairs.', 1, []);
+m = mojolearn.Model.make(cls, args);
+end
+
+function [v, err] = mc_try(fn)
+% fn()'s answer and its error ([] when none); a skip or a broken record passes through
+v = [];
+err = [];
+try
+    v = fn();
+catch e
+    if any(strcmp(e.identifier, {'mojolearn_test:mcskip', 'mojolearn_test:mcbroken'}))
+        rethrow(e);
+    end
+    err = e;
+end
+end
+
+function r = mc_refusal_here(c, list)
+% [mc_refusal_here] the refusal of this call that applies on this library's column ([]: none)
+r = [];
+for k = 1:numel(list)
+    here = mc_column(c('column'), g(list{k}, 'column', 'any'));
+    if isequal(here, true)
+        r = list{k};
+        return;
+    end
+end
+end
+
+function mc_check_refusal(c, err, r)
+% [mc_check_refusal] the error against refusal `r` (match text / prefix / contains / not_contains / any). Only the
+% core's refusal (an error of identifier mojolearn:<class word>) counts; any other is the runner's or MATLAB's, a FAIL.
+match = g(r, 'match', '');
+want = g(r, 'text', '');
+if isempty(err)
+    mc_fail(c, 'was not refused (expected %s "%s")', match, want);
+    return;
+end
+if ~strncmp(err.identifier, 'mojolearn:', 10)
+    mc_fail(c, 'not the core''s refusal: %s (%s; expected %s "%s")', err.message, err.identifier, match, want);
+    return;
+end
+got = err.message;
+% (a refusal's "\n@<name>: <value>" field lines are a mojolearn.Error's Fields: the message is compared)
+at = strfind(want, sprintf('\n@'));
+message = want;
+if ~isempty(at)
+    message = want(1:at(1) - 1);
+end
+switch match
+    case 'text'
+        good = strcmp(got, want) || (~isempty(at) && strcmp(got, message));
+    case 'prefix'
+        good = strncmp(got, want, numel(want));
+    case 'contains'
+        good = ~isempty(strfind(got, want));
+    case 'not_contains'
+        good = ~isempty(got) && isempty(strfind(got, want));
+    case 'any'
+        good = ~isempty(got);
+    otherwise
+        good = false;
+end
+if ~good
+    mc_fail(c, 'refused with got: %s | want (%s): %s', got, match, want);
+end
+end
+
+% ---- the expectations [mc_close, mc_expect]
+
+function tf = mc_close(got, want, tol, rtol, absolute)
+if absolute
+    got = abs(got);
+    want = abs(want);
+end
+if isnan(want)
+    tf = isnan(got);
+elseif tol == 0 && rtol == 0
+    tf = typecast(double(got), 'uint64') == typecast(double(want), 'uint64');  % the same bits
+elseif isinf(want)
+    tf = got == want;
+else
+    tf = abs(got - want) <= tol + rtol * abs(want);
+end
+end
+
+function tf = mc_same_shape(got, want)
+% MATLAB's size against an expected shape: [] a 1 x 1, [n] n x 1 or 1 x n, a higher rank with trailing ones dropped
+if numel(want) == 0
+    tf = isequal(got, [1 1]);
+elseif numel(want) == 1
+    tf = isequal(got, [want 1]) || isequal(got, [1 want]);
+else
+    while numel(want) > 2 && want(end) == 1
+        want(end) = [];
+    end
+    tf = isequal(got, want);
+end
+end
+
+function mc_expect(c, s, x)
+here = mc_column(c('column'), g(x, 'column', 'any'));
+if isempty(here)
+    mc_fail(c, 'an expectation''s column word this runner does not know: %s', g(x, 'column', ''));
+    return;
+end
+if ~here
+    return;
+end
+of = g(x, 'of', '');
+tol = nums({g(x, 'tolerance', 0)});
+rtol = nums({g(x, 'rtol', 0)});
+absolute = isequal(g(x, 'abs', false), true);
+shift = isequal(g(x, 'positions', false), true);
+what = of;
+if isempty(what), what = 'its output'; end
+f = mc_read(c, s, of);
+if isempty(f)
+    return;
+end
+if isKey(x, 'dtype') && ~strcmp(f.dtype, x('dtype'))
+    mc_fail(c, '%s: dtype %s, expected %s', what, f.dtype, x('dtype'));
+end
+if isKey(x, 'shape') && ~mc_same_shape(f.shape, nums(x('shape')))
+    mc_fail(c, '%s: shape %s differs from the expected shape %s', what, mat2str(f.shape), mat2str(nums(x('shape'))));
+end
+if isKey(x, 'text') && (~f.has_texts || isempty(f.texts) || ~strcmp(f.texts{1}, x('text')))
+    got = '(no text)';
+    if f.has_texts && ~isempty(f.texts), got = f.texts{1}; end
+    mc_fail(c, '%s: text got: %s | want: %s', what, got, x('text'));
+end
+words = {'contains', 'not_contains'};
+for w = 1:2
+    if ~isKey(x, words{w}), continue; end
+    t = '';
+    if f.has_texts
+        t = [strjoin(reshape(f.texts, 1, []), char(10)) char(10)];
+    end
+    phrases = x(words{w});
+    for p = 1:numel(phrases)
+        has = f.has_texts && ~isempty(strfind(t, phrases{p}));
+        if has == (w == 2)
+            held = 'lacks';
+            if w == 2, held = 'holds'; end
+            mc_fail(c, '%s: the text %s "%s": %s', what, held, phrases{p}, t(1:min(600, numel(t))));
+        end
+    end
+end
+if isKey(x, 'values')
+    want = nums(x('values'));
+    if shift
+        want(want >= 0) = want(want >= 0) + 1;
+    end
+    if numel(f.values) ~= numel(want)
+        mc_fail(c, '%s: %d elements, expected %d', what, numel(f.values), numel(want));
+    end
+    for i = 1:min(numel(f.values), numel(want))
+        if ~mc_close(f.values(i), want(i), tol, rtol, absolute)
+            mc_fail(c, '%s[%d] = %.17g, expected %.17g (tolerance %g, rtol %g)', what, i - 1, f.values(i), want(i), ...
+                    tol, rtol);
+        end
+    end
+end
+words = {'same_as', 'differs_from'};
+for w = 1:2
+    if ~isKey(x, words{w}), continue; end
+    differ = w == 2;
+    gf = mc_read_ref(c, x(words{w}));
+    if isempty(gf), continue; end
+    same = numel(gf.values) == numel(f.values) && f.has_texts == gf.has_texts;
+    if same && f.has_texts
+        same = isequal(f.texts, gf.texts);
+    elseif same
+        for i = 1:numel(f.values)
+            if differ
+                ok = mc_close(f.values(i), gf.values(i), 0, 0, absolute);
+            else
+                ok = mc_close(f.values(i), gf.values(i), tol, rtol, absolute);
+            end
+            if ~ok
+                same = false;
+                break;
+            end
+        end
+    end
+    if same == differ
+        rel = 'differs from';
+        if differ, rel = 'is the same as'; end
+        mc_fail(c, '%s %s %s', what, rel, x(words{w}));
+    end
+end
+if isKey(x, 'finite')
+    i = find(~isfinite(f.values), 1);
+    if ~isempty(i)
+        mc_fail(c, '%s[%d] = %g is not finite', what, i - 1, f.values(i));
+    end
+end
+if isKey(x, 'range')
+    range = nums(x('range'));
+    i = find(~(f.values >= range(1) & f.values <= range(2)), 1);
+    if ~isempty(i)
+        mc_fail(c, '%s[%d] = %.17g is outside [%g, %g]', what, i - 1, f.values(i), range(1), range(2));
+    end
+end
+if isKey(x, 'rows_sum')
+    want = nums({x('rows_sum')});
+    % (rank 2: each row; MATLAB holds a rank-1 output as n x 1, so an n x 1 or 1 x n answer is summed whole)
+    rows = 1;
+    if numel(f.shape) == 2 && all(f.shape > 1)
+        rows = f.shape(1);
+    end
+    cols = 0;
+    if rows > 0 && ~isempty(f.values), cols = floor(numel(f.values) / rows); end
+    for i = 1:rows
+        total = sum(f.values((i - 1) * cols + (1:cols)));
+        if ~(abs(total - want) <= tol + rtol * abs(want))
+            mc_fail(c, '%s row %d sums to %.17g, expected %g (tolerance %g, rtol %g)', what, i - 1, total, want, ...
+                    tol, rtol);
+        end
+    end
+end
+if isKey(x, 'monotone') && numel(f.values) > 1
+    up = strcmp(x('monotone'), 'up');
+    d = diff(f.values);
+    if up
+        i = find(d < 0, 1);
+    else
+        i = find(d > 0, 1);
+    end
+    if ~isempty(i)
+        mc_fail(c, '%s is not monotone %s at %d', what, x('monotone'), i);
+    end
+end
+if isKey(x, 'in_set')
+    pool = nums(x('in_set'));
+    if shift
+        pool(pool >= 0) = pool(pool >= 0) + 1;
+    end
+    for i = 1:numel(f.values)
+        found = false;
+        for j = 1:numel(pool)
+            if mc_close(f.values(i), pool(j), tol, rtol, absolute)
+                found = true;
+                break;
+            end
+        end
+        if ~found
+            mc_fail(c, '%s[%d] = %.17g is in none of the expected values', what, i - 1, f.values(i));
+            break;
+        end
+    end
+end
+end
+
+% ---- one call of the case [mc_call]
+
+function mc_call(c, call)
+op = g(call, 'op', '');
+name = g(call, 'name', '');
+on_name = g(call, 'on', '');
+as = g(call, 'as', '');
+c('op') = op;
+slots = c('slots');
+on = [];
+if isKey(slots, on_name)
+    on = slots(on_name);  % (a containers.Map takes one level of indexing: the slot first, then its fields)
+end
+blob = on;
+if ~any(strcmp(op, {'make', 'load'})) && (~isstruct(on) || ~strcmp(on.kind, 'state'))
+    mc_fail(c, 'on %s: no such state (refused, or never made)', on_name);
+    return;
+end
+switch op
+    case 'method'
+        [answer, err] = mc_try(@() mc_method(c, on, name, call));
+    case 'attribute'
+        [answer, err] = mc_try(@() struct('kind', 'fields', 'names', {{name}}, 'values', {{on.model.attribute(name)}}));
+    case 'digest'
+        [answer, err] = mc_try(@() struct('kind', 'fields', 'names', {{'digest'}}, ...
+                                          'values', {{on.model.fitted_digest()}}));
+    case 'save'
+        [answer, err] = mc_try(@() mc_save(on));
+    case 'load'
+        if ~isstruct(blob) || ~isfield(blob, 'bytes')
+            mc_fail(c, 'load %s: no saved bytes (the save refused, or never made)', on_name);
+            return;
+        end
+        [answer, err] = mc_try(@() struct('kind', 'state', 'model', mojolearn.Model.load_model(blob.bytes, blob.cls), ...
+                                          'cls', blob.cls));
+    case 'make'
+        [answer, err] = mc_try(@() struct('kind', 'state', 'model', mc_make(c, name, g(call, 'construct', {})), ...
+                                          'cls', name));
+    case 'clone'
+        [answer, err] = mc_try(@() struct('kind', 'state', 'model', on.model.clone(), 'cls', on.cls));
+    case 'set_params'
+        [answer, err] = mc_try(@() mc_set_params(c, on, call));
+    otherwise
+        mc_fail(c, 'an op this runner does not know: %s', op);
+        return;
+end
+% a state made by this call is the case's (deleted at its end, refused calls after it or not)
+if isstruct(answer) && strcmp(answer.kind, 'state')
+    key = as;
+    if isempty(key), key = sprintf('#%d', c('call')); end
+    slots(key) = answer;
+end
+refusal = mc_refusal_here(c, g(call, 'refusal', {}));
+if ~isempty(refusal)
+    mc_check_refusal(c, err, refusal);
+elseif ~isempty(err)
+    what = name;
+    if isempty(what), what = op; end
+    mc_fail(c, '%s refused: %s', what, err.message);
+else
+    expect = g(call, 'expect', {});
+    for k = 1:numel(expect)
+        mc_expect(c, answer, expect{k});
+    end
+end
+% any other answer is kept under `as` (an input or a reference of later calls)
+if isstruct(answer) && ~strcmp(answer.kind, 'state') && ~isempty(as) && isempty(err) && isempty(refusal)
+    slots(as) = answer;
+end
+end
+
+function s = mc_save(on)
+bytes = on.model.save_model();
+s = struct('kind', 'fields', 'names', {{'format', 'length'}}, ...
+           'values', {{mojolearn.Model.model_format(bytes), double(numel(bytes))}}, 'bytes', bytes, 'cls', on.cls);
+end
+
+function s = mc_set_params(c, on, call)
+sch = mojolearn.Model.schema_of(on.cls);
+pnames = {};
+ptypes = {};
+if isfield(sch, 'param_names'), pnames = sch.param_names; end
+if isfield(sch, 'param_types'), ptypes = sch.param_types; end
+args = mc_values(c, g(call, 'values', {}), pnames, ptypes);
+on.model.set_params(args{:});
+s = [];
+end
+
+% ---- one case's files and its end [mc_files, mc_case_free]
+
+function ok = mc_files(c, files)
+ok = true;
+for k = 1:numel(files)
+    path = fullfile(mc_case_dir(), g(files{k}, 'name', ''));
+    dir_ = fileparts(path);
+    if ~isempty(dir_) && ~exist(dir_, 'dir')
+        mkdir(dir_);
+    end
+    fid = fopen(path, 'w', 'n', 'UTF-8');
+    if fid < 0
+        mc_fail(c, 'the case''s file %s could not be written', path);
+        ok = false;
+        return;
+    end
+    fwrite(fid, g(files{k}, 'text', ''), 'char');
+    fclose(fid);
+end
+end
+
+function mc_case_free(c)
+% every model the case made deleted once (its core state freed), as mc_case_free frees them
+slots = c('slots');
+names = keys(slots);
+for k = 1:numel(names)
+    s = slots(names{k});
+    if isstruct(s) && strcmp(s.kind, 'state') && isa(s.model, 'mojolearn.Model') && isvalid(s.model)
+        delete(s.model);
+    end
+end
+if ~isempty(names)
+    remove(slots, names);
+end
+end
+
 % ---- THE ONE CONFORMANCE CASE FILE (lane adapters-thin, Layer 3): the parser and the replay's data
 %
-% A record is one line: its kind (F, E, S, V, X) then its value's pre-order tokens, TAB-separated: n, t, f, i<int>,
+% A record is one line: its kind (F, E, S, V, X, M) then its value's pre-order tokens, TAB-separated: n, t, f, i<int>,
 % d<float>, s<text>, a<n> (n values follow), o<n> (n entries: k<key> then the value). An object is a containers.Map
 % (a key may be no MATLAB field name), an array a cell row. Read once per session.
 
@@ -927,7 +1761,7 @@ if fid < 0
     error('mojolearn_test:cases', 'no case file at %s (set MOJOLEARN_CASES)', path);
 end
 closer = onCleanup(@() fclose(fid));
-R = struct('F', {{}}, 'E', {{}}, 'S', {{}}, 'V', {{}}, 'X', {{}});
+R = struct('F', {{}}, 'E', {{}}, 'S', {{}}, 'V', {{}}, 'X', {{}}, 'M', {{}});
 counts = struct();
 hash = '';
 while true  % driver-loop: over the file's records
@@ -948,6 +1782,11 @@ while true  % driver-loop: over the file's records
         continue;
     end
     toks = strsplit(line, char(9), 'CollapseDelimiters', false);
+    % (a record kind this runner does not know is an error naming it: a future kind is never skipped silently)
+    if ~isfield(R, toks{1})
+        error('mojolearn_test:cases', 'conformance.cases: a record of kind ''%s'', which this runner does not know', ...
+              toks{1});
+    end
     [v, ~] = case_token(toks, 2);
     R.(toks{1}){end + 1} = v;
 end
@@ -1056,7 +1895,7 @@ end
 
 function case_counts()
 [R, counts, ~] = read_cases();
-kinds = {'F', 'E', 'S', 'V', 'X'};
+kinds = {'F', 'E', 'S', 'V', 'X', 'M'};
 for k = 1:numel(kinds)
     fprintf('cases %s %d\n', kinds{k}, numel(R.(kinds{k})));
     check(isfield(counts, kinds{k}) && counts.(kinds{k}) == numel(R.(kinds{k})), ...
