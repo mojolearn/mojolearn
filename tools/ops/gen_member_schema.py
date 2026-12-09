@@ -8169,11 +8169,14 @@ def check_verify_lanes(estimators, functions=()):
             tv = x.get("tamper_value")
             if tv is not None:
                 # lane verify-in-core round 2: the value the tamper moves names a float / int / str value of the lane
+                # (audit extras-into-core, 2026-12-09: or a texts value, whose first digit moves in its item: core
+                # verify_run.mojo `_bump_value`)
                 vals = list(x.get("values", [])) + list((x.get("verify") or {}).get("values", []))
-                if not any(isinstance(v, dict) and v.get("key") == tv and v.get("kind") in ("float", "int", "str")
+                if not any(isinstance(v, dict) and v.get("key") == tv and v.get("kind") in ("float", "int", "str",
+                                                                                             "texts")
                            for v in vals):
-                    problem("%s %s" % (path.name, name), "tamper_value %r names no float, int or str value of the "
-                            "lane" % (tv,))
+                    problem("%s %s" % (path.name, name), "tamper_value %r names no float, int, str or texts value of "
+                            "the lane" % (tv,))
                     continue
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
                                    "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {}),
