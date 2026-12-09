@@ -29,7 +29,7 @@ transformer/sabotage/c_stream_ids_shift.patch): lane leftovers-b moved the membe
 drives on a tiny in-memory model built here (the weights a CausalLM's load_state_dict delivers; no checkpoint on disk).
 The index base of a 1-based state's positions (lane wiring-core; capi/tests/smoke_index_base.h): old-python-core r4 R
 moved the C library's `_add_base` into the core as core/index_base.mojo `index_base_add` (the one body), which
-test_index_base_positions drives (arm capi/sabotage/c_index_base_not_applied.patch adds 0 to int32 / int64 positions).
+test_index_base_add_body drives (arm capi/sabotage/c_index_base_not_applied.patch adds 0 to int32 / int64 positions).
 
 Modelled on checks/native_tests/parity_core_reads_check.mojo (the form) and core/core_verify.mojo `_made` /
 `_fixture_fit` (a state made by name and fitted through `member_state_fit`). Light fixtures (a few values); three
@@ -132,7 +132,7 @@ def test_sparse_dst_values_only() raises:
     _ = len(data)
 
 
-def test_index_base_positions() raises:
+def test_index_base_add_body() raises:
     # the index base of a 1-based state's positions (lane wiring-core; core/index_base.mojo
     # `index_base_add`, which the C library calls for every positions attribute, method output and RESULT
     # field; capi/tests/smoke_index_base.h drives it through OPTICS ordering_ / predecessor_): base 1 adds one to every
