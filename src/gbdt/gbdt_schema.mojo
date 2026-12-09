@@ -619,16 +619,16 @@ def _scan_int_text(text: String, name: String, mut values: List[Int], mut offset
             if ch == 45 or ch == 43:
                 k += 1
             if k >= n or Int(bytes[k]) < 48 or Int(bytes[k]) > 57:
-                raise Error("mojolearn: " + name + " given as text must hold integers, got " + text)
+                raise Error("ValueError: mojolearn: " + name + " given as text must hold integers, got " + text)
             var x = 0
             while k < n and Int(bytes[k]) >= 48 and Int(bytes[k]) <= 57:  # small-loop(the digits of one integer)
                 x = x * 10 + (Int(bytes[k]) - 48)
                 if x > 1000000000:
-                    raise Error("mojolearn: " + name + " holds an integer that is too large")
+                    raise Error("ValueError: mojolearn: " + name + " holds an integer that is too large")
                 k += 1
             values.append(-x if negative else x)
         else:
-            raise Error("mojolearn: " + name + " given as text must hold integers, got " + text)
+            raise Error("ValueError: mojolearn: " + name + " given as text must hold integers, got " + text)
 
 
 def _constraint_feature(key: SchemaValue, what: String) raises -> Int:
@@ -640,7 +640,7 @@ def _constraint_feature(key: SchemaValue, what: String) raises -> Int:
         raise Error("TypeError: " + what + " takes column indices or column names, got " + _repr(key))
     var index = Int(key.integer)
     if index < 0:
-        raise Error("mojolearn: " + what + " column indices must be nonnegative, got " + _repr(key))
+        raise Error("ValueError: mojolearn: " + what + " column indices must be nonnegative, got " + _repr(key))
     return index
 
 
@@ -653,7 +653,7 @@ def _constraint_sign(value: SchemaValue) raises -> Int:
         return -1
     if x == 0.0:
         return 0
-    raise Error("mojolearn: monotone_constraints entries must be -1, 0 or 1, got " + _repr(value))
+    raise Error("ValueError: mojolearn: monotone_constraints entries must be -1, 0 or 1, got " + _repr(value))
 
 
 def _constraint_request(mono: SchemaValue, inter: SchemaValue, reg_alpha: Float64, max_delta_step: Float64,
@@ -671,7 +671,7 @@ def _constraint_request(mono: SchemaValue, inter: SchemaValue, reg_alpha: Float6
             r.monotone_length = len(signs)
             for i in range(len(signs)):  # small-loop(the signs of the text form)
                 if signs[i] < -1 or signs[i] > 1:
-                    raise Error("mojolearn: monotone_constraints entries must be -1, 0 or 1, got " + String(signs[i]))
+                    raise Error("ValueError: mojolearn: monotone_constraints entries must be -1, 0 or 1, got " + String(signs[i]))
                 if signs[i] != 0:
                     r.monotone_features.append(i)
                     r.monotone_signs.append(signs[i])
@@ -707,7 +707,7 @@ def _constraint_request(mono: SchemaValue, inter: SchemaValue, reg_alpha: Float6
                     r.group_offsets.append(0)
                 for m in range(first, last):  # small-loop(one group's features)
                     if members[m] < 0:
-                        raise Error("mojolearn: interaction_constraints column indices must be nonnegative")
+                        raise Error("ValueError: mojolearn: interaction_constraints column indices must be nonnegative")
                     r.group_features.append(members[m])
                 r.group_offsets.append(len(r.group_features))
         else:
@@ -734,7 +734,7 @@ def _constraint_scalar(v: SchemaValue, name: String) raises -> Float64:
         return 0.0
     var x = _parsed_real(v)
     if not isfinite(x) or not (x >= 0.0 and x <= GBDT_F32_MAX):
-        raise Error("mojolearn: " + name + " must be a finite nonnegative number or None, got " + _repr(v))
+        raise Error("ValueError: mojolearn: " + name + " must be a finite nonnegative number or None, got " + _repr(v))
     return x
 
 
@@ -744,7 +744,7 @@ def _constraint_real(v: SchemaValue, name: String) raises -> Float64:
         return 0.0
     var x = _parsed_real(v)
     if not isfinite(x) or not (x >= -GBDT_F32_MAX and x <= GBDT_F32_MAX):
-        raise Error("mojolearn: " + name + " must be a finite number or None, got " + _repr(v))
+        raise Error("ValueError: mojolearn: " + name + " must be a finite number or None, got " + _repr(v))
     return x
 
 
@@ -815,45 +815,45 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
             raise Error("NotImplementedError: mojolearn: monotone_constraints_method=" + _repr(how)
                 + " is not implemented; use 'basic' (each split's two sides are bounded by "
                 + "their mid-point, XGBoost's method and LightGBM's 'basic')")
-        raise Error("mojolearn: monotone_constraints_method must be 'basic', got " + _repr(how))
+        raise Error("ValueError: mojolearn: monotone_constraints_method must be 'basic', got " + _repr(how))
     if constraints.monotone_penalty > 0.0 and not monotone:
-        raise Error("mojolearn: monotone_penalty is read only with monotone_constraints; without "
+        raise Error("ValueError: mojolearn: monotone_penalty is read only with monotone_constraints; without "
             + "them it would be accepted and ignored")
     ref pos_weight = v[_POS_WEIGHT]
     if not _is_none(pos_weight):
         var w = _parsed_real(pos_weight)
         if not isfinite(w) or not (w > 0.0 and w <= GBDT_F32_MAX):
-            raise Error("mojolearn: scale_pos_weight must be a finite number above 0 or None, got " + _repr(pos_weight))
+            raise Error("ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got " + _repr(pos_weight))
         if not _is(v[_LOSS], "Logloss"):
-            raise Error("mojolearn: scale_pos_weight weights the positive class of a binary "
+            raise Error("ValueError: mojolearn: scale_pos_weight weights the positive class of a binary "
                 + "classification and requires loss='Logloss', got loss=" + _repr(v[_LOSS]))
         if not _is_none(v[_CLASS_WEIGHTS]):
-            raise Error("mojolearn: scale_pos_weight and class_weights are two spellings of the class "
+            raise Error("ValueError: mojolearn: scale_pos_weight and class_weights are two spellings of the class "
                 + "weights; give one of them (class_weights=[1.0, scale_pos_weight])")
     if not constraints.active():
         return
     ref method = v[_METHOD]
     if symmetric:
-        raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
+        raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
             + "max_delta_step require grow_policy='Depthwise' or 'Lossguide' (the constrained "
             + "learner chooses one split per leaf); got grow_policy='SymmetricTree'. Leave "
             + "grow_policy unset (None resolves to 'Depthwise' with these parameters)")
     if not _is_none(method) and not (_is(method, "Newton") or _is(method, "Gradient")):
-        raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
+        raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
             + "max_delta_step require leaf_estimation_method 'Newton' or 'Gradient' (None "
             + "resolves to 'Newton'), got " + _repr(method))
     if monotone:
         if not (_is(score, "NewtonL2") or _is(score, "NewtonCosine")):
-            raise Error("mojolearn: monotone_constraints requires score_function 'NewtonL2' or "
+            raise Error("ValueError: mojolearn: monotone_constraints requires score_function 'NewtonL2' or "
                 + "'NewtonCosine' (the value bounds are Newton steps), got " + _repr(score)
                 + "; leave score_function unset (it resolves to 'NewtonL2') or pass one of the two")
         if not _is_none(method) and not _is(method, "Newton"):
-            raise Error("mojolearn: monotone_constraints requires leaf_estimation_method 'Newton' "
+            raise Error("ValueError: mojolearn: monotone_constraints requires leaf_estimation_method 'Newton' "
                 + "(None resolves to it), got " + _repr(method))
     if constraints.reg_alpha > 0.0:
         ref iters = v[_ITERS]
         if not _is_none(iters) and _py_int(iters) != 1:
-            raise Error("mojolearn: reg_alpha requires leaf_estimation_iterations=1 (the one-step soft "
+            raise Error("ValueError: mojolearn: reg_alpha requires leaf_estimation_iterations=1 (the one-step soft "
                 + "threshold; None resolves to 1), got " + _repr(iters))
 
 
@@ -862,11 +862,11 @@ def gbdt_store(v: List[SchemaValue]) raises:
     (afam1-c-gbdt-rules.md). Stores nothing: the values are the named state's own."""
     ref loss = v[_LOSS]
     if not _in(loss, _losses()):
-        raise Error("mojolearn: loss must be one of " + _LOSSES_REPR + ", got " + _repr(loss))  # R1 :1855
+        raise Error("ValueError: mojolearn: loss must be one of " + _LOSSES_REPR + ", got " + _repr(loss))  # R1 :1855
     var catboost = String("")
     var ours = -1
     if _required_param(loss, catboost, ours) and _is_none(v[ours]):  # R2 :1858
-        raise Error("mojolearn: " + _str(loss) + " requires " + _learner_names()[ours] + "= (CatBoost's '" + catboost
+        raise Error("ValueError: mojolearn: " + _str(loss) + " requires " + _learner_names()[ours] + "= (CatBoost's '" + catboost
             + "', which it makes mandatory)")
     var reg_alpha = _constraint_scalar(v[_REG_ALPHA], "reg_alpha")  # R3 :1866
     var max_delta_step = _step_limit(_constraint_real(v[_MAX_DELTA], "max_delta_step"))  # R4 :1867
@@ -875,7 +875,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
     var monotone = len(constraints.monotone_features) > 0
     var kind = _request_kind(constraints)
     if kind != _CONSTRAINT_NONE and not (_is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy")):
-        raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "  # R7 :1874
+        raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "  # R7 :1874
             + "max_delta_step support loss 'RMSE', 'Logloss' and 'CrossEntropy', got loss=" + _repr(loss))
     var grow = _grow_resolved(v[_GROW], kind)
     var symmetric = _is(grow, "SymmetricTree")
@@ -885,36 +885,36 @@ def gbdt_store(v: List[SchemaValue]) raises:
     if _is_none(bootstrap) and symmetric:
         bootstrap = _text("No") if lightgbm_rank else _text("Bayesian")
     if not _is_none(bootstrap) and not _in(bootstrap, _bootstrap_types()):  # R8 :1893
-        raise Error("mojolearn: bootstrap_type must be one of " + _BOOTSTRAP_REPR + ", got " + _repr(bootstrap))
+        raise Error("ValueError: mojolearn: bootstrap_type must be one of " + _BOOTSTRAP_REPR + ", got " + _repr(bootstrap))
     ref subsample = v[_SUBSAMPLE]
     if _is(bootstrap, "Bayesian") and not _is_none(subsample):  # R9 :1896
         if bootstrap_defaulted:
-            raise Error("mojolearn: the default bootstrap_type='Bayesian' "
+            raise Error("ValueError: mojolearn: the default bootstrap_type='Bayesian' "
                 + "(CatBoost's GPU default, bootstrap_options.h:18) does "
                 + "not support subsample; pass bootstrap_type='Bernoulli' "
                 + "or 'Poisson' with it")
-        raise Error("mojolearn: bootstrap_type='Bayesian' does not support "
+        raise Error("ValueError: mojolearn: bootstrap_type='Bayesian' does not support "
             + "subsample; it takes bagging_temperature")
     if not _equals_number(v[_BAGGING], 1.0) and not _is(bootstrap, "Bayesian"):  # R10 :1904
-        raise Error("mojolearn: bagging_temperature is read only by "
+        raise Error("ValueError: mojolearn: bagging_temperature is read only by "
             + "bootstrap_type='Bayesian'; with bootstrap_type="
             + _repr(bootstrap) + " it would be ignored, so it is refused")
     if not _is_none(subsample) and not (_is(bootstrap, "Bernoulli") or _is(bootstrap, "Poisson")):  # R11 :1908
-        raise Error("mojolearn: subsample is read only by bootstrap_type="
+        raise Error("ValueError: mojolearn: subsample is read only by bootstrap_type="
             + "'Bernoulli' or 'Poisson'; with bootstrap_type="
             + _repr(bootstrap) + " it would be ignored, so it is refused")
     ref method = v[_METHOD]
     if not _is_none(method) and _leaf_code(method) < 0:  # R12 :1913
-        raise Error("mojolearn: leaf_estimation_method must be one of " + _LEAF_REPR + ", got " + _repr(method))
+        raise Error("ValueError: mojolearn: leaf_estimation_method must be one of " + _LEAF_REPR + ", got " + _repr(method))
     if _is(grow, "Region"):  # R13 :1916
         raise Error("NotImplementedError: mojolearn: grow_policy='Region' is EGrowPolicy::Region, "
             + "which no lane implements (greedy_search_helper.cpp:325-350); "
             + "reachable values are " + _GROW_REPR)
     if _grow_code(grow) < 0:  # R14 :1920
-        raise Error("mojolearn: grow_policy must be one of " + _GROW_REPR + ", got " + _repr(grow))
+        raise Error("ValueError: mojolearn: grow_policy must be one of " + _GROW_REPR + ", got " + _repr(grow))
     var fraction = _parsed_real(v[_FRACTION])
     if not isfinite(fraction) or not (fraction > 0.0 and fraction <= 1.0):  # R15 :1924
-        raise Error("mojolearn: feature_fraction must be finite and in (0, 1]")
+        raise Error("ValueError: mojolearn: feature_fraction must be finite and in (0, 1]")
     ref cat = v[_CAT]
     ref hot = v[_HOT]
     if fraction < 1.0 and ((not _is_none(cat) and _py_len(cat) > 0) or (not _is_none(hot) and _py_len(hot) > 0)):
@@ -924,12 +924,12 @@ def gbdt_store(v: List[SchemaValue]) raises:
     if not _is_none(gain):  # R17 :1934
         var parsed = _parsed_real(gain)
         if not isfinite(parsed) or parsed < 0:
-            raise Error("mojolearn: min_split_gain must be finite and nonnegative or None")
+            raise Error("ValueError: mojolearn: min_split_gain must be finite and nonnegative or None")
         if symmetric:
-            raise Error("mojolearn: min_split_gain is only supported for Depthwise and Lossguide")
+            raise Error("ValueError: mojolearn: min_split_gain is only supported for Depthwise and Lossguide")
     if not symmetric and not _in(loss, _non_symmetric_losses()):  # R18 :1941
         if _is(loss, "QuerySoftMax"):
-            raise Error("QuerySoftMax requires grow_policy='SymmetricTree'")
+            raise Error("ValueError: QuerySoftMax requires grow_policy='SymmetricTree'")
         raise Error("NotImplementedError: mojolearn: Error: optimization scheme is not supported for "
             + "GPU learning Loss=" + _str(loss) + ";OptimizationScheme=" + _str(grow) + " "
             + "supported non-symmetric objectives: " + _NON_SYMMETRIC_SORTED_REPR)
@@ -938,27 +938,27 @@ def gbdt_store(v: List[SchemaValue]) raises:
     if not _is_none(depth):  # R19 :1956
         var depth_int = _py_int(depth)
         if depth_int < 0 or depth_int > 16:
-            raise Error("mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got " + _str(depth))
+            raise Error("ValueError: mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got " + _str(depth))
     if not _is_none(max_leaves):  # R20 :1961
         var leaves = _py_int(max_leaves)
         if leaves < 2:
-            raise Error("mojolearn: max_leaves must be at least 2, got " + _str(max_leaves))
+            raise Error("ValueError: mojolearn: max_leaves must be at least 2, got " + _str(max_leaves))
         var shift = _py_int(depth)
         var pinned = 1 << shift if shift >= 0 and shift < 63 else 0
         if not _is(grow, "Lossguide") and leaves != pinned:
-            raise Error("mojolearn: max_leaves option works only with lossguide "
+            raise Error("ValueError: mojolearn: max_leaves option works only with lossguide "
                 + "tree growing (catboost_options.cpp:998); under "
                 + "grow_policy=" + _repr(grow) + " CatBoost pins it to "
                 + "2 ** max_depth == " + String(pinned) + ", got " + _str(max_leaves))
         if _is(grow, "Lossguide") and leaves > 65536:
-            raise Error("mojolearn: Maximum leaves count for Lossguide grow "
+            raise Error("ValueError: mojolearn: Maximum leaves count for Lossguide grow "
                 + "policy is 65536, got " + _str(max_leaves))
     ref min_data = v[_MIN_DATA]
     var min_data_int = _py_int(min_data)  # R21 :1971
     if min_data_int < 0:
-        raise Error("mojolearn: min_data_in_leaf must be >= 0, got " + _str(min_data))
+        raise Error("ValueError: mojolearn: min_data_in_leaf must be >= 0, got " + _str(min_data))
     if symmetric and min_data_int != 1:
-        raise Error("mojolearn: min_data_in_leaf=" + _str(min_data) + " does "
+        raise Error("ValueError: mojolearn: min_data_in_leaf=" + _str(min_data) + " does "
             + "nothing under grow_policy='SymmetricTree' -- CatBoost's "
             + "IsTerminalLeaf tests the leaf size only for Depthwise and "
             + "Lossguide (greedy_search_helper.cpp:685) and discards the "
@@ -970,22 +970,22 @@ def gbdt_store(v: List[SchemaValue]) raises:
         raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score) + " is not "
             + "honored here -- " + unsupported + ". Reachable values are " + _SCORE_REPR + ".")
     if _score_code(score) < 0:
-        raise Error("mojolearn: score_function must be one of " + _SCORE_REPR + ", got " + _repr(score))
+        raise Error("ValueError: mojolearn: score_function must be one of " + _SCORE_REPR + ", got " + _repr(score))
     ref hessian = v[_HESSIAN]
     if not _is_none(hessian):  # R23 :1998
         var parsed = _parsed_real(hessian)
         if not isfinite(parsed) or not (parsed >= 0 and parsed <= GBDT_F32_MAX):
-            raise Error("mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None")
+            raise Error("ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None")
         if symmetric:
-            raise Error("mojolearn: min_child_hessian requires Depthwise or Lossguide")
+            raise Error("ValueError: mojolearn: min_child_hessian requires Depthwise or Lossguide")
         if not (_is(score, "NewtonL2") or _is(score, "NewtonCosine")):
-            raise Error("mojolearn: min_child_hessian requires NewtonL2 or NewtonCosine")
+            raise Error("ValueError: mojolearn: min_child_hessian requires NewtonL2 or NewtonCosine")
         if not (_is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy") or lightgbm_rank):
-            raise Error("mojolearn: min_child_hessian supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")
+            raise Error("ValueError: mojolearn: min_child_hessian supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")
     if not _in(v[_NAN_MODE], _nan_modes()):  # R24 :2008
-        raise Error("mojolearn: nan_mode must be one of " + _NAN_REPR + ", got " + _repr(v[_NAN_MODE]))
+        raise Error("ValueError: mojolearn: nan_mode must be one of " + _NAN_REPR + ", got " + _repr(v[_NAN_MODE]))
     if not _in(v[_BORDER_TYPE], _border_types()):  # R25 :2011
-        raise Error("mojolearn: feature_border_type must be one of " + _BORDER_REPR + ", got "
+        raise Error("ValueError: mojolearn: feature_border_type must be one of " + _BORDER_REPR + ", got "
             + _repr(v[_BORDER_TYPE]))
     var facts = _search_facts(v, grow, score)  # R26 :2016 (RUN:123)
     _ = gbdt_validate_search_options(facts)
@@ -994,38 +994,38 @@ def gbdt_store(v: List[SchemaValue]) raises:
         raise Error("TypeError: '<' not supported between instances of '" + schema_text_type(border_rows)
             + "' and 'int'")
     if border_rows.number < 0.0:
-        raise Error("mojolearn: border_build_max_samples must be >= 0 (0 means "
+        raise Error("ValueError: mojolearn: border_build_max_samples must be >= 0 (0 means "
             + "every row), got " + _str(border_rows))
     ref class_weights = v[_CLASS_WEIGHTS]
     if not _is_none(class_weights):  # R28 :2028
         if _py_len(class_weights) == 0:
-            raise Error("mojolearn: class_weights is empty; pass None for none")
+            raise Error("ValueError: mojolearn: class_weights is empty; pass None for none")
         var listed = _items(class_weights)
         for i in range(len(listed)):  # small-loop(the class_weights argument)
             var w = _py_float(listed[i])
             if not isfinite(w) or w < 0:
-                raise Error("mojolearn: class_weights must have finite nonnegative entries")
+                raise Error("ValueError: mojolearn: class_weights must have finite nonnegative entries")
         if _is(loss, "RMSE"):
-            raise Error("mojolearn: class_weights is not accepted with "
+            raise Error("ValueError: mojolearn: class_weights is not accepted with "
                 + "loss='RMSE', which has no class structure to weight")
     ref boosting = v[_BOOSTING]
     if not _is_none(boosting) and not _in(boosting, _boosting_types()):  # R29 :2043
-        raise Error("mojolearn: boosting_type must be one of " + _BOOSTING_REPR + " or None, got " + _repr(boosting))
+        raise Error("ValueError: mojolearn: boosting_type must be one of " + _BOOSTING_REPR + " or None, got " + _repr(boosting))
     gbdt_check_ordered_options(  # R30 :2053 (RUN:73)
         boosting.text.copy() if boosting.kind == SCHEMA_VALUE_TEXT else String(""),
         _ordered_facts(v, grow, score, fraction))
     ref fold_len = v[_FOLD_LEN]
     var fold_ok = _real(fold_len) and isfinite(fold_len.number) and fold_len.number > 1.0
     if not fold_ok:  # R31 :2061
-        raise Error("mojolearn: fold len multiplier should be greater than 1, got " + _repr(fold_len))
+        raise Error("ValueError: mojolearn: fold len multiplier should be greater than 1, got " + _repr(fold_len))
     ref block = v[_FOLD_BLOCK]
     if not _is_none(block):  # R32 :2064
         var ok = block.kind == SCHEMA_VALUE_INT and block.integer >= 0 and block.integer <= 256
         if not ok:
-            raise Error("mojolearn: fold_permutation_block must be an integer in "
+            raise Error("ValueError: mojolearn: fold_permutation_block must be an integer in "
                 + "0..256 or None, got " + _repr(block))
     if _is(boosting, "Plain") and (fold_len.number != 2.0 or not _is_none(block)):  # R33 :2070
-        raise Error("mojolearn: fold_len_multiplier and fold_permutation_block are "
+        raise Error("ValueError: mojolearn: fold_len_multiplier and fold_permutation_block are "
             + "read only by Ordered boosting (dynamic_boosting.h:115-223); "
             + "with boosting_type='Plain' they would be accepted and ignored")
     for i in range(2):  # small-loop(the two permutation arguments) R34 :2075
@@ -1035,10 +1035,10 @@ def gbdt_store(v: List[SchemaValue]) raises:
         if _is_none(value):
             continue
         if _py_int(value) < 0:
-            raise Error("mojolearn: " + name + " must be >= 0 when given, got " + _str(value))
+            raise Error("ValueError: mojolearn: " + name + " must be >= 0 when given, got " + _str(value))
         var may_be_ordered = i == 0 and not _is(boosting, "Plain") and symmetric
         if not _truthy(cat) and not may_be_ordered:
-            raise Error("mojolearn: " + name + " is read only by the categorical "
+            raise Error("ValueError: mojolearn: " + name + " is read only by the categorical "
                 + "path (doc_parallel_dataset_builder.cpp:190-262)"
                 + (" and by Ordered boosting" if i == 0 else "")
                 + "; with no cat_features it would be accepted and "
@@ -1048,20 +1048,20 @@ def gbdt_store(v: List[SchemaValue]) raises:
     if not _is_none(complexity):  # R35 :2091
         complexity_int = _py_int(complexity)
         if complexity_int < 1:
-            raise Error("mojolearn: max_ctr_complexity must be >= 1 or None, got " + _str(complexity))
+            raise Error("ValueError: mojolearn: max_ctr_complexity must be >= 1 or None, got " + _str(complexity))
     if complexity_int > 1:
         if not _truthy(cat):
-            raise Error("mojolearn: max_ctr_complexity is read only by the categorical "
+            raise Error("ValueError: mojolearn: max_ctr_complexity is read only by the categorical "
                 + "path (it combines categorical features); with no cat_features "
                 + "it would be accepted and ignored. Pass cat_features= or leave it unset.")
         if not symmetric:
-            raise Error("mojolearn: max_ctr_complexity above 1 requires "
+            raise Error("ValueError: mojolearn: max_ctr_complexity above 1 requires "
                 + "grow_policy='SymmetricTree', got " + _repr(grow))
         if _truthy(v[_POINTWISE]):
-            raise Error("mojolearn: max_ctr_complexity above 1 is not available with "
+            raise Error("ValueError: mojolearn: max_ctr_complexity above 1 is not available with "
                 + "use_pointwise_searcher=True")
         if fraction < 1.0:
-            raise Error("mojolearn: max_ctr_complexity above 1 is not available with "
+            raise Error("ValueError: mojolearn: max_ctr_complexity above 1 is not available with "
                 + "feature_fraction below 1")
     _gbdt_check_constraints(v, constraints, monotone, symmetric, score)  # R36 :2111
 
@@ -1284,7 +1284,7 @@ def _multi_target_refusals(v: List[SchemaValue]) raises:
     if not _in(loss, _multi_regression_losses()):
         return
     if not _is_none(v[_CLASS_WEIGHTS]):
-        raise Error("mojolearn: class_weights do not apply to loss=" + _repr(loss))
+        raise Error("ValueError: mojolearn: class_weights do not apply to loss=" + _repr(loss))
     if _truthy(v[_CAT]) or _truthy(v[_HOT]):
         raise Error("NotImplementedError: mojolearn: loss=" + _repr(loss) + " with cat_features or "
             + "one_hot_features is not carried: the CTR target "
@@ -1307,9 +1307,9 @@ def gbdt_fit_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut wo
     _multi_target_refusals(v)
     ref od = v[_OD_TYPE]
     if not _is_none(od) and not _in(od, _od_types()):
-        raise Error("mojolearn: od_type must be one of " + _OD_REPR + ", got " + _repr(od))
+        raise Error("ValueError: mojolearn: od_type must be one of " + _OD_REPR + ", got " + _repr(od))
     if not _in(v[_BORDER_TYPE], _border_types()):
-        raise Error("mojolearn: feature_border_type must be one of " + _BORDER_REPR + ", got "
+        raise Error("ValueError: mojolearn: feature_border_type must be one of " + _BORDER_REPR + ", got "
             + _repr(v[_BORDER_TYPE]))
     # the feature-list tail's int() of each cat_features / one_hot_features element (`_learner_admit` :309-318,
     # Python's int() words: NaN, an infinity or a text that is no integer); the packer reads them as int() too, and
@@ -1333,7 +1333,7 @@ def gbdt_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut 
         return
     ref mono = finals[at]
     if mono.kind == SCHEMA_VALUE_DICT and len(mono.keys) > 0:
-        raise Error("mojolearn: monotone_constraints names feature " + _repr(_text(mono.keys[0]))
+        raise Error("ValueError: mojolearn: monotone_constraints names feature " + _repr(_text(mono.keys[0]))
             + ", but X has no column names; fit a pandas DataFrame with string column names or give column indices")
     _ = e.kind
     _ = len(words)
@@ -1349,7 +1349,7 @@ def gbdt_ordered_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     if validate and at >= 0 and at < len(finals):
         var rate = _parsed_real(finals[at])
         if _real(finals[at]) and (not isfinite(rate) or Float32(rate) <= 0):
-            raise Error("mojolearn: learning_rate must be finite float32 and positive")
+            raise Error("ValueError: mojolearn: learning_rate must be finite float32 and positive")
     var config = gbdt_learner_config(v)
     _put_words(words, GBDT_KIND_ORDERED, config)
     words.append(Float64(_int_or(v[_N_EST], 100)))
@@ -1372,7 +1372,7 @@ def _source_columns(value: SchemaValue) raises -> List[Int]:
     except error:
         var message = String(error)
         if message.startswith("TypeError:") or message.startswith("ValueError:"):
-            raise Error("mojolearn: sources must be integer indices")
+            raise Error("ValueError: mojolearn: sources must be integer indices")
         raise error^
     var unique = True
     for i in range(len(parsed)):  # small-loop(the source columns)
@@ -1380,7 +1380,7 @@ def _source_columns(value: SchemaValue) raises -> List[Int]:
             if parsed[k] == parsed[i]:
                 unique = False
     if len(parsed) < 2 or not unique:
-        raise Error("mojolearn: sources need at least two unique indices")
+        raise Error("ValueError: mojolearn: sources need at least two unique indices")
     return parsed^
 
 
