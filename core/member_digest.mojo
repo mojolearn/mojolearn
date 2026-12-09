@@ -75,7 +75,7 @@ other hashed attribute reads), one small copy of a converted attribute (as / neg
 of the named values run once (a construction's packing, a few hundred bytes). The member walk is serial by nature (tens of attributes); the
 hash is split over the host's cores inside `fitted_digest_hex`.
 """
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_F32,
     MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
@@ -528,10 +528,11 @@ def _block_member(name: String, plan: MemberPlan, state: Int, block: Int) raises
     var bytes = List[UInt8](length=rows * cols * width, fill=0)
     if rows * cols > 0 and view.data != 0:
         var first = view.data + view.offset * view.stride * width
-        for i in range(rows):  # small-loop(the rows of one nested state's block, once per digest)
+        # audit2-core (2026-12-09): one memcpy per row (core/archive_member_module.mojo `_view_bytes`' form); was an
+        # indexed byte loop over every byte of a nested state's fitted blocks (a GP kernel's n x n factor, a forest)
+        for i in range(rows):  # data movement: the rows of one nested state's block, once per digest
             var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=first + i * view.stride * width)
-            for b in range(cols * width):  # small-loop(one row's bytes)
-                bytes[i * cols * width + b] = src[b]
+            unsafe_memcpy(dest=bytes.unsafe_ptr() + i * cols * width, src=src, count=cols * width)
     var shape: List[Int] = [rows, cols]
     var strides: List[Int] = [cols * width, width]
     return NativeArchiveMember(name.copy(), _dtype_word(code), shape^, strides^, 0, rows * cols * width, width,
