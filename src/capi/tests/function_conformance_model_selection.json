@@ -61,9 +61,9 @@
                 {"name": "arrays_test_1", "values": [14, 15], "tolerance": 0, "dtype": "I64", "shape": [2]}]},
     {"function": "model_selection.train_test_split", "fixture": "bindings/msel_split_door.mojo:1464-1465 (no array given; audit-p3-f8 R2-F8e' min_text)",
      "values": [{"key": "test_size", "kind": "float", "number": 0.3}],
-     "refusal": "At least one array required as input"},
+     "refusal": "ValueError: At least one array required as input"},
     {"function": "model_selection.train_test_split", "fixture": "bindings/msel_split_door.mojo:1474-1483 (the arrays' rows differ: Python's list of every array's rows; audit-p3-f8 R2-F8e' {lengths})",
      "arrays": [{"key": "arrays", "dtype": "F64", "rows": 3, "cols": 0, "data": [0, 1, 2]}, {"key": "arrays", "dtype": "F64", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "arrays", "dtype": "F64", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
-     "refusal": "Found input variables with inconsistent numbers of samples: [3, 2, 3]"}
+     "refusal": "ValueError: Found input variables with inconsistent numbers of samples: [3, 2, 3]"}
   ]
 }

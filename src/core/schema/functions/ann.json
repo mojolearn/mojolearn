@@ -12,23 +12,23 @@
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 12, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "d": {"int": 2}, "m": {"int": 3}, "c": {"int": 4}, "k0": {"int": 5}, "k": null},
       "dim_params": {"k": {"int": 6}},
-      "mismatch_text": "mojolearn refine: queries have {got} features, the dataset has {expected}",
+      "mismatch_text": "ValueError: mojolearn refine: queries have {got} features, the dataset has {expected}",
       "arrays": [
-        {"name": "dataset", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "Input dataset or queries contains NaN or infinity (refine).", "doc": "The indexed rows, read as float32."},
-        {"name": "queries", "role": "queries", "dtypes": ["F32"], "cast": "F32", "shape": "[m,d]", "pack": {"address": 1}, "finite_text": "Input dataset or queries contains NaN or infinity (refine).", "doc": "Query rows, read as float32."},
+        {"name": "dataset", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Input dataset or queries contains NaN or infinity (refine).", "doc": "The indexed rows, read as float32."},
+        {"name": "queries", "role": "queries", "dtypes": ["F32"], "cast": "F32", "shape": "[m,d]", "pack": {"address": 1}, "finite_text": "ValueError: Input dataset or queries contains NaN or infinity (refine).", "doc": "Query rows, read as float32."},
         {"name": "candidates", "role": "ids", "dtypes": ["I32", "I64", "F32", "F64"], "shape": "[c,k0]", "pack": {"address": 2}, "dtype_pack": {"int": 0}, "doc": "Candidate row ids, (n_queries, n_candidates), int32 or int64 (int32 read in place); a float array is refused; ids outside [0, n) are skipped."}
       ],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 6}, "kind_texts": ["", "TypeError: mojolearn refine: k must be an int, got {type}", "TypeError: mojolearn refine: k must be an int, got {type}", "TypeError: mojolearn refine: k must be an int, got {type}", "TypeError: mojolearn refine: k must be an int, got {type}"], "stage": "fit_data", "value": "int", "doc": "Number of neighbors to return per query."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
-        {"name": "metric", "type": "enum", "default": "sqeuclidean", "pack": {"int": 7}, "spellings": {"sqeuclidean": 0, "euclidean": 1}, "enum_text": "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got {repr}", "kind_texts": ["TypeError: mojolearn refine: metric must be an exact native string", "TypeError: mojolearn refine: metric must be an exact native string", "TypeError: mojolearn refine: metric must be an exact native string", "", "TypeError: mojolearn refine: metric must be an exact native string"], "stage": "construct", "value": "str", "doc": "'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances)."},
+        {"name": "metric", "type": "enum", "default": "sqeuclidean", "pack": {"int": 7}, "spellings": {"sqeuclidean": 0, "euclidean": 1}, "enum_text": "ValueError: mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got {repr}", "kind_texts": ["TypeError: mojolearn refine: metric must be an exact native string", "TypeError: mojolearn refine: metric must be an exact native string", "TypeError: mojolearn refine: metric must be an exact native string", "", "TypeError: mojolearn refine: metric must be an exact native string"], "stage": "construct", "value": "str", "doc": "'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
         {"name": "distances", "kind": "array", "dtype": "F32", "shape": "[m,k]", "pack": {"address": 5}, "capacity": {"int": 8}, "doc": "Exact distances, ascending; inf where a query has fewer than k valid candidates."},
         {"name": "indices", "kind": "array", "dtype": "I32", "shape": "[m,k]", "pack": {"address": 6}, "capacity": {"int": 9}, "doc": "Row ids of the neighbors (int32); -1 pads a query with fewer than k valid candidates."}
       ],
-      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "inner_product", "text": "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"}}
+      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "inner_product", "text": "ValueError: mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"}}
     },
     {
       "name": "knn_graph",
@@ -40,7 +40,7 @@
       "dims": {"n": {"int": 1}, "d": {"int": 2}, "k": null},
       "dim_params": {"k": {"int": 3}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "finite_text": "Input X contains NaN or infinity (knn_graph).", "doc": "The rows, read as float32 (a CSR X made dense once); must be finite."}
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "finite_text": "ValueError: Input X contains NaN or infinity (knn_graph).", "doc": "The rows, read as float32 (a CSR X made dense once); must be finite."}
       ],
       "params": [
         {"name": "method", "type": "enum", "default": "exact", "pack": {"int": 4}, "spellings": {"exact": 0, "ivf": 1}, "enum_text": "ValueError: mojolearn knn_graph: method must be 'exact' or 'ivf', got {repr}", "kind_texts": ["TypeError: mojolearn knn_graph: method must be a string", "TypeError: mojolearn knn_graph: method must be a string", "TypeError: mojolearn knn_graph: method must be a string", "", "TypeError: mojolearn knn_graph: method must be a string"], "stage": "construct", "value": "str", "doc": "'exact' or 'ivf' (k-means lists, n_probes of them searched per row)."},
@@ -68,7 +68,7 @@
       "dims": {"n": {"int": 1}, "d": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "finite_text": "Input X contains NaN or infinity (neighbors_graph).", "doc": "The rows, read as float32 (a CSR X made dense once); must be finite."}
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "finite_text": "ValueError: Input X contains NaN or infinity (neighbors_graph).", "doc": "The rows, read as float32 (a CSR X made dense once); must be finite."}
       ],
       "params": [
         {"name": "method", "type": "enum", "default": "exact", "pack": {"int": 4}, "spellings": {"exact": 0, "ivf": 1}, "enum_text": "ValueError: mojolearn neighbors_graph: method must be 'exact' or 'ivf', got {repr}", "kind_texts": ["TypeError: mojolearn neighbors_graph: method must be a string", "TypeError: mojolearn neighbors_graph: method must be a string", "TypeError: mojolearn neighbors_graph: method must be a string", "", "TypeError: mojolearn neighbors_graph: method must be a string"], "stage": "construct", "value": "str", "doc": "'exact' or 'ivf' (the approximate search of knn_graph)."},

@@ -12,6 +12,6 @@
     {"function": "resample.permutation_test", "fixture": "old test_resample_options main (permutation_type='pairings' refused by name): core/schema/functions/resample.json permutation_test permutation_type refused text",
      "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "permutation_type", "kind": "str", "text": "pairings"}, {"key": "n_resamples", "kind": "int", "integer": 16}],
      "arrays": [{"key": "x", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": [4.0, 5.0, 6.0]}],
-     "expect": [], "refusal": "mojolearn permutation_test: permutation_type='pairings' is refused by name: its null permutes every sample's observation order, which for the implemented statistics (mean, std, diff_means) leaves the statistic unchanged -- the null is the observed value R times; pearson, the statistic it exists for, has no permutation arm (resample/NOT_IMPLEMENTED.tsv)"}
+     "expect": [], "refusal": "ValueError: mojolearn permutation_test: permutation_type='pairings' is refused by name: its null permutes every sample's observation order, which for the implemented statistics (mean, std, diff_means) leaves the statistic unchanged -- the null is the observed value R times; pearson, the statistic it exists for, has no permutation arm (resample/NOT_IMPLEMENTED.tsv)"}
   ]
 }

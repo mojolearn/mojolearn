@@ -136,7 +136,7 @@
     {"function": "lowbit.pack_one", "fixture": "bindings/lowbit_weight_pyapi_door.mojo:59-65 low_format",
      "values": [{"key": "fmt", "kind": "str", "text": "float16"}],
      "arrays": [{"key": "value", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}],
-     "refusal": "mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')"},
+     "refusal": "ValueError: mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')"},
     {"function": "lowbit.materialize_one", "fixture": "contract L-1 (a BF16Weight widened exactly): 0x3F80 1.0, 0x4000 2.0",
      "arrays": [{"key": "value", "dtype": "BF16", "rows": 1, "cols": 2, "data": [16256, 16384]}],
      "expect": [{"name": "values", "values": [1.0, 2.0], "tolerance": 0}]},

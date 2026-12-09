@@ -16,7 +16,7 @@
       ],
       "params": [
         {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Whether the graph is directed (Python truthiness)."},
-        {"name": "connection", "type": "enum", "default": "weak", "pack": {"int": 4}, "spellings": {"weak": 0, "strong": 1}, "enum_text": "connection must be 'weak' or 'strong'", "kind_texts": ["connection must be 'weak' or 'strong'", "connection must be 'weak' or 'strong'", "connection must be 'weak' or 'strong'", "", "connection must be 'weak' or 'strong'"], "stage": "construct", "value": "str", "doc": "'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one)."},
+        {"name": "connection", "type": "enum", "default": "weak", "pack": {"int": 4}, "spellings": {"weak": 0, "strong": 1}, "enum_text": "ValueError: connection must be 'weak' or 'strong'", "kind_texts": ["ValueError: connection must be 'weak' or 'strong'", "ValueError: connection must be 'weak' or 'strong'", "ValueError: connection must be 'weak' or 'strong'", "", "ValueError: connection must be 'weak' or 'strong'"], "stage": "construct", "value": "str", "doc": "'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one)."},
         {"name": "return_labels", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return each node's component label."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -25,7 +25,7 @@
         {"name": "n_components", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "doc": "The number of connected components."},
         {"name": "labels", "kind": "array", "dtype": "I32", "shape": "[n]", "pack": {"address": 5}, "capacity": {"int": 6}, "when": {"int": 5, "equals": 1}, "doc": "The component of each node, numbered in order of their lowest node (only with return_labels)."}
       ],
-      "conformance": {"refusal": {"param": "connection", "kind": "str", "value": "medium", "text": "connection must be 'weak' or 'strong'"}}
+      "conformance": {"refusal": {"param": "connection", "kind": "str", "value": "medium", "text": "ValueError: connection must be 'weak' or 'strong'"}}
     },
     {
       "name": "shared_neighbors_graph",
@@ -179,7 +179,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 5}}],
       "arrays": [
-        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "Input coords contains NaN or infinity (spatial_neighbors).", "doc": "Point coordinates (n, 2) or (n, 3), read as float32; must be finite."}
+        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (spatial_neighbors).", "doc": "Point coordinates (n, 2) or (n, 3), read as float32; must be finite."}
       ],
       "params": [
         {"name": "coord_type", "type": "union", "default": null, "pack": {"int": 3}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"generic": 0, "grid": 1}, "enum_text": "ValueError: spatial_neighbors: coord_type must be None, 'generic' or 'grid', got '{str}'"}], "kind_texts": ["TypeError: spatial_neighbors: coord_type must be None, 'generic' or 'grid'", "TypeError: spatial_neighbors: coord_type must be None, 'generic' or 'grid'", "TypeError: spatial_neighbors: coord_type must be None, 'generic' or 'grid'", "", ""], "stage": "construct", "value": "str|None", "doc": "None or 'generic' (an array carries no spatial image entry), or 'grid' for spot arrays."},
@@ -260,7 +260,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 13}}],
       "arrays": [
-        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "Input coords contains NaN or infinity (ripley).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
+        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (ripley).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
         {"name": "clusters", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 0}, "shape": "[nl] or [nl,t]", "pack": {"address": 1}, "doc": "The cluster label of every cell: numbers (any of the four dtypes) or TEXT labels (values, bytes)."},
         {"name": "support", "role": "radii", "dtypes": ["F32"], "cast": "F32", "shape": "[s]", "optional": true, "pack": {"address": 2}, "doc": "The radii, non-negative and non-decreasing; replaces max_dist and n_steps."}
       ],
@@ -336,7 +336,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 4}}],
       "arrays": [
-        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "Input coords contains NaN or infinity (co_occurrence).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
+        {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Input coords contains NaN or infinity (co_occurrence).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
         {"name": "clusters", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 0}, "shape": "[nl] or [nl,t]", "pack": {"address": 1}, "doc": "The cluster label of every cell: numbers or TEXT labels (values, bytes)."}
       ],
       "params": [

@@ -14,10 +14,10 @@
       "takes_estimator": true,
       "result_object": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
-      "mismatch_text": "y must be a 1-D buffer array matching X rows",
+      "mismatch_text": "ValueError: y must be a 1-D buffer array matching X rows",
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 2}, "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "shape_text": "X must be a nonempty dense 2-D buffer array", "doc": "The training data, in the order given to cross_val_score; hashed as given (dtype, shape, bytes)."},
-        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 3}, "shape": "[n]", "pack": {"address": 1}, "shape_text": "y must be a 1-D buffer array matching X rows", "doc": "The targets, in the same order."},
+        {"name": "X", "role": "x", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 2}, "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "shape_text": "ValueError: X must be a nonempty dense 2-D buffer array", "doc": "The training data, in the order given to cross_val_score; hashed as given (dtype, shape, bytes)."},
+        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 3}, "shape": "[n]", "pack": {"address": 1}, "shape_text": "ValueError: y must be a 1-D buffer array matching X rows", "doc": "The targets, in the same order."},
         {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Group labels, when the splitter reads them."}
       ],
       "params": [
@@ -101,9 +101,9 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.msel.functions.v1", "operation": 1, "host": "model_selection/msel_fn_entry.mojo msel_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 12, "floats": 6},
       "dims": {"n": {"int": 0}, "d": null},
-      "mismatch_text": "Found input variables with inconsistent numbers of samples: [{expected}, {got}]",
+      "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: [{expected}, {got}]",
       "arrays": [
-        {"name": "arrays", "role": "data", "list": true, "min_items": 1, "min_text": "At least one array required as input", "mismatch_text": "Found input variables with inconsistent numbers of samples: {lengths}", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 8}, "doc": "The arrays to split, in order; every array has the same rows and is split in its own dtype and rank."},
+        {"name": "arrays", "role": "data", "list": true, "min_items": 1, "min_text": "ValueError: At least one array required as input", "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: {lengths}", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 8}, "doc": "The arrays to split, in order; every array has the same rows and is split in its own dtype and rank."},
         {"name": "stratify", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64", "labels"], "dtype_pack": {"int": 6}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Class labels to stratify by (numbers, or texts); requires shuffle=True."}
       ],
       "params": [
@@ -164,8 +164,8 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "k": {"int": 7}},
       "texts": [{"param": "scoring", "address": 4, "length": {"int": 8}}],
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "shape_text": "X must be a nonempty dense 2-D buffer array", "doc": "The samples the estimator's response method is called on."},
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "rank_pack": {"int": 9}, "shape": "[n] or [n,k]", "pack": {"address": 1}, "shape_text": "y must be a 1-D (or a 2-D multi-output) buffer array matching X rows", "doc": "The true targets (labels or values) the metric compares the response with."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "shape_text": "ValueError: X must be a nonempty dense 2-D buffer array", "doc": "The samples the estimator's response method is called on."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "rank_pack": {"int": 9}, "shape": "[n] or [n,k]", "pack": {"address": 1}, "shape_text": "ValueError: y must be a 1-D (or a 2-D multi-output) buffer array matching X rows", "doc": "The true targets (labels or values) the metric compares the response with."},
         {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Sample weights passed to the metric, or None."}
       ],
       "params": [

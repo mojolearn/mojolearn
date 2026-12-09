@@ -19,7 +19,7 @@
         {"name": "residual", "role": "x", "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rr,cr]", "any_rank": true, "rank_pack": {"int": 43}, "extents_pack": {"int": 44}, "pack": {"address": 6}, "dtype_pack": {"int": 11}, "doc": "An (m, n) float32 matrix added after the bias."}
       ],
       "params": [
-        {"name": "activation", "type": "union", "default": null, "pack": {"int": 2}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"silu": 1, "gelu": 2}, "enum_text": "mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got {repr}"}], "kind_texts": ["mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got {repr}", "mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got {repr}", "mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got {repr}", "", ""], "stage": "fit_data", "value": "str|None", "doc": "None, 'silu' or 'gelu' (the exact erf GELU), applied after the bias."},
+        {"name": "activation", "type": "union", "default": null, "pack": {"int": 2}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"silu": 1, "gelu": 2}, "enum_text": "ValueError: mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got {repr}"}], "kind_texts": ["ValueError: mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got {repr}", "ValueError: mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got {repr}", "ValueError: mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got {repr}", "", ""], "stage": "fit_data", "value": "str|None", "doc": "None, 'silu' or 'gelu' (the exact erf GELU), applied after the bias."},
         {"name": "transpose_a", "type": "truthy", "default": false, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored a is the transpose of the left operand."},
         {"name": "transpose_b", "type": "truthy", "default": false, "pack": {"int": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored b is the transpose of the right operand; both flags together are refused."},
         {"name": "out", "dst_of": "product", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul_fused(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "The destination buffer the product is written into."},
@@ -28,7 +28,7 @@
       "outputs": [
         {"name": "product", "kind": "array", "dtype": "F32", "shape": "[m,n]", "pack": {"address": 9}, "doc": "The (m, n) float32 result."}
       ],
-      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got 'relu'"}, "verify_none": "Its kernel is the Apple fast simdgroup GEMM of a build with the fused-epilogue arm, with no identity claim; every identical library refuses it, and the core verify runs identical libraries only, so it has no lane."}
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got 'relu'"}, "verify_none": "Its kernel is the Apple fast simdgroup GEMM of a build with the fused-epilogue arm, with no identity claim; every identical library refuses it, and the core verify runs identical libraries only, so it has no lane."}
     },
     {
       "name": "has_fused",
@@ -66,7 +66,7 @@
       "entry_result": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "x", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "Float32 values of any shape."}
+        {"name": "x", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "ValueError: fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "Float32 values of any shape."}
       ],
       "params": [],
       "outputs": [
@@ -84,7 +84,7 @@
       "entry_result": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "bits", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "Bfloat16 bits of any shape."}
+        {"name": "bits", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "ValueError: fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "Bfloat16 bits of any shape."}
       ],
       "params": [],
       "outputs": [
@@ -102,8 +102,8 @@
       "dims": {"ra": null, "ca": null, "rb": null, "cb": null, "m": null, "n": null},
       "dim_select": {"m": {"int": 0, "of": ["ra", "ca"]}, "n": {"int": 1, "of": ["cb", "rb"]}},
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ra,ca]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "The left operand: float32 or bfloat16 bits."},
-        {"name": "b", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rb,cb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "dtype_text": "fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "The right operand: bfloat16 bits."}
+        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ra,ca]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "ValueError: fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "The left operand: float32 or bfloat16 bits."},
+        {"name": "b", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rb,cb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "dtype_text": "ValueError: fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "The right operand: bfloat16 bits."}
       ],
       "params": [
         {"name": "transpose_a", "type": "truthy", "default": false, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored a is the transpose of the left operand."},

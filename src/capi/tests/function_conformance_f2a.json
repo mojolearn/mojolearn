@@ -201,7 +201,7 @@
         {"key": "X", "dtype": "F64", "rows": 3, "cols": 1, "data": [0.1, 0.5, 0.9]},
         {"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}
       ],
-      "refusal": "mojolearn: Invalid string value for discrete_features."
+      "refusal": "ValueError: mojolearn: Invalid string value for discrete_features."
     },
     {
       "function": "rankdata",
