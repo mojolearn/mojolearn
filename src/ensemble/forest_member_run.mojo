@@ -1245,29 +1245,20 @@ def _take_rows_i32_wide(src: Int, index: Int, n: Int, width: Int, dst: Int):
     host_parallelize(task, tasks)
 
 
-comptime ET_MULTI_ACC_MAX = 32
-"""lane trees-multi2: the ExtraTrees builder's class accumulators a cell (extratrees/impl/decisiontree/
-batched_levelalgo/builder.mojo DEVICE_MAX_ACC, the score kernel's 32): a multi-output ExtraTrees classifier's
-outputs x class stride."""
-
-
 def _multi_output_fit_shape(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
                             class_weighted: Bool) raises -> MultiOutputShape:
     """THE MULTI-OUTPUT CLASSIFIER's admission (lane trees-multioutput), once per fit of a y of several columns: the
     kinds that fit it (every forest and tree classifier: the RF layout's, and lane trees-multi2's ExtraTreesClassifier / DecisionTreeClassifier
-    splitter='random' through the ExtraTrees builder's multi-output passes, within its 32 counters); then the shape and its capacity refusals
+    splitter='random' through the ExtraTrees builder's multi-output passes, within the same bound); then the shape and its capacity refusals
     (ensemble/forest_multi_output.mojo `multi_output_admit`)."""
     var name = _public_name(slot, estimator)
     if (call[].flags & FM_FLAG_FIT_DST) != 0:
         raise Error("NotImplementedError: mojolearn: a multi-output " + name + " writes no fit outputs to the "
             + "caller's destinations")
+    # audit trees-multi2 B: the ExtraTrees builder takes the same n_outputs x stride bound as the RF builder
+    # (multi_output_admit's MULTI_OUTPUT_PLANES_MAX; its WIDE passes above its 32 per-thread slots), so the one
+    # refusal above covers both
     var shape = multi_output_admit(call[].y.cols, call[].class_counts, name)
-    if slot[].et and shape.planes() > ET_MULTI_ACC_MAX:
-        # lane trees-multi2: the ExtraTrees builder (extratrees/impl) holds every output's class accumulators in one
-        # cell of at most 32 (its score kernel's DEVICE_MAX_ACC); one compare per multi-output fit
-        raise Error("ValueError: mojolearn: a multi-output " + name + " holds " + String(shape.n_outputs) + " x "
-            + String(shape.stride) + " class counters a split; the ExtraTrees builder holds at most "
-            + String(ET_MULTI_ACC_MAX) + ". Use MultiOutputClassifier(" + name + "(...)), one model per output")
     if slot[].oob and shape.stride > 2:
         # scikit-learn's BaseForest.fit (lane trees-multi2): the OOB estimates take a multilabel-indicator y (every
         # output of at most two classes) and refuse a multiclass-multioutput one, in its words

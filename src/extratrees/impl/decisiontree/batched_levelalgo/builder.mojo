@@ -93,6 +93,7 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels_impl
     classification_key_shift_multi,
 )
 from std.time import perf_counter_ns
+from ensemble.forest_multi_output import MULTI_OUTPUT_PLANES_MAX
 
 from xtrees.common.device_liveness import assert_device_alive
 from core.identity_trace import IdentityTrace
@@ -3358,16 +3359,18 @@ def upload_dataset_codes_multi(
     `n_rows` x `n_outputs` int32 codes at `codes_addr` (row-major; the caller keeps them alive through the call),
     one upload straight into `d_labels`, each code's range [0, `stride`) checked on the device
     (`class_codes_check_kernel` over the rows x outputs words: the first bad word's index comes back), the class
-    count `n_outputs * stride` (the accumulators a cell: at most the score kernel's DEVICE_MAX_ACC, refused by name
-    before any kernel), `n_outputs` and `stride` recorded for the score, finalize, candidate and leaf passes."""
+    count `n_outputs * stride` (the accumulators a cell: at most ET_MULTI_MAX_ACC, refused by name before any
+    kernel; above DEVICE_MAX_ACC the WIDE passes), `n_outputs` and `stride` recorded for the score, finalize,
+    candidate and leaf passes."""
     if codes_addr == 0:
         raise Error("class codes: null int32 buffer address")
     if n_outputs < Int32(2) or stride < Int32(1):
         raise Error("a multi-output ExtraTrees fit needs two or more outputs and a class stride")
     var n_acc = Int(n_outputs) * Int(stride)
-    if n_acc > DEVICE_MAX_ACC:
+    if n_acc > ET_MULTI_MAX_ACC:
+        # audit trees-multi2 B: the WIDE passes take any cell up to ET_MULTI_MAX_ACC (its docstring: memory)
         raise Error(
-            "the ExtraTrees score kernel holds at most " + String(DEVICE_MAX_ACC) + " class accumulators a cell; a "
+            "the ExtraTrees builder holds at most " + String(ET_MULTI_MAX_ACC) + " class accumulators a cell; a "
             + "multi-output fit needs n_outputs x the largest class count = " + String(n_acc)
         )
     var dataset = upload_dataset(
@@ -4069,6 +4072,16 @@ reference arm of extratrees/tools/check_accumulator_dispatch.sh). Normal classif
 fits dispatch to 4/8/16/32-wide score kernels without narrowing this limit."""
 
 
+comptime ET_MULTI_MAX_ACC = MULTI_OUTPUT_PLANES_MAX
+"""audit trees-multi2 B: the most class accumulators a MULTI-OUTPUT classifier's cell holds (`n_outputs` x the
+largest class count), the RandomForest builder's multi-output leaf bound (ensemble/forest_multi_output.mojo
+MULTI_OUTPUT_PLANES_MAX, 1024), so both tree builders admit the same multi-output fits. Above DEVICE_MAX_ACC the
+cell is not a per-thread array (a comptime slot count) but the cell's own global words, added to by integer atomics
+(the WIDE score and leaf passes), so the hardware sets no bound below it; what bounds it is memory: the workspace
+holds two Int32 planes of `n_acc` words per (node, sampled column) cell and the leaf buffer `n_acc` Float32 words per
+node, both scaling with it. A cost bound, not a shape: every neighbouring width is admitted."""
+
+
 def _device_max_acc() -> Int:
     """The score pass's private-accumulator width, chosen at compile time.
 
@@ -4727,6 +4740,40 @@ def stage_batch(
     # `doSplit` enqueues its `update_device` calls the same way and drains
     # ONCE, at `handle.sync_stream` (`builder.cuh:492-494`).
 
+def _enqueue_multi_leaves[MAX_OUT: Int, WIDE: Bool](
+    ctx: DeviceContext,
+    mut d_leaves: DeviceBuffer[DType.float32],
+    mut d_visit: DeviceBuffer[DType.int32],
+    mut d_nodes: DeviceBuffer[DType.uint8],
+    mut d_ranges: DeviceBuffer[DType.uint8],
+    mut d_row_ids: DeviceBuffer[DType.int32],
+    mut dataset: DeviceDataset,
+    k_out: Int,
+    total_nodes: Int,
+) raises:
+    """lane trees-multi2: a multi-output classifier's leaf pass (`leaf_multi_kernel`: each output normalized by its
+    own total; WIDE, audit trees-multi2 B, a leaf of more than MAX_OUT values). Unweighted, the weight pointer is
+    the dataset's (empty) weight plane, unread."""
+    if dataset.weighted:
+        ctx.enqueue_function[leaf_multi_kernel[DEVICE_TPB, MAX_OUT, True, zero_fill=True, WIDE=WIDE]](
+            d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
+            d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
+            d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
+            dataset.d_labels.unsafe_ptr(), Int32(k_out), LEAF_SAB_NONE, dataset.weights_ptr(),
+            dataset.n_outputs, dataset.stride,
+            grid_dim=(total_nodes, 1, 1), block_dim=(DEVICE_TPB, 1, 1),
+        )
+        return
+    ctx.enqueue_function[leaf_multi_kernel[DEVICE_TPB, MAX_OUT, False, zero_fill=True, WIDE=WIDE]](
+        d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
+        d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
+        d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
+        dataset.d_labels.unsafe_ptr(), Int32(k_out), LEAF_SAB_NONE, dataset.weights_ptr(),
+        dataset.n_outputs, dataset.stride,
+        grid_dim=(total_nodes, 1, 1), block_dim=(DEVICE_TPB, 1, 1),
+    )
+
+
 def _enqueue_classification_leaves[MAX_OUT: Int](
     ctx: DeviceContext,
     mut d_leaves: DeviceBuffer[DType.float32],
@@ -4746,25 +4793,14 @@ def _enqueue_classification_leaves[MAX_OUT: Int](
     """
     if dataset.n_outputs > Int32(1):
         # lane trees-multi2: a multi-output classifier's leaf (each output normalized by its own total); one
-        # compare per tree for every other fit, the single-output launches below unchanged
-        if dataset.weighted:
-            ctx.enqueue_function[leaf_multi_kernel[DEVICE_TPB, MAX_OUT, True, zero_fill=True]](
-                d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
-                d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
-                d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
-                dataset.d_labels.unsafe_ptr(), Int32(k_out), LEAF_SAB_NONE, dataset.weights_ptr(),
-                dataset.n_outputs, dataset.stride,
-                grid_dim=(total_nodes, 1, 1), block_dim=(DEVICE_TPB, 1, 1),
-            )
+        # compare per tree for every other fit, the single-output launches below unchanged. A leaf wider than
+        # MAX_OUT (audit trees-multi2 B: up to ET_MULTI_MAX_ACC values) takes the WIDE leaf (no per-thread array).
+        if k_out > MAX_OUT:
+            _enqueue_multi_leaves[MAX_OUT, True](ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids, dataset, k_out,
+                                                 total_nodes)
             return
-        ctx.enqueue_function[leaf_multi_kernel[DEVICE_TPB, MAX_OUT, False, zero_fill=True]](
-            d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
-            d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
-            d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
-            dataset.d_labels.unsafe_ptr(), Int32(k_out), LEAF_SAB_NONE, dataset.d_labels.unsafe_ptr(),
-            dataset.n_outputs, dataset.stride,
-            grid_dim=(total_nodes, 1, 1), block_dim=(DEVICE_TPB, 1, 1),
-        )
+        _enqueue_multi_leaves[MAX_OUT, False](ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids, dataset, k_out,
+                                              total_nodes)
         return
     if dataset.weighted:
         ctx.enqueue_function[
@@ -4818,14 +4854,41 @@ def _enqueue_classification_score_multi[MAX_ACC: Int](
     n_cells: Int,
     n_blocks_dimx: Int,
 ) raises:
-    """lane trees-multi2: `_enqueue_classification_score` for a MULTI-OUTPUT classifier: the score pass
-    (`node_feature_score_multi_kernel`, WEIGHTED with the fixed-point row weights) and the finalize pass
-    (`node_feature_score_finalize_multi_kernel`), the dataset's `n_outputs` and `stride` handed to both, the same
-    workspace cells, grid and block as the single-output launches. Unweighted, the score kernel's weight pointer is
-    the labels (unread)."""
+    """lane trees-multi2: `_enqueue_classification_score` for a MULTI-OUTPUT classifier. A cell of at most `MAX_ACC`
+    accumulators (the class-count dispatch's width) takes the per-thread arrays; a wider one (audit trees-multi2 B:
+    `n_outputs * stride` above the dispatch's 32, up to ET_MULTI_MAX_ACC) the WIDE passes, whose score adds straight
+    into the cell's global words. One compare per level cycle, multi-output fits only."""
+    if Int(n_classes) > MAX_ACC:
+        _enqueue_multi_passes[1, ET_MULTI_MAX_ACC, True](
+            ctx, ws, dataset, d_row_ids, n_rows, k, n_classes, seed, params, n_cells, n_blocks_dimx,
+        )
+        return
+    _enqueue_multi_passes[MAX_ACC, MAX_ACC, False](
+        ctx, ws, dataset, d_row_ids, n_rows, k, n_classes, seed, params, n_cells, n_blocks_dimx,
+    )
+
+
+def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool](
+    ctx: DeviceContext,
+    mut ws: LevelWorkspace,
+    mut dataset: DeviceDataset,
+    mut d_row_ids: DeviceBuffer[DType.int32],
+    n_rows: Int32,
+    k: Int,
+    n_classes: Int32,
+    seed: UInt64,
+    params: DecisionTreeParams,
+    n_cells: Int,
+    n_blocks_dimx: Int,
+) raises:
+    """The multi-output classifier's score pass (`node_feature_score_multi_kernel`, WEIGHTED with the fixed-point
+    row weights) and finalize pass (`node_feature_score_finalize_multi_kernel`), the dataset's `n_outputs` and
+    `stride` handed to both, the same workspace cells, grid and block as the single-output launches. Unweighted, the
+    score kernel's weight pointer is the dataset's (empty) weight plane, unread. `SCORE_ACC` the score kernel's
+    per-thread slots (1 under WIDE: none used), `FINAL_ACC` the finalize's bound on a cell's accumulators."""
     comptime TPB = DEVICE_TPB
     if dataset.weighted:
-        ctx.enqueue_function[node_feature_score_multi_kernel[TPB, MAX_ACC, True, False]](
+        ctx.enqueue_function[node_feature_score_multi_kernel[TPB, SCORE_ACC, True, False, WIDE]](
             ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
             ws.d_nblocks.unsafe_ptr(), ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
             dataset.search_data_ptr(), d_row_ids.unsafe_ptr(), dataset.d_labels.unsafe_ptr(),
@@ -4834,7 +4897,7 @@ def _enqueue_classification_score_multi[MAX_ACC: Int](
             dataset.n_cols, dataset.weights_ptr(), ws.d_thresh.unsafe_ptr(), dataset.n_outputs, dataset.stride,
             grid_dim=search_grid(n_blocks_dimx, Int(k)), block_dim=(TPB, 1, 1),
         )
-        ctx.enqueue_function[node_feature_score_finalize_multi_kernel[MAX_ACC, True]](
+        ctx.enqueue_function[node_feature_score_finalize_multi_kernel[FINAL_ACC, True]](
             ws.d_status.unsafe_ptr(), ws.d_thresh.unsafe_ptr(), ws.d_gnum.unsafe_ptr(), ws.d_gden.unsafe_ptr(),
             ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
             ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
@@ -4844,16 +4907,16 @@ def _enqueue_classification_score_multi[MAX_ACC: Int](
             grid_dim=ceildiv(n_cells, 64), block_dim=64,
         )
         return
-    ctx.enqueue_function[node_feature_score_multi_kernel[TPB, MAX_ACC, False, False]](
+    ctx.enqueue_function[node_feature_score_multi_kernel[TPB, SCORE_ACC, False, False, WIDE]](
         ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
         ws.d_nblocks.unsafe_ptr(), ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
         dataset.search_data_ptr(), d_row_ids.unsafe_ptr(), dataset.d_labels.unsafe_ptr(),
         ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_wl.unsafe_ptr().unsafe_bitcast[WorkloadInfo](),
         ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(), n_rows, Int32(k), n_classes, seed, Int32(0),
-        dataset.n_cols, dataset.d_labels.unsafe_ptr(), ws.d_thresh.unsafe_ptr(), dataset.n_outputs, dataset.stride,
+        dataset.n_cols, dataset.weights_ptr(), ws.d_thresh.unsafe_ptr(), dataset.n_outputs, dataset.stride,
         grid_dim=search_grid(n_blocks_dimx, Int(k)), block_dim=(TPB, 1, 1),
     )
-    ctx.enqueue_function[node_feature_score_finalize_multi_kernel[MAX_ACC, False]](
+    ctx.enqueue_function[node_feature_score_finalize_multi_kernel[FINAL_ACC, False]](
         ws.d_status.unsafe_ptr(), ws.d_thresh.unsafe_ptr(), ws.d_gnum.unsafe_ptr(), ws.d_gden.unsafe_ptr(),
         ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
         ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
@@ -7293,7 +7356,9 @@ def train_forest_classification_device_timed(
 
     comptime TPB = DEVICE_TPB
     comptime MAX_ACC = DEVICE_MAX_ACC
-    if Int(n_classes) > MAX_ACC:
+    # audit trees-multi2 B: a multi-output classifier's cell (`n_outputs * stride`, bounded by ET_MULTI_MAX_ACC at its
+    # upload) takes the WIDE passes above MAX_ACC; one compare per fit
+    if Int(n_classes) > MAX_ACC and dataset.n_outputs <= Int32(1):
         raise Error(
             "the device score kernel is built for at most "
             + String(MAX_ACC)

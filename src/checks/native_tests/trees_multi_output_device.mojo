@@ -15,7 +15,9 @@ Lane trees-multi2: the multi-output REGRESSOR (ensemble/mojolearn_rf_multi_run.m
 equals the host column's (`trees_multi_fits.rf_fit_multi_reg`) on the designed two-target stump and on a weighted tree
 of two targets of different scales; and the device's per-output argmax (XF_RESIDENT_LABELS with the output groups)
 equals each output's first maximum of the host vote; and the multi-output ExtraTrees classifier (the ExtraTrees
-builder's MULTI kernels) equals its host column on the binary stump and on a weighted two-output forest.
+builder's MULTI kernels) equals its host column on the binary stump and on a weighted two-output forest; and
+(audit trees-multi2 B) on 17 binary outputs, a cell of 34 accumulators that takes the WIDE passes, unweighted and
+weighted, each leaf's every output a distribution.
 
 The cases share the one device and its queue, so they run in order (`check_cases_serial`).
 
@@ -47,7 +49,7 @@ from extratrees.mojolearn_trees_run import et_store_ctx
 
 comptime N = 64
 comptime D = 4
-comptime DEVICE_CASES = 9
+comptime DEVICE_CASES = 11
 
 
 struct _Flat(Movable):
@@ -328,6 +330,58 @@ def _et_case(weighted: Bool) raises:
         _ = y^
 
 
+comptime WIDE_OUTPUTS = 17
+
+
+def _et_wide_case(weighted: Bool) raises:
+    """Audit trees-multi2 B: a multi-output ExtraTrees cell WIDER than the score kernel's per-thread arrays (17 binary
+    outputs: 34 accumulators, above DEVICE_MAX_ACC's 32), so the device takes the WIDE score pass (global atomic
+    accumulators) and the WIDE leaf; it must equal the host column (whose cells are runtime lists) word for word,
+    and every leaf's every output block must be a distribution (its values sum to one within float32 rounding)."""
+    var ctx = et_store_ctx()
+    var xr = _x()
+    var x = column_major(xr, N, D)
+    var y = List[Int32](length=N * WIDE_OUTPUTS, fill=Int32(0))
+    for i in range(N):  # small-loop(fixture labels: each output a different threshold of a feature mix)
+        for o in range(WIDE_OUTPUTS):  # small-loop(the outputs of one row)
+            var s = xr[i * D + (o % D)] + Float32(0.25) * xr[i * D + ((o + 1) % D)]
+            y[i * WIDE_OUTPUTS + o] = Int32(1) if s > Float32(0.3) + Float32(o) / Float32(40) else Int32(0)
+    var weights = List[Float32]()
+    if weighted:
+        weights = List[Float32](length=N, fill=Float32(1))
+        for i in range(N):  # small-loop(fixture weights, not all one, none zero)
+            weights[i] = Float32(1 + (i * 5) % 4)
+    var config = et_config(2, 6, False, not weighted)
+    var k = WIDE_OUTPUTS * 2
+    var dev = fit_extra_trees_classifier_device(ctx, List[Float32](), List[Float32](), Int32(N), Int32(D), Int32(k),
+                                                config, x_addr=Int(x.unsafe_ptr()),
+                                                weights_addr=Int(weights.unsafe_ptr()) if weighted else 0,
+                                                codes_addr=Int(y.unsafe_ptr()), n_outputs=Int32(WIDE_OUTPUTS),
+                                                stride=Int32(2))
+    var host = fit_extra_trees_classifier_host_multi(x, y, Int32(N), Int32(D), Int32(WIDE_OUTPUTS), Int32(2), config,
+                                                     0, weights.copy())
+    same_et_forest(String("17-output ET forest (wide cells") + (", weighted)" if weighted else ")"), dev.forest,
+                   host.forest)
+    for t in range(len(host.forest.trees)):  # small-loop(the trees)
+        ref tree = host.forest.trees[t]
+        var nodes = len(tree.vector_leaf) // k
+        for j in range(nodes):  # small-loop(the nodes)
+            var filled = False
+            for v in range(k):  # small-loop(one node's values)
+                if tree.vector_leaf[j * k + v] != Float32(0):
+                    filled = True
+            if not filled:
+                continue  # an internal node's values are zero
+            for o in range(WIDE_OUTPUTS):  # small-loop(the outputs of one leaf)
+                var total = tree.vector_leaf[j * k + o * 2] + tree.vector_leaf[j * k + o * 2 + 1]
+                require(abs(total - Float32(1)) <= Float32(1.0e-6), "17-output ET forest: tree " + String(t)
+                        + " leaf " + String(j) + " output " + String(o) + " sums to " + String(total))
+    _ = xr^
+    _ = x^
+    _ = y^
+    _ = weights^
+
+
 def device_case(unit: Int) raises:
     if unit == 0:
         _stump_case()
@@ -345,8 +399,12 @@ def device_case(unit: Int) raises:
         _argmax_groups_case()
     elif unit == 7:
         _et_case(False)
-    else:
+    elif unit == 8:
         _et_case(True)
+    elif unit == 9:
+        _et_wide_case(False)
+    else:
+        _et_wide_case(True)
 
 
 def test_trees_multi_output_device() raises:

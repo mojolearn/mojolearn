@@ -1824,7 +1824,13 @@ def shared_class_counts_mask() -> Int:
 
 @always_inline
 def _node_feature_score_body[
-    TPB: Int, MAX_ACC: Int, CLASSIFICATION: Bool, ROW_MAJOR: Bool, WEIGHTED: Bool, MULTI: Bool = False
+    TPB: Int,
+    MAX_ACC: Int,
+    CLASSIFICATION: Bool,
+    ROW_MAJOR: Bool,
+    WEIGHTED: Bool,
+    MULTI: Bool = False,
+    WIDE: Bool = False,
 ](
     out_n_left: MutPointer[Int32, MutAnyOrigin],
     out_n_total: MutPointer[Int32, MutAnyOrigin],
@@ -1859,6 +1865,15 @@ def _node_feature_score_body[
     o's classes at o * stride .. o * stride + stride - 1): each row adds 1
     (or its weight) to one accumulator per output, output 0 first. MULTI
     False (every single-output kernel): the statements below are those it ran.
+    WIDE (audit trees-multi2 B, comptime; with MULTI only): a cell of more
+    accumulators than a per-thread array holds (`MAX_ACC`, a comptime slot
+    count: `stack_allocation` cannot be sized at run time): each row's
+    per-output weight goes straight into the cell's global accumulators
+    (`out_acc_*[slot * n_acc + o * stride + code]`, zeroed by the setup
+    seeder) by an integer atomic add, so any `n_out * stride` up to the
+    workspace the builder allocates (ET_MULTI_MAX_ACC) is scored; integer sums
+    in any order: the same words as the private arrays give. WIDE False:
+    the statements below are those it ran.
     WEIGHTED classification (lane sk-kernels): each row adds its
     fixed-point weight `row_w[row]` to its class accumulators in place of 1
     (`n_left` / `n_total` stay row counts). WEIGHTED regression (lane
@@ -1891,8 +1906,13 @@ def _node_feature_score_body[
     var col = Int(colids[unsafe_offset = nid * n_sampled_cols + fslot])
     var slot = nid * n_sampled_cols + fslot
 
-    if n_acc > MAX_ACC or n_acc < 1:
-        return
+    comptime if WIDE:
+        # audit trees-multi2 B: the cell's accumulators are global words (docstring), no per-thread bound
+        if n_acc < 1:
+            return
+    else:
+        if n_acc > MAX_ACC or n_acc < 1:
+            return
 
     var extent = FeatureRange(
         in_min[unsafe_offset=slot],
@@ -1942,7 +1962,7 @@ def _node_feature_score_body[
     # numeric mode retains the same counts, draws, ties and leaf arithmetic.
     # Apple widths8/16/32 passed all-mode identity and full-fit timing gates.
     # The private reference remains selectable with the force-off define.
-    comptime SHARED_COUNTS = shared_class_counts_for[MAX_ACC, CLASSIFICATION]()
+    comptime SHARED_COUNTS = shared_class_counts_for[MAX_ACC, CLASSIFICATION]() and not WIDE
     comptime SHARDS = (TPB + 31) // 32
     comptime SHARED_PLANE = SHARDS * MAX_ACC
     var shared_counts = stack_allocation[
@@ -2006,7 +2026,13 @@ def _node_feature_score_body[
                 var lo = Int(labels_q[unsafe_offset=row * no + o])
                 if lo >= 0 and lo < st:
                     var cls = o * st + lo
-                    comptime if SHARED_COUNTS:
+                    comptime if WIDE:
+                        # audit trees-multi2 B: straight into the cell's global accumulators (docstring)
+                        if counts_total:
+                            _ = Atomic.fetch_add(out_acc_total.unsafe_offset(slot * n_acc + cls), wq)
+                        if goes_left:
+                            _ = Atomic.fetch_add(out_acc_left.unsafe_offset(slot * n_acc + cls), wq)
+                    elif SHARED_COUNTS:
                         var mslot = (Int(thread_idx.x) // 32) * MAX_ACC + cls
                         if counts_total:
                             _ = Atomic.fetch_add(
@@ -2078,6 +2104,10 @@ def _node_feature_score_body[
         _publish_add(out_n_left, slot, blk_n_left, single)
         _publish_add(out_n_total, slot, blk_n_seen, single)
         _publish_add(out_n_blocks, slot, Int32(1), single)
+
+    comptime if WIDE:
+        # audit trees-multi2 B: the accumulators were added in the row loop
+        return
 
     comptime if SHARED_COUNTS:
         var c = Int(thread_idx.x)
@@ -2232,7 +2262,7 @@ def node_feature_score_weighted_kernel[
 
 
 def node_feature_score_multi_kernel[
-    TPB: Int, MAX_ACC: Int, WEIGHTED: Bool, ROW_MAJOR: Bool = False
+    TPB: Int, MAX_ACC: Int, WEIGHTED: Bool, ROW_MAJOR: Bool = False, WIDE: Bool = False
 ](
     out_n_left: MutPointer[Int32, MutAnyOrigin],
     out_n_total: MutPointer[Int32, MutAnyOrigin],
@@ -2263,8 +2293,9 @@ def node_feature_score_multi_kernel[
     """The MULTI-OUTPUT classification score pass (lane trees-multi2): `_node_feature_score_body` with MULTI on,
     `labels_q` the rows x `n_out_in` codes, `n_acc_in` = `n_out_in * stride_in` accumulators a cell; WEIGHTED: each
     row's fixed-point weight `row_w[row]` in place of 1 (unweighted: `row_w` is unread; the caller passes `labels_q`).
-    Launched only for a multi-output fit; the single-output kernels above are untouched."""
-    _node_feature_score_body[TPB, MAX_ACC, True, ROW_MAJOR, WEIGHTED, True](
+    Launched only for a multi-output fit; the single-output kernels above are untouched. WIDE (audit trees-multi2 B):
+    a cell of more than `MAX_ACC` accumulators, added to the global cell words (the body's docstring)."""
+    _node_feature_score_body[TPB, MAX_ACC, True, ROW_MAJOR, WEIGHTED, True, WIDE](
         out_n_left,
         out_n_total,
         out_acc_left,
@@ -3403,6 +3434,75 @@ def _leaf_multi_body[TPB: Int, MAX_OUT: Int, zero_fill: Bool, WEIGHTED: Bool](
 
 
 @always_inline
+def _leaf_multi_wide_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
+    out_leaves: MutPointer[Float32, MutAnyOrigin],
+    out_visit: MutPointer[Int32, MutAnyOrigin],
+    nodes: MutPointer[SparseTreeNode[DType.float32], MutAnyOrigin],
+    instance_ranges: MutPointer[InstanceRange, MutAnyOrigin],
+    row_ids: MutPointer[Int32, MutAnyOrigin],
+    labels_q: MutPointer[Int32, MutAnyOrigin],
+    num_outputs_in: Int32,
+    row_w: MutPointer[Int32, MutAnyOrigin],
+    n_out_in: Int32,
+    stride_in: Int32,
+):
+    """The multi-output classification leaf of more values than a per-thread array holds (audit trees-multi2 B; the
+    leaf of `_leaf_multi_body`, the same words): one block a node; the leaf's total (its rows, or WEIGHTED their
+    fixed-point weight units) by one block sum; then each thread owns values `c = tid, tid + TPB, ...` (output
+    `c // stride`, class `c % stride`) and tallies the leaf's rows whose code for that output is that class, so the
+    value is `Float32(count) / Float32(total)`. Every output's total is the leaf's total: each row's every code lies in
+    [0, stride) (checked at upload, `upload_dataset_codes_multi`), the integers `_leaf_multi_body` sums per output.
+    Integer tallies: no order can move a bit."""
+    var node_id = Int(block_idx.x)
+    var tid = Int(thread_idx.x)
+    var k = Int(num_outputs_in)
+    var no = Int(n_out_in)
+    var st = Int(stride_in)
+    comptime if zero_fill:
+        if tid == 0:
+            out_visit[unsafe_offset=node_id] = LEAF_VISIT_NONE
+        var z = tid
+        while z < k:  # the node's values, one thread each
+            out_leaves[unsafe_offset = node_id * k + z] = Float32(0.0)
+            z += TPB
+    if k < 1 or st < 1 or no * st != k:
+        return
+    if nodes[unsafe_offset=node_id].left_child_id != NODE_IS_LEAF:
+        if tid == 0:
+            out_visit[unsafe_offset=node_id] = LEAF_VISIT_INTERNAL
+        return
+    var begin = Int(instance_ranges[unsafe_offset=node_id].begin)
+    var count = Int(instance_ranges[unsafe_offset=node_id].count)
+    var mine = Int32(0)
+    var i = begin + tid
+    while i < begin + count:
+        comptime if WEIGHTED:
+            mine += row_w[unsafe_offset=Int(row_ids[unsafe_offset=i])]
+        else:
+            mine += Int32(1)
+        i += TPB
+    var total = block_sum[block_size=TPB](mine)
+    barrier()
+    var base = node_id * k
+    var c = tid
+    while c < k:
+        var o = c // st
+        var cls = Int32(c - o * st)
+        var tally = Int32(0)
+        for j in range(begin, begin + count):  # native data loop (the leaf's rows, for this thread's value)
+            var row = Int(row_ids[unsafe_offset=j])
+            if labels_q[unsafe_offset=row * no + o] == cls:
+                comptime if WEIGHTED:
+                    tally += row_w[unsafe_offset=row]
+                else:
+                    tally += Int32(1)
+        out_leaves[unsafe_offset = base + c] = Float32(Int(tally)) / Float32(Int(total))
+        c += TPB
+    if tid == 0:
+        out_visit[unsafe_offset=node_id] = LEAF_VISIT_PUBLISHED
+
+
+@always_inline
 def _leaf_single_body[
     TPB: Int, MAX_OUT: Int, CLASSIFICATION: Bool, zero_fill: Bool, WEIGHTED: Bool
 ](
@@ -3589,7 +3689,7 @@ def leaf_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
     )
 
 
-def leaf_multi_kernel[TPB: Int, MAX_OUT: Int, WEIGHTED: Bool, zero_fill: Bool = False](
+def leaf_multi_kernel[TPB: Int, MAX_OUT: Int, WEIGHTED: Bool, zero_fill: Bool = False, WIDE: Bool = False](
     out_leaves: MutPointer[Float32, MutAnyOrigin],
     out_visit: MutPointer[Int32, MutAnyOrigin],
     nodes: MutPointer[SparseTreeNode[DType.float32], MutAnyOrigin],
@@ -3603,7 +3703,14 @@ def leaf_multi_kernel[TPB: Int, MAX_OUT: Int, WEIGHTED: Bool, zero_fill: Bool = 
     stride_in: Int32,
 ):
     """The MULTI-OUTPUT classification leaf pass (lane trees-multi2; `_leaf_body`'s MULTI arm; WEIGHTED with the
-    fixed-point row weights, else `row_w` unread). Launched only for a multi-output fit."""
+    fixed-point row weights, else `row_w` unread). Launched only for a multi-output fit. WIDE (audit trees-multi2 B):
+    a leaf of more than `MAX_OUT` values, `_leaf_multi_wide_body` (no per-thread array)."""
+    comptime if WIDE:
+        _leaf_multi_wide_body[TPB, zero_fill, WEIGHTED](
+            out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, row_w, n_out_in,
+            stride_in,
+        )
+        return
     _leaf_body[TPB, MAX_OUT, True, zero_fill, WEIGHTED, True](
         out_leaves,
         out_visit,

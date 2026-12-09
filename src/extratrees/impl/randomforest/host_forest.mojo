@@ -18,6 +18,7 @@ from extratrees.impl.decisiontree.decisiontree import (
 from extratrees.impl.decisiontree.flatnode import TreeMetaDataNode
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     DEVICE_MAX_ACC,
+    ET_MULTI_MAX_ACC,
     train_tree_exact,
 )
 from extratrees.impl.decisiontree.batched_levelalgo.host_builder import (
@@ -191,7 +192,13 @@ def fit_forest_exact(
     validity_check(params)
     if num_outputs < 1:
         raise Error("num_outputs must be >= 1; got " + String(num_outputs))
-    if is_classification and Int(num_outputs) > DEVICE_MAX_ACC:
+    # audit trees-multi2 B: a multi-output classifier's cell is bounded by ET_MULTI_MAX_ACC (the device's WIDE passes)
+    if is_classification and n_out > 1 and Int(num_outputs) > ET_MULTI_MAX_ACC:
+        raise Error(
+            "the ExtraTrees builder holds at most " + String(ET_MULTI_MAX_ACC) + " class accumulators a cell; a "
+            + "multi-output fit needs n_outputs x the largest class count = " + String(num_outputs)
+        )
+    if is_classification and n_out <= 1 and Int(num_outputs) > DEVICE_MAX_ACC:
         raise Error(
             "the device score kernel is built for at most "
             + String(DEVICE_MAX_ACC)
