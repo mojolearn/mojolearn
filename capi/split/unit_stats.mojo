@@ -131,6 +131,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams (2026-12-09): first of the operations (was last of eight)
+        _seam(aa, na, pp, np)
+        return
     if operation == SPLIT_OP_VERIFY:
         verify_stats_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_stats.mojo)
         return
@@ -149,8 +152,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
-    elif operation == SPLIT_OP_SEAM:
-        _seam(aa, na, pp, np)
     else:
         raise Error("RuntimeError: mojolearn core: the stats unit has no operation " + String(operation))
 

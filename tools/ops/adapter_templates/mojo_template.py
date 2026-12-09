@@ -33,6 +33,7 @@ and tuple-text values are the plan's; what stays here is Mojo's idiom (its types
 import json
 import re
 
+from adapter_templates import names
 from adapter_templates import plan
 
 LANG = "mojo"
@@ -172,7 +173,7 @@ def init_text(e):
             # lane adapt2 (nn2b2 W1): the arrays the Member keeps (the caller's float32 buffers, viewed), bound once
             # through the hidden delivering method after the construction
             hm = held[p["name"]]
-            arg = mojo_field(p["name"])
+            arg = mojo_name(p["name"], "param")
             if args and not star:
                 args.append("*")
                 star = True
@@ -185,7 +186,7 @@ def init_text(e):
             # lane adapt2 (lm2b GEN 3): the value as an array, or its dict form as named arrays (None at the
             # construction, then the delivering method's named array block)
             dm = delivered[p["name"]]
-            arg = mojo_field(p["name"])
+            arg = mojo_name(p["name"], "param")
             key = json.dumps(p["name"])
             if p["keyword_only"] and not star:
                 args.append("*")
@@ -213,9 +214,9 @@ def init_text(e):
         if mojo_type is None:
             continue
         # audit-w2-gen (AGENTS.md part 6: a reserved word as an argument breaks the build): the ARGUMENT is
-        # mojo_field(name) (Croston's `alias` -> alias_value); the core's KEY stays the Python name
+        # mojo_name(name, "param") (Croston's `alias` -> alias_value); the core's KEY stays the Python name
         key = json.dumps(p["name"])
-        p = dict(p, name=mojo_field(p["name"]))
+        p = dict(p, name=mojo_name(p["name"], "param"))
         if p["keyword_only"] and not star:
             args.append("*")
             star = True
@@ -581,7 +582,28 @@ def _method_blocks(m, fit_params):
                        '        """`%s` of a fit on TEXT labels: the core writes each row\'s class index, mapped through '
                        'classes_ (read once after the fit)."""' % m["name"],
                        '        return self.member.predict_text(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))' % m["op"]])
+    if plan.split_by_attribute(m):
+        # lane adapter-split-key (plan.py SPLIT rule): the per-output form, one row-major List per output (a flat List
+        # has no column view: one copy of each output's columns), k_j from Member.split_counts; it calls the core
+        # itself (the one-array method refuses a fit of several outputs: _method_variant)
+        sb = plan.split_by_attribute(m)
+        elem = ELEMENTS[m["output_dtype"]][0]
+        blocks.append(["    def %s_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[%s]]:"
+                       % (m["name"], elem),
+                       '        """`%s` per output: %s"""' % (m["name"], plan.split_doc(sb, None, "parts")),
+                       "        var whole = apply_%s(self.member, MEMBER_OP_%s, x, rows, cols)" % (elem.lower(), m["op"]),
+                       "        var name = String(%s)" % json.dumps(sb),
+                       "        return split_columns_%s(whole, rows, self.member.split_counts(name), name)" % elem.lower()])
     return blocks
+
+
+def mojo_split_offered(m):
+    """Lane adapter-split-key: True when a rows method's per-output form `<method>_outputs(x, rows, cols)` is written
+    (plan split_by_attribute on a plain X-only rows method answering float32 or float64); the conformance's split cases
+    call only such a method."""
+    return bool(m.get("split_by_attribute") and m["output_form"] == "rows" and m.get("query") is None
+                and m["output_dtype"] in ("F32", "F64") and not m["output_dtype_from_block"]
+                and [i["name"] for i in m["inputs"]] == ["X"] and m["op"] not in ("FIT", "PARTIAL_FIT"))
 
 
 def mojo_forms_doc(m):
@@ -669,18 +691,28 @@ def _method_variant(m, weighted, labels, fit_params):
     if m["output_dtype"] == "I32":
         return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:" % m["name"], doc,
                 "        return apply_int32(self.member, %s, x, rows, cols)" % op]
+    if plan.split_by_attribute(m):
+        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter; Mojo's return type is one List): a split
+        # method keeps its one-array form, which refuses a fit of several outputs naming `<method>_outputs`
+        # (Member.split_refuse after the call: one read), and gains `<method>_outputs` (_method_blocks)
+        if not mojo_split_offered(m):
+            raise ValueError("mojo_template: %s is cut per output (split_by_attribute) but has no Mojo per-output form"
+                             % m["name"])
+        sb = plan.split_by_attribute(m)
+        split = m["name"] + "_outputs"
+        return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem),
+                doc[:-3] + " " + plan.split_doc(sb, split, "whole") + '"""',
+                "        var answer = apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op),
+                "        self.member.split_refuse(String(%s), String(%s))" % (
+                    json.dumps(sb), json.dumps(plan.split_refusal(m["estimator_name"], m["name"], split))),
+                "        return answer^"]
     return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem), doc,
             "        return apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op)]
 
 
 #: names a Mojo field or argument cannot take (AGENTS.md part 6: out, read, match, case; and the language's words)
-MOJO_RESERVED = {"out", "read", "match", "case", "ref", "var", "def", "fn", "struct", "mut", "owned", "deinit", "in",
-                 "is", "not", "and", "or", "if", "elif", "else", "for", "while", "return", "raise", "raises", "try",
-                 "except", "finally", "pass", "import", "from", "with", "as", "self", "Self", "None", "True",
-                 "False", "comptime", "trait", "alias", "break", "continue", "lambda", "yield", "global",
-                 # lane adapter-fix: the argument conventions and words the parser still claims (AGENTS.md part 6:
-                 # `read` "was removed; use 'imm'"), and Python's other words
-                 "imm", "inout", "borrowed", "async", "await", "del", "assert", "nonlocal"}
+#: (lane adapter-names: the words are names.py's table, the one list of Mojo's words; the rule is names.ident's)
+MOJO_RESERVED = names.RESERVED["mojo"]
 #: lane adapter-fix (2026-12-06; Go's train_test_split `arrays` met its wrapper's local): a keyword argument that meets
 #: a name the generated method's OWN arguments and locals take (data_args, keyword_args, named_method_text) takes
 #: "_value" (mojo_arg). Lane AUDIT-ADAPTERS2: the names are the method's own (method_names / named_method_names), not
@@ -716,18 +748,60 @@ def named_method_names(m):
     return taken
 
 
+def mojo_name(name, kind):
+    """THE MOJO NAME of a manifest name (lane adapter-names: names.ident, the one rule of every adapter): as it is; a
+    dot or another character no Mojo name holds "_" (`Class.method` -> Class_method); "_value" after a reserved word
+    (`match` -> match_value, `out` -> out_value). Every identifier this template writes from a manifest name is this."""
+    return names.ident(LANG, name, kind)
+
+
 def mojo_field(name):
-    """A Python name as a Mojo field name: as it is, or with "_value" after a reserved word."""
-    return name + "_value" if name in MOJO_RESERVED else name
+    """A Python name as a Mojo field name: mojo_name of kind field."""
+    return mojo_name(name, "field")
 
 
 def mojo_arg(name, taken):
-    """A method keyword's argument name: mojo_field, then "_value" while it is a name the method's own arguments and
+    """A method keyword's argument name: mojo_name, then "_value" while it is a name the method's own arguments and
     locals take (`taken`: method_names / named_method_names of that method)."""
-    name = mojo_field(name)
+    name = mojo_name(name, "param")
     while name in MOJO_RESERVED or name in taken:
         name += "_value"
     return name
+
+
+def method_ident(m):
+    """A method's Mojo name: its protocol's (MOJO_PROTOCOL), else mojo_name of its PUBLIC name (MCMC's fit is run)."""
+    return MOJO_PROTOCOL.get(m.get("protocol")) or mojo_name(m["public"], "method")
+
+
+def fn_constant(path, suffix=""):
+    """A function's comptime path constant FN_<PATH><suffix>: the path's plain Mojo form (names.plain) in upper case,
+    then mojo_name (an upper-case name is never a Mojo word: the form is the one FN_ had)."""
+    return mojo_name("FN_" + names.plain(LANG, path).upper() + suffix, "constant")
+
+
+def core_name_docs(lines, core, emitted):
+    """A renamed definition's docs say its core name (names.renamed_doc): appended to the one-line docstring after
+    each `def` of `lines` when the Mojo name is not the core's (an escape-free language: every change is a rename)."""
+    if names.bare(LANG, emitted) == core:
+        return lines
+    out = list(lines)
+    for i in range(len(out) - 1):
+        doc = out[i + 1]
+        if out[i].lstrip().startswith("def ") and doc.lstrip().startswith('"""') and doc.endswith('"""') and \
+                len(doc.strip()) > 6:
+            out[i + 1] = doc[:-3].rstrip() + " " + names.renamed_doc(core) + '"""'
+    return out
+
+
+def _renamed_defs(lines, old, new):
+    """`lines` with each `def <old>(` / `def <old>_...(` of a reader made `def <new>...` (an attribute's accessors are
+    written by its manifest name, then renamed here: attribute_text)."""
+    if old == new:
+        return lines
+    head = "    def " + old
+    return [("    def " + new + line[len(head):]) if line.startswith(head) and line[len(head):len(head) + 1] in "(_"
+            else line for line in lines]
 
 
 def record_fields(fields, attrs):
@@ -780,6 +854,13 @@ def snake(name):
             out.append("_")
         out.append(ch.lower())
     return "".join(out)
+
+
+def attribute_lines(a):
+    """An attribute's accessors under its Mojo name (mojo_name of kind attribute; lane adapter-names): written by the
+    manifest name (attribute_text: the core's key stays it), each `def` renamed, the docs saying the core name."""
+    name = mojo_name(a["name"], "attribute")
+    return core_name_docs(_renamed_defs(attribute_text(a), a["name"], name), a["name"], name)
 
 
 def attribute_text(a):
@@ -1026,7 +1107,7 @@ def named_method_text(m):
     """A method served through `Member.call_named` (`named_reason`): X when it takes one, its plain keywords
     (`Optional[T] = None`: not given), the query word; a RESULT method answers `NamedOutputs`, a scalar one Float64
     (`__len__`: Int). __getitem__ takes its index positionally (Python's protocol)."""
-    name = MOJO_PROTOCOL.get(m.get("protocol"), mojo_field(m["public"]))
+    name = method_ident(m)
     takes_x = any(i["name"] == "X" for i in m["inputs"])
     args = ["x: List[Float32]", "rows: Int", "cols: Int"] if takes_x else []
     body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
@@ -1113,7 +1194,7 @@ def admit_method_text(m):
     core checks them in Python's order and words, a required one refused when absent), a tensor id an Int and a list
     of them a List[Int64]. Returns the call's NamedOutputs (RESULT fields by name; `.value` a scalar) and, for a method
     with word outputs (tensor ids, ints), those words beside it."""
-    name = MOJO_PROTOCOL.get(m.get("protocol"), mojo_field(m["public"]))
+    name = method_ident(m)
     if m["hidden"]:
         name = "_" + name  # lane adapt2 (nn2b2 W2): the core's construction step (Member.construct_block), private by name
     taken = {"keys", "values", "arrays_", "words_", "flags_", "result_", "states_"}
@@ -1404,7 +1485,17 @@ def mojo_constant(c):
 
 
 def constant_name(c):
-    return (c["module"].replace(".", "_").upper() + "_" if c["module"] else "") + c["name"].upper()
+    """A constant's comptime name <MODULE>_<NAME>: its dotted public name's plain Mojo form (names.plain: the dots and
+    any other non-identifier character "_") in upper case, then mojo_name (lane adapter-names)."""
+    full = "%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]
+    return mojo_name(names.plain(LANG, full).upper(), "constant")
+
+
+def constant_renamed(c):
+    """True when a constant's comptime name is more than the upper case of its dotted name with "_" for the dots (its
+    docs then give the core name)."""
+    full = "%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]
+    return constant_name(c) != full.replace(".", "_").upper()
 
 
 def function_forms_lines(f):
@@ -1413,12 +1504,12 @@ def function_forms_lines(f):
     output of Python's ints: read with FunctionOutputs.ints; a whole argument Python also takes as a record: its C-only
     parts by name (each an array key of the call)."""
     lines = []
-    base = f["path"].replace(".", "_").upper()
+    base = fn_constant(f["path"])[len("FN_"):]   # (lane adapter-names: the path's plain form, fn_constant)
     for o in f.get("outputs") or []:
         cf = o.get("container_form")
         if not cf:
             continue
-        upper = o["name"].upper()
+        upper = names.plain(LANG, o["name"]).upper()  # (lane adapter-names: an identifier part)
         if cf["split_by"]:
             lines += ["#: %s's %s is Python's list of arrays: FunctionOutputs.split(%s, FN_%s_%s_SPLIT_BY, "
                       "FN_%s_%s_SPLIT_MINUS, FN_%s_%s_SPLIT_ENDS)." % (
@@ -1452,7 +1543,7 @@ def function_state_lines(f, base):
     for name in f.get("bool_outputs") or []:
         lines.append("#: %s's %s is Python's bool: FunctionOutputs.flag(%s)." % (f["path"], name, json.dumps(name)))
     for o in f.get("outputs") or []:
-        upper = o["name"].upper()
+        upper = names.plain(LANG, o["name"]).upper()  # (lane adapter-names: an identifier part)
         if o.get("state_family"):
             lines += ["#: %s's %s holds new states (Python's fitted estimators): FunctionOutputs.take_state(%s, "
                       "FN_%s_%s_STATE_FAMILY, item)." % (f["path"], o["name"], json.dumps(o["name"]), base, upper),
@@ -1494,17 +1585,18 @@ def functions_text(plans):
     for f in plans["functions"]:
         if not f.get("c_pending"):
             out.append("#: %s" % f["doc"].replace("\n", " "))
-            out.append("comptime FN_%s = %s" % (f["path"].replace(".", "_").upper(), json.dumps(f["path"])))
+            out.append("comptime %s = %s" % (fn_constant(f["path"]), json.dumps(f["path"])))
             for name in f["by_key_outputs"][:1]:
                 # adapters4 (genfix4 G4-1): the output of one RESULT field per key (mojo_api/functions.mojo
                 # function_call_by_key: its fields follow the visible outputs, each by its key); a function has one
                 out.append("#: The output of %s that is one field per key: pass it to function_call_by_key." % f["path"])
-                out.append("comptime FN_%s_BY_KEY = %s" % (f["path"].replace(".", "_").upper(), json.dumps(name)))
+                out.append("comptime %s = %s" % (fn_constant(f["path"], "_BY_KEY"), json.dumps(name)))
             out += function_forms_lines(f)
     for c in plans["constants"]:
         held = mojo_constant(c)
         if held is not None:
-            out.append("#: %s" % c["doc"].replace("\n", " "))
+            renamed = (" " + names.renamed_doc(c["full"])) if constant_renamed(c) else ""
+            out.append("#: %s%s" % (c["doc"].replace("\n", " "), renamed))
             out.append("comptime %s: %s = %s" % (constant_name(c), held[0], held[1]))
     return "\n".join(out) + "\n"
 
@@ -1891,19 +1983,23 @@ def render(manifest, conformance, function_conformance=None):
     out, records = [], {}
     for e in estimators:
         attrs = {a["name"]: a for a in e["attributes"]}
-        out += ["", "", "struct %s(Movable):" % e["name"],
-                '    """%s"""' % e["doc"].rstrip("."),
+        # (lane adapter-names: the struct's Mojo name, mojo_name of kind estimator; strings keep the class name)
+        sname = mojo_name(e["name"], "estimator")
+        struct_doc = e["doc"].rstrip(".") + ("" if sname == e["name"] else ". " + names.renamed_doc(e["name"]))
+        out += ["", "", "struct %s(Movable):" % sname,
+                '    """%s"""' % struct_doc,
                 "", "    var member: Member", ""]
         out += init_text(e)
         for ce, method in constructors.get(e["name"], []):
-            out += ["", "    @staticmethod",
-                    "    def %s(var keys: List[String], var values: List[SchemaValue]) raises -> %s:" % (
-                        mojo_field(method), e["name"]),
-                    '        """Python\'s %s.%s(...): made by that constructor\'s name from named values (its params %s; '
-                    'the core checks them)."""' % (e["name"], method, ", ".join(p["name"] for p in ce["params"])
-                                                   or "none"),
-                    "        return %s(wrapped=Member(String(%s), keys^, values^))" % (e["name"],
-                                                                                    json.dumps(ce["name"]))]
+            cname = mojo_name(method, "method")
+            out += core_name_docs([
+                "", "    @staticmethod",
+                "    def %s(var keys: List[String], var values: List[SchemaValue]) raises -> %s:" % (cname, sname),
+                '        """Python\'s %s.%s(...): made by that constructor\'s name from named values (its params %s; '
+                'the core checks them)."""' % (e["name"], method, ", ".join(p["name"] for p in ce["params"])
+                                               or "none"),
+                "        return %s(wrapped=Member(String(%s), keys^, values^))" % (sname, json.dumps(ce["name"]))],
+                method, cname)
         cw = e.get("construct_with_method")
         if cw is not None:
             # lane wire-gen2 (nn3 construct_with): Python's constructor takes a dict of arrays (CausalLM(plan, weights),
@@ -1911,11 +2007,11 @@ def render(manifest, conformance, function_conformance=None):
             named = bool(cw.get("arrays_named"))
             out += ["", "    @staticmethod",
                     "    def with_arrays(var keys: List[String], var values: List[SchemaValue], array_keys: List[String], "
-                    "arrays: List[MemberMatrix]) raises -> %s:" % e["name"],
+                    "arrays: List[MemberMatrix]) raises -> %s:" % sname,
                     '        """Python\'s %s(...) with its arrays: made by name from the named values, then the arrays '
                     'handed to %s (%s)."""' % (e["name"], cw["name"], "by the caller's names" if named
                                                else "in its declared order; array_keys unread"),
-                    "        var made = %s(wrapped=Member(String(%s), keys^, values^))" % (e["name"],
+                    "        var made = %s(wrapped=Member(String(%s), keys^, values^))" % (sname,
                                                                                         json.dumps(e["name"])),
                     "        var words = List[Int64]()",
                     "        var flags = List[Bool]()"]
@@ -1932,12 +2028,16 @@ def render(manifest, conformance, function_conformance=None):
             out.append("")
             # ABI 11: the method's PUBLIC name (offer.public_name: MCMC's fit is Python's run), a protocol's own
             # (mojo_field: a public name that is a Mojo word, `read`, `match`, ..., takes "_value"; lane adapter-fix)
-            out += method_text(dict(m, name=MOJO_PROTOCOL.get(m.get("protocol")) or mojo_field(m["public"])),
-                               fit_params, tables=bool(e.get("text_x")))
+            # (lane adapter-split-key: the estimator's name for a split method's refusal text, plan.split_refusal)
+            # (lane adapter-names: method_ident, mojo_name of kind method; a renamed method's docs give its core name)
+            mname = method_ident(m)
+            out += core_name_docs(method_text(dict(m, name=mname, estimator_name=e["name"]),
+                                              fit_params, tables=bool(e.get("text_x"))), m["public"],
+                                  mojo_name(m["public"], "method"))
             if m["result_object_given"]:
                 # ABI 11 (STL fit's DecomposeResult): Python's fit returns the object; here it is read after the fit
                 ro_attrs = m["result_object_attributes"]
-                cls = m["result_object_class"] or "Result"
+                cls = mojo_name(m["result_object_class"] or "Result", "type")
                 try:
                     read = record_fields([(x, ("attr", x)) for x in ro_attrs], attrs)
                     record_struct_text(records, cls, read)
@@ -1945,19 +2045,20 @@ def render(manifest, conformance, function_conformance=None):
                     left.append((e["name"], m["name"], "its result object %s: %s" % (cls, why)))
                     continue
                 out.append("")
-                out += record_reader_text(snake(cls), cls, read, "Python's %s of the last %s: the fitted state's %s, "
+                out += record_reader_text(mojo_name(snake(cls), "method"), cls, read,
+                                          "Python's %s of the last %s: the fitted state's %s, "
                                           "read once." % (cls, m["public"], ", ".join(ro_attrs)))
         for m in e.get("named_methods", []):
             out.append("")
-            out += named_method_text(m)
+            out += core_name_docs(named_method_text(m), m["public"], mojo_name(m["public"], "method"))
         for m in e.get("admit_methods", []):
             out.append("")
-            out += admit_method_text(m)
+            out += core_name_docs(admit_method_text(m), m["public"], mojo_name(m["public"], "method"))
         for m in e["offered_methods"]:
             if m["sparse_output"] in ("same", "csr") and m["call_form"] != "admit":
                 # lane adapt2 (C60 "output" "same" / "csr", contract A3.6): a SparseInput X answered in CSR form (its
                 # RESULT fields data / indices / indptr / shape; indices absent: X's own structure)
-                name = MOJO_PROTOCOL.get(m.get("protocol")) or mojo_field(m["public"])
+                name = method_ident(m)
                 out += ["", "    def %s_sparse(mut self, x: SparseInput) raises -> CSRAnswer:" % name,
                         '        """`%s` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / '
                         'shape where the core gives them; none: X\'s own structure)."""' % name,
@@ -1968,7 +2069,7 @@ def render(manifest, conformance, function_conformance=None):
             if a["compose_given"]:
                 # ABI 11 (seqss SN6): Python's composed object (monitor_) as a struct of its reads
                 c = a["compose"]
-                cls = c["class"] or a["name"]
+                cls = mojo_name(c["class"] or a["name"], "type")
                 fields = ([(k, ("attr", v)) for k, v in c["fields"]] +
                           [(k, ("param", v)) for k, v in c["params"]])
                 try:
@@ -1978,11 +2079,14 @@ def render(manifest, conformance, function_conformance=None):
                     left.append((e["name"], a["name"], "Python's %s object: %s" % (cls, why)))
                     continue
                 out.append("")
-                out += record_reader_text(a["name"], cls, read, "%s: Python's %s object, each field read once." % (
-                    (a.get("doc") or a["name"]).rstrip("."), cls))
+                aname = mojo_name(a["name"], "attribute")
+                out += core_name_docs(record_reader_text(aname, cls, read,
+                                                         "%s: Python's %s object, each field read once." % (
+                                                             (a.get("doc") or a["name"]).rstrip("."), cls)),
+                                      a["name"], aname)
                 continue
             out.append("")
-            out += attribute_text(a)
+            out += attribute_lines(a)
         # ABI 11 (decision (m)): a model file of THIS class (its class checked by the core's record), the clone as this
         # struct; save and load only where the model file serves the class (manifest "model_file", true when absent)
         if e["model_file"] is not False:
@@ -2073,6 +2177,8 @@ def render(manifest, conformance, function_conformance=None):
              "    lend_f32, CSRRecord,",
              # lane forms-c: THE TABLE X (the table overloads of a text_x estimator's x_table methods)
              "    Table,",
+             # lane adapter-split-key: a split method's per-output form
+             "    split_columns_float32, split_columns_float64,",
              ")",
              "from std.memory import ArcPointer",
              "",
@@ -2083,12 +2189,72 @@ def render(manifest, conformance, function_conformance=None):
                  "comptime MOJO_API_PACKAGE_VERSION = %s" % json.dumps(plans["words"]["package_version"])]
     for cls in records:
         head += records[cls][1]
+    out += split_cases_text(conformance, estimators)
     files = {OUT: "\n".join(head + out) + "\n", FUNCTIONS_OUT: functions_text(plans),
              FUNCTION_CASES_OUT: function_cases_text(function_conformance, plans)}
     verify = verify_text(plans["verify"])
     if verify:
         files[VERIFY_OUT] = verify  # ABI 12 (lane CORE-VERIFY)
     return files
+
+
+def split_cases_text(conformance, estimators):
+    """Lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute) as one generated
+    function, `run_split_conformance() raises -> Int`: each case fits its struct on the rows x outputs y (the Member's
+    fit with the y matrix as given: the generated fit takes one label column) and calls the method's per-output form
+    (`<method>_outputs`), raising on a wrong part count or shape; a one-output fit must give one part, the whole. Its
+    answer is the cases replayed; mojo_api/tests/mojo_api_smoke.mojo calls it."""
+    by_name = {e["name"]: e for e in estimators}
+    out = ["", "", "def run_split_conformance() raises -> Int:",
+           '    """The per-output cut of a split method (split_by_attribute, lane adapter-split-key), replayed through the',
+           '    generated structs: the cases replayed (a wrong part raises in words)."""',
+           "    var replayed = 0"]
+    for c in conformance.get("split_outputs") or []:
+        e = by_name.get(c["estimator"])
+        m = None
+        if e is not None:
+            m = next((x for x in e.get("offered_methods", e.get("methods", []))
+                      if x["name"] == c["method"] and mojo_split_offered(x)), None)
+        if m is None:
+            out.append("    # LEFT: %s.%s: no Mojo per-output form" % (c["estimator"], c["method"]))
+            continue
+        rows, cols, t = int(c["rows"]), int(c["cols"]), int(c["outputs"])
+        what = json.dumps("%s.%s" % (c["estimator"], c["method"]))
+        first = [c["y"][i * t] for i in range(rows)]
+        out += ["    if True:",
+                "        var x: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in c["x"]),
+                "        var y: List[Float64] = [%s]" % ", ".join(repr(float(v)) for v in c["y"]),
+                "        var first: List[Float64] = [%s]" % ", ".join(repr(float(v)) for v in first),
+                "        var counts: List[Int] = [%s]" % ", ".join(str(int(k)) for k in c["counts"]),
+                "        var m = %s()" % mojo_name(e["name"], "estimator"),
+                "        m.member.fit(f32_matrix(x, %d, %d, \"X\"), MemberMatrix(Int(y.unsafe_ptr()), %d, %d, MEMBER_F64),"
+                % (rows, cols, rows, t),
+                "                     MemberMatrix(), MEMBER_CLASSES_GIVEN)",
+                "        _ = len(y)  # (y is read through its address above: kept alive past the fit)",
+                "        var parts = m.%s_outputs(x, %d, %d)" % (method_ident(m), rows, cols),
+                # (the SPLIT rule: the one-array form refuses a fit of several outputs, naming this method)
+                "        var refused = False",
+                "        try:",
+                "            _ = m.%s(x, %d, %d)" % (method_ident(m), rows, cols),
+                "        except:",
+                "            refused = True",
+                "        if not refused:",
+                "            raise Error(String(%s) + \": the one-array form answered a fit of several outputs\")" % what,
+                "        if len(parts) != len(counts):",
+                "            raise Error(String(%s) + \": \" + String(len(parts)) + \" parts, want \" + String(len(counts)))"
+                % what,
+                "        for j in range(len(parts)):  # small-loop(the fit's outputs)",
+                "            if len(parts[j]) != %d * counts[j]:" % rows,
+                "                raise Error(String(%s) + \": part \" + String(j) + \" holds \" + String(len(parts[j]))"
+                " + \" values\")" % what,
+                "        var one = %s()" % mojo_name(e["name"], "estimator"),
+                "        one.fit(x, first, %d, %d)" % (rows, cols),
+                "        var whole = one.%s_outputs(x, %d, %d)" % (method_ident(m), rows, cols),
+                "        if len(whole) != 1 or len(whole[0]) != %d * counts[0]:" % rows,
+                "            raise Error(String(%s) + \": one output gives \" + String(len(whole)) + \" parts\")" % what,
+                "        replayed += 1"]
+    out += ["    return replayed"]
+    return out
 
 
 #: ABI 12 (lane CORE-VERIFY): the Mojo adapter's verify (core-side: it calls the core verify directly, as the C library's
@@ -2155,11 +2321,11 @@ def verify_text(verify):
         out += ["", "struct %s(Copyable, Movable):" % struct, '    """One row of `%s`."""' % func]
         for name, kind in fields:
             mtype = "String" if kind == "text" or name in ("kind", "outcome") else ("Bool" if coverage else "Int64")
-            out.append("    var %s: %s" % (name, mtype))
+            out.append("    var %s: %s" % (mojo_field(name), mtype))
         out += ["", "    def __init__(out self):"]
         for name, kind in fields:
             mtype = "String" if kind == "text" or name in ("kind", "outcome") else ("Bool" if coverage else "Int64")
-            out.append("        self.%s = %s" % (name, {"String": 'String("")', "Bool": "False", "Int64": "Int64(0)"}[mtype]))
+            out.append("        self.%s = %s" % (mojo_field(name), {"String": 'String("")', "Bool": "False", "Int64": "Int64(0)"}[mtype]))
         out += ["", ""]
         if coverage:
             out += ["def %s() raises -> List[%s]:" % (func, struct), '    """%s"""' % doc,
@@ -2191,7 +2357,7 @@ def verify_text(verify):
                 value = "i < len(c%d) and c%d[i] != 0" % (k, k)
             else:
                 value = "c%d[i] if i < len(c%d) else Int64(0)" % (k, k)
-            out.append("            row.%s = %s" % (name, value))
+            out.append("            row.%s = %s" % (mojo_field(name), value))
         out += ["            rows.append(row^)",
                 "    except error:",
                 "        result_release(handle)",
@@ -2199,3 +2365,140 @@ def verify_text(verify):
                 "    result_release(handle)",
                 "    return rows^", ""]
     return "\n".join(out) + "\n"
+
+
+# ---- THE NAMES THIS TEMPLATE EMITS (lane adapter-names: tools/ops/check_adapter_names.py checks them)
+
+_DEF = re.compile(r"^    def (\w+)\((.*)\)(?: raises)?(?: -> .*)?:$")
+_SELF_ARGS = {"self", "mut self", "out self", "*"}
+
+
+def _split_args(text):
+    """The arguments of a def line's parentheses, split at the commas outside brackets."""
+    parts, depth, cur = [], 0, []
+    for ch in text:
+        if ch in "[(":
+            depth += 1
+        elif ch in "])":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+    if "".join(cur).strip():
+        parts.append("".join(cur).strip())
+    return parts
+
+
+def _defs(lines):
+    """[(def name, [argument names])] of the `    def` lines of `lines` (a method's or an accessor's text)."""
+    out = []
+    for line in lines:
+        hit = _DEF.match(line)
+        if not hit:
+            continue
+        args = []
+        for a in _split_args(hit.group(2)):
+            if a in _SELF_ARGS:
+                continue
+            a = re.sub(r"^(var|mut|out|ref|owned|deinit) ", "", a)
+            args.append(a.split(":")[0].split("=")[0].strip())
+        out.append((hit.group(1), args))
+    return out
+
+
+def _member_rows(scope, core, main, lines, kind):
+    """The rows of one method's or accessor's text: its main name under `core`, every other def name it writes (the
+    `_labels`, `_outputs`, `_count`, ... forms) under "<core> (<name>)", every argument by itself in its def's scope."""
+    for name, args in _defs(lines):
+        yield scope, kind, core if name == main else "%s (%s)" % (core, name), name
+        for a in args:
+            yield "def:%s.%s(%s)" % (scope, name, ", ".join(args)), "param", a, a
+
+
+def identifiers(plans):
+    """Every identifier the Mojo template writes from a manifest name (tools/ops/check_adapter_names.py): (scope,
+    kind, core name, emitted) over the offer `render` uses, from the same naming functions (mojo_name, method_ident,
+    fn_constant, constant_name). The structs and their methods, accessors and arguments are read off the generated def
+    lines themselves, so a name that bypasses mojo_name is still checked; the runtime's fixed members (load, clone,
+    digest, ...) are not rows: an overload of one by a generated method is the compiler's to judge."""
+    if "words" not in plans:
+        plans = plan.build_plans(plans)
+    estimators, _ = mojo_offered(plans)
+    module = "module:" + OUT
+    for e in [x for x in estimators if x["constructs"]]:
+        cls, method = e["constructs"]
+        yield "struct:" + cls, "method", method, mojo_name(method, "method")
+    records = {}
+    for e in [x for x in estimators if not x["constructs"]]:
+        sname = mojo_name(e["name"], "estimator")
+        yield module, "estimator", e["name"], sname
+        scope = "struct:" + e["name"]
+        for _, args in _defs(init_text(e)):
+            for a in args:
+                yield "def:%s.__init__" % scope, "param", a, a
+        attrs = {a["name"]: a for a in e["attributes"]}
+        fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
+        for m in e["offered_methods"]:
+            mname = method_ident(m)
+            lines = method_text(dict(m, name=mname, estimator_name=e["name"]), fit_params,
+                                tables=bool(e.get("text_x")))
+            for row in _member_rows(scope, m["public"], mname, lines, "method"):
+                yield row
+            if m["sparse_output"] in ("same", "csr") and m["call_form"] != "admit":
+                yield scope, "method", "%s (%s_sparse)" % (m["public"], mname), mname + "_sparse"
+            if m["result_object_given"]:
+                cls = mojo_name(m["result_object_class"] or "Result", "type")
+                try:
+                    read = record_fields([(x, ("attr", x)) for x in m["result_object_attributes"]], attrs)
+                    record_struct_text(records, cls, read)
+                except ValueError:
+                    continue
+                yield scope, "method", "%s (reader of %s)" % (m["public"], cls), mojo_name(snake(cls), "method")
+        for m in e.get("named_methods", []):
+            for row in _member_rows(scope, m["public"], method_ident(m), named_method_text(m), "method"):
+                yield row
+        for m in e.get("admit_methods", []):
+            name = method_ident(m)
+            for row in _member_rows(scope, m["public"], "_" + name if m["hidden"] else name, admit_method_text(m),
+                                    "method"):
+                yield row
+        for a in e["offered_attributes"]:
+            if a["compose_given"]:
+                c = a["compose"]
+                cls = mojo_name(c["class"] or a["name"], "type")
+                try:
+                    read = record_fields([(k, ("attr", v)) for k, v in c["fields"]] +
+                                         [(k, ("param", v)) for k, v in c["params"]], attrs)
+                    record_struct_text(records, cls, read)
+                except ValueError:
+                    continue
+                yield scope, "attribute", a["name"], mojo_name(a["name"], "attribute")
+                continue
+            name = mojo_name(a["name"], "attribute")
+            for row in _member_rows(scope, a["name"], name, attribute_lines(a), "attribute"):
+                yield row
+    for cls, (key, _) in records.items():
+        yield module, "type", cls, cls
+        for field, _ in key:
+            yield "struct:" + cls, "field", field, field
+    fmodule = "module:" + FUNCTIONS_OUT
+    for f in plans["functions"]:
+        if f.get("c_pending"):
+            continue
+        yield fmodule, "constant", f["path"], fn_constant(f["path"])
+        for name in f["by_key_outputs"][:1]:
+            yield fmodule, "constant", "%s (by key)" % f["path"], fn_constant(f["path"], "_BY_KEY")
+        for line in function_forms_lines(f):
+            hit = re.match(r"^comptime (\w+) = ", line)
+            if hit:
+                yield fmodule, "constant", "%s (%s)" % (f["path"], hit.group(1)), hit.group(1)
+    for c in plans["constants"]:
+        if mojo_constant(c) is not None:
+            yield fmodule, "constant", c["full"], constant_name(c)
+    if plans.get("verify"):
+        for struct, fields in (("VerifyRow", plans["verify"]["report"]), ("VerifyCoverageRow",
+                                                                          plans["verify"]["coverage"])):
+            for name, _ in fields:
+                yield "struct:" + struct, "field", name, mojo_field(name)

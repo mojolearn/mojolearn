@@ -41,9 +41,12 @@ or in the generated code: every value travels to the core, which refuses in Pyth
 THE NAME RULE (one rule; a collision is refused by the generator, never resolved silently): an estimator is the C++
 class of its Python class name (KMeans); a parameter, method, attribute, function or constant keeps its Python name; a
 public module "models.config" is the namespace mojolearn::models::config (a top-level function or constant is in
-namespace mojolearn); a name that is a C++ keyword or alternative token takes a trailing underscore (class -> class_).
-Refused in words: a name that is not an identifier, a reserved identifier (a double underscore, or an underscore and a
-capital first), a macro of the standard headers or of the C API (MOJOLEARN_*), or two names that meet in one scope (in
+namespace mojolearn); every name passes through names.ident("cpp", ...), the one name rule of every adapter (lane
+adapter-names, `cpp_name`): a dotted name's parts joined by "_" (SmallByteLanguageModelTrainer.parameter_registry ->
+SmallByteLanguageModelTrainer_parameter_registry), any other non-identifier character "_", a digit first led by "n", a
+run of underscores one (C++ reserves "__"), "_X" led by "n", and a C++ keyword, alternative token or standard macro
+with a trailing underscore (class -> class_, NULL -> NULL_); a renamed definition's docs give its core name.
+Refused in words: a macro name of the C API (MOJOLEARN_*), or two names that meet in one scope (in
 a class: its methods, its attribute accessors and the runtime Model's members; in a
 namespace: its classes, functions, `<function>_params` structs, constants and sub-namespaces, and the runtime's names).
 
@@ -81,6 +84,7 @@ import json
 import math
 import re
 
+from adapter_templates import names as name_rule
 from adapter_templates import plan
 
 
@@ -107,26 +111,11 @@ class Refused(Exception):
 
 # ---- names ----------------------------------------------------------------------------------------------------------
 
-# C++23 keywords and alternative tokens (a name equal to one takes a trailing underscore)
-CPP_KEYWORDS = {
-    "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch", "char",
-    "char8_t", "char16_t", "char32_t", "class", "compl", "concept", "const", "consteval", "constexpr", "constinit",
-    "const_cast", "continue", "co_await", "co_return", "co_yield", "decltype", "default", "delete", "do", "double",
-    "dynamic_cast", "else", "enum", "explicit", "export", "extern", "false", "float", "for", "friend", "goto", "if",
-    "inline", "int", "long", "mutable", "namespace", "new", "noexcept", "not", "not_eq", "nullptr", "operator", "or",
-    "or_eq", "private", "protected", "public", "register", "reinterpret_cast", "requires", "return", "short", "signed",
-    "sizeof", "static", "static_assert", "static_cast", "struct", "switch", "template", "this", "thread_local", "throw",
-    "true", "try", "typedef", "typeid", "typename", "union", "unsigned", "using", "virtual", "void", "volatile",
-    "wchar_t", "while", "xor", "xor_eq"}
-# Macros the standard headers (and GNU modes: unix, linux) may define: a generated name equal to one would not compile
-MACRO_NAMES = {
-    "NULL", "EOF", "NAN", "INFINITY", "HUGE_VAL", "HUGE_VALF", "HUGE_VALL", "errno", "assert", "stdin", "stdout",
-    "stderr", "EXIT_SUCCESS", "EXIT_FAILURE", "BUFSIZ", "FILENAME_MAX", "CHAR_BIT", "CHAR_MAX", "CHAR_MIN", "INT_MAX",
-    "INT_MIN", "LONG_MAX", "LONG_MIN", "SIZE_MAX", "RAND_MAX", "INT8_MAX", "INT16_MAX", "INT32_MAX", "INT64_MAX",
-    "INT8_MIN", "INT16_MIN", "INT32_MIN", "INT64_MIN", "UINT8_MAX", "UINT16_MAX", "UINT32_MAX", "UINT64_MAX",
-    "FLT_MAX", "FLT_MIN", "DBL_MAX", "DBL_MIN", "FLT_EPSILON", "DBL_EPSILON", "M_PI", "M_E", "EDOM", "ERANGE",
-    "EILSEQ", "offsetof", "setjmp", "va_arg", "va_start", "va_end", "va_copy", "isnan", "isinf", "isfinite",
-    "signbit", "fpclassify", "unix", "linux", "major", "minor", "makedev"}
+# C++23 keywords and alternative tokens, and the macros the standard headers (and GNU modes: unix, linux) may define:
+# the words are names.py's (lane adapter-names: one table per language, in one module); a name equal to one takes a
+# trailing underscore (names.ident)
+CPP_KEYWORDS = name_rule.RESERVED["cpp"]
+MACRO_NAMES = name_rule.CPP_MACROS
 # The runtime's names in namespace mojolearn (cpp/include/mojolearn/mojolearn.hpp), and its two inner namespaces
 RUNTIME_NAMES = {
     "Layout", "none_t", "none", "Special", "drop_step", "passthrough_step", "Error", "Matrix", "MatrixView", "Model", "Keywords",
@@ -164,7 +153,6 @@ MODEL_MEMBERS = {
 # Names every generated scope keeps free: a member or field of one of these names would hide the type or namespace the
 # generated declarations after it name (std::optional<Value> ...)
 SCOPE_RESERVED = RUNTIME_NAMES | {"std", "mojolearn"}
-IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 def scope_names(owner):
@@ -174,24 +162,50 @@ def scope_names(owner):
     return names
 
 
+#: the kind (names.KINDS) of each word `cpp_name` is called with: the first word of `what` found here decides
+_WHAT_KINDS = (("module", "module"), ("params struct", "type"), ("result object class", "type"),
+               ("composed object class", "type"), ("result class", "type"), ("estimator", "estimator"),
+               ("constructor", "method"), ("accessor", "method"), ("method", "method"), ("function", "function"),
+               ("constant", "constant"), ("attribute", "attribute"), ("field", "field"), ("argument", "param"),
+               ("parameter", "param"), ("array", "param"))
+
+
+def cpp_kind(what):
+    """The names.py kind of a `cpp_name` call's `what` words ("field" when none matches)."""
+    for word, kind in _WHAT_KINDS:
+        if word in what:
+            return kind
+    return "field"
+
+
 def cpp_name(name, what):
-    """The C++ name of manifest name `name` (the rule above), or Refused naming `what` it is."""
-    if not isinstance(name, str) or not IDENTIFIER.match(name):
+    """THE C++ NAME of manifest name `name` (lane adapter-names, 2026-12-09: names.ident("cpp", ...), the one name rule
+    of every adapter): a dotted name's parts joined by "_" (Class.method -> Class_method), any other non-identifier
+    character "_", a digit first led by "n", every run of underscores one (C++ reserves "__"), "_X" led by "n", and a
+    keyword, alternative token or standard macro with a trailing underscore (class -> class_, NULL -> NULL_). A name
+    that is already a legal C++ identifier and no reserved word is kept as it is. Refused in words: no name, or a
+    MOJOLEARN_* name (the C API's macros). A definition the rule renames carries names.renamed_doc in its docs."""
+    if not isinstance(name, str) or not name:
         raise Refused("cpp_template: %s %r is not a C++ identifier" % (what, name))
-    if "__" in name or re.match(r"^_[A-Z]", name):
-        raise Refused("cpp_template: %s %r is a reserved C++ identifier (a double underscore, or _ and a capital)"
-                      % (what, name))
-    if name in MACRO_NAMES or name.startswith("MOJOLEARN_"):
-        raise Refused("cpp_template: %s %r is a macro name of the standard headers or the C API" % (what, name))
-    return name + "_" if name in CPP_KEYWORDS else name
+    if name.startswith("MOJOLEARN_"):
+        raise Refused("cpp_template: %s %r is a macro name of the C API" % (what, name))
+    return name_rule.ident("cpp", name, cpp_kind(what))
+
+
+def renamed_note(core, emitted):
+    """The docs sentence of a definition whose C++ name is not its core name (names.renamed_doc), or ""."""
+    return " " + name_rule.renamed_doc(core, emitted) if emitted != core else ""
 
 
 def free_argument(arg, taken):
-    """`arg` with "_" appended (then "_2", "_3", ...: never a double underscore) until no name of `taken` is it (the
-    argument rule, function_lines)."""
+    """`arg` with "_" appended (then "_2", "_3", ...: never a double underscore, so an `arg` that already ends in "_"
+    takes "2", "3", ...) until no name of `taken` is it (the argument rule, function_lines)."""
     base, k = arg, 1
     while arg in taken:
-        arg = base + ("_" if k == 1 else "_%d" % k)
+        if base.endswith("_"):
+            arg = base + "%d" % (k + 1)
+        else:
+            arg = base + ("_" if k == 1 else "_%d" % k)
         k += 1
     return arg
 
@@ -748,6 +762,16 @@ def with_extra(named):
     return ", %s" % named if named else ""
 
 
+def cpp_split_offered(m):
+    """Lane adapter-split-key: True when a rows method's per-output form `<method>_outputs(X)` is written (plan
+    split_by_attribute on a method of X alone: no required y, no keyword argument, a fixed element type); the
+    conformance's split cases call only such a method."""
+    y = input_of(m, "y")
+    return bool(m.get("split_by_attribute") and input_of(m, "X") is not None
+                and (y is None or y.get("optional")) and not value_args(m)[0]
+                and not m.get("output_dtype_from_block"))
+
+
 def value_args(m):
     """(the `const Value &` parameters, the detail::Named list) of a rows method's keyword arguments: its keyword
     inputs (offer.KEYWORD_INPUTS) in its order, then the keywords Python takes by position (offer.positional_keywords)."""
@@ -907,7 +931,16 @@ def method_forms_doc(m):
 
 
 def method_lines(e, cls, m, form, names):
-    """The C++ member functions of one offered method (claiming their names in the class scope)."""
+    """The C++ member functions of one offered method (claiming their names in the class scope); a method the name
+    rule renames (cpp_name: a keyword's trailing underscore, a dotted or non-identifier name) opens with its core
+    name (names.renamed_doc). A protocol method's C++ name (size, items, at) is C++'s idiom, not a rename."""
+    lines = _method_lines(e, cls, m, form, names)
+    if m.get("protocol") is None and method_name(m) != m["public"]:
+        lines = ["    /// %s" % name_rule.renamed_doc(m["public"], method_name(m))] + lines
+    return lines
+
+
+def _method_lines(e, cls, m, form, names):
     name = method_name(m)
     claim("class %s" % cls, names, name, "method %s" % m["name"])
     shown_name = m["public"]
@@ -1051,10 +1084,28 @@ def method_lines(e, cls, m, form, names):
         kextra = with_extra(knamed)
         first = ", ".join(p for p in [x_param, y_param] + kparams if p)
         lead = first + ", " if first else ""
+        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter; C++'s return type is one Matrix): a split
+        # method keeps its one-array forms, which refuse a fit of several outputs naming the per-output method
+        # (`split_refuse` after the call: one sizing read), and gains `<method>_outputs`, one view per output
+        sb = plan.split_by_attribute(m)
+        split = cpp_name(shown_name + "_outputs", "method") if sb else None
+        if sb and not cpp_split_offered(m):
+            raise Refused("cpp_template: %s.%s is cut per output (split_by_attribute) but has no C++ per-output form "
+                          "(a keyword argument or a dtype from the block)" % (e["name"], m["name"]))
+        refuse = ("        split_refuse(%s, %s);" % (cstr(sb), cstr(plan.split_refusal(e["name"], shown_name, split)))
+                  if sb else None)
+        if sb:
+            out.append("    /// %s" % plan.split_doc(sb, split + "()", "whole"))
         if m["output_dtype_from_block"]:
             # adapters4 (genfix4 G4-4): the model's own dtype (the core's OUTPUTS answer), never a fixed float32
             out.append("    AnyArray %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
             out.append("        return call_rows_any(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
+        elif sb:
+            out.append("    template <class T = %s>" % element_of(e, m))
+            out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
+            out.append("        Matrix<T> answer = call_rows<T>(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
+            out.append(refuse)
+            out.append("        return answer;")
         else:
             out.append("    template <class T = %s>" % element_of(e, m))
             out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
@@ -1064,6 +1115,16 @@ def method_lines(e, cls, m, form, names):
             # (the Output overload takes the keyword arguments' place: with them, `f(X, out)` would be ambiguous)
             out.append("    void %s(%sconst Output &out, const Keywords &keywords = Keywords()) {" % (name, lead))
             out.append("        call_into(%s, %s, out, keywords%s);" % (lit, x_arg, y_arg))
+            if sb:
+                out.append(refuse)
+            out.append("    }")
+        if sb:
+            claim("class %s" % cls, names, split, "the per-output form of method %s" % m["name"])
+            out.append("    /// %s(X): %s" % (split, plan.split_doc(sb, None, "parts")))
+            out.append("    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.")
+            out.append("    template <class T = %s>" % element_of(e, m))
+            out.append("    PerOutput<T> %s(const Input &X, const Keywords &keywords = Keywords()) {" % split)
+            out.append("        return call_split<T>(%s, X, keywords, %s);" % (lit, cstr(sb)))
             out.append("    }")
         if has_x and m["output"].get("role") == "class_codes" and fit_takes_labels(e):
             text = cpp_name(shown_name + "_text", "method")
@@ -1273,7 +1334,7 @@ def attribute_form(a):
 def attribute_lines(cls, a, form, element, names):
     name = cpp_name(a["name"], "attribute")
     claim("class %s" % cls, names, name, "attribute %s" % a["name"])
-    out = ["    /// %s: %s" % (a["name"], comment(a.get("doc", "")))]
+    out = ["    /// %s: %s%s" % (a["name"], comment(a.get("doc", "")), renamed_note(a["name"], name))]
     key = cstr(a["name"])
     if form == "class_value":
         out.append("    /// The class's constant (no core read).")
@@ -1423,8 +1484,8 @@ def class_lines(e, top, left_classes=None):
     out = ["/// %s" % comment(e["doc"]),
            "///",
            "/// Role: %s. Kernels exist for: %s (modes: %s); every model runs on the column of the linked core library "
-           "(mojolearn::column()).%s" % (e["role"], ", ".join(e.get("devices", [])), ", ".join(e.get("modes", [])),
-                                         made_by),
+           "(mojolearn::column()).%s%s" % (e["role"], ", ".join(e.get("devices", [])), ", ".join(e.get("modes", [])),
+                                           made_by, renamed_note(e["name"], cls)),
            "class %s : public Model {" % cls,
            "public:",
            "    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's "
@@ -1765,7 +1826,7 @@ def function_lines(f, scope_names, scope):
         returns = "the outputs by name: %s" % ", ".join(
             "%s (%s%s)" % (o["name"], o["kind"], ", when given" if o.get("conditional") else "") for o in outputs)
     out.append("/// %s" % comment(f["doc"]))
-    out.append("/// Python: %s. Returns %s." % (python_signature(f), returns))
+    out.append("/// Python: %s. Returns %s.%s" % (python_signature(f), returns, renamed_note(f["name"], name)))
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
     # adapters4 (genfix4 G4-1): an output of one RESULT field per key (Outputs::fields)
     by_key = (", {%s}" % ", ".join(cstr(n) for n in f["by_key_outputs"])) if f["by_key_outputs"] else ""
@@ -1990,7 +2051,7 @@ def verify_hpp(verify, top):
         for name, kind in fields:
             ctype = ("std::string" if kind == "text" or name in ("kind", "outcome")
                      else ("bool" if coverage else "std::int64_t"))
-            out.append("    %s %s;" % (ctype, name))
+            out.append("    %s %s;" % (ctype, cpp_name(name, "verify row field")))
         out += ["};", ""]
         out += doc
         out.append("inline std::vector<%s> %s(%s) {" % (struct, func, "" if coverage else "bool tamper = false"))
@@ -2013,7 +2074,7 @@ def verify_hpp(verify, top):
                     value = "(%s) > 0" % word
                 else:
                     value = "%s" % word
-            out.append("        rows[i].%s = %s;" % (name, value))
+            out.append("        rows[i].%s = %s;" % (cpp_name(name, "verify row field"), value))
         out += ["    }", "    return rows;", "}", ""]
     return out
 
@@ -2138,7 +2199,7 @@ def constants_hpp(plans, top, scopes):
             except Refused as why:
                 decls.append("// LEFT: %s.%s: %s" % (module, c["name"], comment(why)))
                 continue
-            decls.append("/// %s" % comment(c["doc"]))
+            decls.append("/// %s%s" % (comment(c["doc"]), renamed_note(c["name"], cpp_name(c["name"], "constant"))))
             decls.append(decl)
         body.append("")
         body += open_namespaces(path)
@@ -2520,6 +2581,8 @@ def conformance_hpp(conformance, plans, function_conformance=None, left_classes=
            "case.", "#ifndef MOJOLEARN_CPP_CONFORMANCE_GENERATED_HPP", "#define MOJOLEARN_CPP_CONFORMANCE_GENERATED_HPP",
            "", "#include <array>", "#include <cstdint>", "#include <limits>", "#include <vector>", "",
            '#include "mojolearn/mojolearn.hpp"',
+           # (lane adapter-split-key: split_cases names the generated classes)
+           '#include "mojolearn/estimators.hpp"',
            "", "namespace conformance {", "",
            "inline constexpr std::int64_t schema_hash = %s;" % cint(conformance["schema_hash"]), "",
            "struct Fixture {", "    const char *name;", "    std::int64_t rows;", "    std::int64_t cols;",
@@ -2702,11 +2765,160 @@ def conformance_hpp(conformance, plans, function_conformance=None, left_classes=
     out.append(",\n".join(method_rows))
     out.append("}};")
     out += function_conformance_lines(function_conformance, plans, left_functions)
+    out += split_case_lines(conformance, estimators, left_classes)
     out += ["", "} // namespace conformance", "", "#endif // MOJOLEARN_CPP_CONFORMANCE_GENERATED_HPP"]
     return "\n".join(out) + "\n"
 
 
+def split_case_lines(conformance, estimators, left_classes=()):
+    """Lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute) as ONE generated
+    function, `split_cases(report)`: each case fits its class on the rows x outputs y and calls the method's per-output
+    form (`<method>_outputs`), reporting (what, passed) for the parts' count and each part's shape, and that a
+    one-output fit gives one part, the whole answer. cpp/tests/conformance.cpp calls it."""
+    by_name = {e["name"]: e for e in estimators}
+    out = ["", "/// lane adapter-split-key: the per-output cut of a split method (split_by_attribute), replayed through the",
+           "/// generated classes; report(what, passed) for each check.", "template <class Report>",
+           "void split_cases(Report report) {"]
+    for k, c in enumerate(conformance.get("split_outputs") or []):
+        e = by_name.get(c["estimator"])
+        split = None
+        if e is not None and c["estimator"] not in left_classes:
+            split = next((m for m, form in e["cpp_methods"] if m["name"] == c["method"] and form == "rows"
+                          and cpp_split_offered(m) and (e["name"], m["name"]) not in left_classes), None)
+        if split is None:
+            out.append("    // LEFT: %s.%s: no C++ per-output form" % (comment(c["estimator"]), comment(c["method"])))
+            continue
+        cls = "mojolearn::" + cpp_name(e["name"], "estimator")
+        fn = cpp_name(split["public"] + "_outputs", "method")
+        what = cstr("%s.%s" % (c["estimator"], c["method"]))
+        rows, cols, t = int(c["rows"]), int(c["cols"]), int(c["outputs"])
+        out += ["    {",
+                "        static const double x%d[] = {%s};" % (k, ", ".join(cdouble(v, "split x") for v in c["x"])),
+                "        static const double y%d[] = {%s};" % (k, ", ".join(cdouble(v, "split y") for v in c["y"])),
+                "        static const double first%d[] = {%s};" % (k, ", ".join(
+                    cdouble(c["y"][i * t], "split y") for i in range(rows))),
+                "        const std::int64_t counts[] = {%s};" % ", ".join(cint(v) for v in c["counts"]),
+                "        const mojolearn::Input X(x%d, %d, %d);" % (k, rows, cols),
+                "        %s m;" % cls,
+                "        m.fit(X, mojolearn::Input(y%d, %d, %d));" % (k, rows, t),
+                "        const auto parts = m.%s(X);" % fn,
+                # (the SPLIT rule: the one-array form refuses a fit of several outputs, naming this method)
+                "        bool refused = false;",
+                "        try {",
+                "            (void)m.%s(X);" % cpp_name(split["public"], "method"),
+                "        } catch (const mojolearn::Error &) {",
+                "            refused = true;",
+                "        }",
+                "        report(%s, refused);" % what,
+                "        report(%s, parts.size() == %d);" % (what, t),
+                "        for (std::size_t j = 0; j < parts.size() && j < %d; ++j) {" % t,
+                "            report(%s, parts[j].rows() == %d && parts[j].cols() == counts[j]);" % (what, rows),
+                "        }",
+                "        %s one;" % cls,
+                "        one.fit(X, mojolearn::Input(first%d, %d, 1));" % (k, rows),
+                "        const auto whole = one.%s(X);" % fn,
+                "        report(%s, whole.size() == 1 && whole[0].rows() == %d && whole[0].cols() == counts[0]);" % (
+                    what, rows),
+                "    }"]
+    out += ["    (void)report;", "}"]
+    return out
+
+
 # ---- render ----------------------------------------------------------------------------------------------------------
+
+def identifiers(plans):
+    """THE NAMES THIS TEMPLATE WRITES (lane adapter-names, for tools/ops/check_adapter_names.py): (scope, kind, core
+    name, emitted) of every C++ identifier the headers take from a manifest name, through the same helpers (cpp_name,
+    field_name, method_name, namespace_path) and offer filters (cpp_offered, function_reason) as `render`. Scopes are
+    C++'s: "namespace:mojolearn[::<module path>]" (classes, functions, their params structs, constants, sub-namespaces),
+    "class:<C>" (a class's methods, constructors and attribute accessors), "struct:<S>" (a params struct's fields),
+    "fn:<owner>" (a function's or method's arguments). A name the template LEFTs (Refused) is not written, so not
+    listed. A protocol method's C++ name (size, items, at, operator()) is the runtime's idiom, not a manifest name."""
+    plans = _plans_of(plans)
+    rows = []
+
+    def add(scope, kind, core, make):
+        try:
+            rows.append((scope, kind, core, make()))
+        except (Refused, KeyError):
+            pass
+
+    top = "namespace:mojolearn"
+    estimators, _ = cpp_offered(plans)
+    classes = [e for e in estimators if not e["constructs"]]
+    class_of = {}
+    for e in classes:
+        try:
+            class_of[e["name"]] = cpp_name(e["name"], "estimator")
+        except Refused:
+            continue
+        rows.append((top, "estimator", e["name"], class_of[e["name"]]))
+    for e in estimators:
+        if e["constructs"] and e["constructs"][0] in class_of:
+            method = e["constructs"][1]
+            add("class:" + class_of[e["constructs"][0]], "method", method,
+                lambda method=method: cpp_name(method, "constructor"))
+    for e in classes:
+        cls = class_of.get(e["name"])
+        if cls is None:
+            continue
+        kwargs = bool(e.get("kwargs"))
+        for p in e["params"]:
+            add("struct:%s::Params" % cls, "field", p["name"], lambda p=p: field_name(p["name"], kwargs))
+        for m, _form in e["cpp_methods"]:
+            if m.get("protocol") is None:
+                add("class:" + cls, "method", m["public"], lambda m=m: method_name(m))
+            for kw in m["python_positional"]:
+                add("fn:%s::%s" % (cls, m["public"]), "param", kw, lambda kw=kw: cpp_name(kw, "argument"))
+        for a, _form, _element in e["cpp_attributes"]:
+            add("class:" + cls, "attribute", a["name"], lambda a=a: cpp_name(a["name"], "attribute"))
+    modules = [f["module"] for f in plans["functions"] if not function_reason(f)]
+    modules += [c["module"] for c in plans["constants"]]
+    for module in dict.fromkeys(m for m in modules if m):
+        parts = module.split(".")
+        for depth, part in enumerate(parts):
+            try:
+                parent = "::".join(["mojolearn"] + namespace_path(".".join(parts[:depth]), "module"))
+            except Refused:
+                break
+            add("namespace:" + parent, "module", ".".join(parts[:depth + 1]),
+                lambda part=part: cpp_name(part, "module part"))
+    for f in plans["functions"]:
+        if function_reason(f):
+            continue
+        try:
+            scope = "namespace:" + "::".join(["mojolearn"] + namespace_path(f["module"], "function"))
+            name = cpp_name(f["name"], "function")
+        except Refused:
+            continue
+        rows.append((scope, "function", f["name"], name))
+        filled = f["filled_all"]
+        filled_arrays, filled_params = (set(filled[1]), set(filled[2])) if filled else (set(), set())
+        values = [p for p in f["params"] if not p.get("dst_of") and p["name"] not in filled_params]
+        if values:
+            add(scope, "type", f["name"] + "_params", lambda: cpp_name(f["name"] + "_params", "function params struct"))
+            struct = "struct:%s::%s_params" % (scope[len("namespace:"):], name)
+            for p in values:
+                add(struct, "field", p["name"], lambda p=p: field_name(p["name"]))
+        owner = "fn:%s::%s" % (scope[len("namespace:"):], name)
+        for a in f["arrays"]:
+            if a["name"] not in filled_arrays:
+                add(owner, "param", a["name"], lambda a=a: cpp_name(a["name"], "array"))
+        for p in f["params"]:
+            if p.get("dst_of"):
+                add(owner, "param", p["name"], lambda p=p: cpp_name(p["name"], "out= parameter"))
+    for c in plans["constants"]:
+        try:
+            scope = "namespace:" + "::".join(["mojolearn"] + namespace_path(c["module"] or "", "constant"))
+        except Refused:
+            continue
+        add(scope, "constant", c["name"], lambda c=c: cpp_name(c["name"], "constant"))
+    verify = plans.get("verify") or {}
+    for struct, key in (("VerifyRow", "report"), ("VerifyCoverageRow", "coverage")):
+        for name, _kind in verify.get(key) or []:
+            add("struct:mojolearn::" + struct, "field", name, lambda name=name: cpp_name(name, "verify row field"))
+    return rows
+
 
 def render(manifest, conformance, function_conformance=None):
     # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py; its

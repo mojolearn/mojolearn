@@ -17,7 +17,7 @@ def _ints(values):
     return _np.asarray(values, dtype=_np.int64) if _np is not None else tuple(values)
 
 
-CONFORMANCE_SCHEMA_HASH = 781838398443343234
+CONFORMANCE_SCHEMA_HASH = 1136416063521475032
 
 # fixture name -> rows, cols, x (row-major), y (targets), y_codes (class numbers), and any other column
 FIXTURES = {
@@ -2282,6 +2282,17 @@ LEFT_CASES = [
      'device': {'param': 'device', 'stage': 'construct', 'on_cpu': "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", 'on_gpu': "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
      'mode': None,
      'fit_form': 'xy', 'gpu_only': False, 'x_columns': 0},
+]
+
+# lane adapter-split-key: the per-output cut of a split method (split_by_attribute), replayed by
+# test_conformance.py `test_split_outputs`
+SPLIT_CASES = [
+    {'estimator': 'KNeighborsClassifier', 'method': 'predict_proba', 'rows': 12, 'cols': 3, 'outputs': 2, 'counts': [2, 3],
+     'x': [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
+     'y': [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]},
+    {'estimator': 'RadiusNeighborsClassifier', 'method': 'predict_proba', 'rows': 12, 'cols': 3, 'outputs': 2, 'counts': [2, 3],
+     'x': [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
+     'y': [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]},
 ]
 
 NESTED_PARAMS = [('MCMC', 'sampler'), ('RandomWalkMetropolis', 'model'), ('HMC', 'model'), ('NUTS', 'model'), ('SplitConformalRegressor', 'estimator'), ('SplitConformalClassifier', 'estimator'), ('CrossConformalRegressor', 'estimator'), ('ConformalizedQuantileRegressor', 'estimator'), ('ParallelByteLanguageModelTrainer', 'state'), ('Worker', 'state'), ('Worker', 'batches'), ('Worker', 'trainer'), ('Worker', 'lr_for_step'), ('BaggingClassifier', 'estimator'), ('BaggingRegressor', 'estimator'), ('AdaBoostClassifier', 'estimator'), ('AdaBoostRegressor', 'estimator'), ('GridSearchCV', 'estimator'), ('RandomizedSearchCV', 'estimator'), ('RFE', 'estimator'), ('IterativeImputer', 'estimator'), ('VotingClassifier', 'estimators'), ('VotingRegressor', 'estimators'), ('StackingClassifier', 'estimators'), ('StackingClassifier', 'final_estimator'), ('StackingRegressor', 'estimators'), ('StackingRegressor', 'final_estimator'), ('OneVsRestClassifier', 'estimator'), ('CalibratedClassifierCV', 'estimator'), ('MultiOutputRegressor', 'estimator'), ('MultiOutputClassifier', 'estimator'), ('TreeExplainer', 'model'), ('KernelExplainer', 'model'), ('PermutationExplainer', 'model'), ('GaussianProcessRegressor', 'kernel'), ('GaussianProcessClassifier', 'kernel'), ('Sum', 'k1'), ('Sum', 'k2'), ('Product', 'k1'), ('Product', 'k2'), ('CausalLM', 'plan'), ('ParallelCausalLM', 'plan'), ('CausalLMState', 'owner'), ('Mamba1DecodeSession', 'block'), ('Mamba1DecodeSession', 'state'), ('Mamba2DecodeSession', 'block'), ('Mamba2DecodeSession', 'state'), ('Mamba3DecodeSession', 'block'), ('Mamba3DecodeSession', 'state'), ('TransformerDecodeSession', 'block'), ('TransformerDecodeSession', 'state'), ('SGD', 'lr_schedule'), ('Adam', 'lr_schedule'), ('AdamW', 'lr_schedule'), ('ParallelForestPredictor', 'estimator'), ('ParallelQueries', 'estimator'), ('ReferenceShardedNeighbors', 'estimator'), ('ParticleFilter', 'model')]

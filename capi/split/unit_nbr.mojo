@@ -221,29 +221,32 @@ def _host_knn_seam(aa: Int, na: Int, pp: Int, np: Int) raises:
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     var seam = split_int(pp, np, 0)
-    if seam == SEAM_NBR_ENTRY:
-        split_put_result(result, _entry_code(split_int(pp, np, 1)))
-    elif seam == SEAM_NBR_OPS_PUBLISHER:
-        split_put_result(result, _publisher(split_int(pp, np, 1)))
-    elif seam >= SEAM_NBR_KNN_SEARCH and seam <= SEAM_NBR_TRUST_EMBEDDED_KNN:
+    # audit2-seams (2026-12-09): the whole searches and graph builds (per fit / predict / transform / metric call)
+    # before the entry tables (asked once per table per process: the front keeps them, SplitNbrEntries) and the
+    # publisher (per Scrublet construction)
+    if seam >= SEAM_NBR_KNN_SEARCH and seam <= SEAM_NBR_TRUST_EMBEDDED_KNN:
         # the device k-NN searches: a GPU build only (THE COLUMN GUARD, `_entry_code`)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             raise split_not_here("nbr", "the device k-NN search seam " + String(seam) + " on the CPU column")
         else:
             _knn_seam(seam, aa, na, pp, np, result)
-    elif seam == SEAM_NBR_IVF_GRAPH_ENQUEUE or seam == SEAM_NBR_IVF_GRAPH_HOST:
-        _graph_seam(seam, aa, na, pp, np, result)
     elif seam == SEAM_NBR_HOST_KNN_SEARCH:
         _host_knn_seam(aa, na, pp, np)
+    elif seam == SEAM_NBR_IVF_GRAPH_ENQUEUE or seam == SEAM_NBR_IVF_GRAPH_HOST:
+        _graph_seam(seam, aa, na, pp, np, result)
+    elif seam == SEAM_NBR_ENTRY:
+        split_put_result(result, _entry_code(split_int(pp, np, 1)))
+    elif seam == SEAM_NBR_OPS_PUBLISHER:
+        split_put_result(result, _publisher(split_int(pp, np, 1)))
     else:
         raise split_not_here("nbr", "seam " + String(seam))
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    if operation == SPLIT_OP_HELLO:
-        split_unit_hello(SPLIT_UNIT_NBR, aa, na)
-    elif operation == SPLIT_OP_SEAM:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams: first (every whole search); HELLO is once per process
         _seam(aa, na, pp, np, result)
+    elif operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_NBR, aa, na)
     else:
         # a stack unit routes no family and no function table: the map never sends it a route question
         raise split_not_here("nbr", "operation " + String(operation))

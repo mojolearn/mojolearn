@@ -25,6 +25,11 @@ keeps its two-argument render and is called as before, so no template reads the 
 
 Reads three JSON files and writes text files: serial by nature (seconds; the MATLAB template writes one file per
 estimator class, estimator schema, function and constant, as MATLAB needs one file per name).
+
+THE NAME CHECK (lane adapter-names, 2026-12-09): after writing (and with --check) every identifier each language
+emits is checked legal and collision-free from the manifest (tools/ops/check_adapter_names.py, the words in
+adapter_templates/names.py; the languages walked side by side across the cores); a failure names the language, the
+place and the name, and the run ends rc 1.
 """
 import argparse
 import inspect
@@ -41,6 +46,8 @@ from adapter_templates import python_template  # noqa: E402
 from adapter_templates import matlab_template  # noqa: E402
 from adapter_templates import lean_template  # noqa: E402
 from adapter_templates import citation_template  # noqa: E402
+from adapter_templates import names  # noqa: E402
+import check_adapter_names  # noqa: E402
 
 TEMPLATES = {r_template.LANG: r_template, mojo_template.LANG: mojo_template}
 for _template in (cpp_template, go_template, julia_template, rust_template):
@@ -102,7 +109,11 @@ def main():
                 written += 1
                 print("gen_adapters: wrote %s" % rel)
     print("gen_adapters: %s, %d files differ, %d written" % (", ".join(langs), differ, written))
-    return 1 if differ else 0
+    # lane adapter-names (2026-12-09): every identifier the languages emit, legal and collision-free (the name check,
+    # tools/ops/check_adapter_names.py: the languages side by side, one process each)
+    name_langs = [lang for lang in langs if lang in names.LANGS]
+    bad_names = check_adapter_names.report(check_adapter_names.check_files(name_langs)) if name_langs else 0
+    return 1 if differ or bad_names else 0
 
 
 if __name__ == "__main__":

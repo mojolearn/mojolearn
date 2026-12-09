@@ -512,8 +512,8 @@ PYTHON_ONLY_KEYS = {
     "x_any_rank": "NumPy's any-rank X of the old package (flattened as one column, answered in X's shape)",
     "x_lead_rows": "NumPy's (..., d) X of the old package (its leading axes as rows, answered in X's shape)",
     "y_structured": "NumPy's structured (event, time) array (scikit-survival's Surv); no other language has the type",
-    "python_split_by": "Python's list of per-output (n, k_j) arrays; others read the (n, sum k_j) answer and the "
-                       "attribute's counts",
+    # (lane adapter-split-key: "python_split_by" is gone; its cut is the method key "split_by_attribute", rendered by
+    # every adapter: plan `split_by_attribute`)
     # param keys
     "callable_by_name": "a Python function object given where the C value is its name",
     "type_as_name": "a Python class / NumPy dtype object given where the C value is its name",
@@ -872,6 +872,55 @@ KEYWORD_ARRAY_DTYPES = ("F32", "F64", "I32", "I64")
 RICH_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
 
 
+#: THE PER-OUTPUT CUT (lane adapter-split-key; audit adapter-split-key: ONE rule, written here once, that the nine
+#: templates read). A method whose manifest states "split_by_attribute": <attribute> answers (n, k_1 + ... + k_t) from
+#: the core: every output's columns in turn, k_j the j-th value of the fitted integer vector attribute it names
+#: (MultiOutputClassifier's and the k-NN classifiers' n_classes_per_output_; the core answers that attribute as Python's
+#: None, MOJOLEARN_DTYPE_NONE, for a k-NN classifier fitted on one output). Every adapter:
+#:   1. reads the attribute ONCE per call of the method, after the call: one sizing read
+#:      (mojolearn_estimator_attribute with no dst), which is all a one-output fit pays; then one copy of its t values
+#:      as int64. No adapter caches it (a refit changes it).
+#:   2. None: the answer is one array, whole, as before.
+#:   3. otherwise: the counts must sum to the answer's columns, else a refusal in words (SPLIT_COVER_TEXT); the answer
+#:      is cut by columns into one (n, k_j) array per output, nothing computed but the offsets (running sums of k_j);
+#:      views of the one answer where the language has them (each view keeps the answer alive), else one copy of each
+#:      output's columns.
+#: Where the method's return type can hold "one array or a list" (Python, Julia, R, MATLAB, Lean's Value), the method
+#: itself answers per this rule: one array for one output, a list for several (scikit-learn's form). Where it cannot
+#: (C++, Rust, Go, Mojo: a statically typed return), the method keeps its one-array type, so a one-output caller pays
+#: nothing but the read of step 1, and REFUSES a fit whose attribute is not None (SPLIT_REFUSAL_TEXT, naming the
+#: companion); the companion `<method>_outputs` (Go: `<Method>Outputs`) answers the list for every fit (one part for a
+#: one-output fit). The docstrings say so in the same words in every language (split_doc).
+SPLIT_COVER_TEXT = "RuntimeError: mojolearn: the per-output counts of %s cover %d of the answer's %d columns"
+SPLIT_REFUSAL_TEXT = "ValueError: %s.%s: this fit has several outputs, so the answer is one array per output: call %s"
+
+
+def split_by_attribute(m):
+    """The method's per-output cut (SPLIT rule above): the name of the fitted attribute whose values are the per-output
+    column counts, or None for a method without the key."""
+    sb = m.get("split_by_attribute")
+    return sb if isinstance(sb, str) and sb else None
+
+
+def split_refusal(estimator, method, companion):
+    """The words a typed adapter's whole-answer method refuses a fit of several outputs with (SPLIT rule)."""
+    return SPLIT_REFUSAL_TEXT % (estimator, method, companion)
+
+
+def split_doc(attribute, companion=None, form="list"):
+    """The docstring sentence of the cut, the same words in every language (SPLIT rule). form "list": the method itself
+    answers per the rule (the dynamic languages); "whole": a typed language's one-array method (it refuses several
+    outputs and names `companion`); "parts": the typed companion."""
+    if form == "whole":
+        return ("When the fitted `%s` is not None (a fit on several outputs) this method refuses and names `%s`, "
+                "which answers one array per output." % (attribute, companion))
+    if form == "parts":
+        return ("One array per output of the fit, output j's having `%s[j]` columns; when the fitted `%s` is None "
+                "(a fit on one output), one array, the whole answer." % (attribute, attribute))
+    return ("When the fitted `%s` is not None (a fit on several outputs) the answer is a list of one array per output, "
+            "output j's having `%s[j]` columns; otherwise one array." % (attribute, attribute))
+
+
 def method_plan(m):
     """One method's call plan (module note). Decisions: `call_form` (offer's `call_form`; `call_form_known` False when
     the entry lacks what it reads), `positional_all` (the method's positional inputs, then Python's positional keywords
@@ -994,6 +1043,9 @@ def method_plan(m):
         # method's arrays and never an X of a stated element type (x_dtype)
         "x_table": bool(any(i["name"] == "X" for i in inputs) and m.get("call") != "admit"
                         and not m.get("x_dtype")),
+        # lane adapter-split-key: THE PER-OUTPUT CUT of a rows answer (the SPLIT rule above SPLIT_COVER_TEXT, one rule
+        # for every adapter): the fitted integer attribute whose values are the per-output column counts, or None
+        "split_by_attribute": split_by_attribute(m),
     })
     # adapters4 (difference 2, closed): THE RICH CALL'S POSITIONAL SLOTS, one rule for every runtime: an admit method's
     # Python order (admit_order); any other rich method's Python positions (positional_order: the positional inputs,

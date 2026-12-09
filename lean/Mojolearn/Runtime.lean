@@ -438,6 +438,13 @@ def heldOf : Arg → IO (Array NDArray)
 @[extern "ml_lean_attribute"]
 opaque attr (e : @& Estimator) (name : @& String) (result : UInt8) : IO Value
 
+/-- A split method's answer (lane adapter-split-key: the manifest's `split_by_attribute`; plan.py SPLIT rule, one for
+every adapter): `v` itself for a fit on one output (the fitted integer attribute `name` is None), else a `Value.list` of
+one rows x k_j array per output, k_j the values of `name` read from the core once. Only the offsets are computed
+(c/mojolearn_lean.c `ml_lean_split`). -/
+@[extern "ml_lean_split"]
+opaque split (e : @& Estimator) (v : @& Value) (name : @& String) : IO Value
+
 @[extern "ml_lean_set_params"]
 opaque setParams (e : @& Estimator) (values : @& Kwargs) : IO Unit
 

@@ -30,9 +30,10 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     if operation == SPLIT_OP_SEAM:
         # the front's archive and admission calls (split-seams-b: core/seam_archive.mojo, core/seam_admit.mojo)
         var seam = split_int(pp, np, 0)
-        if archive_unit_kernel_answer(seam, aa, na, pp, np):
-            return
+        # audit2-seams (2026-12-09): the per-public-call admission (63, 66, 71, 72) before the archive (per save / load)
         if member_admit_kernel_answer(seam, aa, na, pp, np):
+            return
+        if archive_unit_kernel_answer(seam, aa, na, pp, np):
             return
         raise split_not_here("kernel", "seam " + String(seam))
     if operation == SPLIT_OP_VERIFY:

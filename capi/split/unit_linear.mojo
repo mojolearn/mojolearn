@@ -46,9 +46,10 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     if operation == SPLIT_OP_SEAM:
         # the front's archive and admission calls (split-seams-b: core/seam_archive.mojo, core/seam_admit.mojo)
         var seam = split_int(pp, np, 0)
-        if archive_unit_linear_answer(seam, aa, na, pp, np):
-            return
+        # audit2-seams (2026-12-09): the per-public-call admission (62, 63, 66) before the archive (per save / load)
         if member_admit_linear_answer(seam, aa, na, pp, np):
+            return
+        if archive_unit_linear_answer(seam, aa, na, pp, np):
             return
         if front_seam_linear_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_schema_finish.mojo
             return

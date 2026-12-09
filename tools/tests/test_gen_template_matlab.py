@@ -349,3 +349,76 @@ def test_position_params_go_one_based():
     assert mt.value_type({"value": "int", "positions": True}) == "int|positions"
     assert mt.value_type({"value": "int"}) == "int"
     assert mt.value_type({"value": "array", "bools_mask": True}) == "array|integers"
+
+
+# ---- lane adapter-names (2026-12-09): the one name function, the names the check sees
+
+
+def _fn(path, module, name):
+    return {"path": path, "module": module, "name": name, "doc": "F.", "signature": [], "arrays": [], "params": [],
+            "outputs": [{"name": "value", "kind": "scalar"}]}
+
+
+def test_keyword_method_renamed_and_documented():
+    files = render(manifest([estimator(methods=[fit(), method("predict"), method("end")])]))
+    text = files[PKG + "Est.m"]
+    assert "        function varargout = end_(obj, varargin)" in text
+    assert "[varargout{1:max(nargout, 1)}] = obj.apply('end', varargin{:});" in text
+    assert "Its core name is `end`." in text
+    assert "function varargout = end(" not in text
+
+
+def test_keyword_attribute_renamed_reads_the_core_name():
+    files = render(manifest([estimator(attributes=[{"name": "global", "shape": "", "rank": 0, "doc": "G."}])]))
+    text = files[PKG + "Est.m"]
+    assert "        global_  % G. Its core name is `global`." in text
+    assert "        function v = get.global_(obj)\n            v = obj.attribute('global');" in text
+
+
+def test_long_name_shortened_deterministically():
+    long = "a" * 70
+    first, second = mt.identifier(long, "function"), mt.identifier(long, "function")
+    assert first == second and len(first) == 63 and first.startswith("a" * 54 + "_")
+    assert mt.identifier("a" * 69 + "b", "function") != first  # two long names of one prefix stay apart
+    files = render(manifest([estimator()], functions=[_fn(long, "", long)]))
+    assert PKG + first + ".m" in files
+    assert ("Its core name is `%s`." % long) in files[PKG + first + ".m"]
+
+
+def test_dotted_function_is_a_file_with_its_core_name():
+    files = render(manifest([estimator()], functions=[_fn("Cls.parameter_registry", "", "Cls.parameter_registry")]))
+    text = files[PKG + "Cls_parameter_registry.m"]
+    assert text.startswith("function varargout = Cls_parameter_registry(varargin)")
+    assert "Its core name is `Cls.parameter_registry`." in text
+    assert "mojolearn.Model.call_function('Cls.parameter_registry', spec, varargin{:});" in text
+
+
+def test_case_insensitive_file_collision_left_in_words():
+    files = render(manifest([estimator()], functions=[_fn("m.Foo", "m", "Foo"), _fn("m.foo", "m", "foo")]))
+    assert PKG + "+m/Foo.m" in files and PKG + "+m/foo.m" not in files
+    assert "one file per name, case-insensitively" in files[PKG + "+internal/ml_generated.m"]
+
+
+def test_check_catches_case_collision_and_illegal_names():
+    import check_adapter_names as chk
+    rows = [("file:" + PKG, "function", "Foo", "Foo"), ("file:" + PKG, "function", "foo", "foo")]
+    assert any("collides" in f for f in chk.check_identifiers("matlab", rows))
+    # the same two names in a class scope (MATLAB is case-sensitive there) do not collide
+    assert chk.check_identifiers("matlab", [("class:C", "method", "Foo", "Foo"), ("class:C", "method", "foo", "foo")]) \
+        == []
+    bad = chk.check_identifiers("matlab", [("class:Est", "method", "end", "end"),
+                                           ("class:Est", "method", "a.b", "a.b"),
+                                           ("file:" + PKG, "function", "x" * 70, "x" * 70)])
+    assert len(bad) == 3 and all(f.startswith("matlab: ") for f in bad)
+
+
+def test_identifiers_of_a_tiny_manifest_are_legal():
+    import check_adapter_names as chk
+    man = manifest([estimator(methods=[fit(), method("predict"), method("end")])],
+                   functions=[_fn("Cls.parameter_registry", "", "Cls.parameter_registry"),
+                              _fn("metrics.r2_score", "metrics", "r2_score"), _fn("x" * 70, "", "x" * 70)],
+                   constants=[{"module": "astro", "name": "GM_EARTH", "value": 1.0, "doc": "GM."}])
+    rows = list(mt.identifiers(mt.plan.build_plans(man)))
+    emitted = {r[3] for r in rows}
+    assert {"Est", "end_", "Cls_parameter_registry", "r2_score", "metrics", "GM_EARTH", "astro"} <= emitted
+    assert chk.check_identifiers("matlab", rows) == []

@@ -2213,6 +2213,64 @@ struct ResultGuard {
 
 } // namespace detail
 
+/// A split method's answer (lane adapter-split-key: the manifest's "split_by_attribute", tools/ops/adapter_templates/plan.py
+/// SPLIT rule; MultiOutputClassifier's and a multi-output k-NN classifier's predict_proba_outputs): ONE column-major
+/// buffer of rows x (k_1 + ... + k_t) elements the core wrote (MOJOLEARN_LAYOUT_COLUMN_MAJOR in the dst dtype word,
+/// capi/mojolearn_core.h "WHAT THE CORE CONVERTS": the core writes it once), and one (rows, k_j) column-major view of
+/// it per output (output j's columns are contiguous there), k_j the core's per-output counts. A one-output fit has
+/// one part, the whole answer. Move-only; the views point into the buffer it owns and stay valid while it lives.
+template <class T>
+class PerOutput {
+public:
+    PerOutput() = default;
+    PerOutput(std::int64_t rows, std::int64_t cols)
+        : rows_(rows), cols_(cols),
+          data_(detail::checked_count(rows, cols) > 0 ? new T[static_cast<std::size_t>(rows * cols)] : nullptr) {}
+    PerOutput(PerOutput &&) noexcept = default;
+    PerOutput &operator=(PerOutput &&) noexcept = default;
+    PerOutput(const PerOutput &) = delete;
+    PerOutput &operator=(const PerOutput &) = delete;
+
+    /// The number of outputs.
+    std::size_t size() const noexcept { return parts_.size(); }
+    /// Output j's (rows, k_j) column-major view.
+    const MatrixView<const T> &operator[](std::size_t j) const { return parts_.at(j); }
+    typename std::vector<MatrixView<const T>>::const_iterator begin() const noexcept { return parts_.begin(); }
+    typename std::vector<MatrixView<const T>>::const_iterator end() const noexcept { return parts_.end(); }
+    /// The whole answer, rows x (sum k_j), column-major.
+    MatrixView<const T> whole() const { return MatrixView<const T>(data_.get(), rows_, cols_, Layout::column_major); }
+    /// The buffer the core writes (column-major rows x cols).
+    T *data() noexcept { return data_.get(); }
+
+    /// Cuts the buffer by the core's counts (offsets only); refused in words when they do not cover its columns
+    /// (tools/ops/adapter_templates/plan.py SPLIT_COVER_TEXT).
+    void cut(const std::vector<std::int64_t> &counts, const char *attribute) {
+        std::int64_t total = 0;
+        bool sound = true;
+        for (std::int64_t k : counts) {  // (the offsets' end)
+            sound = sound && k >= 0;
+            total += k;
+        }
+        if (!sound || total != cols_) {
+            throw Error(std::string("RuntimeError: mojolearn: the per-output counts of ") + attribute + " cover " +
+                        std::to_string(total) + " of the answer's " + std::to_string(cols_) + " columns");
+        }
+        std::int64_t at = 0;
+        parts_.clear();
+        parts_.reserve(counts.size());
+        for (std::int64_t k : counts) {  // (one view per output)
+            parts_.emplace_back(data_.get() + at * rows_, rows_, k, Layout::column_major);
+            at += k;
+        }
+    }
+
+private:
+    std::int64_t rows_ = 0;
+    std::int64_t cols_ = 0;
+    std::unique_ptr<T[]> data_;
+    std::vector<MatrixView<const T>> parts_;
+};
+
 // ---- outputs of any rank, by name: a function's, a method's RESULT ------------------------------------------------
 
 /// An owning array of any rank (0 .. 8) in the element type the core gave it (MOJOLEARN_DTYPE_*), row-major: a
@@ -3454,6 +3512,54 @@ protected:
         Matrix<T> result(size.rows, size.cols);
         invoke(m, X, y, Input(), result.data(), size.rows, size.cols, detail::dtype_word<T>(), keywords, nullptr,
                extra);
+        return result;
+    }
+
+    /// lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule, one
+    /// for every adapter): the per-output column counts of a split method, the values of the fitted integer attribute
+    /// `attribute` read from the core: one sizing read (all a one-output fit pays), then one copy of its t values;
+    /// std::nullopt when the core answers it as Python's None (MOJOLEARN_DTYPE_NONE: a fit on one output). The caller
+    /// holds the state's lock.
+    std::optional<std::vector<std::int64_t>> split_counts(const char *attribute) {
+        std::int64_t rows = 0, cols = 0, dtype = 0;
+        detail::check(mojolearn_estimator_attribute(estimator_, state_, attribute, nullptr, 0, -1, &rows, &cols, &dtype),
+                      "attribute");
+        if (dtype == MOJOLEARN_DTYPE_NONE) return std::nullopt;
+        std::vector<std::int64_t> ks(static_cast<std::size_t>(rows * cols > 0 ? rows * cols : 0));
+        if (!ks.empty()) {
+            detail::check(mojolearn_estimator_attribute(estimator_, state_, attribute, ks.data(),
+                                                        static_cast<std::int64_t>(ks.size() * 8), MOJOLEARN_DTYPE_I64,
+                                                        &rows, &cols, &dtype), "attribute");
+        }
+        return ks;
+    }
+
+    /// The SPLIT rule's typed form: a split method's one-array answer was just computed; a fit of several outputs (its
+    /// attribute not None) is refused with `text` (plan.py SPLIT_REFUSAL_TEXT, naming the per-output method). One
+    /// sizing read per call; a one-output fit pays nothing else.
+    void split_refuse(const char *attribute, const char *text) {
+        bool several = false;
+        {
+            const std::unique_lock<std::mutex> lock = serial();
+            several = split_counts(attribute).has_value();
+        }
+        if (several) throw Error(text);
+    }
+
+    /// The per-output method of a split method (the SPLIT rule): one operation's rows answer as one (n, k_j) view per
+    /// output (PerOutput: the core writes ONE column-major buffer, a documented dst layout, each output's columns
+    /// contiguous in it; no adapter copy), k_j read from the core under the same lock (`split_counts`); a fit on one
+    /// output gives one part, the whole answer.
+    template <class T>
+    PerOutput<T> call_split(const detail::Method &m, const Input &X, const Keywords &keywords, const char *attribute) {
+        require();
+        const std::unique_lock<std::mutex> lock = serial();
+        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, Input(), 0);
+        PerOutput<T> result(size.rows, size.cols);
+        invoke(m, X, Input(), Input(), result.data(), size.rows, size.cols,
+               detail::dtype_word<T>() | MOJOLEARN_LAYOUT_COLUMN_MAJOR, keywords, nullptr, {});
+        const std::optional<std::vector<std::int64_t>> ks = split_counts(attribute);
+        result.cut(ks ? *ks : std::vector<std::int64_t>{size.cols}, attribute);
         return result;
     }
 

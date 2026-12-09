@@ -20,7 +20,7 @@ from core.split_unit import (
 )
 from core.split_unit_map import SPLIT_UNIT_PREP
 from core.seam_ids_prep import (
-    SEAM_PREP_ENTRY, SEAM_PREP_SCALER_DIRECT, SEAM_PREP_R2_VALUE, SEAM_PREP_R2_WEIGHTED_VALUE,
+    SEAM_PREP_ENTRY, SEAM_PREP_SCALER_DIRECT,
     SEAM_PREP_SCRUBLET_PUBLISH,
     PREP_ENTRY_XP_TRANSPORT_HOST, PREP_ENTRY_XP_TRANSPORT_DEVICE, PREP_ENTRY_METRICS_PROGRAM_HOST,
     PREP_ENTRY_METRICS_PROGRAM_DEVICE, PREP_ENTRY_METRICS_R2_HOST, PREP_ENTRY_METRICS_R2_DEVICE,
@@ -38,7 +38,7 @@ from x_prep.prep_program_native_device import PrepProgramDeviceKernels
 from x_prep.scrublet_publish import scrublet_ops_publish_column
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
-from metrics.host.r2_entry_host import metrics_r2_host_v1, _r2_value, _r2_weighted_value
+from metrics.host.r2_entry_host import metrics_r2_host_v1
 from metrics.r2_entry_device import metrics_r2_device_v1
 from metrics.host.cluster_entry_host import metrics_cluster_host_v1
 from metrics.cluster_entry_device import metrics_cluster_device_v1
@@ -48,6 +48,8 @@ from x_prep.prep_member_store import prep_member_store_v1
 from core.seam_ids_map import SEAM_PREP_CLS_RUN
 from x_prep.prep_classify_prog_run import ClsRunPlan, ClsProgram, ClsBorrowed, ClsBorrowedDone
 from x_prep.prep_classify_run import cls_borrowed_run_body
+from core.seam_ids_prep import PREP_METRICS_OP_R2, PREP_METRICS_OP_R2_WEIGHTED
+from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
 
 
 def _host_entry(which: Int) raises -> NativeDescriptorCall:
@@ -106,19 +108,10 @@ def _scaler_direct(device: Int) raises -> Int:
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     var seam = split_int(pp, np, 0)
-    if seam == SEAM_PREP_ENTRY:
-        split_put_result(result, prep_entry_address(_entry(split_int(pp, np, 1))))
-    elif seam == SEAM_PREP_SCALER_DIRECT:
-        split_put_result(result, _scaler_direct(split_int(pp, np, 1)))
-    elif seam == SEAM_PREP_R2_VALUE:
-        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _r2_value(
-            split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
-    elif seam == SEAM_PREP_R2_WEIGHTED_VALUE:
-        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _r2_weighted_value(
-            split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4))
-    elif seam == SEAM_PREP_SCRUBLET_PUBLISH:
-        scrublet_ops_publish_column()
-    elif seam == SEAM_PREP_CLS_RUN:
+    # audit2-seams (2026-12-09): the whole run first (502 per program run of a covariance function call: it was asked
+    # after five others; the R^2 values 252 / 253 are gone: the front calls the R^2 entry it keeps), then the entry tables (once per entry per process: the front
+    # keeps them, SplitPrepEntries), the Scaler word (per route) and the Scrublet publication (per construction)
+    if seam == SEAM_PREP_CLS_RUN:
         # lane untangle2-map (502): one whole classifier program run, x_prep/seam_cls_run.mojo's single form's statements
         # (audit untangle2-map G: each pointer held in a `var` before its pointee is passed, `kept` as the `mut` word)
         var plan_at = MutPointer[ClsRunPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
@@ -128,15 +121,21 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         var done_at = MutPointer[Optional[ClsBorrowedDone], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
         done_at[] = Optional[ClsBorrowedDone](cls_borrowed_run_body(plan_at[], program_at[], sources_at[],
                                                                     split_int(pp, np, 1), kept_at[]))
+    elif seam == SEAM_PREP_ENTRY:
+        split_put_result(result, prep_entry_address(_entry(split_int(pp, np, 1))))
+    elif seam == SEAM_PREP_SCALER_DIRECT:
+        split_put_result(result, _scaler_direct(split_int(pp, np, 1)))
+    elif seam == SEAM_PREP_SCRUBLET_PUBLISH:
+        scrublet_ops_publish_column()
     else:
         raise split_not_here("prep", "seam " + String(seam))
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    if operation == SPLIT_OP_HELLO:
-        split_unit_hello(SPLIT_UNIT_PREP, aa, na)
-    elif operation == SPLIT_OP_SEAM:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams: first (per program run, score call); HELLO is once per process
         _seam(aa, na, pp, np, result)
+    elif operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_PREP, aa, na)
     elif operation == SPLIT_OP_NEW_KIND:
         split_put_result(result, -1)
     elif operation == SPLIT_OP_WORDS:
@@ -153,6 +152,8 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 @export
 def mjunit_prep_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                    context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    comptime assert PREP_METRICS_OP_R2 == MR_R2, "core/seam_ids_prep.mojo PREP_METRICS_OP_R2 is not MR_R2"
+    comptime assert PREP_METRICS_OP_R2_WEIGHTED == MR_R2_WEIGHTED, "PREP_METRICS_OP_R2_WEIGHTED is not MR_R2_WEIGHTED"
     comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:

@@ -238,3 +238,63 @@ def test_never_raises_on_sparse_manifest():
     files = render(manifest([bare, big_default]))
     assert "const Bare = Estimator{:Bare}" in files[PKG + "src/estimators_generated.jl"]
     assert "default: the core's" in files[PKG + "src/estimators_generated.jl"]
+
+
+# ---- the name rule (lane adapter-names: names.ident, one function for every Julia name; check_adapter_names.py)
+
+import check_adapter_names  # noqa: E402
+
+
+def scoped_function(path="SmallByteLanguageModelTrainer.parameter_registry"):
+    """A class-scoped function of the top level (its core name holds a dot), as the manifest states one."""
+    return {"path": path, "module": "", "name": path, "doc": "Name, shape and size of every parameter.",
+            "signature": [{"name": "shape", "array": False, "keyword_only": False}],
+            "params": [{"name": "shape", "doc": "The shape.", "value": "estimator|None", "default": None}],
+            "outputs": [{"name": "registry", "kind": "data", "text": "json"}]}
+
+
+def test_dotted_function_is_defined_exported_and_documented_by_the_name_rule():
+    # the seed: functions_generated.jl wrote `export SmallByteLanguageModelTrainer.parameter_registry`, which Julia
+    # cannot parse
+    text = render(manifest([estimator()], functions=[scoped_function()]))[PKG + "src/functions_generated.jl"]
+    assert "export SmallByteLanguageModelTrainer_parameter_registry" in text
+    assert "\nSmallByteLanguageModelTrainer_parameter_registry(; shape = Mojolearn._UNSET, kwargs...) = " in text
+    assert "    SmallByteLanguageModelTrainer_parameter_registry(; shape, kwargs...)" in text
+    assert "Its core name is `SmallByteLanguageModelTrainer.parameter_registry`." in text
+    # the core's path is what the slot finds the function by
+    assert ('const _F_SmallByteLanguageModelTrainer_parameter_registry = '
+            '_Function("SmallByteLanguageModelTrainer.parameter_registry"') in text
+    assert "export SmallByteLanguageModelTrainer.parameter_registry" not in text
+
+
+def test_reserved_word_keyword_escaped_and_method_renamed():
+    params = [{"name": "end", "doc": "The end.", "value": "int|None", "default": None, "keyword_only": False}]
+    where = method("where", inputs=())
+    text = estimators_text(manifest([estimator(params=params, methods=[fit(), method("predict"), where])]))
+    assert 'var"end" = _UNSET' in text
+    assert "function where_ end" in text and "Its core name is `where`." in text
+    assert "where_(model::Est" in text
+    assert "is a reserved word" not in text
+    assert jt.keyword("end") == 'var"end"' and jt.keyword("alpha") == "alpha"
+    assert jt.identifier("export", "method") == "export_"
+
+
+def test_identifiers_pass_the_name_check():
+    params = [{"name": "begin", "doc": "B.", "value": "int", "default": 0, "keyword_only": False}]
+    man = manifest([estimator(params=params, methods=[fit(), method("predict"), method("outer", inputs=())])],
+                   functions=[scoped_function()])
+    rows = list(jt.identifiers(man))
+    assert ("package", "function", "SmallByteLanguageModelTrainer.parameter_registry",
+            "SmallByteLanguageModelTrainer_parameter_registry") in rows
+    assert ("call:Est", "keyword", "begin", 'var"begin"') in rows
+    assert ("package", "method", "outer", "outer_") in rows
+    assert check_adapter_names.check_identifiers("julia", rows) == []
+
+
+def test_name_check_fails_an_illegal_or_colliding_julia_name():
+    bad = check_adapter_names.check_identifiers("julia", [("package", "function", "a.b", "a.b")])
+    assert len(bad) == 1 and "julia" in bad[0] and "'a.b'" in bad[0] and "package" in bad[0]
+    assert check_adapter_names.check_identifiers("julia", [("package", "method", "end", "end")])
+    clash = check_adapter_names.check_identifiers("julia", [("package", "function", "a.b", "a_b"),
+                                                            ("package", "function", "a_b", "a_b")])
+    assert len(clash) == 1 and "collides" in clash[0]

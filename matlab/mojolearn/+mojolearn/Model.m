@@ -260,6 +260,37 @@ classdef Model < handle
                 % cell row of numbers, learning_rates a cell row); layout only
                 varargout{1} = mojolearn.Model.contain(varargout{1}, mi.container, []);
             end
+            if isfield(mi, 'split_by') && ~isempty(varargout)
+                % lane adapter-split-key (the manifest's "split_by_attribute"): the answer as one matrix per output
+                varargout{1} = obj.split_outputs(mi, varargout{1});
+            end
+        end
+
+        function v = split_outputs(obj, mi, v)
+            % A split method's (n, sum k_j) answer (tools/ops/adapter_templates/plan.py SPLIT rule, one for every
+            % adapter): one matrix for one output, else a 1 x t cell of one (n, k_j) matrix per output, k_j the values
+            % of the fitted integer attribute mi.split_by the core answers (read once per call; [] when it is Python's
+            % None, a k-NN classifier fitted on one output: the answer whole). Counts that do not cover the answer's
+            % columns are refused in words. Only the offsets are computed here; MATLAB has no column view, so each
+            % part is one copy of its columns.
+            if ~ismatrix(v) || iscell(v)
+                return;
+            end
+            ks = double(obj.attribute(mi.split_by));
+            if isempty(ks)
+                return;
+            end
+            if sum(ks) ~= size(v, 2)
+                error('mojolearn:RuntimeError', 'mojolearn: the per-output counts of %s cover %d of the answer''s %d columns', ...
+                      mi.split_by, sum(ks), size(v, 2));
+            end
+            parts = cell(1, numel(ks));
+            at = 0;
+            for j = 1:numel(ks)  % driver-loop: over the outputs of the fit
+                parts{j} = v(:, at + 1:at + ks(j));
+                at = at + ks(j);
+            end
+            v = parts;
         end
 
         % ---- attributes, parameters, copies, files

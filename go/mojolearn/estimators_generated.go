@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 781838398443343234
+const schemaHash int64 = 1136416063521475032
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -12848,13 +12848,29 @@ func (e *MultiOutputClassifier) Predict(x Array, opts ...CallOption) (*Matrix[in
 
 var multiOutputClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
 func (e *MultiOutputClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(multiOutputClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
+	if err := e.base().splitRefuse("n_classes_per_output_", "ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call PredictProbaOutputs"); err != nil {
+		return nil, err
+	}
 	return out.(*Matrix[float64]), nil
+}
+
+// PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *MultiOutputClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float64], error) {
+	out, err := e.base().call(multiOutputClassifierPredictProbaMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	ks, err := e.base().splitCounts("n_classes_per_output_")
+	if err != nil {
+		return nil, err
+	}
+	return splitColumns(out.(*Matrix[float64]), ks, "n_classes_per_output_")
 }
 
 var multiOutputClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -34410,13 +34426,29 @@ func (e *KNeighborsClassifier) Predict(x Array, opts ...CallOption) (Array, erro
 
 var kNeighborsClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
 func (e *KNeighborsClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(kNeighborsClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
+	if err := e.base().splitRefuse("n_classes_per_output_", "ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call PredictProbaOutputs"); err != nil {
+		return nil, err
+	}
 	return out.(*Matrix[float32]), nil
+}
+
+// PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *KNeighborsClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float32], error) {
+	out, err := e.base().call(kNeighborsClassifierPredictProbaMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	ks, err := e.base().splitCounts("n_classes_per_output_")
+	if err != nil {
+		return nil, err
+	}
+	return splitColumns(out.(*Matrix[float32]), ks, "n_classes_per_output_")
 }
 
 var kNeighborsClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -34547,7 +34579,12 @@ func (e *KNeighborsClassifier) NCandidateDistances() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_candidate_distances_")
 }
 
-var kNeighborsClassifierInfo = &estimatorInfo{name: "KNeighborsClassifier", fit: kNeighborsClassifierFitMethod, methods: []*methodInfo{kNeighborsClassifierFitMethod, kNeighborsClassifierPredictMethod, kNeighborsClassifierPredictProbaMethod, kNeighborsClassifierScoreMethod, kNeighborsClassifierKneighborsMethod, kNeighborsClassifierRadiusNeighborsMethod, kNeighborsClassifierRadiusNeighborsGraphMethod}, attributes: []string{"classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "used_query_tile_", "n_candidate_distances_", "outputs_2d_"}}
+// NClassesPerOutput returns the fitted attribute n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
+func (e *KNeighborsClassifier) NClassesPerOutput() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_classes_per_output_")
+}
+
+var kNeighborsClassifierInfo = &estimatorInfo{name: "KNeighborsClassifier", fit: kNeighborsClassifierFitMethod, methods: []*methodInfo{kNeighborsClassifierFitMethod, kNeighborsClassifierPredictMethod, kNeighborsClassifierPredictProbaMethod, kNeighborsClassifierScoreMethod, kNeighborsClassifierKneighborsMethod, kNeighborsClassifierRadiusNeighborsMethod, kNeighborsClassifierRadiusNeighborsGraphMethod}, attributes: []string{"classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "used_query_tile_", "n_candidate_distances_", "outputs_2d_", "n_classes_per_output_"}}
 
 // KNeighborsRegressor is Regressor that averages the targets of the k nearest training points.
 //
@@ -35072,13 +35109,29 @@ func (e *RadiusNeighborsClassifier) Predict(x Array, opts ...CallOption) (Array,
 
 var radiusNeighborsClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
 func (e *RadiusNeighborsClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(radiusNeighborsClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
+	if err := e.base().splitRefuse("n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call PredictProbaOutputs"); err != nil {
+		return nil, err
+	}
 	return out.(*Matrix[float32]), nil
+}
+
+// PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *RadiusNeighborsClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float32], error) {
+	out, err := e.base().call(radiusNeighborsClassifierPredictProbaMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	ks, err := e.base().splitCounts("n_classes_per_output_")
+	if err != nil {
+		return nil, err
+	}
+	return splitColumns(out.(*Matrix[float32]), ks, "n_classes_per_output_")
 }
 
 var radiusNeighborsClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -35172,12 +35225,17 @@ func (e *RadiusNeighborsClassifier) EffectiveMetricParams() (map[string]float64,
 	return dictAttribute(e.base(), "effective_metric_params_", []string{"p"})
 }
 
+// NClassesPerOutput returns the fitted attribute n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
+func (e *RadiusNeighborsClassifier) NClassesPerOutput() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_classes_per_output_")
+}
+
 // OutlierLabel returns the fitted attribute outlier_label_: The label given to a query with no neighbor, per output (None when no outlier rule is set). Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *RadiusNeighborsClassifier) OutlierLabel() (Array, error) {
 	return e.base().Attribute("outlier_label_")
 }
 
-var radiusNeighborsClassifierInfo = &estimatorInfo{name: "RadiusNeighborsClassifier", fit: radiusNeighborsClassifierFitMethod, methods: []*methodInfo{radiusNeighborsClassifierFitMethod, radiusNeighborsClassifierPredictMethod, radiusNeighborsClassifierPredictProbaMethod, radiusNeighborsClassifierScoreMethod, radiusNeighborsClassifierRadiusNeighborsMethod, radiusNeighborsClassifierRadiusNeighborsGraphMethod}, attributes: []string{"classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_", "outlier_label_"}}
+var radiusNeighborsClassifierInfo = &estimatorInfo{name: "RadiusNeighborsClassifier", fit: radiusNeighborsClassifierFitMethod, methods: []*methodInfo{radiusNeighborsClassifierFitMethod, radiusNeighborsClassifierPredictMethod, radiusNeighborsClassifierPredictProbaMethod, radiusNeighborsClassifierScoreMethod, radiusNeighborsClassifierRadiusNeighborsMethod, radiusNeighborsClassifierRadiusNeighborsGraphMethod}, attributes: []string{"classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_", "n_classes_per_output_", "outlier_label_"}}
 
 // RadiusNeighborsRegressor is Regressor that averages the targets of the training points within a radius.
 //
@@ -65262,7 +65320,7 @@ func (e *MinMaxScaler) FeatureRange() ([]float64, error) {
 
 var minMaxScalerInfo = &estimatorInfo{name: "MinMaxScaler", fit: minMaxScalerFitMethod, methods: []*methodInfo{minMaxScalerFitMethod, minMaxScalerTransformMethod, minMaxScalerFitTransformMethod, minMaxScalerInverseTransformMethod, minMaxScalerPartialFitMethod, minMaxScalerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_samples_seen_", "data_min_", "data_max_", "data_range_", "scale_", "min_", "clip_", "feature_range_", "numeric_mode_"}}
 
-// LEFT: make_scorer: go_template: estimator make_scorer gives 'make_scorer', which is not a Go identifier: add a naming rule
+// LEFT: make_scorer: go_template: estimator make_scorer and estimator MakeScorer (its Python function make_scorer) both give the Go name MakeScorer: add a naming rule
 
 // VarianceThreshold is Feature selector that removes low-variance features.
 //

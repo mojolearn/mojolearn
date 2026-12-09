@@ -19,10 +19,8 @@ comptime SEAM_PREP_ENTRY = 250
 #: ints[1] 0 the host scaler kernels, 1 the device ones; result `ScalerHostKernels.direct()` / the device one's.
 #: Once per Scaler route.
 comptime SEAM_PREP_SCALER_DIRECT = 251
-#: addresses[0] a Float32 the unit sets; ints[1..3] y, predictions, rows. Once per r2 score.
-comptime SEAM_PREP_R2_VALUE = 252
-#: addresses[0] a Float32 the unit sets; ints[1..4] y, predictions, weights, rows. Once per weighted r2 score.
-comptime SEAM_PREP_R2_WEIGHTED_VALUE = 253
+# 252 / 253 (the R^2 values) removed by audit2-seams (2026-12-09): the split form calls the R^2 host entry it keeps
+# (PREP_ENTRY_METRICS_R2_HOST, ops MR_R2 / MR_R2_WEIGHTED) instead of a seam per score call; do not reuse the ids.
 #: no arguments: publish this column's Scrublet operations table (x_prep/scrublet_table.mojo) unless published.
 #: Once per Scrublet construction.
 comptime SEAM_PREP_SCRUBLET_PUBLISH = 254
@@ -63,3 +61,10 @@ def prep_entry_address(entry: NativeDescriptorCall) -> Int:
     var address = UnsafePointer(to=held).bitcast[Int]()[]
     _ = held
     return address
+
+
+#: the two operation words of the metrics-regression entry the split form of the R^2 seams calls
+#: (capi/split/front/x_prep/seam_prep.mojo: a split form imports only core/ and capi/, layering rule d). They restate
+#: metrics/metrics_entry_table.mojo MR_R2 / MR_R2_WEIGHTED; capi/split/unit_prep.mojo asserts the two agree.
+comptime PREP_METRICS_OP_R2 = 0
+comptime PREP_METRICS_OP_R2_WEIGHTED = 1

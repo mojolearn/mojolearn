@@ -19,6 +19,8 @@ pub use runtime::{
     call_function, check_result_object, column, core_version, device_word, linked_library, ragged_bytes, AdmitOutput, AdmitResult, ArrayData, ArrayElement, ArrayRef, Attribute, Column,
     ConstValue, DateTimes, Device, Dict, DigestValue, Element, Error, ErrorKind, Estimator, FunctionOutput, HeldArrays, Labels, Layout, Matrix,
     MatrixView, MatrixViewMut, MethodInfo, Mode, NdArray, Nested, Options, Output, Outputs, PackedText, ParamValue,
+    // lane adapter-split-key: a split method's answer, one column-major view per output
+    PerOutput,
     Params, Result, SavedState, SparseIndex, SparseMatrix, SparseOutput, StateRef, Target, TextLabels, Value, Vendor,
     View, Warning,
     WarningCategory,

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 781838398443343234LL
+#define MOJOLEARN_SCHEMA_HASH 1136416063521475032LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -5756,6 +5756,7 @@
  *   used_query_tile_       MOJOLEARN_BLOCK_FAMILY+4 scalar I64
  *   n_candidate_distances_ MOJOLEARN_BLOCK_FAMILY+5 scalar I64
  *   outputs_2d_            MOJOLEARN_BLOCK_FAMILY+22 scalar F64
+ *   n_classes_per_output_  MOJOLEARN_BLOCK_FAMILY+24 [o] I64
  */
 
 #define MOJOLEARN_EST_KNEIGHBORSREGRESSOR "KNeighborsRegressor"
@@ -5845,6 +5846,7 @@
  *   effective_metric_      MOJOLEARN_BLOCK_FAMILY+10 scalar text
  *   effective_metric_params_ MOJOLEARN_BLOCK_FAMILY+20 [k] F64
  *   outputs_2d_            MOJOLEARN_BLOCK_FAMILY+22 scalar F64
+ *   n_classes_per_output_  MOJOLEARN_BLOCK_FAMILY+24 [o] I64
  *   outlier_label_         MOJOLEARN_BLOCK_FAMILY+21 [o] labels
  */
 

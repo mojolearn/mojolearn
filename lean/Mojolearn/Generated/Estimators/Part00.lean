@@ -1792,7 +1792,7 @@ end DRLearner
 
 /-- Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch).
 
-Make it with `NearestNeighborMatch.new`. Methods: `estimateAtt`, `attInterval`. Fitted attributes: `nMatched_`, `caliper_`, `treatedIndex_`, `controlIndex_`, `att_`, `attStderr_`, `attPvalue_`. -/
+Make it with `NearestNeighborMatch.new`. Methods: `match_`, `estimateAtt`, `attInterval`. Fitted attributes: `nMatched_`, `caliper_`, `treatedIndex_`, `controlIndex_`, `att_`, `attStderr_`, `attPvalue_`. -/
 structure NearestNeighborMatch where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1826,13 +1826,17 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO NearestNeighborMatch := do
   return ⟨← Runtime.construct "NearestNeighborMatch" (Runtime.given p.toArgs kwargs) Option.none⟩
 
+/-- Python's `NearestNeighborMatch.match`: the core runs it and returns its output. Its core name is `NearestNeighborMatch.match`. -/
+def match_ (m : NearestNeighborMatch) (X : NDArray) (treatment : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 29 "match" (Option.some X) Option.none Option.none (Runtime.given #[("treatment", treatment)] kwargs)
+
 /-- Python's `NearestNeighborMatch.estimate_att`: the core runs it and returns its output. -/
 def estimateAtt (m : NearestNeighborMatch) (X : NDArray) (treatment : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 29 "estimate_att" (Option.some X) Option.none Option.none (Runtime.given #[("treatment", treatment)] kwargs)
+  Runtime.call m.model 30 "estimate_att" (Option.some X) Option.none Option.none (Runtime.given #[("treatment", treatment)] kwargs)
 
 /-- Python's `NearestNeighborMatch.att_interval`: the core runs it and returns its output. -/
 def attInterval (m : NearestNeighborMatch) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 30 "att_interval" Option.none Option.none Option.none (Runtime.given #[("alpha", alpha)] kwargs)
+  Runtime.call m.model 31 "att_interval" Option.none Option.none Option.none (Runtime.given #[("alpha", alpha)] kwargs)
 
 /-- Treated rows with at least one match. (Python's `n_matched_`, shape scalar.) -/
 def nMatched_ (m : NearestNeighborMatch) : IO Value := Runtime.attr m.model "n_matched_" 0
@@ -1920,19 +1924,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SLearner := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SLearner) (X : NDArray) (y : NDArray) (T : Arg := .unset) (inference : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 31 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("T", T), ("inference", inference)] kwargs)
+  let _ ← Runtime.call m.model 32 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("T", T), ("inference", inference)] kwargs)
 
 /-- Python's `SLearner.effect`: the core runs it and returns its output. -/
 def effect (m : SLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 32 "effect" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
+  Runtime.call m.model 33 "effect" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
 /-- Python's `SLearner.ate`: the core runs it and returns its output. -/
 def ate (m : SLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 33 "ate" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
+  Runtime.call m.model 34 "ate" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : SLearner) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 34 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 35 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The model's coefficients on X and T, then its intercept (one row). (Python's `models_coef_`, shape [r,w].) -/
 def modelsCoef_ (m : SLearner) : IO Value := Runtime.attr m.model "models_coef_" 0
@@ -2005,19 +2009,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO TLearner := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : TLearner) (X : NDArray) (y : NDArray) (T : Arg := .unset) (inference : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 35 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("T", T), ("inference", inference)] kwargs)
+  let _ ← Runtime.call m.model 36 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("T", T), ("inference", inference)] kwargs)
 
 /-- Python's `TLearner.effect`: the core runs it and returns its output. -/
 def effect (m : TLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 36 "effect" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
+  Runtime.call m.model 37 "effect" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
 /-- Python's `TLearner.ate`: the core runs it and returns its output. -/
 def ate (m : TLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 37 "ate" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
+  Runtime.call m.model 38 "ate" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : TLearner) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 38 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 39 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Rows mu0 and mu1: coefficients then intercept. (Python's `models_coef_`, shape [r,w].) -/
 def modelsCoef_ (m : TLearner) : IO Value := Runtime.attr m.model "models_coef_" 0
@@ -2094,19 +2098,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO XLearner := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : XLearner) (X : NDArray) (y : NDArray) (T : Arg := .unset) (inference : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 39 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("T", T), ("inference", inference)] kwargs)
+  let _ ← Runtime.call m.model 40 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("T", T), ("inference", inference)] kwargs)
 
 /-- Python's `XLearner.effect`: the core runs it and returns its output. -/
 def effect (m : XLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 40 "effect" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
+  Runtime.call m.model 41 "effect" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
 /-- Python's `XLearner.ate`: the core runs it and returns its output. -/
 def ate (m : XLearner) (X : Option NDArray := Option.none) (T0 : Arg := .unset) (T1 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 41 "ate" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
+  Runtime.call m.model 42 "ate" X Option.none Option.none (Runtime.given #[("T0", T0), ("T1", T1)] kwargs)
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : XLearner) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 42 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 43 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. (Python's `models_coef_`, shape [r,w].) -/
 def modelsCoef_ (m : XLearner) : IO Value := Runtime.attr m.model "models_coef_" 0
@@ -2197,15 +2201,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ElasticNet := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ElasticNet) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 43 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 44 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : ElasticNet) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 44 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 45 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : ElasticNet) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 45 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 46 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : ElasticNet) : IO Value := Runtime.attr m.model "coef_" 0
@@ -2312,15 +2316,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Lasso := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Lasso) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 46 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 47 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : Lasso) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 47 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 48 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : Lasso) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 48 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 49 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients; the l1 penalty sets some exactly to zero. (Python's `coef_`, shape [d].) -/
 def coef_ (m : Lasso) : IO Value := Runtime.attr m.model "coef_" 0
@@ -2409,11 +2413,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Cholesky := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Cholesky) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 49 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 50 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `Cholesky.solve`: the core runs it and returns its output. -/
 def solve (m : Cholesky) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 50 "solve" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 51 "solve" (Option.some X) Option.none Option.none kwargs
 
 /-- Lower-triangular factor, strict upper triangle zero. (Python's `L_`, shape [n,n].) -/
 def L_ (m : Cholesky) : IO Value := Runtime.attr m.model "L_" 0
@@ -2532,15 +2536,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CNNClassifier := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : CNNClassifier) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 51 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 52 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : CNNClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 52 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 53 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
 def predictProba (m : CNNClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 53 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 54 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- Sorted class labels. (Python's `classes_`, shape [c].) -/
 def classes_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "classes_" 0
@@ -2639,19 +2643,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SplitConformalRegressor
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SplitConformalRegressor) (fitParamsArrays : Array (String × NDArray) := #[]) (XTrain : Array (String × NDArray) := #[]) (yTrain : Array (String × NDArray) := #[]) (fitParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 54 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
+  Runtime.callRich m.model 55 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
 
 /-- Python's `SplitConformalRegressor.conformalize`: the core runs it and returns its output. -/
 def conformalize (m : SplitConformalRegressor) (predictParamsArrays : Array (String × NDArray) := #[]) (XConformalize : Array (String × NDArray) := #[]) (yConformalize : Array (String × NDArray) := #[]) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 55 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
+  Runtime.callRich m.model 56 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
 
 /-- Python's `SplitConformalRegressor.predict_interval`: the core runs it and returns its output. -/
 def predictInterval (m : SplitConformalRegressor) (X : NDArray) (minimizeIntervalWidth : Arg := .unset) (allowInfiniteBounds : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 56 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
+  Runtime.callRich m.model 57 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : SplitConformalRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 57 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
+  Runtime.callRich m.model 58 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
 
 /-- The absolute residuals of the conformalization rows. (Python's `conformity_scores_`, shape [n].) -/
 def conformityScores_ (m : SplitConformalRegressor) : IO Value := Runtime.attr m.model "conformity_scores_" 0
@@ -2742,19 +2746,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SplitConformalClassifie
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SplitConformalClassifier) (fitParamsArrays : Array (String × NDArray) := #[]) (XTrain : Array (String × NDArray) := #[]) (yTrain : Array (String × NDArray) := #[]) (fitParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 58 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
+  Runtime.callRich m.model 59 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
 
 /-- Python's `SplitConformalClassifier.conformalize`: the core runs it and returns its output. -/
 def conformalize (m : SplitConformalClassifier) (predictParamsArrays : Array (String × NDArray) := #[]) (XConformalize : Array (String × NDArray) := #[]) (yConformalize : Array (String × NDArray) := #[]) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 59 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
+  Runtime.callRich m.model 60 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
 
 /-- Python's `SplitConformalClassifier.predict_set`: the core runs it and returns its output. -/
 def predictSet (m : SplitConformalClassifier) (X : NDArray) (conformityScoreParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 60 "predict_set" Option.none Option.none Option.none 0 #[] (Runtime.given #[("conformity_score_params", conformityScoreParams)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_set", 0)]
+  Runtime.callRich m.model 61 "predict_set" Option.none Option.none Option.none 0 #[] (Runtime.given #[("conformity_score_params", conformityScoreParams)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_set", 0)]
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : SplitConformalClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 61 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
+  Runtime.callRich m.model 62 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
 
 /-- The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level. (Python's `conformity_scores_`, shape [k].) -/
 def conformityScores_ (m : SplitConformalClassifier) : IO Value := Runtime.attr m.model "conformity_scores_" 0
@@ -2852,15 +2856,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CrossConformalRegressor
 
 /-- Python's `CrossConformalRegressor.fit_conformalize`: the core runs it and returns its output. -/
 def fitConformalize (m : CrossConformalRegressor) (paramsArrays : Array (String × NDArray) := #[]) (X : Array (String × NDArray) := #[]) (y : Array (String × NDArray) := #[]) (groups : Arg := .unset) (fitParams : Arg := .unset) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 62 "fit_conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("groups", groups), ("fit_params", fitParams), ("predict_params", predictParams)] kwargs) (Runtime.blockNamed X ++ Runtime.blockNamed y ++ Runtime.blockNamed paramsArrays) #[("self", 6)]
+  Runtime.callRich m.model 63 "fit_conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("groups", groups), ("fit_params", fitParams), ("predict_params", predictParams)] kwargs) (Runtime.blockNamed X ++ Runtime.blockNamed y ++ Runtime.blockNamed paramsArrays) #[("self", 6)]
 
 /-- Python's `CrossConformalRegressor.predict_interval`: the core runs it and returns its output. -/
 def predictInterval (m : CrossConformalRegressor) (X : NDArray) (aggregatePredictions : Arg := .unset) (minimizeIntervalWidth : Arg := .unset) (allowInfiniteBounds : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 63 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("aggregate_predictions", aggregatePredictions), ("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
+  Runtime.callRich m.model 64 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("aggregate_predictions", aggregatePredictions), ("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : CrossConformalRegressor) (X : NDArray) (aggregatePredictions : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 64 "predict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("aggregate_predictions", aggregatePredictions)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0)]
+  Runtime.callRich m.model 65 "predict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("aggregate_predictions", aggregatePredictions)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0)]
 
 /-- The out-of-fold absolute residuals. (Python's `conformity_scores_`, shape [n].) -/
 def conformityScores_ (m : CrossConformalRegressor) : IO Value := Runtime.attr m.model "conformity_scores_" 0
@@ -2945,19 +2949,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ConformalizedQuantileRe
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ConformalizedQuantileRegressor) (fitParamsArrays : Array (String × NDArray) := #[]) (XTrain : Array (String × NDArray) := #[]) (yTrain : Array (String × NDArray) := #[]) (fitParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 65 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
+  Runtime.callRich m.model 66 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
 
 /-- Python's `ConformalizedQuantileRegressor.conformalize`: the core runs it and returns its output. -/
 def conformalize (m : ConformalizedQuantileRegressor) (predictParamsArrays : Array (String × NDArray) := #[]) (XConformalize : Array (String × NDArray) := #[]) (yConformalize : Array (String × NDArray) := #[]) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 66 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
+  Runtime.callRich m.model 67 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
 
 /-- Python's `ConformalizedQuantileRegressor.predict_interval`: the core runs it and returns its output. -/
 def predictInterval (m : ConformalizedQuantileRegressor) (X : NDArray) (minimizeIntervalWidth : Arg := .unset) (allowInfiniteBounds : Arg := .unset) (symmetricCorrection : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 67 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds), ("symmetric_correction", symmetricCorrection)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
+  Runtime.callRich m.model 68 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds), ("symmetric_correction", symmetricCorrection)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : ConformalizedQuantileRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 68 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
+  Runtime.callRich m.model 69 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
 
 /-- lo - y and y - hi of each conformalization row. (Python's `conformity_scores_`, shape [n,2].) -/
 def conformityScores_ (m : ConformalizedQuantileRegressor) : IO Value := Runtime.attr m.model "conformity_scores_" 0
@@ -3036,19 +3040,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GaussianCopula := do
 
 /-- Python's `GaussianCopula.rvs`: the core runs it and returns its output. -/
 def rvs (m : GaussianCopula) (nobs : Arg := .unset) (args : Arg := .unset) (randomState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 69 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
+  Runtime.call m.model 70 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
 
 /-- Python's `GaussianCopula.logpdf`: the core runs it and returns its output. -/
 def logpdf (m : GaussianCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 70 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 71 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `GaussianCopula.pdf`: the core runs it and returns its output. -/
 def pdf (m : GaussianCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 71 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 72 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `GaussianCopula.fit_corr_param`: the core runs it and returns its output. -/
 def fitCorrParam (m : GaussianCopula) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 72 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 73 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
 
 /-- None (Python's attribute of every copula). (Python's `theta`, shape scalar.) -/
 def theta (m : GaussianCopula) : IO Value := Runtime.attr m.model "theta" 0
@@ -3123,19 +3127,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO StudentTCopula := do
 
 /-- Python's `StudentTCopula.rvs`: the core runs it and returns its output. -/
 def rvs (m : StudentTCopula) (nobs : Arg := .unset) (args : Arg := .unset) (randomState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 73 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
+  Runtime.call m.model 74 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
 
 /-- Python's `StudentTCopula.logpdf`: the core runs it and returns its output. -/
 def logpdf (m : StudentTCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 74 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 75 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `StudentTCopula.pdf`: the core runs it and returns its output. -/
 def pdf (m : StudentTCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 75 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 76 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `StudentTCopula.fit_corr_param`: the core runs it and returns its output. -/
 def fitCorrParam (m : StudentTCopula) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 76 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 77 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
 
 /-- None (Python's attribute of every copula). (Python's `theta`, shape scalar.) -/
 def theta (m : StudentTCopula) : IO Value := Runtime.attr m.model "theta" 0
@@ -3205,23 +3209,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ClaytonCopula := do
 
 /-- Python's `ClaytonCopula.rvs`: the core runs it and returns its output. -/
 def rvs (m : ClaytonCopula) (nobs : Arg := .unset) (args : Arg := .unset) (randomState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 77 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
+  Runtime.call m.model 78 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
 
 /-- Python's `ClaytonCopula.logpdf`: the core runs it and returns its output. -/
 def logpdf (m : ClaytonCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 78 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 79 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `ClaytonCopula.pdf`: the core runs it and returns its output. -/
 def pdf (m : ClaytonCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 79 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 80 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `ClaytonCopula.cdf`: the core runs it and returns its output. -/
 def cdf (m : ClaytonCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 80 "cdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 81 "cdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `ClaytonCopula.fit_corr_param`: the core runs it and returns its output. -/
 def fitCorrParam (m : ClaytonCopula) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 81 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 82 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
 
 /-- None (Python's attribute of every copula). (Python's `corr`, shape scalar.) -/
 def corr (m : ClaytonCopula) : IO Value := Runtime.attr m.model "corr" 0
@@ -3294,23 +3298,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GumbelCopula := do
 
 /-- Python's `GumbelCopula.rvs`: the core runs it and returns its output. -/
 def rvs (m : GumbelCopula) (nobs : Arg := .unset) (args : Arg := .unset) (randomState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 82 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
+  Runtime.call m.model 83 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
 
 /-- Python's `GumbelCopula.logpdf`: the core runs it and returns its output. -/
 def logpdf (m : GumbelCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 83 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 84 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `GumbelCopula.pdf`: the core runs it and returns its output. -/
 def pdf (m : GumbelCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 84 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 85 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `GumbelCopula.cdf`: the core runs it and returns its output. -/
 def cdf (m : GumbelCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 85 "cdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 86 "cdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `GumbelCopula.fit_corr_param`: the core runs it and returns its output. -/
 def fitCorrParam (m : GumbelCopula) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 86 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 87 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
 
 /-- None (Python's attribute of every copula). (Python's `corr`, shape scalar.) -/
 def corr (m : GumbelCopula) : IO Value := Runtime.attr m.model "corr" 0
@@ -3383,23 +3387,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO FrankCopula := do
 
 /-- Python's `FrankCopula.rvs`: the core runs it and returns its output. -/
 def rvs (m : FrankCopula) (nobs : Arg := .unset) (args : Arg := .unset) (randomState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 87 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
+  Runtime.call m.model 88 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
 
 /-- Python's `FrankCopula.logpdf`: the core runs it and returns its output. -/
 def logpdf (m : FrankCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 88 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 89 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `FrankCopula.pdf`: the core runs it and returns its output. -/
 def pdf (m : FrankCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 89 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 90 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `FrankCopula.cdf`: the core runs it and returns its output. -/
 def cdf (m : FrankCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 90 "cdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 91 "cdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Python's `FrankCopula.fit_corr_param`: the core runs it and returns its output. -/
 def fitCorrParam (m : FrankCopula) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 91 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 92 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
 
 /-- None (Python's attribute of every copula). (Python's `corr`, shape scalar.) -/
 def corr (m : FrankCopula) : IO Value := Runtime.attr m.model "corr" 0
@@ -3472,23 +3476,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO EmpiricalCovariance := 
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : EmpiricalCovariance) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 92 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 93 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : EmpiricalCovariance) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 93 "score" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 94 "score" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `EmpiricalCovariance.mahalanobis`: the core runs it and returns its output. -/
 def mahalanobis (m : EmpiricalCovariance) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 94 "mahalanobis" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 95 "mahalanobis" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `EmpiricalCovariance.error_norm`: the core runs it and returns its output. -/
 def errorNorm (m : EmpiricalCovariance) (X : NDArray) (norm : Arg := .unset) (scaling : Arg := .unset) (squared : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 95 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
+  Runtime.call m.model 96 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
 
 /-- Python's `EmpiricalCovariance.get_precision`: the core runs it and returns its output. -/
 def getPrecision (m : EmpiricalCovariance) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 96 "get_precision" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 97 "get_precision" Option.none Option.none Option.none kwargs
 
 /-- The estimated location (zero with assume_centered). (Python's `location_`, shape [d].) -/
 def location_ (m : EmpiricalCovariance) : IO Value := Runtime.attr m.model "location_" 0
@@ -3575,23 +3579,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ShrunkCovariance := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ShrunkCovariance) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 97 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 98 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : ShrunkCovariance) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 98 "score" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 99 "score" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `ShrunkCovariance.mahalanobis`: the core runs it and returns its output. -/
 def mahalanobis (m : ShrunkCovariance) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 99 "mahalanobis" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 100 "mahalanobis" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `ShrunkCovariance.error_norm`: the core runs it and returns its output. -/
 def errorNorm (m : ShrunkCovariance) (X : NDArray) (norm : Arg := .unset) (scaling : Arg := .unset) (squared : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 100 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
+  Runtime.call m.model 101 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
 
 /-- Python's `ShrunkCovariance.get_precision`: the core runs it and returns its output. -/
 def getPrecision (m : ShrunkCovariance) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 101 "get_precision" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 102 "get_precision" Option.none Option.none Option.none kwargs
 
 /-- The estimated location. (Python's `location_`, shape [d].) -/
 def location_ (m : ShrunkCovariance) : IO Value := Runtime.attr m.model "location_" 0
@@ -3678,23 +3682,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LedoitWolf := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LedoitWolf) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 102 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 103 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : LedoitWolf) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 103 "score" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 104 "score" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `LedoitWolf.mahalanobis`: the core runs it and returns its output. -/
 def mahalanobis (m : LedoitWolf) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 104 "mahalanobis" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 105 "mahalanobis" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `LedoitWolf.error_norm`: the core runs it and returns its output. -/
 def errorNorm (m : LedoitWolf) (X : NDArray) (norm : Arg := .unset) (scaling : Arg := .unset) (squared : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 105 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
+  Runtime.call m.model 106 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
 
 /-- Python's `LedoitWolf.get_precision`: the core runs it and returns its output. -/
 def getPrecision (m : LedoitWolf) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 106 "get_precision" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 107 "get_precision" Option.none Option.none Option.none kwargs
 
 /-- The estimated location. (Python's `location_`, shape [d].) -/
 def location_ (m : LedoitWolf) : IO Value := Runtime.attr m.model "location_" 0
@@ -3782,23 +3786,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO OAS := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : OAS) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 107 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 108 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : OAS) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 108 "score" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 109 "score" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `OAS.mahalanobis`: the core runs it and returns its output. -/
 def mahalanobis (m : OAS) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 109 "mahalanobis" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 110 "mahalanobis" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `OAS.error_norm`: the core runs it and returns its output. -/
 def errorNorm (m : OAS) (X : NDArray) (norm : Arg := .unset) (scaling : Arg := .unset) (squared : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 110 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
+  Runtime.call m.model 111 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
 
 /-- Python's `OAS.get_precision`: the core runs it and returns its output. -/
 def getPrecision (m : OAS) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 111 "get_precision" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 112 "get_precision" Option.none Option.none Option.none kwargs
 
 /-- The estimated location. (Python's `location_`, shape [d].) -/
 def location_ (m : OAS) : IO Value := Runtime.attr m.model "location_" 0
@@ -3880,7 +3884,7 @@ def new (batches : Array NDArray) (p : Params := {}) (kwargs : Kwargs := #[]) : 
 
 /-- Python's `BatchFeed.__call__`: the core runs it and returns its output. -/
 def call (m : BatchFeed) (step : Arg := .unset) (shard : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 112 "call" Option.none Option.none Option.none (Runtime.given #[("step", step), ("shard", shard)] kwargs)
+  Runtime.call m.model 113 "call" Option.none Option.none Option.none (Runtime.given #[("step", step), ("shard", shard)] kwargs)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : BatchFeed) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=

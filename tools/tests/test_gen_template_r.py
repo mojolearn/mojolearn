@@ -241,3 +241,86 @@ def test_only_given_values_are_sent():
     text = generated(manifest([e]))
     assert "scaler <- function(copy = TRUE) {" in text
     assert "list(copy = copy)[c(!missing(copy))]" in text
+
+
+# ---- lane adapter-names: THE R NAME RULE (adapter_templates/names.py through r_template.r_ident)
+
+
+def test_reserved_method_seed_repeat():
+    """The seed: Tensor's Python method `repeat` (an R reserved word) was written bare as a methods-table key and as a
+    generic (`repeat <- function(...)`: R cannot parse it). The key keeps the core's name, quoted; the generic is
+    `repeat_model` (the template's `_model` convention), its S3 method and export follow, its docs name the core name,
+    and the call still hands the core "repeat"."""
+    e = estimator(name="Tensor", methods=[fit(), method("repeat")])
+    files = render(manifest([e]))
+    text = files["r/mojolearn/R/estimators_generated.R"]
+    assert '"repeat" = list(output = ' in text
+    assert "\n    methods = list(" in text and " repeat = list(" not in text
+    assert 'repeat_model <- function(model, ...) UseMethod("repeat_model")' in text
+    assert 'repeat_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "repeat", ...)' in text
+    assert "\nrepeat <- function" not in text
+    assert "Its core name is `repeat`." in text
+    ns = files["r/mojolearn/NAMESPACE"]
+    assert "export(repeat_model)" in ns and "S3method(repeat_model, mojolearn_model)" in ns
+    assert "export(repeat)" not in ns
+    page = files["r/mojolearn/man/repeat_model.Rd"]
+    assert "Its core name is `repeat`." in page
+
+
+def test_reserved_formal_back_quoted_and_function_renamed():
+    """A formal named by a reserved word keeps the caller's name, back-quoted (f(`in` = 1)); a FUNCTION named by one
+    is renamed "_" (never a back-quoted definition) and its doc names the core name."""
+    f = {"path": "repeat", "module": "", "name": "repeat", "doc": "Repeats.",
+         "signature": [{"name": "x", "array": True, "keyword_only": False},
+                       {"name": "in", "array": False, "keyword_only": True}],
+         "arrays": [{"name": "x", "dtypes": ["F64"], "optional": False}],
+         "params": [{"name": "in", "doc": "In.", "value": "int", "default": 1}],
+         "outputs": [{"name": "y", "kind": "array"}]}
+    files = render(manifest([estimator()], functions=[f]))
+    text = files["r/mojolearn/R/estimators_generated.R"]
+    assert "repeat_ <- function(x, ..., `in` = 1)" in text
+    assert "list(`in` = `in`)[c(!missing(`in`))]" in text
+    assert "Its core name is `repeat`." in text
+    assert '"repeat" = list(arrays = c("x"), values = c("in" = "int")' in text
+    assert "export(repeat_)" in files["r/mojolearn/NAMESPACE"]
+    assert r_template.r_sym("in") == "`in`" and r_template.r_sym("_x") == "`_x`"
+    assert r_template.r_key("in") == '"in"' and r_template.r_key("alpha") == "alpha"
+
+
+def test_generic_meeting_a_constructor_takes_method():
+    """A method generic of the name of another package-level name (Conv1d's constructor conv1d and a model's method
+    conv1d) is `<name>_method`; the constructor keeps its name. A method the runtime exports (vendor_used) gets no
+    generic: the runtime's function serves it."""
+    seq = estimator(name="Seq", methods=[fit(), method("conv1d"), method("vendor_used")])
+    files = render(manifest([estimator(name="Conv1d"), seq]))
+    text = files["r/mojolearn/R/estimators_generated.R"]
+    assert "\nconv1d <- function(alpha = 1.0) {" in text
+    assert 'conv1d_method <- function(model, ...) UseMethod("conv1d_method")' in text
+    assert 'conv1d_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "conv1d", ...)' in text
+    assert "UseMethod(\"vendor_used\")" not in text
+
+
+def test_identifiers_pass_the_name_check():
+    """identifiers() of a manifest of reserved and odd names passes check_adapter_names; a bare reserved generic,
+    a back-quoted definition and two cores of one name fail it."""
+    import check_adapter_names as chk
+    from adapter_templates import plan
+    f = {"path": "repeat", "module": "", "name": "repeat", "doc": "R.",
+         "signature": [{"name": "in", "array": False, "keyword_only": False}], "arrays": [],
+         "params": [{"name": "in", "doc": "In.", "value": "int", "default": 1}], "outputs": [{"name": "if",
+                                                                                         "kind": "array"}]}
+    man = manifest([estimator(name="Tensor", methods=[fit(), method("repeat"), method("conv1d")],
+                              params=[{"name": "function", "doc": "F.", "value": "int", "default": 1,
+                                       "keyword_only": False}]),
+                    estimator(name="Conv1d")], functions=[f])
+    rows = r_template.identifiers(plan.build_plans(man))
+    assert ("package", "method", "repeat", "repeat_model") in rows
+    assert ("package", "function", "repeat", "repeat_") in rows
+    assert ("call:tensor", "param", "function", "`function`") in rows
+    assert ("list:Tensor.methods", "key", "repeat", '"repeat"') in rows
+    assert chk.check_identifiers("r", rows) == []
+    bad = chk.check_identifiers("r", [("package", "method", "repeat", "repeat")])
+    assert len(bad) == 1 and "repeat" in bad[0] and "package" in bad[0]
+    assert chk.check_identifiers("r", [("package", "function", "repeat", "`repeat`")])
+    assert chk.check_identifiers("r", [("package", "method", "a", "conv1d"), ("package", "estimator", "b", "conv1d")])
+    assert chk.check_identifiers("r", [("file:man", "file", "a", "Abc"), ("file:man", "file", "b", "abc")])

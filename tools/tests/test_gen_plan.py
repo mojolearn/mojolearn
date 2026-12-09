@@ -198,7 +198,7 @@ def test_fields_by_key_is_no_item_list():
 
 #: the manifest keys added by lanes parity-wiring, wiring-core, wiring-rows and leftovers-b
 LATE_KEYS = ("python_answer", "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column",
-             "x_any_rank", "y_structured", "python_split_by", "x_lead_rows", "callable_by_name", "type_as_name",
+             "x_any_rank", "y_structured", "split_by_attribute", "x_lead_rows", "callable_by_name", "type_as_name",
              "tree_value", "named_value", "bools_mask", "item_text", "python_var_kwargs", "container", "item_types",
              "keys_from", "csr_shape", "item_keys", "split_fields", "item_shapes_from", "python_kwargs_to",
              "returns_param", "python_result", "python_zip", "undefined_returns", "python_kwargs_ignored",
@@ -220,6 +220,19 @@ def test_python_only_keys_are_marked():
             assert plan.python_only_reason(key), "%s is read by Python, not by %s, and not marked" % (key, missing)
     for key, reason in plan.PYTHON_ONLY_KEYS.items():
         assert reason and key in python, key
+
+
+def test_split_by_attribute_is_every_language():
+    """lane adapter-split-key (audit): the per-output cut is one rule (plan.py SPLIT) read by every template, never a
+    Python-only key; the plan carries the attribute's name, and the refusal names the per-output method."""
+    folder = ROOT / "tools" / "ops" / "adapter_templates"
+    for lang in LANGUAGES + ("python",):
+        assert "plan.split_by_attribute(" in (folder / ("%s_template.py" % lang)).read_text(encoding="utf-8"), lang
+    assert "split_by_attribute" not in plan.PYTHON_ONLY_KEYS and "python_split_by" not in plan.PYTHON_ONLY_KEYS
+    assert plan.split_by_attribute({"split_by_attribute": "n_classes_per_output_"}) == "n_classes_per_output_"
+    assert plan.split_by_attribute({}) is None
+    text = plan.split_refusal("KNeighborsClassifier", "predict_proba", "predict_proba_outputs")
+    assert text.startswith("ValueError: KNeighborsClassifier.predict_proba:") and text.endswith("predict_proba_outputs")
 
 
 def test_table_form():

@@ -29,7 +29,7 @@ structure Case where
   gpuOnly : Bool
   deriving Inhabited
 
-def conformanceSchemaHash : UInt64 := 781838398443343234
+def conformanceSchemaHash : UInt64 := 1136416063521475032
 
 def fixtures : Array (String × Fixture) := #[
   ("shared", { rows := 12, cols := 3, x := #[(-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, (-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y := #[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], yCodes := #[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1] }),
@@ -940,6 +940,31 @@ def cases : Array Case := #[
   { estimator := "SVGP", fixture := "shared", construct := #[], fitKeywords := #[], refusal := Option.some ("numeric_mode", Value.bool true, "fit", "ValueError: numeric_mode must be fast, identical or None"),
     unknownKeyword := "TypeError: SVGP.fit() got an unexpected keyword argument 'bogus'", labels := false, digest := true, fitForm := "xy", beforeFit := false,
     gpuOnly := false }
+]
+
+/-- A split method's case: the per-output cut (split_by_attribute) of `method` after a fit on `outputs` label
+columns; `countsAttribute` the attribute whose values cut it (Runtime.split, as the generated method). -/
+structure SplitCase where
+  estimator : String
+  method : String
+  rows : Nat
+  cols : Nat
+  outputs : Nat
+  counts : Array Nat
+  countsAttribute : String
+  x : Array Float
+  y : Array Float
+  deriving Inhabited
+
+def splitCases : Array SplitCase := #[
+  { estimator := "KNeighborsClassifier", method := "predict_proba", rows := 12, cols := 3, outputs := 2, counts := #[2, 3],
+    countsAttribute := "n_classes_per_output_",
+    x := #[(-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, (-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
+    y := #[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0] },
+  { estimator := "RadiusNeighborsClassifier", method := "predict_proba", rows := 12, cols := 3, outputs := 2, counts := #[2, 3],
+    countsAttribute := "n_classes_per_output_",
+    x := #[(-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, (-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
+    y := #[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0] }
 ]
 
 end Mojolearn.Tests

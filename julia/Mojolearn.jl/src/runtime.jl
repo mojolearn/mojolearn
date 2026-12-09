@@ -2489,6 +2489,38 @@ function _read_present(est::String, h::Int64, name::AbstractString, item::Intege
     return PermutedDimsArray(reshape(buf, reverse(ext)...), Tuple(length(ext):-1:1))
 end
 
+# lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule, one for
+# every adapter): a split method's answer as one (n, k_j) VIEW per output (a view keeps its parent answer alive), k_j
+# the values of the fitted integer attribute `name` the core answers. One sizing read per call (all a one-output fit
+# pays): the attribute read as Python's None (MOJOLEARN_DTYPE_NONE: a k-NN classifier fitted on one output) leaves the
+# answer whole; else one copy of its t values. Counts that do not cover the answer's columns are refused in words.
+# Only the offsets are computed here.
+function _split_outputs(m::Estimator{N}, name::AbstractString, answer) where {N}
+    answer isa AbstractMatrix || return answer
+    h = _live(m)
+    est = String(N)
+    ks = _serially(m) do
+        rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
+        _attribute_copy(est, h, name, -1, C_NULL, 0, -1, rows, cols, dtype)
+        dtype[] == _DTYPE_NONE && return nothing
+        n = rows[] * cols[]
+        vals = Vector{Int64}(undef, max(n, 0))
+        n > 0 && GC.@preserve vals _attribute_copy(est, h, name, -1, pointer(vals), 8 * n, _DTYPE_I64, rows, cols,
+                                                   dtype)
+        return vals
+    end
+    ks === nothing && return answer
+    sum(ks) == size(answer, 2) || throw(MojolearnError(
+        "RuntimeError: mojolearn: the per-output counts of $name cover $(sum(ks)) of the answer's $(size(answer, 2)) columns"))
+    parts = Vector{Any}(undef, length(ks))
+    at = 0
+    for (j, k) in enumerate(ks)  # driver-loop: over the fit's outputs
+        parts[j] = view(answer, :, at+1:at+k)
+        at += k
+    end
+    return parts
+end
+
 # Item i of a list attribute (mojolearn_estimator_attribute_item): an OPTIONAL item is MOJOLEARN_DTYPE_NONE (`nothing`)
 # or one integer; any other item its stored rows x cols (a TEXT item: one value a String). Layout only.
 function _read_item(est::String, h::Int64, name::AbstractString, i::Integer, optional::Bool)

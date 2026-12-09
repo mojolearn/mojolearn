@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """THE PACKAGE VERSION IN EVERY PLACE THAT STATES IT (lane leftovers-tools audit, 2026-12-09). The one source is
-capi/VERSION (one line; tools/ops/gen_member_schema.py and tools/release_capi.py read it). Every other place that
+capi/VERSION.txt (one line; tools/ops/gen_member_schema.py and tools/release_capi.py read it). Every other place that
 states the package version must say the same:
 
-  GENERATED (written by the generators from capi/VERSION; never edited by hand, fixed by running them):
+  GENERATED (written by the generators from capi/VERSION.txt; never edited by hand, fixed by running them):
     capi/mojolearn_api.json "package_version", core/member_schema_hash.mojo SCHEMA_PACKAGE_VERSION
     (tools/ops/gen_member_schema.py); the adapters' constants (tools/ops/gen_adapters.py --lang all): Python
     __version__ (python_capi/pyproject.toml reads it), Mojo, Rust, Go, Julia, C++, R, Lean, MATLAB
@@ -12,9 +12,9 @@ states the package version must say the same:
     rust/Cargo.toml [workspace.package] version, rust/mojolearn/Cargo.toml's mojolearn-sys dependency version,
     julia/Mojolearn.jl/Project.toml version, r/mojolearn/DESCRIPTION Version, cpp/CMakeLists.txt project VERSION
 
-    check_versions.py            every place against capi/VERSION; one `VERSION <path> says X, capi/VERSION Y` line
+    check_versions.py            every place against capi/VERSION.txt; one `VERSION <path> says X, capi/VERSION.txt Y` line
                                  per difference (or a missing place); exit 1 on any
-    check_versions.py --write    set the HAND places to capi/VERSION (tools/release_capi.py freeze-version runs it
+    check_versions.py --write    set the HAND places to capi/VERSION.txt (tools/release_capi.py freeze-version runs it
                                  before the generators), then check everything
 
 Runs in the light checks (.github/workflows/light-checks.yml, tools/ops/merge_checks.sh `versions`). Pure Python, a
@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = "capi/VERSION"
+SOURCE = "capi/VERSION.txt"
 V = r"([0-9][0-9A-Za-z.+-]*)"
 #: (path, regex whose group 1 is the version, kind): the first match in the file is the place
 PLACES = (
@@ -80,7 +80,7 @@ def problems(root):
 
 
 def write(root):
-    """Set every HAND place to capi/VERSION; the paths changed."""
+    """Set every HAND place to capi/VERSION.txt; the paths changed."""
     want = source(root)
     changed = []
     for path, pattern, kind in PLACES:
@@ -96,7 +96,7 @@ def write(root):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--write", action="store_true", help="set the hand-written places to capi/VERSION first")
+    ap.add_argument("--write", action="store_true", help="set the hand-written places to capi/VERSION.txt first")
     ap.add_argument("--root", default=str(ROOT))
     args = ap.parse_args(argv)
     if args.write:

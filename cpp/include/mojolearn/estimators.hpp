@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 781838398443343234LL;
+inline constexpr std::int64_t schema_hash = 1136416063521475032LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -7630,12 +7630,22 @@ public:
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs()`, which answers one array per output.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+        Matrix<T> answer = call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+        split_refuse("n_classes_per_output_", "ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
+        return answer;
     }
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+        split_refuse("n_classes_per_output_", "ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
+    }
+    /// predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    template <class T = double>
+    PerOutput<T> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_split<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, "n_classes_per_output_");
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -20057,12 +20067,22 @@ public:
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs()`, which answers one array per output.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+        Matrix<T> answer = call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+        split_refuse("n_classes_per_output_", "ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
+        return answer;
     }
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+        split_refuse("n_classes_per_output_", "ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
+    }
+    /// predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    template <class T = float>
+    PerOutput<T> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_split<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, "n_classes_per_output_");
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -20118,6 +20138,10 @@ public:
 
     /// outputs_2d_: Whether `y` was 2-D at `fit`.
     bool outputs_2d_() { return flag_attribute("outputs_2d_"); }
+
+    /// n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
+    template <class T = std::int64_t>
+    Matrix<T> n_classes_per_output_() { return attribute<T>("n_classes_per_output_"); }
 };
 
 /// Regressor that averages the targets of the k nearest training points.
@@ -20396,12 +20420,22 @@ public:
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs()`, which answers one array per output.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+        Matrix<T> answer = call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+        split_refuse("n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
+        return answer;
     }
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+        split_refuse("n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
+    }
+    /// predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    template <class T = float>
+    PerOutput<T> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_split<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, "n_classes_per_output_");
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -20451,6 +20485,10 @@ public:
 
     /// outputs_2d_: Whether `y` was 2-D at `fit`.
     bool outputs_2d_() { return flag_attribute("outputs_2d_"); }
+
+    /// n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
+    template <class T = std::int64_t>
+    Matrix<T> n_classes_per_output_() { return attribute<T>("n_classes_per_output_"); }
 
     /// outlier_label_: The label given to a query with no neighbor, per output (None when no outlier rule is set).
     template <class T = double>
@@ -23847,35 +23885,65 @@ public:
     /// training: 1 in training mode, 0 after eval().
     double training() { return scalar_attribute("training"); }
 
-    // LEFT: BasicBlock.conv1.weight_: cpp_template: attribute 'conv1.weight_' is not a C++ identifier
+    /// conv1.weight_: conv1's weights (planes, inplanes, 3, 3), row-major. Its core name is `conv1.weight_`.
+    template <class T = float>
+    Matrix<T> conv1_weight_() { return attribute<T>("conv1.weight_"); }
 
-    // LEFT: BasicBlock.bn1.weight_: cpp_template: attribute 'bn1.weight_' is not a C++ identifier
+    /// bn1.weight_: bn1's scale. Its core name is `bn1.weight_`.
+    template <class T = float>
+    Matrix<T> bn1_weight_() { return attribute<T>("bn1.weight_"); }
 
-    // LEFT: BasicBlock.bn1.bias_: cpp_template: attribute 'bn1.bias_' is not a C++ identifier
+    /// bn1.bias_: bn1's shift. Its core name is `bn1.bias_`.
+    template <class T = float>
+    Matrix<T> bn1_bias_() { return attribute<T>("bn1.bias_"); }
 
-    // LEFT: BasicBlock.bn1.running_mean_: cpp_template: attribute 'bn1.running_mean_' is not a C++ identifier
+    /// bn1.running_mean_: bn1's running mean. Its core name is `bn1.running_mean_`.
+    template <class T = float>
+    Matrix<T> bn1_running_mean_() { return attribute<T>("bn1.running_mean_"); }
 
-    // LEFT: BasicBlock.bn1.running_var_: cpp_template: attribute 'bn1.running_var_' is not a C++ identifier
+    /// bn1.running_var_: bn1's running variance. Its core name is `bn1.running_var_`.
+    template <class T = float>
+    Matrix<T> bn1_running_var_() { return attribute<T>("bn1.running_var_"); }
 
-    // LEFT: BasicBlock.conv2.weight_: cpp_template: attribute 'conv2.weight_' is not a C++ identifier
+    /// conv2.weight_: conv2's weights (planes, planes, 3, 3), row-major. Its core name is `conv2.weight_`.
+    template <class T = float>
+    Matrix<T> conv2_weight_() { return attribute<T>("conv2.weight_"); }
 
-    // LEFT: BasicBlock.bn2.weight_: cpp_template: attribute 'bn2.weight_' is not a C++ identifier
+    /// bn2.weight_: bn2's scale. Its core name is `bn2.weight_`.
+    template <class T = float>
+    Matrix<T> bn2_weight_() { return attribute<T>("bn2.weight_"); }
 
-    // LEFT: BasicBlock.bn2.bias_: cpp_template: attribute 'bn2.bias_' is not a C++ identifier
+    /// bn2.bias_: bn2's shift. Its core name is `bn2.bias_`.
+    template <class T = float>
+    Matrix<T> bn2_bias_() { return attribute<T>("bn2.bias_"); }
 
-    // LEFT: BasicBlock.bn2.running_mean_: cpp_template: attribute 'bn2.running_mean_' is not a C++ identifier
+    /// bn2.running_mean_: bn2's running mean. Its core name is `bn2.running_mean_`.
+    template <class T = float>
+    Matrix<T> bn2_running_mean_() { return attribute<T>("bn2.running_mean_"); }
 
-    // LEFT: BasicBlock.bn2.running_var_: cpp_template: attribute 'bn2.running_var_' is not a C++ identifier
+    /// bn2.running_var_: bn2's running variance. Its core name is `bn2.running_var_`.
+    template <class T = float>
+    Matrix<T> bn2_running_var_() { return attribute<T>("bn2.running_var_"); }
 
-    // LEFT: BasicBlock.downsample.0.weight_: cpp_template: attribute 'downsample.0.weight_' is not a C++ identifier
+    /// downsample.0.weight_: The shortcut convolution's weights (planes, inplanes, 1, 1); only with a downsample. Its core name is `downsample.0.weight_`.
+    template <class T = float>
+    Matrix<T> downsample_0_weight_() { return attribute<T>("downsample.0.weight_"); }
 
-    // LEFT: BasicBlock.downsample.1.weight_: cpp_template: attribute 'downsample.1.weight_' is not a C++ identifier
+    /// downsample.1.weight_: The shortcut batch norm's scale; only with a downsample. Its core name is `downsample.1.weight_`.
+    template <class T = float>
+    Matrix<T> downsample_1_weight_() { return attribute<T>("downsample.1.weight_"); }
 
-    // LEFT: BasicBlock.downsample.1.bias_: cpp_template: attribute 'downsample.1.bias_' is not a C++ identifier
+    /// downsample.1.bias_: The shortcut batch norm's shift; only with a downsample. Its core name is `downsample.1.bias_`.
+    template <class T = float>
+    Matrix<T> downsample_1_bias_() { return attribute<T>("downsample.1.bias_"); }
 
-    // LEFT: BasicBlock.downsample.1.running_mean_: cpp_template: attribute 'downsample.1.running_mean_' is not a C++ identifier
+    /// downsample.1.running_mean_: The shortcut batch norm's running mean; only with a downsample. Its core name is `downsample.1.running_mean_`.
+    template <class T = float>
+    Matrix<T> downsample_1_running_mean_() { return attribute<T>("downsample.1.running_mean_"); }
 
-    // LEFT: BasicBlock.downsample.1.running_var_: cpp_template: attribute 'downsample.1.running_var_' is not a C++ identifier
+    /// downsample.1.running_var_: The shortcut batch norm's running variance; only with a downsample. Its core name is `downsample.1.running_var_`.
+    template <class T = float>
+    Matrix<T> downsample_1_running_var_() { return attribute<T>("downsample.1.running_var_"); }
 };
 
 /// Seeded random stream for neural-network initialization and dropout: every value is a function of (seed, stream id, element index) only, so the same call at the same counter gives the same bits on every device.
@@ -24268,13 +24336,21 @@ public:
         return *this;
     }
 
-    // LEFT: SAGEConv.lin_l.weight_: cpp_template: attribute 'lin_l.weight_' is not a C++ identifier
+    /// lin_l.weight_: The neighbour projection's weight (out_channels, in_channels). Its core name is `lin_l.weight_`.
+    template <class T = float>
+    Matrix<T> lin_l_weight_() { return attribute<T>("lin_l.weight_"); }
 
-    // LEFT: SAGEConv.lin_l.bias_: cpp_template: attribute 'lin_l.bias_' is not a C++ identifier
+    /// lin_l.bias_: The neighbour projection's bias (zeros without bias). Its core name is `lin_l.bias_`.
+    template <class T = float>
+    Matrix<T> lin_l_bias_() { return attribute<T>("lin_l.bias_"); }
 
-    // LEFT: SAGEConv.lin_l.grad_weight_: cpp_template: attribute 'lin_l.grad_weight_' is not a C++ identifier
+    /// lin_l.grad_weight_: Its weight gradient of the last backward. Its core name is `lin_l.grad_weight_`.
+    template <class T = float>
+    Matrix<T> lin_l_grad_weight_() { return attribute<T>("lin_l.grad_weight_"); }
 
-    // LEFT: SAGEConv.lin_l.grad_bias_: cpp_template: attribute 'lin_l.grad_bias_' is not a C++ identifier
+    /// lin_l.grad_bias_: Its bias gradient of the last backward. Its core name is `lin_l.grad_bias_`.
+    template <class T = float>
+    Matrix<T> lin_l_grad_bias_() { return attribute<T>("lin_l.grad_bias_"); }
 
     /// weight_r_: Root weight; None without root_weight.
     template <class T = float>
@@ -24284,13 +24360,21 @@ public:
     template <class T = float>
     Matrix<T> grad_weight_r_() { return attribute<T>("grad_weight_r_"); }
 
-    // LEFT: SAGEConv.lin.weight_: cpp_template: attribute 'lin.weight_' is not a C++ identifier
+    /// lin.weight_: The source projection's weight; None without project. Its core name is `lin.weight_`.
+    template <class T = float>
+    Matrix<T> lin_weight_() { return attribute<T>("lin.weight_"); }
 
-    // LEFT: SAGEConv.lin.bias_: cpp_template: attribute 'lin.bias_' is not a C++ identifier
+    /// lin.bias_: The source projection's bias. Its core name is `lin.bias_`.
+    template <class T = float>
+    Matrix<T> lin_bias_() { return attribute<T>("lin.bias_"); }
 
-    // LEFT: SAGEConv.lin.grad_weight_: cpp_template: attribute 'lin.grad_weight_' is not a C++ identifier
+    /// lin.grad_weight_: Its weight gradient of the last backward. Its core name is `lin.grad_weight_`.
+    template <class T = float>
+    Matrix<T> lin_grad_weight_() { return attribute<T>("lin.grad_weight_"); }
 
-    // LEFT: SAGEConv.lin.grad_bias_: cpp_template: attribute 'lin.grad_bias_' is not a C++ identifier
+    /// lin.grad_bias_: Its bias gradient of the last backward. Its core name is `lin.grad_bias_`.
+    template <class T = float>
+    Matrix<T> lin_grad_bias_() { return attribute<T>("lin.grad_bias_"); }
 
     /// in_channels: Features per input node.
     std::int64_t in_channels() { return integer_attribute("in_channels"); }
@@ -28440,6 +28524,7 @@ public:
         return *this;
     }
 
+    /// Its core name is `export`.
     /// export: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (none).
     Sequential &export_(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "export");
@@ -38736,7 +38821,58 @@ public:
     }
 };
 
-// LEFT: _IterableCV: cpp_template: estimator '_IterableCV' is a reserved C++ identifier (a double underscore, or _ and a capital)
+/// Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()). Its core name is `_IterableCV`.
+class n_IterableCV : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// array or list of numbers, required: The (train, test) index pairs, as THE FOLDS WORDS (the estimator's note).
+        std::optional<Value> cv;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        detail::Pack pack() const {
+            detail::Pack pack_values(true);
+            pack_values.reserve(2);
+            if (cv) pack_values.add("cv", *cv);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit n_IterableCV(const Params &params) : Model("_IterableCV", params.pack()) {
+    }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<n_IterableCV>(path)).
+    static constexpr const char *python_class = "_IterableCV";
+    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
+    static constexpr bool has_model_file = false;
+    static constexpr const char *file_format = nullptr;
+    /// No model file for this class (Python has no save): save() gives the block form only.
+    std::vector<unsigned char> save_bytes() = delete;
+    void save(const std::string &path) = delete;
+    SavedModel save() { return Model::save(); }
+    /// A model of a state the core made for the caller (clone<n_IterableCV>(), mojolearn::load<n_IterableCV>), of this class.
+    explicit n_IterableCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+    /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
+    /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
+    Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
+    }
+
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+    /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
+    /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
+    Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
+    }
+};
 
 /// Random permutation cross-validator.
 ///

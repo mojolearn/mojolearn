@@ -290,3 +290,60 @@ def test_function_cases_texts_text_arrays_and_a_left_rank():
     assert "arrays_c0.append(FunctionArray.text(a_c0_0))" in text
     assert '_expect_text(out_c0, String("out"), want_c0_0, String(' in text
     assert "FunctionArray has no rank above 2" in text
+
+
+# ---- lane adapter-names: every emitted name through mojo_name (names.ident), checked by check_adapter_names
+
+from adapter_templates import names  # noqa: E402
+import check_adapter_names  # noqa: E402
+
+
+def reserved_manifest():
+    """A method `match`, a fit keyword `out`, a constructor parameter `read`, an attribute `case`, a dotted function."""
+    fit = method(params=[{"name": "out", "doc": "A keyword.", "value": "int", "default": 1, "keyword_only": True}])
+    match = method("match", "PREDICT", "rows")
+    attrs = [{"name": "case", "dtype": "F64", "rank": 1, "shape": "[n]", "doc": "A case."}]
+    est = estimator(methods=[fit, match], attributes=attrs,
+                    params=[{"name": "read", "doc": "A setting.", "value": "int", "default": 2, "keyword_only": False}])
+    f = {"name": "Cls.method", "module": "", "path": "Cls.method", "doc": "Scoped.", "c_pending": None,
+         "arrays": [], "params": [], "outputs": [{"name": "out", "kind": "array"}]}
+    return manifest([est], functions=[f])
+
+
+def test_reserved_method_keyword_parameter_and_attribute_are_renamed():
+    text = render(reserved_manifest())[OUT]
+    # the method `match` is match_value, its docs give the core name; the core still runs `match`
+    assert "    def match_value(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:" in text
+    assert "Its core name is `match`." in text
+    assert "    def match(" not in text
+    # the fit keyword `out` (AGENTS.md part 6) is out_value; the core's key stays "out"
+    assert "out_value: Optional[Int] = None" in text and 'fit_keys.append(String("out"))' in text
+    # the constructor parameter `read` is read_value; the key stays "read"
+    assert "read_value: Int = 2" in text and 'keys.append(String("read"))' in text
+    # the attribute `case` is case_value; the core's attribute key stays "case"
+    assert "    def case_value(self)" in text and "    def case(" not in text
+    assert 'String("case")' in text
+
+
+def test_dotted_function_gives_a_legal_comptime_name():
+    text = render(reserved_manifest())[mojo_template.FUNCTIONS_OUT]
+    assert 'comptime FN_CLS_METHOD = "Cls.method"' in text
+    assert mojo_template.fn_constant("Cls.method") == "FN_CLS_METHOD"
+    assert names.legal("mojo", mojo_template.fn_constant("a-b.c"), "constant") is None
+
+
+def test_identifiers_of_the_tiny_manifest_pass_the_check():
+    rows = list(mojo_template.identifiers(mojo_template.plan.build_plans(reserved_manifest())))
+    emitted = {(kind, core): out for _, kind, core, out in rows}
+    assert emitted[("method", "match")] == "match_value"
+    assert emitted[("attribute", "case")] == "case_value"
+    assert emitted[("constant", "Cls.method")] == "FN_CLS_METHOD"
+    assert ("param", "out_value") in {(k, c) for _, k, c, _ in rows}
+    assert check_adapter_names.check_identifiers("mojo", rows) == []
+
+
+def test_an_illegal_or_colliding_row_fails_the_check():
+    bad = [("struct:T", "method", "match", "match")]
+    assert any("match" in f and "mojo" in f for f in check_adapter_names.check_identifiers("mojo", bad))
+    clash = [("struct:T", "method", "match", "match_value"), ("struct:T", "method", "match_value", "match_value")]
+    assert any("collides" in f for f in check_adapter_names.check_identifiers("mojo", clash))

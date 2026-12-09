@@ -3,7 +3,7 @@
 \alias{fft_model}
 \alias{fft_model.mojolearn_model}
 \title{fft_model of a fitted model}
-\description{The fitted model's fft_model (the Python method fft): the core runs the operation and gives its output.}
+\description{The fitted model's fft_model (the Python method fft): the core runs the operation and gives its output. Its core name is `fft`.}
 \usage{
 fft_model(model, ...)
 \method{fft_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)

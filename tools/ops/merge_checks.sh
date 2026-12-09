@@ -47,7 +47,7 @@
 #             the docs-site and R pages), with any rule-zero problem, DRIFT
 #             between the data and the code that decides support, or excluded name on the page (lane FORMATS)
 #   layering  tools/ops/check_layering.py   count = violations (shared code never imports family code; lane split-layering)
-#   versions  tools/ops/check_versions.py   count = places whose package version differs from capi/VERSION
+#   versions  tools/ops/check_versions.py   count = places whose package version differs from capi/VERSION.txt
 #   guards    tools/experiment_guards.py roots   count = problems (every experiment-guard module is asserted by the C
 #             root and by a split unit root, so a removed or illegal -D MOJOLEARN_* set is refused in every build;
 #             lane lost-mechanisms)

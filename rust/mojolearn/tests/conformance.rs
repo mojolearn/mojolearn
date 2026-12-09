@@ -699,3 +699,10 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
         }
     }));
 }
+
+/// Lane adapter-split-key: a fit on rows x outputs labels answers a split method's per-output form
+/// (split_by_attribute) as one (n, k_j) view per output, k_j the core's counts; one output gives one part, the whole.
+#[test]
+fn a_split_method_answers_one_view_per_output() {
+    report(cases::split_cases());
+}

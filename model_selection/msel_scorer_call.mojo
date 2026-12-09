@@ -232,16 +232,24 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
     var floats = List[Float32]()
     var ids = List[Int32]()
     var response = 0
+    # audit2-trees: an answer already in the metric's dtype (int32 ids, float32 words) is read in place through
+    # `kept`'s own bytes (owned here, alive to the end); only an int64 / float64 answer is narrowed into a copy
     if answer.dtype == MEMBER_I32 or answer.dtype == MEMBER_I64:
         # integer labels or cluster ids: read as numbers by every row (`MselScorer.ids`), as a search reads them
-        ids = _i32_words(src, answer.dtype, count)
         row.ids = True
-        response = Int(ids.unsafe_ptr())
+        if answer.dtype == MEMBER_I32:
+            response = src
+        else:
+            ids = _i32_words(src, answer.dtype, count)
+            response = Int(ids.unsafe_ptr())
     elif answer.dtype == MEMBER_F32 or answer.dtype == MEMBER_F64:
         if msel_scorer_cluster(row):
             row.fpred = 1 if answer.dtype == MEMBER_F32 else 2  # the cluster metrics' refusal of float labels
-        floats = _f32_words(src, answer.dtype, count)
-        response = Int(floats.unsafe_ptr())
+        if answer.dtype == MEMBER_F32:
+            response = src
+        else:
+            floats = _f32_words(src, answer.dtype, count)
+            response = Int(floats.unsafe_ptr())
     else:
         raise Error("NotImplementedError: mojolearn core C API: scorer_call scores numeric responses; " + e.name + "."
             + method_name + " answered labels that are no numbers (score them with the metric on the decoded labels)")

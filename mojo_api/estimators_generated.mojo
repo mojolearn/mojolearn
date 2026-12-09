@@ -919,11 +919,12 @@ from mojo_api.member import (
     named_none, named_tuple_texts, SparseInput, CSRAnswer,
     lend_f32, CSRRecord,
     Table,
+    split_columns_float32, split_columns_float64,
 )
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 781838398443343234
+comptime MOJO_API_SCHEMA_HASH = 1136416063521475032
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -9659,8 +9660,16 @@ struct MultiOutputClassifier(Movable):
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), List[String](), List[SchemaValue]())
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
-        """`predict_proba`: X -> F64[n,k]."""
-        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        """`predict_proba`: X -> F64[n,k]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        var answer = apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        self.member.split_refuse(String("n_classes_per_output_"), String("ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs"))
+        return answer^
+
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
+        """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        var whole = apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        var name = String("n_classes_per_output_")
+        return split_columns_float64(whole, rows, self.member.split_counts(name), name)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -19868,7 +19877,7 @@ struct GenerationStream(Movable):
         self.member = wrapped^
 
     def read_value(mut self, *, max_tokens: Optional[Int] = None) raises -> NamedOutputs:
-        """`read_value` (the Python method read): a typed core admission. Outputs: value (data)."""
+        """`read_value` (the Python method read): a typed core admission. Outputs: value (data). Its core name is `read`."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -19995,7 +20004,7 @@ struct Checkpoint(Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
 
     def read_value(mut self, *, name: Optional[String] = None, bf16: Optional[String] = None) raises -> NamedOutputs:
-        """`read_value` (the Python method read): a typed core admission. Outputs: tensor (data)."""
+        """`read_value` (the Python method read): a typed core admission. Outputs: tensor (data). Its core name is `read`."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -20112,7 +20121,7 @@ struct SafetensorsFile(Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
 
     def read_value(mut self, *, name: Optional[String] = None, bf16: Optional[String] = None) raises -> NamedOutputs:
-        """`read_value` (the Python method read): a typed core admission. Outputs: tensor (data)."""
+        """`read_value` (the Python method read): a typed core admission. Outputs: tensor (data). Its core name is `read`."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -24439,8 +24448,16 @@ struct KNeighborsClassifier(Movable):
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_proba`: X -> F32[n,c]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        """`predict_proba`: X -> F32[n,c]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        var answer = apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        self.member.split_refuse(String("n_classes_per_output_"), String("ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs"))
+        return answer^
+
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
+        """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        var whole = apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        var name = String("n_classes_per_output_")
+        return split_columns_float32(whole, rows, self.member.split_counts(name), name)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -24535,6 +24552,10 @@ struct KNeighborsClassifier(Movable):
     def outputs_2d_(self) raises -> Float64:
         """Whether `y` was 2-D at `fit` (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("outputs_2d_"))[0]
+
+    def n_classes_per_output_(self) raises -> List[Float64]:
+        """The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (shape [o], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_per_output_"))
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -24908,8 +24929,16 @@ struct RadiusNeighborsClassifier(Movable):
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_proba`: X -> F32[n,c]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        """`predict_proba`: X -> F32[n,c]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        var answer = apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        self.member.split_refuse(String("n_classes_per_output_"), String("ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs"))
+        return answer^
+
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
+        """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        var whole = apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        var name = String("n_classes_per_output_")
+        return split_columns_float32(whole, rows, self.member.split_counts(name), name)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -24993,6 +25022,10 @@ struct RadiusNeighborsClassifier(Movable):
     def outputs_2d_(self) raises -> Float64:
         """Whether `y` was 2-D at `fit` (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("outputs_2d_"))[0]
+
+    def n_classes_per_output_(self) raises -> List[Float64]:
+        """The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (shape [o], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_per_output_"))
 
     def outlier_label_(self) raises -> List[Float64]:
         """The label given to a query with no neighbor, per output (None when no outlier rule is set) (shape [o], the labels' dtype; as float64)."""
@@ -29106,64 +29139,64 @@ struct BasicBlock(Movable):
         """1 in training mode, 0 after eval() (shape scalar, F64)."""
         return self.member.attribute_float(String("training"))
 
-    def conv1.weight_(self) raises -> List[Float32]:
-        """conv1's weights (planes, inplanes, 3, 3), row-major (shape [planes,inplanes*9], F32)."""
+    def conv1_weight_(self) raises -> List[Float32]:
+        """conv1's weights (planes, inplanes, 3, 3), row-major (shape [planes,inplanes*9], F32). Its core name is `conv1.weight_`."""
         return self.member.attribute_f32(String("conv1.weight_"))
 
-    def bn1.weight_(self) raises -> List[Float32]:
-        """bn1's scale (shape [planes], F32)."""
+    def bn1_weight_(self) raises -> List[Float32]:
+        """bn1's scale (shape [planes], F32). Its core name is `bn1.weight_`."""
         return self.member.attribute_f32(String("bn1.weight_"))
 
-    def bn1.bias_(self) raises -> List[Float32]:
-        """bn1's shift (shape [planes], F32)."""
+    def bn1_bias_(self) raises -> List[Float32]:
+        """bn1's shift (shape [planes], F32). Its core name is `bn1.bias_`."""
         return self.member.attribute_f32(String("bn1.bias_"))
 
-    def bn1.running_mean_(self) raises -> List[Float32]:
-        """bn1's running mean (shape [planes], F32)."""
+    def bn1_running_mean_(self) raises -> List[Float32]:
+        """bn1's running mean (shape [planes], F32). Its core name is `bn1.running_mean_`."""
         return self.member.attribute_f32(String("bn1.running_mean_"))
 
-    def bn1.running_var_(self) raises -> List[Float32]:
-        """bn1's running variance (shape [planes], F32)."""
+    def bn1_running_var_(self) raises -> List[Float32]:
+        """bn1's running variance (shape [planes], F32). Its core name is `bn1.running_var_`."""
         return self.member.attribute_f32(String("bn1.running_var_"))
 
-    def conv2.weight_(self) raises -> List[Float32]:
-        """conv2's weights (planes, planes, 3, 3), row-major (shape [planes,planes*9], F32)."""
+    def conv2_weight_(self) raises -> List[Float32]:
+        """conv2's weights (planes, planes, 3, 3), row-major (shape [planes,planes*9], F32). Its core name is `conv2.weight_`."""
         return self.member.attribute_f32(String("conv2.weight_"))
 
-    def bn2.weight_(self) raises -> List[Float32]:
-        """bn2's scale (shape [planes], F32)."""
+    def bn2_weight_(self) raises -> List[Float32]:
+        """bn2's scale (shape [planes], F32). Its core name is `bn2.weight_`."""
         return self.member.attribute_f32(String("bn2.weight_"))
 
-    def bn2.bias_(self) raises -> List[Float32]:
-        """bn2's shift (shape [planes], F32)."""
+    def bn2_bias_(self) raises -> List[Float32]:
+        """bn2's shift (shape [planes], F32). Its core name is `bn2.bias_`."""
         return self.member.attribute_f32(String("bn2.bias_"))
 
-    def bn2.running_mean_(self) raises -> List[Float32]:
-        """bn2's running mean (shape [planes], F32)."""
+    def bn2_running_mean_(self) raises -> List[Float32]:
+        """bn2's running mean (shape [planes], F32). Its core name is `bn2.running_mean_`."""
         return self.member.attribute_f32(String("bn2.running_mean_"))
 
-    def bn2.running_var_(self) raises -> List[Float32]:
-        """bn2's running variance (shape [planes], F32)."""
+    def bn2_running_var_(self) raises -> List[Float32]:
+        """bn2's running variance (shape [planes], F32). Its core name is `bn2.running_var_`."""
         return self.member.attribute_f32(String("bn2.running_var_"))
 
-    def downsample.0.weight_(self) raises -> List[Float32]:
-        """The shortcut convolution's weights (planes, inplanes, 1, 1); only with a downsample (shape [planes,inplanes], F32)."""
+    def downsample_0_weight_(self) raises -> List[Float32]:
+        """The shortcut convolution's weights (planes, inplanes, 1, 1); only with a downsample (shape [planes,inplanes], F32). Its core name is `downsample.0.weight_`."""
         return self.member.attribute_f32(String("downsample.0.weight_"))
 
-    def downsample.1.weight_(self) raises -> List[Float32]:
-        """The shortcut batch norm's scale; only with a downsample (shape [planes], F32)."""
+    def downsample_1_weight_(self) raises -> List[Float32]:
+        """The shortcut batch norm's scale; only with a downsample (shape [planes], F32). Its core name is `downsample.1.weight_`."""
         return self.member.attribute_f32(String("downsample.1.weight_"))
 
-    def downsample.1.bias_(self) raises -> List[Float32]:
-        """The shortcut batch norm's shift; only with a downsample (shape [planes], F32)."""
+    def downsample_1_bias_(self) raises -> List[Float32]:
+        """The shortcut batch norm's shift; only with a downsample (shape [planes], F32). Its core name is `downsample.1.bias_`."""
         return self.member.attribute_f32(String("downsample.1.bias_"))
 
-    def downsample.1.running_mean_(self) raises -> List[Float32]:
-        """The shortcut batch norm's running mean; only with a downsample (shape [planes], F32)."""
+    def downsample_1_running_mean_(self) raises -> List[Float32]:
+        """The shortcut batch norm's running mean; only with a downsample (shape [planes], F32). Its core name is `downsample.1.running_mean_`."""
         return self.member.attribute_f32(String("downsample.1.running_mean_"))
 
-    def downsample.1.running_var_(self) raises -> List[Float32]:
-        """The shortcut batch norm's running variance; only with a downsample (shape [planes], F32)."""
+    def downsample_1_running_var_(self) raises -> List[Float32]:
+        """The shortcut batch norm's running variance; only with a downsample (shape [planes], F32). Its core name is `downsample.1.running_var_`."""
         return self.member.attribute_f32(String("downsample.1.running_var_"))
 
     def clone(self) raises -> Self:
@@ -29743,20 +29776,20 @@ struct SAGEConv(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 6, keys, values, arrays_, flags_, words_)
 
-    def lin_l.weight_(self) raises -> List[Float32]:
-        """The neighbour projection's weight (out_channels, in_channels) (shape [f,d], F32)."""
+    def lin_l_weight_(self) raises -> List[Float32]:
+        """The neighbour projection's weight (out_channels, in_channels) (shape [f,d], F32). Its core name is `lin_l.weight_`."""
         return self.member.attribute_f32(String("lin_l.weight_"))
 
-    def lin_l.bias_(self) raises -> List[Float32]:
-        """The neighbour projection's bias (zeros without bias) (shape [f], F32)."""
+    def lin_l_bias_(self) raises -> List[Float32]:
+        """The neighbour projection's bias (zeros without bias) (shape [f], F32). Its core name is `lin_l.bias_`."""
         return self.member.attribute_f32(String("lin_l.bias_"))
 
-    def lin_l.grad_weight_(self) raises -> List[Float32]:
-        """Its weight gradient of the last backward (shape [f,d], F32)."""
+    def lin_l_grad_weight_(self) raises -> List[Float32]:
+        """Its weight gradient of the last backward (shape [f,d], F32). Its core name is `lin_l.grad_weight_`."""
         return self.member.attribute_f32(String("lin_l.grad_weight_"))
 
-    def lin_l.grad_bias_(self) raises -> List[Float32]:
-        """Its bias gradient of the last backward (shape [f], F32)."""
+    def lin_l_grad_bias_(self) raises -> List[Float32]:
+        """Its bias gradient of the last backward (shape [f], F32). Its core name is `lin_l.grad_bias_`."""
         return self.member.attribute_f32(String("lin_l.grad_bias_"))
 
     def weight_r_(self) raises -> List[Float32]:
@@ -29767,20 +29800,20 @@ struct SAGEConv(Movable):
         """Root weight gradient of the last backward (shape [f,d], F32)."""
         return self.member.attribute_f32(String("grad_weight_r_"))
 
-    def lin.weight_(self) raises -> List[Float32]:
-        """The source projection's weight; None without project (shape [d,d], F32)."""
+    def lin_weight_(self) raises -> List[Float32]:
+        """The source projection's weight; None without project (shape [d,d], F32). Its core name is `lin.weight_`."""
         return self.member.attribute_f32(String("lin.weight_"))
 
-    def lin.bias_(self) raises -> List[Float32]:
-        """The source projection's bias (shape [d], F32)."""
+    def lin_bias_(self) raises -> List[Float32]:
+        """The source projection's bias (shape [d], F32). Its core name is `lin.bias_`."""
         return self.member.attribute_f32(String("lin.bias_"))
 
-    def lin.grad_weight_(self) raises -> List[Float32]:
-        """Its weight gradient of the last backward (shape [d,d], F32)."""
+    def lin_grad_weight_(self) raises -> List[Float32]:
+        """Its weight gradient of the last backward (shape [d,d], F32). Its core name is `lin.grad_weight_`."""
         return self.member.attribute_f32(String("lin.grad_weight_"))
 
-    def lin.grad_bias_(self) raises -> List[Float32]:
-        """Its bias gradient of the last backward (shape [d], F32)."""
+    def lin_grad_bias_(self) raises -> List[Float32]:
+        """Its bias gradient of the last backward (shape [d], F32). Its core name is `lin.grad_bias_`."""
         return self.member.attribute_f32(String("lin.grad_bias_"))
 
     def in_channels(self) raises -> Int:
@@ -39178,7 +39211,7 @@ struct Session(Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 1414, keys, values, arrays_, flags_, words_)
 
     def var_value(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, axis: Optional[Int] = None, correction: Optional[Int] = None, keepdims: Optional[Value] = None) raises -> NamedOutputs:
-        """`var_value` (the Python method var): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        """`var_value` (the Python method var): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]. Its core name is `var`."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -60308,3 +60341,66 @@ struct SVGP(Movable):
         """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
         var names: List[String] = ["identical", "fast"]
         return names^
+
+
+def run_split_conformance() raises -> Int:
+    """The per-output cut of a split method (split_by_attribute, lane adapter-split-key), replayed through the
+    generated structs: the cases replayed (a wrong part raises in words)."""
+    var replayed = 0
+    if True:
+        var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+        var y: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]
+        var first: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+        var counts: List[Int] = [2, 3]
+        var m = KNeighborsClassifier()
+        m.member.fit(f32_matrix(x, 12, 3, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 2, MEMBER_F64),
+                     MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        _ = len(y)  # (y is read through its address above: kept alive past the fit)
+        var parts = m.predict_proba_outputs(x, 12, 3)
+        var refused = False
+        try:
+            _ = m.predict_proba(x, 12, 3)
+        except:
+            refused = True
+        if not refused:
+            raise Error(String("KNeighborsClassifier.predict_proba") + ": the one-array form answered a fit of several outputs")
+        if len(parts) != len(counts):
+            raise Error(String("KNeighborsClassifier.predict_proba") + ": " + String(len(parts)) + " parts, want " + String(len(counts)))
+        for j in range(len(parts)):  # small-loop(the fit's outputs)
+            if len(parts[j]) != 12 * counts[j]:
+                raise Error(String("KNeighborsClassifier.predict_proba") + ": part " + String(j) + " holds " + String(len(parts[j])) + " values")
+        var one = KNeighborsClassifier()
+        one.fit(x, first, 12, 3)
+        var whole = one.predict_proba_outputs(x, 12, 3)
+        if len(whole) != 1 or len(whole[0]) != 12 * counts[0]:
+            raise Error(String("KNeighborsClassifier.predict_proba") + ": one output gives " + String(len(whole)) + " parts")
+        replayed += 1
+    if True:
+        var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+        var y: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]
+        var first: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+        var counts: List[Int] = [2, 3]
+        var m = RadiusNeighborsClassifier()
+        m.member.fit(f32_matrix(x, 12, 3, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 2, MEMBER_F64),
+                     MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        _ = len(y)  # (y is read through its address above: kept alive past the fit)
+        var parts = m.predict_proba_outputs(x, 12, 3)
+        var refused = False
+        try:
+            _ = m.predict_proba(x, 12, 3)
+        except:
+            refused = True
+        if not refused:
+            raise Error(String("RadiusNeighborsClassifier.predict_proba") + ": the one-array form answered a fit of several outputs")
+        if len(parts) != len(counts):
+            raise Error(String("RadiusNeighborsClassifier.predict_proba") + ": " + String(len(parts)) + " parts, want " + String(len(counts)))
+        for j in range(len(parts)):  # small-loop(the fit's outputs)
+            if len(parts[j]) != 12 * counts[j]:
+                raise Error(String("RadiusNeighborsClassifier.predict_proba") + ": part " + String(j) + " holds " + String(len(parts[j])) + " values")
+        var one = RadiusNeighborsClassifier()
+        one.fit(x, first, 12, 3)
+        var whole = one.predict_proba_outputs(x, 12, 3)
+        if len(whole) != 1 or len(whole[0]) != 12 * counts[0]:
+            raise Error(String("RadiusNeighborsClassifier.predict_proba") + ": one output gives " + String(len(whole)) + " parts")
+        replayed += 1
+    return replayed

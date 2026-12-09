@@ -135,6 +135,35 @@ T = run_one(T, 'runtime: the second wave''s forms (tuple texts, digest, held arr
 T = run_one(T, 'runtime: containers, explicit folds, record parts (lane forms-b)', @test_forms_b);
 T = run_one(T, 'runtime: a table X laid out as the header says (lane forms-c)', @test_table_x);
 T = run_one(T, 'runtime: the warning classes of every notice category (lane forms-c)', @test_notice_words);
+T = run_one(T, 'runtime: a split method answers one matrix per output (lane adapter-split-key)', @test_split_outputs);
+end
+
+% lane adapter-split-key: a fit on rows x outputs labels answers a split method (the manifest's split_by_attribute) as
+% a cell of one (n, k_j) matrix per output, k_j the core's counts; one output answers the whole (n, k) matrix
+function test_split_outputs()
+c = conformance_generated();
+if ~isfield(c, 'split_cases') || isempty(c.split_cases)
+    skip('no split case in conformance_generated.m');
+end
+for i = 1:numel(c.split_cases)
+    s = c.split_cases{i};
+    X = reshape(s.x, s.cols, s.rows).';
+    Y = reshape(s.y, s.outputs, s.rows).';
+    m = mojolearn.Model.make(s.estimator, {});
+    m.fit(X, Y);
+    parts = m.apply(s.method, X);
+    check(iscell(parts) && numel(parts) == s.outputs, '%s.%s: %d parts, want %d', s.estimator, s.method, ...
+          numel(parts), s.outputs);
+    for j = 1:numel(parts)
+        check(isequal(size(parts{j}), [s.rows, s.counts(j)]), '%s.%s part %d is %s, want %d x %d', s.estimator, ...
+              s.method, j, mat2str(size(parts{j})), s.rows, s.counts(j));
+    end
+    one = mojolearn.Model.make(s.estimator, {});
+    one.fit(X, Y(:, 1));
+    whole = one.apply(s.method, X);
+    check(~iscell(whole) && isequal(size(whole), [s.rows, s.counts(1)]), '%s.%s of one output is not one matrix', ...
+          s.estimator, s.method);
+end
 end
 
 % lane forms-c: THE TABLE X as the gateway lays it out (capi/mojolearn_core.h "A TABLE X"), read back without a core

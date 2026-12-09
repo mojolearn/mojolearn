@@ -640,5 +640,20 @@ int main(int argc, char **argv) {
     // the functions' inline cases, sharded as the estimators' (each function an independent unit)
     const std::vector<conformance::FunctionEntry> functions = conformance::function_entries();
     for (std::size_t k = shard; k < functions.size(); k += count) function_entry(functions[k]);
+
+    // lane adapter-split-key: a split method's per-output form (split_by_attribute), on the first shard only
+    if (shard == 0) {
+        try {
+            conformance::split_cases([](const char *what, bool passed) {
+                if (passed) {
+                    check::pass();
+                } else {
+                    check::fail(__LINE__, std::string(what) + ": the per-output parts differ from the core's counts");
+                }
+            });
+        } catch (const std::exception &e) {
+            check::fail(__LINE__, std::string("split cases: ") + e.what());
+        }
+    }
     return check::summary("conformance");
 }

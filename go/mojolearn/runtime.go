@@ -2996,6 +2996,93 @@ func (m *Model) attribute(name string) (Array, error) {
 	return out, nil
 }
 
+// splitCounts reads the per-output column counts of a split method (lane adapter-split-key: the manifest's
+// "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule, one for every adapter): the values of the
+// fitted integer attribute name, read from the core: one sizing read (all a one-output fit pays), then one copy of
+// its t values; nil when the core answers it as Python's None (MOJOLEARN_DTYPE_NONE: a fit on one output). Read from
+// the core, nothing decided here.
+func (m *Model) splitCounts(name string) ([]int, error) {
+	if m == nil {
+		return nil, nilModel()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return nil, err
+	}
+	cn := keyCString(name)
+	state := C.int64_t(m.state.Load())
+	var rows, cols, dt C.int64_t
+	if err := m.do("attribute", func() C.int64_t {
+		return C.mojolearn_estimator_attribute(m.cname, state, cn, nil, 0, -1, &rows, &cols, &dt)
+	}); err != nil {
+		return nil, err
+	}
+	if dt == C.MOJOLEARN_DTYPE_NONE {
+		return nil, nil
+	}
+	n := int(rows) * int(cols)
+	out := make([]int, 0, n)
+	if n <= 0 {
+		return out, nil
+	}
+	vals := make([]int64, n)
+	if err := m.do("attribute", func() C.int64_t {
+		return C.mojolearn_estimator_attribute(m.cname, state, cn, unsafe.Pointer(&vals[0]), C.int64_t(8*n),
+			C.MOJOLEARN_DTYPE_I64, &rows, &cols, &dt)
+	}); err != nil {
+		return nil, err
+	}
+	for _, v := range vals { // (the counts, one per output)
+		out = append(out, int(v))
+	}
+	return out, nil
+}
+
+// splitRefuse is the SPLIT rule's typed form: a split method's one-Matrix answer was just computed; a fit of several
+// outputs (its attribute not nil) is refused with text (plan.py SPLIT_REFUSAL_TEXT, naming the per-output method).
+// One sizing read per call; a one-output fit pays nothing else.
+func (m *Model) splitRefuse(name, text string) error {
+	ks, err := m.splitCounts(name)
+	if err != nil {
+		return err
+	}
+	if ks != nil {
+		kind, rest, _ := strings.Cut(text, ": ")
+		return newError(kind, rest)
+	}
+	return nil
+}
+
+// splitColumns cuts a split method's rows x (k_1 + ... + k_t) answer into one rows x k_j Matrix per output, by the
+// core's counts (offsets only); nil counts (a one-output fit) give one part, the whole answer itself. Counts that do
+// not cover the answer's columns are refused in words. A Go Matrix is row-major with no stride, so each part is one
+// copy of its columns (the answer is copied once in all).
+func splitColumns[T Number](whole *Matrix[T], ks []int, name string) ([]*Matrix[T], error) {
+	if whole == nil || ks == nil {
+		return []*Matrix[T]{whole}, nil
+	}
+	total := 0
+	for _, k := range ks {
+		total += k
+	}
+	if total != whole.Cols {
+		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: the per-output counts of %s cover "+
+			"%d of the answer's %d columns", name, total, whole.Cols))
+	}
+	parts := make([]*Matrix[T], len(ks))
+	at := 0
+	for j, k := range ks { // driver-loop: over the fit's outputs
+		p := NewMatrix[T](whole.Rows, k)
+		for i := 0; i < whole.Rows; i++ {
+			copy(p.Data[i*k:(i+1)*k], whole.Data[i*whole.Cols+at:i*whole.Cols+at+k])
+		}
+		parts[j] = p
+		at += k
+	}
+	return parts, nil
+}
+
 // OptionalItems reads a list attribute of optional integers (ABI 14, lane adapters2; core-labels-out row 9: the core's
 // MOJOLEARN_PRESENT_OPTIONAL form, OneHotEncoder.drop_idx_): each item nil (MOJOLEARN_DTYPE_NONE: Python's None) or its
 // integer; an attribute that is None is a nil slice. (Deleted: the sentinel comparison this runtime made.)

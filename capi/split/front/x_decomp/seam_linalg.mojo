@@ -6,7 +6,7 @@ entries and words once per route or function plan, the PCA fits once per fit (th
 opened at its first use and kept, then each call is one acquire load and one indirect call. An entry answered here is
 the linalg unit's own function: every later member call through the EntryRef the row builds goes straight into the
 linalg unit, the same one indirect call as in the single library. The entry addresses are kept per section in the
-process slot MojolearnSplitLinalgEntriesV1 (one unit call per table per process, then one acquire load). Imports none
+process slot MojolearnSplitLinalgEntriesV2 (one unit call per table or word per process, then one acquire load). Imports none
 of the stack's executors, tables or kernels."""
 from std.atomic import Atomic, Ordering
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -17,7 +17,7 @@ from core.seam_ids_linalg import (
     SEAM_LINALG_ENTRY, SEAM_LINALG_WORD, SEAM_LINALG_PCA_RANDOMIZED_HOST, SEAM_LINALG_PCA_RANDOMIZED_DEVICE,
     LINALG_ENTRY_XD_TABLE, LINALG_ENTRY_XD_STORE, LINALG_ENTRY_TSVD_DECOMP, LINALG_ENTRY_IPCA, LINALG_ENTRY_NMF,
     LINALG_ENTRY_KPCA_EIGEN, LINALG_ENTRY_LINALG_NATIVE, LINALG_ENTRY_LINEAR_TSQR, LINALG_ENTRY_COUNT,
-    LINALG_WORD_TSVD_DECOMP_CAPS, LINALG_WORD_TSVD_DECOMP_QFIX,
+    LINALG_WORD_TSVD_DECOMP_CAPS, LINALG_WORD_TSVD_DECOMP_QFIX, LINALG_WORD_COUNT,
 )
 
 
@@ -26,15 +26,18 @@ struct SplitLinalgEntries(Defaultable, Movable):
     `entries[section * LINALG_ENTRY_COUNT + which]` the thin C function's address, 0 until the first answer (each
     word written once with a release store, read with an acquire load; two threads that race on the first answer
     write the same address). So an entry named again (a weight's quantizer at a model load, every construction's
-    route) is one acquire load after the first, as the single library's direct reference costs nothing."""
+    route) is one acquire load after the first, as the single library's direct reference costs nothing.
+    audit2-seams (2026-12-09; V2): the capability words follow the entries, `entries[SPLIT_SECTIONS *
+    LINALG_ENTRY_COUNT + section * LINALG_WORD_COUNT + which]` = (word << 1) | 1 (0: not asked), so a PCA /
+    TruncatedSVD route reads them with one acquire load each (was one linalg unit call with two request lists each)."""
     var entries: List[Int64]
 
     def __init__(out self):
         # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
-        self.entries = List[Int64](length=SPLIT_SECTIONS * LINALG_ENTRY_COUNT, fill=Int64(0))
+        self.entries = List[Int64](length=SPLIT_SECTIONS * (LINALG_ENTRY_COUNT + LINALG_WORD_COUNT), fill=Int64(0))
 
 
-comptime _ENTRIES = SharedSlot[SplitLinalgEntries, "MojolearnSplitLinalgEntriesV1", 1]
+comptime _ENTRIES = SharedSlot[SplitLinalgEntries, "MojolearnSplitLinalgEntriesV2", 2]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
 
 
@@ -69,12 +72,22 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
 
 
 def _word(which: Int) raises -> Int:
-    """Capability word `which` (LINALG_WORD_*) of this column, from the linalg unit."""
+    """Capability word `which` (LINALG_WORD_*) of this column: the linalg unit's answer at the first use in the
+    process (a compile-time word of the unit), kept in the slot after the entries; afterwards one acquire load."""
+    if which < 0 or which >= LINALG_WORD_COUNT:
+        raise Error("RuntimeError: mojolearn core: no linalg capability word " + String(which))
+    var slot = _ENTRIES.get_or_create_ptr()
+    var word = rebind[_WordPtr](slot[].entries.unsafe_ptr()) + (
+        SPLIT_SECTIONS * LINALG_ENTRY_COUNT + SPLIT_SECTION * LINALG_WORD_COUNT + which)
+    var kept = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    if kept != 0:
+        return kept >> 1
     var value = 0
     var addresses: List[Int] = [Int(UnsafePointer(to=value))]
     var ints: List[Int] = [which]
     _ = split_unit_seam(SPLIT_UNIT_LINALG, SEAM_LINALG_WORD, addresses, ints^)
     var answer = value
+    Atomic.store[ordering=Ordering.RELEASE](word, Int64((answer << 1) | 1))
     return answer
 
 

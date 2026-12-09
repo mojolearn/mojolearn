@@ -27,9 +27,10 @@ first construction, call or verify: when the variable is still unset it sets it 
 the first DeviceContext) and says in words on stderr that the library was loaded without it, so the user exports it.
 
 Cost: the first call takes a process-wide slot word (core/shared_slot.mojo) and, on AMD, one getenv; every later call
-is one slot lookup and one failed compare-and-swap; the CPU, NVIDIA and Metal libraries compile it to nothing.
+is one slot lookup and one acquire load (audit2-core: was a failed compare-and-swap); the CPU, NVIDIA and Metal libraries compile it to nothing.
 Thread-safe: only the thread that wins the slot word reads or writes the environment.
 """
+from std.atomic import Atomic, Ordering
 from std.os import getenv, setenv
 from std.sys import stderr
 
@@ -69,6 +70,11 @@ def process_setup():
         try:
             var slot = _SETUP_SLOT.get_or_create_ptr()
             var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].words.unsafe_ptr())
+            # audit2-core (2026-12-09): every call after the first is one acquire load of the taken word (was a failed
+            # compare-and-swap per call: a locked write-intent on the word's cache line, bounced between threads that
+            # call a function or construct at once); the CAS stays only for the first callers
+            if Atomic.load[ordering=Ordering.ACQUIRE](word) != 0:
+                return
             if not shared_slot_try_lock(word):
                 return  # an earlier call (any thread, any library of this process) did it; the word stays taken
         except:

@@ -3,7 +3,7 @@
 \alias{update_model}
 \alias{update_model.mojolearn_model}
 \title{update_model of a fitted model}
-\description{The fitted model's update_model (the Python method update): the core runs the operation and gives its output.}
+\description{The fitted model's update_model (the Python method update): the core runs the operation and gives its output. Its core name is `update`.}
 \usage{
 update_model(model, ...)
 \method{update_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)

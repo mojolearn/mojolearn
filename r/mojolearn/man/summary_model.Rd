@@ -3,7 +3,7 @@
 \alias{summary_model}
 \alias{summary_model.mojolearn_model}
 \title{summary_model of a fitted model}
-\description{The fitted model's summary_model (the Python method summary): the core runs the operation and gives its output.}
+\description{The fitted model's summary_model (the Python method summary): the core runs the operation and gives its output. Its core name is `summary`.}
 \usage{
 summary_model(model, ...)
 \method{summary_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)

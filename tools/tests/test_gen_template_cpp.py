@@ -238,3 +238,73 @@ def test_conformance_never_raises_on_new_case_keys():
     text = cpp.conformance_hpp(conf, manifest([e]), fc)
     assert "LEFT: fixture records" in text
     assert "y_column" in text and "fit_keywords" in text
+
+
+# ---- lane adapter-names: the one name rule (names.ident("cpp", ...)) and the generator check ------------------------
+
+import check_adapter_names  # noqa: E402
+
+
+def test_reserved_and_non_identifier_names_are_renamed():
+    assert cpp.cpp_name("class", "parameter") == "class_"
+    assert cpp.cpp_name("NULL", "attribute") == "NULL_"
+    assert cpp.cpp_name("a__b", "method") == "a_b"
+    assert cpp.cpp_name("_Foo", "field") == "n_Foo"
+    assert cpp.cpp_name("Cls.method", "function") == "Cls_method"
+    assert cpp.cpp_name("3d", "function") == "n3d"
+    assert cpp.cpp_name("alpha", "parameter") == "alpha"  # a legal name is kept as it is
+    assert cpp.cpp_name("class", "parameter") == cpp.cpp_name("class", "parameter")  # deterministic
+
+
+def test_c_api_macro_names_stay_refused():
+    try:
+        cpp.cpp_name("MOJOLEARN_X", "constant")
+    except cpp.Refused:
+        return
+    raise AssertionError("a MOJOLEARN_* name must stay refused")
+
+
+def test_free_argument_never_writes_a_double_underscore():
+    assert cpp.free_argument("class_", {"class_"}) == "class_2"
+    assert cpp.free_argument("arrays", {"arrays"}) == "arrays_"
+
+
+def _dotted_function():
+    return {"path": "Cls.registry", "name": "Cls.registry", "module": "", "doc": "The registry.",
+            "params": [{"name": "class", "value": "int", "doc": "C.", "default": 1}],
+            "arrays": [{"name": "a", "dtypes": ["F64"], "optional": False, "rank": 1}],
+            "signature": [{"name": "a", "array": True}, {"name": "class", "array": False}],
+            "outputs": [{"name": "out", "kind": "scalar", "dtype": "F64"}]}
+
+
+def test_dotted_function_is_offered_with_its_core_name_in_the_docs():
+    top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
+    text = cpp.functions_hpp(manifest([], functions=[_dotted_function()]), top, {"mojolearn": top})
+    assert "LEFT: Cls.registry" not in text
+    assert " Cls_registry(" in text
+    assert "Its core name is `Cls.registry`." in text
+    assert "struct Cls_registry_params {" in text
+    assert "class_" in text
+
+
+def _tricky_manifest():
+    e = estimator([fit(), method("repeat"), method("delete")],
+                  attributes=[{"name": "class", "doc": "C.", "dtype": "F64", "rank": 1, "shape": "[k]"}],
+                  params=[{"name": "default", "value": "int", "doc": "D.", "default": 1, "keyword_only": False}])
+    return manifest([e], functions=[_dotted_function()],
+                    constants=[{"module": "m", "name": "NULL", "value": 1, "doc": "N."}])
+
+
+def test_identifiers_of_the_tiny_manifest_pass_the_check():
+    rows = cpp.identifiers(cpp.plan.build_plans(_tricky_manifest()))
+    emitted = {r[3] for r in rows}
+    assert {"Toy", "delete_", "default_", "Cls_registry", "NULL_"} <= emitted
+    assert check_adapter_names.check_identifiers("cpp", rows) == []
+
+
+def test_the_check_fails_an_illegal_or_colliding_row():
+    bad = check_adapter_names.check_identifiers("cpp", [("class:Toy", "method", "delete", "delete")])
+    assert bad and "cpp" in bad[0] and "delete" in bad[0] and "class:Toy" in bad[0]
+    both = check_adapter_names.check_identifiers("cpp", [("namespace:mojolearn", "function", "a.b", "a_b"),
+                                                         ("namespace:mojolearn", "function", "a_b", "a_b")])
+    assert both and "collides" in both[0]

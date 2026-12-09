@@ -203,13 +203,14 @@ use crate::runtime::{
     Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,
     NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,
     AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,
+    PerOutput,
 };
 #[allow(unused_imports)]
 use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tuple_rows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 781838398443343234;
+pub const SCHEMA_HASH: i64 = 1136416063521475032;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -4464,6 +4465,8 @@ impl NearestNeighborMatch {
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `match` of the Python class: `X` -> its named outputs ([`Outputs`]: `treated_index`, `control_index`). `treatment` by name in [`Options`].
+    ///
+    /// Its core name is `match`.
     pub fn match_<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_NEARESTNEIGHBORMATCH__MATCH_.get()?, x.into(), None, None)
     }
@@ -4474,6 +4477,8 @@ impl NearestNeighborMatch {
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `treatment` (array|list, default `None`): Treatment indicator of each row (0 or 1).
+    ///
+    /// Its core name is `match`.
     pub fn match__with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
         self.inner.call_result(M_NEARESTNEIGHBORMATCH__MATCH_.get()?, x.into(), None, Some(options))
     }
@@ -18431,16 +18436,30 @@ impl MultiOutputClassifier {
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
+    ///
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
-        self.inner.call_rows(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
+        let answer: Matrix<f64> = self.inner.call_rows(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
+        Ok(answer)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
+        self.inner.call_into(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
+    ///
+    /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f64>> {
+        self.inner.call_split(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -48224,16 +48243,30 @@ impl KNeighborsClassifier {
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
+        let answer: Matrix<f32> = self.inner.call_rows(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
+        Ok(answer)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
+        self.inner.call_into(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f32>> {
+        self.inner.call_split(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -48340,6 +48373,11 @@ impl KNeighborsClassifier {
     /// Whether `y` was 2-D at `fit` (`scalar`, BOOL).
     pub fn outputs_2d_(&self) -> Result<bool> {
         self.inner.attribute_bool(c"outputs_2d_")
+    }
+
+    /// The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (`[o]`, I64).
+    pub fn n_classes_per_output_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_classes_per_output_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -49121,16 +49159,30 @@ impl RadiusNeighborsClassifier {
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
+        let answer: Matrix<f32> = self.inner.call_rows(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
+        Ok(answer)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
+        self.inner.call_into(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f32>> {
+        self.inner.call_split(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -49222,6 +49274,11 @@ impl RadiusNeighborsClassifier {
     /// Whether `y` was 2-D at `fit` (`scalar`, BOOL).
     pub fn outputs_2d_(&self) -> Result<bool> {
         self.inner.attribute_bool(c"outputs_2d_")
+    }
+
+    /// The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (`[o]`, I64).
+    pub fn n_classes_per_output_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_classes_per_output_")
     }
 
     /// The label given to a query with no neighbor, per output (None when no outlier rule is set) (`[o]`, labels).
@@ -55529,35 +55586,110 @@ impl BasicBlock {
         self.inner.attribute_f64(c"training")
     }
 
-    // LEFT: BasicBlock.conv1.weight_: BasicBlock.conv1.weight_: 'conv1.weight_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// conv1's weights (planes, inplanes, 3, 3), row-major (`[planes,inplanes*9]`, F32).
+    ///
+    /// Its core name is `conv1.weight_`.
+    pub fn conv1_weight_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"conv1.weight_")
+    }
 
-    // LEFT: BasicBlock.bn1.weight_: BasicBlock.bn1.weight_: 'bn1.weight_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// bn1's scale (`[planes]`, F32).
+    ///
+    /// Its core name is `bn1.weight_`.
+    pub fn bn1_weight_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"bn1.weight_")
+    }
 
-    // LEFT: BasicBlock.bn1.bias_: BasicBlock.bn1.bias_: 'bn1.bias_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// bn1's shift (`[planes]`, F32).
+    ///
+    /// Its core name is `bn1.bias_`.
+    pub fn bn1_bias_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"bn1.bias_")
+    }
 
-    // LEFT: BasicBlock.bn1.running_mean_: BasicBlock.bn1.running_mean_: 'bn1.running_mean_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// bn1's running mean (`[planes]`, F32).
+    ///
+    /// Its core name is `bn1.running_mean_`.
+    pub fn bn1_running_mean_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"bn1.running_mean_")
+    }
 
-    // LEFT: BasicBlock.bn1.running_var_: BasicBlock.bn1.running_var_: 'bn1.running_var_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// bn1's running variance (`[planes]`, F32).
+    ///
+    /// Its core name is `bn1.running_var_`.
+    pub fn bn1_running_var_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"bn1.running_var_")
+    }
 
-    // LEFT: BasicBlock.conv2.weight_: BasicBlock.conv2.weight_: 'conv2.weight_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// conv2's weights (planes, planes, 3, 3), row-major (`[planes,planes*9]`, F32).
+    ///
+    /// Its core name is `conv2.weight_`.
+    pub fn conv2_weight_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"conv2.weight_")
+    }
 
-    // LEFT: BasicBlock.bn2.weight_: BasicBlock.bn2.weight_: 'bn2.weight_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// bn2's scale (`[planes]`, F32).
+    ///
+    /// Its core name is `bn2.weight_`.
+    pub fn bn2_weight_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"bn2.weight_")
+    }
 
-    // LEFT: BasicBlock.bn2.bias_: BasicBlock.bn2.bias_: 'bn2.bias_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// bn2's shift (`[planes]`, F32).
+    ///
+    /// Its core name is `bn2.bias_`.
+    pub fn bn2_bias_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"bn2.bias_")
+    }
 
-    // LEFT: BasicBlock.bn2.running_mean_: BasicBlock.bn2.running_mean_: 'bn2.running_mean_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// bn2's running mean (`[planes]`, F32).
+    ///
+    /// Its core name is `bn2.running_mean_`.
+    pub fn bn2_running_mean_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"bn2.running_mean_")
+    }
 
-    // LEFT: BasicBlock.bn2.running_var_: BasicBlock.bn2.running_var_: 'bn2.running_var_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// bn2's running variance (`[planes]`, F32).
+    ///
+    /// Its core name is `bn2.running_var_`.
+    pub fn bn2_running_var_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"bn2.running_var_")
+    }
 
-    // LEFT: BasicBlock.downsample.0.weight_: BasicBlock.downsample.0.weight_: 'downsample.0.weight_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// The shortcut convolution's weights (planes, inplanes, 1, 1); only with a downsample (`[planes,inplanes]`, F32).
+    ///
+    /// Its core name is `downsample.0.weight_`.
+    pub fn downsample_0_weight_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"downsample.0.weight_")
+    }
 
-    // LEFT: BasicBlock.downsample.1.weight_: BasicBlock.downsample.1.weight_: 'downsample.1.weight_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// The shortcut batch norm's scale; only with a downsample (`[planes]`, F32).
+    ///
+    /// Its core name is `downsample.1.weight_`.
+    pub fn downsample_1_weight_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"downsample.1.weight_")
+    }
 
-    // LEFT: BasicBlock.downsample.1.bias_: BasicBlock.downsample.1.bias_: 'downsample.1.bias_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// The shortcut batch norm's shift; only with a downsample (`[planes]`, F32).
+    ///
+    /// Its core name is `downsample.1.bias_`.
+    pub fn downsample_1_bias_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"downsample.1.bias_")
+    }
 
-    // LEFT: BasicBlock.downsample.1.running_mean_: BasicBlock.downsample.1.running_mean_: 'downsample.1.running_mean_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// The shortcut batch norm's running mean; only with a downsample (`[planes]`, F32).
+    ///
+    /// Its core name is `downsample.1.running_mean_`.
+    pub fn downsample_1_running_mean_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"downsample.1.running_mean_")
+    }
 
-    // LEFT: BasicBlock.downsample.1.running_var_: BasicBlock.downsample.1.running_var_: 'downsample.1.running_var_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// The shortcut batch norm's running variance; only with a downsample (`[planes]`, F32).
+    ///
+    /// Its core name is `downsample.1.running_var_`.
+    pub fn downsample_1_running_var_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"downsample.1.running_var_")
+    }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
@@ -56454,13 +56586,33 @@ impl SAGEConv {
         Ok(())
     }
 
-    // LEFT: SAGEConv.lin_l.weight_: SAGEConv.lin_l.weight_: 'lin_l.weight_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// The neighbour projection's weight (out_channels, in_channels) (`[f,d]`, F32).
+    ///
+    /// Its core name is `lin_l.weight_`.
+    pub fn lin_l_weight_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"lin_l.weight_")
+    }
 
-    // LEFT: SAGEConv.lin_l.bias_: SAGEConv.lin_l.bias_: 'lin_l.bias_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// The neighbour projection's bias (zeros without bias) (`[f]`, F32).
+    ///
+    /// Its core name is `lin_l.bias_`.
+    pub fn lin_l_bias_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"lin_l.bias_")
+    }
 
-    // LEFT: SAGEConv.lin_l.grad_weight_: SAGEConv.lin_l.grad_weight_: 'lin_l.grad_weight_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// Its weight gradient of the last backward (`[f,d]`, F32).
+    ///
+    /// Its core name is `lin_l.grad_weight_`.
+    pub fn lin_l_grad_weight_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"lin_l.grad_weight_")
+    }
 
-    // LEFT: SAGEConv.lin_l.grad_bias_: SAGEConv.lin_l.grad_bias_: 'lin_l.grad_bias_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// Its bias gradient of the last backward (`[f]`, F32).
+    ///
+    /// Its core name is `lin_l.grad_bias_`.
+    pub fn lin_l_grad_bias_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"lin_l.grad_bias_")
+    }
 
     /// Root weight; None without root_weight (`[f,d]`, F32).
     pub fn weight_r_(&self) -> Result<Matrix<f32>> {
@@ -56472,13 +56624,33 @@ impl SAGEConv {
         self.inner.attribute_matrix(c"grad_weight_r_")
     }
 
-    // LEFT: SAGEConv.lin.weight_: SAGEConv.lin.weight_: 'lin.weight_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// The source projection's weight; None without project (`[d,d]`, F32).
+    ///
+    /// Its core name is `lin.weight_`.
+    pub fn lin_weight_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"lin.weight_")
+    }
 
-    // LEFT: SAGEConv.lin.bias_: SAGEConv.lin.bias_: 'lin.bias_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// The source projection's bias (`[d]`, F32).
+    ///
+    /// Its core name is `lin.bias_`.
+    pub fn lin_bias_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"lin.bias_")
+    }
 
-    // LEFT: SAGEConv.lin.grad_weight_: SAGEConv.lin.grad_weight_: 'lin.grad_weight_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// Its weight gradient of the last backward (`[d,d]`, F32).
+    ///
+    /// Its core name is `lin.grad_weight_`.
+    pub fn lin_grad_weight_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"lin.grad_weight_")
+    }
 
-    // LEFT: SAGEConv.lin.grad_bias_: SAGEConv.lin.grad_bias_: 'lin.grad_bias_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// Its bias gradient of the last backward (`[d]`, F32).
+    ///
+    /// Its core name is `lin.grad_bias_`.
+    pub fn lin_grad_bias_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"lin.grad_bias_")
+    }
 
     /// Features per input node (`scalar`, I64).
     pub fn in_channels(&self) -> Result<i64> {
@@ -66147,6 +66319,8 @@ impl Session {
     /// `where` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
+    ///
+    /// Its core name is `where`.
     pub fn where_(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_SESSION__WHERE_.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)

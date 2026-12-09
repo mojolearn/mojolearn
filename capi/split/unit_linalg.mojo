@@ -121,11 +121,9 @@ def _f32(aa: Int, na: Int, at: Int) raises -> F32Ptr:
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
-    if seam == SEAM_LINALG_ENTRY:
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _entry(split_int(pp, np, 1))
-    elif seam == SEAM_LINALG_WORD:
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _word(split_int(pp, np, 1))
-    elif seam == SEAM_LINALG_PCA_RANDOMIZED_HOST:
+    # audit2-seams (2026-12-09): the whole randomized PCA fits (per fit) before the entry tables (once per table per
+    # process: the front keeps them, SplitLinalgEntries) and the capability words (per route)
+    if seam == SEAM_LINALG_PCA_RANDOMIZED_HOST:
         # ints: seam, x, components, mean, variance, ratio, singular, rows, cols, n_components, oversamples,
         # iterations, auto_iterations, seed, finite_word (the front form's order)
         var noise = pca_randomized_fit_run[HostExec, NoRDev, False](
@@ -146,15 +144,19 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
                 split_int(pp, np, 14), split_int(pp, np, 15),
             )
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = noise
+    elif seam == SEAM_LINALG_ENTRY:
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _entry(split_int(pp, np, 1))
+    elif seam == SEAM_LINALG_WORD:
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _word(split_int(pp, np, 1))
     else:
         raise split_not_here("linalg", "seam " + String(seam))
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    if operation == SPLIT_OP_HELLO:
-        split_unit_hello(SPLIT_UNIT_LINALG, aa, na)
-    elif operation == SPLIT_OP_SEAM:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams: first; HELLO is once per process
         _seam(aa, na, pp, np)
+    elif operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_LINALG, aa, na)
     else:
         # no member family, function table or verify lane is this unit's (tools/ops/capi_units.json)
         raise split_not_here("linalg", "operation " + String(operation))

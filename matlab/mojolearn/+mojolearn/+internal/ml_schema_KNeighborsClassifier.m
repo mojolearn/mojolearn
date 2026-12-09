@@ -12,7 +12,7 @@ s.param_names = {'n_neighbors', 'query_tile', 'weights', 'metric', 'algorithm', 
 s.param_types = {'int', 'int', 'str|None', 'str', 'str', 'float', 'int', 'int|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', ''};
 s.attributes = {'classes_', 'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_', ...
-    'outputs_2d_'};
+    'outputs_2d_', 'n_classes_per_output_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'outputs_2d_'};
@@ -37,7 +37,7 @@ s.method_names = {'fit', 'predict', 'predict_proba', 'score', 'kneighbors', 'rad
 s.method_info = cell(1, 7);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
-s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
+s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true, 'split_by', 'n_classes_per_output_');
 s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 s.method_info{5} = struct('call', 'result', 'outputs', {{'distances', 'indices'}}, 'param_names', {{'n_neighbors', 'return_distance'}}, 'param_types', {{'int|None', 'bool'}}, 'positional', {{'X', 'n_neighbors', 'return_distance'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 s.method_info{6} = struct('call', 'result', 'outputs', {{'indptr', 'indices', 'distances'}}, 'param_names', {{'radius', 'return_distance', 'sort_results'}}, 'param_types', {{'float|None', 'bool', 'bool'}}, 'positional', {{'X', 'radius', 'return_distance', 'sort_results'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);

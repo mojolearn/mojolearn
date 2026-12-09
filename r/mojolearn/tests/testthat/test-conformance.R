@@ -279,3 +279,21 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
     }
   }
 })
+
+# lane adapter-split-key: a fit on rows x outputs labels answers a split method (split_by_attribute) as a list of one
+# (n, k_j) matrix per output, k_j the core's counts; one output answers the whole (n, k) matrix
+test_that("a split method answers one matrix per output", {
+  for (case in conformance_cases$split_cases) {
+    X <- matrix(case$x, nrow = case$rows, ncol = case$cols, byrow = TRUE)
+    Y <- matrix(case$y, nrow = case$rows, ncol = case$outputs, byrow = TRUE)
+    make <- getExportedValue("mojolearn", case$fn)
+    call <- getExportedValue("mojolearn", case$method)
+    parts <- call(mojolearn::fit(make(), X, Y), X)
+    expect_true(is.list(parts) && !is.matrix(parts))
+    expect_identical(length(parts), as.integer(case$outputs))
+    expect_identical(lapply(parts, dim), lapply(case$counts, function(k) c(case$rows, k)))
+    whole <- call(mojolearn::fit(make(), X, Y[, 1]), X)
+    expect_true(is.matrix(whole))
+    expect_identical(dim(whole), c(case$rows, case$counts[[1]]))
+  }
+})

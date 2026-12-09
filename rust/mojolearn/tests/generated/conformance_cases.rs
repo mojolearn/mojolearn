@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 781838398443343234;
+pub const SCHEMA_HASH: i64 = 1136416063521475032;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -10918,3 +10918,83 @@ pub static FUNCTION_LEFT: &[(&str, &str)] = &[
     // LEFT: lowbit.BF16Weight: case 0 (bindings/lowbit_weight_pyapi_door.mojo:302-318 (the bits kept, the shape of the 2-D bits)): function case lowbit.BF16Weight: array bits has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)
     ("lowbit.BF16Weight", "case 0 (bindings/lowbit_weight_pyapi_door.mojo:302-318 (the bits kept, the shape of the 2-D bits)): function case lowbit.BF16Weight: array bits has dtype 'BF16' (the Rust case form takes C128 / C64 / F32 / F64 / I32 / I64 / I8 / TEXT / U32 / U8)"),
 ];
+
+/// The per-output cut of a split method (split_by_attribute, lane adapter-split-key), replayed through
+/// the generated types: the failures, each in words.
+pub fn split_cases() -> Vec<String> {
+    #[allow(unused_mut)]
+    let mut failures: Vec<String> = Vec::new();
+    {
+        let what = "KNeighborsClassifier.predict_proba";
+        let x: Vec<f64> = vec![-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
+        let y: Vec<f64> = vec![0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0];
+        let first: Vec<f64> = vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+        let counts: [usize; 2] = [2, 3];
+        let run = || -> mojolearn::Result<Vec<String>> {
+            let mut bad = Vec::new();
+            let xv = mojolearn::MatrixView::new(&x, 12, 3)?;
+            let mut m = mojolearn::KNeighborsClassifier::builder().build()?;
+            m.fit(xv, mojolearn::MatrixView::new(&y, 12, 2)?)?;
+            let parts = m.predict_proba_outputs(xv)?;
+            if m.predict_proba(xv).is_ok() {
+                bad.push(format!("{what}: the one-array form answered a fit of several outputs"));
+            }
+            if parts.len() != counts.len() {
+                bad.push(format!("{what}: {} parts, want {}", parts.len(), counts.len()));
+            }
+            for (j, p) in parts.parts().iter().enumerate() {
+                if p.rows() != 12 || Some(&p.cols()) != counts.get(j) {
+                    bad.push(format!("{what}: part {j} is {} x {}", p.rows(), p.cols()));
+                }
+            }
+            let mut one = mojolearn::KNeighborsClassifier::builder().build()?;
+            one.fit(xv, &first[..])?;
+            let whole = one.predict_proba_outputs(xv)?;
+            if whole.len() != 1 || whole.whole().rows() != 12 || whole.whole().cols() != counts[0] {
+                bad.push(format!("{what}: one output gives {} parts", whole.len()));
+            }
+            Ok(bad)
+        };
+        match run() {
+            Ok(bad) => failures.extend(bad),
+            Err(e) => failures.push(format!("{what}: {e}")),
+        }
+    }
+    {
+        let what = "RadiusNeighborsClassifier.predict_proba";
+        let x: Vec<f64> = vec![-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
+        let y: Vec<f64> = vec![0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0];
+        let first: Vec<f64> = vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+        let counts: [usize; 2] = [2, 3];
+        let run = || -> mojolearn::Result<Vec<String>> {
+            let mut bad = Vec::new();
+            let xv = mojolearn::MatrixView::new(&x, 12, 3)?;
+            let mut m = mojolearn::RadiusNeighborsClassifier::builder().build()?;
+            m.fit(xv, mojolearn::MatrixView::new(&y, 12, 2)?)?;
+            let parts = m.predict_proba_outputs(xv)?;
+            if m.predict_proba(xv).is_ok() {
+                bad.push(format!("{what}: the one-array form answered a fit of several outputs"));
+            }
+            if parts.len() != counts.len() {
+                bad.push(format!("{what}: {} parts, want {}", parts.len(), counts.len()));
+            }
+            for (j, p) in parts.parts().iter().enumerate() {
+                if p.rows() != 12 || Some(&p.cols()) != counts.get(j) {
+                    bad.push(format!("{what}: part {j} is {} x {}", p.rows(), p.cols()));
+                }
+            }
+            let mut one = mojolearn::RadiusNeighborsClassifier::builder().build()?;
+            one.fit(xv, &first[..])?;
+            let whole = one.predict_proba_outputs(xv)?;
+            if whole.len() != 1 || whole.whole().rows() != 12 || whole.whole().cols() != counts[0] {
+                bad.push(format!("{what}: one output gives {} parts", whole.len()));
+            }
+            Ok(bad)
+        };
+        match run() {
+            Ok(bad) => failures.extend(bad),
+            Err(e) => failures.push(format!("{what}: {e}")),
+        }
+    }
+    failures
+}

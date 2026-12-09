@@ -3,7 +3,7 @@
 \alias{smooth_model}
 \alias{smooth_model.mojolearn_model}
 \title{smooth_model of a fitted model}
-\description{The fitted model's smooth_model (the Python method smooth): the core runs the operation and gives its output.}
+\description{The fitted model's smooth_model (the Python method smooth): the core runs the operation and gives its output. Its core name is `smooth`.}
 \usage{
 smooth_model(model, ...)
 \method{smooth_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)

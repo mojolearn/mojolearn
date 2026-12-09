@@ -4237,16 +4237,16 @@ class _SplitFields:
         return _split_by(_field(v, self.values), _field(v, self.lengths))
 
 
-def _split_cols(rows, parts):
-    """Lane wiring-core (parity-main G16 W5, "python_split_by"): an (n, sum k_j) answer cut by columns into a list of
-    (n, k_j) views, k_j the length of each item of `parts` (the outputs' classes_). Views, nothing computed. Lane
-    labels-2d: a classes_ that is no list (a k-NN classifier fitted on one output: one array of classes) leaves the
-    answer whole, as scikit-learn returns one (n, c) array then."""
-    if rows is None or not hasattr(rows, "shape") or not isinstance(parts, list):
-        return rows
+def _split_cols(rows, counts, key):
+    """Lane adapter-split-key (the manifest's "split_by_attribute"; was wiring-core's Python-only "python_split_by"):
+    an (n, sum k_j) answer cut by columns into a list of (n, k_j) views of it (NumPy views keep the answer alive),
+    k_j the core's per-output counts (`_Estimator._split_outputs`). Nothing computed but the offsets; counts that do
+    not sum to the answer's columns are refused in words (plan.py SPLIT_RULE: the guard the old classes_ cut had)."""
+    if sum(counts) != rows.shape[-1]:
+        raise _exception("RuntimeError: mojolearn: the per-output counts of %s cover %d of the answer's %d columns"
+                         % (key.decode("utf-8"), sum(counts), rows.shape[-1]))
     out, at = [], 0
-    for p in parts:
-        k = len(p)
+    for k in counts:
         out.append(rows[:, at:at + k])
         at += k
     return out
@@ -6067,6 +6067,28 @@ class _Estimator:
                 n = form[2]
                 return [self._read_item(h, key, i, kind == _W["PRESENT_OPTIONAL"]) for i in range(n)]
             return self._read_present(h, key, -1, kind, ext, code)
+
+    def _split_outputs(self, rows, key):
+        """A split method's answer (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT_RULE,
+        the one rule of every adapter) as a list of one (n, k_j) view per output, k_j the values of the fitted
+        integer attribute `key` (bytes) the core answers; that attribute read as None (a k-NN classifier fitted on
+        one output) leaves the answer whole. One sizing read per call (all a one-output fit pays), then one copy of the
+        t counts; `_split_cols` cuts."""
+        if rows is None or not hasattr(rows, "shape"):
+            return rows
+        d = self.__dict__
+        with d["_lock"]:
+            h = self._live()
+            n, dt = c_int64(), c_int64()
+            cols = c_int64()
+            self._attribute_copy(h, key, -1, None, 0, -1, n, cols, dt)
+            if dt.value == DTYPE_NONE:
+                return rows
+            t = n.value * cols.value
+            buf = (c_int64 * max(t, 1))()
+            if t > 0:
+                self._attribute_copy(h, key, -1, ctypes.addressof(buf), 8 * t, DTYPE_I64, n, cols, dt)
+        return _split_cols(rows, [buf[j] for j in range(t)], key)
 
     def _read_present(self, h, key, item, kind, ext, code):
         """One value in its presented form: the bytes copied once into the language's array of that shape (a

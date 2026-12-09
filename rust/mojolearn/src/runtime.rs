@@ -1421,6 +1421,48 @@ impl<T: Element> Matrix<T> {
     }
 }
 
+/// A split method's answer (lane adapter-split-key: the manifest's "split_by_attribute", MultiOutputClassifier's and a
+/// multi-output k-NN classifier's predict_proba): ONE column-major buffer of rows x (k_1 + ... + k_t) elements the core
+/// wrote, and the core's per-output counts k_j; [`PerOutput::part`] is output j's (rows, k_j) column-major view of it
+/// (its columns are contiguous there: no copy). A one-output fit has one part, the whole answer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PerOutput<T: Element> {
+    data: Vec<T>,
+    rows: usize,
+    counts: Vec<usize>,
+}
+
+impl<T: Element> PerOutput<T> {
+    /// The number of outputs.
+    pub fn len(&self) -> usize {
+        self.counts.len()
+    }
+
+    /// True when it has no output.
+    pub fn is_empty(&self) -> bool {
+        self.counts.is_empty()
+    }
+
+    /// Output j's (rows, k_j) column-major view, or None past the last output.
+    pub fn part(&self, j: usize) -> Option<MatrixView<'_, T>> {
+        let k = *self.counts.get(j)?;
+        let at: usize = self.counts[..j].iter().sum();
+        let data = &self.data[at * self.rows..(at + k) * self.rows];
+        Some(MatrixView { data, rows: self.rows, cols: k, layout: Layout::ColumnMajor, vector: false })
+    }
+
+    /// Every output's view, in order.
+    pub fn parts(&self) -> Vec<MatrixView<'_, T>> {
+        (0..self.counts.len()).filter_map(|j| self.part(j)).collect()
+    }
+
+    /// The whole answer, rows x (sum k_j), column-major.
+    pub fn whole(&self) -> MatrixView<'_, T> {
+        let cols = self.counts.iter().sum();
+        MatrixView { data: &self.data, rows: self.rows, cols, layout: Layout::ColumnMajor, vector: false }
+    }
+}
+
 /// Class labels a classifier gives back, in the form it was fitted with.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Labels {
@@ -3754,6 +3796,59 @@ impl Estimator {
         let dtype = T::DTYPE | layout_bit(dst.layout);
         let out = OutBuf::of(dst.data, dst.rows, dst.cols, dtype);
         self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())
+    }
+
+    /// Lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule, one
+    /// for every adapter): the per-output column counts of a split method, the values of the fitted integer attribute
+    /// read from the core: one sizing read (all a one-output fit pays), then one copy of its t values; `None` when the
+    /// core answers it as Python's None (MOJOLEARN_DTYPE_NONE: a fit on one output).
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a split method
+    pub(crate) fn split_counts(&self, attribute: &CStr) -> Result<Option<Vec<usize>>> {
+        let (rows, cols, dtype) = self.attr_size(attribute)?;
+        if dtype == sys::MOJOLEARN_DTYPE_NONE {
+            return Ok(None);
+        }
+        let values = self.attribute_sized::<i64>(attribute, rows, cols)?;
+        let mut ks = Vec::with_capacity(values.as_slice().len());
+        for v in values.as_slice() {
+            // (the counts, one per output)
+            ks.push(whole(*v, "a per-output count")?);
+        }
+        Ok(Some(ks))
+    }
+
+    /// The SPLIT rule's typed form: a split method's one-array answer was just computed; a fit of several outputs (its
+    /// attribute not None) is refused with `text` (plan.py SPLIT_REFUSAL_TEXT, naming the per-output method). One
+    /// sizing read per call; a one-output fit pays nothing else.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a split method
+    pub(crate) fn split_refuse(&self, attribute: &CStr, text: &str) -> Result<()> {
+        match self.split_counts(attribute)? {
+            Some(_) => Err(Error::from_text(text.to_owned())),
+            None => Ok(()),
+        }
+    }
+
+    /// The per-output method of a split method (the SPLIT rule): a rows call as one (n, k_j) view per output
+    /// ([`PerOutput`]: the core writes ONE column-major buffer, a documented dst layout (MOJOLEARN_LAYOUT_COLUMN_MAJOR),
+    /// each output's columns contiguous in it; no adapter copy), k_j from `split_counts`; a fit on one output gives one
+    /// part, the whole answer. Counts that do not cover the answer's columns are refused in words.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a split method
+    pub(crate) fn call_split<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>,
+                                         attribute: &CStr) -> Result<PerOutput<T>> {
+        let (rows, cols, _) = self.call_size(&info, &x)?;
+        let mut data = zeroed::<T>(product(rows, cols)?, "the call's output")?;
+        let out = OutBuf::of(&mut data, rows, cols, T::DTYPE | layout_bit(Layout::ColumnMajor));
+        self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
+        let ks = self.split_counts(attribute)?.unwrap_or_else(|| vec![cols]);
+        let total: usize = ks.iter().sum();
+        if total != cols {
+            return Err(Error::adapter(
+                "RuntimeError",
+                format!("mojolearn: the per-output counts of {} cover {total} of the answer's {cols} columns",
+                        attribute.to_string_lossy()),
+            ));
+        }
+        Ok(PerOutput { data, rows, counts: ks })
     }
 
     pub(crate) fn call_labels(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Labels> {

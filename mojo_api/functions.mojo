@@ -34,7 +34,6 @@ from core.member_state_ops import member_state_free
 from core.member_host_params import member_host_estimator_value
 from core.member_schema_types import SchemaValue
 from mojo_api.member import mojo_api_error, text_labels, text_values, named_text
-from core.process_setup import process_setup  # the once-per-process setup (P6, audit of lane lost-mechanisms)
 from std.memory import bitcast
 
 
@@ -512,7 +511,8 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
     "fields_by_key", read_h5ad's "elements"; "" none) is ONE RESULT FIELD PER KEY (adapters4, genfix4 G4-1): that
     output is present with no values of its own, and every RESULT field no visible output names follows the visible
     outputs, named by its key and read in its own form (`get(key)` / `text(key)`)."""
-    process_setup()  # the core's once-per-process setup (mojo_api/member.mojo, the named constructor; one slot lookup)
+    # the core's once-per-process setup runs where the function's plan is first built (core/function_route.mojo
+    # `_plan_build`, audit2-core-2): a call of a built plan pays nothing for it (was a named-slot lookup per call)
     var views = List[FunctionView](capacity=len(arrays))
     for i in range(len(arrays)):  # small-loop(the call's arrays)
         views.append(arrays[i].view())

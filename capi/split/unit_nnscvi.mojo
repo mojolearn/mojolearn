@@ -46,14 +46,15 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams (2026-12-09): first of the operations (was third)
+        _seam(aa, na, pp, np)
+        return
     if operation == SPLIT_OP_VERIFY:
         verify_nnscvi_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_nnscvi.mojo)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_NNSCVI, aa, na)
         member_late_publish(MEMBER_FAMILY_NN_SCVI, scvi_member_v2)
-    elif operation == SPLIT_OP_SEAM:
-        _seam(aa, na, pp, np)
     elif operation == SPLIT_OP_NEW_KIND:
         split_put_result(result, -1)
     elif operation == SPLIT_OP_WORDS:

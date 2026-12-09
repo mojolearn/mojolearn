@@ -20,7 +20,9 @@
 
 package mojolearn
 
-const conformanceSchemaHash int64 = 781838398443343234
+import "testing"
+
+const conformanceSchemaHash int64 = 1136416063521475032
 
 var conformanceFixtures = []conformanceFixture{
 	{name: "shared", rows: 12, cols: 3, x: []float64{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}, y: []float64{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}, yCodes: []int32{0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1}},
@@ -1035,4 +1037,86 @@ var functionCases = []functionCase{
 	{path: "conformance_export", fn: fnConformanceExport, requiredArrays: 0, unknownKeyword: "TypeError: conformance_export() got an unexpected keyword argument 'bogus'", refusal: &conformanceRefusal{param: "out", value: Int(3), stage: "", text: "TypeError: conformance_export: out is a directory's path (str)"}, once: true, cases: []functionInlineCase{{source: "core/schema/functions/verify_commands.json out kind text (a value that is not a path)", values: []Option{With("out", Int(3))}, arrays: []fnArray{}, expect: []functionExpect{}, refusal: "TypeError: conformance_export: out is a directory's path (str)"}}},
 	{path: "conformance_validate", fn: fnConformanceValidate, requiredArrays: 0, unknownKeyword: "TypeError: conformance_validate() got an unexpected keyword argument 'bogus'", refusal: &conformanceRefusal{param: "bundle", value: None(), stage: "construct", text: "TypeError: conformance_validate: bundle is a directory's path (str)"}, once: true, cases: []functionInlineCase{{source: "bindings/mojolearn/_conformance.py cmd_validate: a path that is no bundle is COULD NOT JUDGE (exit 2, an answer)", values: []Option{With("bundle", Str("mojolearn_conformance_no_such_bundle"))}, arrays: []fnArray{}, expect: []functionExpect{}, refusal: ""}}},
 	{path: "conformance_diff", fn: fnConformanceDiff, requiredArrays: 0, unknownKeyword: "TypeError: conformance_diff() got an unexpected keyword argument 'bogus'", refusal: &conformanceRefusal{param: "bundle", value: None(), stage: "construct", text: "TypeError: conformance_diff: bundle is a directory's path (str)"}, once: true, cases: []functionInlineCase{{source: "bindings/mojolearn/_conformance.py cmd_diff: a path that is no bundle is COULD NOT JUDGE (exit 2, an answer)", values: []Option{With("bundle", Str("mojolearn_conformance_no_such_bundle")), With("self_check", Bool(true))}, arrays: []fnArray{}, expect: []functionExpect{}, refusal: ""}}},
+}
+
+// TestSplitOutputsGenerated replays the per-output cut of a split method (split_by_attribute, lane
+// adapter-split-key) through the generated types.
+func TestSplitOutputsGenerated(t *testing.T) {
+	t.Run("KNeighborsClassifier.predict_proba", func(t *testing.T) {
+		x := &Matrix[float64]{Rows: 12, Cols: 3, Data: []float64{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}}
+		y := &Matrix[float64]{Rows: 12, Cols: 2, Data: []float64{0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0}}
+		counts := []int{2, 3}
+		m, err := NewKNeighborsClassifier()
+		if err != nil {
+			t.Skipf("KNeighborsClassifier: %v", err)
+		}
+		if err := m.Fit(x, y); err != nil {
+			t.Fatalf("fit on 2 outputs: %v", err)
+		}
+		parts, err := m.PredictProbaOutputs(x)
+		if err != nil {
+			t.Fatalf("PredictProbaOutputs: %v", err)
+		}
+		if _, err := m.PredictProba(x); err == nil {
+			t.Errorf("PredictProba answered a fit of 2 outputs; want a refusal naming PredictProbaOutputs")
+		}
+		if len(parts) != len(counts) {
+			t.Fatalf("%d parts, want %d", len(parts), len(counts))
+		}
+		for j, p := range parts {
+			if p.Rows != 12 || p.Cols != counts[j] {
+				t.Errorf("part %d is %d x %d, want %d x %d", j, p.Rows, p.Cols, 12, counts[j])
+			}
+		}
+		one, err := NewKNeighborsClassifier()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := one.Fit(x, Vector([]float64{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0})); err != nil {
+			t.Fatalf("fit on one output: %v", err)
+		}
+		whole, err := one.PredictProbaOutputs(x)
+		if err != nil || len(whole) != 1 || whole[0].Rows != 12 || whole[0].Cols != counts[0] {
+			t.Errorf("one output: %d parts (%v), want one %d x %d", len(whole), err, 12, counts[0])
+		}
+	})
+	t.Run("RadiusNeighborsClassifier.predict_proba", func(t *testing.T) {
+		x := &Matrix[float64]{Rows: 12, Cols: 3, Data: []float64{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}}
+		y := &Matrix[float64]{Rows: 12, Cols: 2, Data: []float64{0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0}}
+		counts := []int{2, 3}
+		m, err := NewRadiusNeighborsClassifier()
+		if err != nil {
+			t.Skipf("RadiusNeighborsClassifier: %v", err)
+		}
+		if err := m.Fit(x, y); err != nil {
+			t.Fatalf("fit on 2 outputs: %v", err)
+		}
+		parts, err := m.PredictProbaOutputs(x)
+		if err != nil {
+			t.Fatalf("PredictProbaOutputs: %v", err)
+		}
+		if _, err := m.PredictProba(x); err == nil {
+			t.Errorf("PredictProba answered a fit of 2 outputs; want a refusal naming PredictProbaOutputs")
+		}
+		if len(parts) != len(counts) {
+			t.Fatalf("%d parts, want %d", len(parts), len(counts))
+		}
+		for j, p := range parts {
+			if p.Rows != 12 || p.Cols != counts[j] {
+				t.Errorf("part %d is %d x %d, want %d x %d", j, p.Rows, p.Cols, 12, counts[j])
+			}
+		}
+		one, err := NewRadiusNeighborsClassifier()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := one.Fit(x, Vector([]float64{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0})); err != nil {
+			t.Fatalf("fit on one output: %v", err)
+		}
+		whole, err := one.PredictProbaOutputs(x)
+		if err != nil || len(whole) != 1 || whole[0].Rows != 12 || whole[0].Cols != counts[0] {
+			t.Errorf("one output: %d parts (%v), want one %d x %d", len(whole), err, 12, counts[0])
+		}
+	})
+	_ = t
 }

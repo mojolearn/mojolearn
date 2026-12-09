@@ -311,6 +311,34 @@ def parseShard (args : List String) : Nat × Nat :=
   | _ :: rest => parseShard rest
   | [] => (1, 1)
 
+/-- Lane adapter-split-key: a fit on rows x outputs labels answers a split method (split_by_attribute) as a list of one
+rows x k_j array per output, k_j the core's counts (Runtime.split, the cut the generated method applies); one output
+answers the whole rows x k array. -/
+def testSplit (s : SplitCase) : IO Unit := do
+  let X := NDArray.ofFloatArray ⟨s.x⟩ #[s.rows, s.cols]
+  let Y := NDArray.ofFloatArray ⟨s.y⟩ #[s.rows, s.outputs]
+  let m ← Estimator.make s.estimator
+  m.fit X (some Y)
+  let answer ← m.call s.method (some X)
+  let cut ← Runtime.split m answer s.countsAttribute
+  let parts ← match cut with
+    | .list ps => pure ps
+    | _ => throw (IO.userError s!"{s.estimator}.{s.method}: the answer of {s.outputs} outputs is not a list")
+  check (parts.size == s.outputs) s!"{s.estimator}.{s.method}: {parts.size} parts, want {s.outputs}"
+  for j in [0:parts.size] do
+    let shape : Array Nat := match parts[j]! with
+      | .array p => p.shape
+      | _ => #[]
+    check (shape == #[s.rows, s.counts[j]!]) s!"{s.estimator}.{s.method}: part {j} is {shape}"
+  let first := NDArray.ofFloatArray ⟨(Array.range s.rows).map fun i => s.y[i * s.outputs]!⟩ #[s.rows]
+  let one ← Estimator.make s.estimator
+  one.fit X (some first)
+  let whole ← Runtime.split one (← one.call s.method (some X)) s.countsAttribute
+  let shape : Array Nat := match whole with
+    | .array p => p.shape
+    | _ => #[]
+  check (shape == #[s.rows, s.counts[0]!]) s!"{s.estimator}.{s.method} of one output is {shape}, not one array"
+
 end Mojolearn.Tests
 
 open Mojolearn.Tests in
@@ -343,6 +371,8 @@ def main (args : List String) : IO UInt32 := do
     runOne t "containers, explicit folds, named-value classes (lane forms-b)" testFormsB
     runOne t "a Table X laid out as the header says (lane forms-c)" testTable
     runOne t "verify and coverage" testVerify
+    for s in splitCases do
+      runOne t s!"{s.estimator}.{s.method}: one array per output (split_by_attribute)" (testSplit s)
     runOne t "conformance: every generated class has a case or a reason" do
       check (cases.size > 0) "the replay has no case"
       let covered := cases.map (·.estimator) ++ skipped.map (·.1)

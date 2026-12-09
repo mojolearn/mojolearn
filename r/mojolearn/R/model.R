@@ -1320,7 +1320,8 @@ is_live <- function(model) {
   if (length(keywords) > 0L || is.null(X) || form == .ml_outputs[["result"]] || outs$n > 1L || !is.null(meth$call)) {
     out <- .ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps)
     # lane W2-GEN (feature 6): a method returning Python's result object (the manifest's "result_object")
-    return(if (is.null(meth$result_object)) out else .ml_result_object(model, meth))
+    if (!is.null(meth$result_object)) return(.ml_result_object(model, meth))
+    return(.ml_split_outputs(state, meth, out))
   }
   if (form == .ml_outputs[["scalar"]]) {
     return(.ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps),
@@ -1329,7 +1330,26 @@ is_live <- function(model) {
   # m[[7L]]: the method's query (-1 none; ABI 8), handed to the core as the call's query field
   out <- .ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps), newdata = X),
                      state)
-  .ml_output(model, method, m[[6L]], out, X)
+  .ml_split_outputs(state, meth, .ml_output(model, method, m[[6L]], out, X))
+}
+
+# lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule, one for
+# every adapter): a split method's (n, sum k_j) answer as one matrix (one output) or a list of one (n, k_j) matrix per
+# output, k_j the values of the fitted integer attribute `split_by` the core answers (read once per call; NULL, Python's
+# None, for a k-NN classifier fitted on one output: the answer whole). Counts that do not cover the answer's columns
+# are refused in words. Only the offsets are computed here; R has no column view, so each part is one copy of its
+# columns (the whole answer is not copied again). A method without the key returns its answer as it is.
+.ml_split_outputs <- function(state, meth, out) {
+  if (is.null(meth$split_by) || !is.matrix(out)) return(out)
+  read <- .Call(C_ml_attribute, state, meth$split_by)
+  if (is.null(read)) return(out)
+  ks <- as.integer(read)
+  if (sum(ks) != ncol(out)) {
+    stop(sprintf("RuntimeError: mojolearn: the per-output counts of %s cover %d of the answer's %d columns",
+                 meth$split_by, sum(ks), ncol(out)), call. = FALSE)
+  }
+  ends <- cumsum(ks)
+  lapply(seq_along(ks), function(j) out[, seq_len(ks[[j]]) + (ends[[j]] - ks[[j]]), drop = FALSE])
 }
 
 # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's form, called with

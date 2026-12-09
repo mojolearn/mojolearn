@@ -191,6 +191,23 @@ def load (p : LoadParams := {}) (kwargs : Kwargs := #[]) : IO ParallelCausalLM :
 
 end ParallelCausalLM
 
+namespace Checkpoint
+
+/-- The parameters of `Checkpoint.open` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Open_Params where
+  /-- The checkpoint file or directory. Required. -/
+  path : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Open_Params.toArgs (p : Open_Params) : Array (String × Arg) :=
+  #[("path", p.path)]
+
+/-- Open a checkpoint: a .safetensors file, or a directory holding model.safetensors, or model.safetensors.index.json and its shards. (Python's `Checkpoint.open`; its parameters and `kwargs` by Python name.) Its core name is `Checkpoint.open`. -/
+def open_ (p : Open_Params := {}) (kwargs : Kwargs := #[]) : IO Checkpoint := do
+  return ⟨← Runtime.construct "Checkpoint.open" (Runtime.given p.toArgs kwargs) Option.none⟩
+
+end Checkpoint
+
 namespace Tokenizer
 
 /-- The parameters of `Tokenizer.from_pretrained` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/

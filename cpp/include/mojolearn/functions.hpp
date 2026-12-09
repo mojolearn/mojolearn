@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(781838398443343234LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1136416063521475032LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -5843,9 +5843,57 @@ inline AnyArray matmul(const Input &a, const Input &b, const matmul_params &para
 }
 
 
-// LEFT: SmallByteLanguageModelTrainer.parameter_registry: cpp_template: function 'SmallByteLanguageModelTrainer.parameter_registry' is not a C++ identifier
 
-// LEFT: LanguageModelTrainer.parameter_registry: cpp_template: function 'LanguageModelTrainer.parameter_registry' is not a C++ identifier
+/// The parameters of SmallByteLanguageModelTrainer.parameter_registry (Python's names); a field left unset is not sent: the core's default applies.
+struct SmallByteLanguageModelTrainer_parameter_registry_params {
+    /// estimator or None, default None: Model dimensions (a ByteLanguageModelConfig); None uses the defaults.
+    std::optional<Value> shape;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (shape) pack_values.add("shape", *shape);
+        return pack_values;
+    }
+};
+
+/// Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
+/// Python: SmallByteLanguageModelTrainer.parameter_registry(shape=None). Returns the array registry (U8 [m]). Its core name is `SmallByteLanguageModelTrainer.parameter_registry`.
+inline AnyArray SmallByteLanguageModelTrainer_parameter_registry(const SmallByteLanguageModelTrainer_parameter_registry_params &params = SmallByteLanguageModelTrainer_parameter_registry_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("SmallByteLanguageModelTrainer.parameter_registry");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of LanguageModelTrainer.parameter_registry (Python's names); a field left unset is not sent: the core's default applies.
+struct LanguageModelTrainer_parameter_registry_params {
+    /// estimator or None, default None: Model dimensions (a LanguageModelConfig); None uses the defaults.
+    std::optional<Value> shape;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (shape) pack_values.add("shape", *shape);
+        return pack_values;
+    }
+};
+
+/// Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry).
+/// Python: LanguageModelTrainer.parameter_registry(shape=None). Returns the array registry (U8 [m]). Its core name is `LanguageModelTrainer.parameter_registry`.
+inline AnyArray LanguageModelTrainer_parameter_registry(const LanguageModelTrainer_parameter_registry_params &params = LanguageModelTrainer_parameter_registry_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("LanguageModelTrainer.parameter_registry");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
 
 namespace lm_corpus {
 
@@ -12594,7 +12642,33 @@ inline Outputs gradcheck(const std::vector<Input> &inputs, const gradcheck_param
 
 } // namespace ops
 
-// LEFT: ops.BatchSource.seal: cpp_template: function 'BatchSource.seal' is not a C++ identifier
+namespace ops {
+
+/// The parameters of BatchSource.seal (Python's names); a field left unset is not sent: the core's default applies.
+struct BatchSource_seal_params {
+    /// str, required: The shard directory.
+    std::optional<Value> path;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (path) pack_values.add("path", *path);
+        return pack_values;
+    }
+};
+
+/// Write the content digests of a shard directory's index once, so a training position can be bound to these shards (Program.save_training(source=), Session.load_training(source=), BatchSource.load_state_dict).
+/// Python: BatchSource.seal(path). Returns the number result. Its core name is `BatchSource.seal`.
+inline double BatchSource_seal(const BatchSource_seal_params &params = BatchSource_seal_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("ops.BatchSource.seal");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.scalar(std::size_t{0});
+}
+
+} // namespace ops
 
 namespace training {
 

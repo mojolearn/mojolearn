@@ -258,6 +258,22 @@ def test_a_target_axis(case):
         assert np.asarray(model.intercept_).size == 2
 
 
+@pytest.mark.parametrize("split", getattr(C, "SPLIT_CASES", []),
+                         ids=[s["estimator"] for s in getattr(C, "SPLIT_CASES", [])])
+def test_split_outputs(split):
+    """Lane adapter-split-key: a fit on rows x outputs labels answers the split method (split_by_attribute) as one
+    (rows, k_j) array per output, k_j the core's per-output counts; the parts are the whole answer's columns in turn."""
+    X = np.asarray(split["x"], dtype=np.float64).reshape(split["rows"], split["cols"])
+    Y = np.asarray(split["y"], dtype=np.float64).reshape(split["rows"], split["outputs"])
+    model = estimator_class(split["estimator"])().fit(X, Y)
+    parts = getattr(model, split["method"])(X)
+    assert isinstance(parts, list) and len(parts) == split["outputs"]
+    assert [p.shape for p in parts] == [(split["rows"], k) for k in split["counts"]]
+    # one output: the whole (rows, k) array, no cut
+    whole = estimator_class(split["estimator"])().fit(X, Y[:, 0])
+    assert getattr(whole, split["method"])(X).shape == (split["rows"], split["counts"][0])
+
+
 @pytest.mark.parametrize("case", C.CASES, ids=IDS)
 def test_digest_device_and_numeric_mode(case):
     fx = C.FIXTURES[case["fixture"]]

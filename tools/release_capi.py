@@ -18,13 +18,13 @@ bindings/merged_build.sh, the per-binding legs, the identity tables) is built, p
 tools/ops/capi_wheel.py audit refuses a wheel that carries any of it.
 
 THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a step is done when its output checks out)
-  freeze-version    the version source (capi/VERSION: the file tools/ops/gen_member_schema.py reads),
+  freeze-version    the version source (capi/VERSION.txt: the file tools/ops/gen_member_schema.py reads),
                     capi/mojolearn_api.json "package_version" and the
                     adapter's __version__ (python_capi/mojolearn_capi/_generated_constants.py) all say <version>;
                     otherwise the source is edited and the two generators are run (gen_member_schema.py, then
                     gen_adapters.py for every language: every adapter carries the version), then
                     tools/ops/check_versions.py --write sets the Rust / Julia / R / C++ package manifests; every place
-                    that states the version is checked against capi/VERSION (check_versions.py)
+                    that states the version is checked against capi/VERSION.txt (check_versions.py)
   freeze-changelog  CHANGELOG.md has `## <version>` (the prose is the releaser's: a missing entry stops here)
   freeze-commit     the files above committed if they changed, pushed; HEAD frozen as the source commit (clean tree)
   native-checks     .github/workflows/native-checks.yml (suite=checks, the CPU column) on the free GitHub runners for the
@@ -180,10 +180,10 @@ def newest_tag(prefix):
 
 
 def version_file():
-    """The file the version is written in: capi/VERSION, one line, the one tools/ops/gen_member_schema.py reads. (The
+    """The file the version is written in: capi/VERSION.txt, one line, the one tools/ops/gen_member_schema.py reads. (The
     fallback to the old package's bindings/mojolearn/_version.py went with bindings/: lane leftovers-tools,
     2026-12-09.)"""
-    return ROOT / "capi" / "VERSION"
+    return ROOT / "capi" / "VERSION.txt"
 
 
 def read_versions():

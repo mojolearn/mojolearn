@@ -36,7 +36,11 @@ rank "any" / [2, 3]; the dtypes U8 / U32 / I8 / C64 / C128 / BF16 and datetimes 
 NAMES (one rule; a collision is refused by the generator, never resolved silently):
     Pascal(s) = the parts of s split at "_" and ".", each with its first letter upper-cased, joined (n_clusters ->
     NClusters, n_features_in_ -> NFeaturesIn, metrics.r2_score -> MetricsR2Score).
-    an estimator type: its Python class name as it is (KMeans); its constructor New + it; its restore Restore + it;
+    (lane adapter-names: Pascal and lowerCamel run on names.plain's form, and every whole name passes go_name =
+    names.ident("go", ...), the one name rule of every adapter; identifiers() answers them to
+    tools/ops/check_adapter_names.py)
+    an estimator type: its Python class name as it is (KMeans), Pascal of a core name that is not a Go type name
+    (make_scorer -> MakeScorer, its doc saying the core name); its constructor New + it; its restore Restore + it;
     a parameter option: <Estimator> + Pascal(param) (KMeansNClusters); its None form + "None";
     a method: Pascal(method) (fit_predict -> FitPredict), its positional arguments the manifest's `positional`
     order of X and y (go_positional), its keyword options <Estimator> + Pascal(method) + Pascal(param)
@@ -65,6 +69,7 @@ import json
 import math
 import re
 
+from adapter_templates import names as naming
 from adapter_templates import plan
 
 LANG = "go"
@@ -153,13 +158,11 @@ GO_SINGLE = {
     "estimator": ("Estimator", "Nested(v)"),
     "estimator_list": ("...ListItem", "NestedList(v...)"),
 }
-GO_KEYWORDS = {"break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for",
-               "func", "go", "goto", "if", "import", "interface", "map", "package", "range", "return", "select",
-               "struct", "switch", "type", "var"}
-GO_PREDECLARED = {"any", "append", "bool", "byte", "cap", "clear", "close", "comparable", "complex", "copy",
-                  "delete", "error", "false", "float32", "float64", "imag", "int", "int32", "int64", "iota", "len",
-                  "make", "max", "min", "new", "nil", "panic", "print", "println", "real", "recover", "rune",
-                  "string", "true", "uint", "opts"}
+# lane adapter-names: Go's words are the one table of adapter_templates/names.py (RESERVED["go"], GO_PREDECLARED);
+# the template keeps only its own local: a wrapper's variadic `opts`, which no argument may take
+GO_KEYWORDS = naming.RESERVED["go"]
+GO_LOCALS = frozenset({"opts"})
+GO_PREDECLARED = naming.GO_PREDECLARED | GO_LOCALS
 # the skip kinds of capi/tests/conformance.json with no case (r_template.py WHOLE_SKIPS)
 WHOLE_SKIPS = ("c_pending", "unrouted", "spec", "nested", "own_smoke")  # lanes E1a / W1C-GEN
 REFUSED_BY_NAME = ("c_pending", "unrouted")
@@ -168,14 +171,29 @@ SKIP_NUMBERS = {5: "nested", 6: "own_smoke"}
 
 
 def pascal(name):
-    parts = [p for p in re.split(r"[_.]+", str(name)) if p]
+    """Pascal case of a core name after the name rule's steps 1 to 3 (names.plain: a dot joins with "_", any other
+    character outside [A-Za-z0-9_] is "_", a digit first takes "n"), so a dash, a dot or a digit never reaches Go."""
+    if not str(name):
+        return ""
+    parts = [p for p in naming.plain(LANG, name).split("_") if p]
     return "".join(p[0].upper() + p[1:] for p in parts)
+
+
+def go_name(converted, kind):
+    """THE GO NAME RULE (lane adapter-names): every identifier this template writes from a manifest name is its case
+    conversion (pascal / lower_camel) passed through names.ident("go", ..., kind): an exported name is never a word
+    of Go; an unexported one (a hidden method, an argument) takes "Arg" while it is a keyword or a predeclared name."""
+    return naming.ident(LANG, converted, kind) if converted else converted
 
 
 def lower_camel(name):
     s = pascal(name)
-    s = s[:1].lower() + s[1:]
-    return s + "Arg" if s in GO_KEYWORDS or s in GO_PREDECLARED else s
+    if not s:
+        return s
+    s = go_name(s[:1].lower() + s[1:], "param")
+    while s in GO_LOCALS:
+        s += "Arg"
+    return s
 
 
 # lane ADAPTER-FIX (2026-12-06; the identity run's Go compile: functions_generated.go "no new variables on left side
@@ -192,6 +210,7 @@ def go_arg(name, names, fixed=()):
         s = "arg" + pascal(name)
     while s in GO_KEYWORDS or s in GO_PREDECLARED or s in names.seen or s in fixed:
         s += "Arg"
+    names.args.append((names.current, name, s))  # identifiers(): the argument in its wrapper's scope
     return s
 
 
@@ -247,6 +266,11 @@ class Names:
         # estimator); estimators_go forgets those of an estimator it LEFTs (their declaration went with it)
         self.records = {}
         self.wrapped = []  # the estimator types made (estimatorWrappers)
+        # lane adapter-names (identifiers()): the wrapper being written ("type:<T>" / "func:<path>"), every argument
+        # go_arg gave in it, and every field of a struct of reads
+        self.current = "package"
+        self.args = []
+        self.fields = []
 
     def take(self, ident, origin):
         if not IDENT.match(ident):
@@ -301,8 +325,24 @@ def go_method_name(m):
     Pascal of its PUBLIC name (offer.public_name: MCMC's fit is Python's `run`, Go's Run)."""
     if m["hidden"]:
         # lane adapt2 (nn2b2 W2): the adapter's own call (bind_params through Model.bindHeld): unexported
-        return lower_first(pascal(m["public"]))
-    return PROTOCOL_NAMES.get(m.get("protocol")) or pascal(m["public"])
+        return go_name(lower_first(pascal(m["public"])), "method")
+    return PROTOCOL_NAMES.get(m.get("protocol")) or go_name(pascal(m["public"]), "method")
+
+
+def type_name(name):
+    """An estimator's Go type: its Python class name as it is (KMeans); a core name that is not a Go type name
+    (make_scorer, a dotted name) is Pascal of it (MakeScorer), and its type's doc says its core name
+    (names.renamed_doc). A name with a leading underscore stays as it is (refused by Names.take: private in the core's
+    Python surface, never exported)."""
+    name = str(name)
+    if IDENT.match(name) or name.startswith("_"):
+        return name
+    return go_name(pascal(name), "type")
+
+
+def accessor_name(a):
+    """The Go name of a fitted attribute's accessor: Pascal of its name (cluster_centers_ -> ClusterCenters)."""
+    return go_name(pascal(a["name"]), "attribute")
 
 
 def go_offer_reason(m):
@@ -478,7 +518,7 @@ def go_offered(plans):
         e["offered_methods"] = keep
         attrs = []
         for a in e["attributes"]:
-            go = pascal(a["name"])
+            go = accessor_name(a)
             why = attribute_reason(a)
             if why is None and go in taken:
                 why = "no accessor: its Go name %s meets %s; read it with Attribute" % (go, taken[go])
@@ -897,8 +937,16 @@ def method_go(t, m, var, call_options, record=None):
             labels += " Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16])."
         per = "one row per row of X" if "x" in args else "one row per value of y"
         ylab = " y holds the labels to transform (numbers, or Labels)." if y is not None else ""
-        lines.append("// %s returns the Python method %s's output%s, %s.%s%s%s" % (
-            go, m["name"], on, per, ylab, labels, opts))
+        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter; Go's return type is one Matrix): a split
+        # method keeps its one-Matrix form, which refuses a fit of several outputs naming <Method>Outputs (splitRefuse
+        # after the call: one sizing read), and gains <Method>Outputs, one Matrix per output
+        sb = plan.split_by_attribute(m)
+        if sb and not rt.startswith("*Matrix["):
+            raise ValueError("go_template: %s.%s is cut per output (split_by_attribute) but answers %s, not a Matrix"
+                             % (t, m["name"], rt))
+        split = go + "Outputs" if sb else None
+        lines.append("// %s returns the Python method %s's output%s, %s.%s%s%s%s" % (
+            go, m["name"], on, per, ylab, labels, opts, (" " + plan.split_doc(sb, split, "whole")) if sb else ""))
         lines.append("func (e *%s) %s(%sopts ...CallOption) (%s, error) {" % (t, go, formals, rt))
         if rt == "Array":
             lines.append("\treturn e.base().call(%s, %s, %s, opts)" % (var, x_arg, y_arg))
@@ -907,8 +955,30 @@ def method_go(t, m, var, call_options, record=None):
             lines.append("\tif err != nil {")
             lines.append("\t\treturn nil, err")
             lines.append("\t}")
+            if sb:
+                lines.append("\tif err := e.base().splitRefuse(%s, %s); err != nil {" % (
+                    go_str(sb), go_str(plan.split_refusal(t, m["name"], split))))
+                lines.append("\t\treturn nil, err")
+                lines.append("\t}")
             lines.append("\treturn out.(%s), nil" % rt)
         lines.append("}")
+        if sb:
+            # the per-output form (plan.py SPLIT rule): a Go Matrix is row-major with no stride, so each part is one
+            # copy of its columns (runtime.go splitColumns)
+            lines.append("")
+            lines.append("// %s returns the Python method %s's output%s as one Matrix per output of the fit. %s" % (
+                split, m["name"], on, plan.split_doc(sb, None, "parts")))
+            lines.append("func (e *%s) %s(%sopts ...CallOption) ([]%s, error) {" % (t, split, formals, rt))
+            lines.append("\tout, err := e.base().call(%s, %s, %s, opts)" % (var, x_arg, y_arg))
+            lines.append("\tif err != nil {")
+            lines.append("\t\treturn nil, err")
+            lines.append("\t}")
+            lines.append("\tks, err := e.base().splitCounts(%s)" % go_str(sb))
+            lines.append("\tif err != nil {")
+            lines.append("\t\treturn nil, err")
+            lines.append("\t}")
+            lines.append("\treturn splitColumns(out.(%s), ks, %s)" % (rt, go_str(sb)))
+            lines.append("}")
     lines.append("")
     return lines
 
@@ -1265,7 +1335,7 @@ def accessor_parts(a, known):
 
 def accessor_go(t, a, compose=None):
     """A fitted attribute's accessor; compose: (struct type, builder method) of a "compose" attribute (ABI 11)."""
-    go = pascal(a["name"])
+    go = accessor_name(a)
     doc = "// %s returns the fitted attribute %s: %s" % (go, a["name"], sentence(a.get("doc")))
     if compose is not None:
         struct, builder = compose
@@ -1291,6 +1361,8 @@ def record_go(names, t, struct, builder, fields, attrs, offered):
             "\tr := &%s{}" % struct]
     # gofmt's form: the field types in one column, aligned with blanks
     width = max([len(f) for f, _ in fields] or [0])
+    # identifiers(): each field its own core name (its position and source), so two fields of one Go name collide
+    names.fields += [("struct:%s" % struct, "%d:%s" % (k, src), field) for k, (field, (_, src)) in enumerate(fields)]
     for field, (kind, name) in fields:
         if kind == "param":
             ty, expr = "any", "e.base().Param(%s)" % go_str(name)
@@ -1299,7 +1371,7 @@ def record_go(names, t, struct, builder, fields, attrs, offered):
             if expr == "nil, nil":
                 ty, expr = "Array", None
             else:
-                expr = "e.%s()" % pascal(name)
+                expr = "e.%s()" % accessor_name(attrs[name])
         else:
             ty, expr = "Array", "e.base().Attribute(%s)" % go_str(name)
         decl.append("\t%s %s" % (field.ljust(width), ty))
@@ -1312,13 +1384,15 @@ def record_go(names, t, struct, builder, fields, attrs, offered):
 
 def estimator_go(names, e):
     """The Go of one offered estimator, and its info variable."""
-    t = names.take(e["name"], "estimator %s" % e["name"])
+    t = names.take(type_name(e["name"]), "estimator %s" % e["name"])
+    names.current = "type:%s.New" % t  # one wrapper, one argument scope (New<T>)
     if not t[0].isupper():
         raise ValueError("go_template: estimator %s does not start with a capital letter: add a naming rule" % t)
     lc = lower_first(t)
     info = names.take(lc + "Info", "estimator %s (its data)" % t)
     new = names.take("New" + t, "estimator %s (its constructor)" % t)
-    out = ["// %s is %s" % (t, sentence(e["doc"])), "//",
+    renamed = [] if t == e["name"] else ["//", "// " + naming.renamed_doc(e["name"], t)]
+    out = ["// %s is %s" % (t, sentence(e["doc"]))] + renamed + ["//",
            "// Make it with %s; its options are the %s* functions below, and a parameter not given takes the core's "
            "default. Its family has kernels for the devices %s and the numeric modes %s; a program runs on the "
            "column of the core library it is linked with (see Column)." % (
@@ -1416,6 +1490,7 @@ def estimator_go(names, e):
         # (deleted: deliverNamed, the second call)
         nn = names.take("New" + t + "Named" + pascal(p["name"]), "estimator %s (its %s given as named arrays)" % (
             t, p["name"]))
+        names.current = "type:%s.%s" % (t, nn)  # one wrapper, one argument scope
         others = [x for x in required if x["name"] != p["name"]]
         nformals, nsends = ["named map[string]Array"], ["With(%s, namedCounts(named))" % go_str(p["name"])]
         for x in others:
@@ -1494,6 +1569,7 @@ def estimator_go(names, e):
             fields = [(pascal(x), ("attr", x)) for x in ro.get("attributes", [])]
             record = record_struct(names, out, t, ro.get("class") or "Result", fields, attrs, offered_attrs)
         if m["call_form"] == "admit":
+            names.current = "type:%s.%s" % (t, go_method_name(m))  # one wrapper, one argument scope
             out += admit_method_go(names, t, m, var, call_made, list(call_made.values()))
         else:
             out += method_go(t, m, var, list(call_made.values()) + input_made, record)
@@ -1580,12 +1656,14 @@ def estimators_go(plans, names):
         # lane wire-gen (C56): "<Class>.<method>" is New<Class><Method>: the state made by the ENTRY's name (its own
         # params and checks), a state of <Class>
         cls, method = e["constructs"]
+        names.current = "func:%s" % e["name"]
         if cls not in names.wrapped:
             out += ["// LEFT: %s: its class %s has no Go type in this file" % (e["name"], cls), ""]
             continue
         try:
-            new = names.take("New" + cls + pascal(method), "constructor %s" % e["name"])
-            options, made = option_funcs(names, cls + pascal(method), "constructor %s" % e["name"], e["params"],
+            tcls = type_name(cls)
+            new = names.take("New" + tcls + pascal(method), "constructor %s" % e["name"])
+            options, made = option_funcs(names, tcls + pascal(method), "constructor %s" % e["name"], e["params"],
                                          "Option", "With")
             formals, sends = [], []
             fixed = {"opts"}
@@ -1600,10 +1678,10 @@ def estimators_go(plans, names):
             continue
         start = "append([]Option{%s}, opts...)" % ", ".join(sends) if sends else "opts"
         out += ["// %s is Python's %s.%s(...): %s" % (new, cls, method, sentence(e.get("doc"))),
-                "func %s(%s) (*%s, error) {" % (new, ", ".join(formals + ["opts ...Option"]), cls),
+                "func %s(%s) (*%s, error) {" % (new, ", ".join(formals + ["opts ...Option"]), tcls),
                 "\tm_, err_ := newModel(%s, %s)" % (go_str(e["name"]), start),
                 "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
-                "\treturn &%s{m_}, nil" % cls, "}", ""]
+                "\treturn &%s{m_}, nil" % tcls, "}", ""]
         out += options
     out.append("// estimatorInfos lists every estimator of this file (the conformance tests find them by name).")
     out += go_list("estimatorInfos", "*estimatorInfo", ["\t%s," % i for i in infos])
@@ -1614,7 +1692,7 @@ def estimators_go(plans, names):
                "has no type for.")
     out += ["func estimatorWrapper(class string, m *Model) Estimator {", "\tswitch class {"]
     for n in names.wrapped:
-        out += ["\tcase %s:" % go_str(n), "\t\treturn &%s{m}" % n]
+        out += ["\tcase %s:" % go_str(n), "\t\treturn &%s{m}" % type_name(n)]
     out += ["\t}", "\treturn nil", "}", ""]
     return "\n".join(out).rstrip("\n") + "\n"
 
@@ -1644,11 +1722,13 @@ def go_rank(a):
 
 
 def function_name(f):
-    return pascal(f["module"]) + pascal(f["name"]) if f.get("module") else pascal(f["name"])
+    """Pascal(module) + Pascal(name); a scoped core name (Class.method) joins its parts (Pascal splits at the dot)."""
+    return go_name(pascal(f["module"]) + pascal(f["name"]) if f.get("module") else pascal(f["name"]), "function")
 
 
 def function_go(names, f):
     go = names.take(function_name(f), "function %s" % f["path"])
+    names.current = "func:%s" % f["path"]
     var = names.take("fn" + go, "function %s (its data)" % f["path"])
     arrays = {a["name"]: a for a in f["arrays"]}
     order = [s["name"] for s in f["signature"] if s["array"]]
@@ -1806,7 +1886,7 @@ def functions_go(plans, names):
 
 def _go_field(name):
     """A Go field name of a manifest column: "not_on_column" NotOnColumn."""
-    return "".join(part[:1].upper() + part[1:] for part in name.split("_"))
+    return go_name(pascal(name), "field")
 
 
 def verify_go(verify, names):
@@ -1964,6 +2044,7 @@ def constants_go(plans, names):
             left.append((where, None, "Go: no constant form for its value"))
             continue
         stem = pascal(c["module"]) + pascal(c["name"].lower()) if c.get("module") else pascal(c["name"].lower())
+        stem = go_name(stem, "constant")
         # naming rule: Go has one name space per package, and Pascal case drops the case that tells Python's
         # linalg.PROFILE (the constant) from linalg.profile (the function): the constant takes "Value"
         # (LinalgProfile the function, LinalgProfileValue the constant); its doc line states its Python name
@@ -2126,6 +2207,8 @@ def conformance_go(conformance, plans, function_vars, function_conformance, left
     out = header("capi/tests/conformance.json", "The language-neutral conformance cases as Go data; conformance_test.go "
                  "replays them.", [(name, None, why) for name, why in skipped if why not in WHOLE_SKIPS]
                  + [(name, None, "LEFT: %s" % why) for name, why in refusal_left])
+    # (lane adapter-split-key: TestSplitOutputsGenerated below is a test of its own)
+    out += ['import "testing"', ""]
     out += ["const conformanceSchemaHash int64 = %d" % int(conformance["schema_hash"]), ""]
     out += go_list("conformanceFixtures", "conformanceFixture", [fixture_go(k, v) for k, v in fixtures.items()])
     out += go_list("conformanceSkipped", "conformanceSkip",
@@ -2156,7 +2239,62 @@ def conformance_go(conformance, plans, function_vars, function_conformance, left
                         "true" if e.get("before_fit") else "false"))
     out += go_list("conformanceCases", "conformanceCase", rows)
     out += go_list("functionCases", "functionCase", function_cases_go(plans, function_vars, function_conformance))
+    out += split_cases_go(conformance, by_name)
     return "\n".join(out).rstrip("\n") + "\n"
+
+
+def split_cases_go(conformance, by_name):
+    """Lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute) as one generated test,
+    TestSplitOutputsGenerated: each case fits its type on the rows x outputs y and calls the method's per-output form
+    (`<Method>Outputs`), checking the parts' count and shapes, and that a one-output fit gives one part, the whole."""
+    out = ["// TestSplitOutputsGenerated replays the per-output cut of a split method (split_by_attribute, lane",
+           "// adapter-split-key) through the generated types.",
+           "func TestSplitOutputsGenerated(t *testing.T) {"]
+    for c in conformance.get("split_outputs") or []:
+        est = by_name.get(c["estimator"])
+        m = None
+        if est is not None:
+            m = next((x for x in est["offered_methods"] if x["name"] == c["method"] and x.get("split_by_attribute")
+                      and x["output"]["form"] == "rows" and not labels_output(x["output"])
+                      and go_positional(x) == ["x"]), None)
+        if m is None:
+            out.append("\t// LEFT: %s.%s: no Go per-output form" % (c["estimator"], c["method"]))
+            continue
+        t, rows, cols, k = est["name"], int(c["rows"]), int(c["cols"]), int(c["outputs"])
+        fn = go_method_name(m) + "Outputs"
+        first = [c["y"][i * k] for i in range(rows)]
+        out += ["\tt.Run(%s, func(t *testing.T) {" % go_str("%s.%s" % (c["estimator"], c["method"])),
+                "\t\tx := &Matrix[float64]{Rows: %d, Cols: %d, Data: []float64{%s}}" % (
+                    rows, cols, ", ".join(go_float(v) for v in c["x"])),
+                "\t\ty := &Matrix[float64]{Rows: %d, Cols: %d, Data: []float64{%s}}" % (
+                    rows, k, ", ".join(go_float(v) for v in c["y"])),
+                "\t\tcounts := []int{%s}" % ", ".join(str(int(v)) for v in c["counts"]),
+                "\t\tm, err := New%s()" % t,
+                "\t\tif err != nil {", "\t\t\tt.Skipf(\"%s: %%v\", err)" % t, "\t\t}",
+                "\t\tif err := m.Fit(x, y); err != nil {", "\t\t\tt.Fatalf(\"fit on %d outputs: %%v\", err)" % k, "\t\t}",
+                "\t\tparts, err := m.%s(x)" % fn,
+                "\t\tif err != nil {", "\t\t\tt.Fatalf(\"%s: %%v\", err)" % fn, "\t\t}",
+                # (the SPLIT rule: the one-Matrix form refuses a fit of several outputs, naming this method)
+                "\t\tif _, err := m.%s(x); err == nil {" % go_method_name(m),
+                "\t\t\tt.Errorf(\"%s answered a fit of %d outputs; want a refusal naming %s\")" % (go_method_name(m), k, fn),
+                "\t\t}",
+                "\t\tif len(parts) != len(counts) {",
+                "\t\t\tt.Fatalf(\"%d parts, want %d\", len(parts), len(counts))",
+                "\t\t}",
+                "\t\tfor j, p := range parts {",
+                "\t\t\tif p.Rows != %d || p.Cols != counts[j] {" % rows,
+                "\t\t\t\tt.Errorf(\"part %%d is %%d x %%d, want %%d x %%d\", j, p.Rows, p.Cols, %d, counts[j])" % rows,
+                "\t\t\t}", "\t\t}",
+                "\t\tone, err := New%s()" % t,
+                "\t\tif err != nil {", "\t\t\tt.Fatal(err)", "\t\t}",
+                "\t\tif err := one.Fit(x, Vector([]float64{%s})); err != nil {" % ", ".join(go_float(v) for v in first),
+                "\t\t\tt.Fatalf(\"fit on one output: %v\", err)", "\t\t}",
+                "\t\twhole, err := one.%s(x)" % fn,
+                "\t\tif err != nil || len(whole) != 1 || whole[0].Rows != %d || whole[0].Cols != counts[0] {" % rows,
+                "\t\t\tt.Errorf(\"one output: %%d parts (%%v), want one %%d x %%d\", len(whole), err, %d, counts[0])" % rows,
+                "\t\t}", "\t})"]
+    out += ["\t_ = t", "}", ""]
+    return out
 
 
 def fit_form_name(e):
@@ -2306,6 +2444,40 @@ def inline_case_go(path, ic):
     expect = ", ".join(expect_go(x) for x in ic.get("expect", []))
     return ("{source: %s, values: []Option{%s}, arrays: []fnArray{%s}, expect: []functionExpect{%s}, refusal: %s}" % (
         go_str(ic.get("source") or ""), values, arrays, expect, go_str(ic.get("refusal") or "")))
+
+
+def identifiers(plans):
+    """THE NAMES THIS TEMPLATE WRITES (lane adapter-names; tools/ops/check_adapter_names.py): (scope, kind, core,
+    emitted) for every Go identifier render makes from the manifest, by the same functions in the same order (the
+    estimator, function and constant files are rendered into a recording Names, their text dropped). Scopes are Go's:
+    "package" (every name Names.take gave: types, constructors, options, functions, constants, their data
+    variables), "type:<T>" (one estimator type's method set: the embedded *Model's members, its methods and
+    accessors), "args:func:<path>" / "args:type:<T>" (one wrapper's arguments, go_arg: a namespace of their own)
+    and "struct:<S>" (a struct of reads' fields). The conformance test file's struct fields are the template's own fixed words, not manifest names."""
+    names = Names()
+    estimators_go(plans, names)
+    functions_go(plans, names)
+    constants_go(plans, names)
+    for ident, origin in names.seen.items():
+        if origin.startswith("the runtime"):
+            continue
+        # the core name is the origin's words (unique per take: Names.take refuses a second taker of one name)
+        yield ("package", "constant" if origin.startswith("constant") else "function", origin, ident)
+    for scope, core, emitted in names.args:
+        yield ("args:" + scope, "param", core, emitted)
+    for scope, core, emitted in names.fields:
+        yield (scope, "field", core, emitted)
+    estimators, _ = go_offered(plans)
+    for e in estimators:
+        if e["name"] in names.left_estimators or e["constructs"]:
+            continue
+        scope = "type:%s" % type_name(e["name"])
+        for member in sorted(MODEL_MEMBERS):
+            yield (scope, "method", "*Model.%s" % member, member)
+        for m in e["offered_methods"]:
+            yield (scope, "method", m["name"], go_method_name(m))
+        for a in e["go_attributes"]:
+            yield (scope, "attribute", a["name"] + " (attribute)", accessor_name(a))
 
 
 def render(manifest, conformance, function_conformance=None):

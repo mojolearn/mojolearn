@@ -1837,6 +1837,30 @@ struct Member(Movable):
             out.append(values[k])
         return out^
 
+    def split_counts(self, name: String) raises -> List[Int]:
+        """Lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule,
+        one for every adapter): the per-output column counts of a split method, the values of the fitted integer
+        attribute `name` read from the core once (its read, then one copy of its t values); an empty list when the core
+        answers it as Python's None (a fit on one output)."""
+        ref e = self._schema(name)[]
+        var attr = schema_attribute_read(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        var counts = List[Int]()
+        if attr.none:
+            return counts^
+        var words = List[Int64](length=attr.rows * attr.cols, fill=0)
+        if len(words) > 0:
+            schema_attribute_copy(attr, Int(words.unsafe_ptr()), len(words) * 8, MEMBER_I64)
+        for k in range(len(words)):  # small-loop(the fit's outputs, once per call)
+            counts.append(Int(words[k]))
+        return counts^
+
+    def split_refuse(self, name: String, text: String) raises:
+        """The SPLIT rule's typed form: a split method's one-array answer was just computed; a fit of several outputs
+        (attribute `name` not None) is refused with `text` (plan.py SPLIT_REFUSAL_TEXT, naming the per-output method).
+        One read per call; a one-output fit pays nothing else."""
+        if len(self.split_counts(name)) > 0:
+            raise Error(text)
+
     def attribute_optional(self, name: String) raises -> List[Optional[Int]]:
         """ABI 14 (NOT_IN_CORE rows 8, 9; lane adapters2): an int attribute whose items may be Python's None, in the
         core's PRESENTED FORM (core/member_present.mojo `member_present_attribute`): PRESENT_NONE an empty list
@@ -2081,6 +2105,44 @@ def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: In
     var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
     _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F32))
     return out^
+
+
+def split_columns_float32(whole: List[Float32], rows: Int, counts: List[Int], name: String) raises -> List[List[Float32]]:
+    """Lane adapter-split-key (tools/ops/adapter_templates/plan.py SPLIT rule): a split method's row-major
+    rows x (k_1 + ... + k_t) answer as one row-major rows x k_j List per output, k_j the core's counts
+    (`Member.split_counts` of attribute `name`); no counts (a one-output fit) give one part, the whole answer. Counts that
+    do not cover the answer's columns are refused in words. Offsets only; a flat List has no column view, so each part
+    is one copy of its columns (the answer is copied once in all)."""
+    return _split_columns[DType.float32](whole, rows, counts, name)
+
+
+def split_columns_float64(whole: List[Float64], rows: Int, counts: List[Int], name: String) raises -> List[List[Float64]]:
+    """`split_columns_float32` of a float64 answer."""
+    return _split_columns[DType.float64](whole, rows, counts, name)
+
+
+def _split_columns[D: DType](whole: List[Scalar[D]], rows: Int, counts: List[Int], name: String) raises -> List[List[Scalar[D]]]:
+    var parts = List[List[Scalar[D]]]()
+    if len(counts) == 0:
+        parts.append(whole.copy())
+        return parts^
+    var total = 0
+    for j in range(len(counts)):  # small-loop(the fit's outputs)
+        total += counts[j]
+    var cols = len(whole) // rows if rows > 0 else total
+    if total != cols or (rows > 0 and cols * rows != len(whole)):
+        raise Error("RuntimeError: mojolearn: the per-output counts of " + name + " cover " + String(total)
+            + " of the answer's " + String(cols) + " columns")
+    var at = 0
+    for j in range(len(counts)):  # driver-loop: over the fit's outputs
+        var k = counts[j]
+        var part = List[Scalar[D]](capacity=rows * k)
+        for i in range(rows):  # small-loop(the rows of one output's columns, one copy)
+            for c in range(k):  # small-loop(one row's columns of this output)
+                part.append(whole[i * total + at + c])
+        parts.append(part^)
+        at += k
+    return parts^
 
 
 def apply_float64(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:

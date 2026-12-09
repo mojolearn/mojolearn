@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 781838398443343234
+const CONFORMANCE_SCHEMA_HASH = 1136416063521475032
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -1742,6 +1742,14 @@ const CASES = Any[
 ]
 
 const NESTED_PARAMS = Tuple{String,String}[("RandomWalkMetropolis", "model"), ("HMC", "model"), ("NUTS", "model"), ("SplitConformalRegressor", "estimator"), ("SplitConformalClassifier", "estimator"), ("CrossConformalRegressor", "estimator"), ("ConformalizedQuantileRegressor", "estimator"), ("ParallelByteLanguageModelTrainer", "state"), ("Worker", "state"), ("Worker", "batches"), ("Worker", "trainer"), ("Worker", "lr_for_step"), ("BaggingClassifier", "estimator"), ("BaggingRegressor", "estimator"), ("AdaBoostClassifier", "estimator"), ("AdaBoostRegressor", "estimator"), ("GridSearchCV", "estimator"), ("RandomizedSearchCV", "estimator"), ("RFE", "estimator"), ("IterativeImputer", "estimator"), ("VotingClassifier", "estimators"), ("VotingRegressor", "estimators"), ("StackingClassifier", "estimators"), ("StackingClassifier", "final_estimator"), ("StackingRegressor", "estimators"), ("StackingRegressor", "final_estimator"), ("OneVsRestClassifier", "estimator"), ("CalibratedClassifierCV", "estimator"), ("MultiOutputRegressor", "estimator"), ("MultiOutputClassifier", "estimator"), ("TreeExplainer", "model"), ("KernelExplainer", "model"), ("PermutationExplainer", "model"), ("GaussianProcessRegressor", "kernel"), ("GaussianProcessClassifier", "kernel"), ("Sum", "k1"), ("Sum", "k2"), ("Product", "k1"), ("Product", "k2"), ("CausalLM", "plan"), ("ParallelCausalLM", "plan"), ("CausalLMState", "owner"), ("Mamba1DecodeSession", "block"), ("Mamba1DecodeSession", "state"), ("Mamba2DecodeSession", "block"), ("Mamba2DecodeSession", "state"), ("Mamba3DecodeSession", "block"), ("Mamba3DecodeSession", "state"), ("TransformerDecodeSession", "block"), ("TransformerDecodeSession", "state"), ("SGD", "lr_schedule"), ("Adam", "lr_schedule"), ("AdamW", "lr_schedule"), ("ParallelForestPredictor", "estimator"), ("ParallelQueries", "estimator"), ("ReferenceShardedNeighbors", "estimator"), ("ParticleFilter", "model")]
+const SPLIT_CASES = Any[
+  (estimator = "KNeighborsClassifier", method = "predict_proba", rows = 12, cols = 3, outputs = 2, counts = Int64[2, 3],
+   x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
+   y = Float64[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]),
+  (estimator = "RadiusNeighborsClassifier", method = "predict_proba", rows = 12, cols = 3, outputs = 2, counts = Int64[2, 3],
+   x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
+   y = Float64[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0])
+]
 
 # the functions' conformance, cases inline (capi/tests/function_conformance.json)
 # LEFT: chem.read_smiles: case 0 (bindings/mojolearn/chem.py:63-66 (the docstring's example: read_smiles(['CCO', 'c1ccccc1']) has n_molecules 2 and atom_ptr [0, 3, 9]); bond_ptr [0, 2, 8] (ethanol's two bonds, benzene's six ring bonds) by the same definition (chem.py:47-50)): a TEXT case array is a vector of texts

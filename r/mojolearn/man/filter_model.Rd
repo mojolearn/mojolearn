@@ -3,7 +3,7 @@
 \alias{filter_model}
 \alias{filter_model.mojolearn_model}
 \title{filter_model: fit a model}
-\description{Fits the model (the Python method filter) and returns the fitted one.}
+\description{Fits the model (the Python method filter) and returns the fitted one. Its core name is `filter`.}
 \usage{
 filter_model(model, ...)
 \method{filter_model}{mojolearn_model}(model, X = NULL, y = NULL, sample_weight = NULL, ...)
