@@ -90,7 +90,7 @@ from core.result_store import (
     ResultArray, result_item_bytes, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES,
 )
 from core.fitted_digest import fitted_digest_hex
-from core.member_families import MEMBER_FAMILY_LM_BYTE  # lane wire-core (lane LM2 W4)
+from core.member_families import MEMBER_FAMILY_LM_BYTE, MEMBER_FAMILY_NN_BLOCK  # lane wire-core (lane LM2 W4); fix-neural-2
 # rt4r2-walk: a META's nested members (`_meta_nested`, modelled on core/meta_admit_result.mojo `meta_nested_result`)
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CONFORMAL
 from core.member_abi import MEMBER_OP_FREE, MEMBER_BLOCK_FAMILY
@@ -615,6 +615,13 @@ def _admit(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises:
     # the four ANN indexes, refuses for a FITTED state: every digest of those seven was refused). The attribute reads
     # below go by each attribute's schema block, as mojolearn_estimator_attribute does. One Bool read.
     if record.fitted:
+        return
+    if plan.family == MEMBER_FAMILY_NN_BLOCK:
+        # fix-neural-2 (smoke 193a89cbe1: Mamba1/2/3State, TransformerState and the mamba model-file lanes refused
+        # "an NN_BLOCK state's blocks are read by name"): a block takes its weights by load_state_dict and a state is
+        # made by allocate_state, never by a fit, so `fitted` stays false; the member refuses every export BY INDEX
+        # (mamba/nn_block_member.mojo `_export`). Not probed: the attribute reads below go by name and refuse an empty
+        # block in the member's words. One compare
         return
     # an unfitted state (or one fitted at NEW, HostGBDT): refused by its export, in the member's words
     var probe = MemberCall(plan.route, state)
