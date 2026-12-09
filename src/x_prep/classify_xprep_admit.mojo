@@ -14,7 +14,7 @@ and 10 (a two-line shared-file edit listed in fam1-b-RESULT.md; this lane edits 
 THE DOOR'S ORDER (bindings/prep_classify_common_door.mojo `cls_x2d`, `encode_y`; bindings/gnb_member_public_door.mojo
 `nb_weights`; bindings/da_member_public_door.mojo `_da_count_refusal`):
   X      empty      bindings/admitted_input_unpack.mojo admit_x -> core/admitted_f32_plan.mojo
-                    `admitted_f32_shape_check` -> `admitted_empty_refuse` ("mojolearn: X is empty, shape ...")
+                    `admitted_empty_refuse` ("ValueError: mojolearn: X is empty, shape ...")
          finite     core/admitted_input.mojo `admitted_check_f32`: "Input X contains NaN or infinity" (no estimator
                     name: the x_prep doors call admit_x with name "X", not the named form)
          size       cls_x2d: "mojolearn: X exceeds the native Int32 indexing bound" (n > INT32_MAX // d)
