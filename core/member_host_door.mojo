@@ -143,7 +143,7 @@ from core.member_families import (
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST,
     MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_XDECOMP,
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
-    MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_NEIGHBORS, member_family_name,
+    MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_MLP, member_family_name,
 )
 # lane untangle-front (2026-12-09): the door's four family calls (the outlier label, TargetEncoder's splits and cv
 # capture, Sequential.layers) through core/seam_door_family.mojo: inlined direct calls in the single library, the
@@ -1199,9 +1199,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var nb_partial = labels and partial and plan.family == MEMBER_FAMILY_NAIVE_BAYES
     var early = takes_classes and not nb_partial
     var partial_count = 0
-    if partial and labels and call.y.cols > 1 and call.y.rows != 1:
+    if partial and labels and call.y.cols > 1 and call.y.rows != 1 and plan.family != MEMBER_FAMILY_MLP:
         # lane labels-2d: a partial_fit step takes one label column, refused in scikit-learn's words (`column_or_1d`)
-        # before any batch is coded; one Bool test for every fit, one compare for a labelled partial step
+        # before any batch is coded; one Bool test for every fit, one compare for a labelled partial step.
+        # MLPClassifier is not refused here (audit labels-2d D2): scikit-learn's MLP partial_fit takes a multilabel
+        # indicator y; this core never did, and its own path stands as before this lane (classes= first, then
+        # `member_labels_codes`' "fits one target column")
         raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(call.y.rows) + ", "
             + String(call.y.cols) + ") instead.")
     if early:
