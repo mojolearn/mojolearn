@@ -7,9 +7,16 @@ file refusals (`session_member_graph_new`) and `models.verify_catalog_entry` (au
 
 Python raises importers.UnsupportedModel, a ValueError, for the problems: the text here begins "ValueError:" (ABI 11:
 the class word) and an adapter raises its own UnsupportedModel class for a "cannot be imported" text. Once per import.
+
+THE SOURCE FIELD (lane gaps-core, 2026-12-09): the old importers.UnsupportedModel carried `.source`, the path (or
+source name) the import was given, beside `.problems` (e8b04101e1^ bindings/autograd_import_metadata_pyapi_door.mojo
+`_unsupported`: `fields[k_source] = source`). The problems refusal ends with the field line "@source: <source>"
+(core/refusal_fields.mojo); every adapter's generic refusal reader sets it as the exception's `source`, and the message
+before it is the old words unchanged.
 """
 from autograd.import_lower import OnnxImport, IMPORT_OK, IMPORT_BAD_VALUE, IMPORT_PROBLEMS, IMPORT_READ_FAILED
 from autograd.import_reader import onnx_info
+from core.refusal_fields import refusal_field
 
 
 def import_problems_text(names: List[String], ops: List[String], has_op: List[Bool], whys: List[String],
@@ -54,7 +61,7 @@ def import_refusal(r: OnnxImport, source: String) raises:
             ops.append(r.problems[i].op.copy())
             has_op.append(r.problems[i].has_op)
             whys.append(r.problems[i].why.copy())
-        raise Error(import_problems_text(names, ops, has_op, whys, source))
+        raise Error(import_problems_text(names, ops, has_op, whys, source) + refusal_field("source", source))
     if r.status == IMPORT_BAD_VALUE:
         raise Error("ValueError: the model graph: " + r.message)
     if r.status == IMPORT_READ_FAILED:
@@ -100,5 +107,5 @@ def onnx_reader_refusal(h: Int, path: String) raises:
             ops.append(info.strs[op].copy() if op >= 0 else String(""))
             whys.append(info.strs[info.words[at + 2]].copy())
             at += 3
-        raise Error(import_problems_text(names, ops, has_op, whys, path))
+        raise Error(import_problems_text(names, ops, has_op, whys, path) + refusal_field("source", path))
     raise Error("RuntimeError: the ONNX reader has another word layout")

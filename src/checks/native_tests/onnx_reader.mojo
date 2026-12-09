@@ -41,6 +41,7 @@ from autograd.import_reader import (
 )
 from autograd.import_refusal import onnx_reader_refusal
 from autograd.import_resolve import onnx_resolve
+from core.refusal_fields import refusal_field_value, refusal_message
 from checks.native_tests.testsuite_cases import check_cases, fixture_path, require
 
 comptime _FAMILY = "onnx_reader"
@@ -301,7 +302,11 @@ def _case(cid: String, rel: String, resolutions: Int, h: Int) raises:
         refused = True
         text = String(e)
     if refused:
-        _same("refusal\n" + text + "\n", _text(fixture_path(_FAMILY, expect + ".read")), cid + " read")
+        # the message is the old reader's words; a problems refusal also carries the old UnsupportedModel's
+        # `.source` as its field line (core/refusal_fields.mojo; lane gaps-core)
+        if text.find("cannot be imported:") >= 0:
+            require(refusal_field_value(text, "source") == path, cid + ": the refusal's source field is not the path")
+        _same("refusal\n" + refusal_message(text) + "\n", _text(fixture_path(_FAMILY, expect + ".read")), cid + " read")
         require(resolutions == 0, cid + ": refused, yet cases.txt names resolutions")
         return
     _same(_read_digest(h), _text(fixture_path(_FAMILY, expect + ".read")), cid + " read")
