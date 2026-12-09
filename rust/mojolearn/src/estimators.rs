@@ -209,7 +209,7 @@ use crate::runtime::{count_of, dict_of, output_reals, output_wholes, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 992435162037107693;
+pub const SCHEMA_HASH: i64 = 793820894157888962;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -77781,7 +77781,7 @@ impl LeavePOut {
     }
 
     /// `split` of the Python class, lazily: an iterator of one window of at most 4096 splits read from the core
-    /// at a time (`split_window`), each its named outputs (the `train` / `test` lists, nested).
+    /// at a time (`split_window`), each item one (train, test) split.
     pub fn split<'a>(&'a self, x: impl Into<View<'a>>) -> Result<Windows<'a>> {
         let x: View<'a> = x.into();
         let total = count_of(&self.get_n_splits(Some(x), None)?, "n_splits");
@@ -97942,6 +97942,8 @@ impl HostForest {
 
 /// THE CONFORMANCE RUNNER'S REGISTRY (test support, not part of the documented API): what the generated types
 /// are, which the one case file (src/capi/tests/conformance.cases) does not hold. Data and generic dispatch only.
+/// Compiled only with the `conformance` feature (tests/conformance.rs requires it).
+#[cfg(feature = "conformance")]
 #[doc(hidden)]
 pub mod registry {
     use crate::runtime::{MatrixView, Result, Value};

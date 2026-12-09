@@ -412,7 +412,7 @@ impl<'a> TrimPropensity<'a> {
     }
 }
 
-static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"trim_propensity", &[], &[], &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, ..OutputForm::BASE }]);
+static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"trim_propensity", &[], false, &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, ..OutputForm::BASE }]);
 
 /// Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
 ///
@@ -4781,7 +4781,7 @@ impl<'a> WoeBinning<'a> {
     }
 }
 
-static F_WOE_BINNING: FunctionCell = FunctionCell::formed(c"woe_binning", &[], &[], &[OutputForm { name: "splits", nested: true, ..OutputForm::BASE }, OutputForm { name: "n_splits", sizes: true, ..OutputForm::BASE }, OutputForm { name: "categories", nested: true, ..OutputForm::BASE }, OutputForm { name: "category_bins", nested: true, ..OutputForm::BASE }, OutputForm { name: "n_categories", sizes: true, ..OutputForm::BASE }]);
+static F_WOE_BINNING: FunctionCell = FunctionCell::formed(c"woe_binning", &[], false, &[OutputForm { name: "splits", nested: true, ..OutputForm::BASE }, OutputForm { name: "n_splits", sizes: true, ..OutputForm::BASE }, OutputForm { name: "categories", nested: true, ..OutputForm::BASE }, OutputForm { name: "category_bins", nested: true, ..OutputForm::BASE }, OutputForm { name: "n_categories", sizes: true, ..OutputForm::BASE }]);
 
 /// Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
 ///
@@ -5143,7 +5143,7 @@ impl<'a> CharacteristicStabilityIndex<'a> {
     }
 }
 
-static F_CHARACTERISTIC_STABILITY_INDEX: FunctionCell = FunctionCell::formed(c"characteristic_stability_index", &[], &[], &[OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE }, OutputForm { name: "edges", nested: true, ..OutputForm::BASE }]);
+static F_CHARACTERISTIC_STABILITY_INDEX: FunctionCell = FunctionCell::formed(c"characteristic_stability_index", &[], false, &[OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE }, OutputForm { name: "edges", nested: true, ..OutputForm::BASE }]);
 
 /// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
 ///
@@ -10398,7 +10398,7 @@ pub mod causal {
         }
     }
 
-    static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"causal.trim_propensity", &[], &[], &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, ..OutputForm::BASE }]);
+    static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"causal.trim_propensity", &[], false, &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, ..OutputForm::BASE }]);
 
     /// Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
     ///
@@ -11009,7 +11009,7 @@ pub mod chem {
         }
     }
 
-    static F_BUTINA_CLUSTERING: FunctionCell = FunctionCell::formed(c"chem.butina_clustering", &[], &[], &[OutputForm { name: "members", nested: true, ..OutputForm::BASE }, OutputForm { name: "offsets", sizes: true, ..OutputForm::BASE }]);
+    static F_BUTINA_CLUSTERING: FunctionCell = FunctionCell::formed(c"chem.butina_clustering", &[], false, &[OutputForm { name: "members", nested: true, ..OutputForm::BASE }, OutputForm { name: "offsets", sizes: true, ..OutputForm::BASE }]);
 
     /// MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
     ///
@@ -13321,7 +13321,7 @@ pub mod adapters {
             }
         }
 
-        static F_READ_H5AD: FunctionCell = FunctionCell::shaped(c"adapters.h5ad.read_h5ad", &[c"elements"], &[]);
+        static F_READ_H5AD: FunctionCell = FunctionCell::shaped(c"adapters.h5ad.read_h5ad", &[c"elements"], false);
 
     }
 
@@ -14477,7 +14477,7 @@ pub mod linalg {
         }
     }
 
-    static F_MATMUL: FunctionCell = FunctionCell::shaped(c"linalg.matmul", &[], &[(c"product", c"a")]);
+    static F_MATMUL: FunctionCell = FunctionCell::shaped(c"linalg.matmul", &[], true);
 
     /// The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
     ///
@@ -15403,7 +15403,7 @@ pub mod linalg_fast {
         }
     }
 
-    static F_HAS_FUSED: FunctionCell = FunctionCell::formed(c"linalg_fast.has_fused", &[], &[], &[OutputForm { name: "available", boolean: true, ..OutputForm::BASE }]);
+    static F_HAS_FUSED: FunctionCell = FunctionCell::formed(c"linalg_fast.has_fused", &[], false, &[OutputForm { name: "available", boolean: true, ..OutputForm::BASE }]);
 
     /// Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
     ///
@@ -15432,7 +15432,7 @@ pub mod linalg_fast {
         }
     }
 
-    static F_HAS_BF16: FunctionCell = FunctionCell::formed(c"linalg_fast.has_bf16", &[], &[], &[OutputForm { name: "available", boolean: true, ..OutputForm::BASE }]);
+    static F_HAS_BF16: FunctionCell = FunctionCell::formed(c"linalg_fast.has_bf16", &[], false, &[OutputForm { name: "available", boolean: true, ..OutputForm::BASE }]);
 
     /// Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).
     ///
@@ -16019,7 +16019,7 @@ pub mod lowbit {
         }
     }
 
-    static F_PACK: FunctionCell = FunctionCell::formed(c"lowbit.pack", &[], &[], &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
+    static F_PACK: FunctionCell = FunctionCell::formed(c"lowbit.pack", &[], false, &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
 
     /// Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
     ///
@@ -16069,7 +16069,7 @@ pub mod lowbit {
         }
     }
 
-    static F_UNPACK: FunctionCell = FunctionCell::formed(c"lowbit.unpack", &[], &[], &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
+    static F_UNPACK: FunctionCell = FunctionCell::formed(c"lowbit.unpack", &[], false, &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
 
     /// lowbit.unpack under its other name (the same function).
     ///
@@ -16119,7 +16119,7 @@ pub mod lowbit {
         }
     }
 
-    static F_MATERIALIZE: FunctionCell = FunctionCell::formed(c"lowbit.materialize", &[], &[], &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
+    static F_MATERIALIZE: FunctionCell = FunctionCell::formed(c"lowbit.materialize", &[], false, &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
 
     /// The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
     ///
@@ -16185,7 +16185,7 @@ pub mod lowbit {
         }
     }
 
-    static F_IS_PACKED: FunctionCell = FunctionCell::formed(c"lowbit.is_packed", &[], &[], &[OutputForm { name: "packed", boolean: true, ..OutputForm::BASE }]);
+    static F_IS_PACKED: FunctionCell = FunctionCell::formed(c"lowbit.is_packed", &[], false, &[OutputForm { name: "packed", boolean: true, ..OutputForm::BASE }]);
 
     /// Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).
     ///
@@ -23611,7 +23611,7 @@ pub mod model_selection {
         }
     }
 
-    static F_SPLIT_DESCRIPTOR: FunctionCell = FunctionCell::formed(c"model_selection.split_descriptor", &[], &[], &[OutputForm { name: "fold_sizes", items: &["int"], rows: true, width: 0, ..OutputForm::BASE }]);
+    static F_SPLIT_DESCRIPTOR: FunctionCell = FunctionCell::formed(c"model_selection.split_descriptor", &[], false, &[OutputForm { name: "fold_sizes", items: &["int"], rows: true, width: 0, ..OutputForm::BASE }]);
 
     /// The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
     ///
@@ -23662,7 +23662,7 @@ pub mod model_selection {
         }
     }
 
-    static F_DEFAULT_FOLDS: FunctionCell = FunctionCell::formed(c"model_selection.default_folds", &[], &[], &[OutputForm { name: "train", nested: true, ..OutputForm::BASE }, OutputForm { name: "train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "test", nested: true, ..OutputForm::BASE }, OutputForm { name: "test_ends", sizes: true, ..OutputForm::BASE }]);
+    static F_DEFAULT_FOLDS: FunctionCell = FunctionCell::formed(c"model_selection.default_folds", &[], false, &[OutputForm { name: "train", nested: true, ..OutputForm::BASE }, OutputForm { name: "train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "test", nested: true, ..OutputForm::BASE }, OutputForm { name: "test_ends", sizes: true, ..OutputForm::BASE }]);
 
     /// Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
     ///
@@ -23733,7 +23733,7 @@ pub mod model_selection {
         }
     }
 
-    static F_CHECK_CV: FunctionCell = FunctionCell::formed(c"model_selection.check_cv", &[], &[], &[OutputForm { name: "cv", handle: true, handle_family: 57, given: "cv", ..OutputForm::BASE }]);
+    static F_CHECK_CV: FunctionCell = FunctionCell::formed(c"model_selection.check_cv", &[], false, &[OutputForm { name: "cv", handle: true, handle_family: 57, given: "cv", ..OutputForm::BASE }]);
 
     /// Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
     ///
@@ -23805,7 +23805,7 @@ pub mod model_selection {
         }
     }
 
-    static F_TRAIN_TEST_SPLIT: FunctionCell = FunctionCell::formed(c"model_selection.train_test_split", &[], &[], &[OutputForm { name: "train", nested: true, ..OutputForm::BASE }, OutputForm { name: "test", nested: true, ..OutputForm::BASE }]);
+    static F_TRAIN_TEST_SPLIT: FunctionCell = FunctionCell::formed(c"model_selection.train_test_split", &[], false, &[OutputForm { name: "train", nested: true, ..OutputForm::BASE }, OutputForm { name: "test", nested: true, ..OutputForm::BASE }]);
 
     /// The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
     ///
@@ -23864,7 +23864,7 @@ pub mod model_selection {
         }
     }
 
-    static F_GET_SCORER: FunctionCell = FunctionCell::formed(c"model_selection.get_scorer", &[], &[], &[OutputForm { name: "scorer", handle: true, handle_family: 57, given: "scoring", ..OutputForm::BASE }]);
+    static F_GET_SCORER: FunctionCell = FunctionCell::formed(c"model_selection.get_scorer", &[], false, &[OutputForm { name: "scorer", handle: true, handle_family: 57, given: "scoring", ..OutputForm::BASE }]);
 
     /// Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
     ///
@@ -24012,7 +24012,7 @@ pub mod model_selection {
         }
     }
 
-    static F_CROSS_VALIDATE: FunctionCell = FunctionCell::formed(c"model_selection.cross_validate", &[], &[], &[OutputForm { name: "estimator", family: "estimator_family", ..OutputForm::BASE }, OutputForm { name: "estimator_family", sizes: true, ..OutputForm::BASE }, OutputForm { name: "indices_train", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "indices_test", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_test_ends", sizes: true, ..OutputForm::BASE }]);
+    static F_CROSS_VALIDATE: FunctionCell = FunctionCell::formed(c"model_selection.cross_validate", &[], false, &[OutputForm { name: "estimator", state_rows: true, ..OutputForm::BASE }, OutputForm { name: "estimator_family", sizes: true, ..OutputForm::BASE }, OutputForm { name: "indices_train", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "indices_test", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_test_ends", sizes: true, ..OutputForm::BASE }]);
 
     /// Return each row's prediction from the fold that held it out.
     ///
@@ -24990,7 +24990,7 @@ pub mod neuralops {
         }
     }
 
-    static F_MPNN_BACKWARD: FunctionCell = FunctionCell::formed(c"neuralops.mpnn_backward", &[], &[], &[OutputForm { name: "grads", nested: true, ..OutputForm::BASE }]);
+    static F_MPNN_BACKWARD: FunctionCell = FunctionCell::formed(c"neuralops.mpnn_backward", &[], false, &[OutputForm { name: "grads", nested: true, ..OutputForm::BASE }]);
 
     /// The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv).
     ///
@@ -25257,7 +25257,7 @@ pub mod neuralops {
         }
     }
 
-    static F_DEEPONET_BACKWARD: FunctionCell = FunctionCell::formed(c"neuralops.deeponet_backward", &[], &[], &[OutputForm { name: "branch_weights", nested: true, ..OutputForm::BASE }, OutputForm { name: "branch_biases", nested: true, ..OutputForm::BASE }, OutputForm { name: "trunk_weights", nested: true, ..OutputForm::BASE }, OutputForm { name: "trunk_biases", nested: true, ..OutputForm::BASE }]);
+    static F_DEEPONET_BACKWARD: FunctionCell = FunctionCell::formed(c"neuralops.deeponet_backward", &[], false, &[OutputForm { name: "branch_weights", nested: true, ..OutputForm::BASE }, OutputForm { name: "branch_biases", nested: true, ..OutputForm::BASE }, OutputForm { name: "trunk_weights", nested: true, ..OutputForm::BASE }, OutputForm { name: "trunk_biases", nested: true, ..OutputForm::BASE }]);
 
 }
 
@@ -25859,7 +25859,7 @@ pub mod training {
         }
     }
 
-    static F_ACCUMULATE_GRADS: FunctionCell = FunctionCell::formed(c"training.accumulate_grads", &[], &[], &[OutputForm { name: "combined", nested: true, ..OutputForm::BASE }]);
+    static F_ACCUMULATE_GRADS: FunctionCell = FunctionCell::formed(c"training.accumulate_grads", &[], false, &[OutputForm { name: "combined", nested: true, ..OutputForm::BASE }]);
 
     /// Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.
     ///
@@ -28674,7 +28674,7 @@ pub mod parallel_training {
         }
     }
 
-    static F_ORDERED_SUM_GRADIENTS: FunctionCell = FunctionCell::formed(c"parallel_training.ordered_sum_gradients", &[], &[], &[OutputForm { name: "total", nested: true, ..OutputForm::BASE }]);
+    static F_ORDERED_SUM_GRADIENTS: FunctionCell = FunctionCell::formed(c"parallel_training.ordered_sum_gradients", &[], false, &[OutputForm { name: "total", nested: true, ..OutputForm::BASE }]);
 
 }
 
@@ -31463,7 +31463,7 @@ pub mod resample {
         }
     }
 
-    static F_RESAMPLE: FunctionCell = FunctionCell::formed(c"resample.resample", &[], &[], &[OutputForm { name: "resampled", nested: true, ..OutputForm::BASE }]);
+    static F_RESAMPLE: FunctionCell = FunctionCell::formed(c"resample.resample", &[], false, &[OutputForm { name: "resampled", nested: true, ..OutputForm::BASE }]);
 
 }
 
@@ -33050,7 +33050,7 @@ pub mod signal {
         }
     }
 
-    static F_WAVEDEC: FunctionCell = FunctionCell::formed(c"signal.wavedec", &[], &[], &[OutputForm { name: "coeffs", nested: true, ..OutputForm::BASE }]);
+    static F_WAVEDEC: FunctionCell = FunctionCell::formed(c"signal.wavedec", &[], false, &[OutputForm { name: "coeffs", nested: true, ..OutputForm::BASE }]);
 
     /// Multilevel discrete wavelet reconstruction (pywt.waverec) from the block wavedec returns.
     ///

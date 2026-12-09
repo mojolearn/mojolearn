@@ -680,8 +680,10 @@ pub const MOJOLEARN_TREE_DICT: i64 = 22;
 /// `#define MOJOLEARN_TREE_ARRAY` of the header.
 pub const MOJOLEARN_TREE_ARRAY: i64 = 23;
 /// ABI 15 (lane adapters-thin, row 6): TREE LEAVES FOR ANY VALUE, so digest(value) takes the value as ONE TREE (every
-/// adapter's tree packer; the nine structure encoders are gone). MOJOLEARN_TREE_BYTES 24: bytes, its text the bytes as
-/// lower-case hex (two digits a byte; a text holds no NUL); MOJOLEARN_TREE_BIGINT 25: an int outside int64, its text
+/// adapter's tree packer; the nine structure encoders are gone). MOJOLEARN_TREE_BYTES 24: bytes; with word 2 = its byte
+/// count + 1 (lane thin3-core) its text is the RAW bytes (a NUL among them kept) and the core writes their lower-case
+/// hex itself, so no adapter writes hex text; word 2 = 0 (the old form) its text the bytes as lower-case hex (two
+/// digits a byte); the same digest either way; MOJOLEARN_TREE_BIGINT 25: an int outside int64, its text
 /// the decimal digits with an optional '-'; MOJOLEARN_TREE_RECORD 26: an OBJECT as the language holds it (a class
 /// instance, a struct of a class), its text the class name, its child count ENTRIES as a DICT's (a key node then its
 /// value node; EVERY field: the core keeps those whose key is a text not starting with '_'); MOJOLEARN_TREE_OTHER 27: any
@@ -936,6 +938,10 @@ pub const MOJOLEARN_CALL_FORM_RESULT: i64 = 1;
 /// (mojolearn_member_output_form's form[2]): the core writes output j into dst j, one copy of the answer, no RESULT. A
 /// dst of another shape, dtype or home is refused in words before anything is written.
 pub const MOJOLEARN_CALL_FORM_LIST: i64 = 2;
+/// lane thin3-core (rows 23, 29): `features` = MOJOLEARN_FEATURES_VECTOR asks the form for a RANK-1 X of `rows` values;
+/// the core reads the method's form of it (one row (1, rows) or one column (rows, 1)) and refuses it for a method that
+/// states none, so an adapter sends a vector as it holds it with no sizing word of its own.
+pub const MOJOLEARN_FEATURES_VECTOR: i64 = -1;
 /// ABI 14 (lane core-labels-out, rows 8, 9): THE PRESENTED FORM of a fitted attribute: form[6] = kind
 /// (MOJOLEARN_PRESENT_*), rank, extent0, extent1, extent2, dtype (classes_ of a fit on numeric labels: the fit's y
 /// dtype; read it with that dst_dtype). OPTIONAL items: mojolearn_estimator_attribute_items answers the count,
@@ -1055,7 +1061,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 992435162037107693;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 793820894157888962;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
