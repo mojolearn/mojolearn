@@ -137,8 +137,6 @@ from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.device_route import DEVICE_INSTALL
 # ABI 14 (lane adapters2): the presented form of an attribute (NOT_IN_CORE rows 8, 9)
 from core.member_present import member_present_attribute, PRESENT_NONE, member_present_take_y_matrix
-# lane adapter-split-key: a split method's per-output counts (Member.split_counts)
-from core.member_present import PRESENT_LIST
 # adapters3 (item 4, NOT_IN_CORE rows 4, 5, 7 in the in-process API): y's role routed by the core (MEMBER_CLASSES_GIVEN),
 # the presented form of an output (its call form: TEXT labels answered in a RESULT field), the one-call construction
 from core.member_present_entry import member_present_output, PRESENT_CALL_RESULT
@@ -1832,23 +1830,29 @@ struct Member(Movable):
             out.append(values[k])
         return out^
 
-    def split_counts(self, name: String, counts: Int) raises -> List[Int]:
-        """Lane adapter-split-key (the manifest's "split_by_attribute", plan.split_by_attribute: one rule for every
-        adapter): the per-output column counts of a split method, read from the core. `counts` 0 ("item_sizes"): each
-        item's element count of LIST attribute `name` (its presented form PRESENT_LIST; any other form, a one-output
-        fit: an empty list, no cut); 1 ("values"): the integer attribute's values."""
-        if counts == 1:
-            return self.attribute_ints(name)
+    def split_counts(self, name: String) raises -> List[Int]:
+        """Lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule,
+        one for every adapter): the per-output column counts of a split method, the values of the fitted integer
+        attribute `name` read from the core once (its read, then one copy of its t values); an empty list when the core
+        answers it as Python's None (a fit on one output)."""
         ref e = self._schema(name)[]
-        var which = schema_attribute_find(e, name)
-        var form = member_present_attribute(self.plan, self.record, self.state, e, which)
-        var out = List[Int]()
-        if form[0] != PRESENT_LIST:
-            return out^
-        for k in range(form[2]):  # driver-loop: over the fit's outputs (one size ask each, once per call)
-            var attr = schema_attribute_item(self.plan, self.record, self.state, e, which, k)
-            out.append(attr.rows * attr.cols)
-        return out^
+        var attr = schema_attribute_read(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        var counts = List[Int]()
+        if attr.none:
+            return counts^
+        var words = List[Int64](length=attr.rows * attr.cols, fill=0)
+        if len(words) > 0:
+            schema_attribute_copy(attr, Int(words.unsafe_ptr()), len(words) * 8, MEMBER_I64)
+        for k in range(len(words)):  # small-loop(the fit's outputs, once per call)
+            counts.append(Int(words[k]))
+        return counts^
+
+    def split_refuse(self, name: String, text: String) raises:
+        """The SPLIT rule's typed form: a split method's one-array answer was just computed; a fit of several outputs
+        (attribute `name` not None) is refused with `text` (plan.py SPLIT_REFUSAL_TEXT, naming the per-output method).
+        One read per call; a one-output fit pays nothing else."""
+        if len(self.split_counts(name)) > 0:
+            raise Error(text)
 
     def attribute_optional(self, name: String) raises -> List[Optional[Int]]:
         """ABI 14 (NOT_IN_CORE rows 8, 9; lane adapters2): an int attribute whose items may be Python's None, in the
@@ -2096,41 +2100,42 @@ def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: In
     return out^
 
 
-def split_columns_float32(whole: List[Float32], rows: Int, counts: List[Int]) raises -> List[List[Float32]]:
-    """Lane adapter-split-key (plan.split_by_attribute): a split method's row-major rows x (k_1 + ... + k_t) answer as
-    one row-major rows x k_j List per output, k_j the core's counts (`Member.split_counts`); no counts (a one-output
-    fit) give one part, the whole answer. Offsets only; a flat List has no column view, so each part is one copy of its
-    columns (the answer is copied once in all)."""
-    return _split_columns[DType.float32](whole, rows, counts)
+def split_columns_float32(whole: List[Float32], rows: Int, counts: List[Int], name: String) raises -> List[List[Float32]]:
+    """Lane adapter-split-key (tools/ops/adapter_templates/plan.py SPLIT rule): a split method's row-major
+    rows x (k_1 + ... + k_t) answer as one row-major rows x k_j List per output, k_j the core's counts
+    (`Member.split_counts` of attribute `name`); no counts (a one-output fit) give one part, the whole answer. Counts that
+    do not cover the answer's columns are refused in words. Offsets only; a flat List has no column view, so each part
+    is one copy of its columns (the answer is copied once in all)."""
+    return _split_columns[DType.float32](whole, rows, counts, name)
 
 
-def split_columns_float64(whole: List[Float64], rows: Int, counts: List[Int]) raises -> List[List[Float64]]:
+def split_columns_float64(whole: List[Float64], rows: Int, counts: List[Int], name: String) raises -> List[List[Float64]]:
     """`split_columns_float32` of a float64 answer."""
-    return _split_columns[DType.float64](whole, rows, counts)
+    return _split_columns[DType.float64](whole, rows, counts, name)
 
 
-def _split_columns[D: DType](whole: List[Scalar[D]], rows: Int, counts: List[Int]) raises -> List[List[Scalar[D]]]:
-    var out = List[List[Scalar[D]]]()
+def _split_columns[D: DType](whole: List[Scalar[D]], rows: Int, counts: List[Int], name: String) raises -> List[List[Scalar[D]]]:
+    var parts = List[List[Scalar[D]]]()
     if len(counts) == 0:
-        out.append(whole.copy())
-        return out^
+        parts.append(whole.copy())
+        return parts^
     var total = 0
     for j in range(len(counts)):  # small-loop(the fit's outputs)
         total += counts[j]
-    if rows <= 0 or total * rows != len(whole):
-        if not (rows == 0 and len(whole) == 0):
-            raise Error("RuntimeError: mojolearn: the per-output counts cover " + String(total)
-                + " columns of an answer of " + String(len(whole)) + " values in " + String(rows) + " rows")
+    var cols = len(whole) // rows if rows > 0 else total
+    if total != cols or (rows > 0 and cols * rows != len(whole)):
+        raise Error("RuntimeError: mojolearn: the per-output counts of " + name + " cover " + String(total)
+            + " of the answer's " + String(cols) + " columns")
     var at = 0
     for j in range(len(counts)):  # driver-loop: over the fit's outputs
         var k = counts[j]
         var part = List[Scalar[D]](capacity=rows * k)
         for i in range(rows):  # small-loop(the rows of one output's columns, one copy)
-            for c in range(k):
+            for c in range(k):  # small-loop(one row's columns of this output)
                 part.append(whole[i * total + at + c])
-        out.append(part^)
+        parts.append(part^)
         at += k
-    return out^
+    return parts^
 
 
 def apply_float64(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
