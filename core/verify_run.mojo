@@ -2300,25 +2300,15 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
     try:
         bytes = archive_model_save(entry[].plan, entry[].record, entry[].state)
     except error:
-        # a class with no model file (the save body's own refusal: no `save`, no model file) has nothing to round
-        # trip; every other refusal is the lane's
-        var words = String(error)
-        if words.find("has no attribute 'save'") >= 0 or words.find("has no model file") >= 0:
-            return
-        # lane verify-parts (fix-classical W3, smoke 2afcec3334: 11 lanes): the save's DOCUMENTED refusal of a
-        # configuration that has no model file is nothing to round trip either: DBSCAN / SpectralClustering fitted
-        # without prediction_data ("prediction data was not stored"), HDBSCAN without it ("Prediction data not yet
-        # generated", cuML's own refusal), AgglomerativeClustering with a linkage that has no predict rule (DEVIATION
-        # 2740). The same classes fitted with prediction_data=True (identity.dbscan, identity.hdbscan, ...) save and
-        # round trip; any other refusal of a save stays the lane's
-        if (words.find("prediction data was not stored") >= 0 or words.find("Prediction data not yet generated") >= 0
-                or words.find("has no predict rule to save") >= 0):
+        # a class with no model file, or a configuration its save documents as having none, has nothing to round
+        # trip; every other refusal of a save is the lane's (`_no_model_file`: exact words, class by class)
+        if _no_model_file(String(error), entry[].record.name):
             return
         raise error^
     var loaded = member_state_mint_made(archive_model_load(Int(bytes.unsafe_ptr()), len(bytes), _ROUNDTRIP_DEVICE))
-    _ = len(bytes)  # the load read these bytes: alive past it (AGENTS.md part 6)
     var again = MemberFileDigest(String(""))
     var want = MemberFileDigest(String(""))
+    var resaved = List[UInt8]()
     try:
         var found = member_state_find(loaded)
         var skip = found[].record.absent_attributes.copy()
@@ -2328,6 +2318,13 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
             # the failure path only: each member's own digest on both sides, to name what the file lost
             again = member_file_digest(found[].plan, found[].record, found[].state, skip, True)
             want = member_file_digest(entry[].plan, entry[].record, entry[].state, skip, True)
+        # audit verify-parts (2026-12-09): THE SETTINGS THE FILE STORES. The digest above leaves the settings out
+        # (a file holds them resolved, or not at all); the loaded state saved again must write the SAME bytes as the
+        # first save: every setting the format stores (resolved as the first save resolved it), every fitted block
+        # and every nested member, byte for byte, with no rule of which settings resolve how. The writers are
+        # deterministic (fixed ZIP header words, members in name order). A loaded state whose save refuses is the
+        # lane's refusal (a model file must save again). Once per lane, never on a fit or a call
+        resaved = archive_model_save(found[].plan, found[].record, found[].state)
     except error:
         _free_handle(loaded)
         raise error^
@@ -2335,6 +2332,46 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
     if again.whole != want.whole:
         raise Error("ValueError: " + _WORDS + lane.name + ": the model file's save and load answer digest "
             + again.whole + ", the fitted state " + want.whole + " (" + _file_digest_diff(want, again) + ")")
+    if len(resaved) != len(bytes):
+        raise Error("ValueError: " + _WORDS + lane.name + ": the model file saved again from its loaded state holds "
+            + String(len(resaved)) + " bytes, the first save " + String(len(bytes))
+            + " (a setting or member the file stores does not come back from its load)")
+    for i in range(len(bytes)):  # small-loop(the model file's bytes, once per lane; a verify check, never a call)
+        if resaved[i] != bytes[i]:
+            raise Error("ValueError: " + _WORDS + lane.name + ": the model file saved again from its loaded state "
+                + "differs from the first save at byte " + String(i) + " of " + String(len(bytes))
+                + " (a setting or member the file stores does not come back from its load)")
+    _ = len(bytes)  # the load read these bytes and the compare above reads them: alive past both (AGENTS.md part 6)
+
+
+def _no_model_file(words: String, name: String) -> Bool:
+    """audit verify-parts (2026-12-09): True only for a save refusal that says THIS class (`name`, the fitted state's)
+    has no model file, or that its configuration has none, in the exact words of the body that raises it; any other
+    refusal of a save (a lost member, a bad block, another class's words) stays the lane's. The list, by its raiser:
+      AttributeError '<name>' object has no attribute 'save'     core/seam_archive.mojo, <family>/archive_unit_*.mojo
+      AttributeError '<name>' object has no model file           core/archive_member_entry.mojo (byte LM, kind != 0)
+      DBSCAN / SpectralClustering / AgglomerativeClustering.save: prediction data was not stored
+                                                                 cluster/archive_member_cluster.mojo (fit without
+                                                                 prediction_data)
+      HDBSCAN.save: Prediction data not yet generated            hdbscan/hdbscan_member.mojo (fit without it)
+      AgglomerativeClustering.save: linkage=..., metric=... has no predict rule to save (DEVIATION 2740)
+                                                                 cluster/archive_member_cluster.mojo
+    Was (lane verify-parts b39353aeba): any refusal CONTAINING one of these phrases, of any class."""
+    if words == "AttributeError: '" + name + "' object has no attribute 'save'":
+        return True
+    if words.startswith("AttributeError: '" + name + "' object has no model file"):
+        return True
+    if name == "DBSCAN" or name == "SpectralClustering" or name == "AgglomerativeClustering":
+        if words.startswith("ValueError: mojolearn " + name + ".save: prediction data was not stored; fit with "):
+            return True
+    if name == "HDBSCAN":
+        if words.startswith("ValueError: mojolearn HDBSCAN.save: Prediction data not yet generated. Fit with "):
+            return True
+    if name == "AgglomerativeClustering":
+        if (words.startswith("NotImplementedError: mojolearn AgglomerativeClustering.save: linkage=")
+                and words.find(" has no predict rule to save (DEVIATION 2740); ") >= 0):
+            return True
+    return False
 
 
 def _file_digest_diff(want: MemberFileDigest, got: MemberFileDigest) -> String:
