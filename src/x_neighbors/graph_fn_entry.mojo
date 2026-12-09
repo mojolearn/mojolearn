@@ -64,7 +64,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_abi import MEMBER_I8 as _FP_I8, MEMBER_I16 as _FP_I16, MEMBER_U16 as _FP_U16, MEMBER_U32 as _FP_U32
-from core.member_abi import MEMBER_U64 as _FP_U64
+from core.member_abi import MEMBER_U64 as _FP_U64, MEMBER_BOOL as _FP_BOOL
 from core.member_convert import member_convert
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
 from core.sparse_admit import sparse_densify, sparse_desc_read
@@ -511,10 +511,12 @@ def _fp_input(address: Int, dtype: Int, rows: Int, cols: Int, metric: Int, calle
         return out^
     # lane doors-data D5 (the deleted door bindings/fingerprint_input_unpack.mojo `fp_input`: any integer words): uint8
     # / int8 bytes, int16 / uint16 words two bytes a column, int32 / uint32 four, int64 / uint64 eight (taken by pointer:
-    # core/function_call.mojo, graph.json's dtypes), their bytes the packed bits; boolean rows reach here as int64 0 / 1
-    # words (the admission's one conversion), whose popcounts count the set columns exactly
+    # core/function_call.mojo, graph.json's dtypes), their bytes the packed bits. Boolean rows (lane fn-gaps: BOOL is in
+    # graph.json's X / Y dtypes, so a dense bool array is no longer refused and a strided one is no longer widened to
+    # int64 words) are taken by pointer one byte a column, as the old door took a numpy bool array as '<u1'
+    # (bindings/fingerprint_input_unpack.mojo:56-66 at 216b2387dc): a 0 / 1 byte's popcount counts the set columns
     var item = 0
-    if base == MEMBER_U8 or base == _FP_I8:
+    if base == MEMBER_U8 or base == _FP_I8 or base == _FP_BOOL:
         item = 1
     elif base == _FP_I16 or base == _FP_U16:
         item = 2
