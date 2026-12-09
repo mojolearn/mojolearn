@@ -60,6 +60,7 @@ sys.path.insert(0, str(REPO / "packaging" / "native"))
 import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk and the host's cores and memory: reused)
 import ptx_contract  # noqa: E402  (identical NVIDIA PTX: the .rn pin and its audit, per library)
 import hip_contract  # noqa: E402  (identical AMD machine code: the approximate-instruction audit, per library)
+import isa_baseline_linux  # noqa: E402  (Linux x86-64 host code at x86-64-v3, per library)
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
@@ -442,6 +443,33 @@ def print_plan(rows, seams, budget):
 # ---------------------------------------------------------------- build
 
 
+_ARCH = re.compile(rb"\b(sm_[0-9]+[a-z]*|gfx[0-9a-f]+)\b")
+#: path -> the architectures read back from it (library_target_problems), for the build's whole-split check
+ARCHS_READ = {}
+
+
+def library_target_problems(path, target):
+    """Why one built library does not fit its target, or [] (tools/ops/capi_build.sh runs the same two gates on the
+    single library; lane lost-mechanisms restored them from the old build_sets.sh): a GPU library must carry device
+    code for its own target (read back from its bytes), and Linux x86-64 host code must stay at x86-64-v3
+    (tools/ops/isa_baseline_linux.py; skipped with a FINDING where no objdump exists, as before)."""
+    out = []
+    if target.startswith(("sm_", "gfx")):
+        # a split unit may hold no kernel at all (a host-only family table): it is refused only when it carries device
+        # code for ANOTHER architecture; `build` then refuses a split build in which no library carries the target
+        archs = sorted({m.decode() for m in _ARCH.findall(Path(path).read_bytes())})
+        ARCHS_READ[str(path)] = archs
+        if archs and target not in archs:
+            out.append("%s: device code for %s, not for %s" % (Path(path).name, ",".join(archs), target))
+    if sys.platform.startswith("linux") and os.uname().machine == "x86_64":
+        if shutil.which("objdump"):
+            out += isa_baseline_linux.library_problems(path)
+        else:
+            print("capi_split: FINDING: no objdump on this box, the CPU ISA baseline of %s was NOT checked"
+                  % Path(path).name, flush=True)
+    return out
+
+
 def target_flags(target, mode):
     """The column's flags: capi_build.sh --print-flags, the one source of a column's flags."""
     return subprocess.run(["bash", str(REPO / "tools" / "ops" / "capi_build.sh"), "--target", target, "--mode", mode,
@@ -563,6 +591,15 @@ def build(m, args):
                 if errors:
                     rc = 5
                     results[name] = (out, rc, secs, peak)
+            if rc == 0:
+                # the architecture read-back and the x86-64-v3 host baseline of this library (capi_build.sh's gates, the
+                # old build_sets.sh ones; lane lost-mechanisms), in its worker
+                errors = library_target_problems(out, args.target)
+                for e in errors:
+                    print("capi_split: REFUSING: " + e, flush=True)
+                if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
             if rc == 0 and hip_objdump:
                 # identical AMD machine code: no approximate instruction (tools/ops/hip_contract.py; the old
                 # build_sets.sh audit), in this library's worker; its code objects in turn
@@ -595,6 +632,11 @@ def build(m, args):
             if rc != 0:
                 print("capi_split: %s did not compile: %s" % (name, out_dir / "logs" / (name + ".log")))
                 status = 1
+    if args.target.startswith(("sm_", "gfx")) and ARCHS_READ and not any(
+            args.target in a for a in ARCHS_READ.values()):
+        # the architecture read-back of the whole split build (lane lost-mechanisms): some library carries the kernels
+        print("capi_split: REFUSING: no library of this %s build carries device code for %s" % (args.target, args.target))
+        status = 1
     front = results.get("front")
     if front and front[1] == 0:
         syms = exported(front[0])

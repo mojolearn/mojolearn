@@ -204,6 +204,25 @@ if [ "$target" = sm_80 ] || [ "$target" = sm_89 ]; then
             || { echo "capi_build: REFUSING $out: identical PTX not pinned (tools/ops/ptx_contract.py; $out_dir/$name.ptx.json)"; exit 1; }
     fi
 fi
+# ARCHITECTURE READ-BACK and CPU ISA BASELINE (lane lost-mechanisms; the old build_sets.sh gates, lost with bindings/):
+# a GPU library must carry device code for its own target (2026-08-30: a set built on an H100 carried sm_90a only and
+# failed 27 of 29 lanes on an A40 with CUDA_ERROR_NO_BINARY_FOR_GPU), and Linux x86-64 host code must stay at the
+# pinned x86-64-v3 (0.3.0 shipped AVX-512 host code that died with SIGILL on a Zen 3 host)
+case "$target" in sm_*|gfx*)
+    archs=$({ strings -a "$out" 2>/dev/null || tr -c '[:print:]' '\n' < "$out"; } \
+        | grep -oE '\b(sm_[0-9]+[a-z]*|gfx[0-9a-f]+)\b' | sort -u | tr '\n' ',' | sed 's/,$//' || true)
+    case ",$archs," in *",$target,"*) ;; *)
+        echo "capi_build: REFUSING $out: no device code for $target in it (architectures read back: '${archs:-none}')"; exit 1 ;;
+    esac ;;
+esac
+if [ "$plat" = linux ] && [ "$(uname -m)" = x86_64 ]; then
+    if command -v objdump > /dev/null 2>&1; then
+        python3 tools/ops/isa_baseline_linux.py "$out" --json "$out_dir/$name.isa.json" > "$out_dir/$name.isa.txt" 2>&1 \
+            || { echo "capi_build: REFUSING $out: above the x86-64-v3 CPU baseline ($out_dir/$name.isa.txt)"; grep -m 6 -E '^  FAIL|first' "$out_dir/$name.isa.txt"; exit 1; }
+    else
+        echo "capi_build: FINDING: no objdump on this box, the CPU ISA baseline of $out was NOT checked"
+    fi
+fi
 # IDENTICAL AMD MACHINE CODE, NO APPROXIMATE INSTRUCTION (the old build_sets.sh hip_contract.py audit): every code
 # object disassembled, one worker per object on every core
 case "$target" in gfx*)
