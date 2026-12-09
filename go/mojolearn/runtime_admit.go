@@ -22,7 +22,6 @@ package mojolearn
 import "C"
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -410,7 +409,9 @@ func digestTree(value any) (whole Array, tree Value, items []Array, err error) {
 		case string:
 			return Str(x)
 		case []byte:
-			return treeLeaf(C.MOJOLEARN_TREE_BYTES, hex.EncodeToString(x), 0)
+			// thin3-core / thin4-g1: the bytes RAW, word 2 = their count + 1 (the core writes the hex; the hex
+			// writer here deleted)
+			return treeLeaf(C.MOJOLEARN_TREE_BYTES, string(x), int64(len(x))+1)
 		case []bool:
 			// a bool array DESCRIBED with MOJOLEARN_DTYPE_BOOL (the caller's bytes as they are, no copy)
 			items = append(items, BoolVector(x))

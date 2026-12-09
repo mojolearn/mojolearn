@@ -1047,7 +1047,7 @@ func TestTheSecondWaveForms(t *testing.T) {
 		t.Errorf("TupleTexts %+v; want TEXTS of the joined fields", tt)
 	}
 
-	// lane adapters-thin (row 6): digest(value) is ONE TREE (bytes as hex, an ARRAY node's word its item index)
+	// lane adapters-thin (row 6): digest(value) is ONE TREE (bytes raw, an ARRAY node's word its item index)
 	raw := &Matrix[uint8]{Rows: 1, Cols: 2, Data: []uint8{1, 2}}
 	whole, tree, items, err := digestTree([]any{nil, true, 3, "ab", []byte{0, 1}, 1.0,
 		ValueDict([]string{"k"}, []Value{treeLeaf(23, "", 0)}), map[string]any{"a": raw}})
@@ -1058,12 +1058,14 @@ func TestTheSecondWaveForms(t *testing.T) {
 	if err := td.node(tree); err != nil {
 		t.Fatal(err)
 	}
-	if td.words[0] != 20|8<<8 || td.words[10] != 24 || td.words[18] != 23 || td.words[24] != 23 || td.words[25] != 0 {
+	// thin4-g1: the BYTES leaf goes raw, word 2 = its count + 1 (the core writes the hex)
+	if td.words[0] != 20|8<<8 || td.words[10] != 24 || td.words[11] != 3 || td.words[18] != 23 || td.words[24] != 23 ||
+		td.words[25] != 0 {
 		t.Errorf("digestTree words %v", td.words)
 	}
 	// thin-g1 audit: the texts are PRE-ORDER, one per node, as the header's TREE layout reads them and as the C++ and
 	// Rust packers write them (a container's "" before its children's texts; the old Go packer wrote it after them)
-	if got, want := string(td.texts), "\x00\x00\x00\x00ab\x000001\x00\x00\x00k\x00\x00\x00a\x00\x00"; got != want {
+	if got, want := string(td.texts), "\x00\x00\x00\x00ab\x00\x00\x01\x00\x00\x00k\x00\x00\x00a\x00\x00"; got != want {
 		t.Errorf("digestTree texts %q; want %q", got, want)
 	}
 	// thin2-g1: a TEXT leaf ("ab", the keys "k" and "a") carries its byte length + 1 in word 2

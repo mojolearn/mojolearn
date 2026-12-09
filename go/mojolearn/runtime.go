@@ -909,7 +909,8 @@ const (
 	treeTupleKind  = -105 // lane thin3-g1: a tuple of values of any kind (ValueTuple)
 )
 
-// treeLeaf is a TREE leaf node of kind `node` (lane adapters-thin, row 6: digest's bytes as lower-case hex, a wider
+// treeLeaf is a TREE leaf node of kind `node` (lane adapters-thin, row 6: digest's bytes raw with their count + 1 in
+// `index` (thin4-g1; the core writes the hex), a wider
 // int's digits, another value's type name; an ARRAY node's item index in `index`).
 func treeLeaf(node int64, text string, index int64) Value {
 	return Value{kind: treeLeafKind, node: node, text: text, integer: index}
@@ -993,8 +994,9 @@ func (t *treeData) node(v Value) error {
 		return newError("TypeError", fmt.Sprintf("mojolearn: a value of kind %d is not taken inside a nested value",
 			v.kind))
 	}
-	// a TEXT leaf travels with its length (above); every other node's text is NUL-ended, so a NUL there is refused
-	if v.kind != C.MOJOLEARN_VALUE_TEXT && strings.IndexByte(text, 0) >= 0 {
+	// a TEXT leaf and a BYTES leaf travel with their length (above; thin4-g1: bytes raw); every other node's text is
+	// NUL-ended, so a NUL there is refused
+	if v.kind != C.MOJOLEARN_VALUE_TEXT && kind != C.MOJOLEARN_TREE_BYTES && strings.IndexByte(text, 0) >= 0 {
 		return newError("ValueError", "mojolearn: a text inside a nested value holds a NUL byte")
 	}
 	t.words = append(t.words, kind|C.int64_t(count)<<8, exact)
