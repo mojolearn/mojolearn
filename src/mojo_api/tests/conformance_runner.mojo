@@ -6,10 +6,12 @@ and estimators_generated.mojo `run_split_conformance`, both deleted with their t
 
   X  every public function's unknown keyword, stated refusal and inline cases: each refused with its exact text, or each
      expected output within its tolerance (0: the same bits) and the same call twice the same bits
-  S  every split case: THE LIST FORM (a fit of several outputs answers one array per output, `Member.list_outputs`; its
-     one-array form refused by the core; a fit of one output one part)
-  E, V, F  not replayed by Mojo (SKIP_KINDS below: the Mojo smoke checks its estimators by hand; the verify lanes are
-     the core verify's; F is the estimator cases' fixtures)
+  S  every split case: THE LIST FORM (a fit of several outputs answers one array per output, `list_float32` /
+     `list_float64`; its one-array form refused by the core; a fit of one output one part)
+  D  every estimator record's DEVICE case on this column (lane mojo-over-c): device='cpu' on a GPU build SERVED (the
+     entries forward it), device='gpu' on the CPU build refused at construction in the core's words
+  E, V, F  otherwise not replayed by Mojo (SKIP_KINDS below: the Mojo smoke checks its estimators by hand; the verify
+     lanes are the core verify's; F is the estimator cases' fixtures)
 
 FORMAT (tools/ops/conformance_cases.py): one record per line, TAB-separated tokens, the kind then the JSON value in
 pre-order (n, t, f, i<int>, d<repr>, s<text>, a<n>, o<n> with k<key> before each entry's value). The runner prints
@@ -23,6 +25,7 @@ from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_OP_PREDICT_PROBA
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.result_store import RESULT_DTYPE_TEXT
 from core.verify_scratch import verify_scratch_dir, verify_scratch_write
+from capi.mojolearn_core_capi import mojolearn_core_column  # lane mojo-over-c: this binary's column (the device cases)
 from mojo_api.member import (
     Member, f32_matrix, labels_matrix, apply_float64, list_float32, list_float64, named_int, named_float, named_bool,
     named_text, named_none, named_numbers, named_texts, named_integers,
@@ -671,6 +674,58 @@ def replay_split(r: CaseRecord) raises -> Int:
     return 1
 
 
+def replay_device(r: CaseRecord, cpu_column: Bool) raises -> Int:
+    """THE DEVICE CASE of one estimator record (kind E; lane mojo-over-c, decided item 8; tools/ops/gen_member_schema.py
+    `column_cases`), on THIS binary's column: on a GPU build device='cpu' is SERVED (the Mojo API reaches the core
+    through the C entries, which forward it to libmojolearn_core beside the program: core/column_forward.mojo), so the
+    construction succeeds; on the CPU build device='gpu' is refused at its stage in the core's words. A construct-stage
+    case only (the fit's fixtures are the estimator cases', which this runner does not replay): 1 replayed, 0 LEFT."""
+    var d = r.get(0, "device")
+    if d < 0:
+        return 0
+    var on = r.get(d, String("on_cpu") if cpu_column else String("on_gpu"))
+    if on < 0:
+        return 0
+    var name = r.text(r.get(0, "name"))
+    var param = r.text(r.get(d, "param"))
+    var asked = r.text(r.get(on, "value"))
+    var served = r.flag(r.get(on, "served"), False)
+    if not served and r.text(r.get(d, "stage")) != "construct":
+        print("device conformance: LEFT: " + name + ": refused at stage " + r.text(r.get(d, "stage")))
+        return 0
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var construct = r.get(0, "construct")
+    try:
+        for i in range(r.size(construct)):  # small-loop(the case's construct values)
+            var e = r.at(construct, i)
+            var p = r.text(r.get(e, "param"))
+            if p == param:
+                continue
+            values.append(_stated(r, p, r.text(r.get(e, "kind")), r.get(e, "value")))
+            keys.append(p^)
+    except error:
+        print("device conformance: LEFT: " + name + ": " + String(error))
+        return 0
+    keys.append(param.copy())
+    values.append(named_text(asked))
+    var what = name + ": " + param + "='" + asked + "'"
+    var refused = String("")
+    try:
+        var made = Member(name, keys^, values^)
+        _ = made.handle  # (freed here: the construction is the case)
+    except error:
+        refused = String(error)
+    if served:
+        if refused.byte_length() > 0:
+            raise Error(what + " is served on this column, refused: " + refused)
+        return 1
+    var text = r.text(r.get(on, "text"))
+    if refused != text:
+        raise Error(what + " refused with \"" + refused + "\", want \"" + text + "\"")
+    return 1
+
+
 # ---- the run
 
 
@@ -686,7 +741,12 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
     var tally = List[Int]()  # (thin-g3 audit: not `read`, a reserved word: AGENTS.md part 6)
     var replayed_x = 0
     var replayed_s = 0
+    var replayed_d = 0
     var skipped = 0
+    # this binary's column (mojolearn_core_column: MOJOLEARN_DEVICE_CPU 1), for the device cases
+    var column = Array[Int64, 1](fill=Int64(-1))
+    _ = mojolearn_core_column(Int(column.unsafe_ptr()), 0, 0)
+    var cpu_column = Int(column[0]) == 1
     for i in range(len(f.records)):  # driver-loop: over the file's records
         ref rec = f.records[i]
         var seen = -1
@@ -704,10 +764,14 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
             var done = replay_split(rec)
             replayed_s += done
             skipped += 1 - done
-        elif rec.kind == ord("E") or rec.kind == ord("V"):
+        elif rec.kind == ord("E"):
+            replayed_d += replay_device(rec, cpu_column)  # (the device case; the rest of the record is the smoke's)
+            skipped += 1
+        elif rec.kind == ord("V"):
             skipped += 1
     print("cases X " + String(replayed_x))
     print("cases S " + String(replayed_s))
+    print("cases D " + String(replayed_d) + " (the device case of the estimator records, this column)")
     print("skipped " + String(skipped) + " (E: " + String(SKIP_E) + "; V: " + String(SKIP_V) + ")")
     for c in range(len(f.count_kinds)):  # small-loop(the header's counts)
         var got = 0
@@ -717,4 +781,4 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
         if got != f.count_values[c]:
             raise Error("conformance cases: read " + String(got) + " records of kind " + chr(f.count_kinds[c])
                 + ", the header counts " + String(f.count_values[c]))
-    return replayed_x + replayed_s
+    return replayed_x + replayed_s + replayed_d
