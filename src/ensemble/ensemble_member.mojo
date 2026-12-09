@@ -720,7 +720,7 @@ struct MetaPlanStore(Defaultable, Movable):
 # core/shared_slot.mojo).
 # V3 (lane p3-e0b, audit-p3-e1d SHARED NEED 7): MetaPlanSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights`, and
 # (lane p3-e0b) `bag_targets`.
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV3", 3]
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV4", 4]  # V4: MemberPlan gained the nested fit options (audit doors-meta G, 2026-12-09)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -1615,7 +1615,7 @@ struct EnsembleMemberStore(Defaultable, Movable):
 # attributes' views). (audit-p3-e0b: no layout change after V5; its decode guard reads the existing `flag`.)
 # V6 (lane lack-a2): EnsembleMemberSlot gained `rfe_mask`, `rfe_indices` (RFE get_support).
 # V7 (rt4r2-walk): EnsembleMemberSlot gained `vote_form` (META_BLOCK_VOTE_FORM).
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV7", 7]
+comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV8", 8]  # V8: the same MemberPlan change (2026-12-09)
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -8125,8 +8125,8 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV7) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV3) here, the member state
-# table (MojolearnMemberStateTableV12), the split spec store (MojolearnMselSplitSpecStoreV1), the arena stores, the entry
+# (MojolearnEnsembleMemberStoreV8) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV4) here, the member state
+# table (MojolearnMemberStateTableV13), the split spec store (MojolearnMselSplitSpecStoreV1), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
 # image's `ensemble_member_v2` address (a nested META is told apart by its library word, MEMBER_STATE_LIBRARY, the same

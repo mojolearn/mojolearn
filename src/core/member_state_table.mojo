@@ -134,7 +134,9 @@ struct MemberStateTable(Defaultable, Movable):
 # MemberSchemaRecord gained `cv_spec` (a TargetEncoder's splitter spec, copied at construction); name and version move
 # together
 # V12 (lane wiring-core, 2026-12-08): the entry gained `index_base`; name and version move together
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV12", 12]
+# V13 (merges of 2026-12-09: lanes doors-device, doors-meta, runtime-decisions and their audits changed the record /
+# plan layouts the entry holds); name and version move together
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV13", 13]
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 
