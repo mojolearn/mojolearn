@@ -123,7 +123,7 @@
     X(model_format) X(estimator_describe) X(estimator_method) X(estimator_attribute_form) X(estimator_attribute)       \
     X(estimator_new_with_handles) X(estimator_new_with_block) X(member_call_named) X(estimator_method_output)          \
     X(estimator_attribute_items) X(estimator_attribute_item) X(estimator_result) X(estimator_clone)                     \
-    X(estimator_class) X(estimator_model_format) X(estimator_set_params) X(estimator_get_param)                         \
+    X(estimator_class) X(estimator_set_params) X(estimator_get_param)                                                \
     X(estimator_get_param_items) X(estimator_notice) X(function_find) X(function_describe) X(function_output)          \
     X(device_word)                                                                                                      \
     X(function_outputs) X(function_output_dtypes) X(function_call) X(result_get) X(result_shape) X(result_count)       \
@@ -3626,18 +3626,8 @@ static void cmd_model_format(ML_ARGS) {
     plhs[0] = ml_str(buf, (size_t)len);
 }
 
-/* 'estimator_model_format', estimator -> the format tag its save writes ('' none: save_state's blocks). */
-static void cmd_estimator_model_format(ML_ARGS) {
-    (void)nlhs;
-    ML_NEED(2);
-    ml_load();
-    char *name = ml_text(prhs[1], "estimator");
-    int64_t len = 0;
-    ML_CHECK("estimator_model_format", ml_estimator_model_format(name, NULL, 0, &len));
-    char *buf = (char *)mxMalloc((size_t)len + 1);
-    ML_CHECK("estimator_model_format", ml_estimator_model_format(name, buf, len + 1, &len));
-    plhs[0] = ml_str(buf, (size_t)len);
-}
+/* (thin6-g2b: 'estimator_model_format', the format tag a class saves, is deleted: no caller since thin6-g2 deleted the
+ * adapter's model-file refusal; the core refuses a save or load of a class without model files in its words) */
 
 /* 'digest' / 'training_digest', handle, family -> 64 lowercase hex digits. */
 static void cmd_digest(ML_ARGS) {
@@ -4158,15 +4148,18 @@ static const ml_entry ml_commands[] = {
     {"loaded", cmd_loaded, 1}, {"check_abi", cmd_check_abi, 0}, {"new", cmd_new, 2}, {"new_block", cmd_new_block, 3},
     {"free", cmd_free, 0}, {"describe", cmd_describe, 1}, {"method", cmd_method, 1},
     {"method_outputs", cmd_method_outputs, 3}, {"fit", cmd_fit, 1}, {"call", cmd_call, 1},
-    {"call_named", cmd_call_named, 6}, {"call_rich", cmd_call_rich, 6}, {"notices", cmd_notices, 2},
+    /* (thin6-g2b: the room of each command is the most outputs it can set: call_named's 7th (the RESULT's form),
+     * call_rich's 7th (the held arrays), function_call's 5th (the formed RESULT), attribute_states' 6th (listed); the
+     * table said 6 / 6 / 4 / 5, so mexFunction refused the call Model.m makes with that many outputs) */
+    {"call_named", cmd_call_named, 7}, {"call_rich", cmd_call_rich, 7}, {"notices", cmd_notices, 2},
     {"attribute", cmd_attribute, 1}, {"attribute_raw", cmd_attribute_raw, 1},
-    {"attribute_states", cmd_attribute_states, 5}, {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
+    {"attribute_states", cmd_attribute_states, 6}, {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
     {"index_base", cmd_index_base, 0},
     {"set_params", cmd_set_params, 0}, {"get_param", cmd_get_param, 1}, {"model_save", cmd_model_save, 1},
     {"model_load", cmd_model_load, 2}, {"model_format", cmd_model_format, 1},
-    {"estimator_model_format", cmd_estimator_model_format, 1}, {"digest", cmd_digest, 1}, {"used", cmd_used, 1},
+    {"digest", cmd_digest, 1}, {"used", cmd_used, 1},
     {"state_save", cmd_state_save, 1}, {"state_load", cmd_state_load, 2},
-    {"function_find", cmd_function_find, 1}, {"function_call", cmd_function_call, 4},
+    {"function_find", cmd_function_find, 1}, {"function_call", cmd_function_call, 5},
     {"verify", cmd_verify, 2}, {"table_describe", cmd_table_describe, 1},
 };
 
