@@ -90,7 +90,7 @@ from core.member_schema_text import schema_float_repr
 from core.member_host_door import member_host_new_named, member_host_named_refusal
 from core.member_schema_cache import schema_estimator_ref
 from core.member_state_table import member_state_find, member_state_mint
-from ensemble.member_route_rows_meta import meta_route_entries
+from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.sha256 import Sha256, sha256_hex_text

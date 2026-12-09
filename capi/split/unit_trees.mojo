@@ -35,12 +35,29 @@ from core.split_hooks_trees import split_hooks_answer
 from core.seam_ids_a import SEAM_DART_SCHEMA_FINISH
 from gbdt.trees_dart_new_words import dart_schema_finish_words
 from xtrees.front_seam_answer import front_seam_trees_answer  # lane untangle-front: DecisionTree's schema finish
+# lane untangle2-meta: the trees glue handed to the META rows / model-selection store entries (xtrees/seam_trees_glue.mojo)
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.seam_ids_meta import SEAM_TREES_GLUE
+from xtrees.glue_runs import x_trees_glue_v1
 
 
-def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+def _code_of(entry: NativeDescriptorCall) -> Int:
+    """The code address of a thin C entry (core/split_unit.mojo `_split_locate`'s form, as capi/split/unit_prob.mojo)."""
+    var held = entry
+    var code = UnsafePointer(to=held).bitcast[Int]()[]
+    _ = held
+    return code
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """One front call (core/split_unit.mojo SPLIT_OP_SEAM): ints [seam id, words...], addresses as
     core/seam_ids_a.mojo lays them out."""
     var seam = split_int(pp, np, 0)
+    if seam == SEAM_TREES_GLUE:
+        # lane untangle2-meta (xtrees/seam_trees_glue.mojo, id 540): the glue's code address, asked once per process
+        # and section by the META rows / model-selection store entries (SplitTreesGlue keeps it)
+        split_put_result(result, _code_of(x_trees_glue_v1))
+        return
     if seam == SEAM_SCHEMA_HOOK:
         split_hooks_answer(aa, na, pp, np)
         return
@@ -106,7 +123,7 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         split_put_function_route(split_int(aa, na, 1), fn_p3gbdt_route(table[]))
         split_put_result(result, 1)
     elif operation == SPLIT_OP_SEAM:
-        _seam(aa, na, pp, np)
+        _seam(aa, na, pp, np, result)
     else:
         raise split_not_here("trees", "operation " + String(operation))
 
