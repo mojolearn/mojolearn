@@ -130,7 +130,7 @@ from x_neighbors.member_route_rows_graph import graph_route_serves, graph_route_
 # lane N-SIGSPEC: Signal (60), Fft (61)
 from signal.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
 # lane NEW-BIOMED: Biomed (73)
-from core.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
+from biomed.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
 # lane NEW-CSP: SignalSpatial (74)
 from signal.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
 # lane NEW-FINANCE: Covariance (75)
