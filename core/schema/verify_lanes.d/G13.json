@@ -3,7 +3,7 @@
   "lanes": [
 
     {"lane": "identity.composed.tape-two-paths", "old_case": "composed_cases.py:ops-composed-cases (composed-glue.json tape-two-paths)", "profile": "identity",
-     "note": "x (2, 3) feeds two paths (x @ w then tanh, and x * x, itself two edges); loss = 0.37 * (sum(tanh(x w)) + sum(x x)), so every upstream gradient carries a non-unit seed; backward; the digest is [loss, dL/dx, dL/dw] concatenated. MISSING FORM: fd_grad (the old case checked both gradients against central differences of the same graph captured as a Program, element by element).",
+     "note": "x (2, 3) feeds two paths (x @ w then tanh, and x * x, itself two edges); loss = 0.37 * (sum(tanh(x w)) + sum(x x)), so every upstream gradient carries a non-unit seed; backward; the digest is [loss, dL/dx, dL/dw] concatenated. MISSING FORM: fd_grad (the old case checked both gradients against central differences of the same graph captured as a Program, element by element). backward(create_graph=True) then grad_tensor (fix-neural-2): every op on the loss path has a recorded rule (autograd/higher.mojo:186-265), so the lane keeps the public grad_tensor; the old case read s.grad after a plain backward.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "gen": "hash"}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
                {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 2]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
@@ -15,11 +15,9 @@
                {"method": "sum", "values": [{"key": "x", "ref": "$xx"}], "as": "$q"},
                {"method": "add", "values": [{"key": "a", "ref": "$a"}, {"key": "b", "ref": "$q"}], "as": "$l"},
                {"method": "mul", "values": [{"key": "a", "ref": "$l"}, {"key": "b", "ref": "$k"}], "as": "$loss"},
-               {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
-               {"method": "grad", "values": [{"key": "h", "ref": "$x"}], "as": "$gxa"},
-               {"method": "tensor", "arrays": [{"key": "x", "ref": "$gxa", "field": "array"}], "as": "$gx"},
-               {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "as": "$gwa"},
-               {"method": "tensor", "arrays": [{"key": "x", "ref": "$gwa", "field": "array"}], "as": "$gw"},
+               {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}, {"key": "create_graph", "kind": "bool", "integer": 1}]},
+               {"method": "grad_tensor", "values": [{"key": "h", "ref": "$x"}], "as": "$gx"},
+               {"method": "grad_tensor", "values": [{"key": "h", "ref": "$w"}], "as": "$gw"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$loss"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$fl"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gx"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gw"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$fgw"},
@@ -172,7 +170,7 @@
                {"method": "numpy", "values": [{"key": "h", "ref": "$a2"}], "digest": true}]},
 
     {"lane": "identity.composed.scan-dropout-lengths.key0", "old_case": "composed_cases.py:ops-composed-cases (composed-glue.json scan-dropout-lengths: key 0)", "profile": "identity",
-     "note": "A captured cell with a dropout inside it (h' = h + dropout(x, 0.5, seed 29)) scanned with counter 0 over xs (3 steps, 2 sequences, 4 features) with lengths 1 and 3; backward of sum(ys); the digest is [ys, dL/dxs] concatenated. The initial state is 0.25 everywhere (the old case's zeros) so the tamper of its first word reaches every output whatever the dropout masks drop. Partner identity.composed.scan-dropout-lengths.key1 (counter 1). MISSING FORMS: zero block (outputs and input gradients exactly zero at and past each sequence's length) and differ (keys 0 and 1 draw different masks).",
+     "note": "A captured cell with a dropout inside it (h' = h + dropout(x, 0.5, seed 29)) scanned with counter 0 over xs (3 steps, 2 sequences, 4 features) with lengths 1 and 3; backward of sum(ys); the digest is [ys, dL/dxs] concatenated. The initial state is 0.25 everywhere (the old case's zeros) so the tamper of its first word reaches every output whatever the dropout masks drop. Partner identity.composed.scan-dropout-lengths.key1 (counter 1). MISSING FORMS: zero block (outputs and input gradients exactly zero at and past each sequence's length) and differ (keys 0 and 1 draw different masks). GRADIENTS BY grad (fix-neural-2): Session.scan's node (a custom tape node, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$dh"},
@@ -194,7 +192,7 @@
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.scan-dropout-lengths.key1", "old_case": "composed_cases.py:ops-composed-cases (composed-glue.json scan-dropout-lengths: key 1)", "profile": "identity",
-     "note": "identity.composed.scan-dropout-lengths.key0 with the scan's counter 1 (a different dropout key over the same lengths). MISSING FORMS: as key0's (zero block; differ against key0).",
+     "note": "identity.composed.scan-dropout-lengths.key0 with the scan's counter 1 (a different dropout key over the same lengths). MISSING FORMS: as key0's (zero block; differ against key0). GRADIENTS BY grad (fix-neural-2): Session.scan's node (a custom tape node, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$dh"},
@@ -492,7 +490,7 @@
                {"method": "numpy", "values": [{"key": "h", "ref": "$kwt"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-segment.plain", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-segment: recompute=False)", "profile": "identity",
-     "note": "A segment of two tanh layers with a dropout between them (x W1, tanh, dropout 0.25 seed 11, W2, tanh) captured, and the same segment also returning its hidden layer; three Session.checkpoint calls in a chain (counters 4, 5, 6; the third through the two-output segment) with W1, W2 as params and recompute=False (every node on the tape); loss = sum(W1 * d1) + sum(y3 * cy) + sum(W1 * d2) (W1 read before and after the segments); backward; the digest is [y3, dL/dW1, dL/dW2, dL/dx]. Partner identity.composed.checkpoint-segment.checkpointed (recompute=True) must give these bytes (same_as). MISSING FORM: the k-th handle of a tensors output (the two-output segment's hidden layer h3 and its loss term sum(h3 * ch) are not reachable: \"as\" and an also field pick give the first output only).",
+     "note": "A segment of two tanh layers with a dropout between them (x W1, tanh, dropout 0.25 seed 11, W2, tanh) captured, and the same segment also returning its hidden layer; three Session.checkpoint calls in a chain (counters 4, 5, 6; the third through the two-output segment) with W1, W2 as params and recompute=False (every node on the tape); loss = sum(W1 * d1) + sum(y3 * cy) + sum(W1 * d2) (W1 read before and after the segments); backward; the digest is [y3, dL/dW1, dL/dW2, dL/dx]. Partner identity.composed.checkpoint-segment.checkpointed (recompute=True) must give these bytes (same_as). MISSING FORM: the k-th handle of a tensors output (the two-output segment's hidden layer h3 and its loss term sum(h3 * ch) are not reachable: \"as\" and an also field pick give the first output only). GRADIENTS BY grad (fix-neural-2): the checkpoint / scan node (a custom tape node, autograd/nn_ckpt.mojo:102, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [4, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$sx"},
@@ -538,7 +536,7 @@
 
     {"lane": "identity.composed.checkpoint-segment.checkpointed", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-segment: recompute=True)", "profile": "identity",
      "same_as": "identity.composed.checkpoint-segment.plain",
-     "note": "identity.composed.checkpoint-segment.plain with recompute=True (the backward recomputes each segment, its dropout masks redrawn from the same keys): the outputs and every gradient must be the plain form's bytes (same_as). Fault arms autograd/nn_ckpt.mojo fresh_mask / skip_node move this lane off its partner. MISSING FORM: as the plain lane's (h3).",
+     "note": "identity.composed.checkpoint-segment.plain with recompute=True (the backward recomputes each segment, its dropout masks redrawn from the same keys): the outputs and every gradient must be the plain form's bytes (same_as). Fault arms autograd/nn_ckpt.mojo fresh_mask / skip_node move this lane off its partner. MISSING FORM: as the plain lane's (h3). GRADIENTS BY grad (fix-neural-2): the checkpoint / scan node (a custom tape node, autograd/nn_ckpt.mojo:102, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [4, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$sx"},
@@ -583,7 +581,7 @@
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-scan.forward-plain", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: forward, plain)", "profile": "identity",
-     "note": "Session.scan (forward, counter 2) of a captured tanh cell with a dropout (0.25, seed 13) on its step input that returns its state as its output (h' = tanh(dropout(x) W + h U + b)), 6 steps of (2, 3) from h0 (2, 4), W, U, b as the scan's params; loss = sum(ys * cys) + sum(h_T * dh) + sum(W * ew) (the cell's weight also read by the loss; h_T the scan's final state, kept by an also pick); backward; the digest is [ys, dL/dW, dL/dU, dL/db, dL/dxs, dL/dh0]. Partners identity.composed.checkpoint-scan.forward-k1, -k2, -k3, -k6 (checkpoint_every 1, 2, 3, 6) must give these bytes (same_as).",
+     "note": "Session.scan (forward, counter 2) of a captured tanh cell with a dropout (0.25, seed 13) on its step input that returns its state as its output (h' = tanh(dropout(x) W + h U + b)), 6 steps of (2, 3) from h0 (2, 4), W, U, b as the scan's params; loss = sum(ys * cys) + sum(h_T * dh) + sum(W * ew) (the cell's weight also read by the loss; h_T the scan's final state, kept by an also pick); backward; the digest is [ys, dL/dW, dL/dU, dL/db, dL/dxs, dL/dh0]. Partners identity.composed.checkpoint-scan.forward-k1, -k2, -k3, -k6 (checkpoint_every 1, 2, 3, 6) must give these bytes (same_as). GRADIENTS BY grad (fix-neural-2): the checkpoint / scan node (a custom tape node, autograd/nn_ckpt.mojo:102, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$ceh"},
@@ -637,7 +635,7 @@
 
     {"lane": "identity.composed.checkpoint-scan.forward-k1", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: forward, checkpoint_every 1)", "profile": "identity",
      "same_as": "identity.composed.checkpoint-scan.forward-plain",
-     "note": "identity.composed.checkpoint-scan.forward-plain with checkpoint_every=1: the loss, outputs and every gradient must be the plain scan's bytes (same_as).",
+     "note": "identity.composed.checkpoint-scan.forward-plain with checkpoint_every=1: the loss, outputs and every gradient must be the plain scan's bytes (same_as). GRADIENTS BY grad (fix-neural-2): the checkpoint / scan node (a custom tape node, autograd/nn_ckpt.mojo:102, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$ceh"},
@@ -691,7 +689,7 @@
 
     {"lane": "identity.composed.checkpoint-scan.forward-k2", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: forward, checkpoint_every 2)", "profile": "identity",
      "same_as": "identity.composed.checkpoint-scan.forward-plain",
-     "note": "identity.composed.checkpoint-scan.forward-plain with checkpoint_every=2 (the old case's digested k): same_as the plain scan.",
+     "note": "identity.composed.checkpoint-scan.forward-plain with checkpoint_every=2 (the old case's digested k): same_as the plain scan. GRADIENTS BY grad (fix-neural-2): the checkpoint / scan node (a custom tape node, autograd/nn_ckpt.mojo:102, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$ceh"},
@@ -745,7 +743,7 @@
 
     {"lane": "identity.composed.checkpoint-scan.forward-k3", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: forward, checkpoint_every 3)", "profile": "identity",
      "same_as": "identity.composed.checkpoint-scan.forward-plain",
-     "note": "identity.composed.checkpoint-scan.forward-plain with checkpoint_every=3: same_as the plain scan.",
+     "note": "identity.composed.checkpoint-scan.forward-plain with checkpoint_every=3: same_as the plain scan. GRADIENTS BY grad (fix-neural-2): the checkpoint / scan node (a custom tape node, autograd/nn_ckpt.mojo:102, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$ceh"},
@@ -799,7 +797,7 @@
 
     {"lane": "identity.composed.checkpoint-scan.forward-k6", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: forward, checkpoint_every 6)", "profile": "identity",
      "same_as": "identity.composed.checkpoint-scan.forward-plain",
-     "note": "identity.composed.checkpoint-scan.forward-plain with checkpoint_every=6 (one segment of the whole sequence): same_as the plain scan.",
+     "note": "identity.composed.checkpoint-scan.forward-plain with checkpoint_every=6 (one segment of the whole sequence): same_as the plain scan. GRADIENTS BY grad (fix-neural-2): the checkpoint / scan node (a custom tape node, autograd/nn_ckpt.mojo:102, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$ceh"},
@@ -852,7 +850,7 @@
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-scan.reverse-plain", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: reverse, plain)", "profile": "identity",
-     "note": "identity.composed.checkpoint-scan.forward-plain with reverse=True (the scan runs from the last step to the first). Partners identity.composed.checkpoint-scan.reverse-k1, -k2, -k3, -k6 must give these bytes (same_as).",
+     "note": "identity.composed.checkpoint-scan.forward-plain with reverse=True (the scan runs from the last step to the first). Partners identity.composed.checkpoint-scan.reverse-k1, -k2, -k3, -k6 must give these bytes (same_as). GRADIENTS BY grad (fix-neural-2): the checkpoint / scan node (a custom tape node, autograd/nn_ckpt.mojo:102, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$ceh"},
@@ -906,7 +904,7 @@
 
     {"lane": "identity.composed.checkpoint-scan.reverse-k1", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: reverse, checkpoint_every 1)", "profile": "identity",
      "same_as": "identity.composed.checkpoint-scan.reverse-plain",
-     "note": "identity.composed.checkpoint-scan.reverse-plain with checkpoint_every=1: same_as the plain reverse scan.",
+     "note": "identity.composed.checkpoint-scan.reverse-plain with checkpoint_every=1: same_as the plain reverse scan. GRADIENTS BY grad (fix-neural-2): the checkpoint / scan node (a custom tape node, autograd/nn_ckpt.mojo:102, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$ceh"},
@@ -960,7 +958,7 @@
 
     {"lane": "identity.composed.checkpoint-scan.reverse-k2", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: reverse, checkpoint_every 2)", "profile": "identity",
      "same_as": "identity.composed.checkpoint-scan.reverse-plain",
-     "note": "identity.composed.checkpoint-scan.reverse-plain with checkpoint_every=2 (the old case's digested k): same_as the plain reverse scan.",
+     "note": "identity.composed.checkpoint-scan.reverse-plain with checkpoint_every=2 (the old case's digested k): same_as the plain reverse scan. GRADIENTS BY grad (fix-neural-2): the checkpoint / scan node (a custom tape node, autograd/nn_ckpt.mojo:102, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$ceh"},
@@ -1014,7 +1012,7 @@
 
     {"lane": "identity.composed.checkpoint-scan.reverse-k3", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: reverse, checkpoint_every 3)", "profile": "identity",
      "same_as": "identity.composed.checkpoint-scan.reverse-plain",
-     "note": "identity.composed.checkpoint-scan.reverse-plain with checkpoint_every=3: same_as the plain reverse scan.",
+     "note": "identity.composed.checkpoint-scan.reverse-plain with checkpoint_every=3: same_as the plain reverse scan. GRADIENTS BY grad (fix-neural-2): the checkpoint / scan node (a custom tape node, autograd/nn_ckpt.mojo:102, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$ceh"},
@@ -1068,7 +1066,7 @@
 
     {"lane": "identity.composed.checkpoint-scan.reverse-k6", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: reverse, checkpoint_every 6)", "profile": "identity",
      "same_as": "identity.composed.checkpoint-scan.reverse-plain",
-     "note": "identity.composed.checkpoint-scan.reverse-plain with checkpoint_every=6: same_as the plain reverse scan.",
+     "note": "identity.composed.checkpoint-scan.reverse-plain with checkpoint_every=6: same_as the plain reverse scan. GRADIENTS BY grad (fix-neural-2): the checkpoint / scan node (a custom tape node, autograd/nn_ckpt.mojo:102, autograd/higher.mojo:195) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "make": [{"estimator": "Session", "construct": {"record": false}}],
      "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$ceh"},
@@ -1191,7 +1189,7 @@
                {"method": "grad", "values": [{"key": "h", "ref": "$p"}], "digest": true}]},
 
     {"lane": "identity.composed.topk-gather.topk", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json topk-gather: topk)", "profile": "identity",
-     "note": "Session.topk (k 3, largest and smallest) of x (2, 6) with exact ties (5 at positions 1 and 3, 7 at 2 and 4) and a -0.0 / 0.0 pair; loss sum(values * [[1, 2, 3], [4, 5, 6]]); backward; the digest is [dL/dx, largest values, smallest values] against the oracle (atol 0): the lower position wins every tie, so the integer weights land on positions 1, 3, 2 and 2, 4, 5. The tamper moves x[0, 0] = 1, which the smallest values hold.",
+     "note": "Session.topk (k 3, largest and smallest) of x (2, 6) with exact ties (5 at positions 1 and 3, 7 at 2 and 4) and a -0.0 / 0.0 pair; loss sum(values * [[1, 2, 3], [4, 5, 6]]); backward; the digest is [dL/dx, largest values, smallest values] against the oracle (atol 0): the lower position wins every tie, so the integer weights land on positions 1, 3, 2 and 2, 4, 5. The tamper moves x[0, 0] = 1, which the smallest values hold. GRADIENTS BY grad (fix-neural-2): gather / topk / logsumexp (autograd/higher_ops.mojo:178-181, the same at 838ad63a2e) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "expect": {"values": [0.0, 1.0, 3.0, 2.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 5.0, 6.0, 5.0, 5.0, 3.0, 7.0, 7.0, 2.0, 0.0, 0.0, 1.0, -1.0, 0.0, 0.0], "atol": 0.0},
      "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 6], "data": [1.0, 5.0, 3.0, 5.0, -0.0, 0.0, 0.0, -0.0, 7.0, -1.0, 7.0, 2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$sx"},
@@ -1220,7 +1218,7 @@
                {"on": "$prog", "method": "run", "tamper": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 6], "data": [1.0, 5.0, 3.0, 5.0, -0.0, 0.0, 0.0, -0.0, 7.0, -1.0, 7.0, 2.0]}], "digest": true}]},
 
     {"lane": "identity.composed.topk-gather.gather", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json topk-gather: gather)", "profile": "identity",
-     "note": "Session.gather along axis 1 of x2 (2, 3) at [[0, 0, 2, 0], [1, 1, 1, 2]] (indices repeated along the axis); backward of the sum; the digest is [dL/dx2, gathered values], the gradient against the oracle [[3, 0, 1], [0, 3, 1]] (atol 0: every gathered copy adds).",
+     "note": "Session.gather along axis 1 of x2 (2, 3) at [[0, 0, 2, 0], [1, 1, 1, 2]] (indices repeated along the axis); backward of the sum; the digest is [dL/dx2, gathered values], the gradient against the oracle [[3, 0, 1], [0, 3, 1]] (atol 0: every gathered copy adds). GRADIENTS BY grad (fix-neural-2): gather / topk / logsumexp (autograd/higher_ops.mojo:178-181, the same at 838ad63a2e) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "expect": {"values": [3.0, 0.0, 1.0, 0.0, 3.0, 1.0], "atol": 0.0},
      "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "gen": "hash"}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$sx2"},
@@ -1236,7 +1234,7 @@
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.logsumexp.grad", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json logsumexp: values and gradient)", "profile": "identity",
-     "note": "Session.logsumexp of x (3, 4) along axis 1 and, kept, along axis 0; backward of the sum of the axis-1 result; the digest is [lse axis 1, lse axis 0, dL/dx]. MISSING FORMS: an oracle computed from the lane's own generated inputs (the old case's float64 log(sum(exp(x)))) and fd_grad (the gradient against central differences of the captured Program).",
+     "note": "Session.logsumexp of x (3, 4) along axis 1 and, kept, along axis 0; backward of the sum of the axis-1 result; the digest is [lse axis 1, lse axis 0, dL/dx]. MISSING FORMS: an oracle computed from the lane's own generated inputs (the old case's float64 log(sum(exp(x)))) and fd_grad (the gradient against central differences of the captured Program). GRADIENTS BY grad (fix-neural-2): gather / topk / logsumexp (autograd/higher_ops.mojo:178-181, the same at 838ad63a2e) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 4], "gen": "hash"}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$sx"},
                {"method": "logsumexp", "values": [{"key": "x", "ref": "$sx"}, {"key": "axis", "kind": "int", "integer": 1}], "as": "$l1"},
@@ -1260,7 +1258,7 @@
                {"method": "numpy", "values": [{"key": "h", "ref": "$ll"}], "digest": true}]},
 
     {"lane": "identity.composed.logsumexp-offset", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json logsumexp-offset)", "profile": "identity",
-     "note": "Session.logsumexp's gradient under a large common offset: rows [1e8, 1e8], [1e8, 99999992], [-5e7, -5e7], where float32 rounds the result to the scores themselves; backward of the sum; the digest is [lse, dL/dx] against the oracle (atol 1e-5): lse the scores' own float32 values, the gradient each row's softmax ([0.5, 0.5], the softmax of [0, -8], [0.5, 0.5]: never [1, 1]), so each row adds up to one.",
+     "note": "Session.logsumexp's gradient under a large common offset: rows [1e8, 1e8], [1e8, 99999992], [-5e7, -5e7], where float32 rounds the result to the scores themselves; backward of the sum; the digest is [lse, dL/dx] against the oracle (atol 1e-5): lse the scores' own float32 values, the gradient each row's softmax ([0.5, 0.5], the softmax of [0, -8], [0.5, 0.5]: never [1, 1]), so each row adds up to one. GRADIENTS BY grad (fix-neural-2): gather / topk / logsumexp (autograd/higher_ops.mojo:178-181, the same at 838ad63a2e) has no create_graph rule, so grad_tensor (after backward(create_graph=True) only) cannot read them; the old case read s.grad.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "expect": {"values": [100000000.0, 100000000.0, -50000000.0, 0.5, 0.5, 0.9996646498695336, 0.00033535013046647816, 0.5, 0.5], "atol": 0.00001},
      "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [100000000.0, 100000000.0, 100000000.0, 99999992.0, -50000000.0, -50000000.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$sx"},
@@ -1275,7 +1273,7 @@
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.soft-cross-entropy", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json soft-cross-entropy)", "profile": "identity",
-     "note": "Session.cross_entropy of logits z (4, 3) with a target distribution (label smoothing rows and a hard row; probabilities=True), mean; the same weighted ([1, 0, 2, 1]) with reduction 'sum'; and the hard-label call on the same logits (codes 0, 1, 2, 2; its own path); backward of the mean; the digest is [mean, weighted sum, hard mean, dL/dz]. MISSING FORMS: an oracle computed from the lane's generated logits (the old case's float64 -mean(sum(t * log_softmax(z)))) and fd_grad (the logits' gradient against central differences of the captured Program).",
+     "note": "Session.cross_entropy of logits z (4, 3) with a target distribution (label smoothing rows and a hard row; probabilities=True), mean; the same weighted ([1, 0, 2, 1]) with reduction 'sum'; and the hard-label call on the same logits (codes 0, 1, 2, 2; its own path); backward of the mean; the digest is [mean, weighted sum, hard mean, dL/dz]. MISSING FORMS: an oracle computed from the lane's generated logits (the old case's float64 -mean(sum(t * log_softmax(z)))) and fd_grad (the logits' gradient against central differences of the captured Program). backward(create_graph=True) then grad_tensor (fix-neural-2): every op on the loss path has a recorded rule (autograd/higher.mojo:186-265), so the lane keeps the public grad_tensor; the old case read s.grad after a plain backward.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 3], "gen": "hash"}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$sz"},
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 3], "data": [0.8, 0.1, 0.1, 0.0, 1.0, 0.0, 0.2, 0.3, 0.5, 0.1, 0.1, 0.8]}], "as": "$st"},
@@ -1284,9 +1282,8 @@
                {"method": "cross_entropy", "values": [{"key": "logits", "ref": "$sz"}, {"key": "codes", "ref": "$st"}, {"key": "probabilities", "kind": "bool", "integer": 1}], "as": "$loss"},
                {"method": "cross_entropy", "values": [{"key": "logits", "ref": "$sz"}, {"key": "codes", "ref": "$st"}, {"key": "reduction", "kind": "str", "text": "sum"}, {"key": "weight", "ref": "$sw"}, {"key": "probabilities", "kind": "bool", "integer": 1}], "as": "$lw"},
                {"method": "cross_entropy", "values": [{"key": "logits", "ref": "$sz"}, {"key": "codes", "ref": "$sc"}], "as": "$lh"},
-               {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
-               {"method": "grad", "values": [{"key": "h", "ref": "$sz"}], "as": "$ga"},
-               {"method": "tensor", "arrays": [{"key": "x", "ref": "$ga", "field": "array"}], "as": "$g"},
+               {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}, {"key": "create_graph", "kind": "bool", "integer": 1}]},
+               {"method": "grad_tensor", "values": [{"key": "h", "ref": "$sz"}], "as": "$g"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$loss"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$f1"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$lw"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$f2"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$lh"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$f3"},
