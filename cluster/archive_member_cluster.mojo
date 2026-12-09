@@ -294,11 +294,32 @@ def archive_load_kde(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
 # k x d*d, + 3 precision Cholesky factors k x d*d, + 4 log-determinants 1 x k, SCALARS float64 [n_iter, converged,
 # lower_bound].
 
+def _gmm_option_route(record: MemberSchemaRecord) raises -> Bool:
+    """Whether a schema-form GaussianMixture's NEW words take the option route, by the member's own rule
+    (mixture/mixture_member.mojo `_schema_settings`: covariance_type != 'full' (word 6), init_params 'k-means++' /
+    'random_from_data' (word 5: 2 / 3), n_init != 1 (word 7), warm_start (word 8), or a start given (words 9, 12,
+    15)). Only THE SCHEMA FORM, by the member's own test (`_schema_form`: 18 or more words and an init code >= 0); the
+    door form (six words, or a -1 code and a name's bytes, whose byte words are no settings) never does (audit
+    fix-classical: the lane's `< 16` read a door-form name's bytes as settings). Once per save."""
+    if len(record.words) < 18 or archive_word(record, 5) < 0.0:
+        return False
+    var init = archive_word_int(record, 5)
+    return (archive_word_int(record, 6) != 0 or init == 2 or init == 3 or archive_word_int(record, 7) != 1
+            or archive_word(record, 8) != 0.0 or archive_word(record, 9) != 0.0 or archive_word(record, 12) != 0.0
+            or archive_word(record, 15) != 0.0)
+
+
 def archive_save_gmm(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
     archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
-    if plan.family != MEMBER_FAMILY_MIXTURE:
-        raise Error("NotImplementedError: mojolearn GaussianMixture: save() carries the default fit's model format "
-            + "only; a fit with the options routed to x_cluster is not saved (x_cluster/NOT_IMPLEMENTED.tsv)")
+    if plan.family != MEMBER_FAMILY_MIXTURE or _gmm_option_route(record):
+        # lane fix-classical (smoke 2afcec3334: x-cluster-gmm-options "model field covariances of 18 values is a 1 x 2
+        # block", .inits a round trip that changed the model): a schema-form state whose settings take THE OPTION
+        # ROUTE (mixture/mixture_member.mojo `_schema_settings`: its blocks are the x_cluster kind-5 state's, in the
+        # covariance type's shape) was written in the default fit's format, which it is not
+        # audit fix-classical: the refusal names the configuration that saves (it named an internal file)
+        raise Error("NotImplementedError: mojolearn GaussianMixture.save: the model file holds a fit of the default "
+            + "options only; fit with covariance_type='full', init_params='kmeans' or 'random', n_init=1, "
+            + "warm_start=False and no means_init / weights_init / precisions_init to save the model")
     var est = record.name.copy()
     var weights = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
     var means = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 1, est)

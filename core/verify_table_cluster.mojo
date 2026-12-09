@@ -989,6 +989,8 @@ def _lane_71() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
     lane.keys.append(String("init_params"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("random")))
+    lane.keys.append(String("reg_covar"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.001, String("")))
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True

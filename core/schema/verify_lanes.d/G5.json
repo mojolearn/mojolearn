@@ -274,8 +274,8 @@
      "arrays": [{"key": "arrays", "dtype": "F64", "rows": 8, "cols": 0, "data": [1.0, 2.5, 0.5, 3.0, 2.0, 4.5, 1.5, 3.5]}]},
 
     {"lane": "identity.x-prep-total-count-normalizer", "old_case": "prep.py:x-prep-total-count-normalizer", "profile": "identity",
-     "note": "TotalCountNormalizer(exclude_highly_expressed=True, max_fraction=0.25) on counts: the highly-expressed column rule and the median target; target_sum_ and excluded_ digested (the default fit is the existing lane).",
-     "estimator": "TotalCountNormalizer", "construct": {"exclude_highly_expressed": true, "max_fraction": 0.25}, "fixture": "counts"},
+     "note": "TotalCountNormalizer(exclude_highly_expressed=True, max_fraction=0.65) on the square fixture (row fractions 0.625, 0.625, 0.68: the third column alone is highly expressed; on the counts fixture every column is a whole row somewhere, so every column was excluded and the median target had no positive total: lane fix-classical, smoke 2afcec3334): the highly-expressed column rule and the median target; target_sum_ and excluded_ digested (the default fit is the existing lane).",
+     "estimator": "TotalCountNormalizer", "construct": {"exclude_highly_expressed": true, "max_fraction": 0.65}, "fixture": "square"},
 
     {"lane": "identity.x-prep-log1p-transformer", "old_case": "prep.py:x-prep-log1p-transformer", "profile": "identity",
      "note": "Log1pTransformer(base=2) and its transform of the counts fixture (the default natural log is the existing lane).",

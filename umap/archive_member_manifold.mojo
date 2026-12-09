@@ -138,5 +138,9 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
     # refused in its words after the load, never the placeholder zeros the import leaves in the curve words
     load.not_held(String("a_"))
     load.not_held(String("b_"))
+    # lane fix-classical (verify-parts' relay; smoke 2afcec3334: "'UMAP' object has no attribute 'graph_'", 5 lanes): the
+    # file holds no graph record (an imported state keeps none: umap/manifold_member.mojo `_drop_graph`), so the
+    # loaded model has no graph_, as the Python package's loaded model had none
+    load.not_held(String("graph_"))
     load.fitted_shape(d, w[1], 0)
     return load^

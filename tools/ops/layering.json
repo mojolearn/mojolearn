@@ -14,18 +14,29 @@
   {"dir": "x_decomp", "unit": "linalg", "all_leaves": false,
    "leaves": [
     {"module": "x_decomp/cells.mojo", "reason": "the eigen / SVD kernel cells, the inner loops of every decomposition body; imports only the floor and checks/"},
-    {"module": "x_decomp/eigh_scale.mojo", "reason": "the eigen scaling body used inside fits; imports only cells.mojo and the floor"}
+    {"module": "x_decomp/eigh_scale.mojo", "reason": "the eigen scaling body used inside fits; imports only cells.mojo and the floor"},
+    {"module": "x_decomp/host_cells.mojo", "reason": "the host linear-algebra cells (ftz / mul-add per element), inner loops of the host bodies of gbdt and cluster; imports only the floor and checks/ (untangle-series-stats)"},
+    {"module": "x_decomp/ops.mojo", "reason": "the device linear-algebra element words (load, fused add, exp, row dot) inlined in callers' kernels (xtrees agnostic values); imports only the floor and checks/ (untangle-series-stats)"},
+    {"module": "x_decomp/kpca_member_words.mojo", "reason": "KernelPCA's member kind and block words; imports only core/member_abi.mojo (untangle-series-stats: x_neighbors/xneighbors_kinds.mojo names its kind)"}
    ]},
   {"dir": "x_prep", "unit": "prep", "all_leaves": false,
    "leaves": [
     {"module": "x_prep/common.mojo", "reason": "per-element preprocessing words; imports only checks/"},
-    {"module": "x_prep/prims.mojo", "reason": "the preprocessing inner kernels (per column, per row); imports only common.mojo and checks/"}
+    {"module": "x_prep/prims.mojo", "reason": "the preprocessing inner kernels (per column, per row); imports only common.mojo and checks/"},
+    {"module": "x_prep/stats.mojo", "reason": "the statistical special functions (betainc, gammaincc), per-element bodies of copula, scorecard and test statistics; imports only common.mojo, prims.mojo and the floor (untangle-series-stats)"},
+    {"module": "x_prep/blocked.mojo", "reason": "the blocked per-row / per-column bodies under sc_prep; imports only common.mojo, prims.mojo and the floor (untangle-series-stats)"},
+    {"module": "x_prep/sc_prep.mojo", "reason": "the segment sums and rank chunks under markers / scorecard; imports only common, blocked, prims (untangle-series-stats)"},
+    {"module": "x_prep/markers.mojo", "reason": "the marker statistics bodies under the scorecard; imports only common, sc_prep, prims (untangle-series-stats)"},
+    {"module": "x_prep/scorecard.mojo", "reason": "the scorecard words (block layouts, kinds, strides) and per-bin bodies the survival scorecard functions read; imports only common, prims, stats, markers (untangle-series-stats)"},
+    {"module": "x_prep/scorecard_table.mojo", "reason": "the scorecard op codes and entry-table words; imports only the floor and neighbors/neighbors_entry_table.mojo's key type (a neighbors leaf: entry-table words over the floor) (untangle-series-stats)"}
    ],
    "note": "core/transport_abi.mojo (the transport ABI words) was listed here as a leaf; it is shared floor code (core/), importable by anyone, so the row went (lane untangle-front, 2026-12-09: map)"},
   {"dir": "metrics", "unit": "prep", "all_leaves": false,
    "leaves": [
     {"module": "metrics/checks/device_io.mojo", "reason": "the pinned device read used inside scoring loops; imports only core/transfer.mojo"},
-    {"module": "metrics/checks/pinned_sum.mojo", "reason": "the pinned-order sum, a hot inner reduction of every score; imports only device_io.mojo, checks/ and the floor (core/canonical_nan.mojo)"}
+    {"module": "metrics/checks/pinned_sum.mojo", "reason": "the pinned-order sum, a hot inner reduction of every score; imports only device_io.mojo, checks/ and the floor (core/canonical_nan.mojo)"},
+    {"module": "metrics/metrics_entry_table.mojo", "reason": "the metric entry-table words (operation codes such as MR_R2); imports only the floor (untangle-series-stats: gbdt reads MR_R2)"},
+    {"module": "metrics/metrics_cluster_table.mojo", "reason": "the cluster-metric entry-table words (CLUSTER_OPERATION_COUNT); imports only the floor (untangle-series-stats: the meta rows size their table)"}
    ]},
   {"dir": "x_metrics", "unit": "prep", "all_leaves": false,
    "leaves": [
@@ -35,7 +46,9 @@
   {"dir": "neighbors", "unit": "nbr", "all_leaves": false,
    "leaves": [
     {"module": "neighbors/checks/pinned_distance_tile.mojo", "reason": "the pinned distance tile, the inner kernel of every k-NN caller; imports only checks/, the floor and zero_fma_boundary.mojo"},
-    {"module": "neighbors/checks/zero_fma_boundary.mojo", "reason": "the distance tile's boundary words; no imports"}
+    {"module": "neighbors/checks/zero_fma_boundary.mojo", "reason": "the distance tile's boundary words; no imports"},
+    {"module": "neighbors/fp_words.mojo", "reason": "the fingerprint metric names / words / k-NN codes and argument checks (split from fp_run.mojo, statements unchanged); imports only x_neighbors/fp_cells.mojo, a cluster leaf (untangle-series-stats: chem/host_entry.mojo)"},
+    {"module": "neighbors/neighbors_entry_table.mojo", "reason": "the neighbors entry-table words (NB_OP_* codes, NeighborsEntryKey, the vendor word, the call shapes over a resolved NativeDescriptorCall), the same kind as metrics/metrics_entry_table.mojo and glm/linear_entry_table.mojo; imports only the floor (core/entry_table, native_descriptor_abi, native_descriptor_call). Listed by the untangle-series-stats audit: x_prep/scorecard_table.mojo (a prep leaf) imports its key type, so without this row that leaf imported a non-leaf of another stack"}
    ]},
   {"dir": "model_selection", "unit": "", "all_leaves": false,
    "leaves": [
@@ -50,27 +63,98 @@
  ],
  "families": [
   {"family": "classical", "units": ["linear", "prepsel", "metricsfn"], "dirs": ["x_linear", "glm", "solver", "preprocessing"],
-   "note": "Scaler, KMeans, the linear models, Prep, Select; the metrics and model-selection function tables"},
+   "note": "Scaler, KMeans, the linear models, Prep, Select; the metrics and model-selection function tables",
+   "leaves": [
+    {"module": "solver/checks/record_canon.mojo", "reason": "the canonical-NaN record words a solver or a Holt-Winters run applies to its output; imports only core/identity_trace.mojo (untangle-series-stats)"},
+    {"module": "glm/impl/qn/qn_util.mojo", "reason": "the L-BFGS words and per-iteration vector kernels (LBFGSParam, convergence test) inside arima's batched L-BFGS fit loop; imports only simple_mat/dense.mojo, linear_model/qn.mojo and the floor (untangle-series-stats)"},
+    {"module": "glm/impl/qn/simple_mat/dense.mojo", "reason": "the dense vector kernels (axpy, dot) under qn_util; imports only the floor (untangle-series-stats)"},
+    {"module": "glm/impl/linear_model/qn.mojo", "reason": "the QN parameter words (QNParams, loss codes); imports only the floor (untangle-series-stats)"},
+    {"module": "glm/linear_entry_table.mojo", "reason": "the linear entry-table key words; imports only the floor (untangle-series-stats: xtrees/linear_multi_calls.mojo)"},
+    {"module": "glm/linear_entry_table_multi.mojo", "reason": "the multi-output linear entry-table words; imports only linear_entry_table.mojo and the floor (untangle-series-stats)"},
+    {"module": "glm/impl/ridge_multi_route.mojo", "reason": "the MultiOutputRegressor(Ridge) route switch, a comptime Bool (split from ridge_multi.mojo, statement unchanged); imports only the floor and checks/ (untangle-series-stats: the meta vote admission)"}
+   ]},
   {"family": "kernel", "units": ["kernel", "prob"], "dirs": ["svm", "kernel_methods", "gaussian_process", "naive_bayes"],
    "note": "KernelSvm, KernelRidge, KernelApprox, NaiveBayes, Discriminant, Gp"},
   {"family": "trees", "units": ["trees"], "dirs": ["gbdt", "xtrees", "ensemble", "extratrees", "isolation_forest"],
    "note": "Forest, Tree, ExtraTrees, Gbdt, Dart, IsolationForest, Explain"},
   {"family": "cluster", "units": ["cluster"],
    "dirs": ["cluster", "x_cluster", "x_neighbors", "x_ann", "ivf", "spectral", "hdbscan", "hierarchy", "dbscan", "mixture", "kde"],
-   "note": "Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral; cluster/ holds the k-means kernels"},
+   "note": "Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral; cluster/ holds the k-means kernels",
+   "leaves": [
+    {"module": "x_neighbors/fp_cells.mojo", "reason": "the fingerprint cells (FP / IP / BP words, per-word Tanimoto and MinMax bodies), the inner loops of every fingerprint caller (chem/); imports only checks/ (untangle-series-stats)"},
+    {"module": "x_neighbors/items.mojo", "reason": "the k-NN item bodies (knn_sq_item and the distance items), per item inside geostat's and the neighbors' kernels; imports only checks/ and the floor (untangle-series-stats)"},
+    {"module": "x_neighbors/xneighbors_kinds.mojo", "reason": "the XNeighbors kind words and LP_MARKER_WORD (split from xneighbors_member.mojo, statements unchanged); imports only x_decomp/kpca_member_words.mojo, an x_decomp leaf (untangle-series-stats: the meta vote admission)"},
+    {"module": "cluster/impl/kmeans_params.mojo", "reason": "the k-means parameter words (init and metric codes, lazy-update constants); imports only checks/ (untangle-series-stats: seqmc's HMM initialization)"}
+   ]},
   {"family": "decomposition", "units": ["decomposition"], "dirs": ["decomposition", "umap", "cholesky"],
-   "note": "Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne; the linalg, decomposition, graph and manifold tables"},
+   "note": "Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne; the linalg, decomposition, graph and manifold tables",
+   "leaves": [
+    {"module": "cholesky/checks/potrf.mojo", "reason": "the Cholesky factor kernels, the inner loops of every GP, geostat, CSP and mixture fit; imports only the cholesky leaves below, gemm/ and the floor (untangle-series-stats)"},
+    {"module": "cholesky/checks/trsm.mojo", "reason": "the triangular solve kernels after every factor; imports only the cholesky leaves and the floor (untangle-series-stats)"},
+    {"module": "cholesky/checks/fast_trsm.mojo", "reason": "the fast triangular panel kernels under potrf / trsm; imports only the floor and std linalg (untangle-series-stats)"},
+    {"module": "cholesky/checks/chol_fast_tall.mojo", "reason": "the tall-panel factor kernel under potrf; imports only the floor (untangle-series-stats)"},
+    {"module": "cholesky/checks/chol_sabotage.mojo", "reason": "the factor's fault words compiled into potrf / trsm; imports only logdet_fold.mojo and the floor (untangle-series-stats)"},
+    {"module": "cholesky/checks/potrf_strip.mojo", "reason": "the strip factor kernel under potrf; imports only the floor (untangle-series-stats)"},
+    {"module": "cholesky/logdet_fold.mojo", "reason": "the log-determinant fold bodies after a factor; imports only the floor (untangle-series-stats)"},
+    {"module": "cholesky/multi_gpu.mojo", "reason": "the factor's shard words; imports only the floor (untangle-series-stats)"},
+    {"module": "cholesky/impl/matrix/detail/matrix.mojo", "reason": "the matrix helper kernels under potrf; imports only the floor (untangle-series-stats)"},
+    {"module": "cholesky/host/chol_oracle.mojo", "reason": "the host Cholesky factor / solve bodies, the inner loops of every host GP, geostat and CSP fit; imports only logdet_fold.mojo, gemm/ and the floor (untangle-series-stats)"}
+   ]},
   {"family": "neural", "units": ["nnmodels", "nnsession", "nnlayer", "nnscvi"],
    "dirs": ["sequence", "x_cnn", "training", "mamba", "transformer", "embedding"],
-   "note": "Mlp, Sequence, Cnn, Forecast, the session, blocks, optimizers, layers, SCVI (training/ also holds the byte LM: a language unit importing it is (b) until it moves or is seamed)"},
+   "note": "Mlp, Sequence, Cnn, Forecast, the session, blocks, optimizers, layers, SCVI (training/ also holds the byte LM: a language unit importing it is (b) until it moves or is seamed); the x-sequence entry table untangle-series-stats listed here as a leaf is core/xseq_entry_table.mojo since lane untangle-front (floor, importable by anyone)",
+   "leaves": [
+    {"module": "sequence/xseq_marshal.mojo", "reason": "the per-column marshal bodies (column copies, code conversion) the forecast runs call per column; imports only the floor (untangle-series-stats: tsa/tsa_hw_run.mojo)"},
+    {"module": "training/checkpoint.mojo", "reason": "the checkpoint file codec (pure byte encode / decode, no state, no device); imports only byte_checkpoint_native_run.mojo and the floor (untangle-series-stats: usermodel/lower.mojo reads a program section)"},
+    {"module": "training/byte_checkpoint_native_run.mojo", "reason": "the checkpoint file read / write words under checkpoint.mojo; imports only the floor (untangle-series-stats)"}
+   ]},
   {"family": "language", "units": ["lmtok", "lmbyte", "lmcausal"], "dirs": ["tokenizer"],
-   "note": "LmTokenizer, LmByte, LmCausal (their model code sits in training/, transformer/, mamba/ of the neural family)"},
+   "note": "LmTokenizer, LmByte, LmCausal (their model code sits in training/, transformer/, mamba/ of the neural family)",
+   "leaves": [
+    {"module": "tokenizer/lm_corpus_files_run.mojo", "reason": "the corpus file words (write bytes, mkdirs, join, file size); imports only the floor (untangle-series-stats: medimg/formats_io.mojo writes its files with them)"}
+   ]},
   {"family": "series", "units": ["series"],
    "dirs": ["signal", "arima", "tsa", "seqmc", "holtwinters", "statespace", "neuralops", "x_fft", "image", "medimg"],
-   "note": "ForecastX, SeqMC, StateSpace, Signal, Fft, SignalSpatial; the image, medimg, signal and neuralops tables"},
+   "note": "ForecastX, SeqMC, StateSpace, Signal, Fft, SignalSpatial; the image, medimg, signal and neuralops tables",
+   "leaves": [
+    {"module": "signal/sig_body.mojo", "reason": "the filter bodies (sosfiltfilt_line, sig_mul, SigPtr), per sample inside every filter caller (ecg QRS); imports only checks/ (untangle-series-stats)"},
+    {"module": "signal/sig_math.mojo", "reason": "the float64 complex / scalar words of filter design; imports only the floor and checks/ (untangle-series-stats)"},
+    {"module": "signal/windows.mojo", "reason": "the window words; no imports (untangle-series-stats)"},
+    {"module": "signal/spectral_admit.mojo", "reason": "the spectral parameter checks (dpss_nw_check); imports only the floor (untangle-series-stats)"},
+    {"module": "signal/design_words.mojo", "reason": "the filter-design words and coefficient bodies; imports only windows.mojo and the floor (untangle-series-stats)"},
+    {"module": "signal/dpss.mojo", "reason": "the DPSS taper bodies; imports only design_words.mojo and the floor (untangle-series-stats)"},
+    {"module": "signal/host/dpss_host.mojo", "reason": "the host DPSS body; imports only design_words.mojo and dpss.mojo (untangle-series-stats)"},
+    {"module": "signal/sig_plan.mojo", "reason": "the signal program words (SigProgram, DS_* codes); imports only sig_body.mojo and the floor (untangle-series-stats)"},
+    {"module": "signal/host/design_host.mojo", "reason": "the host filter-design bodies; imports only windows, dpss, dpss_host, design_words, sig_plan (untangle-series-stats)"},
+    {"module": "signal/design.mojo", "reason": "filter design (iir_design, zpk2sos, sosfilt_zi_design: coefficients from order and band edges, no state, no device), once per filter; imports only the signal leaves above and the floor (untangle-series-stats: ecg/qrs.mojo)"},
+    {"module": "signal/wavelets.mojo", "reason": "the wavelet tap bodies; imports only sig_math.mojo and x_fft/fft_plan.mojo (a series leaf) (untangle-series-stats)"},
+    {"module": "signal/sig_decide.mojo", "reason": "the filter-length words (sig_sos_ntaps); imports only the signal leaves above (untangle-series-stats: ecg/qrs.mojo)"},
+    {"module": "x_fft/fft_body.mojo", "reason": "the FFT butterfly bodies, the inner loop of every spectral caller (pde per time step); imports only the floor and checks/ (untangle-series-stats)"},
+    {"module": "x_fft/fft_plan.mojo", "reason": "the FFT plan words and twiddles; imports only fft_body.mojo and the floor (untangle-series-stats)"},
+    {"module": "x_fft/fft_tables.mojo", "reason": "the FFT stage tables; imports only fft_body.mojo and fft_plan.mojo (untangle-series-stats)"},
+    {"module": "x_fft/device/fft_device.mojo", "reason": "the device FFT pass, called per time step inside pde's device solver; imports only fft_body, fft_plan and the floor (untangle-series-stats; its cache slot is per binary: every unit that links it keeps its own, as before this listing)"},
+    {"module": "x_fft/host/fft_host.mojo", "reason": "the host FFT pass, called per time step inside pde's host solver; imports only fft_body, fft_plan, fft_tables and the floor (untangle-series-stats)"},
+    {"module": "neuralops/no_fold.mojo", "reason": "the neural-operator fold words, per element inside the spectral layer (pde/neuralops_spectral.mojo); imports only checks/ and gemm/ (untangle-series-stats)"}
+   ]},
   {"family": "stats", "units": ["stats"],
    "dirs": ["nlme", "survival", "survx", "mixedmodels", "mcrisk", "causal", "bayes", "pkpd", "pharmadev", "chem", "optimize", "portfolio", "astro", "geostat", "randstreams", "covariance", "biomed", "ecg", "pmx", "combat", "pde", "usermodel"],
-   "note": "Survival, Survx, MixedModels, Bayes, Nlme, Geostat, Copula, RandStream, Biomed, Covariance, Causal, Graph and the statistics function tables"},
+   "note": "Survival, Survx, MixedModels, Bayes, Nlme, Geostat, Copula, RandStream, Biomed, Covariance, Causal, Graph and the statistics function tables",
+   "leaves": [
+    {"module": "randstreams/stream.mojo", "reason": "the counter-based random stream words (rs_stream, uniform / normal / gamma at a counter), per draw inside every sampler (seqmc, mcrisk); imports only the floor and checks/ (untangle-series-stats)"},
+    {"module": "usermodel/words.mojo", "reason": "the user-model program words; no imports (untangle-series-stats)"},
+    {"module": "usermodel/arith.mojo", "reason": "the user-model arithmetic words; imports only the floor and checks/ (untangle-series-stats)"},
+    {"module": "usermodel/eval.mojo", "reason": "the user-model evaluator, per particle / per row inside seqmc's filter loops; imports only arith.mojo and words.mojo (untangle-series-stats)"},
+    {"module": "usermodel/lower.mojo", "reason": "the user-model lowering (a model file to its program, once per fit); imports only arith, words, checks/ and training/checkpoint.mojo, a neural leaf (untangle-series-stats: seqmc's member)"},
+    {"module": "chem/graph.mojo", "reason": "the molecular graph words and per-atom item bodies (elem_slot, bond codes); imports only x_neighbors/fp_cells.mojo, a cluster leaf (untangle-series-stats: neuralops featurizes atoms with it)"},
+    {"module": "chem/neuralops_features.mojo", "reason": "the neural-operator atom / bond feature points, per atom inside neuralops' plan and body; imports only graph.mojo (untangle-series-stats)"},
+    {"module": "pde/pde_body.mojo", "reason": "the PDE point bodies (real / complex points), per element inside the solvers and the spectral layer; imports only the floor and checks/ (untangle-series-stats)"},
+    {"module": "pde/neuralops_spectral.mojo", "reason": "the spectral layer's point bodies, per element inside neuralops' body; imports only pde_body.mojo, checks/ and neuralops/no_fold.mojo, a series leaf (untangle-series-stats)"},
+    {"module": "covariance/body.mojo", "reason": "the shrinkage words (Ledoit-Wolf / OAS lambdas, shrunk values), per element inside CSP's covariance; imports only x_prep/common.mojo and prims.mojo, prep leaves (untangle-series-stats: signal/csp.mojo)"},
+    {"module": "mcrisk/arith.mojo", "reason": "the Monte Carlo arithmetic words; imports only the floor and checks/ (untangle-series-stats)"},
+    {"module": "mcrisk/streams.mojo", "reason": "the Monte Carlo stream words; imports only randstreams/stream.mojo (untangle-series-stats)"},
+    {"module": "mcrisk/sampling.mojo", "reason": "the gamma / exponential draws; imports only arith.mojo and streams.mojo (untangle-series-stats)"},
+    {"module": "mcrisk/copula.mojo", "reason": "the copula quantile bodies (t_ppf), per element inside the cross-spectral confidence bands; imports only arith, streams, sampling, x_prep/stats.mojo (a prep leaf) and the floor (untangle-series-stats: signal's cross entry)"}
+   ]},
   {"family": "meta", "units": ["meta"], "dirs": ["conformal", "resample", "parallel"],
    "note": "Ensemble, Split, Conformal, Parallel, CrossVendor (parallel/: the Parallel member and the p1a / p1b tables, all in unit meta; lane untangle-front, 2026-12-09)"},
   {"family": "tools", "units": ["recipe", "evidence", "formats"], "dirs": ["formats", "recipe"],
