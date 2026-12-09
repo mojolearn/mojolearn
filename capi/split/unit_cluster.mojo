@@ -14,11 +14,41 @@ from core.split_unit_map import SPLIT_UNIT_CLUSTER
 from core.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
 )
+# the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
+# single library's seam modules make
+from core.split_unit import SPLIT_OP_SEAM
+from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
+from core.native_archive_read import NativeArchiveDecoded
+from core.native_archive_write import NativeArchiveMember
+from core.member_schema_state import MemberSchemaRecord
+from core.archive_member_common import ArchiveLoad
+from core.archive_unit_cluster import archive_save_unit_cluster, archive_load_unit_cluster
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses."""
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_ARCHIVE_SAVE:
+        var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var record = MutPointer[MemberSchemaRecord, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        MutPointer[List[NativeArchiveMember], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[] = (
+            archive_save_unit_cluster(plan[], record[], split_int(pp, np, 1)))
+    elif seam == SEAM_ARCHIVE_LOAD:
+        var members = MutPointer[List[NativeArchiveDecoded], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var tag = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        var saved = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+        MutPointer[ArchiveLoad, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[] = (
+            archive_load_unit_cluster(members[], tag[], saved[], split_int(pp, np, 1)))
+    else:
+        raise split_not_here("cluster", "seam " + String(seam))
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_CLUSTER, aa, na)
+        return
+    if operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
         return
     var family = split_int(pp, np, 0)
     if not fam2d_route_serves(family):
