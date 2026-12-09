@@ -18,7 +18,7 @@
       ],
       "build_argv": [
         "{python}",
-        "{repo}/gemm/experiments/native_build.py",
+        "{repo}/bench/gemm/native_build.py",
         "{repo}/experiments/performance_ideas/I10/check.mojo",
         "--vendor",
         "{vendor}",
@@ -47,7 +47,7 @@
       ],
       "build_argv": [
         "{python}",
-        "{repo}/gemm/experiments/native_build.py",
+        "{repo}/bench/gemm/native_build.py",
         "{repo}/experiments/performance_ideas/I10/check.mojo",
         "--vendor",
         "{vendor}",

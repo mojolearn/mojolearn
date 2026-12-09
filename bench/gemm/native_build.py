@@ -5,6 +5,7 @@ Process orchestration only. A build never executes the GPU harness. Native
 recipes must select the accelerator and column together: the local host's
 default accelerator cannot stand in for NVIDIA or AMD qualification.
 The outer experiment runner owns the compile semaphore and build receipt.
+(Moved from src/gemm/experiments/ by lane src-no-python, 2026-12-09: no Python under src/.)
 """
 import argparse
 import os
@@ -34,7 +35,8 @@ def main():
     if not source.is_relative_to(repo) or not source.is_file():
         parser.error('source must be an existing file in this frozen worktree')
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    command = ['pixi', 'run', args.mojo, 'build', '-j1', '-I', str(repo)]
+    # src/ is the Mojo import root; the repository root stays on the path for sources under experiments/.
+    command = ['pixi', 'run', args.mojo, 'build', '-j1', '-I', str(repo / 'src'), '-I', str(repo)]
     if args.mode == 'identical':
         command += ['-D', 'MOJOLEARN_NUMERIC_IDENTICAL=1']
     column = 'CPU' if args.vendor == 'host' else args.vendor.upper()

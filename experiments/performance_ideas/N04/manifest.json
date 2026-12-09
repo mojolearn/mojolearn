@@ -10,7 +10,7 @@
   ],
   "status": "source_ready",
   "implementation_paths": [
-    "gemm/experiments/profile_campaign.py",
+    "bench/gemm/profile_campaign.py",
     "gemm/experiments/profile_check.mojo",
     "gemm/checks/gemm_identical.mojo"
   ],
@@ -22,7 +22,7 @@
   "baseline_defines": [],
   "build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/profile_campaign.py",
+    "{repo}/bench/gemm/profile_campaign.py",
     "{repo}/experiments/performance_ideas/N04/campaign.json",
     "--evidence",
     "{output}",
@@ -32,7 +32,7 @@
   ],
   "run_argv": [
     "{python}",
-    "{repo}/gemm/experiments/profile_campaign.py",
+    "{repo}/bench/gemm/profile_campaign.py",
     "{repo}/experiments/performance_ideas/N04/campaign.json",
     "--evidence",
     "{output}",
@@ -55,7 +55,7 @@
   "blocker": null,
   "baseline_build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/profile_campaign.py",
+    "{repo}/bench/gemm/profile_campaign.py",
     "{repo}/experiments/performance_ideas/N04/campaign.json",
     "--evidence",
     "{output}",
@@ -66,7 +66,7 @@
   "build_uses_compile_slot": true,
   "validation_argv": [
     "{python}",
-    "{repo}/gemm/experiments/profile_campaign.py",
+    "{repo}/bench/gemm/profile_campaign.py",
     "{repo}/experiments/performance_ideas/N04/campaign.json",
     "--evidence",
     "{output}",

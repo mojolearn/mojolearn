@@ -37,7 +37,7 @@ def main() -> int:
     result = 0
     for arm in ARMS if args.arm == "all" else (args.arm,):
         binary = args.output / f"I22-{args.vendor}-{arm}"
-        build = [sys.executable, str(repo / "src/gemm/experiments/native_build.py"),
+        build = [sys.executable, str(repo / "bench/gemm/native_build.py"),
                  str(repo / "experiments/performance_ideas/I22/check.mojo"),
                  "--vendor", args.vendor, "--mode", "identical", "--source-sha", head,
                  "--mojo", args.mojo, "--output", str(binary)]

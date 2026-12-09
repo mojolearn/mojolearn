@@ -12,13 +12,13 @@
   "implementation_paths": [
     "experiments/performance_ideas/N08/fused_threshold.mojo",
     "experiments/performance_ideas/N08/check.mojo",
-    "gemm/experiments/native_build.py"
+    "bench/gemm/native_build.py"
   ],
   "candidate_defines": [],
   "baseline_defines": [],
   "build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
+    "{repo}/bench/gemm/native_build.py",
     "{repo}/experiments/performance_ideas/N08/check.mojo",
     "--mojo",
     "{mojo}",
@@ -52,7 +52,7 @@
   "blocker": null,
   "baseline_build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
+    "{repo}/bench/gemm/native_build.py",
     "{repo}/experiments/performance_ideas/N08/check.mojo",
     "--mojo",
     "{mojo}",

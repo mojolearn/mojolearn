@@ -4,6 +4,7 @@
 Process and artifact orchestration only. Identical source/define/target jobs
 are compiled once and their provenance is shared explicitly across idea arms.
 Cross-compilation is neither device qualification nor a Linux executable build.
+(Moved from src/gemm/experiments/ by lane src-no-python, 2026-12-09: no Python under src/.)
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -14,6 +15,13 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+
+
+def source_path(repo, source):
+    """A matrix arm's source is repository-relative (`experiments/...`) or import-root-relative (`gemm/...`, under
+    src/ since the src move); give the file that exists, the repository form first."""
+    direct = repo / source
+    return direct if direct.is_file() else repo / 'src' / source
 
 
 def main():
@@ -67,8 +75,8 @@ def main():
     def build(job):
         output = args.evidence/job['job']
         command = ['bash', str(Path.home()/'mojolearn-evidence/compile_slot.sh'),
-                   sys.executable, str(repo/'gemm/experiments/native_build.py'),
-                   str(repo/job['source']), '--vendor', job['vendor'], '--mode', job['mode'],
+                   sys.executable, str(repo/'bench/gemm/native_build.py'),
+                   str(source_path(repo, job['source'])), '--vendor', job['vendor'], '--mode', job['mode'],
                    '--source-sha', sha, '--output', str(output)]
         for define in job['defines']:
             command += ['--define', define]

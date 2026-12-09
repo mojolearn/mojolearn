@@ -4,6 +4,7 @@
 Python performs process/file orchestration only. Matrix arithmetic, identity
 and all device operations live in the committed Mojo harnesses. This driver
 never claims resource or full-operation qualification from a microbenchmark.
+(Moved from src/gemm/experiments/ by lane src-no-python, 2026-12-09: no Python under src/.)
 """
 import argparse
 import json
@@ -36,7 +37,7 @@ def main():
     status = 0
     for arm in cfg['arms']:
         binary = args.evidence / (cfg['id']+'-'+arm['name'])
-        argv = ['pixi','run',args.mojo,'build','-j1','-D','MOJOLEARN_NUMERIC_IDENTICAL=1','-I',str(repo)]
+        argv = ['pixi','run',args.mojo,'build','-j1','-D','MOJOLEARN_NUMERIC_IDENTICAL=1','-I',str(repo/'src'),'-I',str(repo)]
         argv += ['-D','MOJOLEARN_COLUMN_'+args.vendor.upper()+'=1']
         accelerator = args.accelerator or {'nvidia':'sm_89','amd':'gfx942','apple':'metal:1'}.get(args.vendor)
         if args.vendor == 'apple':
@@ -47,7 +48,10 @@ def main():
             argv += ['-I',include]
         for define in arm.get('defines',[]):
             argv += ['-D',define]
-        argv += [str(repo/cfg.get('source','gemm/experiments/profile_check.mojo')),'-o',str(binary)]
+        # A campaign's source is repository-relative (experiments/...) or import-root-relative (gemm/..., under src/).
+        source = cfg.get('source','gemm/experiments/profile_check.mojo')
+        source_file = repo/source if (repo/source).is_file() else repo/'src'/source
+        argv += [str(source_file),'-o',str(binary)]
         slot = Path.home()/'mojolearn-evidence/compile_slot.sh'
         command = ['bash',str(slot),*argv]
         buildlog = binary.with_suffix('.build.log')

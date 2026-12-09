@@ -15,7 +15,7 @@
     "amd": "gfx942",
     "apple": "apple-m1 + metal:1"
   },
-  "compile_command": "python3 gemm/experiments/compile_matrix.py --ids N03 --vendors nvidia amd --evidence /absolute/external/evidence/N03",
+  "compile_command": "python3 bench/gemm/compile_matrix.py --ids N03 --vendors nvidia amd --evidence /absolute/external/evidence/N03",
   "compile_prerequisites": [
     "pixi install --locked -e default; activated Mojo1.0.0 ed45d567",
     "clean frozen tracked source; compile_slot semaphore; MOJOLEARN_COMPILE_JOBS=1 and -j1",
