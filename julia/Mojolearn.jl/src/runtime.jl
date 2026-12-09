@@ -3511,7 +3511,9 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             fields = r == 0 ? String[] : _result_names(r)
             r == 0 || append!(notes, _result_notices(r))
             # (lane adapters-thin K3: the nested outputs by name, from one nested read of the RESULT)
-            tree = r == 0 || isempty(f.nested) ? nothing : _result_by_name(r, fields)
+            # (thin-g2 audit: the dotted fields only, the nested outputs' items: every other output is read once below,
+            # not copied a second time here)
+            tree = r == 0 || isempty(f.nested) ? nothing : _result_by_name(r, filter(n -> occursin('.', n), fields))
             scalar = 0
             for k in 1:no
                 name = f.out_names[k]
