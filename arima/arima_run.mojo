@@ -10,7 +10,7 @@ Each function is one request of core/arima_entry_table.mojo; a request has
 no independent units to split here (the kernels batch the series and the
 candidate orders themselves).
 """
-from core.arima_entry_table import (
+from arima.arima_entry_table import (
     ARIMA_OP_FLAGS, ARIMA_OP_VENDOR, ARIMA_OP_MODE, ARIMA_OP_FIT, ARIMA_OP_PREDICT, ARIMA_OP_FORECAST,
     ARIMA_OP_IC, ARIMA_OP_RESIDENT_PREPARE, ARIMA_OP_RESIDENT_RELEASE, ARIMA_OP_RESIDENT_COUNT,
     ARIMA_OP_PREDICT_RESIDENT, ARIMA_OP_FORECAST_RESIDENT, ARIMA_OP_NDIFFS, ARIMA_OP_ORDER_SEARCH,

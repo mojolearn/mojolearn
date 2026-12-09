@@ -79,7 +79,7 @@ from metrics.r2_entry_device import metrics_r2_device_v1
 # ARIMA's operations entries
 from arima.arima_ops_host import arima_ops_host_v1
 from arima.arima_ops_device import arima_ops_device_v1
-from core.arima_entry_table import ARIMA_OP_FLAGS, ARIMA_OPERATION_COUNT
+from arima.arima_entry_table import ARIMA_OP_FLAGS, ARIMA_OPERATION_COUNT
 # the x_sequence glue entries (the theta models and ETS)
 from sequence.xseq_glue_host import x_sequence_glue_host_v1
 from sequence.xseq_glue_device import x_sequence_glue_device_v1
