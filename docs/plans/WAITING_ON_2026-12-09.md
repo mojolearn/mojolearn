@@ -89,6 +89,9 @@ generator, so it conflicts with nothing else then):
    sizing protocol, buffer-too-small refusals, lent-array lifetime, thread rules, error text retrieval.
 5. Report lines before and after, and the checks that could not move with the reason for each.
 Nothing is deleted on the guess that it is covered: a check goes only when its twin is named.
+Andrew's words for this item: "The 34k lines of C smoke tests should be checked against the conformance cases and
+folded into the shared case file where they repeat." (The 87 `smoke_*.h` headers are the bulk of the block; the two
+runners and the case loaders make up the rest of the 42,400.)
 
 Order from here: merge the second wave (four lanes) -> one audit-and-fix lane per group -> the third pass per language
 (the "AFTER thin2-core" edits each language lane wrote down: lazy splits as pairs, caller-buffer list call, typed
