@@ -10,6 +10,8 @@ from core.member_abi import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
+from core.seam_words import seam_word
+from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
 from core.archive_member_cluster import archive_save_kmeans, archive_load_kmeans
 from core.archive_member_linear import (
     archive_save_standard, archive_load_standard, archive_save_minmax, archive_load_minmax, archive_save_linear,
@@ -61,3 +63,22 @@ def archive_load_unit_linear(members: List[NativeArchiveDecoded], tag: String, s
             raise _not_held(saved, tag)
         return archive_load_logistic(members)
     raise Error(archive_pending(tag))
+
+
+def archive_unit_linear_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
+    """The linear unit's answer to the front's model file seams (core/seam_archive.mojo's split form; called by the
+    unit root's `_seam`): True when `seam` is one of them."""
+    if seam == SEAM_ARCHIVE_SAVE:
+        var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))
+        var record = MutPointer[MemberSchemaRecord, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))
+        MutPointer[List[NativeArchiveMember], MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))[] = (
+            archive_save_unit_linear(plan[], record[], seam_word(pp, np, 1)))
+        return True
+    if seam == SEAM_ARCHIVE_LOAD:
+        var members = MutPointer[List[NativeArchiveDecoded], MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))
+        var tag = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))
+        var saved = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))
+        MutPointer[ArchiveLoad, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 3))[] = (
+            archive_load_unit_linear(members[], tag[], saved[], seam_word(pp, np, 1)))
+        return True
+    return False

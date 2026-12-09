@@ -25,32 +25,19 @@ from core.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route
 from core.function_rows_f4 import fn_f4_route_serves, fn_f4_route
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
-from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
-from core.native_archive_read import NativeArchiveDecoded
-from core.native_archive_write import NativeArchiveMember
-from core.member_schema_state import MemberSchemaRecord
-from core.archive_member_common import ArchiveLoad
-from core.archive_unit_series import archive_save_unit_series, archive_load_unit_series
+from core.archive_unit_series import archive_unit_series_answer
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
-    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses."""
+    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses; each family
+    module answers its own seams (`*_answer`: True when the seam is its)."""
     var seam = split_int(pp, np, 0)
     if seam == SEAM_SCHEMA_HOOK:
         split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_series.mojo)
-    elif seam == SEAM_ARCHIVE_SAVE:
-        var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
-        var record = MutPointer[MemberSchemaRecord, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
-        MutPointer[List[NativeArchiveMember], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[] = (
-            archive_save_unit_series(plan[], record[], split_int(pp, np, 1)))
-    elif seam == SEAM_ARCHIVE_LOAD:
-        var members = MutPointer[List[NativeArchiveDecoded], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
-        var tag = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
-        var saved = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
-        MutPointer[ArchiveLoad, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[] = (
-            archive_load_unit_series(members[], tag[], saved[], split_int(pp, np, 1)))
-    else:
-        raise split_not_here("series", "seam " + String(seam))
+        return
+    if archive_unit_series_answer(seam, aa, na, pp, np):
+        return
+    raise split_not_here("series", "seam " + String(seam))
 
 
 def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:

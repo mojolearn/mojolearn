@@ -9,6 +9,8 @@ from core.member_abi import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
+from core.seam_words import seam_word
+from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
 from core.archive_member_cluster import (
     archive_save_dbscan, archive_load_dbscan, archive_save_kde, archive_load_kde, archive_save_gmm, archive_load_gmm,
     archive_save_agglomerative, archive_load_agglomerative, archive_save_spectral, archive_load_spectral,
@@ -99,3 +101,21 @@ def archive_load_unit_cluster(members: List[NativeArchiveDecoded], tag: String, 
             raise _not_held(saved, tag)
         return archive_load_hdbscan(members, saved)  # lane lack-a3
     raise Error(archive_pending(tag))
+
+
+def archive_unit_cluster_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
+    """The cluster unit's answer to the front's model file seams (core/archive_unit_linear.mojo's form)."""
+    if seam == SEAM_ARCHIVE_SAVE:
+        var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))
+        var record = MutPointer[MemberSchemaRecord, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))
+        MutPointer[List[NativeArchiveMember], MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))[] = (
+            archive_save_unit_cluster(plan[], record[], seam_word(pp, np, 1)))
+        return True
+    if seam == SEAM_ARCHIVE_LOAD:
+        var members = MutPointer[List[NativeArchiveDecoded], MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))
+        var tag = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))
+        var saved = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))
+        MutPointer[ArchiveLoad, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 3))[] = (
+            archive_load_unit_cluster(members[], tag[], saved[], seam_word(pp, np, 1)))
+        return True
+    return False
