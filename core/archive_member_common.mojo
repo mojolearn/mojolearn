@@ -723,6 +723,35 @@ def archive_load_classes(mut load: ArchiveLoad, member: NativeArchiveDecoded) ra
         + "; a model file's classes are int64 or float64 numbers or a list of str")
 
 
+#: (lane roundtrip-trees, smoke 17b5d89640: 28 forest / tree classifier lanes refused "the model file's save and load
+#: answer digest X, the fitted state Y (differs: +classes_)") A classifier fitted on class CODES keeps no labels (its
+#: classes_ answers AttributeError, core/member_digest.mojo); `archive_classes_member` writes its codes 0 .. k-1 as the
+#: class table (the class count the reader needs), which `archive_load_classes` restored as LABELS: the loaded state
+#: had a classes_ the fitted one did not. Such a file now also holds this marker member (<i8 [1]); its load keeps the
+#: class count and restores no labels. A format adopts it with the two helpers below; a file without it loads as before.
+comptime ARCHIVE_CLASS_CODES: StaticString = "class_codes"
+
+
+def archive_class_codes_member() -> NativeArchiveMember:
+    """The marker a save adds when the fit kept no labels (`len(record.labels) == 0`, `archive_classes_member`'s codes
+    form). Once per save."""
+    var one: List[Int] = [1]
+    return archive_i64_vector(String(ARCHIVE_CLASS_CODES), one)
+
+
+def archive_fit_on_class_codes(members: List[NativeArchiveDecoded]) raises -> Bool:
+    """The file holds the class-codes marker (its classes are codes, not labels: restore none); any other content of
+    a member of that name is refused in words (UNTRUSTED). Once per load."""
+    for i in range(len(members)):  # small-loop(the file's members, once per load)
+        if members[i].name == String(ARCHIVE_CLASS_CODES):
+            ref layout = members[i].layout
+            if layout.kind != 0 or layout.dtype != "<i8" or layout.count != 1 or archive_i64(members[i], 0) != 1:
+                raise Error("ValueError: mojolearn: the model bytes hold a " + String(ARCHIVE_CLASS_CODES)
+                    + " member this version does not write (an int64 vector [1])")
+            return True
+    return False
+
+
 def archive_schema_has(index: Int, name: String) -> Bool:
     """Schema estimator `index` has a parameter `name`."""
     return _schema_has_param(index, name)

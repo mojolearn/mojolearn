@@ -2636,6 +2636,7 @@ def _documented_not_held(name: String, attr: String) -> Bool:
                                ensemble/host_forest_admit.mojo)
       GradientBoosting, OrderedRMSE, ExperimentalTwoLevelFeatureFreq   learning_rate_, fit_loop_
                                (gbdt/archive_member_gbdt.mojo `archive_load_gbdt`)
+      GradientBoostingClassifier, GradientBoostingRegressor   fit_loop_ (the same load)
       GaussianProcessRegressor y_train_ (gaussian_process/archive_member_gp.mojo `archive_load_gpr`)
       LogisticRegression       n_iter_, objective_, retcode_ (glm/archive_member_linear.mojo)
       UMAP                     a_, b_, graph_ (umap/archive_member_manifold.mojo)
@@ -2655,6 +2656,10 @@ def _documented_not_held(name: String, attr: String) -> Bool:
                 or attr == "oob_prediction_")
     if name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq":
         return attr == "learning_rate_" or attr == "fit_loop_"
+    if name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor":
+        # lane roundtrip-trees: the same file of the same member; fit_loop_ is the fit's loop clock ([iterations,
+        # milliseconds], a run record: core/schema/gbdt.json "As on GradientBoosting"), which no model file holds
+        return attr == "fit_loop_"
     if name == "GaussianProcessRegressor":
         return attr == "y_train_"
     if name == "LogisticRegression":
