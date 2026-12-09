@@ -116,7 +116,7 @@ from core.member_route_rows_surv import surv_route_serves, surv_route, surv_rout
 # lane N-SEQSS: SeqMC (46), StateSpace (47)
 from core.member_route_rows_p3seqss import p3seqss_route_serves, p3seqss_route
 # lane N-MIXBAYES: MixedModels (48), Bayes (49)
-from core.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbayes_route
+from mixedmodels.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbayes_route
 # lane N-NLME: Nlme (50)
 from core.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
 # lane N-GEO: Geostat (51)
