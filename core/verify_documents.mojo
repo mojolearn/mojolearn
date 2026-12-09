@@ -68,7 +68,7 @@ from core.verify_table import (
 from core.verify_profiles import outcome_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_table import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION
+from core.member_schema_hash import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION  # generated; the table's words (split-verify W6)
 from core.sha256 import Sha256, sha256_hex_text
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.native_json_value import (

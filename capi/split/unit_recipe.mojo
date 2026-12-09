@@ -8,12 +8,17 @@ from core.split_unit import (
     split_unit_fail, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_RECIPE
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_recipe import verify_recipe_answer
 from core.split_unit_fn import split_put_function_route
 from core.function_rows_misc_b import fn_misc_b_route_serves, fn_misc_b_route
 from core.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_recipe_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_recipe.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_RECIPE, aa, na)
     elif operation == SPLIT_OP_FN_ROUTE:

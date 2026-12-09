@@ -14,6 +14,8 @@ from core.split_unit import (
     split_put_result, split_unit_fail, split_with_kind, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_NNLAYER
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_nnlayer import verify_nnlayer_answer
 from core.split_hooks_nnlayer import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from core.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served
 from core.member_route_rows_nncnn import nncnn_route, nncnn_route_refusal, nncnn_kind_served
@@ -74,6 +76,9 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_nnlayer_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_nnlayer.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_NNLAYER, aa, na)
     elif operation == SPLIT_OP_SEAM:

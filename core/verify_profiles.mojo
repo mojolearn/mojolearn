@@ -30,7 +30,7 @@ from core.verify_types import (
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_table import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION
+from core.member_schema_hash import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION  # generated; the table's words (split-verify W6)
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, json_parse, json_member, json_kind, json_count, json_item,
     json_string, json_add_object, json_add_array, json_add_string, json_add_bool, json_add_int, json_put, json_push,

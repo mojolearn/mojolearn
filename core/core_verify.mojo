@@ -100,7 +100,7 @@ from core.verify_lanes import verify_lanes_answer
 from core.split_verify import (
     VerifyOutcome, VerifyAsk, VerifyAnswer, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_ASK_LANE, VERIFY_ASK_INPUT,
 )
-from core.member_schema_table import SCHEMA_HASH
+from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
 from core.member_route_rule import MEMBER_ROUTE_MODE
 from core.member_abi import MEMBER_I64
 from core.result_store import ResultArray, result_mint, RESULT_DTYPE_TEXT
