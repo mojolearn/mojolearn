@@ -66,7 +66,7 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,
                        _structured_y, _SplitFields, _lead_rows, _keyed,
                        _steps_answer,
-                       _torch_inputs, _torch_answer)
+                       _torch_run, _torch_answer)
 
 _INF = float("inf")
 _NAN = float("nan")

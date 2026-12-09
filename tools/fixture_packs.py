@@ -52,8 +52,17 @@ def _sha256_file(path: str) -> str:
     return digest.hexdigest()
 
 
+def _root_dir(repo: str, root: str) -> str:
+    """A pack root's directory: under the Mojo import root (src/) for the source trees, at the repository root for the
+    trees that did not move (verification/records/...)."""
+    under_src = os.path.join(repo, SRC_DIR, root)
+    return under_src if os.path.isdir(under_src) else os.path.join(repo, root)
+
+
 def _case_dirs(repo: str, root: str, all_roots: list[str]) -> list[str]:
-    base = os.path.join(repo, SRC_DIR, root)
+    base = _root_dir(repo, root)
+    if not os.path.isdir(base):
+        return []  # a sparse worktree without this root (verification/records is excluded from lean worktrees)
     out = []
     for name in sorted(os.listdir(base)):
         full = os.path.join(base, name)
@@ -162,7 +171,7 @@ def pack(repo: str = REPO, only: list[str] | None = None) -> int:
         root = root.rstrip("/")
         if root not in all_roots:
             raise SystemExit(f"fixture_packs: {root} is not listed in {ROOTS_FILE}")
-        jobs += [(os.path.join(repo, SRC_DIR, root), case) for case in _case_dirs(repo, root, all_roots)]
+        jobs += [(_root_dir(repo, root), case) for case in _case_dirs(repo, root, all_roots)]
     done = _each(_pack_case, jobs)
     print(f"fixture_packs: packed {len(done)} cases, {sum(count for _, count in done)} members")
     return 0
@@ -171,7 +180,7 @@ def pack(repo: str = REPO, only: list[str] | None = None) -> int:
 def _archives(repo: str) -> list[tuple[str, str]]:
     jobs = []
     for root in roots(repo):
-        base = os.path.join(repo, SRC_DIR, root)
+        base = _root_dir(repo, root)
         if os.path.isdir(base):
             jobs += [(base, name) for name in sorted(os.listdir(base)) if name.endswith(".tar")]
     return jobs
