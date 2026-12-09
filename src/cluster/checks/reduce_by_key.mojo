@@ -562,8 +562,8 @@ def finalize_centroids_kernel(
     fallback.** scikit-learn instead relocates an empty cluster onto the
     point furthest from its centroid. Two implementations that disagree here
     diverge permanently on the same seed, so a validation harness has to
-    compare inertia and not centroid identity. See `cluster/tools/
-    sklearn_reference.py`.
+    compare inertia and not centroid identity. See `tools/oracle/
+    cluster_kmeans_inertia_sklearn.py`.
     """
     var n_clusters = Int(n_clusters_in)
     var n_features = Int(n_features_in)

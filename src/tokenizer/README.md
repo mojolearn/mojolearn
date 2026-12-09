@@ -50,7 +50,7 @@ pixi run check-tokenizer
 ```
 
 The task writes `build/tokenizer_synthetic/` with
-`tokenizer/checks/_tokenizer_synthetic.py`: a synthetic vocabulary mojolearn
+`tools/oracle/tokenizer_synthetic.py`: a synthetic vocabulary mojolearn
 trains itself (the 256 byte tokens plus 256 merges learned from a
 deterministic corpus) and 22 cases whose ids come from that module's second,
 pure Python encoder of the same algorithm. The check asserts EXACT id-sequence
@@ -80,8 +80,8 @@ the one stated.
 | `impl/bpe.mojo` | the merge loop: repeatedly merge the adjacent pair of lowest rank |
 | `checks/tokenizer_check.mojo` | THE GATE |
 | `checks/json_lite.mojo` | just enough JSON to read the fixture. Not a JSON library |
-| `checks/_tokenizer_synthetic.py`, `checks/_bpe_trainer.py` | the standalone Python oracles the two gates hold the Mojo encoder and trainer to (standard library only; test tooling, never product code) |
-| `tools/gen_unicode_table.sh`, `tools/gen_unicode_categories.py` | generate `impl/unicode_table_generated.mojo` (not tracked) at build time |
+| `tools/oracle/tokenizer_synthetic.py`, `tools/oracle/tokenizer_bpe_trainer.py` (repository root) | the standalone Python oracles the two gates hold the Mojo encoder and trainer to (standard library only; test tooling, never product code) |
+| `tools/tokenizer/gen_unicode_table.sh`, `tools/tokenizer/gen_unicode_categories.py` (repository root) | generate `impl/unicode_table_generated.mojo` (not tracked) at build time; `--check` writes nothing and compares |
 
 `NOT_IMPLEMENTED.tsv` lists what is deliberately absent.
 
@@ -116,7 +116,7 @@ float anywhere in the selection.
 
 **How it is held.** `pixi run check-bpe-trainer` trains the same corpora in
 Mojo and in an independent Python implementation of the same stated algorithm
-(`tokenizer/checks/_bpe_trainer.py`) and requires **identical bytes** in both
+(`tools/oracle/tokenizer_bpe_trainer.py`) and requires **identical bytes** in both
 formats. `pixi run check-bpe-trainer-sabotage` reverses the tie-break and must
 FAIL — and the gate also asserts `n_ties_broken > 0`, because a tie-break the
 fixture never reaches cannot be broken and the sabotage would be inert.
@@ -149,8 +149,8 @@ wrong:
 
 ## The Unicode classes are generated, not tracked
 
-`bindings/build_host_family.sh tokenizer` and `pixi run check-tokenizer` run
-`tools/gen_unicode_table.sh`, which computes the letter and number ranges from
+The C library's build (`tools/ops/capi_build.sh`) and `pixi run check-tokenizer` run
+`tools/tokenizer/gen_unicode_table.sh`, which computes the letter and number ranges from
 Python's standard `unicodedata` and writes them, with the White_Space ranges,
 into `impl/unicode_table_generated.mojo` as a string constant. The Unicode
 version (16.0.0) and the table's sha256 are pinned in

@@ -5,7 +5,7 @@
 tokenizer.py; the Python door calls `unicodedata.normalize("NFC", text)`, bindings/tokenizer_public_native_door.mojo
 `_vocab_encode`). The C library has no Python, so the core normalizes here.
 
-THE DATA is generated, never written by hand: tokenizer/tools/gen_unicode_nfc.py writes
+THE DATA is generated, never written by hand: tools/tokenizer/gen_unicode_nfc.py writes
 tokenizer/impl/unicode_nfc_generated.mojo (untracked) from Python's `unicodedata` at the version the tokenizer pins
 (`UNICODE_VERSION_PINNED`, tokenizer/impl/unicode_class.mojo): the canonical combining classes and the one-step
 canonical decompositions with the primary-composite flag. `nfc_tables` parses that text ONCE (per tokenizer load: the
@@ -84,7 +84,7 @@ def nfc_tables() raises -> NfcTables:
     if String(UNICODE_NFC_VERSION) != String(UNICODE_VERSION_PINNED):
         raise Error("RuntimeError: NFC tables: tokenizer/impl/unicode_nfc_generated.mojo is unicodedata "
                     + String(UNICODE_NFC_VERSION) + ", the tokenizer pins " + String(UNICODE_VERSION_PINNED)
-                    + "; run tokenizer/tools/gen_unicode_table.sh")
+                    + "; run tools/tokenizer/gen_unicode_table.sh")
     var t = NfcTables()
     var text = String(UNICODE_NFC_TEXT)
     var b = text.as_bytes()

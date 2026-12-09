@@ -822,4 +822,4 @@ def main() raises:
     _ = hx^
     if len(fails) > 0:
         raise Error("FAIL sequence seams: " + String(len(fails)) + " column(s) differ from the oracle (see the FAIL lines)")
-    print("PASS sequence seams (28 seams: 5500-5518, 5536-5539, 5541-5545; 5540 is sched_check.py)")
+    print("PASS sequence seams (28 seams: 5500-5518, 5536-5539, 5541-5545; 5540 is checks/native_tests/lr_seam_5540.mojo)")

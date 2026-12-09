@@ -9,7 +9,7 @@
 
 Without `phases`: exactly one `train_forest_*_device` call -- the shipping
 merged path -- printing wall time and node count; the TARGET of
-`profile_et_metal.py`, whose numbers come from the GPU's own timeline.
+`bench/extratrees/profile_et_metal.py`, whose numbers come from the GPU's own timeline.
 
 With `phases`: TWO fits back to back -- first the shipping (unclocked) one,
 then the same fit through `train_forest_*_device_timed` with an enabled

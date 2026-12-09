@@ -16,8 +16,8 @@ pattern by hand and needs exactly three predicates:
               `str.isspace()`, which also answers True for U+001C..U+001F.
 
 THE RANGES ARE GENERATED AT BUILD TIME, NOT TRACKED (2026-09-15).
-`tokenizer/tools/gen_unicode_table.sh` runs
-`tokenizer/tools/gen_unicode_categories.py`, which computes them from
+`tools/tokenizer/gen_unicode_table.sh` runs
+`tools/tokenizer/gen_unicode_categories.py`, which computes them from
 Python's standard `unicodedata` at the version pinned below and writes
 `tokenizer/impl/unicode_table_generated.mojo` (gitignored): the table as one
 string constant, ascending and disjoint per class, so membership is a binary
@@ -120,7 +120,7 @@ def builtin_unicode_classes() raises -> UnicodeClasses:
             + String(UNICODE_VERSION_PINNED)
             + " "
             + String(UNICODE_TABLE_SHA256_PINNED)
-            + "; rerun sh tokenizer/tools/gen_unicode_table.sh and rebuild"
+            + "; rerun sh tools/tokenizer/gen_unicode_table.sh and rebuild"
         )
     return parse_unicode_classes(
         String(UNICODE_TABLE_TEXT), String("unicode_table_generated")

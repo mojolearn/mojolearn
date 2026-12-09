@@ -541,8 +541,12 @@ ALWAYS_KEYED_ENV = ("MOJOLEARN_BUILD_PIXI_ENV",)
 #: Build-time generated sources -> (generator directory, tracked pin). The same
 #: table as tools/generated_sources.py GENERATED/GENERATOR_DIRS (a test holds
 #: them equal); repeated here so this file stays stdlib-only on a box overlay.
+#: (audit of lane src-no-python, 2026-12-09: the NFC tables of lane lm3b were in generated_sources.GENERATED and not
+#: here, so tools/test_bincache.py GeneratedTableTests failed and an NFC import was keyed by the ignored file's bytes)
 GENERATED_SOURCES = {"src/tokenizer/impl/unicode_table_generated.mojo":
-                     ("src/tokenizer/tools", "src/tokenizer/impl/unicode_class.mojo"),
+                     ("tools/tokenizer", "src/tokenizer/impl/unicode_class.mojo"),
+                     "src/tokenizer/impl/unicode_nfc_generated.mojo":
+                     ("tools/tokenizer", "src/tokenizer/impl/unicode_class.mojo"),
                      "src/core/archive_unicode_names_generated.mojo":
                      ("tools/gen_archive_unicode.py", "src/core/native_archive_unicode_names.mojo")}
 _DIR_REF_RE = re.compile(r"\)\"?/([\w.-]+\.(?:sh|py))\b")
@@ -1392,7 +1396,7 @@ def claim_slot(map_path, puts):
 #     archived, and the build still counts.
 #   * the key carries `local`: every shell or Python file the build script
 #     names, followed through the scripts it runs, and every generator under
-#     tokenizer/tools/ it reaches (so a script that execs another, or a
+#     tools/tokenizer/ it reaches (so a script that execs another, or a
 #     generated source, cannot reuse a stale binary), the shell, the declared
 #     outputs, and the Mac's own toolchain (macOS build, Xcode, the Metal
 #     compiler, the active developer directory), because Metal AIR is
@@ -1515,7 +1519,7 @@ def local_inputs(repo, script):
     """sha256 over every shell or Python file the build script names on a
     line that is not a comment, followed through the shell files it names
     (so a script pulls in the builder and the generator the builder runs),
-    plus the whole directory of any generator under src/tokenizer/tools/, whose
+    plus the whole directory of any generator under tools/tokenizer/, whose
     output is compiled in. Wider than the R2 key's `tools/*.sh` references on
     purpose: a script, helper or generator named by ANY path is keyed,
     whatever the spelling of the call."""
@@ -1539,8 +1543,8 @@ def local_inputs(repo, script):
                         cand = cand.resolve()
                         if cand.is_relative_to(repo):
                             todo.append(cand)
-                            if (repo / "src" / "tokenizer" / "tools") in cand.parents:
-                                files.update(p.resolve() for p in (repo / "src" / "tokenizer" / "tools").rglob("*")
+                            if (repo / "tools" / "tokenizer") in cand.parents:
+                                files.update(p.resolve() for p in (repo / "tools" / "tokenizer").rglob("*")
                                              if p.is_file())
     h = hashlib.sha256()
     rels = sorted(os.path.relpath(p, repo) for p in files)

@@ -11,14 +11,14 @@
   "status": "build_passed",
   "implementation_paths": [
     "gemm/experiments/subwave_membership.mojo",
-    "gemm/experiments/native_build.py"
+    "bench/gemm/native_build.py"
   ],
   "candidate_defines": [],
   "baseline_defines": [],
   "build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
-    "{repo}/gemm/experiments/subwave_membership.mojo",
+    "{repo}/bench/gemm/native_build.py",
+    "{repo}/src/gemm/experiments/subwave_membership.mojo",
     "--mojo",
     "{mojo}",
     "--vendor",
@@ -49,8 +49,8 @@
   "blocker": null,
   "baseline_build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
-    "{repo}/gemm/experiments/subwave_membership.mojo",
+    "{repo}/bench/gemm/native_build.py",
+    "{repo}/src/gemm/experiments/subwave_membership.mojo",
     "--mojo",
     "{mojo}",
     "--vendor",

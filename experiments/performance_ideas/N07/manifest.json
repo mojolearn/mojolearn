@@ -12,7 +12,7 @@
   "implementation_paths": [
     "experiments/performance_ideas/N07/streamed_histogram.mojo",
     "experiments/performance_ideas/N07/check.mojo",
-    "gemm/experiments/native_build.py",
+    "bench/gemm/native_build.py",
     "ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo",
     "experiments/performance_ideas/N07/production_check.mojo"
   ],
@@ -22,7 +22,7 @@
   "baseline_defines": [],
   "build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
+    "{repo}/bench/gemm/native_build.py",
     "{repo}/experiments/performance_ideas/N07/check.mojo",
     "--mojo",
     "{mojo}",
@@ -60,7 +60,7 @@
   "blocker": null,
   "baseline_build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
+    "{repo}/bench/gemm/native_build.py",
     "{repo}/experiments/performance_ideas/N07/check.mojo",
     "--mojo",
     "{mojo}",

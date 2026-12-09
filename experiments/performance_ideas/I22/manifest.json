@@ -22,7 +22,7 @@
   "baseline_defines": [],
   "build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
+    "{repo}/bench/gemm/native_build.py",
     "{repo}/experiments/performance_ideas/I22/check.mojo",
     "--vendor",
     "{vendor}",
@@ -55,7 +55,7 @@
   "blocker": null,
   "baseline_build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
+    "{repo}/bench/gemm/native_build.py",
     "{repo}/experiments/performance_ideas/I22/check.mojo",
     "--vendor",
     "{vendor}",

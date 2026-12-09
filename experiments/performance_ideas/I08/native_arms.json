@@ -16,7 +16,7 @@
       "defines": [],
       "build_argv": [
         "{python}",
-        "{repo}/gemm/experiments/native_build.py",
+        "{repo}/bench/gemm/native_build.py",
         "{repo}/experiments/performance_ideas/I08/check.mojo",
         "--vendor",
         "{vendor}",
@@ -42,7 +42,7 @@
       ],
       "build_argv": [
         "{python}",
-        "{repo}/gemm/experiments/native_build.py",
+        "{repo}/bench/gemm/native_build.py",
         "{repo}/experiments/performance_ideas/I08/check.mojo",
         "--vendor",
         "{vendor}",
@@ -70,7 +70,7 @@
       ],
       "build_argv": [
         "{python}",
-        "{repo}/gemm/experiments/native_build.py",
+        "{repo}/bench/gemm/native_build.py",
         "{repo}/experiments/performance_ideas/I08/check.mojo",
         "--vendor",
         "{vendor}",
@@ -98,7 +98,7 @@
       ],
       "build_argv": [
         "{python}",
-        "{repo}/gemm/experiments/native_build.py",
+        "{repo}/bench/gemm/native_build.py",
         "{repo}/experiments/performance_ideas/I08/check.mojo",
         "--vendor",
         "{vendor}",
@@ -127,7 +127,7 @@
       ],
       "build_argv": [
         "{python}",
-        "{repo}/gemm/experiments/native_build.py",
+        "{repo}/bench/gemm/native_build.py",
         "{repo}/experiments/performance_ideas/I08/check.mojo",
         "--vendor",
         "{vendor}",
@@ -155,7 +155,7 @@
       "defines": [],
       "build_argv": [
         "{python}",
-        "{repo}/gemm/experiments/native_build.py",
+        "{repo}/bench/gemm/native_build.py",
         "{repo}/experiments/performance_ideas/I08/backward_check.mojo",
         "--vendor",
         "{vendor}",
@@ -181,7 +181,7 @@
       ],
       "build_argv": [
         "{python}",
-        "{repo}/gemm/experiments/native_build.py",
+        "{repo}/bench/gemm/native_build.py",
         "{repo}/experiments/performance_ideas/I08/backward_check.mojo",
         "--vendor",
         "{vendor}",

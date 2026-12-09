@@ -22,7 +22,7 @@ struct HostRng(Copyable, Movable):
     seed gives the same fit, so a disagreement with scikit-learn is an
     algorithm disagreement and not a coin flip. Cross-implementation
     comparison has to be over several seeds, which is what
-    `cluster/tools/sklearn_reference.py` does.
+    `tools/oracle/cluster_kmeans_inertia_sklearn.py` does.
     """
 
     var state: UInt64

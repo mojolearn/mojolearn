@@ -17,7 +17,7 @@ import sys
 
 SOURCE_PATHS = (
     "src/mamba/__init__.mojo", "src/mamba/checks", "src/mamba/impl",
-    "src/checks/native_tests/fixtures/mamba/gen_corpus.py", "src/checks/__init__.mojo",
+    "tools/oracle/mamba_gen_corpus.py", "src/checks/__init__.mojo",
     "src/checks/numerics.mojo", "src/checks/kernel_matrix.mojo",
     "src/checks/kernel_matrix_gemm.mojo",
     "src/core/__init__.mojo", "src/core/identity_trace.mojo",

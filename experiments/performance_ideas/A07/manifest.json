@@ -14,7 +14,7 @@
     "experiments/performance_ideas/A07/histogram_check.mojo",
     "experiments/performance_ideas/A07/histogram_tasks.mojo",
     "experiments/performance_ideas/N07/streamed_histogram.mojo",
-    "gemm/experiments/profile_campaign.py",
+    "bench/gemm/profile_campaign.py",
     "neighbors/checks/ball_cover_canonical_order.mojo",
     "ensemble/decisiontree/batched_levelalgo/builder.mojo",
     "experiments/performance_ideas/A07/production_check.mojo"
@@ -26,7 +26,7 @@
   "baseline_defines": [],
   "build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/profile_campaign.py",
+    "{repo}/bench/gemm/profile_campaign.py",
     "{repo}/experiments/performance_ideas/A07/campaign.json",
     "--evidence",
     "{output}",
@@ -36,7 +36,7 @@
   ],
   "run_argv": [
     "{python}",
-    "{repo}/gemm/experiments/profile_campaign.py",
+    "{repo}/bench/gemm/profile_campaign.py",
     "{repo}/experiments/performance_ideas/A07/campaign.json",
     "--evidence",
     "{output}",
@@ -66,7 +66,7 @@
   "blocker": null,
   "baseline_build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/profile_campaign.py",
+    "{repo}/bench/gemm/profile_campaign.py",
     "{repo}/experiments/performance_ideas/A07/campaign.json",
     "--evidence",
     "{output}",
@@ -77,7 +77,7 @@
   "build_uses_compile_slot": true,
   "validation_argv": [
     "{python}",
-    "{repo}/gemm/experiments/profile_campaign.py",
+    "{repo}/bench/gemm/profile_campaign.py",
     "{repo}/experiments/performance_ideas/A07/campaign.json",
     "--evidence",
     "{output}",

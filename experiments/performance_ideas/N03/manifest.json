@@ -11,14 +11,14 @@
     "gemm/experiments/async_operand_pipeline.mojo",
     "gemm/experiments/async_operand_pipeline_check.mojo",
     "gemm/experiments/async_api_probe.mojo",
-    "gemm/experiments/native_build.py"
+    "bench/gemm/native_build.py"
   ],
   "candidate_defines": [],
   "baseline_defines": [],
   "build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
-    "{repo}/gemm/experiments/async_operand_pipeline_check.mojo",
+    "{repo}/bench/gemm/native_build.py",
+    "{repo}/src/gemm/experiments/async_operand_pipeline_check.mojo",
     "--mojo",
     "{mojo}",
     "--vendor",
@@ -50,8 +50,8 @@
   "blocker": null,
   "baseline_build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
-    "{repo}/gemm/experiments/async_operand_pipeline_check.mojo",
+    "{repo}/bench/gemm/native_build.py",
+    "{repo}/src/gemm/experiments/async_operand_pipeline_check.mojo",
     "--mojo",
     "{mojo}",
     "--vendor",

@@ -16,7 +16,7 @@ ENQUEUE ORDER. Every `enqueue_function` site in the forest path calls
 `log_launch("<site name>")` first; with `RF_LAUNCH_LOG=<path>` set, the
 names land in that file one per line, and joining line `i` to the trace's
 i-th Compute interval (sorted by start) attributes every nanosecond to a
-kernel site. `ensemble/bench/profile_metal.py` performs the join and
+kernel site. `bench/ensemble/profile_metal.py` performs the join and
 REFUSES it unless the two counts match exactly -- a misaligned join
 mislabels every row after the first slip, so an inexact one is worthless.
 

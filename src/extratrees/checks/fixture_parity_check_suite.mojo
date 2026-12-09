@@ -3,12 +3,12 @@
 """Dump the ExtraTrees fixtures CELL FOR CELL, as `<decimal>/<hexbits>`, so a
 Python reader can prove it generates the IDENTICAL BYTES.
 
-    Consumed by:  extratrees/tools/sklearn_reference.py --verify-parity
+    Consumed by:  tools/oracle/extratrees_sklearn_reference.py --dump
     Generator it dumps:  extratrees/checks/fixtures.mojo
 
 WHY A DUMPER EXISTS AT ALL
 --------------------------
-`tools/sklearn_reference.py` trains scikit-learn's `ExtraTreesClassifier` and
+`tools/oracle/extratrees_sklearn_reference.py` trains scikit-learn's `ExtraTreesClassifier` and
 `ExtraTreesRegressor` on "the same fixtures our Mojo code uses". That sentence
 is a CLAIM, and until something compares bytes it is an unverified one. A
 quality band computed on data that merely RESEMBLES ours is not a band on our
@@ -70,9 +70,9 @@ machine this repository builds on must produce a byte-identical dump, and the
 Python reader is entitled to assume so.
 
 USAGE
-    pixi run mojo run -I . extratrees/checks/fixture_parity_check.mojo > dump.txt
-    pixi run -e bench python extratrees/tools/sklearn_reference.py \\
-        --verify-parity dump.txt
+    pixi run mojo run -I src src/extratrees/checks/fixture_parity_check.mojo > dump.txt
+    pixi run -e bench python tools/oracle/extratrees_sklearn_reference.py \\
+        --dump dump.txt --parity-only
 """
 
 from extratrees.checks.fixtures import (

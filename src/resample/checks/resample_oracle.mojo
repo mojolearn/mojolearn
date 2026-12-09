@@ -33,7 +33,7 @@ integer arithmetic end to end -- multiply-high, xor, add, compare -- so
 `permutation_ranks_host`) ARE the reference, and the comparison against the
 device is an exact integer equality rather than a numeric one. The generator
 underneath them is already held to an oracle built by COMPILING cuRAND's own
-code (`ensemble/bench/philox_oracle.txt`, `ensemble/tools/philox_oracle/`),
+code (`ensemble/bench/philox_oracle.txt`, `tools/oracle/ensemble_philox_oracle/`),
 which is the strongest reference in this repository and is not duplicated
 here.
 """

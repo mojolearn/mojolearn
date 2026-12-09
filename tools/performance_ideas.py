@@ -34,6 +34,8 @@ import apple_fast_cards
 
 
 ROOT = Path(__file__).resolve().parent.parent
+#: the Mojo import root under the repository (2026-12-09): import-root-relative manifest paths resolve under it (`inside`)
+SRC_DIRNAME = "src"
 AFCL_COUNTS = {"L": 14, "G": 14, "T": 12, "P": 14}
 AFCL_EXPECTED = tuple(f"AFCL-{lane}{n:02d}" for lane, count in AFCL_COUNTS.items() for n in range(1, count + 1))
 EXPECTED = tuple(
@@ -76,9 +78,18 @@ def digest(path: Path, root: Path = ROOT) -> str:
 
 
 def inside(root: Path, name: str) -> Path:
+    """The file a manifest path names. A manifest names a path repository-relative (`experiments/...`,
+    `bench/gemm/native_build.py`) or, for a Mojo source, import-root-relative (`gemm/experiments/x.mojo`): the sources
+    live under src/, the Mojo import root, since 2026-12-09, so a path absent at the repository root is resolved under
+    src/ (audit of lane src-no-python, 2026-12-09; the same rule as bench/gemm/compile_matrix.py `source_path` and
+    experiments/performance_ideas/apple_fast/support.py `source_path`)."""
     path = root / name
     if not name or Path(name).is_absolute() or not path.resolve().is_relative_to(root.resolve()):
         raise ExperimentError(f"Source path must remain inside the repository: {name!r}")
+    if not path.exists():
+        under_src = root / SRC_DIRNAME / name
+        if under_src.exists() and under_src.resolve().is_relative_to((root / SRC_DIRNAME).resolve()):
+            return under_src
     return path
 
 
@@ -192,8 +203,7 @@ def read_manifest(path: Path, root: Path = ROOT, *, document: dict | None = None
             raise ExperimentError(f"{idea}: {key} must be boolean")
     if record.get("afcl_registration"):
         for name in require_string_list(record.get("recipe_sources"), f"{idea}.recipe_sources", allow_empty=False):
-            inside(root, name)
-            if not apple_fast_cards.exists(name, root):
+            if not (inside(root, name).is_file() or apple_fast_cards.exists(name, root)):
                 raise ExperimentError(f"{idea}: missing linked recipe source: {name}")
     if record.get("output_kind", "file") not in {"file", "directory"}:
         raise ExperimentError(f"{idea}: invalid output_kind")

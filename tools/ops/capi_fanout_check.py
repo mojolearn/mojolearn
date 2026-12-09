@@ -228,7 +228,7 @@ def main():
     flags = subprocess.run(["bash", "tools/ops/capi_build.sh", "--target", args.target, "--mode", args.mode,
                             "--print-flags"], check=True, capture_output=True, text=True).stdout.split()
     # the generated sources capi_build.sh writes before it stages (serial by nature: two small files, seconds)
-    subprocess.run(["sh", "src/tokenizer/tools/gen_unicode_table.sh"], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["sh", "tools/tokenizer/gen_unicode_table.sh"], check=True, stdout=subprocess.DEVNULL)
     subprocess.run([sys.executable, "tools/ops/embed_model_catalog.py"], check=True, stdout=subprocess.DEVNULL)
     # the AnnData / MuData tables the planner embeds (gitignored; lane extras-into-core, audit 2026-12-09)
     subprocess.run([sys.executable, "tools/ops/embed_framework_tables.py"], check=True, stdout=subprocess.DEVNULL)

@@ -30,7 +30,7 @@ A one-index error here changes every tree in the forest, and NOTHING
 downstream can attribute the difference, because a wrong permutation is
 still a perfectly uniform-looking permutation. That is why the reference
 values in `ensemble/bench/shuffle_oracle.txt` are produced by COMPILING AND
-RUNNING THEIR HEADERS (`ensemble/tools/shuffle_oracle/`), and why
+RUNNING THEIR HEADERS (`tools/oracle/ensemble_shuffle_oracle/`), and why
 `shuffle_check.mojo` compares this file against them index for index at
 three separable layers -- the raw LCG, the 24 Feistel keys, and the
 permutation -- so a failure says which layer failed.

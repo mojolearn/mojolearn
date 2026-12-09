@@ -37,7 +37,8 @@ with a worse model, and it is printed on every line rather than summarised.
 
 from max.gpu.host import DeviceContext
 # Bench tooling, not product: the Python import drives the scikit-learn opponent arm
-# (extratrees/bench/sklearn_arm.py), so this file lives under bench/ (moved from extratrees/bench/).
+# (bench/extratrees/sklearn_arm.py; moved from src/extratrees/bench/ by lane src-no-python, 2026-12-09), so this
+# file lives under bench/ (moved from extratrees/bench/).
 from std.python import Python
 from std.sys import argv
 from std.time import perf_counter_ns
@@ -126,7 +127,7 @@ def main() raises:
 
     var ctx = DeviceContext()
     var sys = Python.import_module("sys")
-    _ = sys.path.append("extratrees/bench")
+    _ = sys.path.append("bench/extratrees")
     var arm = Python.import_module("sklearn_arm")
 
     # ---- the data, once, outside every timed region ----------------------

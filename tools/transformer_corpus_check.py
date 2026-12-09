@@ -71,7 +71,7 @@ import sys
 import numpy as np
 
 # --------------------------------------------------------------------------
-# THIS BLOCK IS DUPLICATED, ON PURPOSE, from transformer/corpus/gen_corpus.py,
+# THIS BLOCK IS DUPLICATED, ON PURPOSE, from tools/oracle/transformer_gen_corpus.py,
 # which imports torch and therefore cannot be imported here. The two copies
 # MUST agree. COMPARE_VERSION is written into every case manifest and this
 # tool REFUSES a manifest whose version it does not recognize, so a silent

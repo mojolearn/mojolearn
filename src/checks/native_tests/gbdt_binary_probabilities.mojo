@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 """GradientBoosting binary probabilities and class codes against a float64 oracle (lane py2mojo-C, 2026-11-22;
-ported from `checks/gbdt_binary_prediction_smoke.py`).
+ported from `checks/gbdt_binary_prediction_smoke.py`, which lane src-no-python deleted on 2026-12-09 as covered here;
+recoverable at 6889935b23).
 
 The margins are the original's: 257 evenly spaced values in [-7, 7] (np.linspace in float32: every value is exact,
 the step is 14/256), then 0, -0, the two smallest subnormals, +-100 and +-Float32.max. The entry is the one the

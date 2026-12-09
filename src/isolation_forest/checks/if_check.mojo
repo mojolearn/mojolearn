@@ -10,7 +10,7 @@ DEVIATIONS 680-686's gates. The checks, in order:
                                        `checks/xorwow_reference.tsv`: the
                                        first 1024 draws AND their uniform
                                        bits for six (seed, tree) pairs,
-                                       derived by `xorwow_reference.py` from
+                                       derived by `tools/oracle/isolation_forest_xorwow.py` from
                                        curand_kernel.h's integer arithmetic
                                        and curand_precalc.h's own tables;
                                        the two float constants by hex

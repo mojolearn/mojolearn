@@ -73,7 +73,7 @@ answer, and makes the forest wrong in a way that looks like variance. A
 one-index error changes every tree and nothing downstream can attribute
 the difference.
 
-WHAT CLOSED IT: `ensemble/tools/shuffle_oracle/` compiles CCCL's own
+WHAT CLOSED IT: `tools/oracle/ensemble_shuffle_oracle/` compiles CCCL's own
 headers -- host-only, no CUDA toolkit, no GPU, because
 `cuda::shuffle_iterator` is `_CCCL_HOST_DEVICE` -- and dumps their output
 into `ensemble/bench/shuffle_oracle.txt`. `shuffle_check.mojo` compares the

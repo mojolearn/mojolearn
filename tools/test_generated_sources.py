@@ -11,9 +11,12 @@ import generated_sources as gs
 
 REAL = json.loads((Path(__file__).resolve().parent / 'test_release_host_build_tokenizer_0857.json').read_text())
 # the 0.8.57 record predates the move under src/ (2026-12-09): its paths are the import-root-relative form of
-# generated_sources' repository paths
+# generated_sources' repository paths, and its generator was src/tokenizer/tools/gen_unicode_categories.py before
+# the tokenizer generators moved to tools/tokenizer/ (lane src-no-python, 2026-12-09)
 TABLE = REAL['generated'][gs.UNICODE_TABLE[len('src/'):]].encode()
-INPUTS = {'src/' + k: v.encode() for k, v in REAL['generator_inputs'].items()}
+_RECORD_GENERATOR = 'tokenizer/tools/gen_unicode_categories.py'
+INPUTS = {(gs.UNICODE_GENERATOR if k == _RECORD_GENERATOR else 'src/' + k): v.encode()
+          for k, v in REAL['generator_inputs'].items()}
 SHA = hashlib.sha256(TABLE).hexdigest()
 
 

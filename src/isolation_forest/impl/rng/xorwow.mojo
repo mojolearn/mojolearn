@@ -46,7 +46,7 @@ What is implemented and how it was verified (all integer arithmetic):
     layout (`matrix[n*(i*32+j)+k]` = word k of the image of bit j of word
     i). They are REBUILT here from the step (`build_xorwow_tables`) by the
     repeated squaring `__curand_matpow` uses (`:399-413`), and the Python
-    reference `isolation_forest/checks/xorwow_reference.py` (IN TREE,
+    reference `tools/oracle/isolation_forest_xorwow.py` (IN TREE,
     re-run 2026-08-23) parses BOTH of the header's 25,600-constant tables
     and finds the 32 rebuilt sequence matrices AND the 32 rebuilt offset
     matrices equal to the header's, word for word. See DEVIATION 683
@@ -83,7 +83,7 @@ therefore an unverified claim (the Python reference checked
 Closed rather than deleted, because the table is part of the implemented
 `curand_init` contract and a future caller (any implementation that passes a nonzero
 `offset`) would inherit an untested one:
-  * `xorwow_reference.py` now parses `precalc_xorwow_offset_matrix` too and
+  * `isolation_forest_xorwow.py` now parses `precalc_xorwow_offset_matrix` too and
     asserts all 32 rebuilt `A^(4^i)` matrices equal the header's, word for
     word (they do), and asserts that skipping k equals stepping k times for
     k in {1,2,3,4,5,17,64};

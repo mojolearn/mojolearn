@@ -3,7 +3,7 @@
 """Full-forest fingerprints across every accumulator dispatch boundary.
 
 Compare this program with and without -D MOJOLEARN_ET_MAX_ACC_32=1 in BOTH
-numeric modes using extratrees/tools/check_accumulator_dispatch.sh. Both arms
+numeric modes using tools/extratrees/check_accumulator_dispatch.sh. Both arms
 use corrected 32-class leaf dispatch: this isolates the score optimization,
 not the pre-fix zero probabilities above 16 classes. Every node field
 and leaf probability bit is folded. Bootstrap and best-first frontiers also

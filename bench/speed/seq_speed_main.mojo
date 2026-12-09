@@ -103,7 +103,7 @@ does. The sample walks the tensor at a fixed stride so a permutation, a
 transposition or a wrong range still moves it.
 
 RANGES. The transformer weights use the CORPUS's ranges
-(`transformer/corpus/gen_corpus.py::BASE_RANGES` and `ranges_for`), not
+(`tools/oracle/transformer_gen_corpus.py::BASE_RANGES` and `ranges_for`), not
 `transformer_fixture.mojo::fixture_weights`'s, and the choice is not a
 preference. `fixture_weights` pins `o_proj` and `down_proj` at fixed dyadic
 ranges tuned for `d_model = 32`; the corpus scales those two by
@@ -445,7 +445,7 @@ def seq_shape_smoke(i: Int) -> Int:
 def seq_shape_provenance(i: Int) -> String:
     if i == 0:
         return String(
-            "transformer/corpus/gen_corpus.py CASES base_b2_l4_d32_kv2 --"
+            "tools/oracle/transformer_gen_corpus.py CASES base_b2_l4_d32_kv2 --"
             " the shape transformer_check.mojo's clause (a) runs. SPEED-LANE"
             " BITS, not corpus bits (DEVIATION 1851)."
         )
@@ -500,8 +500,8 @@ def seq_shape_provenance(i: Int) -> String:
 
 comptime SEQ_SEED_BASE: UInt64 = 0x53657153706564FF
 """DEVIATION 1851. This lane's OWN seed base, distinct from
-`transformer/corpus/gen_corpus.py::SEED_BASE` (0x58666D72436F7270) and from
-`mamba/corpus/gen_corpus.py::SEED_BASE` (0x4D616D6261436F72), so that no
+`tools/oracle/transformer_gen_corpus.py::SEED_BASE` (0x58666D72436F7270) and from
+`tools/oracle/mamba_gen_corpus.py::SEED_BASE` (0x4D616D6261436F72), so that no
 tensor generated here can collide with a corpus case and no reference value
 recorded for a corpus case can be mistaken for a reference for a row of this
 table. These are corpus SHAPES with speed-lane BITS."""
@@ -710,7 +710,7 @@ def _note(lane: String, arm: String, text: String):
 # ===========================================================================
 # THE TRANSFORMER WEIGHTS
 #
-# TRANSCRIBED from `transformer/corpus/gen_corpus.py::BASE_RANGES` (:648) and
+# TRANSCRIBED from `tools/oracle/transformer_gen_corpus.py::BASE_RANGES` (:648) and
 # `ranges_for` (:874), for the reason the file docstring gives. The tensor
 # ids are IMPORTED from `transformer_fixture.mojo` and are the same ten ids
 # the corpus uses (`TENSOR_IDS`, :183), which is checkable by eye and is

@@ -14,7 +14,7 @@
     "gemm/experiments/fold_profile_probe.mojo",
     "gemm/experiments/profile_check.mojo",
     "gemm/experiments/profile_identity_check.mojo",
-    "gemm/experiments/native_build.py"
+    "bench/gemm/native_build.py"
   ],
   "candidate_defines": [
     "MOJOLEARN_IDN_GEMM_FOLD_LEAF_64=1"
@@ -22,8 +22,8 @@
   "baseline_defines": [],
   "build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
-    "{repo}/gemm/experiments/profile_identity_check.mojo",
+    "{repo}/bench/gemm/native_build.py",
+    "{repo}/src/gemm/experiments/profile_identity_check.mojo",
     "--mojo",
     "{mojo}",
     "--vendor",
@@ -62,8 +62,8 @@
   "blocker": null,
   "baseline_build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
-    "{repo}/gemm/experiments/profile_identity_check.mojo",
+    "{repo}/bench/gemm/native_build.py",
+    "{repo}/src/gemm/experiments/profile_identity_check.mojo",
     "--mojo",
     "{mojo}",
     "--vendor",

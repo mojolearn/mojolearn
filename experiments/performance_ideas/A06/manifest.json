@@ -13,13 +13,13 @@
     "experiments/performance_ideas/A06/check.mojo",
     "neighbors/checks/fused_slot_merge_check.mojo",
     "neighbors/estimator.mojo",
-    "gemm/experiments/native_build.py"
+    "bench/gemm/native_build.py"
   ],
   "candidate_defines": [],
   "baseline_defines": [],
   "build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
+    "{repo}/bench/gemm/native_build.py",
     "{repo}/experiments/performance_ideas/A06/check.mojo",
     "--mojo",
     "{mojo}",
@@ -51,7 +51,7 @@
   "blocker": null,
   "baseline_build_argv": [
     "{python}",
-    "{repo}/gemm/experiments/native_build.py",
+    "{repo}/bench/gemm/native_build.py",
     "{repo}/experiments/performance_ideas/A06/check.mojo",
     "--mojo",
     "{mojo}",
