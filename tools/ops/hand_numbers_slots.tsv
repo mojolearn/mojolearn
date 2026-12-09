@@ -20,8 +20,8 @@ bayes/bayes_member.mojo	BayesMemberStore	MojolearnBayesMemberStoreV2	2	7720eaef9
 bayes/native_entry.mojo	BayesNativeAPI	MojolearnBayesDeviceNativeAPIFastV1,MojolearnBayesDeviceNativeAPIIdenticalV1	1	c8fb43e3a0ef110f	d32396e823
 biomed/biomed_member.mojo	BiomedStore	MojolearnBiomedMemberStoreV2	2	da3f506c3d774697	8ddb8c78f6e27fd200c1f88d56bb75c9b6071de2
 capi/capi_error.mojo	CapiErrors	MojolearnCapiLastErrorV1	1	dc617064815c3364	d71637b898
-capi/split/front/core/seam_admit.mojo	SplitXDeferred	MojolearnSplitXDeferredV1	1	acb077810293982a	099a2a8770
 capi/split/front/autograd/seam_nnrt_entries.mojo	SplitNnrtEntries	MojolearnSplitNnrtEntriesV1	1	3589ca2786d1e104	f9ded533ac
+capi/split/front/core/seam_admit.mojo	SplitXDeferred	MojolearnSplitXDeferredV1	1	acb077810293982a	099a2a8770
 capi/split/front/neighbors/seam_entries.mojo	SplitNbrEntries	MojolearnSplitNbrEntriesV1	1	f47cb80dbf962b2c	8e85548640
 capi/split/front/x_decomp/seam_linalg.mojo	SplitLinalgEntries	MojolearnSplitLinalgEntriesV1	1	6a1cc41d62b2ab2d	715b05a7ac
 capi/split/front/x_prep/seam_prep.mojo	SplitPrepEntries	MojolearnSplitPrepEntriesV1	1	67d0d9becaa641b2	fd5f5b75b9
