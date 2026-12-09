@@ -155,10 +155,7 @@ from core.result_store import ResultArray
 # 90c5a5d3fb): a cv given as a SPLIT state handle as the Python door's strict reader writes its spec (the route set,
 # a random_state=None seed drawn once per admission), and ParameterSampler's draw: ONE body for both
 # (audit p3-e1c: this file imported a guessed `split_member_spec` and drew the sampler's permutation itself)
-from model_selection.split_member import split_sampler_order
-# lane split-wiring (2026-12-09): through core/seam_split.mojo, so the library check runs in the image holding the SPLIT
-# rows (model_selection/msel_fn_entry.mojo's note: this module is reached from the metricsfn unit too)
-from core.seam_split import seam_split_spec_of_handle
+from model_selection.split_member import split_spec_of_handle, split_sampler_order
 # the grid's expansion (audit-p3-n-split MERGE NOTE A: one body with the SPLIT family's ParameterGrid)
 from model_selection.split_grid import SplitGridLayout, split_grid_layout, split_grid_expand
 # best_estimator_ as a state of the C state table (audit p3-e1c): made by name as every C state is, its fitted blocks
@@ -314,7 +311,7 @@ def meta_admit_search(e: SchemaEstimator, keys: List[String], values: List[Schem
     if cv.kind == SCHEMA_VALUE_ESTIMATOR:
         var spec = MselSplitSpec()
         try:
-            spec = seam_split_spec_of_handle(Int(cv.integer))
+            spec = split_spec_of_handle(Int(cv.integer))
         except:
             spec = MselSplitSpec()
         if spec.kind != MSEL_SPEC_NONE:
@@ -1429,7 +1426,7 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
         if not live:
             spec = meta_state_split_spec(entry[].state)
         if live or spec.kind == MSEL_SPEC_NONE:
-            spec = seam_split_spec_of_handle(settings.splitter)  # its route is this column's (N-SPLIT sets it)
+            spec = split_spec_of_handle(settings.splitter)  # its route is this column's (N-SPLIT sets it)
         meta_admit_groups(fit_keys, fit_values, spec, rows, fit)
     # THE CANDIDATES (:4902-4973), in candidate order; a refused one under a numeric error_score is a refusal row
     var n_labels = labels.count if classifier else 0

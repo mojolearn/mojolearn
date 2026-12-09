@@ -125,9 +125,7 @@ from model_selection.msel_split_spec_run import (
     MSEL_SPEC_LPGO, MSEL_SPEC_PREDEFINED, MSEL_SPEC_SHUFFLE, MSEL_SPEC_GROUP_SHUFFLE, MSEL_SPEC_STRATIFIED_SHUFFLE,
     MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_REPEATED_STRATIFIED_KFOLD,
 )
-# lane split-wiring (2026-12-09): through core/seam_split.mojo, so the library check runs in the image holding the SPLIT
-# rows (msel_fn_entry.mojo's note: this module is compiled into the metricsfn unit as well)
-from core.seam_split import seam_split_spec_of_handle
+from model_selection.split_member import split_spec_of_handle
 from model_selection.msel_group_order import MselGroupOrder, msel_group_order
 from model_selection.msel_cv_units import msel_requested_sizes, msel_size_major
 # ONE BODY (as msel_fn_entry.mojo takes the split member's): the default folds, the label and group encoders of the
@@ -840,7 +838,7 @@ def _base_folds(r: _Request) raises -> MselSides:
         if k > n:
             raise Error("ValueError: cv cannot exceed the number of samples")
         return msel_fn_default_folds(route, n, k, r.y, r.y_dtype, r.classifier and r.y != 0)
-    var spec = seam_split_spec_of_handle(r.cv)
+    var spec = split_spec_of_handle(r.cv)
     return _spec_folds(spec, r)
 
 
@@ -1043,7 +1041,7 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             order = _group_order(r)
         try:
             var splitter = _splitter_of(r, made)
-            var sspec = seam_split_spec_of_handle(splitter)
+            var sspec = split_spec_of_handle(splitter)
             if not _y_free(sspec, _seeded(splitter)):
                 spec = sspec.copy()
                 words[MSEL_TARGETS_SPEC] = Int(UnsafePointer(to=spec))
