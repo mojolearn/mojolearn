@@ -1,0 +1,14 @@
+{
+  "source": "lane checks-fn (2026-12-09): the old bindings/mojolearn/tests/test_geostat_boundary.py (checks-a-owed-remaining.tsv line 189) and test_fingerprint.py (line 195) function rows with no successor, as shared function cases. Values: GSTools' standard_bins rule on the old test's eight points (Sturges: ceil(2 log2 8 + 1) = 7 bins up to a third of the box diagonal, 5 / 3; equal widths); refusals: neighbors/fp_run.mojo with line.",
+  "cases": [
+    {"function": "standard_bins", "fixture": "old test_standard_bins_hand_values (8 points: 7 bins, the last edge 5 / 3): pos (2, 8) in the 3 x 4 box, diagonal 5; edges k (5 / 3) / 7 for k = 0 .. 7",
+     "values": [], "arrays": [{"key": "pos", "dtype": "F32", "rows": 2, "cols": 8, "data": [0.0, 3.0, 0.0, 3.0, 1.0, 1.0, 2.0, 2.0, 0.0, 4.0, 4.0, 0.0, 1.0, 2.0, 1.0, 2.0]}],
+     "expect": [{"name": "edges", "values": [0.0, 0.23809524, 0.47619048, 0.71428571, 0.95238095, 1.19047619, 1.42857143, 1.66666667], "shape": [8], "tolerance": 1e-6}], "refusal": null},
+    {"function": "minmax_similarity", "fixture": "old test_minmax 'finite non-negative counts' (negative counts): neighbors/fp_run.mojo:55-58",
+     "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [-1.0, -2.0, -2.0, -1.0]}],
+     "expect": [], "refusal": "ValueError: minmax_similarity: X must hold finite non-negative counts for the MinMax index"},
+    {"function": "fingerprint_distances", "fixture": "old test_minmax 'finite non-negative counts' (NaN counts, metric='minmax'): neighbors/fp_run.mojo:55-58",
+     "values": [{"key": "metric", "kind": "str", "text": "minmax"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": ["nan", "nan", "nan", "nan", "nan", "nan"]}],
+     "expect": [], "refusal": "ValueError: fingerprint_distances: X must hold finite non-negative counts for the MinMax index"}
+  ]
+}

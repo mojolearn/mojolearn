@@ -1,0 +1,33 @@
+{
+  "source": "lane checks-fn (2026-12-09): the old bindings/mojolearn/tests/test_stats.py rows with no successor (parity-audit-E chunk4, checks-a-owed-remaining.tsv lines 542 543 544 547), as shared function cases on the old test's data (SciPy's males / females: 19, 22, 16, 29, 24 against 20, 11, 17, 12). Values: the old literals (U = 17 with the NaN omitted, exact two-sided p 14/126; ranksums z 1.7146428199482247, p 0.0864107329737; the Benjamini-Hochberg adjustment keeps a 1e-80 p-value as 2e-80 in float64) and their batched column forms; refusals: x_prep/stats_entry.mojo and the schema's enum text (core/schema/functions/stats.json).",
+  "cases": [
+    {"function": "mannwhitneyu", "fixture": "old test_batched_axis_keepdims (columns along axis 0, float64 results; keepdims gives (1, k)): both columns are the males / females sample: U 17, exact two-sided p 14/126 each",
+     "values": [{"key": "keepdims", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 5, "cols": 2, "data": [19, 19, 22, 22, 16, 16, 29, 29, 24, 24]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 2, "data": [20, 20, 11, 11, 17, 17, 12, 12]}],
+     "expect": [{"name": "statistic", "values": [17.0, 17.0], "dtype": "F64", "tolerance": 0}, {"name": "pvalue", "values": [0.1111111111111111, 0.1111111111111111], "shape": [1, 2], "dtype": "F64", "tolerance": 1e-12}], "refusal": null},
+    {"function": "mannwhitneyu", "fixture": "old test_batched_axis_keepdims (axis=1 over the transposed samples equals the column call): rows of x and y, the same U 17",
+     "values": [{"key": "axis", "kind": "int", "integer": 1}],
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 5, "data": [19, 22, 16, 29, 24, 19, 22, 16, 29, 24]}, {"key": "y", "dtype": "F64", "rows": 2, "cols": 4, "data": [20, 11, 17, 12, 20, 11, 17, 12]}],
+     "expect": [{"name": "statistic", "values": [17.0, 17.0], "tolerance": 0}, {"name": "pvalue", "values": [0.1111111111111111, 0.1111111111111111], "tolerance": 1e-12}], "refusal": null},
+    {"function": "mannwhitneyu", "fixture": "old test_nan_policy literal: nan_policy='omit', method='exact' drops the NaN of (19, nan, 22, 16, 29, 24): U = 17",
+     "values": [{"key": "nan_policy", "kind": "str", "text": "omit"}, {"key": "method", "kind": "str", "text": "exact"}],
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 6, "cols": 0, "data": [19, "nan", 22, 16, 29, 24]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [20, 11, 17, 12]}],
+     "expect": [{"name": "statistic", "values": [17.0], "tolerance": 0}], "refusal": null},
+    {"function": "mannwhitneyu", "fixture": "old test_nan_policy 'nan' (nan_policy='raise'): x_prep/stats_entry.mojo:276",
+     "values": [{"key": "nan_policy", "kind": "str", "text": "raise"}],
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 6, "cols": 0, "data": [19, "nan", 22, 16, 29, 24]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [20, 11, 17, 12]}],
+     "expect": [], "refusal": "ValueError: The input contains nan values"},
+    {"function": "ttest_ind", "fixture": "old test_nan_policy 'nan_policy' (ttest_ind nan_policy='ignore'): core/schema/functions/stats.json ttest_ind nan_policy enum_text",
+     "values": [{"key": "nan_policy", "kind": "str", "text": "ignore"}],
+     "arrays": [{"key": "a", "dtype": "F64", "rows": 5, "cols": 0, "data": [19, 22, 16, 29, 24]}, {"key": "b", "dtype": "F64", "rows": 4, "cols": 0, "data": [20, 11, 17, 12]}],
+     "expect": [], "refusal": "ValueError: ttest_ind: `nan_policy` must be one of {'propagate', 'omit', 'raise'}."},
+    {"function": "ranksums", "fixture": "old test_ranksums literals: ranksums(males, females) statistic 1.7146428199482247, p 0.0864107329737 (rel 2e-6 / 2e-5)",
+     "values": [],
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 5, "cols": 0, "data": [19, 22, 16, 29, 24]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [20, 11, 17, 12]}],
+     "expect": [{"name": "statistic", "values": [1.7146428199482247], "tolerance": 4e-6}, {"name": "pvalue", "values": [0.0864107329737], "tolerance": 2e-6}], "refusal": null},
+    {"function": "false_discovery_control", "fixture": "old test_float64_pvalues_below_float32 literal: a p-value of 1e-80 (below float32's range) is kept: the Benjamini-Hochberg adjustment of (1e-80, 0.5) is (2e-80, 0.5) in float64 (doubling is exact)",
+     "values": [],
+     "arrays": [{"key": "ps", "dtype": "F64", "rows": 2, "cols": 0, "data": [1e-80, 0.5]}],
+     "expect": [{"name": "ps_adjusted", "values": [2e-80, 0.5], "dtype": "F64", "tolerance": 0}], "refusal": null}
+  ]
+}

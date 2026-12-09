@@ -1,0 +1,8 @@
+{
+  "source": "lane checks-fn (2026-12-09): the old bindings/mojolearn/tests/test_numeric_profile.py row with no successor that a shared case can state (parity-audit-E chunk1, checks-a-owed-remaining.tsv line 312: a numeric mode word is not a profile name), refused in the core's words (core/numeric_profile_table.mojo:323-324; the registered list as function_conformance_f9.json's refusal prints it).",
+  "cases": [
+    {"function": "set_numeric_profile", "fixture": "old test_the_package_exports_the_selector_and_it_is_not_the_mode (set_numeric_profile(<the numeric mode>) is a ValueError): 'identical' is a mode word, not a registered profile: core/numeric_profile_table.mojo:323-324",
+     "values": [{"key": "name", "kind": "str", "text": "identical"}], "arrays": [], "expect": [],
+     "refusal": "ValueError: mojolearn: set_numeric_profile='identical' is not a registered numeric profile; registered: fp32_v1, fixed15_v1"}
+  ]
+}

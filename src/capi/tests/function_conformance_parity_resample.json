@@ -1,0 +1,17 @@
+{
+  "source": "lane checks-fn (2026-12-09): the old bindings/mojolearn/tests/test_resample_options.py (a script: parity-audit-E chunk6, missing.tsv id 444) rows a shared case can state: the unpaired bootstrap's point estimate (the definition) and its two refusals by name, and permutation_type='pairings' refused by name. Refusal words: function_conformance_f6a.json's unpaired-statistic form with the other statistic, and the schema's refused text (core/schema/functions/resample.json permutation_test permutation_type).",
+  "cases": [
+    {"function": "resample.bootstrap", "fixture": "old test_resample_options main (unpaired point estimate = mean(x) - mean(y)): data = (x, y) with paired=False, statistic 'diff_means': x = (1, 2, 3), y = (4, 5): 2 - 4.5 = -2.5",
+     "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "paired", "kind": "bool", "integer": 0}, {"key": "n_resamples", "kind": "int", "integer": 9}, {"key": "random_state", "kind": "int", "integer": 4}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}, {"key": "data", "dtype": "F64", "rows": 2, "cols": 0, "data": [4.0, 5.0]}],
+     "expect": [{"name": "point_estimate", "values": [-2.5], "tolerance": 1e-6}], "refusal": null},
+    {"function": "resample.bootstrap", "fixture": "old test_resample_options main ('pearson' unpaired refused by name): function_conformance_f6a.json's unpaired-statistic words with 'pearson'",
+     "values": [{"key": "statistic", "kind": "str", "text": "pearson"}, {"key": "paired", "kind": "bool", "integer": 0}, {"key": "n_resamples", "kind": "int", "integer": 16}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}, {"key": "data", "dtype": "F64", "rows": 2, "cols": 0, "data": [4.0, 5.0]}],
+     "expect": [], "refusal": "mojolearn bootstrap(paired=False): statistic 'pearson' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"},
+    {"function": "resample.permutation_test", "fixture": "old test_resample_options main (permutation_type='pairings' refused by name): core/schema/functions/resample.json permutation_test permutation_type refused text",
+     "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "permutation_type", "kind": "str", "text": "pairings"}, {"key": "n_resamples", "kind": "int", "integer": 16}],
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": [4.0, 5.0, 6.0]}],
+     "expect": [], "refusal": "mojolearn permutation_test: permutation_type='pairings' is refused by name: its null permutes every sample's observation order, which for the implemented statistics (mean, std, diff_means) leaves the statistic unchanged -- the null is the observed value R times; pearson, the statistic it exists for, has no permutation arm (resample/NOT_IMPLEMENTED.tsv)"}
+  ]
+}

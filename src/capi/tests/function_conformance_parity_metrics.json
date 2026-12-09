@@ -1,0 +1,8 @@
+{
+  "source": "lane checks-fn (2026-12-09): the old test_fowlkes_mallows_score row with no successor that a case can state without pinning a gap (parity-audit-E chunk4, checks-a-owed-remaining.tsv line 444): two empty labelings score 0.0, as scikit-learn answers (metrics/metrics_fn_cluster.mojo:78-80). The refusal rows of the same file and of test_metrics_public_coverage_p1 are PRODUCT GAPS in checks-fn-RESULT.md (their core texts carry no exception class word).",
+  "cases": [
+    {"function": "metrics.fowlkes_mallows_score", "fixture": "old test_empty_is_zero_like_sklearn: fowlkes_mallows_score([], []) == 0.0 (metrics/metrics_fn_cluster.mojo:78-80 answers it before any conversion)",
+     "values": [], "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 0, "cols": 0, "data": []}, {"key": "labels_pred", "dtype": "I32", "rows": 0, "cols": 0, "data": []}],
+     "expect": [{"name": "score", "values": [0.0], "tolerance": 0}], "refusal": null}
+  ]
+}
