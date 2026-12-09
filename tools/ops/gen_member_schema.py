@@ -6817,6 +6817,12 @@ def check_conformance_fit(e, where):
             continue
         if _construct_kind(q, value) is None:
             problem(w, "%s = %r is not one of its value types %r" % (name, value, q.get("value")))
+        elif _construct_kind(q, value) in ("texts", "dict", "integers"):
+            # audit fix-neural (2026-12-09): the C smoke's fit keyword arrays (construct_c_lines, CONSTRUCT_KIND_CODES)
+            # carry no TEXTS / DICT / INTEGERS value either: refused here as conformance_construct refuses them, not a
+            # KeyError in the C writer
+            problem(w, "%s: a %s value has no C smoke case form; give it in conformance_verify" % (
+                name, _construct_kind(q, value)))
 
 
 def fit_keyword_values(e):
