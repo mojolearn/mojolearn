@@ -1312,12 +1312,23 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # a recurrent classifier's partial_fit (no classes=; lane M-MLPSEQ): the first call's own labels fix the
             # table, kept after the member's fit (below); a later call codes y against the record's table in place
             partial_count = member_partial_labels(record.labels, False, classes_given, call.y, est, codes, classes)
-        elif call.y.cols > 1 and named >= 0 and e.y_outputs:
+        elif call.y.cols > 1 and named >= 0 and e.y_outputs and (call.y.rows != 1 or call.x.rows == 1):
             # lane labels-2d: a MULTI-OUTPUT classifier's rows x outputs labels (the schema's "y_outputs": the k-NN
             # classifiers), each output's column encoded once, the outputs across the host's cores
             # (`member_labels_encode_columns`); its classes kept per output, its codes rows x outputs with each output's
-            # class count (below). One compare (`call.y.cols > 1`) for every other labelled fit
+            # class count (below). One compare (`call.y.cols > 1`) for every other labelled fit. A one-row y of an
+            # X of several rows is a label VECTOR laid out as a row (`_vector`'s other form), never 1 x n outputs
+            # (audit labels-2d E)
             member_labels_encode_columns(call.y, est, codes, classes, class_counts)
+        elif call.y.cols > 1 and call.y.rows != 1 and (plan.family == MEMBER_FAMILY_TREE or plan.family ==
+                MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_EXTRA_TREES):
+            # audit labels-2d E: scikit-learn's tree and forest classifiers take a rows x outputs y; this core's tree
+            # builder grows one target column (its impurity is one output's), so such a y is refused naming what fits
+            # it, never read as one column. Only a 2-D y pays the family compares
+            raise Error("NotImplementedError: mojolearn: " + est + " fits one label column (y of shape (n_samples,)), "
+                + "not a y of shape (" + String(call.y.rows) + ", " + String(call.y.cols) + "); for several outputs "
+                + "use MultiOutputClassifier(" + est + "(...)), one model per output, or KNeighborsClassifier / "
+                + "RadiusNeighborsClassifier, which fit them together")
         elif named >= 0 and e.unlabeled:
             # C43 (spec 2.1, lane R1 READER-3): a label -1 is an unlabeled row, no class (LabelPropagation /
             # LabelSpreading); only such an estimator pays the one extra pass over the codes. UMAP's categorical
