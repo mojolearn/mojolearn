@@ -99,6 +99,9 @@ from autograd.nn_optim import (
 )
 from core.normal_dist_helpers_run import erfc64
 from core.tails64 import log1p64, expm1_64
+# lane mathlint (2026-12-09): the host scalars' float64 sqrt (_att_args, _radam64, _opt_launch) is the owned dsqrt64
+# (IEEE on the host: the same words); `_sqrt` keeps std sqrt for the device bodies (allow list, SAFE-EXACT)
+from core.d64_words import dsqrt64
 # lane audit-wide (2026-12-07): the embedding's run-sorted scatter-add (the float32 tape's bodies, one body), the
 # schedules' binary64 cosine, the training session's store
 from std.math import floor
@@ -3438,7 +3441,7 @@ def _att_args[A: DType](mut a: WArgs, m: _Mha, qs: Int, ks: Int, koff: Int, voff
     a.i6 = mask
     var thr = p * 4294967296.0
     a.i7 = Int(thr) if thr < 4294967295.0 else 4294967295
-    a.f0 = wide_word[A](sqrt(1.0 / Float64(hd)))
+    a.f0 = wide_word[A](dsqrt64(1.0 / Float64(hd)))
     a.f1 = wide_word[A](1.0 / (1.0 - p) if drop else 1.0)
     a.f2 = Int64(Int(seed))
 
@@ -4440,8 +4443,8 @@ def _radam64(b1: Float64, b2: Float64, t: Int, lr: Float64) -> Tuple[Float64, Fl
     if rho_t > 5.0:
         var num = identical_mul64(identical_mul64(rho_t - 4.0, rho_t - 2.0), rho_inf)
         var den = identical_mul64(identical_mul64(rho_inf - 4.0, rho_inf - 2.0), rho_t)
-        var rect = sqrt(num / den)
-        return (identical_mul64(identical_mul64(lr, rect), sqrt(bc2)) / bc1, 1.0)
+        var rect = dsqrt64(num / den)
+        return (identical_mul64(identical_mul64(lr, rect), dsqrt64(bc2)) / bc1, 1.0)
     return (lr / bc1, 0.0)
 
 
@@ -4478,7 +4481,7 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
             var bc1 = 1.0 - identical_pow64(r.f1, Float64(t))
             var bc2 = 1.0 - identical_pow64(r.f2, Float64(t))
             a.f5 = wide_word[A](lr / bc1)
-            a.f6 = wide_word[A](sqrt(bc2))
+            a.f6 = wide_word[A](dsqrt64(bc2))
             a.f7 = wide_word[A](1.0 - lr * r.wd)
         rt.launch[S, A, W_OPT](a, r.count)
         return
