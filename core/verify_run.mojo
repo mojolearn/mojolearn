@@ -160,6 +160,7 @@ from core.member_state_ops import member_state_hold_callers
 from core.member_schema_types import SCHEMA_ARRAY_INOUT, SCHEMA_VALUE_FLOAT
 from core.verify_scratch import verify_scratch_dir
 from core.native_json_value import JsonDoc, json_parse, json_member, json_number_int  # wave3: `_keep_picks` json:
+from std.os import getenv  # wave3: `_batch_check`'s MOJOLEARN_VERIFY_TRACE print, on its refusal path only
 from std.os import mkdir
 from std.os.path import isdir
 # lane verify-in-core round 3 (sub-lane P3): CSR arrays (the C library's sparse descriptor), function and make calls
@@ -813,9 +814,59 @@ def _batch_check(entry: MemberStatePtr, index: Int, m: Int, op: Int, lane: Verif
                     same = False
                     break
         if not same:
+            if String(getenv("MOJOLEARN_VERIFY_TRACE", "")) == "1":
+                _trace_halves(entry, index, m, op, lane, fx, kept, a, b)  # wave3: on this refusal path only
             raise Error("ValueError: " + _WORDS + lane.name + "." + lane.call_method + ": output " + kept[k].name
                 + " differs when its rows are called in two halves (rows 0.." + String(h) + " and " + String(h)
                 + ".." + String(rows) + ")")
+
+
+def _trace_halves(entry: MemberStatePtr, index: Int, m: Int, op: Int, lane: VerifyLane, fx: VerifyFixture,
+                  kept: List[ResultArray], a: List[ResultArray], b: List[ResultArray]) raises:
+    """wave3 (identity.x-neighbors-svm-precomputed / .svr, smoke 5767d8c673: 'differs when its rows are called in two
+    halves (rows 0..1 and 1..3)'; four readings of every gather and decision body found each row-independent): with
+    MOJOLEARN_VERIFY_TRACE=1, on `_batch_check`'s refusal path only, every output of the whole call, of each half, of
+    the whole call made AGAIN and of each row alone, as values and as their bit words. What the next traced smoke
+    decides: the whole call again differing from the first = state a call mutates (a lease, cached gathered columns);
+    single rows equal to the whole call while a two-row half is not = a rule on the call's row count; every partial
+    call differing alike = the whole call's own route (a square X read as the training Gram). A few calls of a light
+    fixture, never on a passing lane."""
+    print("mojolearn verify trace: halves", lane.name, lane.call_method, "rows", fx.rows, "cols", fx.cols,
+          flush=True)
+    _trace_fields("whole", kept)
+    _trace_fields("half-first", a)
+    _trace_fields("half-rest", b)
+    var again = _rows_result(entry, index, m, op, lane, fx.x, fx.rows, fx.cols)
+    _trace_fields("whole-again", again)
+    for r in range(fx.rows):  # small-loop(the light fixture's rows, each alone: the refusal path only)
+        var one = List[Float32](capacity=fx.cols)
+        for j in range(fx.cols):  # small-loop(one row's values)
+            one.append(fx.x[r * fx.cols + j])
+        var single = _rows_result(entry, index, m, op, lane, one, 1, fx.cols)
+        _trace_fields("row-" + String(r), single)
+
+
+def _trace_fields(what: String, fields: List[ResultArray]):
+    """`_trace_halves`' one line per RESULT field: its name, dtype, rank, extents, byte count, then each float32 /
+    float64 element as its value and its bit word (any other dtype: its bytes). Never raises."""
+    for k in range(len(fields)):  # small-loop(the call's outputs: a few)
+        ref f = fields[k]
+        var text = (what + " " + f.name + " dtype " + String(f.dtype) + " rank " + String(f.rank) + " rows "
+                    + String(f.rows) + " cols " + String(f.cols) + " bytes " + String(len(f.data)) + ":")
+        var at = Int(f.data.unsafe_ptr())
+        if f.dtype == MEMBER_F32:
+            for i in range(len(f.data) // 4):  # small-loop(one light field's elements)
+                var v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[i]
+                text += " " + String(v) + "/" + String(Int(bitcast[DType.uint32](v)))
+        elif f.dtype == MEMBER_F64:
+            for i in range(len(f.data) // 8):  # small-loop(one light field's elements)
+                var v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[i]
+                text += " " + String(v) + "/" + String(bitcast[DType.uint64](v))
+        else:
+            for i in range(len(f.data)):  # small-loop(one light field's bytes)
+                text += " " + String(Int(f.data[i]))
+        _ = len(f.data)  # read through `at` above
+        print("mojolearn verify trace:", text, flush=True)
 
 
 def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: VerifyFixture,
