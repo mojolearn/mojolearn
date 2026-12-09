@@ -4153,6 +4153,12 @@ private:
         detail::check(mojolearn_member_output_form(family_, state_, op, flags | x_steps(X), asked, features, targets,
                                                    y_word, form),
                       "member_output_form");
+        if (form[7] == MOJOLEARN_CALL_FORM_RESULT && form[3] == 2 && form[1] == 0 && form[0] > 0 &&
+            form[2] != MOJOLEARN_DTYPE_TEXT) {
+            // parity-api (2026-12-09): a ZERO-WIDTH output (MOJOLEARN_COLS_ZERO_WIDTH: rank 2, extents (rows, 0)): a
+            // Matrix of rows x 0, the call made by `invoke` without a dst
+            return detail::Extent{form[0], 0, form[2]};
+        }
         if (form[7] == MOJOLEARN_CALL_FORM_RESULT) {
             throw Error("TypeError: mojolearn: this " + std::string(estimator_) +
                         " output is text labels: read it with the method's text form (predict_text)");
@@ -4166,7 +4172,12 @@ private:
                 std::int64_t cols, std::int64_t dst_dtype, const Keywords &keywords, double *value,
                 std::initializer_list<detail::Named> extra = {}) {
         const std::int64_t flags = detail::query_flags(m) | x_steps(X);
-        if (keywords.empty() && detail::none_given(extra) && X.present()) {
+        // parity-api (2026-12-09): a ZERO-WIDTH output (rows x 0, scikit-learn's (n, 0); `output_extent` answers cols 0
+        // for it, and no other output of this header has 0 columns) has no dst a C call can express (a dst of cols 0 is a
+        // vector): it goes through mojolearn_member_call_named with n_dst 0, which checks the state and X in the core's
+        // words and keeps a rows x 0 RESULT field the guard frees. One compare for every other call
+        const bool zero_width = rows > 0 && cols == 0 && value == nullptr;
+        if (keywords.empty() && detail::none_given(extra) && X.present() && !zero_width) {
             detail::check(mojolearn_member_call(family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(),
                                                 y_given(y), y.rows(), y.cols(), y.dtype(), w.data(), w.size(), w.dtype(),
                                                 dst, rows, cols, dst_dtype, flags, value),
@@ -4180,7 +4191,7 @@ private:
         const std::int64_t *shapes[1] = {shape};
         const std::int64_t ranks[1] = {rank};
         const std::int64_t dtypes[1] = {dst_dtype};
-        const std::int64_t n_dst = dst != nullptr ? 1 : 0;
+        const std::int64_t n_dst = dst != nullptr && !zero_width ? 1 : 0;
         // A method of this pass keeps no RESULT; one it keeps anyway is freed by the guard AFTER a refusal's text was
         // read (detail::check builds the Error before the guard's destructor makes another C call on this thread).
         detail::ResultGuard kept;

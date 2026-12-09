@@ -3680,7 +3680,12 @@ impl Estimator {
         let (family, state, op, flags) = (self.family, self.state, info.op, info.flags() | x.steps_flag());
         // a method without X goes through mojolearn_member_call_named ("A method without X ... takes x NULL"); one
         // pointer test more for every call
-        let named = options.is_some_and(|o| !o.keywords.is_empty()) || x.data.is_null();
+        // parity-api (2026-12-09): a ZERO-WIDTH output (rows x 0, scikit-learn's (n, 0): the presented form's cols 0, which no
+        // other output of this crate has) has no dst a C call can express (a dst of cols 0 is a vector): it goes through
+        // mojolearn_member_call_named with no dst, which checks the state and X and keeps a rows x 0 RESULT field (freed
+        // below). One compare for every other call
+        let zero_width = out.rows > 0 && out.cols == 0 && value.is_null();
+        let named = options.is_some_and(|o| !o.keywords.is_empty()) || x.data.is_null() || zero_width;
         if !named {
             let rc = self.locked(&[], || {
                 // SAFETY: a live handle; x, y and the weights point at slices of rows x cols elements of their dtype
@@ -3700,7 +3705,7 @@ impl Estimator {
             Some(o) => Packed::params(&o.keywords)?,
             None => Packed::empty(),
         };
-        let n_dst = if out.data.is_null() { 0 } else { 1 };
+        let n_dst = if out.data.is_null() || zero_width { 0 } else { 1 };
         let dsts = [out.data];
         let ranks = [if info.rank == 1 { 1 } else { 2 }];
         let extents = [out.rows, out.cols];
@@ -5969,6 +5974,9 @@ fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
     Ok(Some(FunctionOutput::Texts(texts)))
 }
 
+/// parity-api (2026-12-09): mojolearn_result_get's *cols for a zero-width field (the header's MOJOLEARN_COLS_ZERO_WIDTH).
+const COLS_ZERO_WIDTH: i64 = -2;
+
 fn read_result(result: i64, name: &CStr) -> Result<NdArray> {
     let mut rank = 0i64;
     let mut extents = [0i64; 8];
@@ -5980,8 +5988,13 @@ fn read_result(result: i64, name: &CStr) -> Result<NdArray> {
     // SAFETY: dst NULL sizes the field ("copied into dst ... when dst != NULL"); rows, cols and dtype live locals.
     let rc = ffi(None, || unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) });
     check("result_get", rc)?;
-    // cols 0 is a vector ("*cols (0: a vector)")
-    let count = product(whole(rows, "a result's rows")?, whole(cols, "a result's columns")?.max(1))?;
+    // cols 0 is a vector ("*cols (0: a vector)"); parity-api (2026-12-09): *cols MOJOLEARN_COLS_ZERO_WIDTH is a field of
+    // rows x 0 (its extents from result_shape above), nothing to copy
+    let count = if cols == COLS_ZERO_WIDTH {
+        0
+    } else {
+        product(whole(rows, "a result's rows")?, whole(cols, "a result's columns")?.max(1))?
+    };
     let (data, p) = alloc_output(dtype, count)?;
     if count > 0 {
         let bytes = byte_word(count, element_size(dtype), "a result's bytes")?;

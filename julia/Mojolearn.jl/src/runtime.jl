@@ -68,6 +68,7 @@ const _DTYPE_U64 = Int64(19)
 const _DTYPE_DATETIME = Int64(20)
 const _CLASSES_GIVEN = Int64(-2)            # y AS THE CALLER HOLDS IT: the core routes it (labels, targets, as given)
 const _CALL_FORM_RESULT = Int64(1)          # output_form: no dst, the output is the RESULT's field
+const _COLS_ZERO_WIDTH = Int64(-2)          # parity-api: a rows x 0 RESULT field ((n, 0)), not a vector
 # adapters3 (wire6 W6-2, the per-call notice channel): or-ed into a call's flags (MOJOLEARN_CALL_NOTICES, bit 61); rc
 # MOJOLEARN_NOTICED is success with warnings left on the state, raised with @warn (`_warn_notices`) after the call
 const _CALL_NOTICES = Int64(1) << 61
@@ -3638,7 +3639,9 @@ function _result_field(result::Int64, name::String)
     dtype[] == _DTYPE_NONE && return nothing
     code = dtype[] in _IO_DTYPES || dtype[] == _DTYPE_DATETIME_NS ? dtype[] : _DTYPE_F64
     r = rank[]
-    extents = r == 0 ? Int64[] : r <= 2 ? (r == 1 ? Int64[rows[]] : Int64[rows[], max(cols[], 1)]) : shape[1:r]
+    # (parity-api: *cols MOJOLEARN_COLS_ZERO_WIDTH is a matrix of rows x 0, nothing to copy; cols 0 stays a vector)
+    width = cols[] == _COLS_ZERO_WIDTH ? Int64(0) : max(cols[], 1)
+    extents = r == 0 ? Int64[] : r <= 2 ? (r == 1 ? Int64[rows[]] : Int64[rows[], width]) : shape[1:r]
     A, dst_dtype = _function_dst(code, r, extents)
     if length(A) > 0
         GC.@preserve A _check("result_get", ccall(_fp_result_get[], Int64,

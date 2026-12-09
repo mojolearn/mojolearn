@@ -4579,7 +4579,10 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 		return nil, nil
 	}
 	width := int64(cols)
-	if width == 0 {
+	if cols == C.MOJOLEARN_COLS_ZERO_WIDTH {
+		// parity-api (2026-12-09): a zero-width field (scikit-learn's (n, 0)): a Matrix of rows x 0, nothing to copy
+		width = 0
+	} else if width == 0 {
 		width = 1
 	}
 	var a Array
@@ -4596,7 +4599,7 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 	if err != nil {
 		return nil, newError("TypeError", fmt.Sprintf("mojolearn: output %s: %s", name, err.(*Error).Text))
 	}
-	if dv.ptr == nil {
+	if dv.ptr == nil || int64(rows)*width == 0 {
 		return a, nil
 	}
 	bytes := C.int64_t(int64(rows) * width * elemSize(dv.dtype))

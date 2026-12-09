@@ -111,6 +111,7 @@ from core.admission_table import (
 )
 from core.admission_array import ADMIT_STRIDED_WORDS
 from core.member_abi import MEMBER_CAN_NOTICES
+from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
 from core.member_notice_text import member_notices_render
 from core.member_digest import member_digest_hex, member_training_digest_hex
 # ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model file's bytes (lane S1)
@@ -1460,8 +1461,13 @@ struct Member(Movable):
         refused in words, never answered with its base operation's width). Asked of an UNFITTED state with a fit's
         fit_output operation it sizes a fit output (KMeans' fit_transform: n_clusters from its constructor words), or
         the member refuses in its words. The labels' dtype for a classifier fitted on numeric labels; int32 (the class
-        index) on text labels."""
-        return member_host_outputs_sized(self.plan, self.record, self.state, operation, query, rows, features, targets)
+        index) on text labels. A ZERO-WIDTH output (scikit-learn's (n, 0): core/member_abi.mojo
+        MEMBER_COLS_ZERO_WIDTH) is answered as rows x 0: an empty List the call writes nothing into (parity-api)."""
+        var sized = member_host_outputs_sized(self.plan, self.record, self.state, operation, query, rows, features,
+                                              targets)
+        if sized[1] == MEMBER_COLS_ZERO_WIDTH:
+            sized[1] = 0  # one compare per sizing call
+        return sized^
 
     def export(self, block: Int) raises -> MemberMatrix:
         """The fitted block `block` as a view of the state's own words (no copy; module note)."""
