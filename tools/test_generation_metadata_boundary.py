@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BINDING = (ROOT / 'bindings/causal_lm_public_door.mojo').read_text()
 PROVIDER = (ROOT / 'bindings/generation_metadata_pyapi_door.mojo').read_text()
 OWNER = (ROOT / 'bindings/causal_operation_owner_door.mojo').read_text()
-NATIVE = (ROOT / 'core/generation_metadata.mojo').read_text()
+NATIVE = (ROOT / 'transformer/generation_metadata.mojo').read_text()
 
 
 def function(name):
@@ -17,26 +17,26 @@ def function(name):
 
 
 def test_native_metadata_dependency_closure_is_enforced():
-    assert 'core.generation_metadata' in NATIVE_ROOTS
-    result = audit(roots=('core.generation_metadata',))
+    assert 'transformer.generation_metadata' in NATIVE_ROOTS
+    result = audit(roots=('transformer.generation_metadata',))
     assert result['passed'], result['failures']
     assert 'PythonObject' not in NATIVE
 
 
 def test_layer_request_and_route_types_are_native():
     # dw-neural-models (2026-11-21): the typed layer request and route import no Python.
-    result = audit(roots=('core.causal_layer_run',))
+    result = audit(roots=('transformer.causal_layer_run',))
     assert result['passed'], result['failures']
-    source = (ROOT / 'core/causal_layer_run.mojo').read_text()
+    source = (ROOT / 'transformer/causal_layer_run.mojo').read_text()
     assert 'PythonObject' not in source and 'std.python' not in source
 
 
 def test_model_owner_words_are_native_and_decide_the_forward_route():
     # dw-causal (2026-11-21): the model owner's words and rules import no Python; forward, step and the
     # per-token legacy read decide the route and check the state on them, not on the model record.
-    result = audit(roots=('core.causal_owner',))
+    result = audit(roots=('transformer.causal_owner',))
     assert result['passed'], result['failures']
-    source = (ROOT / 'core/causal_owner.mojo').read_text()
+    source = (ROOT / 'transformer/causal_owner.mojo').read_text()
     assert 'PythonObject' not in source and 'std.python' not in source
     for name in ('_run', '_run_prepared', '_use_native_generation_engine', '_resident_forward_ok', '_positions'):
         body = function(name)
@@ -171,7 +171,7 @@ def test_decode_state_owner_is_native_and_the_layer_run_reads_its_words():
     """Lane dw-causal, 2026-11-21 (design 1.2 B): the decode state has a
     native owner behind a handle with a generation check; a whole-model
     layer call takes its state buffers from the owner's words."""
-    core = (ROOT / 'core/causal_owner.mojo').read_text()
+    core = (ROOT / 'transformer/causal_owner.mojo').read_text()
     assert 'from std.python' not in core and 'PythonObject' not in core
     for name in ('struct CausalStateWords', 'struct CausalLayerStateWords', 'struct CausalBufferWords',
                  'def causal_state_admit(', 'def causal_state_buffer_address('):
@@ -219,10 +219,10 @@ def test_stream_reads_hold_the_owners_and_take_state_words():
     assert 'causal_state_layer_unpack(mods, state_held, i, layer_state, kind)' in program
     assert 'var family = mw.program_read' in program
     refusal = public.split('def _program_refusal(', 1)[1].split('def _program_state_pieces(', 1)[0]
-    # lane fixed15-decode: the decision is typed (core/causal_owner.mojo
+    # lane fixed15-decode: the decision is typed (transformer/causal_owner.mojo
     # `causal_program_route`); fixed15_v1 heads and layers are served
     assert '_native_entries' not in refusal and 'causal_program_route(words, s.greedy, s.sampling_policy, len(blocks))' in refusal
-    route = (ROOT / 'core/causal_owner.mojo').read_text().split('def causal_program_route(', 1)[1].split('\ndef ', 1)[0]
+    route = (ROOT / 'transformer/causal_owner.mojo').read_text().split('def causal_program_route(', 1)[1].split('\ndef ', 1)[0]
     assert 'words.norm_eps' in route and 'words.head_packed' not in route
     load = public.split('def _resident_load_states(', 1)[1].split('def ', 1)[0]
     assert 'causal_state_layer_unpack(mods, state_held, i, st, CAUSAL_LAYER_TRANSFORMER)' in load

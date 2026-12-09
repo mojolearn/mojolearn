@@ -1,6 +1,6 @@
-diff --git a/core/explain_member.mojo b/core/explain_member.mojo
---- a/core/explain_member.mojo
-+++ b/core/explain_member.mojo
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
 @@ -343,6 +343,6 @@ def _flat_forest(mut s: ExplainState, family: Int) raises:
      var count = len(s.offsets) - 1
      if count < 1 or count != Int(scalars[1]):

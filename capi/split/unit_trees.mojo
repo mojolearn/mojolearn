@@ -14,21 +14,23 @@ from core.split_unit import (
     split_unit_fail, split_with_kind, split_library_refusal, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_TREES
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_trees import verify_trees_answer
 from core.split_unit_fn import split_put_function_route
-from core.member_route_rows_forest import forest_route_serves, forest_route_row
-from core.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
-from core.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3gbdt_route_refusal
-from core.member_route_rows_explain import explain_route_serves, explain_route_kind
-from core.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route
+from ensemble.member_route_rows_forest import forest_route_serves, forest_route_row
+from xtrees.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
+from gbdt.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3gbdt_route_refusal
+from xtrees.member_route_rows_explain import explain_route_serves, explain_route_kind
+from gbdt.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route
 # Explain's member (late-bound: core/member_late_entry.mojo)
-from core.explain_member import explain_member_v1
+from xtrees.explain_member import explain_member_v1
 # the front's calls into this unit (SPLIT_OP_SEAM, lane split-seams-a): this unit's schema hooks (SEAM_SCHEMA_HOOK,
 # core/split_hooks_trees.mojo, generated into the split stage by tools/ops/capi_split.py from the map's hook_modules)
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
 from core.split_hooks_trees import split_hooks_answer
 # core/seam_dart.mojo (ids core/seam_ids_a.mojo), answered with the direct call it makes in the single library
 from core.seam_ids_a import SEAM_DART_SCHEMA_FINISH
-from core.trees_dart_new_words import dart_schema_finish_words
+from gbdt.trees_dart_new_words import dart_schema_finish_words
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -67,6 +69,9 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_trees_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_trees.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_TREES, aa, na)
         member_late_publish(MEMBER_FAMILY_EXPLAIN, explain_member_v1)

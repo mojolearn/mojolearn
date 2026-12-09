@@ -1,9 +1,9 @@
-diff --git a/core/dense_coo_host.mojo b/core/dense_coo_host.mojo
+diff --git a/spectral/dense_coo_host.mojo b/spectral/dense_coo_host.mojo
 index 879daea74e..609c352a7a 100644
---- a/core/dense_coo_host.mojo
-+++ b/core/dense_coo_host.mojo
+--- a/spectral/dense_coo_host.mojo
++++ b/spectral/dense_coo_host.mojo
 @@ -3,6 +3,7 @@
- """`knn_affinity_f32` on the host (the CPU route `bindings/_mojolearn_core_host.mojo`'s body; HOST ONLY). The GPU binding runs `core/dense_coo_device.mojo`, the same bytes. Moved out of core/dense_coo.mojo (cpu-gpu-cleanup c-core) so the GPU binding imports no host threads."""
+ """`knn_affinity_f32` on the host (the CPU route `bindings/_mojolearn_core_host.mojo`'s body; HOST ONLY). The GPU binding runs `spectral/dense_coo_device.mojo`, the same bytes. Moved out of spectral/dense_coo.mojo (cpu-gpu-cleanup c-core) so the GPU binding imports no host threads."""
  from std.builtin.sort import sort
  from std.memory import bitcast
 +from std.sys import is_defined

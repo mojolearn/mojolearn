@@ -70,14 +70,14 @@ handle each. Serial by nature here: the store's bookkeeping.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_finite_refuse
-from core.pca_native_api import (
+from x_decomp.pca_native_api import (
     PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult, PCAFoldStore, PCANativeDriver, PCA_CAP_WHITEN,
 )
-from core.tsvd_native_api import (
+from x_decomp.tsvd_native_api import (
     TSVDFitRequest, TSVDQueryRequest, TSVDNativeDriver, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
     TSVD_RANDOMIZED, TSVD_TSQR,
 )
-from core.pca_exact_run import pca_refusal, pca_too_small
+from x_decomp.pca_exact_run import pca_refusal, pca_too_small
 from x_decomp.tsvd_run import _too_small as tsvd_too_small
 from x_decomp.tsvd_run import (
     tsvd_component_count, tsvd_randomized_refuse, tsvd_tsqr_route, tsvd_tsqr_refuse, tsvd_exact_route,
@@ -100,8 +100,8 @@ from core.admitted_refusals import door_rows_refuse
 from core.seq_member_rows import SEQ_ROUTE_STORE, seq_rows_route, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE
 from core.host_parallel import host_widen_index_i64
-from core.tsvd_native_api import TSVD_FOLD
-from core.tsvd_csr_api import (
+from x_decomp.tsvd_native_api import TSVD_FOLD
+from x_decomp.tsvd_csr_api import (
     TSVD_CSR_FIT, TSVD_CSR_PROJECT, TSVD_CSR_COV, TSVD_CSR_CENTER, TSVD_CSR_MEAN, TSVD_CSR_PROJECTION, TSVD_CSR_NOISE,
 )
 from core.member_abi import MEMBER_X_CSR, MEMBER_STATE_UNTESTED, MEMBER_X_FINITE, MEMBER_NO_RESIDENT
@@ -111,7 +111,11 @@ from core.arena_cache_run import (
     arena_store_take_rows, arena_scope_floor,
 )
 
-comptime DECOMP_KIND_PCA = 0
+# lane split-seams-b: PCA's kind and solver words, the CSR bound and the CSR rule (`pca_csr_exact`, `pca_csr_plan`)
+# live in core/sparse_member_words.mojo (moved unchanged: the shared sparse door reads them), imported back
+from core.sparse_member_words import (
+    DECOMP_KIND_PCA, PCA_CSR_COV_AUTO_WORDS, DECOMP_SOLVER_AUTO, pca_csr_exact, pca_csr_plan,
+)
 comptime DECOMP_KIND_TSVD = 1
 comptime DECOMP_PARAM_COUNT = 9
 
@@ -150,11 +154,7 @@ comptime DECOMP_ROUTE_XD_STORE = 2097152
 comptime DECOMP_XD_STORE_PREFIX = "x_decomp"
 
 
-#: 'auto' on a CSR X takes the exact covariance solver while d * d is at most this many words (2^26: a 256 MB
-#: covariance workspace; d up to 8192). A memory bound on the d x d matrix, from the size of the input in
-#: front of the door, never a dataset shape (moved here from bindings/pca_csr_fit_door.mojo, lane typed-core-L5).
-comptime PCA_CSR_COV_AUTO_WORDS = 1 << 26
-comptime DECOMP_SOLVER_AUTO = 3
+# PCA_CSR_COV_AUTO_WORDS, DECOMP_SOLVER_AUTO: core/sparse_member_words.mojo (imported above)
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -591,38 +591,7 @@ def _fit_checks(call: _Call, estimator: String) raises:
         member_unsupported(estimator, call[].fit_output)
 
 
-def pca_csr_exact(solver: Int, cols: Int) -> Bool:
-    """RUN: the CSR fit's path (bindings/pca_csr_fit_door.mojo's rule): the exact covariance solver unless
-    'randomized', or 'auto' past `PCA_CSR_COV_AUTO_WORDS`."""
-    return solver != 2 and (solver != DECOMP_SOLVER_AUTO or cols * cols <= PCA_CSR_COV_AUTO_WORDS)
-
-
-def pca_csr_plan(solver: Int, whiten: Bool, keep_mode: Int, requested: Int, rows: Int, cols: Int) raises -> Int:
-    """RUN, the CSR rule of the PCA door (lane sc-sparse-pca-1, moved here by lane typed-core-L5 wave 4d; the
-    caller has already tested the CSR's rows ascending, `csr_rows_ascending`): the component count of a CSR fit,
-    or 0 when the caller densifies as before (svd_solver 'full', whiten, a fraction or 'mle', or 'auto' past the
-    covariance bound asked for min(n_samples, n_features) components or more). `solver` is NEW word [4] (3
-    'auto'), `requested` NEW word [1] (-1 None). Refuses in the CSR door's words and order."""
-    if whiten or keep_mode != 0 or solver == 1:
-        return 0
-    var exact = pca_csr_exact(solver, cols)
-    if rows < 2 or (not exact and cols < 2):
-        raise Error(pca_too_small(rows, cols))
-    var count = min(rows, cols)
-    if requested < 0:
-        if solver == DECOMP_SOLVER_AUTO and not exact:
-            count = min(rows, cols) - 1
-    else:
-        count = requested
-        if count < 1 or count > cols:
-            raise Error("mojolearn n_components must be in [1, " + String(cols) + "], got " + String(count))
-    if exact:
-        return count
-    if count >= min(rows, cols):
-        if solver == DECOMP_SOLVER_AUTO:
-            return 0
-        raise Error("svd_solver='randomized' needs n_components < min(n_samples, n_features)")
-    return count
+# `pca_csr_exact`, `pca_csr_plan`: core/sparse_member_words.mojo (lane split-seams-b, moved unchanged), imported back
 
 
 def _csr_block(call: _Call, center: Bool, mean: Int, projection: Int, noise: Int) -> Int:

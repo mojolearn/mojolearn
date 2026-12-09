@@ -127,7 +127,7 @@ host's cores; the programs are the family's and run on the route's device.
 from std.sys.info import size_of
 from std.sys.compile import is_defined
 from std.memory import unsafe_memcpy
-from core.prep_classify_prog_run import (
+from x_prep.prep_classify_prog_run import (
     ClsProgram, ClsRunPlan, ClsBorrowed, ClsLabels, CLS_NONE, CLS_W_PREDICT, CLS_W_PROBA, CLS_W_LOG,
     CLS_PRIOR_GIVEN, CLS_PRIOR_FIT, CLS_PRIOR_UNIFORM,
     cls_gnb_fit_program, cls_gnb_partial_program, cls_dnb_counts, cls_dnb_partial_program, cls_dnb_params, cls_score_program, cls_borrowed_run,
@@ -216,7 +216,9 @@ comptime NB_ROUTE_NB_ONEPASS = 128
 # x_prep_nb_csr_fit / x_prep_nb_csr_jll (the door's `_csr_route_ready`);
 # NB_ROUTE_CSR_DENSE: its idn_int has IDN_NB_CSR_DENSE (op NB_OP_CSR_DENSE
 # builds the dense block from the CSR arrays on the device).
-comptime NB_ROUTE_CSR = 256
+# NB_ROUTE_CSR (256), NB_X_CSR and NB_CSR_DENSIFY (below): core/sparse_member_words.mojo (lane split-seams-b, moved
+# unchanged: the shared sparse door reads them), imported back
+from core.sparse_member_words import NB_ROUTE_CSR, NB_X_CSR, NB_CSR_DENSIFY
 comptime NB_ROUTE_CSR_DENSE = 512
 
 
@@ -267,8 +269,6 @@ def naive_bayes_route_image_flags[device_column: Bool]() -> Int:
 # IDENTICAL route that refuses the rows and has no NB_ROUTE_CSR_DENSE answers
 # `call.value` = NB_CSR_DENSIFY and writes nothing: the caller densifies X
 # and calls again with the dense block (the door's `X.toarray()`).
-comptime NB_X_CSR = 562949953421312
-comptime NB_CSR_DENSIFY = 1.0
 # bindings/prep_classify_common_door.mojo OP_CSR_DENSE (the door's `csr_dense_x`)
 comptime NB_OP_CSR_DENSE = 164
 

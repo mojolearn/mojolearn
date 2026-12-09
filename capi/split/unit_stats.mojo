@@ -23,22 +23,27 @@ from core.split_unit_map import SPLIT_UNIT_STATS
 from core.split_unit_fn import split_put_function_route
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
 from core.split_hooks_stats import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
-from core.member_route_rows_surv import surv_route_serves, surv_route, surv_route_refusal
-from core.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbayes_route
-from core.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
-from core.member_route_rows_p3geo import p3geo_route_serves, p3geo_route
-from core.member_route_rows_p3rand import p3rand_route_serves, p3rand_route, p3rand_route_refusal
-from core.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
-from core.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
-from core.member_route_rows_new_finance import finance_route_serves, finance_route
-from core.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
-from core.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route
-from core.function_rows_f5 import fn_f5_route_serves, fn_f5_route
-from core.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
-from core.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route
-from core.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route
-from core.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route
-from core.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
+from survival.member_route_rows_surv import surv_route_serves, surv_route, surv_route_refusal
+from mixedmodels.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbayes_route
+from nlme.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
+from geostat.member_route_rows_p3geo import p3geo_route_serves, p3geo_route
+from randstreams.member_route_rows_p3rand import p3rand_route_serves, p3rand_route, p3rand_route_refusal
+from x_neighbors.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
+from biomed.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
+from covariance.member_route_rows_new_finance import finance_route_serves, finance_route
+from causal.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
+from survival.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route
+from pkpd.function_rows_f5 import fn_f5_route_serves, fn_f5_route
+from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
+from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route
+from nlme.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route
+from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route
+from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
+# the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered by the family modules
+from core.member_admit_stats import member_admit_stats_answer
+from core.state_ops_nlme import state_ops_nlme_answer
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_stats import verify_stats_answer
 
 #: core/member_route_resolve.mojo MEMBER_ROUTE_KIND_NONE.
 comptime _KIND_NONE = -1
@@ -114,7 +119,24 @@ def _function_route(table_at: Int, route_at: Int) raises:
             + "unit (tools/ops/capi_units.json and the rows differ)")
 
 
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses; each family
+    module answers its own seams (`*_answer`: True when the seam is its)."""
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_stats.mojo)
+        return
+    if member_admit_stats_answer(seam, aa, na, pp, np):
+        return
+    if state_ops_nlme_answer(seam, aa, na, pp, np):
+        return
+    raise Error("RuntimeError: mojolearn core: the stats unit has no seam " + String(seam))
+
+
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_stats_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_stats.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_STATS, aa, na)
     elif operation == SPLIT_OP_REFUSAL:
@@ -130,8 +152,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
-    elif operation == SPLIT_OP_SEAM and split_int(pp, np, 0) == SEAM_SCHEMA_HOOK:
-        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_stats.mojo)
+    elif operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
     else:
         raise Error("RuntimeError: mojolearn core: the stats unit has no operation " + String(operation))
 

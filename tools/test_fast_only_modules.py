@@ -41,7 +41,7 @@ def test_a_decision_module_is_proven():
 
 
 def test_the_repository_decision_modules_are_proven_and_code_modules_are_not():
-    for rel in ("core/classical_fast_nvamd.mojo", "core/neural_fast_nvamd.mojo", "gbdt/fast_pass_switches.mojo",
+    for rel in ("core/classical_fast_nvamd.mojo", "autograd/neural_fast_nvamd.mojo", "gbdt/fast_pass_switches.mojo",
                 "xtrees/fast_pass_switches.mojo", "ensemble/decisiontree/batched_levelalgo/fast_pass_switches.mojo"):
         ok, why = fom.proof((ROOT / rel).read_text())
         assert ok, (rel, why)

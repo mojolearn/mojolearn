@@ -14,12 +14,30 @@ from core.split_unit import (
 )
 from core.split_unit_map import SPLIT_UNIT_DECOMPOSITION
 from core.split_unit_fn import split_put_function_route
-from core.member_route_rows_fam2e import (
+from decomposition.member_route_rows_fam2e import (
     fam2e_route_serves, fam2e_route_refusal, fam2e_route_kind, fam2e_route_needs_kind, fam2e_route_words,
 )
-from core.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route
-from core.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route
-from core.function_rows_f7 import fn_f7_route_serves, fn_f7_route
+from x_decomp.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route
+from x_decomp.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route
+from x_neighbors.function_rows_f7 import fn_f7_route_serves, fn_f7_route
+# the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
+# single library's seam modules make
+from core.split_unit import SPLIT_OP_SEAM
+from core.archive_unit_decomposition import archive_unit_decomposition_answer
+from core.member_admit_decomposition import member_admit_decomposition_answer
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_decomposition import verify_decomposition_answer
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses; each family
+    module answers its own seams (`*_answer`: True when the seam is its)."""
+    var seam = split_int(pp, np, 0)
+    if archive_unit_decomposition_answer(seam, aa, na, pp, np):
+        return
+    if member_admit_decomposition_answer(seam, aa, na, pp, np):
+        return
+    raise split_not_here("decomposition", "seam " + String(seam))
 
 
 @always_inline
@@ -41,12 +59,18 @@ def _function_route(table_at: Int, route_at: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_decomposition_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_decomposition.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_DECOMPOSITION, aa, na)
         return
     if operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
+        return
+    if operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
         return
     var family = split_int(pp, np, 0)
     if not fam2e_route_serves(family):

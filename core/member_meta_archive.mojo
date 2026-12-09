@@ -122,10 +122,10 @@ from core.member_lent import lent_is_f32  # lane parity-wiring (PW-4): a float32
 from core.member_state_table import (
     MemberStatePtr, member_state_find, member_state_mint, member_state_release, MEMBER_STATE_LIBRARY,
 )
-from core.meta_admit import meta_admit_release
-from core.ensemble_member import (
-    MetaStateView, meta_state_view, meta_state_nested_plan, meta_state_nested_words, META_BLOCK_NESTED, META_ITERIMP,
+from core.seam_meta import (
+    seam_meta_admit_release, seam_meta_state_view, seam_meta_state_nested_plan, seam_meta_state_nested_words,
 )
+from core.meta_words import MetaStateView, META_BLOCK_NESTED, META_ITERIMP
 from core.archive_member_entry import (
     archive_model_save_into, archive_model_load, archive_model_format, archive_class_format,
 )
@@ -496,7 +496,7 @@ def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaVa
                 _ = member_call(loaded.plan.member, MEMBER_OP_FREE, lost)
             except:
                 pass  # best effort: the first refusal is raised
-            meta_admit_release(loaded.plan)
+            seam_meta_admit_release(loaded.plan)
             raise error^
     except error:
         var free = MemberCall(made.plan.route, made.state)
@@ -504,12 +504,12 @@ def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaVa
             _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
         except:
             pass  # best effort: the first refusal is raised
-        meta_admit_release(made.plan)
+        seam_meta_admit_release(made.plan)
         raise error^
     # the made-by-name construction gave its settings only: freed (its member state, then its plan store entry)
     var done = MemberCall(made.plan.route, made.state)
     _ = member_call(made.plan.member, MEMBER_OP_FREE, done)
-    meta_admit_release(made.plan)
+    seam_meta_admit_release(made.plan)
     return handle
 
 
@@ -1017,7 +1017,7 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
     var view = MetaStateView()
     var classes = plan.classes
     if meta and state != 0:
-        view = meta_state_view(state)  # the nested plans and states, copied once (refused when not fitted)
+        view = seam_meta_state_view(state)  # the nested plans and states, copied once (refused when not fitted)
         classes = view.classes
     w.word(classes)
     w.ints(plan.class_counts)
@@ -1462,7 +1462,7 @@ def _free_handles(handles: List[Int]):
                 _ = member_call(plan.member, MEMBER_OP_FREE, call)
             except:
                 pass
-            meta_admit_release(plan)  # a META's plan store entry (one compare for any other family)
+            seam_meta_admit_release(plan)  # a META's plan store entry (one compare for any other family)
             member_state_release(handles[k])
         except:
             pass
@@ -1475,7 +1475,7 @@ def _free_made(made: MemberNamed):
         _ = member_call(made.plan.member, MEMBER_OP_FREE, call)
     except:
         pass
-    meta_admit_release(made.plan)
+    seam_meta_admit_release(made.plan)
 
 
 def _read_labels(mut r: _Reader, est: String) raises -> MemberLabels:
@@ -1598,7 +1598,7 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                         handles.append(Int64(0))
                         plans.append(MemberPlan())
                     else:
-                        var p = meta_state_nested_plan(state, u, child.family, child.kind)
+                        var p = seam_meta_state_nested_plan(state, u, child.family, child.kind)
                         if p.family != MEMBER_FAMILY_ENSEMBLE:
                             p.params = child.words.copy()
                         elif len(child.words) < 1 or len(p.params) < 1 or child.words[0] != p.params[0]:
@@ -1680,4 +1680,4 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
         _ = len(aligned)  # read by IMPORT through the address above
         _ = len(counts)
     if meta:
-        meta_state_nested_words(state, nested_words)
+        seam_meta_state_nested_words(state, nested_words)

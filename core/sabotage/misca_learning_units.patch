@@ -1,6 +1,6 @@
-diff --git a/core/msel_cv_units.mojo b/core/msel_cv_units.mojo
---- a/core/msel_cv_units.mojo
-+++ b/core/msel_cv_units.mojo
+diff --git a/model_selection/msel_cv_units.mojo b/model_selection/msel_cv_units.mojo
+--- a/model_selection/msel_cv_units.mojo
++++ b/model_selection/msel_cv_units.mojo
 @@ -55,7 +55,7 @@ def msel_size_major(sizes: List[Int], orders: List[List[Int64]]) -> List[List[Int64]]:
      var units = List[List[Int64]](capacity=len(sizes) * len(orders))
      for si in range(len(sizes)):  # driver-loop: over the train sizes

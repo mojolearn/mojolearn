@@ -145,7 +145,7 @@ The restatement is a prediction until measured. tools/classical_host_gate.py
 (lanes knn, knn-clf, knn-reg) is the measurement, and the brief records
 what it has shown.
 """
-from core.classical_distance import direct_squared_distance, direct_distance_step
+from neighbors.classical_distance import direct_squared_distance, direct_distance_step
 from core.classical_identical_controls.graph_controls import KNN_DIRECT_DISTANCE
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632

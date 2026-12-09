@@ -43,7 +43,7 @@ from core.member_families import (
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE,
 )
 from x_ann.mani_tsne_run import tsne_check_samples
-from core.pca_fit_run import PCAFitRoute, pca_check_shape
+from x_decomp.pca_fit_run import PCAFitRoute, pca_check_shape
 from x_decomp.tsvd_run import _too_small as tsvd_too_small
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

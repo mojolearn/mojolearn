@@ -1,5 +1,5 @@
---- a/core/cross_vendor_member.mojo
-+++ b/core/cross_vendor_member.mojo
+--- a/training/cross_vendor_member.mojo
++++ b/training/cross_vendor_member.mojo
 @@ -909,7 +909,7 @@
          var o = _options(call)
          if o.count < 1:

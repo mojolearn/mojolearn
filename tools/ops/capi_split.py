@@ -64,8 +64,9 @@ SPLIT_RUNTIME = "core/split_unit.mojo"
 SPLIT_MAP = "core/split_unit_map.mojo"
 SPLIT_UNIT_SLOTS = 32  # core/split_unit.mojo SPLIT_UNIT_SLOTS
 NAME_RE = re.compile(r"^[a-z]+$")  # core/split_unit.mojo `_split_locate`: a unit name has no '_'
-MEMBER_ROWS_IMPORT = re.compile(r"^from (core\.member_route_rows_\w+|tsa\.forecast_x_rows) import", re.M)
-FUNCTION_ROWS_IMPORT = re.compile(r"^from (core\.function_rows_\w+) import", re.M)
+# the rows files live in their family directories (lane split-coremove, 2026-12-08); verify_commands stays in core/
+MEMBER_ROWS_IMPORT = re.compile(r"^from ([a-z_0-9]+\.member_route_rows_\w+|tsa\.forecast_x_rows) import", re.M)
+FUNCTION_ROWS_IMPORT = re.compile(r"^from ([a-z_0-9]+\.function_rows_\w+) import", re.M)
 TABLES_RE = re.compile(r'^comptime FN_\w+_ROUTE_TABLES\s*=\s*"([^"]*)"', re.M)
 FAMILY_RE = re.compile(r"^comptime MEMBER_FAMILY_(\w+)\s*=\s*(\d+)", re.M)
 ROUTED_RE = re.compile(r'^comptime MEMBER_ROUTE_FAMILIES\s*=\s*"([^"]*)"', re.M)

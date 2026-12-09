@@ -1,5 +1,5 @@
---- a/core/msel_device.mojo	2026-11-22 12:34:48
-+++ b/core/msel_device.mojo	2026-11-22 12:37:13
+--- a/model_selection/msel_device.mojo	2026-11-22 12:34:48
++++ b/model_selection/msel_device.mojo	2026-11-22 12:37:13
 @@ -513,6 +513,12 @@
      # copy-out across the host's cores (`_msel_take_download`). It was a wait
      # for the status word, then one pageable copy of all `total` bytes.
@@ -46,8 +46,8 @@
          _ = h^
      _ = d_perm^
      _ = d_counts^
---- a/core/msel_host.mojo	2026-11-22 12:34:48
-+++ b/core/msel_host.mojo	2026-11-22 12:37:13
+--- a/model_selection/msel_host.mojo	2026-11-22 12:34:48
++++ b/model_selection/msel_host.mojo	2026-11-22 12:37:13
 @@ -157,6 +157,11 @@
      for r in range(n_idx):
          var s = Int(idx.unsafe_load(r))

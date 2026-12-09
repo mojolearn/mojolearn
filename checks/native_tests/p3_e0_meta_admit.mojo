@@ -49,7 +49,7 @@ from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SEARCH, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_NEIGHBORS,
 )
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
-from core.member_route_rows_meta import meta_route, meta_route_entries, meta_route_glue
+from ensemble.member_route_rows_meta import meta_route, meta_route_entries, meta_route_glue
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_plan, meta_nested_serves, meta_admit_cap, meta_admit_plan, meta_admit_handle,
     meta_admit_release,

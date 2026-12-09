@@ -157,21 +157,21 @@ from core.forest_calls import (
     xf_resident_predict, xf_resident_labels, xf_strict_prepare, xf_strict_predict, xf_snapshot_release,
     xf_export_verify,
 )
-from core.forest_fit_request import (
+from ensemble.forest_fit_request import (
     XF_CAP_DEVICE_SCAN, XF_CAP_DEV_ROWS, XF_CAP_ET_CODES, XF_RESIDENT_RELEASE, XF_STRICT_RELEASE,
 )
 from core.forest_calls import xf_fit_rows, xf_resident_rows
-from core.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
-from core.forest_store_transport import forest_store_transport_ref, FOREST_STORE_PREFIX_RF, FOREST_STORE_PREFIX_ET
+from ensemble.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
+from ensemble.forest_store_transport import forest_store_transport_ref, FOREST_STORE_PREFIX_RF, FOREST_STORE_PREFIX_ET
 from core.arena_cache_run import arena_scope_store_put
 from core.fold_x_word import fold_x_word
 from core.host_parallel import host_widen_index_i64
 from core.class_weight_plan import ClassWeightInputs
-from core.forest_class_weight import (
+from ensemble.forest_class_weight import (
     forest_class_rows, forest_weighted_rows, FOREST_CW_NONE, FOREST_CW_BALANCED, FOREST_CW_DICT,
 )
-from core.forest_config_run import ForestConfig, forest_request
-from core.forest_predict_run import (
+from ensemble.forest_config_run import ForestConfig, forest_request
+from ensemble.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
 )
 from xtrees.trees_forest_run import ForestFit, forest_fit_core, forest_export_counts, forest_export_verdict_check
@@ -195,8 +195,8 @@ from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform
 from xtrees.trees_forest_run import trees_check_features
 from core.fit_loop_clock import FitLoop
 from core.sha256 import Sha256
-from core.host_entry_table import FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
-from core.host_entry_table_calls import fh_vote, fh_groves_prepare, fh_groves_predict, fh_groves_release
+from ensemble.host_entry_table import FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
+from ensemble.host_entry_table_calls import fh_vote, fh_groves_prepare, fh_groves_predict, fh_groves_release
 from core.member_notices import member_notice_add, MEMBER_NOTICE_FOREST, MEMBER_NOTICE_WORDS
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
@@ -226,7 +226,8 @@ comptime FM_OPTION_CLASS_WEIGHT = 1
 comptime FM_OPTION_CW_TABLE = 2
 comptime FM_WORD_OOB = 11
 comptime FM_WORD_SLOTS = 12
-comptime FM_HEAD = 13
+# FM_HEAD (13): core/member_admit_words.mojo (lane split-seams-b, moved unchanged), imported back
+from core.member_admit_words import FM_HEAD
 #: the out-of-bag output blocks, exported by name only
 comptime FM_BLOCK_OOB = MEMBER_BLOCK_FAMILY + 5
 comptime FM_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 6

@@ -17,13 +17,30 @@ from core.split_unit_fn import split_put_function_route
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
 from core.split_hooks_series import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from tsa.forecast_x_rows import forecast_x_route_serves, forecast_x_route
-from core.member_route_rows_p3seqss import p3seqss_route_serves, p3seqss_route
-from core.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
-from core.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
-from core.function_rows_f9 import fn_f9_route_serves, fn_f9_route
-from core.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route
-from core.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route
-from core.function_rows_f4 import fn_f4_route_serves, fn_f4_route
+from seqmc.member_route_rows_p3seqss import p3seqss_route_serves, p3seqss_route
+from signal.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
+from signal.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
+from tsa.function_rows_f9 import fn_f9_route_serves, fn_f9_route
+from signal.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route
+from signal.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route
+from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route
+# the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
+# single library's seam modules make
+from core.archive_unit_series import archive_unit_series_answer
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_series import verify_series_answer
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses; each family
+    module answers its own seams (`*_answer`: True when the seam is its)."""
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_series.mojo)
+        return
+    if archive_unit_series_answer(seam, aa, na, pp, np):
+        return
+    raise split_not_here("series", "seam " + String(seam))
 
 
 def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
@@ -53,6 +70,9 @@ def _function_route(table_at: Int, route_at: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_series_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_series.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_SERIES, aa, na)
     elif operation == SPLIT_OP_REFUSAL:
@@ -71,8 +91,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
-    elif operation == SPLIT_OP_SEAM and split_int(pp, np, 0) == SEAM_SCHEMA_HOOK:
-        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_series.mojo)
+    elif operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
     else:
         raise split_not_here("series", "operation " + String(operation))
 

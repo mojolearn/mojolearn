@@ -82,89 +82,89 @@ from core.member_route_rule import (
 # Scaler / KMeans / Linear and Forest: their rows (and the entries above them) moved unchanged to
 # core/member_route_rows_own.mojo and core/member_route_rows_forest.mojo by lane split-build, 2026-12-08, so the units
 # of the split C library can hold them (classical and trees)
-from core.member_route_rows_own import own_route_serves, own_route_row
-from core.member_route_rows_forest import forest_route_serves, forest_route_row
+from glm.member_route_rows_own import own_route_serves, own_route_row
+from ensemble.member_route_rows_forest import forest_route_serves, forest_route_row
 # The pass 2 families (module note)
-from core.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
-from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
+from glm.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
+from kernel_methods.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
 # NaiveBayes, Discriminant, Gp: fam2b's rows moved unchanged (lane split-build round 3)
-from core.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
-from core.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
-from core.member_route_rows_fam2d import (
+from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
+from xtrees.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
+from cluster.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
 )
-from core.member_route_rows_fam2e import (
+from decomposition.member_route_rows_fam2e import (
     fam2e_route_serves, fam2e_route_refusal, fam2e_route_kind, fam2e_route_needs_kind, fam2e_route_words,
 )
-from core.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
-from core.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
+from x_prep.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
+from sequence.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
 # The META family ENSEMBLE (lane E0's route row, wired by lane P3-W1: E0 W-1): its plan's six NEW words come only from
 # a kind's admission (core/meta_admit.mojo `meta_admit_plan`), so a construction from raw words names no plan store
 # entry and is refused by the member in its words
-from core.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
+from ensemble.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
 # ---- the wave-1 member lanes' rows files (W1 / W2 add one import and their dispatch lines per
 #      core/member_route_rows_<lane>.mojo; wired by W1C-CAPI, 2026-12-06)
 # lane M-GBDT: Gbdt (16) on both columns (moved out of fam2c with the GBDT GPU guard)
-from core.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3gbdt_route_refusal
+from gbdt.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3gbdt_route_refusal
 # lane N-SPLIT: the splitters (57)
-from core.member_route_rows_split import split_route_serves, split_route, split_route_refusal
+from model_selection.member_route_rows_split import split_route_serves, split_route, split_route_refusal
 # lane M-TREES: the Forest row's x_trees glue (`third`: apply, staged_predict, predict_with_leaves) is in
 # core/member_route_rows_own.mojo with the Forest row
 # ---- the second batch's rows files (wired by W2-CAPI, 2026-12-06: each lane's audited WIRING LINES)
 # lane N-SURV: Survival (44), Survx (45)
-from core.member_route_rows_surv import surv_route_serves, surv_route, surv_route_refusal
+from survival.member_route_rows_surv import surv_route_serves, surv_route, surv_route_refusal
 # lane N-SEQSS: SeqMC (46), StateSpace (47)
-from core.member_route_rows_p3seqss import p3seqss_route_serves, p3seqss_route
+from seqmc.member_route_rows_p3seqss import p3seqss_route_serves, p3seqss_route
 # lane N-MIXBAYES: MixedModels (48), Bayes (49)
-from core.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbayes_route
+from mixedmodels.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbayes_route
 # lane N-NLME: Nlme (50)
-from core.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
+from nlme.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
 # lane N-GEO: Geostat (51)
-from core.member_route_rows_p3geo import p3geo_route_serves, p3geo_route
+from geostat.member_route_rows_p3geo import p3geo_route_serves, p3geo_route
 # lane N-RAND: Copula (52), RandStream (53)
-from core.member_route_rows_p3rand import p3rand_route_serves, p3rand_route, p3rand_route_refusal
+from randstreams.member_route_rows_p3rand import p3rand_route_serves, p3rand_route, p3rand_route_refusal
 # lane N-FCST: ForecastX (58) (its row depends on the kind; AutoARIMA's and ProphetForecaster's members by kind)
 from tsa.forecast_x_rows import forecast_x_route_serves, forecast_x_route
 # lane N-GRAPH: Graph (59)
-from core.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
+from x_neighbors.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
 # lane N-SIGSPEC: Signal (60), Fft (61)
-from core.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
+from signal.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
 # lane NEW-BIOMED: Biomed (73)
-from core.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
+from biomed.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
 # lane NEW-CSP: SignalSpatial (74)
-from core.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
+from signal.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
 # lane NEW-FINANCE: Covariance (75)
-from core.member_route_rows_new_finance import finance_route_serves, finance_route
+from covariance.member_route_rows_new_finance import finance_route_serves, finance_route
 # ---- wave 1 of "everything behind the C interface" (lane wire-core, 2026-12-07; docs/plans/WIRE_WAVE1_CONTRACT.md A1):
 # each lane's rows file, one import and its dispatch lines (the lanes' RESULT "WIRING")
 # lane NN1: NnSession (62)
-from core.member_route_rows_nn1 import nn1_route_serves, nn1_route
+from autograd.member_route_rows_nn1 import nn1_route_serves, nn1_route
 # lane NN3: NnBlock (65)
-from core.member_route_rows_nn3 import nn3_route_serves, nn3_route
+from mamba.member_route_rows_nn3 import nn3_route_serves, nn3_route
 # lane NN2b: NnSchedule (67), NnGenerator (68)
-from core.member_route_rows_nn2b import nn2b_route_serves, nn2b_route, nn2b_route_refusal
+from training.member_route_rows_nn2b import nn2b_route_serves, nn2b_route, nn2b_route_refusal
 # lane LM1: LmTokenizer (70)
-from core.member_route_rows_lm1 import lm1_route_serves, lm1_route, lm1_route_refusal
+from tokenizer.member_route_rows_lm1 import lm1_route_serves, lm1_route, lm1_route_refusal
 # lane LM2: LmByte (71)
-from core.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
+from training.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
 # lane LM3: LmCausal (72)
-from core.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
+from transformer.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
 # lane causal: Causal (54)
-from core.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
+from causal.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
 # lane misc-a: Explain (56; ImportedTreeModel)
-from core.member_route_rows_explain import explain_route_serves, explain_route_kind
+from xtrees.member_route_rows_explain import explain_route_serves, explain_route_kind
 # the second wave (lane integ2; misc-a2 W-ROUTE-2): Conformal (55)
-from core.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
+from conformal.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
 # lane P1b: Parallel (76)
-from core.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
+from parallel.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
 # lane P1c: CrossVendor (77)
-from core.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
+from training.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
 # wave 2 (lane wire-core2): NnSequential (63) and NnLayer (64) by kind (nn-cnn 0-11, nn-graph 12, 13, 15, 16, nn2a
 # 14 and 17-21), NnScvi (69)
-from core.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served
-from core.member_route_rows_nncnn import nncnn_route, nncnn_route_refusal, nncnn_kind_served
-from core.member_route_rows_nngraph import nngraph_route_serves, nngraph_route, nngraph_route_refusal
-from core.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
+from sequence.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served
+from x_cnn.member_route_rows_nncnn import nncnn_route, nncnn_route_refusal, nncnn_kind_served
+from x_cnn.member_route_rows_nngraph import nngraph_route_serves, nngraph_route, nngraph_route_refusal
+from autograd.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
 
 #: The families this resolver routes (on either column), for the refusal's words. tools/ops/gen_member_schema.py
 #: reads this ONE literal (its regex: one line, "Name (n), ...") to mark every schema family routed (spec C31).

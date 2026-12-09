@@ -45,8 +45,9 @@ from core.sparse_admit import (
     sparse_densify, sparse_rows_canonical, sparse_refuse_text, sparse_same_open, sparse_same_close, SPARSE_LAYOUT_BIT,
     SPARSE_CSC, SPARSE_DENSIFY,
 )
-from core.decomposition_member import pca_csr_plan, DECOMP_KIND_PCA
-from core.naive_bayes_member import NB_X_CSR, NB_ROUTE_CSR, NB_CSR_DENSIFY
+# lane split-seams-b: the decomposition and naive Bayes words this door reads, from their light module (neither member
+# is compiled into the shared door)
+from core.sparse_member_words import pca_csr_plan, DECOMP_KIND_PCA, NB_X_CSR, NB_ROUTE_CSR, NB_CSR_DENSIFY
 
 #: `MemberSparseHeld.form`: what the door handed the member.
 comptime SPARSE_HELD_NONE = 0        # X was dense (or the rule UNSET / KERNEL DESCRIPTOR: the descriptor untouched)

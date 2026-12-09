@@ -108,15 +108,15 @@ from core.member_schema_types import (
 from core.member_state_table import MemberStatePtr, member_state_find
 from core.member_route_rows_meta import meta_route_entries
 from core.arena_prog_run import MetricArenaOwner
-from core.msel_split_run import MselCounterRng
-from core.split_grid import (
+from model_selection.msel_split_run import MselCounterRng
+from model_selection.split_grid import (
     SplitGridLayout, split_grid_layout_of_words, split_grid_candidate, split_grid_expand,
 )
-from core.msel_split_plan_run import (
+from model_selection.msel_split_plan_run import (
     MselSeed, MselSplitRoute, MselSizeWord, msel_size_none, msel_repeated_check, msel_seed_refusal, msel_draw_rows,
     MSEL_SIZE_NONE, MSEL_SIZE_INT, MSEL_SIZE_REAL, MSEL_SIZE_BAD,
 )
-from core.msel_split_spec_run import (
+from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselTargetCodes, msel_spec_sides, msel_target_codes_run,
     msel_joined_row_codes, msel_spec_stratified, msel_spec_grouped,
     MSEL_SPEC_KFOLD, MSEL_SPEC_STRATIFIED_KFOLD, MSEL_SPEC_GROUP_KFOLD, MSEL_SPEC_STRATIFIED_GROUP_KFOLD,
@@ -126,7 +126,9 @@ from core.msel_split_spec_run import (
 )
 from x_prep.stats_tests_run import StResample
 # lane parity-large-c (G18): the precomputed folds (`_IterableCV`, kind MSEL_SPEC_LISTED) and their one reader
-from core.msel_split_spec_run import MSEL_SPEC_LISTED, msel_listed_sides_of_words
+from model_selection.msel_split_spec_run import MSEL_SPEC_LISTED, msel_listed_sides_of_words
+from core.seam_words import seam_word  # lane split-seams-b: `split_member_answer`
+from core.seam_ids_b import SEAM_SPLIT_SPEC
 
 # ---- the kinds beside the splitters' MSEL_SPEC_* codes (core/schema/split.json "kind" and NEW word 0)
 comptime SPLIT_KIND_GRID = 20
@@ -433,6 +435,16 @@ def _repeated_folds(words: List[Float64]) raises -> Int:
         raise Error("k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, "
                     + "got n_splits=" + String(k) + ".")
     return k
+
+
+def split_member_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
+    """The meta unit's answer to SEAM_SPLIT_SPEC (core/seam_split.mojo's split form, lane split-seams-b;
+    core/seam_ids_b.mojo's layout): True when `seam` is it. Once per construction that reads a splitter cv."""
+    if seam == SEAM_SPLIT_SPEC:
+        MutPointer[MselSplitSpec, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))[] = (
+            split_spec_of_handle(seam_word(pp, np, 1)))
+        return True
+    return False
 
 
 def split_spec_of_handle(handle: Int) raises -> MselSplitSpec:

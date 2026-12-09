@@ -737,7 +737,7 @@
    "492a059ed6ecc1aaaade379dd6a8fcd8241ff4e30b329fc89c0ec72d7fc32f39"
   ],
   [
-   "core/causal_checkpoint_impl.mojo",
+   "transformer/causal_checkpoint_impl.mojo",
    "9a64dac1f17286aed35f26ee26fc7de20c1ed6b67a47e1c96d45db34231b948f"
   ],
   [
@@ -769,11 +769,11 @@
    "2b8056e064dd12e14ceb0973b691e3521882e61b3bf4e83180f67f7c8e923123"
   ],
   [
-   "core/generation_buffers_impl.mojo",
+   "transformer/generation_buffers_impl.mojo",
    "66a2667f86c03da2f9cd75644047af37cd3b4e87038414ddbcf37972deb89b5a"
   ],
   [
-   "core/generation_policy_impl.mojo",
+   "transformer/generation_policy_impl.mojo",
    "7fe7b09782527b8368715be7b01de13e4cfc0d8dbdacc61950324957df2fd057"
   ],
   [
@@ -805,7 +805,7 @@
    "85caae726a46aa39455e1b6337e58c80b3b8b0014e5d518e85a25f6025558a56"
   ],
   [
-   "core/mcls_impl.mojo",
+   "metrics/mcls_impl.mojo",
    "24fd26daffeb8566ffc46978e9af1a52a686dc30a36fe03fa6590cbb5ca25035"
   ],
   [
@@ -825,11 +825,11 @@
    "bcfe1c12066cd5362ad412e0609d2625e8c926ad6ae0237920a4c6dcde790903"
   ],
   [
-   "core/neural_block_public_impl.mojo",
+   "transformer/neural_block_public_impl.mojo",
    "b029d961e41da2ff2ed70ffc7d152353c609b19fb52ca8498a846f5942c462f1"
   ],
   [
-   "core/optimizer_state_impl.mojo",
+   "training/optimizer_state_impl.mojo",
    "8e4479aa09d9bf463a6ecbe6d16cf444b6d0e508873a9a71071597e333e7b3c9"
   ],
   [
@@ -837,7 +837,7 @@
    "62de1fa0475ec969be5725e47c53bee9ba30a478b53699301a3975a0de010aac"
   ],
   [
-   "core/parallel_forecast_impl.mojo",
+   "parallel/parallel_forecast_impl.mojo",
    "571837e29d020f793b05fdc9d0f329a78951dcb5d2abe8f63fac0669092a5365"
   ],
   [
@@ -857,11 +857,11 @@
    "ffed6a1c0312bfbf5a3ef06657f12b6d8d9916fe32fc1cc0a9f754b53142c720"
   ],
   [
-   "core/scale_gamma_exact.mojo",
+   "kernel_methods/scale_gamma_exact.mojo",
    "2f25a77daf16d2d20f633ab66e03b05c0d07e8278538afd907dbc340992ad7a0"
   ],
   [
-   "core/scaler_fit_impl.mojo",
+   "preprocessing/scaler_fit_impl.mojo",
    "9cd9c5ddf05dc4093d83dc15167ee1af3249353a101ec615d2f5751239ef08a2"
   ],
   [
@@ -873,7 +873,7 @@
    "946e869af95f18196f9e41691fb7b32818852c136ed54c28ce8bf26bd277b07a"
   ],
   [
-   "core/sequence_optimizer_inputs.mojo",
+   "sequence/sequence_optimizer_inputs.mojo",
    "72f649bd649a606e62754ed78f6c17ec8c9231d478094aaa0ae91d47754a5e96"
   ],
   [
@@ -893,7 +893,7 @@
    "942eba35704c13cc4bd2b0241707ea5a8fe53409fcfc729d949948e3e4608052"
   ],
   [
-   "core/training_embedding_inputs.mojo",
+   "training/training_embedding_inputs.mojo",
    "3f7b0538a59da55469578cafeb9e2910e93ecc91a534f657c4db31811f3777e6"
   ],
   [
@@ -905,7 +905,7 @@
    "d0e124db9273f36025cb17bbb36cd688559dcf8b3e50350e4a947164dd91a04b"
   ],
   [
-   "core/xseq_marshal.mojo",
+   "sequence/xseq_marshal.mojo",
    "5b52dc242ed0a194749fc06baa139ced975a7490ba420c5c11c650a711071ffc"
   ],
   [

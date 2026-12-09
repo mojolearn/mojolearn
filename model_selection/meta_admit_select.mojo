@@ -61,8 +61,8 @@ from core.member_families import (
 )
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
-from core.member_route_rows_meta import meta_route_entries
-from core.member_route_rows_fam2f import fam2f_route_words
+from ensemble.member_route_rows_meta import meta_route_entries
+from x_prep.member_route_rows_fam2f import fam2f_route_words
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
     SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,

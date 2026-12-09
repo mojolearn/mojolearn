@@ -1,7 +1,7 @@
-diff --git a/core/scale_gamma_exact.mojo b/core/scale_gamma_exact.mojo
+diff --git a/kernel_methods/scale_gamma_exact.mojo b/kernel_methods/scale_gamma_exact.mojo
 index ec2fcf681e..8bb93c0a43 100644
---- a/core/scale_gamma_exact.mojo
-+++ b/core/scale_gamma_exact.mojo
+--- a/kernel_methods/scale_gamma_exact.mojo
++++ b/kernel_methods/scale_gamma_exact.mojo
 @@ -23,6 +23,7 @@ The work is a handful of multi-word operations on at most ~25 words, once
  per fit; no loop runs over the data.
  """

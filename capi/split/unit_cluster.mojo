@@ -11,14 +11,43 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_CLUSTER
-from core.member_route_rows_fam2d import (
+from cluster.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
 )
+# the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
+# single library's seam modules make
+from core.split_unit import SPLIT_OP_SEAM
+from core.archive_unit_cluster import archive_unit_cluster_answer
+from core.member_admit_cluster import member_admit_cluster_answer
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_cluster import verify_cluster_answer
+from core.split_unit import SEAM_SCHEMA_HOOK
+from core.split_hooks_cluster import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses; each family
+    module answers its own seams (`*_answer`: True when the seam is its)."""
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_cluster.mojo)
+        return
+    if archive_unit_cluster_answer(seam, aa, na, pp, np):
+        return
+    if member_admit_cluster_answer(seam, aa, na, pp, np):
+        return
+    raise split_not_here("cluster", "seam " + String(seam))
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_cluster_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_cluster.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_CLUSTER, aa, na)
+        return
+    if operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
         return
     var family = split_int(pp, np, 0)
     if not fam2d_route_serves(family):

@@ -1,7 +1,7 @@
-diff --git a/core/msel_split_spec_run.mojo b/core/msel_split_spec_run.mojo
+diff --git a/model_selection/msel_split_spec_run.mojo b/model_selection/msel_split_spec_run.mojo
 index 5f8124f3f9..8dbc4c648d 100644
---- a/core/msel_split_spec_run.mojo
-+++ b/core/msel_split_spec_run.mojo
+--- a/model_selection/msel_split_spec_run.mojo
++++ b/model_selection/msel_split_spec_run.mojo
 @@ -506,7 +506,7 @@ def msel_listed_sides_of_words(at: Int, count: Int) raises -> MselSides:
                      raise Error("OverflowError: signed integer is less than minimum")
                  rows.append(Int64(Int(v)))

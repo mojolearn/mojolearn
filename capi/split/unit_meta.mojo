@@ -15,18 +15,20 @@ from core.split_unit import (
     split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_META
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_meta import verify_meta_answer
 from core.split_unit_fn import split_put_function_route
-from core.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
-from core.member_route_rows_split import split_route_serves, split_route, split_route_refusal
-from core.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
-from core.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
-from core.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
-from core.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route
-from core.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route
-from core.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route
+from ensemble.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
+from model_selection.member_route_rows_split import split_route_serves, split_route, split_route_refusal
+from conformal.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
+from parallel.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
+from training.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
+from parallel.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route
+from parallel.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route
+from training.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route
 # the late-bound members (core/member_late_entry.mojo)
-from core.parallel_member import parallel_member_v1
-from core.conformal_member import conformal_member_v1
+from parallel.parallel_member import parallel_member_v1
+from conformal.conformal_member import conformal_member_v1
 # the front's calls into this unit (core/seam_meta.mojo: SPLIT_OP_SEAM, ids core/seam_ids_a.mojo), answered with the
 # direct calls that module makes in the single library (lane split-seams-a)
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
@@ -45,15 +47,15 @@ from core.member_schema_types import SchemaValue, SchemaEstimator
 from core.member_state_table import MemberStatePtr
 from core.result_store import ResultArray
 from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView
-from core.cross_vendor_member import cross_vendor_port_word
-from core.meta_admit_named import meta_admit_named, meta_admit_renew, meta_admit_result
-from core.meta_admit import meta_admit_release
-from core.meta_admit_causal import meta_admit_causal_release
-from core.meta_admit_result import meta_fitted_clone
-from core.meta_admit_search import meta_search_notices_keep
-from core.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
-from core.parallel_member import parallel_member_attach
-from core.parallel_drive import par_twin_release_handle
+from training.cross_vendor_member import cross_vendor_port_word
+from ensemble.meta_admit_named import meta_admit_named, meta_admit_renew, meta_admit_result
+from ensemble.meta_admit import meta_admit_release
+from causal.meta_admit_causal import meta_admit_causal_release
+from ensemble.meta_admit_result import meta_fitted_clone
+from model_selection.meta_admit_search import meta_search_notices_keep
+from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
+from parallel.parallel_member import parallel_member_attach
+from parallel.parallel_drive import par_twin_release_handle
 
 
 comptime _IntAt = MutPointer[Int, MutUntrackedOrigin]
@@ -161,6 +163,9 @@ def _function_route(table_at: Int, route_at: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_meta_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_meta.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_META, aa, na)
         member_late_publish(MEMBER_FAMILY_PARALLEL, parallel_member_v1)

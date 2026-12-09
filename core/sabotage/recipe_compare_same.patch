@@ -1,6 +1,6 @@
-diff --git a/core/recipe_run_entry.mojo b/core/recipe_run_entry.mojo
---- a/core/recipe_run_entry.mojo
-+++ b/core/recipe_run_entry.mojo
+diff --git a/recipe/recipe_run_entry.mojo b/recipe/recipe_run_entry.mojo
+--- a/recipe/recipe_run_entry.mojo
++++ b/recipe/recipe_run_entry.mojo
 @@ -1444,7 +1444,7 @@
          return False
      if a.kind == 0:

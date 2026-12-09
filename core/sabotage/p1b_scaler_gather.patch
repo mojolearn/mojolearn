@@ -1,7 +1,7 @@
-diff --git a/core/parallel_drive.mojo b/core/parallel_drive.mojo
+diff --git a/parallel/parallel_drive.mojo b/parallel/parallel_drive.mojo
 index 86dafebdb7..30551bdf76 100644
---- a/core/parallel_drive.mojo
-+++ b/core/parallel_drive.mojo
+--- a/parallel/parallel_drive.mojo
++++ b/parallel/parallel_drive.mojo
 @@ -364,7 +364,7 @@ def par_gather_cols(src: Int, rows: Int, cols: Int, lo: Int, width: Int, item: I
      var dst = Int(out.unsafe_ptr())
      for i in range(rows):  # driver-loop: over the rows of one column block (the old door's gather)

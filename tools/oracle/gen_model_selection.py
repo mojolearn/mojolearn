@@ -16,7 +16,7 @@ GroupShuffleSplit and train_test_split. Shuffled rows come from Mojolearn's coun
 rows scikit-learn draws); their invariants (each split a partition of the rows, the sizes, each class's share) are
 checks/native_tests/oracle_model_selection.mojo's own.
 
-The fixture's words (the check maps them onto core/msel_split_plan_run.mojo's plans): op MS_KFOLD, MS_STRAT,
+The fixture's words (the check maps them onto model_selection/msel_split_plan_run.mojo's plans): op MS_KFOLD, MS_STRAT,
 MS_GROUP_KFOLD, MS_STRAT_GROUP, MS_TIME_SERIES, MS_LOO, MS_LPO, MS_LOGO, MS_LPGO, MS_PREDEFINED, MS_SIZES; words N
 (rows), K (n_splits), M (class or group count), G (group count of MS_STRAT_GROUP), P, TEST_SIZE, HAS_TEST, GAP,
 MAX_TRAIN, NEG (the code of the fold value -1, or -1), TEST_KIND / TRAIN_KIND (0 none, 1 int, 2 real), TEST_INT /
@@ -256,7 +256,7 @@ def gen_parameter_grid():
     """ParameterGrid (lane oracle-G7b): the enumeration order of scikit-learn's `__iter__` (keys sorted, the
     rightmost key fastest, the dictionaries in list order, an empty dictionary one empty candidate). Each key's
     values are its choice positions 0..w-1, so a candidate dictionary IS its positions; the widths are given in
-    sorted-key order (the door sorts the keys before it builds core/msel_parameter_grid_run.mojo's shape).
+    sorted-key order (the door sorts the keys before it builds model_selection/msel_parameter_grid_run.mojo's shape).
     Output 0: the count (`len`); output 1: every candidate in order as (dictionary index, positions...)."""
     f = fx("ParameterGrid", "list(mojolearn.model_selection.ParameterGrid(param_grid)), len(...), grid[i]")
     grids = {

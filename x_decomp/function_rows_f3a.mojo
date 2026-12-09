@@ -27,10 +27,9 @@ from gemm.linalg_fn_entry import (
 )
 from gemm.linalg_fast_fn_entry import linalg_fast_fn_entry_v1, LINALG_FAST_FN_ABI, LINALG_FAST_FN_OPERATION_COUNT
 from gemm.afn_apple_fast import AFN_GEMM_BF16_MMA, AFN_GEMM_EPILOGUE
-from gemm.host.linalg_dispatch import linalg_native_v1 as linalg_native_host_v1
-from gemm.linalg_dispatch import linalg_native_v1 as linalg_native_device_v1
-from x_decomp.descriptor_host import x_decomp_host_v1
-from x_decomp.descriptor_device import x_decomp_device_v1
+# the column's linalg table and x_decomp table: the linalg stack's coarse entries (x_decomp/seam_linalg.mojo, sub-lane
+# split-stack-linalg: once per function plan; a split build asks the linalg unit)
+from x_decomp.seam_linalg import seam_linalg_native, seam_xd_table
 from pkpd.pkpd_host import pkpd_host_v1
 from pkpd.pkpd_device import pkpd_device_v1
 
@@ -53,13 +52,11 @@ def fn_f3a_route(table: String) raises -> FunctionRoute:
     comptime v = MEMBER_ROUTE_VENDOR
     if table == LINALG_FN_ABI:
         var route = FunctionRoute(EntryRef(linalg_fn_entry_v1, entry_ref_word(m, v, LINALG_FN_OPERATION_COUNT)))
+        route.companion(LINALG_FN_LIN, seam_linalg_native())
+        route.companion(LINALG_FN_XD, seam_xd_table())
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.companion(LINALG_FN_LIN, linalg_native_host_v1)
-            route.companion(LINALG_FN_XD, x_decomp_host_v1)
             route.companion(LINALG_FN_PKPD, pkpd_host_v1)
         else:
-            route.companion(LINALG_FN_LIN, linalg_native_device_v1)
-            route.companion(LINALG_FN_XD, x_decomp_device_v1)
             route.companion(LINALG_FN_PKPD, pkpd_device_v1)
             route.or_word(LINALG_FN_CAPS, _GPU_CAPS)
         return route^

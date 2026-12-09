@@ -11,10 +11,12 @@ from core.split_unit import (
     split_put_result, split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_LMCAUSAL
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_lmcausal import verify_lmcausal_answer
 from core.split_unit_fn import split_put_function_route
-from core.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
-from core.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route
-from core.verify_lm_capture import verify_generation, verify_causal_lm
+from transformer.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
+from transformer.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route
+from transformer.verify_lm_capture import verify_generation, verify_causal_lm
 
 comptime _SP = MutPointer[String, MutUntrackedOrigin]
 
@@ -35,6 +37,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_lmcausal_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_lmcausal.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_LMCAUSAL, aa, na)
     elif operation == SPLIT_OP_FN_ROUTE:

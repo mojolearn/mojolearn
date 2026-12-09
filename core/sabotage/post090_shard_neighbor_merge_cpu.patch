@@ -1,6 +1,6 @@
-diff --git a/core/array_helpers_run.mojo b/core/array_helpers_run.mojo
---- a/core/array_helpers_run.mojo
-+++ b/core/array_helpers_run.mojo
+diff --git a/parallel/array_helpers_run.mojo b/parallel/array_helpers_run.mojo
+--- a/parallel/array_helpers_run.mojo
++++ b/parallel/array_helpers_run.mojo
 @@ -34,4 +34,7 @@
      var tp = _addr_ptr[DType.int64](ta)
      var dp = _addr_ptr[DType.uint32](od)
