@@ -63,6 +63,12 @@ def cluster_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, 
                 and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols)):
             raise Error(member_value_error_finite(est, "X"))
         return
+    if family == MEMBER_FAMILY_XNEIGHBORS and kind == XNEIGHBORS_HOST_KIND_OCSVM:
+        # OneClassSVM's X (a precomputed kernel too), finite at every operation that reads X (old
+        # bindings/svc_native_pack.mojo:52-60 `scan=True`: "ValueError: Input X contains NaN or infinity (OneClassSVM).")
+        if x.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
+            raise Error(member_value_error_finite(est, "X"))
+        return
 
 
 def cluster_admit_settings(family: Int, kind: Int, operation: Int, x: MemberMatrix, est: String,

@@ -794,8 +794,11 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
         # predict / predict(return_std=True) / score: the public method's words (audit-p3-m-gp, the sibling of the
         # family queries' fix: the C path reaches this member without the door's `_gpr_predict_result` check,
         # bindings/gpr_member_public_door.mojo:787, which every door caller passes first)
-        raise Error(String(_GPR_PUBLIC) + ": call fit() first (the unfitted-prior arm of sklearn's predict is not "
-                    + "implemented)")
+        # audit deleted-doors-audit: scikit-learn's NotFittedError in the deleted lifecycle door's words (old
+        # bindings/gp_public_lifecycle_pyapi_door.mojo:288 -> classical_exceptions_door.mojo:82), raised before any
+        # member check; was an unclassed Mojolearn text (the adapter raised MojolearnError). Refusal path only
+        raise Error("NotFittedError: This GaussianProcessRegressor instance is not fitted yet. Call 'fit' with "
+                    + "appropriate arguments before using predict.")
     var route = call[].route
     var caps = route.flags
     var resident = (caps & GP_CAP_RESIDENT) == GP_CAP_RESIDENT
@@ -1543,8 +1546,11 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
     `_gpc_latent` per fit and `_gpc_ovr_combine` past two classes."""
     if not slot[].fitted:
         # predict / predict_proba / score: the public method's words (audit-p3-m-gp; the door's `_gpc_fitted`,
-        # bindings/gpc_member_public_door.mojo:444-447, checked by every door caller first)
-        raise Error(String(_GPC_PUBLIC) + ": call fit() or load() first")
+        # bindings/gpc_member_public_door.mojo:444-447, checked by every door caller first). Audit deleted-doors-audit:
+        # the deleted lifecycle door's NotFittedError ran before it (old bindings/gp_public_lifecycle_pyapi_door.mojo
+        # :288-291, scikit-learn's check_is_fitted words with the method name); refusal path only
+        raise Error("NotFittedError: This GaussianProcessClassifier instance is not fitted yet. Call 'fit' with "
+                    + "appropriate arguments before using " + (String("predict_proba") if proba else String("predict")) + ".")
     var route = call[].route
     var caps = route.flags
     # A DeviceRows fold (`_fold_query`): the one-vs-rest entry gathers and

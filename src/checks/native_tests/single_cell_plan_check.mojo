@@ -10,7 +10,7 @@ defaults and the table's refusal words (written out here by hand, not taken from
 
 Split from checks/native_tests/single_cell_names_check.mojo (audit 2026-12-09) so the two files run as two processes
 side by side (tools/ops/native_testsuite.sh deals one process per file across the cores). The core verify's lanes
-for the same function are identity.extras-anndata-plan.* of core/schema/verify_lanes.d/G16.json."""
+for the same function are identity.extras-anndata-plan.* of core/schema/verify_lanes.d/G23.json."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.native_json_value import JsonDoc, json_parse, json_member, json_count, json_item, json_string_is, json_truthy, json_number_int

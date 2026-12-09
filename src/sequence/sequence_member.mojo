@@ -941,6 +941,10 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
         else:
             raise Error("ValueError: y must have shape (n_samples, n_timesteps[, n_outputs])")
         ycols = outputs
+        if partial and slot[].fitted and len(slot[].scalars) > 3 and Int(slot[].scalars[3]) != outputs:
+            # the deleted door's refusal (old bindings/xseq_neural_native_door.mojo:561-562 `_rnn_target`, lane
+            # deleted-doors-audit): a partial_fit of another target width silently restarted from fresh weights
+            raise Error("ValueError: y must have the fitted n_outputs_")
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var dirs = 2 if raw[0] != 0.0 else 1
     var total = xseq_run_rnn_param_count_dirs(Int(w[1]), d, Int(w[2]), Int(w[3]), outputs, dirs)

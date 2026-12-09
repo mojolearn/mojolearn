@@ -14,7 +14,7 @@ not taken from a run of the old Python or of the code under test:
 
 The planner's checks are checks/native_tests/single_cell_plan_check.mojo (split, audit 2026-12-09, so the two files run
 as two processes side by side). The core verify's lanes for the same functions are
-core/schema/verify_lanes.d/G16.json."""
+core/schema/verify_lanes.d/G23.json."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.labels_score_keys import ScoreLabelKey

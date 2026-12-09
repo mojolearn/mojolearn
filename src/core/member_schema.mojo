@@ -1621,6 +1621,11 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
                 sink.device = DEVICE_GPU
             elif value.text == "cpu":
                 sink.device = DEVICE_CPU
+            elif value.text == "auto" and p.enum_text.find("'auto'") >= 0:
+                # 'auto' is None where the parameter's own words list it (CausalLM: the deleted door's
+                # `_model_device_code`, old bindings/causal_lm_construct_door.mojo:310-322, lane deleted-doors-audit):
+                # the library's column, sink.device left at its default. Read only for a text other than gpu / cpu
+                pass
             else:
                 refused = _refuse(validate, schema_format_at(p.enum_text, value, e, finals, at))
     elif p.reads == SCHEMA_REFUSE_UNLESS_DEFAULT:

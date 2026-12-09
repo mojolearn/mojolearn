@@ -589,6 +589,16 @@
      "estimator": "CalibratedClassifierCV", "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 3}}], "refs": {"estimator": 0},
      "construct": {"method": "isotonic", "cv": 3, "ensemble": false}, "fixture": "shared", "call": {"method": "predict_proba"}},
 
+    {"lane": "identity.trees-calibrated.hard-voting-refused", "old_case": "audit deleted-doors-audit (2026-12-09): the deleted door's meta_cal_scores_refuse, bindings/trees_public_meta_door.mojo:4637-4655", "profile": "identity",
+     "note": "CalibratedClassifierCV over VotingClassifier(voting='hard') of two trees: the base has neither decision_function nor predict_proba, so the fit is refused in scikit-learn's _check_response_method words naming the base (was the internal status token).",
+     "estimator": "CalibratedClassifierCV",
+     "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 3}},
+              {"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 4}},
+              {"estimator": "VotingClassifier", "construct": {"voting": "hard"}, "refs": {"estimators": {"names": ["a", "b"], "makes": [0, 1]}}}],
+     "refs": {"estimator": 2}, "construct": {"method": "sigmoid", "cv": 3}, "fixture": "shared",
+     "expect_refusal": "AttributeError: VotingClassifier has none of the following attributes: decision_function, predict_proba.",
+     "call": {"method": "predict_proba"}},
+
     {"lane": "identity.trees-oob-cv-link", "old_case": "trees.py:trees-oob-cv-link", "profile": "identity",
      "note": "The old lane's held model: CalibratedClassifierCV(DecisionTreeClassifier(max_depth=4), method='isotonic', cv=KFold(3, shuffle=True, random_state=11), ensemble=False): a splitter object as cv; predict_proba digested.",
      "estimator": "CalibratedClassifierCV",

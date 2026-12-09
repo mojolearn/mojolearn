@@ -118,15 +118,27 @@ def _given_names(e: SchemaEstimator, method: String, keys: List[String],
     return found^
 
 
-def _input_names(given: Optional[List[String]], d: Int) raises -> List[String]:
-    """scikit-learn's `_check_feature_names_in(self, input_features)` with no feature_names_in_: the given names
-    (their number must be n_features_in_), else `x0` .. `x{d-1}`."""
+def _input_names(given: Optional[List[String]], d: Int, kept: List[String]) raises -> List[String]:
+    """scikit-learn's `_check_feature_names_in(self, input_features)`: the given names (equal to feature_names_in_ when
+    the fit kept names, and their number n_features_in_), else the fit's kept names (`kept`: feature_names_in_, the
+    record's `feature_names`), else `x0` .. `x{d-1}`. Lane deleted-doors-audit: the kept names were never read here,
+    so a state fitted on a DataFrame answered x0 .. (old bindings/feature_names_pack.mojo:300 `_input_names`)."""
     if given:
         var names = given.value().copy()
+        if len(kept) > 0:
+            var same = len(names) == len(kept)
+            if same:
+                for i in range(len(names)):  # small-loop(the d input names, once per names call)
+                    if names[i] != kept[i]:
+                        same = False
+            if not same:
+                raise Error("ValueError: input_features is not equal to feature_names_in_")
         if d >= 0 and len(names) != d:
             raise Error("ValueError: input_features should have length equal to number of features (" + String(d)
                 + "), got " + String(len(names)))
         return names^
+    if len(kept) > 0:
+        return kept.copy()
     var names = List[String](capacity=max(d, 0))
     for i in range(max(d, 0)):  # small-loop(the d input columns: metadata)
         names.append("x" + String(i))
@@ -334,19 +346,19 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
     var d = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[0]
     if m.names_kind == NAMES_KIND_ONE_TO_ONE:
         var given = _given_names(e, m.name, keys, values)
-        return _pack(_input_names(given, d))
+        return _pack(_input_names(given, d, record.feature_names))
     # lane lack-b2: the rules over the member's export blocks or NEW words (no attribute)
     if m.names_kind == NAMES_KIND_ONEHOT:
-        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        var names = _input_names(_given_names(e, m.name, keys, values), d, record.feature_names)
         return _pack(_onehot_names(plan, state, names))
     if m.names_kind == NAMES_KIND_POLYNOMIAL:
-        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        var names = _input_names(_given_names(e, m.name, keys, values), d, record.feature_names)
         return _pack(_polynomial_names(plan, state, names))
     if m.names_kind == NAMES_KIND_KBINS:
         # `_kbins`: encode='ordinal' answers the input names; else `<name>_<j>.0` for j below n_bins_[i] (the inner
         # encoder's float64 categories `np.arange(n)`)
         var bins = _view_ints(_export_view(plan, state, _PREP_DERIVED))
-        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        var names = _input_names(_given_names(e, m.name, keys, values), d, record.feature_names)
         if len(record.words) > 1 and Int(record.words[1]) == _KBINS_ORDINAL:
             return _pack(names)
         if len(bins) != len(names):
@@ -365,7 +377,7 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
         var prep = e.family == MEMBER_FAMILY_PREP
         var keep = _view_ints(_export_view(plan, state, _PREP_EXTRA if prep else _ITERIMP_KEEP))
         var indicator = _view_ints(_export_view(plan, state, _PREP_ANCHOR if prep else _ITERIMP_INDICATOR))
-        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        var names = _input_names(_given_names(e, m.name, keys, values), d, record.feature_names)
         return _pack(_keep_then_indicators(keep, indicator, names))
     if m.names_kind == NAMES_KIND_KNN_IMPUTER:
         # KNNImputer (bindings/neighbors_feature_names_pyapi_door.mojo `_imputer_names`): the columns `_valid` keeps (all
@@ -373,7 +385,7 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
         # add_indicator (NEW word 6); `_valid` / `_miss_cols` are the member's blocks FAMILY+1 / FAMILY+2
         # (core/xneighbors_member.mojo IM_BLOCK_VALID / IM_BLOCK_MISSING)
         var valid = _view_ints(_export_view(plan, state, MEMBER_BLOCK_FAMILY + 1))
-        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        var names = _input_names(_given_names(e, m.name, keys, values), d, record.feature_names)
         if len(valid) < len(names):
             raise Error("IndexError: list index out of range")
         var keep_empty = len(record.words) > 5 and record.words[5] != 0.0
@@ -388,7 +400,7 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
     if m.names_kind == NAMES_KIND_ADDITIVE_CHI2:
         # AdditiveChi2Sampler (`_achi2_names`): `<class>_<name>_sqrt`, then per step j from 1 the `_cos<j>` and
         # `_sin<j>` names; sample_steps is NEW word `names_word`
-        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        var names = _input_names(_given_names(e, m.name, keys, values), d, record.feature_names)
         if m.names_word < 0 or m.names_word >= len(record.words):
             raise Error("RuntimeError: mojolearn core: " + e.name + "." + m.name + " names no sample_steps word")
         var steps = Int(record.words[m.names_word])
@@ -404,7 +416,7 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
         return _pack(out)
     if m.names_kind == NAMES_KIND_TARGET:
         # TargetEncoder (`_target`): the input names, or for a multiclass target `<name>_<class>` per class
-        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        var names = _input_names(_given_names(e, m.name, keys, values), d, record.feature_names)
         var kind = _view_ints(_export_view(plan, state, _PREP_GROUPS))
         if len(kind) == 0 or kind[0] != _TARGET_MULTICLASS:
             return _pack(names)
@@ -425,7 +437,7 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
         # support mask, core/select_member.mojo SELECT_BLOCK_SUPPORT)
         var view = _export_view(plan, state, m.names_block)
         var given = _given_names(e, m.name, keys, values)
-        var names = _input_names(given, d)
+        var names = _input_names(given, d, record.feature_names)
         return _pack(_masked_names(_mask_words(SchemaAttributeRead(view.rows, view.cols, view.dtype,
             view.data, view.stride if view.stride > 0 else view.cols)), names))
     if m.names_attribute < 0 or m.names_attribute >= len(e.attributes):
@@ -434,12 +446,12 @@ def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: In
     if m.names_kind == NAMES_KIND_MASKED:
         var mask = _mask_words(got)
         var given = _given_names(e, m.name, keys, values)
-        var names = _input_names(given, d)
+        var names = _input_names(given, d, record.feature_names)
         return _pack(_masked_names(mask, names))
     if m.names_kind == NAMES_KIND_SPLINE:
         var total = _scalar(got)
         var given = _given_names(e, m.name, keys, values)
-        var names = _input_names(given, d)
+        var names = _input_names(given, d, record.feature_names)
         var per = total // len(names) if len(names) > 0 else 0
         var out = List[String](capacity=max(total, 0))
         for i in range(len(names)):  # small-loop(the d input columns: metadata)

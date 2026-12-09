@@ -411,6 +411,12 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         if operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM:
             seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)
         return
+    if family == MEMBER_FAMILY_XNEIGHBORS and kind == XNEIGHBORS_HOST_KIND_OCSVM:
+        # OneClassSVM's X, finite at fit, fit_predict and every query (lane deleted-doors-audit: the old door's
+        # lifecycle scan, bindings/svc_native_pack.mojo:52-60 `scan=True` read by family_public_lifecycle_pyapi_door
+        # .mojo:138 admit_x(finite=spec.scan); no successor scanned it): one parallel host scan per public call
+        seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)  # cluster
+        return
 
 
 def member_host_admit_settings(family: Int, kind: Int, operation: Int, x: MemberMatrix, est: String,

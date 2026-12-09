@@ -258,6 +258,12 @@ struct VerifyCall(Copyable, Movable):
     var json_remap_of: List[Int]
     var json_remap_names: List[String]
     var json_remap_calls: List[Int]
+    # audit deleted-doors-audit (2026-12-09): THE CALLER'S NAMES. True: this call's array keys travel as the C caller's
+    # NUL-ended names (MemberCall.array_keys) to a method whose arrays the caller names ("named": true, arrays_named:
+    # ImportedProgram.run's inputs by name), as mojolearn_member_call_named passes them through; False (every other
+    # call): an arrays_named method's block is given in the declared order with no keys, as before. Written by the
+    # generator from a call's "named_arrays": true.
+    var named_arrays: Bool
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -285,6 +291,7 @@ struct VerifyCall(Copyable, Movable):
         self.json_remap_of = List[Int]()
         self.json_remap_names = List[String]()
         self.json_remap_calls = List[Int]()
+        self.named_arrays = False
 
 
 struct VerifyLane(Movable):

@@ -955,8 +955,7 @@ def _fit_arima(a: _IP, q: _IP, devices: List[Int]) raises:
     of a GPU column (`_fit_arima_split`), else the plain fit (the CPU column; one device under its plan)."""
     var entry = _state(q[_I_HANDLE])
     _refuse_class(_is(entry, "ARIMA"), "TypeError: fit_arima requires mojolearn.ARIMA")
-    # core/parallel_forecast_native_run.mojo `forecast_arima_mode_admit`: absent, 'identical', or 'fast' answered by
-    # the identical set for TSA
+    # (the identical-only `forecast_arima_mode_admit` was deleted by audit deleted-doors-audit, 2026-12-09: no caller)
     # (fast-refusals 2026-12-07: a `fast` library admits its own word, `_fast_word`; every series is fitted by its
     # own owner, so the split runs in `fast` too)
     var mode = _param(entry, "numeric_mode")

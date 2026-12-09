@@ -2969,6 +2969,13 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             member_convert(Int(wide.unsafe_ptr()), MEMBER_F64, targets, Int(predicted.unsafe_ptr()), MEMBER_F32,
                            rows, targets, False)
         _ = len(wide)  # read through the predict and the rounding above
+        # a NaN or infinite PREDICTION is refused too, never scored to a NaN R^2 (scikit-learn's r2_score checks
+        # y_pred; the deleted SVR door's `svc_r2_check`, old bindings/svc_common_run.mojo:14-23, lane
+        # deleted-doors-audit). One parallel scan of the rows x targets predictions per score call, after the predict
+        if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(
+                predicted.unsafe_ptr())), rows * targets):
+            # the deleted door's words (audit deleted-doors-audit; scikit-learn's r2_score refuses too, ValueError)
+            raise Error("ValueError: mojolearn score: y_pred contains NaN or infinity")
         weights = _score_weights(call, rows, "r2_score", w_held)
         # the door's own program for the class (core/member_score.mojo module note): bits equal on the column; with
         # sample_weight the R^2 table's weighted body (scikit-learn's r2_score(sample_weight=...))

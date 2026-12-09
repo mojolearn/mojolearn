@@ -350,7 +350,7 @@ static void p3gbdt_audit(const double *targets, const double *labels) {
                                                 NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL,
                                                 NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, 2, NULL, &result),
                     "get_tree_leaf_counts before fit");
-            EXPECT_TEXT("RuntimeError: mojolearn: tree inspection before fit()");
+            EXPECT_TEXT("NotFittedError: mojolearn: tree inspection before fit(): this member is not fitted yet");
             OK(p3gbdt_fit(family, state, labels, 0, 0, NULL));
             double proba[P3GBDT_N * 2], classes[P3GBDT_N];
             OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_CONFORMANCE_X, P3GBDT_N,

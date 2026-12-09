@@ -1023,6 +1023,11 @@ def _bind(slot: _SlotPtr, call: _CallPtr) raises:
         _close(slot)
     var J = arr.count
     if _torch(slot[].kind):
+        if J == 0:
+            # the deleted door's refusal (old bindings/optimizer_public_door.mojo:376-380 `as_seq_views`, lane
+            # deleted-doors-audit): a registry of zero tensors was built and every step answered nothing
+            raise Error("ValueError: mojolearn." + name + ": params is empty; there is nothing to do and an "
+                + "empty parameter registry is refused rather than answered (training/estimator.mojo)")
         var group_handles = v.handles(0)
         var base = slot[].base
         var groups = List[TorchGroup]()
@@ -1306,6 +1311,12 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     """step / step_accumulated / step_device (door_step's arguments and assignments; grouped: one clip over every
     group's gradients, then each group's step with no clip, as pg_training_operation)."""
     _need_bound(slot)
+    if slot[].grouped and query != Q_STEP:
+        # the deleted door's refusal (old bindings/optimizer_native_router_door.mojo:693-695, lane deleted-doors-audit):
+        # the grouped branch below runs a plain step only; step_device / step_accumulated reached it with their own
+        # array layouts (resident grads: J arrays, read past the block's end). One compare per step
+        raise Error("ValueError: an optimizer with parameter groups takes step(grads, max_norm) only "
+            + "(no step_device or accumulated step)")
     var arr = _Arrays(call)
     var v = _Vals(call[].values, call[].value_count)
     # audit-nn: the optimizer's name and the method's `where` are built only inside a refusal (was: twice per step)
@@ -2108,6 +2119,10 @@ def _set_state(slot: _SlotPtr, call: _CallPtr) raises:
     var arr = _Arrays(call)
     var v = _Vals(call[].values, call[].value_count)
     if _torch(slot[].kind):
+        if slot[].grouped:
+            # the deleted door's refusal (old bindings/optimizer_native_router_door.mojo:698-700, lane
+            # deleted-doors-audit): a grouped optimizer's moments are each group's; this setter writes group 0's only
+            raise Error("ValueError: an optimizer with parameter groups gives its state through state_dict()")
         var which = v.integer(0, "which")
         ref g = slot[].groups[0]
         if arr.count < 1:
@@ -2247,6 +2262,12 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         _need_bound(slot)
         var k = block - B_FIRST
         if torch:
+            if slot[].grouped:
+                # the deleted door's refusal (old bindings/optimizer_native_router_door.mojo:698-700, lane
+                # deleted-doors-audit): group 0's moments alone would be a partial answer. AttributeError, not the
+                # door's ValueError: the digest walk (core/member_digest.mojo `_absent`) reads every attribute block
+                # and takes AttributeError as "absent for this fit"; another class would fail a grouped digest
+                raise Error("AttributeError: an optimizer with parameter groups gives its state through state_dict()")
             # door_state: the slot's state downloaded once per stale read
             _download_moments(slot, 0)
             slot[].groups[0].pristine = False

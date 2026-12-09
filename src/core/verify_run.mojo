@@ -1501,13 +1501,14 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         # decode); one copy of those few fields per such call, none for any other call
         var own = _resolved_arrays(lane, c, fields)
         var resolved = _run_method(target, vc.method, keys, values, own, tampered, lane.bump, vc.tamper,
-                                   vc.keep_inout)
+                                   vc.keep_inout, vc.named_arrays)
         _ = len(own)  # the call read these bytes through its words
         _keep_result(vc, len(outs), resolved, fields)
         outs.append(-resolved.made[0] if len(resolved.made) > 0 else _first_word(resolved.kept))
         _keep_picks(lane, c, resolved, outs)
         return resolved^
-    var done = _run_method(target, vc.method, keys, values, vc.arrays, tampered, lane.bump, vc.tamper, vc.keep_inout)
+    var done = _run_method(target, vc.method, keys, values, vc.arrays, tampered, lane.bump, vc.tamper, vc.keep_inout,
+                           vc.named_arrays)
     _keep_result(vc, len(outs), done, fields)
     # a state a call made is kept NEGATED (its handle), a tensor id as it is: `_product_value` gives the one an
     # ESTIMATOR value (a Program handed to Session.run / gradcheck), the other an INT (lane nn1b)
@@ -2277,7 +2278,7 @@ def _block_names(method: SchemaMethod, key: String) -> Bool:
 
 def _run_method(target: Int, method_name: String, keys: List[String], values: List[SchemaValue],
                 arrays: List[VerifyArray], mut tampered: Bool, bump: Int = 1, any_dtype: Bool = False,
-                keep_inout: Bool = False) raises -> _CallDone:
+                keep_inout: Bool = False, named_arrays: Bool = False) raises -> _CallDone:
     """ONE METHOD CALL of the core verify, as the C library runs mojolearn_member_call_named with no dsts and a RESULT
     (core/member_host_door.mojo `member_host_call`: an admit method its finals, a C54 method its array block in the
     declared order; an array of dtype -1 is an absent optional one, address 0; VERIFY_FILL_RAMP filled by the ramp
@@ -2413,9 +2414,11 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
     # lane verify-in-core round 2 (sub-lane P): a method that declares no array block but is given arrays reads them BY
     # NAME (an optimizer's load_state_dict of state_dict's named arrays, "named": true): the arrays' keys as the C
     # caller's NUL-ended names (MemberCall.array_keys); nothing for any other call
+    # audit deleted-doors-audit: also a call that says "named_arrays" to a method whose arrays the caller names
+    # (VerifyCall.named_arrays: ImportedProgram.run's inputs by name, in an order other than the declared one)
     var key_bufs = List[List[UInt8]]()
     var key_ptrs = List[Int]()
-    if len(method.arrays) == 0 and call.array_count > 0:
+    if (len(method.arrays) == 0 or (named_arrays and method.arrays_named)) and call.array_count > 0:
         for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
             var in_block = True
             if xy:

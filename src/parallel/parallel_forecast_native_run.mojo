@@ -7,23 +7,15 @@ and place a shard's result at its series offset.
 these arguments, runs the shards on the process pool and packs the result;
 no Python object reaches this file. The copies are one transfer per shard
 block; the shards themselves run one per device in the workers."""
-from core.mode_answer import MODE_FAMILY_TSA
-from parallel.parallel_plan_run import plan_mode_admitted
 from parallel.parallel_shard_common_run import shard_block_copy
 
 comptime FORECAST_F32 = 4
 comptime FORECAST_I32 = 4
 
 
-def forecast_arima_mode_admit(present: Bool, exact: Bool, word: String) raises:
-    """The parallel ARIMA drivers' identical-only admission of the model's
-    own word: absent, `identical`, or `fast` where the identical set answers
-    it for TSA (core/mode_answer.mojo), so a model fitted under an answered
-    `fast` shards as its own fit ran."""
-    if not present:
-        return
-    if not exact or not plan_mode_admitted(word, MODE_FAMILY_TSA):
-        raise Error("ValueError: parallel ARIMA requires IDENTICAL numeric mode")
+# (audit deleted-doors-audit, 2026-12-09: `forecast_arima_mode_admit`, the identical-only admission of the parallel
+# ARIMA drivers, deleted: fast-refusals (2026-12-07) lifted that refusal and left it with no caller; recoverable at
+# 1dcf96d112.)
 
 
 def forecast_process_mode_admit(word: String, refusal: String) raises:

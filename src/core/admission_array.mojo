@@ -167,6 +167,10 @@ def admission_rank_text(arg: String, got: Int, ndims: Int) -> String:
     if (ndims & ADMIT_RANK_2) != 0 and got == 1:
         return ("ValueError: Expected a 2D array for " + arg + ", got a 1D array instead: reshape it with "
                 + "array.reshape(-1, 1) for one feature, or array.reshape(1, -1) for one sample")
+    if got == 0 and arg == "y":
+        # audit deleted-doors-audit (table re-read G1 row 11): scikit-learn's `_num_samples` words and class for a 0-d
+        # target, as the deleted door raised them (old bindings/msel_member_units_door.mojo:873-874). Refusal path only
+        return "TypeError: Singleton array cannot be considered a valid collection."
     var listed = String("")
     for n in range(9):  # small-loop(the nine ranks, once per refusal)
         if (ndims & (1 << n)) != 0:
@@ -857,8 +861,11 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
                 + " values: the core takes " + (String("real or complex") if complex_ok else String("real")) + " numbers")
         target = MEMBER_DATETIME_NS
     elif kind == _KIND_COMPLEX and not complex_ok:
-        raise Error("TypeError: " + arg + " holds " + admission_dtype_name(source, unit, count)
-            + " values: the core takes real numbers")
+        # audit deleted-doors-audit (table re-read G3a rows 2, 8, 9, 10): scikit-learn's check_array class and lead
+        # words ("ValueError: Complex data not supported"), as the deleted doors raised them (old
+        # core/admitted_f32_plan.mojo:142 / :166 through py_error_raise's ValueError); was a TypeError
+        raise Error("ValueError: Complex data not supported: " + arg + " holds "
+            + admission_dtype_name(source, unit, count) + " values: the core takes real numbers")
     elif _takes(accept, source):
         target = source  # its own dtype, laid out in C order (numpy's ascontiguousarray(arr, dtype=native))
     else:

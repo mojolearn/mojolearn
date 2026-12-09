@@ -220,9 +220,8 @@ def reference_algorithm_admit(exact: Bool, algorithm: String) raises:
         raise Error("ValueError: reference sharding requires the IDENTICAL brute-force arm")
 
 
-def reference_knn_admit(identical: Bool, exact: Bool, algorithm: String) raises:
-    if not identical or not exact or (algorithm != "auto" and algorithm != "brute"):
-        raise Error("ValueError: reference shards require IDENTICAL brute-force KNN")
+# (audit deleted-doors-audit, 2026-12-09: `reference_knn_admit`, the identical-only KNN admission of the reference
+# shards, deleted: fast-refusals (2026-12-07) lifted it and left it with no caller; recoverable at 1dcf96d112.)
 
 
 def reference_k_admit(exact: Bool, k: Int, rows: Int) raises:
