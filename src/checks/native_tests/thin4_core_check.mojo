@@ -139,12 +139,18 @@ def test_bool_targets_cast_to_float32() raises:
     # MATLAB's logical y to a regressor (thin4-g2 check 1): the BOOL targets read as float32 0.0 / 1.0
     var y: List[UInt8] = [1, 0, 1, 1]
     var held = List[Float32]()
-    var cast = member_host_cast(MemberMatrix(Int(y.unsafe_ptr()), 4, 1, MEMBER_BOOL), True, held)
+    var cast = member_host_cast(MemberMatrix(Int(y.unsafe_ptr()), 4, 1, MEMBER_BOOL), True, held, True)
     _ = len(y)  # read through its address by the cast
     require(cast.dtype == MEMBER_F32 and cast.rows == 4, "a BOOL y was not cast to float32 rows")
     var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cast.data)
     require(p[0] == Float32(1.0) and p[1] == Float32(0.0) and p[3] == Float32(1.0), "the BOOL targets are not 1 / 0")
     _ = len(held)
+    # lane thin5-core (D2 g): a BOOL X (not targets) passes through as given: k-NN / GP read boolean fingerprint rows
+    var x_held = List[Float32]()
+    var x = member_host_cast(MemberMatrix(Int(y.unsafe_ptr()), 2, 2, MEMBER_BOOL), True, x_held)
+    _ = len(y)
+    require(x.dtype == MEMBER_BOOL and x.data == Int(y.unsafe_ptr()) and len(x_held) == 0,
+            "a BOOL X was cast; it passes through to the member as given")
 
 
 def test_bool32_labels_widen_and_answer() raises:
@@ -161,7 +167,7 @@ def test_bool32_labels_widen_and_answer() raises:
     _ = len(y)
     var targets: List[Int32] = [0, 1]
     var held = List[Float32]()
-    var cast = member_host_cast(MemberMatrix(Int(targets.unsafe_ptr()), 2, 1, MEMBER_BOOL32), True, held)
+    var cast = member_host_cast(MemberMatrix(Int(targets.unsafe_ptr()), 2, 1, MEMBER_BOOL32), True, held, True)
     _ = len(targets)
     require(cast.dtype == MEMBER_F32 and MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cast.data)[1]
             == Float32(1.0), "BOOL32 targets were not cast to float32")

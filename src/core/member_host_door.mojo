@@ -307,7 +307,8 @@ def member_host_record(plan: MemberPlan, state: Int) raises -> MemberSchemaRecor
     return record^
 
 
-def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) raises -> MemberMatrix:
+def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32],
+                     targets: Bool = False) raises -> MemberMatrix:
     """A caller's view as the members take it (dense row-major float32). A float32 row-major view (and a
     column-major one of one row or one column: the same layout) is returned as it is: no copy, as before. A float64
     view (and, with `ints`, an int32 / int64 one), or a column-major one, is cast ONCE into `held` (sized here,
@@ -343,13 +344,16 @@ def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) ra
     elif ints and dtype == MEMBER_I64:
         item = 8
         kind = CAST_KIND_SIGNED
-    elif ints and dtype == MEMBER_BOOL:
+    elif ints and targets and dtype == MEMBER_BOOL:
         # lane thin4-core (thin4-g2 check 1: MATLAB sends a logical y as MOJOLEARN_DTYPE_BOOL to every estimator): a
         # regressor's BOOL targets cast once to float32 0.0 / 1.0, as MATLAB's double y was (a classifier's BOOL labels
-        # are widened by the label encoder before, `_widen_labels`). One compare more, only for a dtype passed through
+        # are widened by the label encoder before, `_widen_labels`). One compare more, only for a dtype passed through.
+        # lane thin5-core (D2 g): TARGETS only (`targets`, the fit's y cast): a BOOL X still passes through as given,
+        # as before thin4-core (k-NN / GP Tanimoto and Jaccard read boolean fingerprint rows as their bytes,
+        # cluster/neighbors_member.mojo `_fp_word_bytes`, gaussian_process/gp_member.mojo `_fp_word_item`)
         item = 1
         kind = CAST_KIND_BOOL
-    elif ints and dtype == MEMBER_BOOL32:
+    elif ints and targets and dtype == MEMBER_BOOL32:
         # lane thin4-core (D2): R's 4-byte logical targets (0 / 1 int32 words) cast to float32 as int32 is
         item = 4
         kind = CAST_KIND_SIGNED
@@ -1451,7 +1455,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # lane core-labels-out (NOT_IN_CORE row 4): a y with classes 0 is TARGETS (class codes always come with
             # their count), so an integer y is cast here once with the float ones; every adapter copied it to float64
             # itself (python_capi `_target_in`). Codes with their count (classes > 0) pass as they are
-            call.y = member_host_cast(call.y, call.classes == 0, y_held)
+            call.y = member_host_cast(call.y, call.classes == 0, y_held, True)  # (thin5-core D2 g: targets)
         else:
             call.y = member_host_as_given(call.y, yg_held)
     # the kind-exact mask and the public class (the schema estimator a state was made from, spec C30, else the
