@@ -132,3 +132,48 @@ oracle-venv-np1, which now holds wfdb 6.1.0 beside NumPy 1.23).
   44b-era tree, refused by the fence; not reviewed, not merged).
 - Uncommitted edits exist only in worktrees of lanes still running (their work in progress).
 - The handoff folder docs/handoffs/ and files named HANDOFF_* are ignored by .gitignore: this file is the tracked copy.
+
+## Addendum 2, 22:30 EST Dec 8: ALL FOUR LANES FINISHED AND MERGED; lane/everything ae9bb18f63
+
+(The clock labels above this line ran ahead: "23:xx" and "23:55" were about 21:45 and 22:00 EST.)
+- No lane is running. Merged since the first addendum: split-build round 3 (THE UNTANGLE), old-python-core round 4,
+  rt4 round 2, verify-in-core round 3. Every lane branch is pushed; nothing is waiting in a lane worktree.
+- THE UNTANGLE as merged: the front's closure 219 modules (was 1,016); core/ 870 -> 396 modules (558 moved to their
+  families with git mv); per-unit verify tables (3,454 lanes in 19 unit tables, 2,817 references OWED); the layering
+  check tools/ops/check_layering.py is in the light checks and is RED: 1,522 violations (a=38 shared -> family,
+  b=1,465 family -> another family's non-leaf, d=13, leaf=1, map=5). The untangle is NOT finished: left are the 30
+  family modules the front still reaches (each needs a seam), the b violations (OpsSession / NnBlock split into
+  leaves; nnrt 919, meta 898, nnsession 833 modules are the largest unit closures), and what the three later lanes
+  added under core/ after the move (core/archive_member_module.mojo, the activity-record run in the front).
+  Lane RESULT: ~/mojolearn-evidence/briefs-20261208/split-build-RESULT.md (proposed AGENTS.md Layering section
+  inside: NOT yet added to AGENTS.md).
+- What the orchestrator did by hand in these merges (each a place to look first if the box build fails): rt4's and
+  verify-in-core's edits to core/core_verify.mojo carried to core/verify_run.mojo, core/split_verify.mojo and the
+  front; rt4's session edits to autograd/session_store.mojo (+ an import of ProgramExport there); the module model
+  file branches placed in core/archive_member_entry.mojo before the family dispatch; `_outcomes_recorded` rewritten
+  to ask the lane's unit; 648 + 293 schema references and 7 imports re-pointed to moved modules;
+  gen_member_schema.py reads save / load branches from */archive_unit_*.mojo (without it the manifest silently lost
+  model_file for about 95 estimators); stores bumped: SplitUnits V2, SessionMemberStore V3, LmCausalStore V4.
+  The index base step now exists twice (core/index_base.mojo, used; core/member_state_table.mojo
+  `member_state_add_index_base` from old-python-core r4, unused with its test): delete the unused one.
+- Local checks at ae9bb18f63: all generators rc=0, adapters --check clean, header / hand numbers / extern
+  signatures rc=0, split map holds, C syntax rc=0, Lean builds, push fence passes (0 failing patches). Tool tests:
+  925 pass, 25 fail: 14 x `bincache` has no `_merged_bindings` (old-python-core r4 removed the old build modes;
+  the tests go with them or are converted), 2 tests read core/ paths that moved (scorecard_fn_entry, scaler_member),
+  1 measurement row owed for mojolearn.model_selection.scorer_call, 1 layering map entry
+  (core/transport_abi.mojo listed as a leaf of x_prep), a few equality diffs: none assigned (no lanes).
+- NOTHING OF THE UNTANGLE OR OF TODAY'S LATER FIXES HAS BEEN COMPILED. The box is still building the older head
+  2afcec3334 (host build at 82 min, 0 errors so far; split build: tools 14.9 GiB, neural 16.4, language 14.5,
+  stats 14.1, kernel 12.0, decomposition 6.6, trees 2.0, all rc=0; front, classical, cluster, series, meta still
+  running). FIRST STEP NEXT SESSION: fan-out check of ae9bb18f63 on the box (correct flag: `--reserve-gib` is the
+  memory to LEAVE free, e.g. 40), fix what it shows, then host build + traced smoke + native checks + split build.
+- Verify-in-core left owed (its RESULT): 42 old checks without a core lane, the 31 retired fault arms
+  (docs/plans/FAULT_ARMS_OWED_2026-12-08.md; old-python-core's recuts of 22 of them are at a89937d7f9: start
+  there), the dead old-wheel build chain (release_reuse.py, release_host_build.py, release_ptx_assembly.py,
+  release_linux_build.sh), the fast smoke over the C library. Old-python-core left: AGENTS.md lines naming deleted
+  files (223, 265, 853, 862-863, 988, 1027, 1031), docs/TOMBSTONES.md indexing 23 inline markers in files deleted
+  whole, ~/mojolearn-ops/box_job.sh line 72 (RACE arms through tools/ops/capi_arms.sh: exact lines in
+  old-python-core-work/r4/B.md), three uncovered invariant rows.
+- Decisions for Andrew added by the lanes: whether every release build adds the Mamba poison library build (a
+  second full compile); a rule for GPU-only verify lanes (they never get a CPU reference, so they hold that column);
+  SequenceDeviceTensor is the Session tensor in the C library (no separate class): confirm.
