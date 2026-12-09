@@ -3,6 +3,12 @@ defines (def/struct/trait/comptime/var/alias at top level) or itself imports. Re
 Usage: python3 check_imports_defined.py <repo root> [only-files-changed-since <sha>]"""
 import os, re, sys, subprocess
 root = sys.argv[1]; os.chdir(root)
+# the Mojo import root (2026-12-09, the move under src/): a module resolves under src/ first, then at the repository
+# root (experiments/ and tests/ import their own trees); a file under src/ is printed import-root-relative, as the base
+# file lists it
+SRC = 'src'
+def shown(f):
+    return f[len(SRC) + 1:] if f.startswith(SRC + '/') else f
 since = sys.argv[2] if len(sys.argv) > 2 else None
 files = subprocess.run(['git', 'ls-files', '*.mojo'], capture_output=True, text=True).stdout.split()
 changed = set(subprocess.run(['git', 'diff', '--name-only', since, 'HEAD'], capture_output=True, text=True).stdout.split()) if since else None
@@ -22,7 +28,7 @@ def load(mod):
     if mod in defs: return defs[mod]
     p = mod.replace('.', '/') + '.mojo'
     pk = mod.replace('.', '/') + '/__init__.mojo'
-    for q in (p, pk):
+    for q in (os.path.join(SRC, p), os.path.join(SRC, pk), p, pk):
         if os.path.exists(q):
             defs[mod] = names_of(open(q, errors='replace').read()); return defs[mod]
     defs[mod] = None; return None
@@ -34,12 +40,13 @@ for f in files:
         if mod.startswith('std') or mod.startswith('.'): continue
         d = load(mod)
         if d is None:
-            if os.path.isdir(mod.split('.')[0]): print(f'{f}: module not found: {mod}'); bad += 1
+            top = mod.split('.')[0]
+            if os.path.isdir(os.path.join(SRC, top)) or os.path.isdir(top): print(f'{shown(f)}: module not found: {mod}'); bad += 1
             continue
         for part in body.strip('()').replace('\n', ' ').split(','):
             part = part.split('#')[0].strip()
             if not part or part == '*': continue
             name = part.split()[0]
-            if name not in d: print(f'{f}: {mod} has no {name}'); bad += 1
+            if name not in d: print(f'{shown(f)}: {mod} has no {name}'); bad += 1
 print(f'check_imports_defined: {bad} unresolved')
 sys.exit(1 if bad else 0)

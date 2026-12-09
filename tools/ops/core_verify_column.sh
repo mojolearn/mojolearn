@@ -70,6 +70,7 @@
 # read the merged run's output. The poison step's lanes spread over the cores by the core verify itself.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+SRC="$ROOT/src"  # the Mojo import root (2026-12-09): the generated verify tables are read from it
 target=host
 mode=identical
 libdir="$ROOT/build/capi"
@@ -147,7 +148,7 @@ run() {  # run <step> <log> <command...>: the command's output to <log>, its exi
 # as every reuse: AGENTS.md "Reuse of old runs is opt-in"); its directory says `reused`.
 UNMEASURED_KB=4194304
 unit_mem_tsv="$ROOT/tools/ops/core_verify_unit_mem.tsv"
-units_all=$(sed -n 's/^comptime VERIFY_TABLE_UNITS: StaticString = "\(.*\)"$/\1/p' "$ROOT/core/verify_table.mojo" \
+units_all=$(sed -n 's/^comptime VERIFY_TABLE_UNITS: StaticString = "\(.*\)"$/\1/p' "$SRC/core/verify_table.mojo" \
             | sed 's/\\n/ /g')
 [ -n "$units_all" ] || { echo "core_verify_column: core/verify_table.mojo names no units (run tools/ops/gen_verify_table.py)" >&2; exit 2; }
 if [ -n "$units_asked" ]; then
@@ -159,7 +160,7 @@ if [ -n "$units_asked" ]; then
 else
     units_run=$units_all
 fi
-lanes_of() { sed -n "s/^comptime VERIFY_$(echo "$1" | tr 'a-z' 'A-Z')_LANE_COUNT = \([0-9]*\)$/\1/p" "$ROOT/core/verify_table_$1.mojo" 2>/dev/null; }
+lanes_of() { sed -n "s/^comptime VERIFY_$(echo "$1" | tr 'a-z' 'A-Z')_LANE_COUNT = \([0-9]*\)$/\1/p" "$SRC/core/verify_table_$1.mojo" 2>/dev/null; }
 est_kb() { local kb; kb=$(awk -F"\t" -v u="$1" '$1 == u && $2 ~ /^[0-9]+$/ {print $2}' "$unit_mem_tsv" 2>/dev/null | tail -n 1)
            [ -n "$kb" ] && echo "$kb" || echo "$UNMEASURED_KB"; }
 est_s() { awk -F'\t' -v u="$1" '$1 == u && $3 ~ /^[0-9]+$/ {print $3}' "$unit_mem_tsv" 2>/dev/null | tail -n 1; }
