@@ -47,7 +47,7 @@ from core.native_archive_write import (
     NativeArchiveMember, NativeZipRecord, archive_prepare, archive_local, archive_central, archive_footer,
     archive_append, archive_uint, archive_owned, archive_unicode,
 )
-from core.member_labels import MEMBER_LABELS_TEXT
+from core.member_labels import MEMBER_LABELS_TEXT, MemberLabels
 from core.member_lent import lent_owned  # lane LENT: the save reads a lent view into owned bytes
 from core.member_host_surface import member_host_shape
 from core.member_abi import (
@@ -541,6 +541,10 @@ struct ArchiveLoad(Movable):
     var values: List[SchemaValue]
     var blocks: List[ArchiveBlock]
     var classes: Int
+    # lane labels-2d: a classifier of several outputs (the k-NN file's): each output's class count, handed to the
+    # completing import as `call.class_counts`; `labels` then holds the outputs' labels one output after the other,
+    # kept one table per output. Empty (no heap) for every other load
+    var class_counts: List[Int]
     var labels_dtype: Int
     var labels_count: Int
     var labels: List[UInt8]
@@ -596,6 +600,7 @@ struct ArchiveLoad(Movable):
         self.spec_words = List[Float64]()
         self.copied = -1
         self.classes = 0
+        self.class_counts = List[Int]()
         self.labels_dtype = -1
         self.labels_count = 0
         self.labels = List[UInt8]()
@@ -845,8 +850,11 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
                 call.block = item.block
                 call.flags = (MEMBER_IMPORT_DONE | load.done_flags) if i == count - 1 else 0
                 call.classes = load.classes if i == count - 1 else 0
+                if i == count - 1 and len(load.class_counts) > 0:
+                    call.class_counts = Int(load.class_counts.unsafe_ptr())  # several outputs (labels-2d)
                 call.x = MemberMatrix(item.data, item.rows, item.cols, item.dtype)
                 _ = member_call(made.plan.member, MEMBER_OP_IMPORT, call)
+            _ = len(load.class_counts)  # read by the completing import through its address
             for i in range(len(load.after)):  # driver-loop: over the words imported after completion (none or one)
                 ref item = load.after[i]
                 var call = MemberCall(made.plan.route, made.state)
@@ -863,7 +871,23 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
                 made.record.copied = load.copied != 0  # the file's input_copied_ (ARIMA), as the Python loader sets it
             if len(load.shape) == 3 and member_host_shape_from_fit(made.plan.family):
                 made.record.fitted_shape = load.shape.copy()
-        if load.labels_dtype >= 0 and load.labels_count > 0:
+        if len(load.class_counts) > 0 and load.labels_dtype == MEMBER_I64:
+            # lane labels-2d: several outputs' labels, one table per output split by the counts (the format's reader
+            # checked them sorted and equal to the targets' distinct labels); the fit's y was a matrix
+            var tables = List[MemberLabels](capacity=len(load.class_counts))
+            var words = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(load.labels.unsafe_ptr()))
+            var at = 0
+            for j in range(len(load.class_counts)):  # small-loop(the saved outputs)
+                var one = List[UInt64](capacity=load.class_counts[j])
+                for c in range(load.class_counts[j]):  # small-loop(one output's classes, once per load)
+                    one.append(words[at + c])
+                at += load.class_counts[j]
+                tables.append(MemberLabels(MEMBER_I64, one^))
+            if at != load.labels_count:
+                raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count) + " labels for "
+                    + String(at) + " saved classes")
+            made.record.keep_labels_outputs(tables^)
+        elif load.labels_dtype >= 0 and load.labels_count > 0:
             var restored = member_host_labels_restore(made.plan, made.record, made.state, load.labels_dtype,
                                                       Int(load.labels.unsafe_ptr()), load.labels_count)
             made.record.keep_labels(restored^)
