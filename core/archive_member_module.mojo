@@ -183,8 +183,14 @@ def archive_params_text_except(record: MemberSchemaRecord, strict: Bool, carried
     refused "the model file saved again from its loaded state differs / holds N bytes") written here as well, it came
     back from the load FIRST (another key order: the second save's text listed it first) or, when the fit was made
     without it, came back at all (one line more); so a loaded state saved again wrote another params text. One
-    compare per value, once per save."""
-    var text = String(_HEADER) + "\n"
+    compare per value, once per save.
+
+    ORDER (lane audit-roundtrip): the lines are written in NAME order (String byte order), never in the record's
+    order, which is the history of the construction and set_params calls: two states of the same settings given in
+    another order wrote other bytes, and a load (which puts the format's own values first, then the text's) could
+    reorder them. One insertion of each line into a name-ordered index, once per save (a few tens of names)."""
+    var names = List[String]()
+    var lines = List[String]()
     for k in range(len(record.keys)):  # small-loop(the state's named values, once per save)
         var name = record.keys[k].copy()
         if name == "device" or name == "numeric_mode" or name == carried or _named_arrays_param(record.index, name):
@@ -232,7 +238,19 @@ def archive_params_text_except(record: MemberSchemaRecord, strict: Bool, carried
                 continue  # a tree format's file: a value of another kind is left out (docstring)
             raise Error("ValueError: mojolearn " + record.name + ".save: parameter " + name + " holds a value the "
                 + "module file does not carry")
-        text += line + "\n"
+        names.append(name^)
+        lines.append(line^)
+    var order = List[Int]()
+    for i in range(len(names)):  # small-loop(the written values, once per save)
+        var at = len(order)
+        order.append(i)
+        while at > 0 and names[i] < names[order[at - 1]]:  # small-loop(one insertion)
+            order[at] = order[at - 1]
+            at -= 1
+        order[at] = i
+    var text = String(_HEADER) + "\n"
+    for j in range(len(order)):  # small-loop(the written values, in name order)
+        text += lines[order[j]] + "\n"
     return text^
 
 
