@@ -186,6 +186,7 @@ def _pool(c: OracleCase, kind: Int) raises -> List[List[Float64]]:
         gs = [o[0], o[1], o[3]]
     var dx = List[Float32](length=len(x), fill=Float32(0))
     nn_cnn_backward_into(p, cnn_entry(), addr(g), gs, addr(dx))
+    _ = slot.kind  # audit fix-neural: `p` points at `slot`, whose last named use was out_shape before the backward
     var out = List[List[Float64]]()
     out.append(widen(y))
     out.append(widen(dx))
@@ -346,6 +347,7 @@ def _dropout() raises:
     require(not same, "Dropout2d: two training forwards drew the same mask (the call counter)")
     _ = x^
     _ = g^
+    _ = slot.kind  # audit fix-neural: `p` points at `slot`, last named in the mask loop before the second forward
 
 
 def _block() raises:
