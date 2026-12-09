@@ -794,24 +794,20 @@ def param_table(names, table, owner, params, keyword=False, text_lists=False):
     row per parameter of `params`, {name, kind, default, doc}, written once), read by the runtime's one generic setter
     (Set for a constructor, Arg for a method keyword: runtime_params.go). Returns the lines. (Replaces thin4-g1's typed
     parameter struct, three lines a parameter with its paramSpec table and paramTable method, and option_funcs'
-    per-keyword option functions of a method, five to ten lines each.)"""
+    per-keyword option functions of a method, five to ten lines each.)
+    Lane mrun-g1 (size): the table is ONE line, its rows `{name, kind, default, doc}` side by side (gofmt keeps a
+    composite literal's elements on the line they are written on), and it carries no doc comment of its own: what a
+    row is and how it is given is said once, in ParamTable's doc (runtime_params.go) and the type's doc (Set) / the
+    method's doc (Arg). (Was: a doc line, one line per row and the closing brace: 5,751 rows, 1,355 docs.)"""
     names.take(table, "%s (its parameter table)" % owner)
-    what = "keyword" if keyword else "parameter"
-    setter = "Arg" if keyword else "Set"
     rows = []
     for p in params:
         fields = param_fields(p, keyword, text_lists)
         if not fields:
             continue
-        rows.append("\t{%s, %s, %s, %s}," % (go_str(p["name"]), fields[0][2], go_str(row_default(p)),
-                                              go_str(row_doc(p))))
-    head = ("// %s is the %s table of %s: one row per %s (its Python name, the Go type it takes, its default as Python "
-            "writes it, its doc). Give one with %s(name, v) (nil for Python's None); only those given are sent, the "
-            "core's default applies to the rest, and the core checks the values in Python's words." % (
-                table, what, owner.split(" ", 1)[-1], what, setter))
-    if not rows:
-        return [head, "var %s = ParamTable{}" % table, ""]
-    return [head, "var %s = ParamTable{" % table] + rows + ["}", ""]
+        rows.append("{%s, %s, %s, %s}" % (go_str(p["name"]), fields[0][2], go_str(row_default(p)),
+                                          go_str(row_doc(p))))
+    return ["var %s = ParamTable{%s}" % (table, ", ".join(rows)), ""]
 
 
 #: a required constructor parameter's value expression by ParamKind (runtime_params.go valueOf's forms)
@@ -1539,11 +1535,15 @@ def estimator_go(names, e):
                   "columns are lent for the call." % ", ".join(table)] if table else [])
     # the struct and its bind are written last (`head`), once every mixin is known: lane g1-size2, the struct embeds
     # *Model, cloner (Clone) and one mixin per shared method or accessor (runtime_mixins.go)
-    head = ["// %s is %s" % (t, sentence(e["doc"]))] + renamed + ["//",
-            "// Make it with %s; its parameters are the rows of %sParams, each given with Set(name, v), and one not "
-            "given takes the core's default (SetParams takes them the same way). Its family has kernels for the "
-            "devices %s and the numeric modes %s; a program runs on the column of the core library it is linked with "
-            "(see Column)." % (new, t, ", ".join(e.get("devices", [])), ", ".join(e.get("modes", [])))] + table_doc
+    # (lane mrun-g1: the "Make it with" paragraph is finished at the end, with the constructor's, Restore's and the
+    # loads' doc, `ctor_doc`, and the keyword tables of the mixin methods: each said once, for the type)
+    make_doc = ("// Make it with %s; its parameters are the rows of %sParams (a ParamTable), each given with Set(name, "
+                "v), and one not given takes the core's default (SetParams takes them the same way). Its family has "
+                "kernels for the devices %s and the numeric modes %s; a program runs on the column of the core library "
+                "it is linked with (see Column)." % (new, t, ", ".join(e.get("devices", [])),
+                                                     ", ".join(e.get("modes", []))))
+    head = ["// %s is %s" % (t, sentence(e["doc"]))] + renamed + ["//"]
+    mixin_tables = []
     mixins = [("cloner[%s]" % t, "cloner[%s]{m}" % t)]
     mixin_vars = []
     out = []
@@ -1598,7 +1598,16 @@ def estimator_go(names, e):
                          % (t, ", ".join(args)))
     kwargs = (" Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too."
               if e.get("kwargs") else "")
-    if construct_fit is not None:
+    # lane mrun-g1 (size): a constructor without required arguments, Restore and the loads are ONE generic
+    # instantiation each (`var NewT = newOf[T](tInfo)`, runtime_params.go), consecutive, documented once in the type's
+    # doc (`ctor_doc`); a constructor with required or array arguments stays a func with its own doc
+    simple = construct_fit is None and construct_with is None and not held
+    ctor_vars, ctor_doc = [], ""
+    if simple and not sends:
+        ctor_vars.append("var %s = newOf[%s](%s)" % (new, t, info))
+        ctor_doc = (" %s checks the parameters given now, where the Python constructor does, and at Fit the others, "
+                    "with the Python class's words (an *Error).%s" % (new, kwargs))
+    elif construct_fit is not None:
         out.append("// %s makes a %s of data and fits it, as the Python constructor does, from the parameters given "
                    "(the core's checks and words, an *Error).%s" % (new, t, kwargs))
     else:
@@ -1608,14 +1617,12 @@ def estimator_go(names, e):
     # lane thin6-g1: the parameters given with Set (a **kwargs class's alias names too: they pass by their Go type)
     tail = ["params ...Option"]
     signature = "func %s(%s) (*%s, error) {" % (new, ", ".join(formals + tail), t)
-    simple = construct_fit is None and construct_with is None and not held
-    if simple:
+    if simple and not ctor_vars:
         # thin5-g1 (D3): the plain construction is the runtime's newFrom (paramOptions, then newModel), one call:
         # the required arguments' options first, then the parameters given (by the class's table, info.params)
-        out.append("%s return newFrom[%s](%s, %s, params) }" % (
-            signature, t, info, ("[]Option{%s}" % ", ".join(sends)) if sends else "nil"))
+        out.append("%s return newFrom[%s](%s, %s, params) }" % (signature, t, info, "[]Option{%s}" % ", ".join(sends)))
         out.append("")
-    else:
+    elif not simple:
         out.append(signature)
     # the locals end in "_" (the argument rule, go_arg): a required parameter m or err is an argument of its own name.
     # ABI 14 (lane adapters2; core-state row 28): ONE C call makes the state, hands its array block to the methods the
@@ -1684,26 +1691,26 @@ def estimator_go(names, e):
             alias, ", ".join(formals + tail), t, new, ", ".join(args + ["params..."])))
         out.append("")
     restore = names.take("Restore" + t, "estimator %s (its restore)" % t)
-    out.append("// %s makes a %s again from what Save kept (a SavedState): made from the same options, every fitted "
-               "block imported, its class labels given back. It then predicts, scores and digests as the saved one "
-               "did." % (restore, t))
-    out += ["func %s(s *SavedState) (*%s, error) { return restoreAs[%s](%s, s) }" % (restore, t, t, info), ""]
+    ctor_vars.append("var %s = restoreOf[%s](%s)" % (restore, t, info))
+    ctor_doc += (" %s makes it again from what Save kept (a SavedState): made from the same options, every fitted "
+                 "block imported, its class labels given back; it then predicts, scores and digests as the saved one "
+                 "did." % restore)
     # ABI 10: the model file (mojolearn_model_load: the Python package's save format) and scikit-learn's clone; ABI 11:
     # only for a class the model file serves (manifest "model_file", true when the key is absent: an older manifest)
     if e["model_file"] is not False:
         fmt_tag = (" Its file format is %s." % go_str(e["model_format"]).strip('"')) if e.get("model_format") else ""
         load = names.take("Load" + t, "estimator %s (its load)" % t)
         load_file = names.take("Load" + t + "File", "estimator %s (its load from a file)" % t)
-        out.append("// %s makes a fitted %s from a model file's bytes (MarshalBinary, or the Python package's save): "
-                   "the core reads and checks the file, its hyperparameters included; a file of another class is "
-                   "refused in words.%s" % (load, t, fmt_tag))
-        out += ["func %s(data []byte) (*%s, error) { return loadAs[%s](%s, data) }" % (load, t, t, info), ""]
-        out.append("// %s is %s of the model file at path (WriteFile)." % (load_file, load))
-        out += ["func %s(path string) (*%s, error) { return loadFileAs[%s](%s, path) }" % (load_file, t, t, info), ""]
+        ctor_vars += ["var %s = loadOf[%s](%s)" % (load, t, info), "var %s = loadFileOf[%s](%s)" % (load_file, t, info)]
+        ctor_doc += (" %s makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and "
+                     "%s from the model file at path (WriteFile): the core reads and checks the file, its "
+                     "hyperparameters included; a file of another class is refused in words.%s" % (
+                         load, load_file, fmt_tag))
     else:
-        out.append("// (No Load%s: the model file does not serve %s; its MarshalBinary and WriteFile are refused in "
-                   "the core's words.)" % (t, t))
-        out.append("")
+        ctor_doc += (" The model file does not serve %s (no Load%s): its MarshalBinary and WriteFile are refused in the "
+                     "core's words." % (t, t))
+    # (one line each, consecutive: gofmt needs no blank line between single-line var declarations without docs)
+    out += ctor_vars + [""]
     # (lane g1-size2: Clone is the runtime's cloner mixin, SetParams the embedded Model's, by the model's class table
     # info.params: deleted here, five lines each per estimator)
     out += options
@@ -1735,6 +1742,8 @@ def estimator_go(names, e):
             # variable (with the other mixins' data, consecutive) and its keyword tables stay; no method is written
             mixins.append((mixin, "%s{m, %s}" % (mixin, var)))
             mixin_vars.append(method_info(var, m, keywords))
+            if keywords:
+                mixin_tables.append("%s's by the rows of %s" % (go_method_name(m), keywords))
             out += call_lines + input_lines
             continue
         out.append(method_info(var, m, keywords))
@@ -1802,6 +1811,9 @@ def estimator_go(names, e):
     # and its bind (runtime_params.go `bound`: fills the struct from a model, one positional literal in the struct's
     # order; wrapped / wrapAs call it once per model made). (Deleted: base, five lines per estimator; the runtime's
     # promoted Model.base answers Estimator.)
+    keyword_doc = (" Its methods' keywords are given with Arg(name, v): %s." % "; ".join(mixin_tables)
+                   if mixin_tables else "")
+    head += [make_doc + ctor_doc + keyword_doc] + table_doc
     head += ["type %s struct {" % t, "\t*Model"] + ["\t%s" % f for f, _ in mixins] + ["}", ""]
     head += ["func (e *%s) bind(m *Model) {" % t,
              "\t*e = %s{%s}" % (t, ", ".join(["m"] + [lit for _, lit in mixins])), "}", ""]

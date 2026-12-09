@@ -63,7 +63,9 @@ type ParamRow struct {
 }
 
 // ParamTable is a generated estimator's parameters (<Name>Params) or a method's keywords (<Name><Method>Keywords),
-// one row each, in Python's order.
+// one row each, in Python's order: its Python name, the Go type it takes, its default as Python writes it, its doc.
+// Give a parameter with Set(name, v) and a keyword with Arg(name, v) (nil for Python's None); only those given are
+// sent, the core's default applies to the rest, and the core checks the values in Python's words.
 type ParamTable []ParamRow
 
 // Set gives the constructor parameter name the value v: a Go value of the type its table row states (an int, a
@@ -315,6 +317,25 @@ func loadAs[E any, P bound[E]](info *estimatorInfo, data []byte) (*E, error) {
 func loadFileAs[E any, P bound[E]](info *estimatorInfo, path string) (*E, error) {
 	m, err := loadModelFile(info.name, path)
 	return wrapped[E, P](info, m, err)
+}
+
+// newOf, restoreOf, loadOf and loadFileOf are a generated class's New<Name> (one without required arguments),
+// Restore<Name>, Load<Name> and Load<Name>File as ONE generic instantiation each (lane mrun-g1: one line apiece in the
+// generated file, `var NewKMeans = newOf[KMeans](kMeansInfo)`; the call form is unchanged: NewKMeans(Set(...))).
+func newOf[E any, P bound[E]](info *estimatorInfo) func(params ...Option) (*E, error) {
+	return func(params ...Option) (*E, error) { return newFrom[E, P](info, nil, params) }
+}
+
+func restoreOf[E any, P bound[E]](info *estimatorInfo) func(s *SavedState) (*E, error) {
+	return func(s *SavedState) (*E, error) { return restoreAs[E, P](info, s) }
+}
+
+func loadOf[E any, P bound[E]](info *estimatorInfo) func(data []byte) (*E, error) {
+	return func(data []byte) (*E, error) { return loadAs[E, P](info, data) }
+}
+
+func loadFileOf[E any, P bound[E]](info *estimatorInfo) func(path string) (*E, error) {
+	return func(path string) (*E, error) { return loadFileAs[E, P](info, path) }
 }
 
 // answerAs is a generated method's answer as its typed result R (the type the method's output form states), or the

@@ -124,13 +124,17 @@ def test_the_constructor_reads_one_parameter_table():
           {"name": "seed", "value": "int|None", "default": None, "keyword_only": True, "stage": "construct",
            "doc": "Seed."}]
     text = render(manifest([estimator(params=ps)]))[ESTIMATORS]
-    assert ('var TParams = ParamTable{\n\t{"alpha", ParamFloat, "1.0", "Strength."},\n'
-            '\t{"seed", ParamInt, "None", "Seed."},\n}') in text
+    # lane mrun-g1 (size): the table is one line, its rows side by side, with no doc comment of its own
+    assert ('\nvar TParams = ParamTable{{"alpha", ParamFloat, "1.0", "Strength."}, '
+            '{"seed", ParamInt, "None", "Seed."}}\n') in text
+    assert "is the parameter table of" not in text and "is the keyword table of" not in text
     assert "type TParams struct" not in text and "Opt[" not in text and "paramSpec" not in text
-    # thin5-g1 (D3): the common bodies are the runtime's generic ones, one call each, on one line where gofmt keeps it
-    assert "func NewT(params ...Option) (*T, error) { return newFrom[T](tInfo, nil, params) }" in text
-    assert "func RestoreT(s *SavedState) (*T, error) { return restoreAs[T](tInfo, s) }" in text
-    assert "func LoadT(data []byte) (*T, error) { return loadAs[T](tInfo, data) }" in text
+    # thin5-g1 (D3) / lane mrun-g1: the common constructors are the runtime's generic ones, one instantiation each, one
+    # line apiece, consecutive and documented once in the type's doc (the call form NewT(Set(...)) unchanged)
+    assert ("\nvar NewT = newOf[T](tInfo)\nvar RestoreT = restoreOf[T](tInfo)\nvar LoadT = loadOf[T](tInfo)\n"
+            "var LoadTFile = loadFileOf[T](tInfo)\n") in text
+    assert "func NewT(" not in text and "func RestoreT(" not in text and "// LoadT makes" not in text
+    assert "NewT checks the parameters given now" in text and "RestoreT makes it again" in text
     # lane g1-size2 (THE MIXINS): the struct embeds *Model, cloner (Clone) and the fit's mixin; bind fills it; no
     # base, Clone or SetParams of the type's own (the embedded Model's SetParams reads info.params)
     assert "type T struct {\n\t*Model\n\tcloner[T]\n\tfitX\n}" in text
@@ -180,7 +184,7 @@ def test_keyword_inputs_and_array_keywords_are_values():
     assert 'Keyword("lengths", Integers(v...))' in text
     # lane thin6-g1 (THE PARAMETER TABLE): a method's keywords are one table (Arg), read through methodInfo.keywords;
     # an array of numbers is a VectorValue (ParamVector)
-    assert 'var TFitKeywords = ParamTable{\n\t{"weights", ParamVector, "None", "W."},\n}' in text
+    assert '\nvar TFitKeywords = ParamTable{{"weights", ParamVector, "None", "W."}}\n' in text
     assert "keywords: TFitKeywords}" in text
     assert "func TFitWeights(" not in text and "func TFitWeightsNone(" not in text
 
@@ -360,7 +364,7 @@ def test_a_broken_manifest_entry_never_raises():
     weird["name"] = "lower"
     files = render(manifest([broken, weird, estimator("Fine")]))
     assert "// LEFT: Odd:" in files[ESTIMATORS] and "// LEFT: lower:" in files[ESTIMATORS]
-    assert "func NewFine(" in files[ESTIMATORS]
+    assert "var NewFine = newOf[Fine](fineInfo)" in files[ESTIMATORS]
 
 
 # ---- lane adapter-names: the one name rule (adapter_templates/names.py) and the generator's name check
@@ -388,7 +392,7 @@ def test_a_non_identifier_estimator_name_is_renamed_and_documented():
     assert "type MakeThing struct {\n\t*Model\n\tcloner[MakeThing]\n" in text
     assert "// Its core name is `make_thing`." in text
     assert 'name: "make_thing", params: MakeThingParams, wrap: wrapAs[MakeThing]' in text
-    assert "func NewMakeThing(" in text
+    assert "var NewMakeThing = newOf[MakeThing](makeThingInfo)" in text
 
 
 def test_names_colliding_after_pascal_and_illegal_names_fail_the_check():
