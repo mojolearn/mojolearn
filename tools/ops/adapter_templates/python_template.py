@@ -2107,6 +2107,21 @@ def class_lines(e):
                 out.append("    %s = _Unavailable(%r)" % (method, why))
     if e.get("model_format"):
         out.append("    _MODEL_FORMAT = %r" % e["model_format"])
+    # audit deleted-api-audit: the core's two reserved attributes of a class whose schema declares neither, wrapped in
+    # Python's protocol (nothing computed here): feature_names_in_ (the X column names the core kept at the fit,
+    # core/member_schema_run.mojo SCHEMA_FEATURE_NAMES_ATTRIBUTE; AttributeError when none, so hasattr is False) and,
+    # for a class whose model file the core writes, model_sha256() (core/model_sha256.mojo: the SHA-256 of that file's
+    # bytes; the old package's Host* models' method)
+    own = ({a["name"] for a in attrs} | {m["name"] for m in e["offered_methods"]}
+           | {p["name"] for p in e.get("params", ())})
+    if "feature_names_in_" not in own:
+        out.append("    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, %r)"
+                   % "Names of the features seen during fit (a DataFrame's string column names).")
+    if e["model_file"] and "model_sha256" not in own:
+        out += ["", "    def model_sha256(self):",
+                '        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds',
+                '        (save writes the same bytes), so it identifies the exact model used for a prediction."""',
+                "        return str(self._read_attribute(b'model_sha256')[0])", ""]
     construct = e.get("construct_input")
     if construct:
         out.append("    _CONSTRUCT_INPUT = %r" % construct)

@@ -770,11 +770,6 @@ def _exception(text):
         cls = _CoreKeyError
     elif word in _EXCEPTION_CLASSES:
         cls = _EXCEPTION_CLASSES[word]  # lane parity: UnsupportedModel, GradcheckError
-    elif word == "LinAlgError":
-        # (audit deleted-api-audit) NumPy's numpy.linalg.LinAlgError (a ValueError) when NumPy is imported, else
-        # ValueError, as the old package raised it (bindings/xseq_native_pack.mojo:64-70 at e8b04101e1^: VAR.fit's
-        # rank-deficient design); it was the generic MojolearnError, a RuntimeError
-        cls = getattr(sys.modules.get("numpy.linalg"), "LinAlgError", ValueError)
     elif word == "ValueError" and message.split("\n", 1)[0].endswith("cannot be imported:"):
         # (lane old-python-core) an import refused construct by construct is the package's UnsupportedModel (a
         # ValueError), with its problems, as the core's text documents (autograd/import_refusal.mojo)
@@ -4764,13 +4759,6 @@ class _Estimator:
     # a user subclass's own constructor signature (None: the generated class's, _PARAMS)
     _SIGNATURE = None
     _ATTRIBUTE_NAMES = ()
-    # audit deleted-api-audit: scikit-learn's feature_names_in_ on every class (the old package set it after a fit on a
-    # DataFrame of string columns: bindings/mojolearn/_sk_validate.py:547-570 at e8b04101e1^); the core keeps X's column
-    # names on the state and answers this reserved attribute (core/member_schema_run.mojo
-    # SCHEMA_FEATURE_NAMES_ATTRIBUTE), AttributeError when none were given, so hasattr() is False as scikit-learn's. Read
-    # by name at its first read after a fit, as every attribute; a class whose schema declares one replaces it
-    feature_names_in_ = _Attribute("feature_names_in_", 1, -1,
-                                   "Names of the features seen during fit (a DataFrame's string column names).")
     _FIT = None
     _estimator_type = None
     # ABI 11 (the manifest's "construct_input": "data"): the constructor takes the data first and fits (no fit is
@@ -5256,20 +5244,6 @@ class _Estimator:
             if rc:
                 _raise("state_save", rc)
         return buf.raw[:length.value]
-
-    def model_sha256(self):
-        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds (``save`` writes
-        the same bytes), so it identifies the exact model used for a prediction and changes with any weight.
-
-        Returns
-        -------
-        str
-            64 lowercase hexadecimal digits.
-        """
-        # audit deleted-api-audit P2: the core's reserved attribute "model_sha256" (core/model_sha256.mojo, one body for
-        # every class with a model file; a class that declares its own, HostForest / HostGBDT, answers its own method)
-        values = self._read_attribute(b"model_sha256")
-        return str(values[0])
 
     def _attribute_bytes(self, key):
         """(the stored dtype word, rows, cols, bytes) of an attribute, as stored (dst_dtype -1)."""
