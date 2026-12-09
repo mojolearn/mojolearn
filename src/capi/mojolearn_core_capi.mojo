@@ -5872,6 +5872,46 @@ def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int
         return _refused(String(error))
 
 
+from core.member_schema_run import schema_attribute_item_rank  # lane thin7-core (item 1 (d))
+
+#: the forwarded-entry slot of mojolearn_estimator_attribute_item_ranked (counting down: see _FW_SET_ATTRIBUTE)
+comptime _FW_ATTRIBUTE_ITEM_RANKED = 62
+
+
+@export
+def mojolearn_estimator_attribute_item_ranked(estimator: Int, state: Int, attribute: Int, item: Int, dst: Int,
+                                              dst_bytes: Int, dst_dtype: Int, rows: Int, cols: Int, dtype: Int,
+                                              rank: Int) abi("C") -> Int:
+    """mojolearn_estimator_attribute_item with the item's PRESENTED RANK in *rank (lane thin7-core, item 1 (d); was
+    each language's "a one-row item is a vector" rule: python_capi `_read_item`, Lean `ml_attribute_value`): -1 None,
+    0 one integer, 1 a single-row item (its *cols values), 2 rows x cols (a TEXT item's values as stored). The same
+    one call as attribute_item; rank may NOT be NULL."""
+    if rank == 0:
+        return _arguments("mojolearn_estimator_attribute_item_ranked: rank must not be NULL")
+    if rows == 0 or cols == 0 or dtype == 0 or attribute == 0:
+        return _arguments("mojolearn_estimator_attribute_item_ranked: attribute, rows, cols and dtype must not be NULL")
+    if state == 0:
+        return _arguments("mojolearn_estimator_attribute_item_ranked: state is 0 (a fitted state)")
+    try:
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
+        var which = _attribute_index(e, attribute)
+        var entry = _entry(e.family, state)
+        if column_forward_owned(entry[].library):  # a CPU state's (one compare), as attribute_item
+            return column_call11(_fwd(_FW_ATTRIBUTE_ITEM_RANKED, "mojolearn_estimator_attribute_item_ranked"),
+                                 estimator, state, attribute, item, dst, dst_bytes, dst_dtype, rows, cols, dtype, rank)
+        with _Thin7LockScope(entry[].process_lock, entry[].record.mask):
+            var attr = schema_attribute_item(entry[].plan, entry[].record, entry[].state, e, which, item)
+            _put(rows, attr.rows)
+            _put(cols, attr.cols)
+            _put(dtype, CAPI_DTYPE_NONE if attr.none else (SCHEMA_DTYPE_TEXT if attr.text else attr.dtype))
+            _put(rank, schema_attribute_item_rank(attr))
+            if dst != 0 and not attr.none:
+                schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 from recipe.check_entry import check_state_text as _thin7_check_state_text, CHECK_ADDRESSES as _THIN7_CHECK_ADDRESSES
 from recipe.check_entry import CHECK_INTS as _THIN7_CHECK_INTS, CHECK_NONE as _THIN7_CHECK_NONE
 from core.member_result import member_result_text_value as _thin7_text_value

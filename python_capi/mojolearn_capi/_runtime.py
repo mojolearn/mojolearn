@@ -524,6 +524,7 @@ _attribute_info = _C["mojolearn_estimator_attribute_info"]
 _attribute = _C["mojolearn_estimator_attribute"]
 _attribute_item = _C["mojolearn_estimator_attribute_item"]
 _set_attribute = _C["mojolearn_estimator_set_attribute"]  # lane thin7-core (item 2)
+_attribute_item_ranked = _C["mojolearn_estimator_attribute_item_ranked"]  # lane thin7-core (item 1 (d))
 _new_with_handles = _C["mojolearn_estimator_new_with_handles"]
 _set_params = _C["mojolearn_estimator_set_params"]
 _get_param = _C["mojolearn_estimator_get_param"]
@@ -6036,15 +6037,12 @@ class _Estimator:
             return _as_language(_texts_of(buf.raw[:n]))
         rows, cols, dtype = c_int64(), c_int64(), c_int64()
         if kind == _W["PRESENT_BOOL"]:
-            buf = ctypes.create_string_buffer(max(count, 1))
+            # lane thin7-core (item 1): the core writes the flags as booleans (dst MOJOLEARN_DTYPE_BOOL); was
+            # astype(bool) of the bytes here
+            out, addr = _empty(_W["DTYPE_BOOL"], ext if ext else (1,))
             if count:
-                self._attribute_copy(h, key, item, ctypes.addressof(buf), count, DTYPE_U8, rows, cols, dtype)
-            data = buf.raw[:count]
-            if not ext:
-                return data[:1] != b"\0"
-            if _np is not None:
-                return _np.frombuffer(data, dtype=_np.uint8).astype(bool).reshape(ext)
-            return [b != 0 for b in data]
+                self._attribute_copy(h, key, item, addr, count, _W["DTYPE_BOOL"], rows, cols, dtype)
+            return bool(out[0]) if not ext else out
         if kind == _W["PRESENT_SCALAR"] or not ext:
             integer = code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8)
             cell = c_int64() if integer else c_double()
@@ -6059,9 +6057,13 @@ class _Estimator:
     def _read_item(self, h, key, i, optional):
         """Item i of a list attribute (mojolearn_estimator_attribute_item): an OPTIONAL item (core-labels-out row 9)
         is MOJOLEARN_DTYPE_NONE (the language's None) or one integer; any other item its stored rows x cols (a TEXT
-        item a list of str). Layout only."""
-        rows, cols, dtype = c_int64(), c_int64(), c_int64()
-        self._attribute_copy(h, key, i, None, 0, -1, rows, cols, dtype)
+        item a list of str). Layout only: its rank is the core's (mojolearn_estimator_attribute_item_ranked; lane
+        thin7-core, was the one-row-is-a-vector rule here)."""
+        rows, cols, dtype, rank = c_int64(), c_int64(), c_int64(), c_int64()
+        rc = _attribute_item_ranked(self._NAME_B, h, key, i, None, 0, -1, byref(rows), byref(cols), byref(dtype),
+                                    byref(rank))
+        if rc:
+            _raise("attribute", rc)
         r, c, code = rows.value, cols.value, dtype.value
         if code == DTYPE_NONE:
             return None
@@ -6069,7 +6071,7 @@ class _Estimator:
             return self._read_present(h, key, i, _W["PRESENT_SCALAR"], (), DTYPE_I64)
         if code == DTYPE_TEXT:
             return self._read_present(h, key, i, _W["PRESENT_TEXTS"], (r, c), code)
-        return self._read_present(h, key, i, _W["PRESENT_ARRAY"], (r, c) if r != 1 else (c,), code)
+        return self._read_present(h, key, i, _W["PRESENT_ARRAY"], (c,) if rank.value == 1 else (r, c), code)
 
     def _read_state(self, key):
         """A HANDLE-VALUED attribute (ABI 10 mojolearn_estimator_result; ABI 11 mojolearn_estimator_class): each

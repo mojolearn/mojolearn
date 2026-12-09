@@ -2233,6 +2233,14 @@ int64_t mojolearn_verify_coverage(int64_t *result);
 int64_t mojolearn_estimator_set_attribute(const char *estimator, int64_t state, const char *attribute, const void *src,
                                           int64_t rows, int64_t cols, int64_t dtype);
 
+/* mojolearn_estimator_attribute_item with the item's PRESENTED RANK in *rank, decided by the core for every language:
+ * -1 None (*dtype MOJOLEARN_DTYPE_NONE, nothing copied), 0 one integer, 1 a single-row item (its *cols values), 2 rows x
+ * cols (a TEXT item's NUL-ended values as stored). Every other argument as mojolearn_estimator_attribute_item; rank may
+ * NOT be NULL. */
+int64_t mojolearn_estimator_attribute_item_ranked(const char *estimator, int64_t state, const char *attribute,
+                                                  int64_t item, void *dst, int64_t dst_bytes, int64_t dst_dtype,
+                                                  int64_t *rows, int64_t *cols, int64_t *dtype, int64_t *rank);
+
 #ifdef __cplusplus
 }
 #endif
