@@ -23,6 +23,10 @@
  * succeed: a partial fit is mojolearn_member_fit with flags MOJOLEARN_OP_PARTIAL_FIT (lane PASS2-WIRE, ABI 8: the
  * wiring item W4 of audit lane afam2-e, made on the fit's call because partial_fit takes the fit's y and weights).
  *
+ * Lane csmoke2-a (2026-12-09): DETERMINISM (two fits, one digest; a fast digest refused), n_features_in_, each class's
+ * refusal, the known values and Cholesky's info_ / jitter_ / refusals moved to member_cases_csmoke_a.json (fam2e_*; C
+ * recoverable at 830ccb6d3b). Here stay the walk (FORM W), the route / capability entries and Cholesky's residual.
+ *
  * UMAP is run twice: init='random' (the start on the route's two x_decomp images) and init='multi_component' (no
  * image: core/manifold_member.mojo `_start` decides it by its code; audit lane afam2-e).
  */
@@ -35,8 +39,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define FAM2E_MODE_TEXT "ValueError: numeric_mode must be fast, identical or None"
-#define FAM2E_MAX_PARAMS 6 /* a case's own parameters (at most 5) plus the one bad parameter of its fit refusal */
+#define FAM2E_MAX_PARAMS 6 /* a case's own parameters (at most 5) */
 
 typedef struct {
     const char *estimator;
@@ -46,10 +49,6 @@ typedef struct {
     double numbers[FAM2E_MAX_PARAMS];
     const char *texts[FAM2E_MAX_PARAMS];
     int counts;                                /* 1: fit on the counts fixture (the schema's "fixture": "counts") */
-    const char *bad_key;                       /* the one refusal: this parameter, a TEXT value ... */
-    const char *bad_text;                      /* ... with this spelling ... */
-    int bad_construct;                         /* ... refused at construction (1) or at fit (0) ... */
-    const char *refusal;                       /* ... in these words */
     int no_y;                                  /* 1: an optional y is not given (an unsupervised fit) */
 } fam2e_case;
 
@@ -114,15 +113,11 @@ static int64_t fam2e_fit(const char *est, int64_t family, int64_t state, const f
                                 classes, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL);
 }
 
-/* the digest of a fitted state into text (65 bytes); "" on a fast column (refused there in digest_'s words) */
+/* the digest of a fitted state into text (65 bytes), printed by the walk; "" on a fast column (its refusal there:
+   the member cases fam2e_<class>) */
 static void fam2e_digest(const char *est, int64_t family, int64_t state, char *text) {
-    int64_t length = 0;
     text[0] = '\0';
-    if (fam2e_column_mode != MOJOLEARN_MODE_IDENTICAL) {
-        REFUSED(mojolearn_member_digest(family, state, text, 65, &length), "the digest of a fast state");
-        text[0] = '\0';
-        return;
-    }
+    if (fam2e_column_mode != MOJOLEARN_MODE_IDENTICAL) return;
     /* lane CAPI-STATE: served (Python's digest_, 64 hex digits) or refused in words (text ""), as its case says */
     (void)digest_or_refused(est, family, state, text);
 }
@@ -272,71 +267,22 @@ static void fam2e_attributes(const char *est, int64_t state) {
     }
 }
 
-/* one attribute as a float64 scalar */
-static double fam2e_scalar(const char *est, int64_t state, const char *name) {
-    double v = NAN;
-    int64_t r = 0, c = 0, t = -1;
-    OK(mojolearn_estimator_attribute(est, state, name, &v, (int64_t)sizeof v, MOJOLEARN_DTYPE_F64, &r, &c, &t));
-    CHECK(r == 1 && c == 1, "%s.%s is %lld x %lld, not a scalar", est, name, (long long)r, (long long)c);
-    return v;
-}
-
-/* THE CASE: construct, fit, every method and attribute, the digest twice (determinism), the one refusal */
+/* THE CASE: construct, fit, every method and attribute (FORM W: the walk stays here), the digest printed. The two fits'
+ * one digest, n_features_in_ and the one refusal at its stage are member cases (member_cases_csmoke_a.json fam2e_*,
+ * lane csmoke2-a; C recoverable at 830ccb6d3b) */
 static void fam2e_run(const fam2e_case *k, const double *const *tuples, const int64_t *integers, const float *x) {
     int64_t family = -1, state = 0;
-    char first[65] = "", second[65] = "";
+    char first[65] = "";
     fam2e_no_y = k->no_y;
-    for (int round = 0; round < 2; round++) {
-        state = 0;
-        OK(fam2e_new(k, tuples, integers, &family, &state));
-        if (state == 0) return;
-        OK(fam2e_fit(k->estimator, family, state, x));
-        if (round == 0) {
-            fam2e_methods(k->estimator, family, state, x);
-            /* the methods refit some states (fit_transform): fit again before the attributes and the digest */
-            OK(fam2e_fit(k->estimator, family, state, x));
-            fam2e_attributes(k->estimator, state);
-            /* AlternatingLeastSquares has no n_features_in_ (core/schema/xdecomp.json): its name is tested FIRST, so
-             * the attribute is never asked of it (audit lane afam2-e: it was asked, and OK() failed, before) */
-            CHECK(strcmp(k->estimator, "AlternatingLeastSquares") == 0 ||
-                      fam2e_scalar(k->estimator, state, "n_features_in_") == MOJOLEARN_CONFORMANCE_COLS,
-                  "%s.n_features_in_", k->estimator);
-        }
-        fam2e_digest(k->estimator, family, state, round == 0 ? first : second);
-        if (round == 1) break;
-        OK(mojolearn_member_free(family, state));
-    }
-    if (first[0] != '\0') {
-        printf("capi_smoke: digest %s %s\n", k->estimator, first);
-        CHECK(strcmp(first, second) == 0, "%s: two fits of one construction, two digests %s / %s", k->estimator, first,
-              second);
-    }
-    OK(mojolearn_member_free(family, state));
-    /* the one refusal, at its stage, in the door's words */
-    const char *bk[1] = {k->bad_key};
-    int64_t bkk[1] = {MOJOLEARN_VALUE_TEXT};
-    double bnn[1] = {0.0};
-    const char *bt[1] = {k->bad_text};
-    state = 0;
-    if (k->bad_construct) {
-        REFUSED(mojolearn_estimator_new_named(k->estimator, 1, bk, bkk, bnn, NULL, bt, NULL, &family, &state),
-                k->estimator);
-        EXPECT_TEXT(k->refusal);
-        return;
-    }
-    /* the case's own parameters plus the bad one (an estimator whose construction needs a parameter keeps it) */
-    fam2e_case bad = *k;
-    if (bad.n < FAM2E_MAX_PARAMS) {
-        bad.keys[bad.n] = k->bad_key;
-        bad.kinds[bad.n] = MOJOLEARN_VALUE_TEXT;
-        bad.numbers[bad.n] = 0.0;
-        bad.texts[bad.n] = k->bad_text;
-        bad.n++;
-    }
-    OK(fam2e_new(&bad, tuples, integers, &family, &state));
+    OK(fam2e_new(k, tuples, integers, &family, &state));
     if (state == 0) return;
-    REFUSED(fam2e_fit(k->estimator, family, state, x), k->estimator);
-    EXPECT_TEXT(k->refusal);
+    OK(fam2e_fit(k->estimator, family, state, x));
+    fam2e_methods(k->estimator, family, state, x);
+    /* the methods refit some states (fit_transform): fit again before the attributes and the digest */
+    OK(fam2e_fit(k->estimator, family, state, x));
+    fam2e_attributes(k->estimator, state);
+    fam2e_digest(k->estimator, family, state, first);
+    if (first[0] != '\0') printf("capi_smoke: digest %s %s\n", k->estimator, first);
     OK(mojolearn_member_free(family, state));
 }
 
@@ -359,118 +305,68 @@ static void smoke_fam2e(void) {
     const float *fx = MOJOLEARN_CONFORMANCE_X;
     const float *cx = MOJOLEARN_CONFORMANCE_COUNTS_X;
 
-    /* the cases (non-default parameters; the refusal of each: an enum's door text where the class has one, else the
-     * one numeric_mode text of spec C28, which every class here checks at fit) */
+    /* the cases (non-default parameters; each one's refusal, n_features_in_ and two-fit digest: member cases
+     * fam2e_<class>, fam2e_<class>_<refusal> of member_cases_csmoke_a.json, lane csmoke2-a) */
     static const fam2e_case cases[] = {
-        {"PLSRegression", 1, {"n_components"}, {FAM2E_I}, {1}, {NULL}, 0,
-         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
-        {"PLSCanonical", 2, {"n_components", "algorithm"}, {FAM2E_I, FAM2E_T}, {1, 0}, {NULL, "svd"}, 0,
-         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
-        {"CCA", 1, {"n_components"}, {FAM2E_I}, {1}, {NULL}, 0,
-         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
-        /* PCA svd_solver='randomized': its power_iteration_normalizer is read (core/schema/decomposition.json
-         * read_when svd_solver randomized), so 'bogus' is refused at fit_data in the door's words */
+        {"PLSRegression", 1, {"n_components"}, {FAM2E_I}, {1}, {NULL}, 0, 0},
+        {"PLSCanonical", 2, {"n_components", "algorithm"}, {FAM2E_I, FAM2E_T}, {1, 0}, {NULL, "svd"}, 0, 0},
+        {"CCA", 1, {"n_components"}, {FAM2E_I}, {1}, {NULL}, 0, 0},
         {"PCA", 3, {"n_components", "svd_solver", "random_state"}, {FAM2E_I, FAM2E_T, FAM2E_I}, {2, 0, 3},
-         {NULL, "randomized", NULL}, 0,
-         "power_iteration_normalizer", "bogus", 0, "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"},
-        {"TruncatedSVD", 2, {"n_components", "random_state"}, {FAM2E_I, FAM2E_I}, {2, 3}, {NULL, NULL}, 0,
-         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
-        {"IncrementalPCA", 1, {"n_components"}, {FAM2E_I}, {2}, {NULL}, 0,
-         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+         {NULL, "randomized", NULL}, 0, 0},
+        {"TruncatedSVD", 2, {"n_components", "random_state"}, {FAM2E_I, FAM2E_I}, {2, 3}, {NULL, NULL}, 0, 0},
+        {"IncrementalPCA", 1, {"n_components"}, {FAM2E_I}, {2}, {NULL}, 0, 0},
         {"NMF", 3, {"n_components", "random_state", "max_iter"}, {FAM2E_I, FAM2E_I, FAM2E_I}, {2, 0, 50},
-         {NULL, NULL, NULL}, 1, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+         {NULL, NULL, NULL}, 1, 0},
         /* compute_inverse_components=True: inverse_components_ is served only with it (inverse_transform without it
          * computes the pseudo-inverse at its first call and keeps it unsaved since 2026-12-06,
-         * core/xdecomp_member.mojo `_rp_lazy_inverse`, as scikit-learn computes it); the digest of a state without
-         * it (2 blocks) is the generic conformance digest's (lane cfix-e) */
+         * core/xdecomp_member.mojo `_rp_lazy_inverse`, as scikit-learn computes it) */
         {"GaussianRandomProjection", 3, {"n_components", "random_state", "compute_inverse_components"},
-         {FAM2E_I, FAM2E_I, FAM2E_B}, {2, 5, 1}, {NULL, NULL, NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+         {FAM2E_I, FAM2E_I, FAM2E_B}, {2, 5, 1}, {NULL, NULL, NULL}, 0, 0},
         {"SparseRandomProjection", 3, {"n_components", "random_state", "compute_inverse_components"},
-         {FAM2E_I, FAM2E_I, FAM2E_B}, {2, 5, 1}, {NULL, NULL, NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
-        {"FastICA", 2, {"n_components", "random_state"}, {FAM2E_I, FAM2E_I}, {2, 0}, {NULL, NULL}, 0,
-         "algorithm", "bogus", 0, "algorithm must be 'parallel' or 'deflation'"},
-        {"FactorAnalysis", 1, {"n_components"}, {FAM2E_I}, {1}, {NULL}, 0,
-         "rotation", "bogus", 0, "rotation must be None, 'varimax' or 'quartimax'"},
+         {FAM2E_I, FAM2E_I, FAM2E_B}, {2, 5, 1}, {NULL, NULL, NULL}, 0, 0},
+        {"FastICA", 2, {"n_components", "random_state"}, {FAM2E_I, FAM2E_I}, {2, 0}, {NULL, NULL}, 0, 0},
+        {"FactorAnalysis", 1, {"n_components"}, {FAM2E_I}, {1}, {NULL}, 0, 0},
         {"DictionaryLearning", 3, {"n_components", "random_state", "max_iter"}, {FAM2E_I, FAM2E_I, FAM2E_I},
-         {2, 0, 5}, {NULL, NULL, NULL}, 0, "fit_algorithm", "bogus", 0, "fit_algorithm must be 'lars' or 'cd'"},
+         {2, 0, 5}, {NULL, NULL, NULL}, 0, 0},
         {"MiniBatchDictionaryLearning", 4, {"n_components", "random_state", "batch_size", "max_iter"},
-         {FAM2E_I, FAM2E_I, FAM2E_I, FAM2E_I}, {2, 0, 4, 2}, {NULL, NULL, NULL, NULL}, 0,
-         "fit_algorithm", "bogus", 0, "fit_algorithm must be 'lars' or 'cd'"},
+         {FAM2E_I, FAM2E_I, FAM2E_I, FAM2E_I}, {2, 0, 4, 2}, {NULL, NULL, NULL, NULL}, 0, 0},
         {"SparsePCA", 3, {"n_components", "random_state", "max_iter"}, {FAM2E_I, FAM2E_I, FAM2E_I}, {2, 0, 5},
-         {NULL, NULL, NULL}, 0, "method", "bogus", 0, "method must be 'lars' or 'cd'"},
+         {NULL, NULL, NULL}, 0, 0},
         {"MiniBatchSparsePCA", 4, {"n_components", "random_state", "batch_size", "max_iter"},
-         {FAM2E_I, FAM2E_I, FAM2E_I, FAM2E_I}, {2, 0, 4, 2}, {NULL, NULL, NULL, NULL}, 0,
-         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
-        {"MinCovDet", 1, {"random_state"}, {FAM2E_I}, {3}, {NULL}, 0,
-         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
-        {"EllipticEnvelope", 2, {"random_state", "contamination"}, {FAM2E_I, FAM2E_F}, {3, 0.2}, {NULL, NULL}, 0,
-         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+         {FAM2E_I, FAM2E_I, FAM2E_I, FAM2E_I}, {2, 0, 4, 2}, {NULL, NULL, NULL, NULL}, 0, 0},
+        {"MinCovDet", 1, {"random_state"}, {FAM2E_I}, {3}, {NULL}, 0, 0},
+        {"EllipticEnvelope", 2, {"random_state", "contamination"}, {FAM2E_I, FAM2E_F}, {3, 0.2}, {NULL, NULL}, 0, 0},
         {"LatentDirichletAllocation", 3, {"n_components", "random_state", "max_iter"}, {FAM2E_I, FAM2E_I, FAM2E_I},
-         {2, 0, 5}, {NULL, NULL, NULL}, 1, "learning_method", "bogus", 0, "learning_method must be 'batch' or 'online'"},
-        {"Isomap", 2, {"n_neighbors", "n_components"}, {FAM2E_I, FAM2E_I}, {8, 2}, {NULL, NULL}, 0,
-         "path_method", "bogus", 0, "path_method must be 'auto', 'FW' or 'D'"},
+         {2, 0, 5}, {NULL, NULL, NULL}, 1, 0},
+        {"Isomap", 2, {"n_neighbors", "n_components"}, {FAM2E_I, FAM2E_I}, {8, 2}, {NULL, NULL}, 0, 0},
         {"LocallyLinearEmbedding", 3, {"n_neighbors", "n_components", "random_state"}, {FAM2E_I, FAM2E_I, FAM2E_I},
-         {8, 2, 0}, {NULL, NULL, NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+         {8, 2, 0}, {NULL, NULL, NULL}, 0, 0},
         {"MDS", 4, {"n_components", "n_init", "max_iter", "random_state"}, {FAM2E_I, FAM2E_I, FAM2E_I, FAM2E_I},
-         {2, 1, 50, 0}, {NULL, NULL, NULL, NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
-        {"ClassicalMDS", 1, {"n_components"}, {FAM2E_I}, {2}, {NULL}, 0,
-         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+         {2, 1, 50, 0}, {NULL, NULL, NULL, NULL}, 0, 0},
+        {"ClassicalMDS", 1, {"n_components"}, {FAM2E_I}, {2}, {NULL}, 0, 0},
         /* calculate_training_loss=True (lane P3-M-XDEC): training_loss_ is served with it and refused in Python's
          * missing-attribute words without it (core/xdecomp_member.mojo XDECOMP_BLOCK_ALS_LOSS) */
         {"AlternatingLeastSquares", 4, {"factors", "iterations", "random_state", "calculate_training_loss"},
-         {FAM2E_I, FAM2E_I, FAM2E_I, FAM2E_B}, {2, 3, 0, 1}, {NULL, NULL, NULL, NULL}, 1, "numeric_mode", "bogus", 0,
-         FAM2E_MODE_TEXT},
-        /* UMAP init='random': the start runs on the route's x_decomp images (route.second / third, words 24 .. 29);
-         * n_components=40 is refused at construction (bindings/umap_parameters_native_door.mojo; fam1-e RESULT).
+         {FAM2E_I, FAM2E_I, FAM2E_I, FAM2E_B}, {2, 3, 0, 1}, {NULL, NULL, NULL, NULL}, 1, 0},
+        /* UMAP init='random': the start runs on the route's x_decomp images (route.second / third, words 24 .. 29).
          * UMAP's y is optional: this case fits SUPERVISED on the row numbers with target_metric='l2' (the default
          * 'categorical' target, labels encoded by the core, is smoke_p3mani's: pass 3, lane M-MANI), the next one
          * UNSUPERVISED (no y, the common use) */
         {"UMAP", 5, {"n_neighbors", "n_epochs", "init", "random_state", "target_metric"},
-         {FAM2E_I, FAM2E_I, FAM2E_T, FAM2E_I, FAM2E_T}, {5, 10, 0, 0, 0}, {NULL, NULL, "random", NULL, "l2"}, 0,
-         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+         {FAM2E_I, FAM2E_I, FAM2E_T, FAM2E_I, FAM2E_T}, {5, 10, 0, 0, 0}, {NULL, NULL, "random", NULL, "l2"}, 0, 0},
         /* init='multi_component' (code -1): no x_decomp image is read although the route carries them (afam2-e) */
         {"UMAP", 4, {"n_neighbors", "n_epochs", "init", "random_state"}, {FAM2E_I, FAM2E_I, FAM2E_T, FAM2E_I},
-         {5, 10, 0, 0}, {NULL, NULL, "multi_component", NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT, 1},
+         {5, 10, 0, 0}, {NULL, NULL, "multi_component", NULL}, 0, 1},
         {"TSNE", 3, {"perplexity", "max_iter", "init"}, {FAM2E_F, FAM2E_I, FAM2E_T}, {3.0, 250, 0},
-         {NULL, NULL, "random"}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+         {NULL, NULL, "random"}, 0, 0},
     };
     for (size_t c = 0; c < sizeof cases / sizeof cases[0]; c++)
         fam2e_run(&cases[c], NULL, NULL, cases[c].counts ? cx : fx);
     fam2e_no_y = 0;
 
     int64_t family = -1, state = 0;
-    /* known values from the Python door (lane RESULT files): PCA(n_components=2).n_components_ 2 (fam1-e); TSNE's
-     * learning_rate_ for perplexity 3 on 12 rows max(12 / 12 / 4, 50) = 50 (afam1-e); IncrementalPCA's
-     * n_samples_seen_ the fit's 12 rows */
-    {
-        const char *k[1] = {"n_components"};
-        int64_t kk[1] = {FAM2E_I};
-        double nn[1] = {2};
-        OK(mojolearn_estimator_new_named("PCA", 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
-        OK(fam2e_fit("PCA", family, state, fx));
-        CHECK(fam2e_scalar("PCA", state, "n_components_") == 2.0, "PCA(n_components=2).n_components_");
-        OK(mojolearn_member_free(family, state));
-        OK(mojolearn_estimator_new_named("IncrementalPCA", 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
-        OK(fam2e_fit("IncrementalPCA", family, state, fx));
-        CHECK(fam2e_scalar("IncrementalPCA", state, "n_samples_seen_") == (double)MOJOLEARN_CONFORMANCE_ROWS,
-              "IncrementalPCA.n_samples_seen_");
-        OK(mojolearn_member_free(family, state));
-        const char *tk[2] = {"perplexity", "init"};
-        int64_t tkk[2] = {FAM2E_F, FAM2E_T};
-        double tnn[2] = {3.0, 0};
-        const char *ttt[2] = {NULL, "random"};
-        OK(mojolearn_estimator_new_named("TSNE", 2, tk, tkk, tnn, NULL, ttt, NULL, &family, &state));
-        OK(fam2e_fit("TSNE", family, state, fx));
-        CHECK(fam2e_scalar("TSNE", state, "learning_rate_") == 50.0, "TSNE(perplexity=3).learning_rate_");
-        OK(mojolearn_member_free(family, state));
-        /* UMAP(n_components=40) refused at construction, in the door's words */
-        const char *uk[1] = {"n_components"};
-        int64_t ukk[1] = {FAM2E_I};
-        double unn[1] = {40};
-        REFUSED(mojolearn_estimator_new_named("UMAP", 1, uk, ukk, unn, NULL, NULL, NULL, &family, &state),
-                "UMAP(n_components=40)");
-        EXPECT_TEXT("ValueError: UMAP n_components must be in [1, 32]");
-    }
+    /* (the known values PCA n_components_ 2, IncrementalPCA n_samples_seen_ 12, TSNE learning_rate_ 50 and the
+     * UMAP(n_components=40) refusal: member cases fam2e_known_*, lane csmoke2-a) */
 
     /* SparseCoder: its dictionary (2 atoms x 3 features) is an ARRAY named at construction, packed INLINE into the
      * member's words (core/xdecomp_member.mojo `_coder_inline`) */
@@ -479,14 +375,13 @@ static void smoke_fam2e(void) {
         const double *tuples[2] = {atoms, NULL};
         int64_t integers[2] = {6, 0};
         static const fam2e_case coder = {"SparseCoder", 2, {"dictionary", "transform_algorithm"},
-                                         {MOJOLEARN_VALUE_ARRAY, FAM2E_T}, {3, 0}, {NULL, "lasso_cd"}, 0,
-                                         "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT};
+                                         {MOJOLEARN_VALUE_ARRAY, FAM2E_T}, {3, 0}, {NULL, "lasso_cd"}, 0, 0};
         fam2e_run(&coder, tuples, integers, fx);
     }
 
-    /* Cholesky: A (3 x 3 SPD) = L L^T with jitter 0.0; solve(B) checked by its residual A X - B; info_ 0; jitter=None
-     * takes the profile's ridge (route word 3, a positive 2^-20: gaussian_process/estimator.mojo); jitter='x' is
-     * refused at construction in the door's words (bindings/linalg_native_door.mojo:223) */
+    /* Cholesky: A (3 x 3 SPD) = L L^T with jitter 0.0. WAITING (FORM NEEDED, arithmetic between an input and an
+     * output): solve(B) checked by its residual A X - B. The attribute walk stays (FORM W). info_, jitter_ (0, and the
+     * profile's ridge for jitter=None), the 2-row solve's refusal and jitter='x' are member cases fam2e_cholesky_* */
     {
         const float a[9] = {4.0f, 2.0f, 0.4f, 2.0f, 5.0f, 1.0f, 0.4f, 1.0f, 3.0f};
         const float b[3] = {1.0f, -2.0f, 0.5f};
@@ -504,26 +399,8 @@ static void smoke_fam2e(void) {
             for (int j = 0; j < 3; j++) r += (double)a[i * 3 + j] * sol[j];
             CHECK(fabs(r) <= 1e-4, "Cholesky.solve residual row %d: %g", i, r);
         }
-        CHECK(fam2e_scalar("Cholesky", state, "info_") == 0.0, "Cholesky.info_");
-        CHECK(fam2e_scalar("Cholesky", state, "jitter_") == 0.0, "Cholesky(jitter=0.0).jitter_");
         fam2e_attributes("Cholesky", state);
-        char text[65];
-        fam2e_digest("Cholesky", family, state, text);
-        if (text[0] != '\0') printf("capi_smoke: digest Cholesky %s\n", text);
-        REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, b, 2, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0,
-                                      sol, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL), "Cholesky.solve with 2 rows");
         OK(mojolearn_member_free(family, state));
-        OK(mojolearn_estimator_new_named("Cholesky", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
-        OK(mojolearn_member_fit(family, state, a, 3, 3, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32,
-                                0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        double ridge = fam2e_scalar("Cholesky", state, "jitter_");
-        CHECK(ridge > 0.0 && ridge < 1e-5, "Cholesky(jitter=None).jitter_ %g (the profile's ridge)", ridge);
-        OK(mojolearn_member_free(family, state));
-        const char *bt[1] = {"x"};
-        int64_t bkk[1] = {FAM2E_T};
-        REFUSED(mojolearn_estimator_new_named("Cholesky", 1, k, bkk, nn, NULL, bt, NULL, &family, &state),
-                "Cholesky(jitter='x')");
-        EXPECT_TEXT("TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None");
     }
 }
 
