@@ -43,3 +43,9 @@ comptime SEAM_KSVM_FP_FIT = 72
 #: a splitter state's spec (core/seam_split.mojo `seam_split_spec_of_handle`, the meta unit: SPLIT's): addresses [the
 #: caller's MselSplitSpec], ints [seam, handle]. Once per construction / set_params of a state whose cv is a splitter.
 comptime SEAM_SPLIT_SPEC = 73
+#: a SEQUENCE classifier's valid-step classes (core/seam_seq_steps.mojo, the unit holding SEQUENCE): addresses [labels,
+#: codes], ints [seam, n, steps, lengths]. Once per such fit.
+comptime SEAM_SEQ_VALID_CLASSES = 74
+#: a SEQUENCE score's step weights: addresses [lengths, the caller's List[Float32]], ints [seam, n, steps, sw,
+#: sw_steps]. Once per such score.
+comptime SEAM_SEQ_STEP_WEIGHTS = 75
