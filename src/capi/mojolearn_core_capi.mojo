@@ -204,7 +204,7 @@ from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
     CAPI_VALUE_TENSORS, CAPI_FUNCTION_SIZE_WORDS, CAPI_MEMBER_RANK_MAX, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS,
     CAPI_SIZE_FIT_OUTPUT, CAPI_VALUE_DATETIMES, CAPI_VALUE_CALLABLE, CAPI_VALUE_LENT, CAPI_DTYPE_NONE,
-    CAPI_VALUE_BYTES, CAPI_ADMIT_RANK_MAX, CAPI_MEMBER_RANK_OUT0,
+    CAPI_VALUE_BYTES, CAPI_ADMIT_RANK_MAX, CAPI_MEMBER_RANK_OUT0, CAPI_X_FORM_WORDS,
 )
 # interface version 13 (lane wire-core; docs/plans/WIRE_WAVE1_CONTRACT.md A3): the array block, admit methods, state
 # outputs, the fit's keyword arrays
@@ -2202,8 +2202,8 @@ def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, r
 
 #: lane thin3-core: capi/mojolearn_core.h MOJOLEARN_FEATURES_VECTOR, the `features` word of a sizing call for a RANK-1 X
 comptime _CAPI_FEATURES_VECTOR = -1
-#: lane thin4-core: capi/mojolearn_core.h MOJOLEARN_X_FORM_WORDS, the form of `mojolearn_member_output_form_x`
-comptime _CAPI_OUTPUT_FORM_X_WORDS = 17
+# (lane thin5-core: `_CAPI_OUTPUT_FORM_X_WORDS` moved to capi/capi_abi.mojo as CAPI_X_FORM_WORDS, the header's
+# MOJOLEARN_X_FORM_WORDS mirror, so the header check ties the two)
 
 
 @export
@@ -2218,6 +2218,7 @@ def mojolearn_member_output_form_x(family: Int, state: Int, op: Int, flags: Int,
     vector X, X's own shape for an elementwise x_lead_rows / x_any_rank answer, else word 3), words 9 .. 16 its extents.
     The caller allocates its dst at words 8 .. 16 (the same C-order bytes as rows x cols): no adapter reshapes an answer
     or an X. Once per sizing call (a few descriptor words read)."""
+    comptime assert CAPI_X_FORM_WORDS == 9 + 8, "form_x: words 0 .. 7, the rank at 8, eight extents at 9 .. 16"
     if form == 0 or x == 0:
         return _arguments("mojolearn_member_output_form_x: form and x must not be NULL")
     if (x_dtype & ADMIT_LAYOUT_STRIDED) == 0:
