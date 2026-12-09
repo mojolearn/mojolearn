@@ -552,6 +552,11 @@ PYTHON_ONLY_KEYS = {
     "split_fields": "Python's list of per-item arrays cut from a RESULT field by its lengths field",
     "item_shapes_from": "Python's list of NumPy arrays each in its own shape (CNNClassifier.weights())",
     "item_keys": "the Python-only containers records / named (dicts per row, a dict of a list read)",
+    # third adapter pass merge (2026-12-10): the core answers a function's state outputs as (family, handle) rows
+    # (rows 16-17); Julia, R, Go and Rust read the rows and no longer read this key; Python, C++, Lean, MATLAB and
+    # Mojo still read it to know WHICH outputs are states (no decision: the family and handle are the core's)
+    "state_family": "names the outputs that are states (their family column is the core's, answered as rows); read "
+                    "by Python, C++, Lean, MATLAB and Mojo as a marker only",
     # thin-core audit (test_python_only_keys_are_marked, 2026-12-09): a dict KEYED by another attribute's values is a
     # presentation of two core reads, not a decision: the core answers both reads (the states / the table, and the
     # key attribute) in one order, and nothing is computed from them

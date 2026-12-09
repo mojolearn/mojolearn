@@ -1456,7 +1456,7 @@ int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int6
 /* lane thin3-core (rows 23, 29): `features` = MOJOLEARN_FEATURES_VECTOR asks the form for a RANK-1 X of `rows` values;
  * the core reads the method's form of it (one row (1, rows) or one column (rows, 1)) and refuses it for a method that
  * states none, so an adapter sends a vector as it holds it with no sizing word of its own. */
-#define MOJOLEARN_FEATURES_VECTOR (-1)
+#define MOJOLEARN_FEATURES_VECTOR -1
 int64_t mojolearn_member_output_form(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t rows,
                                      int64_t features, int64_t targets, int64_t y_dtype, int64_t *form);
 int64_t mojolearn_member_list_counts(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t *counts,
