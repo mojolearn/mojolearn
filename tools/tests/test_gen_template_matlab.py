@@ -202,9 +202,9 @@ def test_container_forms():
     # keyed STATE attribute names its keys attribute (plan `keyed_states`)
     assert "s.container_names" not in schema and "'csr_shape'" not in schema
     assert "s.keyed_names = {'fitters_'};" in schema and "s.keyed_from = {'causes_'};" in schema
-    # a method's one output container stays (K3 (c))
-    assert "'container', struct('container', 'tuple', 'types', {{'int'}}, 'rows', false)" in schema
-    assert schema.count("'container', struct(") == 1
+    # (lane thin5-core D3, fixed at the merge: a method's one output container is the core's nested RESULT too
+    # (member_result_container): no container spec is left in the schema data)
+    assert "'container', struct(" not in schema
     f = {"path": "prep.bin_edges", "module": "prep", "name": "bin_edges", "doc": "Edges.",
          "signature": [{"name": "x", "array": True, "keyword_only": False}],
          "arrays": [{"name": "x", "dtypes": ["F64"], "rank": 2}], "params": [],
