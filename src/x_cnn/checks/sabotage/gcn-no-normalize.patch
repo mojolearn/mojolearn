@@ -1,0 +1,13 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -797,7 +797,8 @@
+     if not sage:
+         slot.improved = w[3] != 0.0
+         slot.add_self_loops = w[4] != 0.0
+-        slot.normalize = w[5] != 0.0
++        # SABOTAGE (coverage-gcn-no-normalize, lane fault-arms): normalize on despite the disabled option
++        slot.normalize = True
+         slot.bias = w[6] != 0.0
+         slot.cached = w[10] != 0.0
+         # weight_ U(-b, b), b the Glorot bound, at counter 0; bias_ zeros

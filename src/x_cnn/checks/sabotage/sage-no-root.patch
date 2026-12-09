@@ -1,0 +1,13 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -807,7 +807,8 @@
+         var code = Int(w[3])
+         slot.aggr = 0 if code == 3 else code
+         slot.normalize = w[4] != 0.0
+-        slot.root = w[5] != 0.0
++        # SABOTAGE (coverage-sage-no-root, lane fault-arms): root_weight on despite the disabled option
++        slot.root = True
+         slot.bias = w[6] != 0.0
+         slot.project = w[7] != 0.0
+         slot.cached = w[11] != 0.0
