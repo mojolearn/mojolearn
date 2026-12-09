@@ -43,7 +43,8 @@ from core.member_abi import (
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT,
+    SchemaValue, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_INT,
+    SCHEMA_VALUE_TEXT,
 )
 from core.member_state_ops import member_state_fit
 from core.member_state_table import member_state_find
@@ -111,6 +112,15 @@ def put_handle(mut kw: Kw, key: String, handle: Int):
     var handles: List[Int64] = [Int64(handle)]
     kw.keys.append(key)
     kw.values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]()))
+
+
+def put_handles(mut kw: Kw, key: String, handles: List[Int]):
+    """An estimator-list keyword (Sequential.parallel(*branches)): the C handles in order."""
+    var words = List[Int64](capacity=len(handles))
+    for i in range(len(handles)):  # small-loop(a few branches)
+        words.append(Int64(handles[i]))
+    kw.keys.append(key)
+    kw.values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, words^, List[String]()))
 
 
 def kw_int(key: String, v: Int) -> Kw:
@@ -340,7 +350,8 @@ def pc_fit(handle: Int, x: List[Float32], rows: Int, cols: Int, steps: Int, y: L
     else:
         call.x = MemberMatrix()
     if len(codes) > 0:
-        call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
+        # int32 labels: one per row (y_cols 0 or 1), or a (rows, y_cols) matrix (token targets)
+        call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes) // max(y_cols, 1), max(y_cols, 1), MEMBER_I32)
     elif len(y) > 0:
         call.y = MemberMatrix(Int(y.unsafe_ptr()), len(y) // max(y_cols, 1), max(y_cols, 1), MEMBER_F32)
     else:
@@ -408,6 +419,29 @@ def predict(handle: Int, x: List[Float32], rows: Int, cols: Int, steps: Int) rai
     var out = pc_call(handle, String("predict"), x, rows, cols, steps, kw, block)
     require(len(out) > 0, "predict answered no field")
     return f64s(out[0])
+
+
+def predict_lengths(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, steps: Int,
+                    lengths: List[Int]) raises -> List[Float64]:
+    """predict / predict_proba(X, lengths=...) (the method's array block: [0] lengths, [1] graph, [2] graph_weight)."""
+    var block = Block()
+    block.i64(lengths, ints1(len(lengths)))
+    var out = pc_call(handle, method, x, rows, cols, steps, Kw(), block)
+    require(len(out) > 0, method + " answered no field")
+    return f64s(out[0])
+
+
+def fit_lengths(handle: Int, x: List[Float32], rows: Int, cols: Int, steps: Int, y: List[Float32], y_cols: Int,
+                codes: List[Int32], lengths: List[Int], epochs: Int, batch: Int, seed: Int) raises:
+    """fit(X, y, epochs=, batch_size=, seed=, lengths=) (the fit's array block: [0] lengths)."""
+    var kw = Kw()
+    kw.put_int("epochs", epochs)
+    if batch > 0:
+        kw.put_int("batch_size", batch)
+    kw.put_int("seed", seed)
+    var block = Block()
+    block.i64(lengths, ints1(len(lengths)))
+    pc_fit(handle, x, rows, cols, steps, y, y_cols, codes, kw, block)
 
 
 def predict_field(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, steps: Int,
