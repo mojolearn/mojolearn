@@ -1473,10 +1473,8 @@ def method_lines(e, m):
     if sd and form == "named":
         # parity-nn W-NN16 (lane parity): the answer as Python's one state dict (export_state / state_dict)
         call = "_state_dict_out(%s, %r, %r)" % (call, sd.get("text"), tuple(sd.get("arrays") or ()))
-    ragged_out = m.get("python_ragged_output") or {}
-    if form == "named" and ragged_out.get("values") and ragged_out.get("counts"):
-        # parity-classic W3 (lane parity): Python's list of tuples from the RESULT's flat values cut by its counts
-        call = "self._ragged_out(%s, %r, %r)" % (call, ragged_out["values"], ragged_out["counts"])
+    # (Deleted, lane thin4-core D1 g: `self._ragged_out`; the core answers "python_ragged_output" as the list of
+    # tuples, core/member_result.mojo `member_result_cut_by`: the slot reads the nesting, flat=True)
     # lane parity-wiring round 2: an output container (plan.container_of: Session.shape a tuple of ints) and Python's
     # answer form of the call (the manifest's "python_answer": self / None / a dict of ints / shaped draws)
     outs_c = [o for o in m.get("outputs", []) if o.get("container_form")]
@@ -1907,7 +1905,8 @@ def slot_lines(e, m):
         windows = {mm["iterated"]["window"] for mm in e.get("offered_methods", ())
                    if isinstance(mm.get("iterated"), dict) and mm["iterated"].get("window")}
         extra.append("flat=True" if m["name"] in windows else "flat='iter'")
-    elif m.get("answer_pair"):
+    elif m.get("answer_pair") or (m.get("python_ragged_output") or {}).get("counts"):
+        # (lane thin4-core D1 g: a ragged output is the core's list of tuples, read by the one nested reader too)
         # lane thin4-core (D1 f; was `_shaped`'s key): the core answers the pair (first, {name: value}) in its nesting
         extra.append("flat=True")
     if m.get("protocol"):
@@ -2350,10 +2349,8 @@ def class_lines(e):
                 else:
                     out[-1] = "%s = _Contained(%r, %s, 'dict', %r, False, %r)" % (
                         head, a["name"], expr, tuple(a.get("item_types") or ()), keyed)
-            if isinstance(a.get("split_fields"), list):
-                # lane wiring-core (parity-main G16 W5): a RESULT's flat field cut by its lengths field into a list
-                head, expr = out[-1].split(" = ", 1)
-                out[-1] = "%s = _SplitFields(%s, %r, %r)" % (head, expr, a["split_fields"][0], a["split_fields"][1])
+            # (Deleted, lane thin4-core D1 d: the "split_fields" wrapper `_SplitFields`; the core cuts the RESULT
+            # attribute's values by its lengths into the list, SchemaAttribute.split_values / split_lengths)
             # (Deleted, lane leftovers-b: the "spelling_of" wrapper `_SpellingOf`; the core answers the parameter as
             # given, SchemaAttribute.spelling_of, core/member_schema_run.mojo `_given_spelling`)
             if a.get("live"):
@@ -2479,7 +2476,7 @@ def estimators_py(plans):
             # lane wiring-core: a method's Python answer forms (lane thin4-core D1 a / f: the rank forms and `_shaped`
             # are the core's)
             "                       _answer_form, _kw_given,",
-            "                       _structured_y, _SplitFields, _keyed,",
+            "                       _structured_y, _keyed,",
             # lane old-python-core r2 F3: python_answer "steps" (a lazy iterator of (step, item))
             "                       _steps_answer,",
             # lane old-python-core r2 F4: python_answer "torch" (ImportedProgram.run_torch). Lane parity-tests

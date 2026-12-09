@@ -21,6 +21,7 @@ from std.memory import unsafe_memcpy
 from core.member_abi import MemberMatrix, MEMBER_HOME_HOST, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_STEPS_RANK4_BASE
 from core.result_store import ResultArray
 from core.result_store import ResultNesting  # audit runtime-decisions: the list-of-arrays result form
+from core.member_abi import MEMBER_F64  # lane thin4-core: float64 counts of a cut (member_result_cut_by)
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
 from core.member_labels import MemberLabels, member_labels_text_values, member_labels_decode_rows
 from core.sparse_admit import SparseDesc, SparseCsr32
@@ -369,6 +370,91 @@ def member_result_shaped_by(mut field: ResultArray, extents: MemberMatrix) raise
         raise Error("RuntimeError: mojolearn core: the extents of " + field.name + " cover " + String(total)
             + " values, the field holds " + String(field.count()))
     member_result_reshape(field, dims^)
+
+
+def member_result_cut_by(mut result: List[ResultArray], values: String, counts: String, leaf_tuple: Bool) raises:
+    """THE CUT BY COUNTS (lane thin4-core, D1 d / g; was python_capi `_split_by` / `_SplitFields` (MultiOutputClassifier
+    .classes_ cut by class_counts) and `_Estimator._ragged_out` (MultiLabelBinarizer.inverse_transform's labels cut by
+    the per-row counts)): the field `values` (numbers, or TEXT values) cut into the list of its parts "<j>", part j the
+    counts[j] values after the earlier parts', and the `counts` field removed. "@nesting" declares the root a LIST of
+    len(counts); with `leaf_tuple` each part a TUPLE of its values (Python's tuple of labels), else each an array. Counts
+    that are negative or do not cover the field are refused in words. Once per such answer; each value copied once."""
+    var at_v = -1
+    var at_c = -1
+    for f in range(len(result)):  # small-loop(the fields of one result)
+        if result[f].name == values:
+            at_v = f
+        elif result[f].name == counts:
+            at_c = f
+    if at_v < 0 or at_c < 0:
+        raise Error("RuntimeError: mojolearn core: the cut of " + values + " by " + counts + " lacks a field")
+    var sizes = List[Int]()
+    var c = result[at_c].count()
+    var cp = Int(result[at_c].data.unsafe_ptr())
+    for j in range(c):  # native data loop (the counts: one per part)
+        var k: Int
+        if result[at_c].dtype == MEMBER_I64:
+            k = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=cp)[j])
+        elif result[at_c].dtype == MEMBER_I32:
+            k = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=cp)[j])
+        elif result[at_c].dtype == MEMBER_F64:
+            k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=cp)[j])
+        else:
+            raise Error("RuntimeError: mojolearn core: the counts " + counts + " are not integers")
+        if k < 0:
+            raise Error("RuntimeError: mojolearn core: " + counts + " holds a negative count")
+        sizes.append(k)
+    _ = len(result[at_c].data)  # read through `cp` above
+    var total = 0
+    for j in range(len(sizes)):  # small-loop(the parts)
+        total += sizes[j]
+    ref whole = result[at_v]
+    var n = whole.count()
+    if total != n:
+        raise Error("RuntimeError: mojolearn core: the counts " + counts + " cover " + String(total) + " of the "
+            + String(n) + " values of " + values)
+    var parts = List[ResultArray](capacity=len(sizes))
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(whole.data.unsafe_ptr()))
+    if whole.dtype == SCHEMA_DTYPE_TEXT:
+        # TEXT values (NUL-ended, back to back): part j the bytes of its counts[j] values, their NULs kept
+        var at = 0
+        for j in range(len(sizes)):  # native data loop (the parts: their values' bytes, once)
+            var bytes = List[UInt8]()
+            var left = sizes[j]
+            while left > 0 and at < len(whole.data):  # driver-loop: over this part's values
+                bytes.append(src[at])
+                if src[at] == 0:
+                    left -= 1
+                at += 1
+            if len(bytes) == 0:
+                bytes.append(UInt8(0))  # (an empty part: no value, one byte of storage)
+            parts.append(ResultArray(String(j), SCHEMA_DTYPE_TEXT, 1, sizes[j], 0, bytes^))
+    else:
+        var item = whole.byte_count() // max(n, 1)
+        var start = 0
+        for j in range(len(sizes)):  # native data loop (the parts: one memcpy each)
+            var k = sizes[j]
+            var data = List[UInt8](length=max(k * item, 8), fill=UInt8(0))
+            if k > 0:
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())),
+                              src=src + start * item, count=k * item)
+            parts.append(ResultArray(String(j), whole.dtype, 1, k, 0, data^))
+            start += k
+    _ = len(whole.data)  # read through `src` above
+    var out = List[ResultArray](capacity=len(result) + len(parts) + 1)
+    for f in range(len(result)):  # small-loop(the fields beside the cut pair)
+        if f != at_v and f != at_c:
+            out.append(result[f].copy())
+    var nesting = ResultNesting()
+    for j in range(len(parts)):  # small-loop(the parts, each a tuple leaf when asked)
+        if leaf_tuple:
+            nesting.as_tuple(String(j), sizes[j])
+        out.append(parts[j].copy())
+    nesting.as_list(String(""), len(parts))
+    var declared = nesting.fields()
+    for d in range(len(declared)):  # small-loop(the three nesting fields)
+        out.append(declared[d].copy())
+    result = out^
 
 
 def member_result_pair_dict(mut result: List[ResultArray], first: String, names: List[String]) raises:

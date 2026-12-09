@@ -1357,6 +1357,11 @@ struct SchemaMethod(Copyable, Movable):
     # length test per RESULT call) and the outputs of the dict, in its key order
     var pair_first: String
     var pair_dict: List[String]
+    # lane thin4-core (D1 g; was python_capi `_Estimator._ragged_out`, schema "python_ragged_output"): the values output
+    # cut by the per-row counts output into the list of their tuples (core/member_result.mojo `member_result_cut_by`);
+    # "" none: one length test per RESULT call
+    var cut_values: String
+    var cut_counts: String
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1459,6 +1464,8 @@ struct SchemaMethod(Copyable, Movable):
         self.out_given_text = List[String]()
         self.pair_first = String("")
         self.pair_dict = List[String]()
+        self.cut_values = String("")
+        self.cut_counts = String("")
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")
@@ -1623,6 +1630,11 @@ struct SchemaAttribute(Copyable, Movable):
     # effective_metric_ 'L2' for metric='L2', origin/main bindings/radius_estimators_door.mojo `_effective_metric`);
     # "" none. GEN: "spelling_of"
     var spelling_of: String
+    # lane thin4-core (D1 d; was python_capi `_SplitFields`, schema "split_fields": [values, lengths]): a RESULT
+    # attribute whose values field the core cuts by its lengths field into the list of per-item arrays
+    # (MultiOutputClassifier.classes_ by class_counts; core/member_result.mojo `member_result_cut_by`); "" none
+    var split_values: String
+    var split_lengths: String
     # lane adapters-thin (rows 3-5; capi MOJOLEARN_PRESENT_RESULT, core/member_container_result.mojo): THE CONTAINER the
     # core answers the read in (SCHEMA_CONTAINER_*; 0 none: a plain read), each item's type (SCHEMA_ITEM_*, cycled;
     # empty: as read), one container per row (`container_rows`, its width `container_width`, 0: the read's columns or
@@ -1681,6 +1693,8 @@ struct SchemaAttribute(Copyable, Movable):
         self.shape_block = -1
         self.positions = False
         self.spelling_of = String("")
+        self.split_values = String("")
+        self.split_lengths = String("")
 
 
 #: SchemaAttribute.present_bits (lane parity-wiring; tools/ops/gen_member_schema.py ATTRIBUTE_KEYS of the same names)

@@ -122,6 +122,7 @@ from core.member_result import member_result_list_dsts_ready  # lane thin3-core:
 from core.member_result import member_result_text_value  # lane thin2-core (row 32): a U8 output's text form
 from core.member_result import member_result_text_join  # lane thin3-core: a TEXT output's values joined
 from core.member_result import member_result_pair_dict  # lane thin4-core (D1 f): the pair answer (first, {dict})
+from core.member_result import member_result_cut_by  # lane thin4-core (D1 d / g): a values field cut by its counts
 from core.member_abi import MEMBER_BOOL  # lane thin2-core (row 32): a "bool" U8 output's dtype
 from core.member_schema_types import SCHEMA_VALUE_FLOAT  # lane thin4-core (D1 f): a given float parameter's field
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
@@ -2752,6 +2753,10 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
         # the list of (train, test) pairs, cut by the core (was every adapter's cut by train_ends / test_ends). Once
         # per window call; one Bool test for every other RESULT
         member_result_pairs(result, method.out_names[0], method.out_names[2])
+    if method.cut_values.byte_length() > 0:
+        # lane thin4-core (D1 g; was python_capi `_Estimator._ragged_out`): the values cut by the per-row counts into
+        # the list of their tuples (MultiLabelBinarizer.inverse_transform). One length test for every other RESULT
+        member_result_cut_by(result, method.cut_values, method.cut_counts, True)
     if method.pair_first.byte_length() > 0:
         # lane thin4-core (D1 f; was python_capi `_shaped`'s key): the answer as the pair (first, {name: value}), the
         # core's nesting (Generator.dropout's (y, key)). One length test for every other RESULT

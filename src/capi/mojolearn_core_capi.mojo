@@ -278,6 +278,7 @@ from core.member_present import member_present_keeps_label_dtype  # lane doors-d
 from core.member_present_entry import member_present_output, member_present_output_into, PRESENT_CALL_RESULT
 from core.member_result import member_result_form, member_result_text_labels
 from core.member_result import member_result_reshape  # lane thin4-core (D1 a): a RESULT answer in X's terms
+from core.member_result import member_result_cut_by  # lane thin4-core (D1 d): a RESULT attribute's split_fields
 # lane core-state (rows 15, 19, 21, 28, 29, 31): the state blob, the class-checked load, clone, the one-call
 # construction, CausalLM.blocks, the settings a restore carries
 from core.member_meta_archive import meta_state_save_into, meta_state_load, meta_model_load_as
@@ -4117,6 +4118,11 @@ def mojolearn_estimator_result(state: Int, name: Int, result: Int) abi("C") -> I
             # the NEW states the RESULT holds are the caller's only once it has the handle: a refused mint (the result
             # store full) frees them (lane AUDIT-W2-CAPI: they leaked)
             var made = _result_states(meta_arrays, asked)
+            if contained >= 0 and e.attributes[contained].split_values.byte_length() > 0:
+                # lane thin4-core (D1 d; was python_capi `_SplitFields`): the values field cut by its lengths into the
+                # list of per-item arrays (MultiOutputClassifier.classes_ by class_counts); one length test otherwise
+                member_result_cut_by(meta_arrays, e.attributes[contained].split_values,
+                                     e.attributes[contained].split_lengths, False)
             member_result_form(meta_arrays, asked)  # interface version 14 (core-labels-out W4): "@form" words
             try:
                 _put(result, result_mint(-1, meta_arrays^))

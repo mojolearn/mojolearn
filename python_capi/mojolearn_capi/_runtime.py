@@ -4199,40 +4199,10 @@ def _wp_node(path, data):
 # outputs of the call ("given", core/member_host_door.mojo `_given_field`), every field in its order: "dict_of".)
 
 
-def _split_by(flat, lengths, minus=0, ends=False):
-    """A flat output cut into a list of per-item arrays by its lengths output (each length less `minus`: CSI's edges
-    are bins + 1 per feature when its lengths count bins; lane parity-wiring, Andrew's list form); with `ends` (lane
-    wiring-core, "split_ends") the output holds each item's END instead (cross_validate's indices, default_folds).
-    Views, no copy."""
-    out, at = [], 0
-    marks = lengths.tolist() if hasattr(lengths, "tolist") else list(lengths)
-    if ends == "offsets":
-        marks = marks[1:]  # (CSR offsets: a leading 0, then each item's end: butina_clustering)
-    for n in marks:
-        n = int(n) - at if ends else int(n) - int(minus or 0)
-        out.append(flat[at:at + n])
-        at += n
-    return out
-
-
-class _SplitFields:
-    """Lane wiring-core (parity-main G16 W5, the manifest's "split_fields" [values, lengths]): a RESULT attribute whose
-    flat `values` field is cut by its `lengths` field into a list of per-item arrays (MultiOutputClassifier.classes_:
-    one array per output). Views, nothing computed."""
-
-    def __init__(self, inner, values, lengths):
-        self.inner = inner
-        self.values = values
-        self.lengths = lengths
-        self.__doc__ = getattr(inner, "__doc__", None)
-
-    def __get__(self, obj, cls=None):
-        if obj is None:
-            return self
-        v = self.inner.__get__(obj, cls)
-        if v is None:
-            return None
-        return _split_by(_field(v, self.values), _field(v, self.lengths))
+# (Deleted, lane thin4-core D1 d: `_split_by` and `_SplitFields`, a RESULT attribute's values cut by its lengths
+# (MultiOutputClassifier.classes_ by class_counts); the core answers the list, SchemaAttribute.split_values /
+# split_lengths, core/member_result.mojo `member_result_cut_by`. Its last other caller, `_answer_form`'s
+# "tuple_of_tuples", went in D1 c.)
 
 
 # (Deleted, lane adapters-thin row 1: `_split_cols`; the core cuts a several-output answer, core/member_host_door.mojo)
@@ -5389,19 +5359,8 @@ class _Estimator:
         for message, category in self._notices(h):
             warnings.warn(message, category, stacklevel=stacklevel + 1)
 
-    def _ragged_out(self, result, values, counts):
-        """parity-classic W3 (lane parity; manifest "python_ragged_output": MultiLabelBinarizer.inverse_transform):
-        the RESULT's flat LABELS `values` (ABI 14, core-labels-out row 6: the core decodes them) cut by its per-row
-        `counts` into Python's list of tuples. Layout only: one pass over the counts."""
-        labels = getattr(result, values)
-        sizes = getattr(result, counts)
-        labels = labels.tolist() if hasattr(labels, "tolist") else list(labels)
-        sizes = sizes.tolist() if hasattr(sizes, "tolist") else list(sizes)
-        out, at = [], 0
-        for size in sizes:  # driver-loop: over the result's rows (the list Python returns)
-            out.append(tuple(labels[at:at + size]))
-            at += size
-        return out
+    # (Deleted, lane thin4-core D1 g: `_ragged_out`, MultiLabelBinarizer.inverse_transform's labels cut by the per-row
+    # counts; the core answers the list of tuples, core/member_result.mojo `member_result_cut_by`.)
 
     def _notices(self, h):
         """The warnings a fit left (mojolearn_estimator_notice) with their Python warning class, in Python's order."""

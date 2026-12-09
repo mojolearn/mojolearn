@@ -5261,6 +5261,11 @@ def estimator_lines(i, e, texts, hooks, finishes):
             # lane leftovers-b (parity-main G07 W2; SchemaAttribute.spelling_of): the core answers the named parameter
             # as given when it is the code's word up to case (was the Python adapter's `_SpellingOf`)
             body.append("    a%d.spelling_of = %s" % (k, mojo_str(a["spelling_of"])))
+        if isinstance(a.get("split_fields"), list) and len(a["split_fields"]) == 2:
+            # lane thin4-core (D1 d; was python_capi `_SplitFields`): a RESULT attribute's values field cut by its
+            # lengths field into the list of per-item arrays (SchemaAttribute.split_values / split_lengths)
+            body.append("    a%d.split_values = %s" % (k, mojo_str(a["split_fields"][0])))
+            body.append("    a%d.split_lengths = %s" % (k, mojo_str(a["split_fields"][1])))
         if "shape_block" in a:
             # parity-large-c W5 (SchemaAttribute.shape_block): the state's full shape of the attribute
             body.append("    a%d.shape_block = %d" % (k, _block_number(a["shape_block"], _ABI)))
@@ -5372,6 +5377,12 @@ def method_pass3_lines(e, m, k, texts):
     if m.get("pairs"):
         # lane thin2-core (THE PAIRS FORM): the core answers the splits as the list of (first, second) pairs
         out.append("    m%d.fold_pairs = True" % k)
+    ro = m.get("python_ragged_output")
+    if isinstance(ro, dict) and ro.get("values") and ro.get("counts"):
+        # lane thin4-core (D1 g; was python_capi `_Estimator._ragged_out`): the values output cut by the per-row counts
+        # output into the list of their tuples (core/member_result.mojo `member_result_cut_by`, leaf tuples)
+        out.append("    m%d.cut_values = String(%s)" % (k, mojo_str(ro["values"])))
+        out.append("    m%d.cut_counts = String(%s)" % (k, mojo_str(ro["counts"])))
     if isinstance(m.get("answer_pair"), dict):
         # lane thin4-core (D1 f; was python_capi `_shaped`'s key): the answer as (first, {name: value})
         out.append("    m%d.pair_first = String(%s)" % (k, mojo_str(m["answer_pair"]["first"])))

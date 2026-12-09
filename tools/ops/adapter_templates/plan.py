@@ -546,7 +546,7 @@ PYTHON_ONLY_KEYS = {
                  "C NUMBERS value no longer carries",
     "python_var_kwargs": "Python's **name for a dict parameter",
     # attribute keys
-    "split_fields": "Python's list of per-item arrays cut from a RESULT field by its lengths field",
+    # (lane thin4-core D1 d: "split_fields" moved to CORE_READ_KEYS)
     "item_shapes_from": "Python's list of NumPy arrays each in its own shape (CNNClassifier.weights())",
     "item_keys": "the Python-only containers records / named (dicts per row, a dict of a list read)",
     # third adapter pass merge (2026-12-10): the core answers a function's state outputs as (family, handle) rows
@@ -641,6 +641,10 @@ CORE_READ_KEYS = {
     "x_lead_rows": "capi `_strided_in` / `_x_form_rows`: X (..., d) as its leading rows, the answer in X's shape",
     # lane thin4-core (D1 f): a RESULT output the core answers from the class's constant or a construction parameter
     "given": "core/member_host_door.mojo `_given_field` (SchemaMethod.out_given_*)",
+    # lane thin4-core (D1 d / g): the cut by counts (core/member_result.mojo `member_result_cut_by`)
+    "split_fields": "capi mojolearn_estimator_result: a RESULT attribute's values cut by its lengths into the list",
+    "python_ragged_output": "core/member_host_door.mojo: a method's values cut by its per-row counts into the list of "
+                            "tuples (SchemaMethod.cut_values / cut_counts)",
 }
 
 
