@@ -239,8 +239,11 @@ def _iforest() raises:
     loaded.fit(other, 8, 2)
     var fresh = IsolationForest(n_estimators=10, random_state=Optional[Int](0))
     fresh.fit(other, 8, 2)
-    require(same_f32(loaded.decision_function(other, 8, 2), fresh.decision_function(other, 8, 2)),
-            "a refit of a loaded forest differs from a fresh fit")
+    var d1 = loaded.decision_function(other, 8, 2)
+    var d2 = fresh.decision_function(other, 8, 2)
+    require(len(d1) == len(d2), "a refit of a loaded forest answers another size")
+    for i in range(len(d1)):  # small-loop(fixture rows)
+        require(d1[i] == d2[i], "a refit of a loaded forest differs from a fresh fit at row " + String(i))
 
 
 def _kernel_ridge() raises:

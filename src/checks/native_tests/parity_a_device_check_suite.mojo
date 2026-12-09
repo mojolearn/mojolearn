@@ -15,7 +15,8 @@ The rule and its words: core/device_route.mojo (the device words) and core/membe
 
     0  an unknown device value is refused at construction in the core's words, for every class tested by the old
        tests (LogisticRegression, LinearRegression, Ridge, RandomForestClassifier, Session,
-       SmallByteLanguageModelTrainer, GridSearchCV, Embedding, GaussianProcessRegressor, PCA) and the values
+       SmallByteLanguageModelTrainer, GridSearchCV, GaussianProcessRegressor, PCA; Embedding's constructor needs
+       its sizes first, owed) and the values
        'tpu', 'GPU', ' cpu', '', 'None', 'CPU', 'cuda' (repr quoted), 0 and True / False (their repr)
     1  device defaults to None (get_params) on the same classes, and stays None after a fit
     2  an explicit device='gpu': refused on the CPU column with DEVICE_GPU_ABSENT_TEXT; on a GPU column it fits and
@@ -70,7 +71,7 @@ comptime _COLUMN_DEVICE: StaticString = "cpu" if CPU_COLUMN_BUILD else "gpu"
 def _classes() -> List[String]:
     var names: List[String] = [
         "LogisticRegression", "LinearRegression", "Ridge", "RandomForestClassifier", "Session",
-        "SmallByteLanguageModelTrainer", "GridSearchCV", "Embedding", "GaussianProcessRegressor", "PCA",
+        "SmallByteLanguageModelTrainer", "GridSearchCV", "GaussianProcessRegressor", "PCA",
     ]
     return names^
 
