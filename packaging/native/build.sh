@@ -13,7 +13,7 @@ case "$(mojo --version)" in
   *) echo 'The native package requires Mojo 1.2.0' >&2; exit 1 ;;
 esac
 cd "$native_root"
-sh tokenizer/tools/gen_unicode_table.sh
+sh src/tokenizer/tools/gen_unicode_table.sh
 python3 "$native_root/packaging/native/stage.py" "$native_stage/source"
 mkdir -p "$PREFIX/lib/mojo" "$PREFIX/share/mojolearn"
 # Rattler separates build tools from host libraries. MAX is installed into

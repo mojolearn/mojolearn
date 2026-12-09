@@ -10,6 +10,9 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+#: The Mojo import root (2026-12-09, the move under src/): every source path below, the entry points of
+#: entrypoints.txt and the staged package's layout are relative to it, as the imports are.
+SRC = ROOT / "src"
 sys.path.insert(0, str(ROOT / "tools"))
 from bincache import EXTERNAL_TOP, parse_imports, resolve  # noqa: E402
 
@@ -120,12 +123,15 @@ def namespace(text, path, local_roots):
 
 
 def stage(root, destination):
+    # `root` is the repository; the sources are read from its import root, root/src (entrypoints.txt lists
+    # import-root-relative modules).
+    src = root / "src"
     # Refuse an existing directory: stale sources must never enter a new artifact.
     destination.mkdir(parents=True, exist_ok=False)
     entries = [line.strip() for line in (root / "packaging/native/entrypoints.txt").read_text().splitlines()
                if line.strip() and not line.lstrip().startswith("#")]
-    paths = sources(root, entries)
-    local_roots = {path.relative_to(root).parts[0] for path in paths}
+    paths = sources(src, entries)
+    local_roots = {path.relative_to(src).parts[0] for path in paths}
     records = []
     package = destination / "mojolearn"
     package.mkdir()
@@ -137,7 +143,7 @@ def stage(root, destination):
         'from .checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST\n'
     )
     for path in paths:
-        rel = path.relative_to(root)
+        rel = path.relative_to(src)
         original = path.read_text()
         relocated = namespace(original, rel, local_roots)
         if rel == Path("core/package_profile.mojo"):
