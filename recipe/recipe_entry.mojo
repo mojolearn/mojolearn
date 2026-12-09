@@ -43,7 +43,9 @@ from core.member_schema_text import schema_float_repr, schema_parse_float
 from core.native_archive_write import NativeArchiveMember, archive_owned
 from core.archive_member_common import archive_zip_bytes
 from core.sha256 import sha256_hex
-from sequence.sequential_member import sequential_recipe_into
+# NnSequential's recipe words through its unit's seam (sub-lane split-stack-nn: once per recipe call; the direct call in
+# the single library)
+from sequence.seam_nn_sequential import seam_sequential_recipe_into as sequential_recipe_into
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, JSON_NUMBER, JSON_TRUE, JSON_FALSE, json_parse, json_add_null,
     json_add_bool, json_add_number, json_add_string, json_add_array, json_add_object, json_push, json_put,

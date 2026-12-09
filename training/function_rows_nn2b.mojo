@@ -18,15 +18,14 @@ wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from training.fn_entry_nn2b import nn2b_fn_entry_v1, NN2B_FN_ABI, NN2B_FN_OPERATION_COUNT
-from training.host.native_primitive_dispatch import host_primitive_v1
-from training.native_primitive_dispatch import native_primitive_v1
-from training.host.optimizer_native import optimizer_host_v1
-from training.optimizer_native_gpu import optimizer_gpu_v1
-from sequence.model_host_dispatch import model_native_v1 as nn2b_seq_host_v1
-from sequence.model_device_dispatch import model_native_v1 as nn2b_seq_device_v1
-
-from autograd.import_entry_nn2b2 import nn2b2_import_entry_v1, NN2B2_IMPORT_ABI, NN2B2_IMPORT_OPERATION_COUNT
+from training.fn_entry_nn2b_words import NN2B_FN_ABI, NN2B_FN_OPERATION_COUNT
+from autograd.import_entry_nn2b2_words import NN2B2_IMPORT_ABI, NN2B2_IMPORT_OPERATION_COUNT
+# the stack's tables (the column's, chosen inside each getter) through the nn stack's seam (sub-lane split-stack-nn:
+# once per function plan; the same pointers in the single library)
+from autograd.seam_nnrt_entries import (
+    nnrt_entry_nn2b_fn, nnrt_entry_train_primitive, nnrt_entry_optimizer, nnrt_entry_seq_model,
+    nnrt_entry_nn2b2_import,
+)
 
 #: the tables this file routes, for the refusal's words (one line). Lane nn2b2: the import functions' table
 #: (autograd/import_entry_nn2b2.mojo: import_model, importers.onnx.read), one entry for both columns (the session's
@@ -51,16 +50,11 @@ def fn_nn2b_route(table: String) raises -> FunctionRoute:
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     if table == NN2B_FN_ABI:
-        var route = FunctionRoute(EntryRef(nn2b_fn_entry_v1, entry_ref_word(m, v, NN2B_FN_OPERATION_COUNT)))
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.companion(_PRIMITIVE_SLOT, host_primitive_v1)
-            route.companion(_OPTIMIZER_SLOT, optimizer_host_v1)
-            route.companion(_SEQUENCE_SLOT, nn2b_seq_host_v1)
-        else:
-            route.companion(_PRIMITIVE_SLOT, native_primitive_v1)
-            route.companion(_OPTIMIZER_SLOT, optimizer_gpu_v1)
-            route.companion(_SEQUENCE_SLOT, nn2b_seq_device_v1)
+        var route = FunctionRoute(EntryRef(nnrt_entry_nn2b_fn(), entry_ref_word(m, v, NN2B_FN_OPERATION_COUNT)))
+        route.companion(_PRIMITIVE_SLOT, nnrt_entry_train_primitive())
+        route.companion(_OPTIMIZER_SLOT, nnrt_entry_optimizer())
+        route.companion(_SEQUENCE_SLOT, nnrt_entry_seq_model())
         return route^
     if table == NN2B2_IMPORT_ABI:
-        return FunctionRoute(EntryRef(nn2b2_import_entry_v1, entry_ref_word(m, v, NN2B2_IMPORT_OPERATION_COUNT)))
+        return FunctionRoute(EntryRef(nnrt_entry_nn2b2_import(), entry_ref_word(m, v, NN2B2_IMPORT_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no NN2b function row for table '" + table + "'")

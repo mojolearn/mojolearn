@@ -60,16 +60,16 @@ from autograd.model_verify_report import (
     VerifyGiven, VERIFY_REPORT_FORMAT, verify_compare_text, verify_payload_text,
 )
 from autograd.program_save import program_verify_report
-from sequence.sequential_member import sequential_file_report
+# a Sequential file's report through the unit holding NnSequential (sub-lane split-stack-nn: once per verify_model call;
+# the direct call in the single library)
+from sequence.seam_nn_sequential import seam_sequential_file_report as sequential_file_report
 
-comptime MODEL_VERIFY_ABI = "mojolearn.model_verify.v1"
-comptime MODEL_VERIFY_OP_VERIFY = 0
-comptime MODEL_VERIFY_OPERATION_COUNT = 1
-comptime MODEL_VERIFY_ADDRESSES = 4
-comptime MODEL_VERIFY_INTS = 6
-comptime MODEL_VERIFY_FLOATS = 0
-#: The operation list a later tool reads (code, public name, the float word's parameter).
-comptime MODEL_VERIFY_OPERATIONS_TEXT = "0 verify_model -"
+# the table's words: moved unchanged to the leaf autograd/model_verify_words.mojo (sub-lane split-stack-nn: the route row
+# names them without compiling this entry)
+from autograd.model_verify_words import (
+    MODEL_VERIFY_ABI, MODEL_VERIFY_OP_VERIFY, MODEL_VERIFY_OPERATION_COUNT, MODEL_VERIFY_ADDRESSES, MODEL_VERIFY_INTS,
+    MODEL_VERIFY_FLOATS, MODEL_VERIFY_OPERATIONS_TEXT,
+)
 #: bindings/mojolearn/_verify_model.py SIDECAR_SUFFIX
 comptime MODEL_VERIFY_SIDECAR = ".verify.json"
 #: the install's execution device word of a report made through C (Python's "default": the library's own column)

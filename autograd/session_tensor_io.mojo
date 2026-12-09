@@ -35,7 +35,10 @@ from sequence.ops import FP
 from autograd.rankn import ShapeN
 from autograd.tape import Tensor
 from autograd.ops_api import OpsSession
-from autograd.session_member import _lookup, _SlotPtr, SESSION_FAMILY, SESSION_KIND_SESSION
+# the session store and words from their leaves (sub-lane split-stack-nn: a layer resolves the session handle without
+# compiling the session member; the same store, a named shared slot)
+from autograd.session_store import _lookup, _SlotPtr
+from autograd.session_words import SESSION_FAMILY, SESSION_KIND_SESSION
 
 
 def _session_address_try(handle: Int) raises -> Tuple[Int, Int]:

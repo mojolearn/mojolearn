@@ -9,10 +9,12 @@ core/function_route.mojo `_rows_route` (nn1-RESULT.md WIRING). No state (a plan 
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from autograd.session_member import (
-    nn1_gradcheck_entry_v1, NN1_GRADCHECK_ABI, NN1_GRADCHECK_OPERATION_COUNT, nn1_seal_entry_v1, NN1_SEAL_ABI,
-    NN1_SEAL_OPERATION_COUNT,
+# the tables' words from the leaf, the entries through the nn stack's seam (sub-lane split-stack-nn: once per
+# function plan; the same pointers in the single library)
+from autograd.session_words import (
+    NN1_GRADCHECK_ABI, NN1_GRADCHECK_OPERATION_COUNT, NN1_SEAL_ABI, NN1_SEAL_OPERATION_COUNT,
 )
+from autograd.seam_nnrt_entries import nnrt_entry_nn1_gradcheck, nnrt_entry_nn1_seal
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_NN1_ROUTE_TABLES = "mojolearn.nn.gradcheck.v1, mojolearn.nn.batch_source_seal.v1"
@@ -29,7 +31,7 @@ def fn_nn1_route(table: String) raises -> FunctionRoute:
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     if table == NN1_GRADCHECK_ABI:
-        return FunctionRoute(EntryRef(nn1_gradcheck_entry_v1, entry_ref_word(m, v, NN1_GRADCHECK_OPERATION_COUNT)))
+        return FunctionRoute(EntryRef(nnrt_entry_nn1_gradcheck(), entry_ref_word(m, v, NN1_GRADCHECK_OPERATION_COUNT)))
     if table == NN1_SEAL_ABI:
-        return FunctionRoute(EntryRef(nn1_seal_entry_v1, entry_ref_word(m, v, NN1_SEAL_OPERATION_COUNT)))
+        return FunctionRoute(EntryRef(nnrt_entry_nn1_seal(), entry_ref_word(m, v, NN1_SEAL_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no neural session row for table '" + table + "'")
