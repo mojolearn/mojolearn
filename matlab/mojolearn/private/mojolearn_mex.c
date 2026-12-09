@@ -451,9 +451,12 @@ static char *ml_utf8(const mxArray *a, const char *what, size_t *len) {
     size_t n = mxGetNumberOfElements(a);
     if (n > 0 && mxGetM(a) != 1) ml_fail("%s is one row of text", what);
 #ifdef ML_OCTAVE
-    char *s = mxArrayToString(a);
-    if (s == NULL) ml_fail("%s could not be read as text", what);
-    *len = strlen(s);
+    /* thin3-g2: the n bytes as held (Octave's mxChar is char), so a char(0) inside is kept and *len is every byte
+     * (mxArrayToString's strlen cut the text at its first NUL) */
+    char *s = (char *)mxMalloc(n + 1);
+    if (n) memcpy(s, mxGetChars(a), n);
+    s[n] = '\0';
+    *len = n;
     return s;
 #else
     const mxChar *c = mxGetChars(a);
@@ -1408,6 +1411,7 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
         size_t len = 0;
         char *s = ml_utf8(x, key, &len);
         ml_tree_leaf_text(t, j, s, len);
+        mxFree(s);  /* (thin3-g2: copied into the tree's texts) */
         return;
     }
     if (mxIsStruct(x) && mxGetNumberOfElements(x) == 1 && mxGetField(x, 0, "ml_estimator") != NULL) {
@@ -1634,6 +1638,7 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
                     ml_fail("%s holds a text with a NUL character, which the core cannot read as one value", key);
                 }
                 ml_tree_text(&packed, s, len);
+                mxFree(s);  /* (thin3-g2: copied into the packed texts) */
             }
             out->kinds[i] = MOJOLEARN_VALUE_TREE;
             out->integers[i] = (int64_t)n;

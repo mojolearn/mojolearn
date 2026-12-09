@@ -415,7 +415,7 @@ centers <- function(model, ...) UseMethod("centers")
 # every value is kept in the `leaves` branch, in its order: thin-g2 audit.)
 # A TEXT node's word 2 (its UTF-8 byte length + 1, capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH") is written by
 # the glue from the bytes it packs (src/mojolearn_glue.c, the TREE branch), so it is 0 here; an R string holds no NUL.
-.ml_tree <-function(key, x, types = NULL, leaves = FALSE) {
+.ml_tree <- function(key, x, types = NULL, leaves = FALSE) {
   words <- double(0)
   numbers <- double(0)
   texts <- character(0)
@@ -433,8 +433,9 @@ centers <- function(model, ...) UseMethod("centers")
     if (leaves) {
       # digest(value) (thin-g2 audit): the old encoder's reading (`.ml_digest_parts` at ff270fa293), branch for branch
       # in its order, so every value keeps the digest it had: a length-one logical (NA as FALSE, as isTRUE read it),
-      # integer or double (NA kept: the double's bits; a Date a double) and a length-one string ("NA" for NA, as
-      # charToRaw read it) are scalars; then raw, numeric / logical arrays, result objects, a list with names a dict
+      # integer or double (NA kept: the double's bits; a Date a double) and a length-one string are scalars (thin3-g2:
+      # a character NA, a name NA included, is refused in words; it was packed as the text "NA", which a real "NA"
+      # also digests as); then raw, numeric / logical arrays, result objects, a list with names a dict
       # (an empty name a key too; a model is its fields), any other list or a character vector a list, anything else
       # (a factor, a Date vector) OTHER. The node words below are the TREE's; the core writes the structure text.
       one <- length(x) == 1L && is.null(dim(x))
@@ -452,8 +453,9 @@ centers <- function(model, ...) UseMethod("centers")
         kind <- vk[["float"]]
         numbers[j] <<- as.vector(unclass(x))
       } else if (is.character(x) && length(x) == 1L) {
+        if (is.na(x)) stop(sprintf("%s holds a character NA: give a text (NULL for None)", key), call. = FALSE)
         kind <- vk[["str"]]
-        texts[j] <<- if (is.na(x)) "NA" else enc2utf8(as.vector(x))
+        texts[j] <<- enc2utf8(as.vector(x))
       } else if (is.raw(x)) {
         kind <- 24  # MOJOLEARN_TREE_BYTES
         texts[j] <<- paste(format(as.hexmode(as.integer(x)), width = 2), collapse = "")
