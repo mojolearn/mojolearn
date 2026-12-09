@@ -316,8 +316,9 @@ def test_g17_w2_cnn_weights_shapes():
     assert "item_shapes_from" in gen.ATTRIBUTE_KEYS
     member = (ROOT / "src" / "x_cnn" / "cnn_member.mojo").read_text()
     assert "comptime _BLOCK_SHAPES = MEMBER_BLOCK_FAMILY + 8192" in member
+    # (thin7-core, fixed at the merge: the core lays each item out in its shape; the Python reshape is gone)
     template = (OPS / "adapter_templates" / "python_template.py").read_text()
-    assert "shapes_from=%r" in template
+    assert "shapes_from=%r" not in template
 
 
 # ---- verify-forms hand-over: Julia / R conformance expects positions outputs 1-based
