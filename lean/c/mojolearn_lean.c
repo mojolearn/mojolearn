@@ -121,7 +121,7 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(state_save) X(state_load) X(model_save) X(model_load_as) X(function_find) X(function_describe)               \
     X(function_output) X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count)           \
     X(result_name) X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                   \
-    X(estimator_attribute_shape_n) X(estimator_get_param_times)
+    X(estimator_attribute_shape_n) X(estimator_get_param_times) X(function_output_dtypes)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -3796,27 +3796,27 @@ static void ml_fslot_drop(ml_fslot *f) {
  * cut or listed is read nested under its name). One output: itself; several: Value.fields. `tree_items`: an array inside
  * a nested value is item k of the call's "items" list (K5, digest(value)). */
 static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays, b_lean_obj_arg values,
-                                     const char *by_key, b_lean_obj_arg follows, int tree_items);
+                                     const char *by_key, int follows, int tree_items);
 
 LEAN_EXPORT lean_obj_res ml_lean_function(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays,
                                           b_lean_obj_arg values, lean_obj_arg world) {
     (void)world;
-    return ml_function_body(slot, path, arrays, values, NULL, NULL, 0);
+    return ml_function_body(slot, path, arrays, values, NULL, 0, 0);
 }
 
 /* adapters4 (Runtime.functionShaped): a function whose output `by_key` is one RESULT field per key (genfix4 G4-1; ""
- * none) and whose `follows` outputs (an Array (String x String) of (output, input)) are allocated in their input's dtype
- * when that is float64 (wire6 W6-6: matmul's product). */
+ * none); `follows` 1 when an output's dtype follows an input array (linalg.matmul's product): the core sets that dtype
+ * (lane thin3-g3: mojolearn_function_output_dtypes, was this file's scan of the (output, input) pairs). */
 LEAN_EXPORT lean_obj_res ml_lean_function_shaped(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays,
-                                                 b_lean_obj_arg values, b_lean_obj_arg by_key, b_lean_obj_arg follows,
+                                                 b_lean_obj_arg values, b_lean_obj_arg by_key, uint8_t follows,
                                                  lean_obj_arg world) {
     (void)world;
     const char *key = lean_string_cstr(by_key);
-    return ml_function_body(slot, path, arrays, values, key[0] ? key : NULL, follows, 0);
+    return ml_function_body(slot, path, arrays, values, key[0] ? key : NULL, follows != 0, 0);
 }
 
 static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays, b_lean_obj_arg values,
-                                     const char *by_key, b_lean_obj_arg follows, int tree_items) {
+                                     const char *by_key, int follows, int tree_items) {
     ML_ENSURE();
     ml_scratch sc = {0};
     ml_pack pk;
@@ -3906,6 +3906,15 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
         why = ml_core_text("mojolearn_function_outputs", rc);
         goto done;
     }
+    if (follows) {
+        /* lane thin3-g3 (thin2-core row 18): the core sets the dtype an output follows (matmul's product in a's
+         * float64), once per call of such a function */
+        rc = ml_function_output_dtypes(f->id, (int64_t)na, akeys, adtypes, no, ddtypes);
+        if (rc != 0) {
+            why = ml_core_text("mojolearn_function_output_dtypes", rc);
+            goto done;
+        }
+    }
     for (int64_t k = 0; k < no; k++) {
         dshapes[k] = dshapes_w + 8 * k;
         dsts[k] = NULL;
@@ -3915,18 +3924,6 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
             continue;
         }
         if (by_key != NULL && f->names[k] != NULL && !strcmp(f->names[k], by_key)) continue; /* read after the call */
-        for (size_t j = 0; follows != NULL && f->names[k] != NULL && j < lean_array_size(follows); j++) {
-            /* adapters4 (wire6 W6-6): the product in a's dtype when a is float64 (a scan of the call's few arrays) */
-            lean_object *pr = lean_array_get_core(follows, j);
-            if (strcmp(lean_string_cstr(lean_ctor_get(pr, 0)), f->names[k]) != 0) continue;
-            const char *input = lean_string_cstr(lean_ctor_get(pr, 1));
-            for (size_t i = 0; i < na; i++) {
-                if (aptrs[i] != NULL && !strcmp(akeys[i], input) && (adtypes[i] & 255) == MOJOLEARN_DTYPE_F64 &&
-                    ddtypes[k] >= 0) {
-                    ddtypes[k] = MOJOLEARN_DTYPE_F64;
-                }
-            }
-        }
         int known = f->kinds[k] == MOJOLEARN_OUTPUT_KIND_ARRAY && dranks[k] >= 0 && dranks[k] <= 8 &&
                     ddtypes[k] >= 0 && ml_tag_of_code(ddtypes[k]) >= 0 && ddtypes[k] != MOJOLEARN_DTYPE_TEXT;
         for (int64_t j = 0; known && j < dranks[k]; j++) known = dshapes_w[8 * k + j] >= 0;

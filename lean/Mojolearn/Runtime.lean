@@ -491,11 +491,11 @@ opaque function (slot : UInt32) (path : @& String) (arrays : @& Array (String ×
 
 /-- A function whose output `byKey` is ONE RESULT FIELD PER KEY (adapters4, genfix4 G4-1: read_h5ad's `elements`):
 that output is a `Value.fields` of every RESULT field no other output names, each by its key in its own dtype ("": none);
-`follows` the (output, input) pairs of an output allocated in its input's dtype when that is float64 (wire6 W6-6:
-linalg.matmul's product). -/
+`follows` 1 when an output's dtype follows an input array (linalg.matmul's product in a float64 `a`): the core sets that
+dtype (mojolearn_function_output_dtypes; lane thin3-g3, was the (output, input) pairs this file's C side scanned). -/
 @[extern "ml_lean_function_shaped"]
 opaque functionShaped (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
-    (values : @& Kwargs) (byKey : @& String) (follows : @& Array (String × String)) : IO Value
+    (values : @& Kwargs) (byKey : @& String) (follows : UInt8) : IO Value
 
 /-- A function whose one argument travels as ONE TREE (the digest of any value; plan `tree_filled`): a numeric array
 goes whole as `source`; any other value as one nested value under `paramKey` (the core writes its structure) and the
