@@ -31,7 +31,7 @@ from metrics.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_ROUT
 # lane F2a: stats, preprocessing functions
 from x_prep.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
 # lane F2b: survival functions, scorecard
-from core.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route, FN_F2B_ROUTE_TABLES
+from survival.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route, FN_F2B_ROUTE_TABLES
 # lane F3a: linalg, linalg_fast
 from x_decomp.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route, FN_F3A_ROUTE_TABLES
 # lane F3b: fft, decomposition functions
