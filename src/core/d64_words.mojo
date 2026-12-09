@@ -131,6 +131,15 @@ def dsqrt(a: D64) -> D64:
 
 
 @always_inline
+def dsqrt64(x: Float64) -> Float64:
+    """`dsqrt` on a double: the owned float64 square root for `identical` code that holds a Float64 (lane mathlint,
+    2026-12-09; tools/identity_math_lint.py). IEEE `sqrt` on the host (the same word as before), `sf64_sqrt` in every
+    kernel (correctly rounded integer work, the same word), so a host body that is later launched keeps its bits.
+    Host, NVIDIA and AMD code only: an Apple kernel never holds a Float64. Two bitcasts around `dsqrt` (free)."""
+    return dv(dsqrt(dw(x)))
+
+
+@always_inline
 def dpow(a: D64, p: D64) -> D64:
     """a^p: `portable_pow64` on the host, `sf64_pow` (that function statement for statement over the integer
     operations) in every kernel."""
