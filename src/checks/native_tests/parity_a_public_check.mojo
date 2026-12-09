@@ -6,10 +6,15 @@ through the Mojo API (mojo_api/member.mojo, mojo_api/functions.mojo), which link
 family would build that image once per family."""
 from std.testing import TestSuite
 from checks.native_tests.parity_a_device_check_suite import run_checks as device_checks
+from checks.native_tests.parity_a_rank_genes_check_suite import run_checks as rank_genes_checks
 
 
 def test_device_boundary() raises:
     device_checks()
+
+
+def test_rank_genes_groups() raises:
+    rank_genes_checks()
 
 
 def main() raises:
