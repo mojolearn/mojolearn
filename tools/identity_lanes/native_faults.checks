@@ -1462,3 +1462,8 @@ checks/native_tests/runtime_decisions_check.mojo	tsa/sabotage/runtime_decisions_
 # faults-runtime-decisions-none-negative: core/member_result.mojo:313 member_result_negative answers 0 as None (both
 # columns); a schedule's config() with total_steps 0. Caught by test_negative_word_is_none. C smoke: none
 checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions_none_negative.patch
+# faults-runtime-decisions-columns (audit runtime-decisions, 2026-12-09): core/member_call_forms.mojo:208
+# `_stack_columns` stacks an input's columns in reverse order (both columns); every NonlinearMixedEffects fit / predict
+# given ID, TIME, every structured-y survival fit, every RegressOut on AnnData covariates. Caught by
+# test_columns_are_stacked_by_the_core. C smoke: none
+checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions_columns.patch

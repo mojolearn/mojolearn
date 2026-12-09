@@ -1285,6 +1285,10 @@ struct SchemaMethod(Copyable, Movable):
     # RESULT output k, one integer element, is Python's None (a MEMBER_NONE field) when negative (a schedule's
     # total_steps -1). 0 none: one compare per RESULT call
     var out_none_negative: Int
+    # audit runtime-decisions (was python_capi `_columns`; the schema's "input_names" {"X": [names]}): the names of X's
+    # columns when the method takes X column by column (NonlinearMixedEffects.fit(ID, TIME, DV)), in order; empty
+    # otherwise. Read only by core/member_call_forms.mojo `member_call_columns` for its refusal words
+    var x_columns: List[String]
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1371,6 +1375,7 @@ struct SchemaMethod(Copyable, Movable):
         self.shape_output = -1
         self.shape_block = -1
         self.out_none_negative = 0
+        self.x_columns = List[String]()
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")

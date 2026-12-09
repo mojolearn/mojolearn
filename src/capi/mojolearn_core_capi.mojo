@@ -265,6 +265,7 @@ from core.member_host_params import (
 )
 from core.member_call_forms import member_call_flag_choice, member_call_alias, member_call_block_keywords
 from core.member_call_forms import member_call_exog  # lane runtime-decisions (was python_capi `_exog_rows`)
+from core.member_call_forms import member_call_columns  # audit runtime-decisions (was `_columns` / `_structured_y`)
 
 #: the reserved keyword of the caller's column names (lane core-admission W-ADM8, NOT_IN_CORE row 32; no schema param)
 comptime _FEATURE_NAMES_KEYWORD = "feature_names_in"
@@ -750,21 +751,30 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         var fit_names = List[String]()
         var names_mode = FEATURE_NAMES_EXACT
         var exog_held = List[Float32]()
+        var x_cols_held = List[Float64]()
+        var y_cols_held = List[Float64]()
         if n_keywords > 0:
             fit_names = _take_feature_names(fit, names_mode)
             # lane runtime-decisions (was python_capi `_exog_rows`): a forecaster's regressors given by name are its X,
             # in the caller's rank (one compare per keyword otherwise)
             member_call_exog(schema_estimator_ref(entry[].record.index)[], MEMBER_OP_FIT, fit_output, True, call,
                              fit.keys, fit.values, exog_held)
+            # audit runtime-decisions (was python_capi `_columns` / `_structured_y`): X or y given as its columns
+            # ("X.<k>" / "y.<k>" keywords), stacked once by the core (one prefix test per keyword otherwise)
+            member_call_columns(schema_estimator_ref(entry[].record.index)[], MEMBER_OP_FIT, fit_output, True, call,
+                                fit.keys, fit.values, x_cols_held, y_cols_held)
         # a partial step of a fitted state warns as the old package's partial_fit did (`_check_width`); one Bool read
         var step_of_fitted = operation == MEMBER_OP_PARTIAL_FIT and entry[].record.fitted
         # THE CORE HALF OF THE FIT (lane CORE-VERIFY: moved, unchanged, to core/member_state_ops.mojo
         # `member_state_fit`, so the core verify fits a lane's state through the same steps): the META fit-time
         # admission, the member FIT or PARTIAL_FIT with the lifetime rule, what the fit changed kept in the entry
-        var exog_given = len(exog_held) > 0  # (lane runtime-decisions: X is the named regressors' words)
+        # (lane runtime-decisions: X is the named regressors' words; audit runtime-decisions: or its stacked columns)
+        var exog_given = len(exog_held) > 0 or len(x_cols_held) > 0
         member_state_fit(entry, call, operation, call.x.rows if exog_given else _x_rows(call, x_dtype, rows),
                          call.x.cols if exog_given else _x_cols(call, x_dtype, cols), fit.keys, fit.values)
         _ = len(exog_held)  # the regressors' float32 words, read by the member through call.x: alive past the fit
+        _ = len(x_cols_held)  # the stacked columns, read through call.x / call.y: alive past the fit
+        _ = len(y_cols_held)
         var noticed = False
         if operation != MEMBER_OP_PARTIAL_FIT:
             _feature_names_after_fit(entry, fit_names, names_mode)
@@ -1620,11 +1630,16 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # core-params W7 (a), row 26: an alias keyword (PLS's Y) is the input when the input is not given
                 member_call_alias(fma.alias_names, fma.alias_targets, call, named.keys, named.values)
         var exog_held = List[Float32]()
+        var x_cols_held = List[Float64]()
+        var y_cols_held = List[Float64]()
         if n_keywords > 0 and entry[].record.named():
             # lane runtime-decisions (was python_capi `_exog_rows`): a forecaster's regressors given by name are its X,
             # in the caller's rank, laid out by the member (one compare per keyword otherwise)
             member_call_exog(schema_estimator_ref(entry[].record.index)[], op, method_query, op == MEMBER_OP_FIT, call,
                              named.keys, named.values, exog_held)
+            # audit runtime-decisions (was python_capi `_columns` / `_structured_y`): X or y given as its columns
+            member_call_columns(schema_estimator_ref(entry[].record.index)[], op, method_query, op == MEMBER_OP_FIT,
+                                call, named.keys, named.values, x_cols_held, y_cols_held)
         call.dst = first
         call.flags = 0
         var kept = List[ResultArray]()
@@ -1671,8 +1686,14 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # interface version 14 (lane core-labels-out W1, row 4): y as given, routed by the fit method's schema
                 # inputs in core (`member_state_fit`: labels, targets, as given), one mechanism for every fit
                 call.classes = MEMBER_CLASSES_GIVEN
-            member_state_fit(entry, call, MEMBER_OP_FIT, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols),
-                             named.keys, named.values)
+            # audit runtime-decisions: X made by the core from named values (the regressors, or X's columns) has the
+            # shape the core gave it, not the caller's NULL X's 0 x 0
+            var x_made = len(exog_held) > 0 or len(x_cols_held) > 0
+            member_state_fit(entry, call, MEMBER_OP_FIT, call.x.rows if x_made else _x_rows(call, x_dtype, rows),
+                             call.x.cols if x_made else _x_cols(call, x_dtype, cols), named.keys, named.values)
+            _ = len(exog_held)  # audit runtime-decisions: read by the member through call.x / call.y during the fit
+            _ = len(x_cols_held)
+            _ = len(y_cols_held)
             _feature_names_after_fit(entry, feature_names, names_mode)
             _ = len(strided.x)  # read through call's views during the fit
             _ = len(strided.y)
@@ -1700,8 +1721,12 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 call.dst_dtypes = dst_dtypes
             if call.y.given():
                 call.classes = MEMBER_CLASSES_GIVEN  # interface version 14 (core-labels-out W1): routed by the core
-            member_state_fit(entry, call, MEMBER_OP_FIT, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols),
-                             named.keys, named.values)
+            var x_made = len(exog_held) > 0 or len(x_cols_held) > 0  # audit runtime-decisions (as the fit above)
+            member_state_fit(entry, call, MEMBER_OP_FIT, call.x.rows if x_made else _x_rows(call, x_dtype, rows),
+                             call.x.cols if x_made else _x_cols(call, x_dtype, cols), named.keys, named.values)
+            _ = len(exog_held)  # audit runtime-decisions: read by the member through call.x / call.y during the fit
+            _ = len(x_cols_held)
+            _ = len(y_cols_held)
             _feature_names_after_fit(entry, feature_names, names_mode)
             _ = len(strided.x)
             _ = len(strided.y)
@@ -1805,6 +1830,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         _ = len(strided.weights)
         _ = len(names_held)
         _ = len(exog_held)  # lane runtime-decisions: the named regressors' float32 words, read through call.x
+        _ = len(x_cols_held)  # audit runtime-decisions: the stacked columns, read through call.x / call.y
+        _ = len(y_cols_held)
         # lane old-python-core r2 F9: a complex t's ComplexWarning (ProphetForecaster.predict; a fit's is
         # member_state_fit's). Two compares for every other call
         if (op != MEMBER_OP_FIT and member_state_complex_notices(entry, x_dtype if x != 0 else -1, -1)

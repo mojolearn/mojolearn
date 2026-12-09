@@ -27,7 +27,8 @@ from core.member_result import member_result_shaped_by, member_result_negative
 from core.result_store import ResultArray
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import SCHEMA_VALUE_ARRAY
-from core.member_call_forms import member_call_exog
+from core.member_call_forms import member_call_exog, member_call_columns
+from core.member_abi import MEMBER_F64
 from tsa.forecast_member import forecast_exog_rows
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_schema import schema_find
@@ -172,6 +173,63 @@ def test_exog_by_name_is_the_regressors() raises:
     var none_held = List[Float32]()
     member_call_exog(e, MEMBER_OP_PREDICT, 99, False, plain, other, other_values, none_held)
     require(len(other) == 1 and plain.x.rows == 0, "a method without the exog input took the keyword")
+
+
+def test_columns_are_stacked_by_the_core() raises:
+    # audit runtime-decisions (was python_capi `_columns` / `_structured_y`): NonlinearMixedEffects.fit(ID, TIME) as
+    # "X.0" / "X.1" and a structured y's two fields as "y.0" / "y.1": one row-major float64 block each, the keywords
+    # taken out; a missing column refused in origin/main's words; unequal lengths refused
+    var index = schema_find(String("NonlinearMixedEffects"))
+    ref e = schema_estimator_ref(index)[]
+    var ids: List[Float64] = [1.0, 1.0, 2.0]
+    var times: List[Float64] = [0.0, 0.5, 0.0]
+    var events: List[Float64] = [1.0, 0.0, 1.0]
+    var durations: List[Float64] = [3.0, 4.5, 6.0]
+    var keys: List[String] = [String("X.1"), String("X.0"), String("y.0"), String("y.1")]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_ARRAY, times^, 0, List[String]()))
+    values.append(SchemaValue(SCHEMA_VALUE_ARRAY, ids^, 0, List[String]()))
+    values.append(SchemaValue(SCHEMA_VALUE_ARRAY, events^, 0, List[String]()))
+    values.append(SchemaValue(SCHEMA_VALUE_ARRAY, durations^, 0, List[String]()))
+    var call = MemberCall(DeviceRoute(DEVICE_CPU))
+    var held_x = List[Float64]()
+    var held_y = List[Float64]()
+    member_call_columns(e, MEMBER_OP_FIT, 0, True, call, keys, values, held_x, held_y)
+    require(len(keys) == 0 and len(values) == 0, "the column keywords were left among the keywords")
+    require(call.x.rows == 3 and call.x.cols == 2 and call.x.dtype == MEMBER_F64, "X's columns came as "
+            + String(call.x.rows) + " x " + String(call.x.cols))
+    require(held_x[0] == 1.0 and held_x[1] == 0.0 and held_x[4] == 2.0 and held_x[5] == 0.0,
+            "X's columns were not stacked row-major in their order (X.0 first)")
+    require(call.y.rows == 3 and call.y.cols == 2 and held_y[2] == 0.0 and held_y[3] == 4.5,
+            "y's fields were not stacked as (event, time) rows")
+    var gap_keys: List[String] = [String("X.1")]
+    var gap_values = List[SchemaValue]()
+    var one: List[Float64] = [0.0, 0.5]
+    gap_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, one^, 0, List[String]()))
+    var gap_call = MemberCall(DeviceRoute(DEVICE_CPU))
+    var gx = List[Float64]()
+    var gy = List[Float64]()
+    var refused = False
+    try:
+        member_call_columns(e, MEMBER_OP_FIT, 0, True, gap_call, gap_keys, gap_values, gx, gy)
+    except error:
+        refused = String(error).find("ID, TIME are given together") >= 0
+    require(refused, "TIME without ID was not refused in origin/main's words")
+    var odd_keys: List[String] = [String("y.0"), String("y.1")]
+    var odd_values = List[SchemaValue]()
+    var three: List[Float64] = [1.0, 0.0, 1.0]
+    var two: List[Float64] = [3.0, 4.5]
+    odd_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, three^, 0, List[String]()))
+    odd_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, two^, 0, List[String]()))
+    var odd_call = MemberCall(DeviceRoute(DEVICE_CPU))
+    var ox = List[Float64]()
+    var oy = List[Float64]()
+    var unequal = False
+    try:
+        member_call_columns(e, MEMBER_OP_FIT, 0, True, odd_call, odd_keys, odd_values, ox, oy)
+    except:
+        unequal = True
+    require(unequal, "columns of 3 and 2 values were stacked")
 
 
 def test_negative_word_is_none() raises:

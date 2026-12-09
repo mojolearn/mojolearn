@@ -104,6 +104,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import SCHEMA_INPUT_EXOG  # audit runtime-decisions: the regressors by name
 from core.member_call_forms import member_call_exog  # audit runtime-decisions: as the C entries take them
+from core.member_call_forms import member_call_columns  # audit runtime-decisions: an input given as its columns
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_X3,
     SCHEMA_INPUT_Y_LABELS, SchemaMethod,
@@ -2201,15 +2202,23 @@ def _run_fit_call(t_entry: MemberStatePtr, op: Int, keys: List[String], values: 
     # a 3-D batch) are taken as X by the step mojolearn_member_fit runs (core/member_call_forms.mojo `member_call_exog`),
     # so the verify lanes that give them by name reach it. One scan of the fit's keywords for every other lane
     var exog_held = List[Float32]()
+    var x_cols_held = List[Float64]()
+    var y_cols_held = List[Float64]()
     if op == MEMBER_OP_FIT and len(fkeys) > 0 and t_entry[].record.named():
         member_call_exog(schema_estimator_ref(t_entry[].record.index)[], MEMBER_OP_FIT, 0, True, call, fkeys, fvalues,
                          exog_held)
-        if len(exog_held) > 0:
+        # audit runtime-decisions: X or y given as its columns ("X.<k>" / "y.<k>" arrays), stacked by the core as the
+        # C entries stack them (core/member_call_forms.mojo `member_call_columns`)
+        member_call_columns(schema_estimator_ref(t_entry[].record.index)[], MEMBER_OP_FIT, 0, True, call, fkeys,
+                            fvalues, x_cols_held, y_cols_held)
+        if len(exog_held) > 0 or len(x_cols_held) > 0:
             x_rows = call.x.rows
             x_cols = call.x.cols
     member_state_fit(t_entry, call, MEMBER_OP_PARTIAL_FIT if op == MEMBER_OP_PARTIAL_FIT else 0, x_rows, x_cols,
                      fkeys, fvalues)
     _ = len(exog_held)  # read by the member through call.x during the fit
+    _ = len(x_cols_held)  # read through call.x / call.y during the fit
+    _ = len(y_cols_held)
     _ = len(arrays)
     var done = _CallDone(List[Int](), List[ResultArray](), name.copy())
     done.bufs.append(bumped^)  # HELD VIEWS (fix-neural W3): the moved copy lives until the lane's calls end

@@ -2483,18 +2483,33 @@ def _with_feature_names(named, X):
     return named
 
 
+class _Columns(tuple):
+    """An input given as its columns one by one (audit runtime-decisions): each column goes to the core as it is held,
+    the named ARRAY "<input>.<k>" (`_with_columns`), and the core stacks them once and refuses a missing one in its
+    words (core/member_call_forms.mojo `member_call_columns`). A None item is not sent. Was `_columns`' NumPy
+    column_stack and its refusal."""
+
+
 def _columns(columns, names):
-    """X given as its columns one by one (the manifest's "input_names": NonlinearMixedEffects.fit(ID, TIME, DV)):
-    one float64 C-order matrix of them, copied ONCE per call (the old package's own stacking); every column None:
-    no X."""
+    """X given as its columns one by one (the manifest's "input_names": NonlinearMixedEffects.fit(ID, TIME, DV)): the
+    columns as they are (`_Columns`); every column None: no X. `names` is the manifest's, for the generated call's
+    signature only (the core names the columns in its refusal)."""
     if all(c is None for c in columns):
         return None
-    if any(c is None for c in columns):
-        raise TypeError("%s are given together" % names.replace("/", ", "))
-    if _np is None:
-        raise TypeError("%s given column by column need numpy (or pass X with them as its columns)"
-                        % names.replace("/", ", "))
-    return _np.column_stack([_np.asarray(c, dtype=_np.float64).reshape(-1) for c in columns])
+    return _Columns(columns)
+
+
+def _with_columns(named, input_name, columns):
+    """The columns of an input given one by one (`_Columns`) as the named ARRAY values "<input>.<k>", each by pointer
+    or described as the caller holds it (`_pack_array`: no conversion here). Once per call, over the input's few
+    columns. Returns the named values (a new `_Named` when there were none)."""
+    for k, column in enumerate(columns):  # over the input's columns (a call's arguments), never data
+        if column is None:
+            continue
+        if named is None:
+            named = _Named()
+        _pack_array(named, ("%s.%d" % (input_name, k)).encode("utf-8"), column, "array")
+    return named
 
 
 def _given(defaults, values, specs):
@@ -3194,12 +3209,12 @@ def _arg_form(v, form, text=None):
 
 
 def _structured_y(y):
-    """Lane wiring-core (parity-main G14 W9): a structured y of two fields (event, time) as n x 2 float64 rows, event
-    first (the fields' layout, as origin/main read them); any other y as given."""
+    """Lane wiring-core (parity-main G14 W9): a structured y of two fields (event, time), event first (the fields'
+    order, as origin/main read them), given as its columns: each field's strided view (`_Columns`, no copy); the core
+    stacks them into the n x 2 y (audit runtime-decisions; was NumPy's column_stack here). Any other y as given."""
     names = getattr(getattr(y, "dtype", None), "names", None)
-    if names and len(names) == 2 and _np is not None:
-        return _np.column_stack([_np.asarray(y[names[0]], dtype=_np.float64),
-                                 _np.asarray(y[names[1]], dtype=_np.float64)])
+    if names and len(names) == 2:
+        return _Columns((y[names[0]], y[names[1]]))
     return y
 
 
@@ -5290,9 +5305,14 @@ class _Estimator:
             # lane wire-gen2 (lack-a2 W10, contract A3.1 (b)): fit keywords whose values are ARRAYS (GradientBoosting's
             # eval_set, group_id, pairs, ...) travel in the call's array block, the rest as keywords
             return self._fit_keyword_arrays(slot, X, y, w, kw)
-        x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"],
-                                                                             xdtype=slot.xdtype,
-                                                                             x4=slot.inputs & _IN_X4)
+        # audit runtime-decisions: X or y given as its columns (`_Columns`) goes as named arrays the core stacks
+        cols_x, cols_y = None, None
+        if isinstance(X, _Columns):
+            cols_x, X = X, None
+        if isinstance(y, _Columns):
+            cols_y, y = y, None
+        x = _NO_IN if (X is None and (cols_x is not None or not slot.inputs & _IN["X"])) else _x_in(
+            X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype, x4=slot.inputs & _IN_X4)
         # ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT, classes MOJOLEARN_CLASSES_GIVEN: the core routes it by
         # the method's schema inputs (labels encoded, targets cast, a y taken as given kept) and refuses in its words;
         # a waiting set_params is applied by the core before the fit (core-params row 16)
@@ -5305,6 +5325,10 @@ class _Estimator:
         named = _keywords(kw)
         if inputs:
             named = _with_inputs(named, inputs)
+        if cols_x is not None:
+            named = _with_columns(named, "X", cols_x)
+        if cols_y is not None:
+            named = _with_columns(named, "y", cols_y)
         # adapters3 (wire6 W6-1): X's column names as the reserved "feature_names_in" (none: the core forgets old ones)
         named = _with_feature_names(named, X)
         named = named or _EMPTY
@@ -5471,8 +5495,15 @@ class _Estimator:
         d = self.__dict__
         if slot.sparse_out and _sparse_layout(X) is not None:
             return self._sparse_call(slot, X, kw)
-        x = self._call_x(slot, X)
-        ya = self._call_y(slot, y)
+        # audit runtime-decisions: X given as its columns (`_Columns`: NonlinearMixedEffects.predict(ID, TIME)) goes as
+        # named arrays the core stacks; the call's rows for the output's sizing are a column's length (a shape read)
+        cols_x, cols_y = None, None
+        if isinstance(X, _Columns):
+            cols_x, X = X, None
+        if isinstance(y, _Columns):
+            cols_y, y = y, None
+        x = _NO_IN if cols_x is not None else self._call_x(slot, X)
+        ya = _NO_IN if cols_y is not None else self._call_y(slot, y)
         block = None
         if slot.array_kw and kw and any(_given_value(kw, k) is not None for k in slot.array_kw):
             # lane parity29: a rows method's keyword ARRAYS (Sequential.predict's lengths, graph) go in the call's
@@ -5481,6 +5512,10 @@ class _Estimator:
         named = _keywords(kw)
         if inputs:
             named = _with_inputs(named, inputs)
+        if cols_x is not None:
+            named = _with_columns(named, "X", cols_x)
+        if cols_y is not None:
+            named = _with_columns(named, "y", cols_y)
         named = _with_feature_names(named, X)  # (adapters3, wire6 W6-1: the core checks them against the fit's)
         if slot.output == _OUT["scalar"]:
             wa = _NO_IN if w is None else _weights_in(w)
@@ -5491,6 +5526,8 @@ class _Estimator:
         with d["_lock"]:
             h = self._live()
             rows_in = x.rows if x.addr is not None else ya.rows  # a method of y only (a label transformer)
+            if cols_x is not None:
+                rows_in = len(next(c for c in cols_x if c is not None))  # X's rows: a column's length (a shape read)
             # ABI 14 (core-labels-out rows 5, 7): the core's presented form of the output (rows, cols, dtype, rank and
             # extents, call form), one call where mojolearn_member_outputs was: the fit's label dtype, a vector or a
             # matrix by the fit's y, a rank-3 output of a rank-3 X, TEXT labels answered in a RESULT (decided there)
@@ -5514,12 +5551,22 @@ class _Estimator:
         _usable(slot)
         d = self.__dict__
         fit = slot.op == OP_FIT
-        x = self._call_x(slot, X)
+        # audit runtime-decisions: X or y given as its columns (`_Columns`) goes as named arrays the core stacks
+        cols_x, cols_y = None, None
+        if isinstance(X, _Columns):
+            cols_x, X = X, None
+        if isinstance(y, _Columns):
+            cols_y, y = y, None
+        x = _NO_IN if cols_x is not None else self._call_x(slot, X)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # as the caller holds it (the core routes it)
         wa = _NO_IN if w is None else _weights_in(w)
         named = _keywords(kw)
         if inputs:
             named = _with_inputs(named, inputs)
+        if cols_x is not None:
+            named = _with_columns(named, "X", cols_x)
+        if cols_y is not None:
+            named = _with_columns(named, "y", cols_y)
         named = _with_feature_names(named, X)  # (adapters3, wire6 W6-1)
         if named is None:
             n, keys, kinds, numbers, integers, texts, tuples, handles, keep = 0, None, None, None, None, None, None, \

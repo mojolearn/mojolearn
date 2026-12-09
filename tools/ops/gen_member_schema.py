@@ -5199,6 +5199,12 @@ def method_pass3_lines(e, m, k, texts):
                    and o.get("none_negative"))
     if none_neg:
         out.append("    m%d.out_none_negative = %d" % (k, none_neg))
+    # audit runtime-decisions (was python_capi `_columns`): X taken column by column ("input_names": {"X": [names]});
+    # the core stacks the keywords "X.0" .. "X.<k-1>" and names the columns in its refusal (SchemaMethod.x_columns)
+    x_names = (m.get("input_names") or {}).get("X")
+    if isinstance(x_names, list) and len(x_names) > 1:
+        for name in x_names:
+            out.append("    m%d.x_columns.append(String(%s))" % (k, mojo_str(name)))
     # lane wire-gen2 (nn3b WIRING (2)): the data fields the reader leaves out of the RESULT when their export block is
     # empty, as a bit mask over the outputs (SchemaMethod.out_absent_when_empty, 0 none: WIRE_WAVE1_CONTRACT.md B5)
     absent = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)

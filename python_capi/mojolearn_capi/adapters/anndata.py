@@ -153,7 +153,11 @@ def _batches(adata, key):
 def _covariates(adata, keys):
     if keys is None:
         _refuse(_READS["covariates"]["none_text"])
-    return adata.obs[[keys] if isinstance(keys, str) else list(keys)].to_numpy()
+    # audit runtime-decisions (extras-into-core leftover 1): each obs column as the frame holds it, a covariate column of
+    # the call's y (`_runtime._Columns`); the core stacks them once (core/member_call_forms.mojo
+    # `member_call_columns`). Was `obs[keys].to_numpy()`, pandas' stacking of the columns here
+    return _runtime._Columns(adata.obs[key].to_numpy()
+                             for key in ([keys] if isinstance(keys, str) else list(keys)))  # over obs keys
 
 
 def _spatial_graph(adata, args):
