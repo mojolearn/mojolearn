@@ -126,6 +126,18 @@ def test_rank3_column_major_read_converts_in_one_pass() raises:
     _ = len(out)
 
 
+def test_rank3_uint8_first_extent_one_reads_column_major() raises:
+    # thin3-g2 NEEDS 3: a (1, 2, 3) uint8 field holding 0 .. 5 in C order read column-major: dst q = i1 + 2 i2
+    var bytes: List[UInt8] = [0, 1, 2, 3, 4, 5, 0, 0]
+    var field = ResultArray(String("cube"), MEMBER_U8, 3, 1, 6, bytes^)
+    field.shape = [1, 2, 3]
+    var out = List[UInt8](length=6, fill=UInt8(255))
+    result_copy(field, Int(out.unsafe_ptr()), 6, MEMBER_U8 | RESULT_LAYOUT_COLUMN_MAJOR)
+    require(out[0] == 0 and out[1] == 3 and out[2] == 1 and out[3] == 4 and out[4] == 2 and out[5] == 5,
+            "a (1, 2, 3) uint8 field was not written in column-major order")
+    _ = len(out)
+
+
 def test_pairs_across_tasks_match_the_flat_rows() raises:
     # 3000 splits of one train row and one test row each: split j's train [j], test [j + 1]
     var n = 3000

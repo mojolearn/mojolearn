@@ -55,6 +55,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_C64, MEMBER_C128, MEMBER_DTYPE_MASK,
     member_dtype_bytes,
 )
+from core.member_abi import MEMBER_BOOL  # lane thin3-core: a bool field read column-major
 from core.member_convert import member_convert
 from core.host_parallel import host_parallelize  # lane thin2-core (row 37): the column-major N-d read
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -669,8 +670,13 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
             member_convert(Int(field.data.unsafe_ptr()), part_dtype, parts, dst, into, 1, parts, False)
         _ = len(field.data)
         return
-    var column_major = dst_dtype >= 0 and (dst_dtype & RESULT_LAYOUT_COLUMN_MAJOR) != 0 and field.rows > 1 and field.cols > 1
-    if column_major and field.rank > 2:
+    var column_asked = dst_dtype >= 0 and (dst_dtype & RESULT_LAYOUT_COLUMN_MAJOR) != 0
+    var column_major = column_asked and field.rows > 1 and field.cols > 1
+    # lane thin3-core (thin3-g2 NEEDS 3): a field of rank above 2 is read column-major whatever its first extent (a
+    # (1, a, b) field was answered row-major by the rows > 1 gate), and a uint8 / bool field of any rank too (read in
+    # its own dtype by the N-d pass: member_convert's column pass takes the four reals)
+    var bytes_field = wanted == field.dtype and (field.dtype == MEMBER_U8 or field.dtype == MEMBER_BOOL)
+    if column_asked and (field.rank > 2 or (bytes_field and column_major)):
         # lane thin2-core (row 37; was MATLAB's mex copy loop and Julia's PermutedDimsArray): a field of rank above 2
         # read COLUMN-MAJOR (Fortran order: the first axis fastest), written by the core in one pass
         _result_copy_column_major_nd(field, dst, dst_bytes, wanted)
