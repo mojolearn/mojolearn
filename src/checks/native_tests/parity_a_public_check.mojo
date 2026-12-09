@@ -15,6 +15,7 @@ from checks.native_tests.parity_a_ivf_check_suite import run_checks as ivf_check
 from checks.native_tests.parity_a_refusals_check_suite import run_checks as refusals_checks
 from checks.native_tests.parity_a_inputs_check_suite import run_checks as inputs_checks
 from checks.native_tests.parity_a_models_check_suite import run_checks as models_checks
+from checks.native_tests.parity_a_tail_check_suite import run_checks as tail_checks
 
 
 def test_device_boundary() raises:
@@ -55,6 +56,10 @@ def test_input_safety() raises:
 
 def test_models_boundary() raises:
     models_checks()
+
+
+def test_long_tail() raises:
+    tail_checks()
 
 
 def main() raises:
