@@ -648,7 +648,7 @@ struct NeighborsMemberStore(Defaultable, Movable):
 # V7 (lane M-NBR, pass 3): THE MEMBER FORM's words (algorithm, ball-cover metric, radius, outlier rule, the query
 # reports) and its radius RESULT.
 # V8 (lane lack-b3): the slot's `metric_params` (effective_metric_params_).
-comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV8", 8]
+comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV9", 9]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

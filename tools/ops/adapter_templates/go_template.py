@@ -2232,7 +2232,7 @@ def split_cases_go(conformance, by_name):
                 "\t\t}",
                 "\t\tfor j, p := range parts {",
                 "\t\t\tif p.Rows != %d || p.Cols != counts[j] {" % rows,
-                "\t\t\t\tt.Errorf(\"part %d is %d x %d, want %d x %d\", j, p.Rows, p.Cols, %d, counts[j])" % rows,
+                "\t\t\t\tt.Errorf(\"part %%d is %%d x %%d, want %%d x %%d\", j, p.Rows, p.Cols, %d, counts[j])" % rows,
                 "\t\t\t}", "\t\t}",
                 "\t\tone, err := New%s()" % t,
                 "\t\tif err != nil {", "\t\t\tt.Fatal(err)", "\t\t}",
