@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Our ExtraTrees against scikit-learn's, INTERLEAVED in one process.
 
-    pixi run -e bench mojo run -I . bench/extratrees_sklearn_interleaved.mojo \
+    pixi run -e bench mojo run -I . -I src bench/extratrees_sklearn_interleaved.mojo \
         <data_dir> <name> <n_rows> <n_features> <n_classes> <trees> <depth> [host]
 
 WHY ONE PROCESS. This machine drifts: the repository has 1.7x measured on
@@ -78,7 +78,7 @@ def main() raises:
     var args = argv()
     if len(args) < 8:
         raise Error(
-            "usage: mojo run -I ."
+            "usage: mojo run -I . -I src"
             " bench/extratrees_sklearn_interleaved.mojo <data_dir> <name>"
             " <n_rows> <n_features> <n_classes> <trees> <depth> [host]"
         )

@@ -4,7 +4,7 @@
 beside `fp32.v1`: one lever a variant, the product alone and the complete
 operation.
 
-    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . bench/gemm_int15_apple_tuned_price_main.mojo -o <binary>
+    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . -I src bench/gemm_int15_apple_tuned_price_main.mojo -o <binary>
     MOJOLEARN_TUNED_PRICE_IDENTITY_ONLY=1 <binary>      every arm once, nothing timed (the warm-up)
     <binary>                                            the timed run
 

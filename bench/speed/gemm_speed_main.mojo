@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The FAST path's GEMM arm, over the whole shape table, in FSPEED lines.
 
-    MOJOLEARN_SPEED_ROUNDS=10 pixi run mojo run -I . bench/speed/gemm_speed_main.mojo
+    MOJOLEARN_SPEED_ROUNDS=10 pixi run mojo run -I . -I src bench/speed/gemm_speed_main.mojo
 
 WHAT THIS MEASURES AND WHY IT IS NOT bench/gemm_price_main.mojo
 ===============================================================

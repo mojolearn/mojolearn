@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """What the LOW-BIT GEMM plans cost beside `fp32.v1`: one timing harness.
 
-    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . bench/gemm_lowbit_price_main.mojo
+    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . -I src bench/gemm_lowbit_price_main.mojo
 
 Lane lane/lowbit-units, 2026-09-29. Contract `gemm/IDENTICAL_LOWBIT_CONTRACT.md` section 3 says of
 every low-bit plan that none has been timed against the fp32 plans. This

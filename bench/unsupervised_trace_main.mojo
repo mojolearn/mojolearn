@@ -53,7 +53,7 @@ USAGE (the shell driver `tools/e1_unsupervised.sh` does all of this):
     : > /tmp/kmeans.card
     MOJOLEARN_IDENTITY_TRACE=/tmp/kmeans.card \\
     MOJOLEARN_UNSUP_ARM=kmeans \\
-        pixi run mojo run -I . bench/unsupervised_trace_main.mojo
+        pixi run mojo run -I . -I src bench/unsupervised_trace_main.mojo
 
 The trace path is read by the FITS, through the environment, exactly as a
 user would set it. This main never touches `MOJOLEARN_IDENTITY_TRACE`.

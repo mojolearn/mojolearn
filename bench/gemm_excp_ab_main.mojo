@@ -14,7 +14,7 @@ runs' HASH columns must be identical line for line: that is the bit proof of
 the seam at the production shapes, and the ms columns are its price.
 
     pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_TARGET_COLUMN=amd \\
-        -I . bench/gemm_excp_ab_main.mojo -o <bin>
+        -I . -I src bench/gemm_excp_ab_main.mojo -o <bin>
     <bin> [calls comma list] [kinds comma list] [rounds]
 
 Operand kinds (filled on the device from a hash of the index, the same on

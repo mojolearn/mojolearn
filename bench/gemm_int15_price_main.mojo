@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """What the FIFTEEN-BIT GEMM costs beside `fp32.v1`: the complete operation.
 
-    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . bench/gemm_int15_price_main.mojo -o <binary>
+    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . -I src bench/gemm_int15_price_main.mojo -o <binary>
     MOJOLEARN_INT15_PRICE_IDENTITY_ONLY=1 <binary>      every arm once, nothing timed (the warm-up)
     <binary>                                            the timed run
 

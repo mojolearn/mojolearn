@@ -3,9 +3,9 @@
 """What IDENTICAL costs on the frozen lanes: ONE driver, one lane per run.
 
     MOJOLEARN_LANES_PRICE_LANE=kde \\
-        tools/with_build_lock.sh     pixi run mojo run -I . bench/lanes_price_main.mojo
+        tools/with_build_lock.sh     pixi run mojo run -I . -I src bench/lanes_price_main.mojo
     MOJOLEARN_LANES_PRICE_LANE=kde \\
-        tools/with_identical_mode.sh pixi run mojo run -I . bench/lanes_price_main.mojo
+        tools/with_identical_mode.sh pixi run mojo run -I . -I src bench/lanes_price_main.mojo
 
 Driven by `tools/lanes_price.sh`, which builds this file ONCE per mode and
 then ALTERNATES the two binaries inside one window (F I F I ...). Run by
