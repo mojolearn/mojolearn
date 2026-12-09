@@ -803,7 +803,9 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
 
 static SEXP ml_named_list(int n, const char **names); /* below, with the saved state */
 static SEXP ml_result_field(int64_t result, const char *name); /* below, with the RESULT fields */
-static SEXP ml_result_list(int64_t result, int ints); /* below, with the RESULT fields */
+static SEXP ml_result_list(int64_t result, int how); /* below, with the RESULT fields */
+#define ML_LIST_INTS 1   /* ml_result_list: a container attribute's int items R integers */
+#define ML_LIST_DOTTED 2 /* ml_result_list: only the dotted fields (a function's nested outputs' items) */
 static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator); /* below, with the handle-valued attributes */
 
 /* ABI 9: the nested estimators of named values (R/model.R `.ml_values`' `handles`: a list of one entry per value,
@@ -1407,7 +1409,7 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         int64_t frc = mojolearn_result_form(result, form);
         if (frc != 0) ml_raise_core_freeing("result_form", frc, result);
         if (form[2] != 0) {
-            SEXP tree = PROTECT(ml_result_list(result, 0));
+            SEXP tree = PROTECT(ml_result_list(result, ML_LIST_DOTTED));
             Rf_setAttrib(out, Rf_install("ml_tree"), tree);
             UNPROTECT(1);
         }
@@ -1795,8 +1797,11 @@ static const char *ml_result_name_at(int64_t result, int64_t index) {
  * as attr "ml_form" = c(form, nested), and, for a NESTED result, its "@nesting" / "@nesting_forms" / "@nesting_counts"
  * read by name as attrs "ml_nesting", "ml_nesting_forms", "ml_nesting_counts" (R/model.R `.ml_result_read` builds the
  * value: VALUE the one field, FIELDS a named list nested by the dotted names, CSR the sparse record). Not freed here.
- * Returned unprotected. Once per call; the fields are few. */
-static SEXP ml_result_list(int64_t result, int ints) {
+ * Returned unprotected. Once per call; the fields are few. `how`: ML_LIST_INTS (a container attribute's int items R
+ * integers, ml_result_field_as), ML_LIST_DOTTED (only the dotted fields, the nested outputs' items: a function's
+ * whole-RESULT reading for its nested outputs, thin-g2 audit; reading every field there read an ESTIMATOR field a
+ * second time, adopting its NEW states twice, two finalizers freeing each). */
+static SEXP ml_result_list(int64_t result, int how) {
     int64_t count = 0;
     int64_t rc = mojolearn_result_count(result, &count);
     if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
@@ -1807,12 +1812,18 @@ static SEXP ml_result_list(int64_t result, int ints) {
     int64_t form[4] = {0, 0, 0, 0};
     rc = mojolearn_result_form(result, form);
     if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
-    SEXP out = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)count));
-    SEXP names = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)count));
+    const char **all = (const char **)ml_alloc(count > 0 ? count : 1, sizeof(char *));
+    int64_t kept = 0;
     for (int64_t k = 0; k < count; k++) {
         const char *name = ml_result_name_at(result, k);
-        SET_STRING_ELT(names, (R_xlen_t)k, Rf_mkCharCE(name, CE_UTF8));
-        SET_VECTOR_ELT(out, (R_xlen_t)k, ml_result_field_as(result, name, ints));
+        if ((how & ML_LIST_DOTTED) && strchr(name, '.') == NULL) continue;
+        all[kept++] = name;
+    }
+    SEXP out = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)kept));
+    SEXP names = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)kept));
+    for (int64_t k = 0; k < kept; k++) {
+        SET_STRING_ELT(names, (R_xlen_t)k, Rf_mkCharCE(all[k], CE_UTF8));
+        SET_VECTOR_ELT(out, (R_xlen_t)k, ml_result_field_as(result, all[k], (how & ML_LIST_INTS) != 0));
     }
     Rf_setAttrib(out, R_NamesSymbol, names);
     SEXP fw = PROTECT(Rf_allocVector(INTSXP, 2));
