@@ -73,7 +73,7 @@ from core.arima_run import (
 from core.arima_entry_table import ARIMA_SWITCH_ORDER_BATCH, ARIMA_SWITCH_SEARCH_REUSE
 from core.tsa_hw_run import tsa_select_d_run
 from core.hotpath_impl import ic_running_min_f32_host, ic_running_min_f64_host
-from core.ic_min_device import device_ic_running_min
+from tsa.ic_min_device import device_ic_running_min
 from core.neural_context import process_ctx
 from parallel.parallel_base_entry_device import CORE_DEVCTX_SLOT
 from arima.autoarima_search_run import _penalty

@@ -9,7 +9,7 @@ Each function is one request of core/tsa_entry_table.mojo; a request has no
 independent units to split here (the kernels batch the series themselves).
 """
 from core.entry_table import entry_ref_call
-from core.tsa_entry_table import (
+from tsa.tsa_entry_table import (
     TSA_OP_FLAGS, TSA_OP_VENDOR, TSA_OP_MODE, TSA_HAS_FIT, TSA_HAS_RESIDENT, tsa_ops_resolve,
     TSA_OP_HW_FIT, TSA_OP_HW_FORECAST, TSA_OP_HW_PREDICT, TSA_OP_HW_RESIDENT_PREPARE,
     TSA_OP_HW_RESIDENT_RELEASE, TSA_OP_HW_RESIDENT_COUNT, TSA_OP_HW_QUERY_RESIDENT,

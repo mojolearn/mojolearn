@@ -59,7 +59,7 @@ from sequence.xseq_entry_table import XS_OP_COUNT
 # the Holt-Winters operations entries (ExponentialSmoothing)
 from tsa.tsa_ops_host import tsa_hw_ops_host_v1
 from tsa.tsa_ops_device import tsa_hw_ops_device_v1
-from core.tsa_entry_table import TSA_OP_FLAGS, TSA_OPERATION_COUNT
+from tsa.tsa_entry_table import TSA_OP_FLAGS, TSA_OPERATION_COUNT
 
 #: The family this file routes (on either column), for the refusal's words.
 comptime FORECAST_X_ROUTE_FAMILIES = "ForecastX (58)"

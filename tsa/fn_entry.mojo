@@ -38,7 +38,7 @@ dtype and the scalar settings' kinds are refused before this entry, by the funct
 """
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
-from core.tsa_entry_table import TSA_OP_KPSS_TEST, TSA_OP_SELECT_D
+from tsa.tsa_entry_table import TSA_OP_KPSS_TEST, TSA_OP_SELECT_D
 
 comptime TSA_FN_ABI = "mojolearn.tsa.stationarity.v1"
 comptime TSA_FN_OP_KPSS = 0
