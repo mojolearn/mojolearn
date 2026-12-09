@@ -40,30 +40,27 @@ given by name: `standard_scaler(FALSE)` is refused, not read as `copy = FALSE`),
 
 Methods of several outputs (`kneighbors`, `predict(return_std = TRUE)`) return a named list in Python's tuple order;
 `get_feature_names_out` returns a character vector. Row, column and node positions (kneighbors' indices, a
-splitter's train / test rows, `support_`) count from 1, as R does, and a position parameter is given from 1; the
-core's "none" is `NA`. A method that returns a Python result object (STL's `fit`) returns a named list of its
+splitter's train / test rows, `support_`) count from 1, as R does, and a position parameter is given from 1; "no
+position" is `-1`, as in every language. A method that returns a Python result object (STL's `fit`) returns a named list of its
 fields, the fitted model in its attribute `"model"`. An array-valued keyword (`exog`, `lengths`, `classes`) is
 given by name. Python's `out=` is not taken: R values are not written in place, the output is returned.
 
-Bioconductor (hand-written glue, `R/single_cell.R`): `sce_normalize()`, `sce_variable_genes()`, `sce_reduce()` and
-`sce_cluster()` take a `SingleCellExperiment` (the first two also a `SummarizedExperiment`), run the package's own
-estimator functions on the assay (genes x cells, transposed once) or reduced dimension (cells x components), and
-return the same experiment with the result stored as Bioconductor tools read it: new assays, `rowData` columns,
-`reducedDim` (scater's attributes `rotation` / `varExplained` / `percentVar`, `basis`), `colData` labels
-(`colLabels()`), named by cell and gene. `SingleCellExperiment` and `SummarizedExperiment` are Suggests, checked
-when a helper is called. A sparse or disk-backed assay is made dense up to `options(mojolearn.densify_limit)`
-values (default 5e7) and refused above that in words: the C interface takes dense X only. Worked example:
-`?"mojolearn-single-cell"` (`man/mojolearn-single-cell.Rd`, a help page: the package has no vignette builder); tests
-`tests/testthat/test-single-cell.R`.
+Bioconductor (hand-written glue, `R/single_cell.R`): `sce_run(x, "pp.pca", ...)` and its namespaces
+(`sce_pp$normalize_total(x)`, `sce_pp$log1p(x)`, `sce_pp$highly_variable_genes(x)`, `sce_pp$pca(x)`,
+`sce_pp$neighbors(x)`, `sce_tl$umap(x)`, `sce_tl$leiden(x)`, `sce_gr$spatial_neighbors(x)`, ...) run Scanpy's and
+Squidpy's functions on a `SingleCellExperiment` by the core's single-cell plan (the same plan as Python's AnnData
+front-end) and return the same experiment with the results where Bioconductor tools read them. `SingleCellExperiment`
+is a Suggest, checked when `sce_run()` is called. Worked example: `?"mojolearn-single-cell"`.
 
 Every model is an S3 object (`mojolearn_model` plus its estimator's class); `print` names the estimator, its
 parameters and its fitted shape. `fit` returns a NEW fitted model (R value semantics); the unfitted model is
-unchanged. Cluster numbers are 1-based in R (the method's role says "cluster labels"); a classifier's `y` may
+unchanged. Cluster labels are ids from 0, as in every language (DBSCAN's noise is `-1`); a classifier's `y` may
 be a character vector or a factor (its labels go to the core as text: the core encodes them, and
 `attribute(model, "classes_")` is the labels SORTED AS PYTHON SORTS THEM, by code point, so `"B"` comes before `"a"`;
 a factor is read as its labels, so the classes follow that sorted order and not the factor's level order, and a
 level with no row is no class; `predict` returns a factor whose levels are the classes, `predict_proba`'s columns
-are in that order), a logical vector (FALSE / TRUE go to the core as 0 / 1; `predict` returns TRUE / FALSE) or a
+are in that order), a logical vector (the core keeps the labels as booleans: `classes_` is `c(FALSE, TRUE)`, `predict` returns
+TRUE / FALSE, as in MATLAB) or a
 NUMERIC vector of labels (ABI 6: the core encodes them, `predict` returns the labels as numbers, `classes_` the sorted
 classes; a non-integral or NaN label is refused in the core's words). A fit on text labels is not digested
 (`fitted_digest` is refused in words, as Python's `digest_` of a fit on str labels). `fit(model, X, y, feature_importances = TRUE)`: a fit's keywords go by name to the core (an unknown one

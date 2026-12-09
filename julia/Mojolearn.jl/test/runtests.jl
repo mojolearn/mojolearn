@@ -242,8 +242,10 @@ end
 function function_case(c, positions)
     expect = Any[]
     for x in get(c, "expect", Any[])
-        # an output of positions is expected 1-based (plan.expected_values: Julia sends base 1, the core adds it)
-        vals = Float64[case_value("float", v) + (x["name"] in positions ? 1 : 0) for v in get(x, "values", Any[])]
+        # an output of positions is expected 1-based (plan.expected_values: Julia sends base 1, the core adds it); the
+        # core's "no position" is -1 in every base (decided item 4), not shifted
+        vals = Float64[(e = case_value("float", v); e + (x["name"] in positions && e >= 0 ? 1 : 0))
+                       for v in get(x, "values", Any[])]
         nt = (name = x["name"], values = vals, tolerance = Float64(get(x, "tolerance", 0)))
         get(x, "text", nothing) isa AbstractString && (nt = merge(nt, (text = x["text"],)))
         get(x, "dtype", nothing) isa AbstractString && (nt = merge(nt, (dtype = x["dtype"],)))

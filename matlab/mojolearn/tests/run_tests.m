@@ -239,18 +239,11 @@ end
 % lane forms-b: the plan's containers (cell rows, rows, a Map, a sparse record, a cut output), explicit folds laid out as
 % THE FOLDS WORDS, a cv of folds through a real function call, a record argument sent as its parts
 function test_forms_b()
-% an OUTPUT's container (lane adapters-thin K3 (c): a method's / function's output container stays the adapter's)
-tup = struct('container', 'tuple', 'types', {{'int', 'float'}}, 'rows', false);
-v = mojolearn.Model.contain([3; 12.5], tup);
-check(iscell(v) && isequal(size(v), [1 2]) && v{1} == 3 && v{2} == 12.5, 'a tuple is a cell row of its items');
-rows = tup;
-rows.rows = true;
-v = mojolearn.Model.contain([1 2; 3 4], rows);
-check(iscell(v) && numel(v) == 2 && isequal(v{2}, {3, 4}), 'rows: a column cell of cell rows');
-d = struct('container', 'dict', 'types', {{'int'}}, 'rows', false);
-m = mojolearn.Model.contain({'a'; 'b'}, d, [2; 7]);
+% (thin6-g2: a method's / function's output container is the core's nested RESULT, read by read_result below; the one
+% container MATLAB builds is a keyed state attribute's map)
+m = mojolearn.Model.keyed_map({'a'; 'b'}, [2; 7]);
 check(isa(m, 'containers.Map') && strcmp(m(7), 'b'), 'a keyed state attribute: a Map from the keys read');
-check(isequal(mojolearn.Model.contain([], tup), []), 'None stays []');
+check(isequal(mojolearn.Model.keyed_map([], [2; 7]), []), 'None stays []');
 % THE ONE NESTED RESULT READER (lane adapters-thin K1): VALUE the one field; a tuple "0", "1" under a root TUPLE a cell
 % row; rows "<i>.<j>" a cell of cell rows; dotted names nested; CSR a sparse matrix
 check(isequal(mojolearn.Model.read_result({'a'}, {5}, struct('ml_form', [0 0])), 5), 'VALUE: the one field');
@@ -1452,9 +1445,10 @@ for i = 1:numel(R.X)  % driver-loop: over the function records (once per session
             e = ex{q};
             name = g(e, 'name', '');
             values = nums(g(e, 'values', {}));
-            % an output the manifest marks positions is expected 1-based (Model.m sends "__index_base__" 1)
+            % an output the manifest marks positions is expected 1-based (Model.m sends "__index_base__" 1); the
+            % core's "no position" is -1 in every base (decided item 4), not shifted
             if any(strcmp(entry.positions, name))
-                values = values + 1;
+                values(values >= 0) = values(values >= 0) + 1;
             end
             text = g(e, 'text', []);
             shape = g(e, 'shape', []);

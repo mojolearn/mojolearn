@@ -83,7 +83,8 @@ RUNTIME_NAMES = {
     "warn_notices", "fit_method", "call_method", "call_named", "attribute_models", "compose",
     "result_object", "param_value", "nested_model",
     # lane forms-b: the container forms, explicit folds, date-time ticks
-    "apply_plain", "attribute_plain", "contain", "cell_items", "typed_row", "typed_item", "datetimes",
+    # (thin6-g2: `contain`, `typed_row`, `typed_item` deleted; `keyed_map` the keyed state attribute's map)
+    "apply_plain", "attribute_plain", "keyed_map", "cell_items", "datetimes",
     # lane adapters-thin: the one nested RESULT reader (thin4-g2: digest's TREE is the gateway's packer now, ml_tree_node:
     # Model.m `digest_tree` / `digest_tree_node` / `tree_put` deleted)
     "read_result", "formed_value", "list_or_value", "path_depth", "path_parts", "tree_place", "tree_list",
@@ -713,40 +714,9 @@ def call_form(m):
     return {"names": "names", "result": "result"}.get(m["route"], "")
 
 
-#: the containers MATLAB still presents itself: a METHOD's or a FUNCTION's output container (lane adapters-thin K3 (c):
-#: not this wave; an ATTRIBUTE's container is the core's nested RESULT, K4, and a "split_by" cut the core's, K3 (a))
-OUTPUT_CONTAINERS = ("tuple", "list", "dict")
-
-
-def output_container(o):
-    """The container of a method's or function's output (its manifest keys "container", "item_types",
-    "container_rows"), or None (none stated, a Python-only one, or a cut the core makes: "split_by")."""
-    if "container_form" in o:
-        # (lane adapters-thin: plan.output_container, output_plan["container_form"]: {container, item_types, rows})
-        cf = o["container_form"]
-        return dict(cf) if cf and cf.get("container") in OUTPUT_CONTAINERS else None
-    c = o.get("container")
-    if c not in OUTPUT_CONTAINERS or o.get("split_by"):
-        return None
-    return {"container": c, "item_types": list(o.get("item_types") or []), "rows": bool(o.get("container_rows"))}
-
-
-def container_spec(cf):
-    """An output's container (`output_container`) as the struct +mojolearn/Model.m `contain` reads, or "[]" for none:
-    the container word, the item types (cycled), one per row. (lane adapters-thin: the attribute keys ('keys_from',
-    'csr_shape') and the cut ('split_by', 'split_minus', 'split_ends', SPLIT_MARKS) are gone: the core's.)"""
-    if not cf:
-        return "[]"
-    return "struct('container', %s, 'types', {%s}, 'rows', %s)" % (
-        m_str(cf["container"]), m_cellstr(cf["item_types"]), "true" if cf["rows"] else "false")
-
-
-def method_container(m):
-    """The container of a method's ONE output (Session.shape, learning_rates), or None: `apply` puts it there."""
-    outs = m["outputs"]
-    if len(outs) == 1:
-        return output_container(outs[0])
-    return None
+# (thin6-g2: `OUTPUT_CONTAINERS`, `output_container`, `container_spec` and `method_container` are deleted: a method's
+# and (thin6-core M1) a function's output container are the core's nested RESULT, read by Model.m's one nested reader;
+# no container spec is written into the schema data)
 
 
 def method_types(m):
@@ -764,19 +734,17 @@ def method_info(m):
     positional = m["positional_all"]
     # (lane adapters2, ABI 14 row 4: no `y_cols`: y goes as MATLAB holds it and the core routes it by the schema)
     ro_attrs = m["result_object_attributes"]  # (the manifest's false: none)
-    # lane forms-b (plan.container_of): the one output's container (Model.apply), only where the plan gives one
-    cf = method_container(m)
-    container = (", 'container', %s" % container_spec(cf)) if cf else ""
+    extra = ""
     # (lane runtime-decisions: "exog_series_from" and Model.exog_rows are gone: the core lays exog out from any rank)
     if m.get("x_table"):
         # lane forms-c (plan `x_table`, TABLE_FORM): the method's X may be a MATLAB table (Model.method_args /
         # call_rich lay it out with table_in; the gateway passes THE TABLE X); written only then
-        container += ", 'x_table', true"
+        extra += ", 'x_table', true"
     if any(i["name"] == "X" for i in m.get("inputs") or []) and any(m.get(k) for k in plan.X_FORM_KEYS):
         # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form (x_vector_row / _column,
         # x_lead_rows, x_any_rank): an X the gateway describes (a shaped [n] vector, an array of rank 3 .. 8) is sized
         # by mojolearn_member_output_form_x (mojolearn_mex.c `ml_form_x`), the answer in X's terms; written only then
-        container += ", 'xform', true"
+        extra += ", 'xform', true"
     # (lane adapters-thin K2: no 'split_by': THE LIST FORM is the core's (Model.apply_plain reads the list nested); K6:
     # no 'nested': a nested_result RESULT arrives with dotted names. "iterated" (LeavePOut.split over split_window): the
     # class's method answers a mojolearn.Windows (class_file, thin3-g2); the method's spec here is its whole answer,
@@ -791,7 +759,7 @@ def method_info(m):
                 "true" if m["sparse_output"] in ("same", "csr") else "false",
                 # lane wire-gen2 (lack-a2 W10): the rich form of a fit given keyword arrays, and their names
                 rich_info(m, True) if m["keyword_arrays"] else "[]",
-                m_cellstr([a["name"] for a in m["keyword_arrays"]]), container))
+                m_cellstr([a["name"] for a in m["keyword_arrays"]]), extra))
 
 
 def rich_info(m, array_kw=False):
@@ -861,7 +829,6 @@ def schema_file(e, fname=None):
              "s.role = %s;" % m_str(e["role"]),
              "s.family = %s;" % m_str(e["family"]),
              "s.construct_input = %s;" % m_str(e["construct_input"] or ""),
-             "s.model_file = %s;" % ("[]" if e["model_file"] is None else ("true" if e["model_file"] else "false")),
              "s.param_names = %s;" % m_cellstr([p["name"] for p in params]),
              "s.param_types = %s;" % m_cellstr([value_type(p) for p in params]),
              "s.readings = %s;" % m_cellstr([p["reading"] or "" for p in params]),
@@ -966,21 +933,15 @@ def function_spec(f):
     by_key = (", 'by_key', {%s}" % m_cellstr(f["by_key_outputs"])) if f["by_key_outputs"] else ""
     # (thin3-g2, thin2-core row 18: no 'follows': the core sets an output's followed dtype,
     # mojolearn_function_output_dtypes in the gateway's function call)
-    contained = [o for o in f["outputs"] if output_container(o)]
-    if contained:
-        # lane forms-b: the outputs Model.function_containers puts into a cell row (K3 (c): a function output's
-        # container stays the adapter's this wave)
-        by_key += ", 'container_names', {%s}, 'container_specs', {{%s}}" % (
-            m_cellstr([o["name"] for o in contained]),
-            ", ".join(container_spec(output_container(o)) for o in contained))
+    # (thin6-g2, thin6-core M1: no 'container_names' / 'container_specs': a function output's container is nested by
+    # the core, plan output "nested", read with the nested outputs)
     nested = [o["name"] for o in f["outputs"] if o["nested"]]
     if nested:
         # lane adapters-thin (K3, plan output "nested"): the outputs the core answers nested in the RESULT (a cut, a
         # list's items), read by name with the one nested reader (Model.call_function_all); nothing is cut here
         by_key += ", 'nested_names', {%s}" % m_cellstr(nested)
-    if f["bool_outputs"]:
-        # lane forms-b round 2 (plan "bool_outputs"): scalar I64 flags answered as MATLAB's logical
-        by_key += ", 'bool_outputs', {%s}" % m_cellstr(f["bool_outputs"])
+    # (thin6-g2: no 'bool_outputs': a scalar flag is answered as MOJOLEARN_DTYPE_BOOL, the gateway's logical,
+    # thin6-core M3)
     if f["state_rows_outputs"]:
         # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): an output of NEW state handles the core answers
         # as (family, handle) rows, answered as models that own them (its families output is no longer in the RESULT)

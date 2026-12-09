@@ -79,7 +79,8 @@ def test_result_form_several_outputs_in_order():
                                        {"name": "indices", "kind": "rows", "positions": True}])
     text = generated(manifest([estimator(methods=[fit(), kn])]))
     assert 'call = "result", outputs = c("distances", "indices")' in text
-    assert 'positions = c("indices")' in text
+    # thin6-g2: no estimator positions list (the core writes positions in R's base, "none" -1; nothing is mapped)
+    assert 'positions = c("indices")' not in text
 
 
 def test_x_less_rows_is_result_and_names_form():
@@ -118,7 +119,7 @@ def test_none_compose_model_file_and_public_names():
     # an always-None attribute is the core's presented form (ABI 14 attribute_form), not a table entry
     assert "nones = " not in text
     assert 'composes = list("monitor_" = list(fields = c("n_iter" = "n_iter_"), params = c("tol" = "tol")))' in text
-    assert "model_file = FALSE" in text
+    assert "model_file = " not in text  # thin6-g2: the core refuses a model file of the class, in its words
     assert 'public = c("run" = "fit")' in text
     # the fit under its public name fits; its positional keyword is given by name
     assert "run.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...)" in text

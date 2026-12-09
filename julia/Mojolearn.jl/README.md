@@ -41,7 +41,7 @@ SparseArrays and CategoricalArrays are read through optional extensions when you
 Methods of several outputs (`kneighbors`, `predict(model, X; return_std = true)`) return a NamedTuple in Python's
 tuple order (`dist, ind = kneighbors(model, X)`); `get_feature_names_out` returns a `Vector{String}`. Row, column and
 node positions (kneighbors' indices, a splitter's train / test rows, `support_`) count from 1, as Julia does; a
-position parameter is given from 1, and the core's "none" is `nothing` (0 inside an array). An array given to a
+position parameter is given from 1, and "no position" is `-1`, as in every language. An array given to a
 model's constructor or `set_params!` is lent to the model for its life: do not modify it afterwards. A model file is
 saved and loaded only for an estimator the core saves; `load_model` refuses a file of another class.
 `X` may also be a table: a NamedTuple of column vectors (the Tables.jl column table; `Tables.columntable(df)` makes

@@ -523,7 +523,6 @@ end
 const _NO_TYPES = Dict{String,String}()
 _param_types(::Type) = _NO_TYPES
 # lane adapt2 (offer.attribute_answer): name => (:class_value, text) | (:param,) | (:dict_keys, keys) | (:json_of, slot)
-# | (:rows, container, item types) (lane adapters-thin: a "container_rows" attribute, read flat: open decision 5)
 # | (:keyed, keys attribute) (a state attribute keyed by another: plan `keyed_states`)
 # (ABI 14, lane adapters2: a sentinel attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form, never decoded here;
 # ABI 15, lane adapters-thin: every other container attribute is the core's PRESENT_RESULT, read nested)
@@ -535,14 +534,12 @@ _param_names(::Type) = ()
 _tree_params(::Type) = ()
 _attribute_names(::Type) = ()
 _methods(::Type) = ()
-# lane W2-GEN: the names of an estimator's attributes and method outputs that are 0-based positions, and of its
-# parameters that are (the library applies the base: `_model`, `_base1!`; `_from0` maps the none); its "compose" attributes; whether the core keeps a
-# model file of it (the manifest's "model_file"; an estimator without the mark: yes, as before)
-_positions(::Type) = ()
+# lane W2-GEN: the names of an estimator's parameters that are positions (the library applies the base: `_model`,
+# `_base1!`); its "compose" attributes. (thin6-g2: `_positions`, the attributes `_from0` mapped, and `_model_file`, the
+# adapter's model-file refusal, are deleted: the core refuses a save or load of a class without model files.)
 _position_params(::Type) = ()
 const _NO_COMPOSES = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}()
 _composes(::Type) = _NO_COMPOSES
-_model_file(::Type) = true
 # lane wire-gen (ABI 13; docs/plans/WIRE_WAVE1_CONTRACT.md G2): the attributes that are the model itself ("self"), that
 # hold a text ("text": name => form) or a list of byte strings ("ragged_lengths")
 _selves(::Type) = ()
@@ -997,13 +994,10 @@ end
 # ---- POSITIONS (orchestrator decision, audit-a3-r SHARED NEED 3; lane wiring-core: NO ADAPTER SHIFTS AN INDEX): row /
 # column / node positions count from 0 in the core and from 1 in Julia; the LIBRARY applies the base. Out: every model
 # is made with mojolearn_estimator_index_base(state, 1) (`_model`) and every function call sends "__index_base__" 1, so
-# positions arrive 1-based and the core's none is 0 (0 inside an array, as Julia's index idiom; `nothing` for one
-# number: `_from0`, a comparison only). In: a value of positions is sent as given with MOJOLEARN_VALUE_BASE1 (`_base1!`;
-# 0 or `nothing`: the core's none). A Bool (a mask) is not a position and is passed as it is.
-_from0(x::Bool) = x
-_from0(x::Real) = x <= 0 ? nothing : x
-_from0(xs::AbstractVector{Any}) = Any[_from0(x) for x in xs]   # a list attribute's items
-_from0(x) = x
+# positions arrive 1-based, and "no position" is the core's -1 in every base (Andrew, 2026-12-09, decided item 4):
+# read as written (thin6-g2: `_from0`, its map of the none to `nothing`, is deleted). In: a value of positions is sent
+# as given with MOJOLEARN_VALUE_BASE1 (`_base1!`; -1: the core's none). A Bool (a mask) is not a position and is passed
+# as it is.
 
 # The value just packed for `key` is 1-based positions: MOJOLEARN_VALUE_BASE1 on its kind (a Bool or a Bool mask
 # never: it is no position). The core takes 1 off once.
@@ -1730,8 +1724,8 @@ mutable struct _Method
     # :names (op NAMES: the RESULT's TEXT field "names"), :core (the form the core's method answer gives)
     call::Symbol
     outputs::Vector{String}         # the outputs in Python's tuple order (a RESULT's fields reordered so)
-    positions::Vector{String}       # the outputs (by name; the method's own name for its one output) that are positions
-    position_params::Vector{String} # the keywords that are positions
+    position_params::Vector{String} # the keywords that are positions (thin6-g2: `positions`, the outputs `_from0`
+                                    # mapped, is deleted)
     result_object::Vector{String}   # Python's result object: these attributes are read and returned after the call
     # (lane adapters-thin K6: `nested` deleted: a "nested_result" RESULT arrives with dotted names, nested by
     # `_result_value`)
@@ -1751,12 +1745,12 @@ mutable struct _Method
     # x_lead_rows, x_any_rank): a described X's dst is sized by mojolearn_member_output_form_x, the answer in X's terms
     xform::Bool
 end
-_Method(estimator, name, shape, types; call::Symbol = :core, outputs = String[], positions = String[],
+_Method(estimator, name, shape, types; call::Symbol = :core, outputs = String[],
         position_params = String[], result_object = String[], x_dtype::Symbol = :core,
         rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], x_table::Bool = false,
         xform::Bool = false) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
-            String[o for o in outputs], String[p for p in positions], String[p for p in position_params],
+            String[o for o in outputs], String[p for p in position_params],
             String[a for a in result_object], x_dtype, rich, sparse_out, rich_kw, String[a for a in array_kw],
             x_table, xform)
 
@@ -2144,7 +2138,6 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     _after_fit!(m)
     noticed[] && !_has(m.mask, _CAN_NOTICES) && _warn_notices(m)  # (read once: _after_fit! reads them when it may)
     out === nothing && return m
-    isempty(s.positions) || return _from0(out)
     return out
 end
 
@@ -2172,15 +2165,15 @@ function _fit_result!(m::Estimator, s::_Method, X, y, w, kwargs)
     return _shape_result(m, s, out)
 end
 
-# A RESULT's fields as the method gives them (lane W2-GEN): positions from 1 by field name, several fields in Python's
-# tuple order (the manifest's outputs) as a NamedTuple (it iterates as that tuple: `a, b = kneighbors(m, X)`); one field:
+# A RESULT's fields as the method gives them (lane W2-GEN): positions as the core wrote them (from 1, "none" -1), several
+# fields in Python's tuple order (the manifest's outputs) as a NamedTuple (it iterates as that tuple: `a, b = kneighbors(m, X)`); one field:
 # its value (class-coded fields of a fit on text labels are the labels: the core writes them, ABI 14). A nested result
 # (bayes summary) arrives with dotted names, already nested by `_result_value` (ABI 15, lane adapters-thin K6; `_nest`
 # and its "a__b" split deleted).
 function _shape_result(m::Estimator, s::_Method, out)
     if out isa NamedTuple
         names = collect(keys(out))
-        vals = Any[String(k) in s.positions ? _from0(v) : v for (k, v) in pairs(out)]
+        vals = Any[v for v in values(out)]
         if !isempty(s.outputs)
             order = sortperm([something(findfirst(==(String(k)), s.outputs), length(s.outputs) + i)
                               for (i, k) in enumerate(names)])
@@ -2188,8 +2181,6 @@ function _shape_result(m::Estimator, s::_Method, out)
         end
         return NamedTuple{Tuple(names)}(Tuple(vals))
     end
-    out === nothing && return out
-    isempty(s.positions) || return _from0(out)       # (one field: the method's one positions output)
     return out
 end
 
@@ -2307,8 +2298,6 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
         _call!(m, h, s.op, flags, xa, ya, wa, kw, dst, form[2], code, nothing, false)
         _x_answer(dst, held)
     end
-    # (a rows method has one output: any position mark is that output's: a tree's apply leaves, from 1)
-    isempty(s.positions) || return _from0(out)
     return out
 end
 
@@ -2465,38 +2454,10 @@ Python's words.
 """
 attribute(m::Estimator, name::Symbol) = attribute(m, String(name))
 
-# ABI 15 (lane adapters-thin, K4): every container attribute ("tuple" / "list" / "csr") is the core's nested RESULT
-# (MOJOLEARN_PRESENT_RESULT, read by `_attribute_value`), EXCEPT a "container_rows" one: open decision 5 (the rows of a
-# flat read in Julia and R) keeps today's answer, a flat read (`_flat_attribute`) presented one container per ROW of a
-# matrix, else one container of the whole read, each item in its stated type (cycled). (Deleted: `_contain` for every
-# other container: the core writes each item in its stated type, the rows' width and a CSR's shape.)
-const _JL_ITEM_TYPES = Dict("int" => Int64, "float" => Float64, "bool" => Bool, "str" => String)
-
-function _rows_container(value, container::String, types::Vector{String})
-    value === nothing && return nothing
-    shaped(seq) = begin
-        items = isempty(types) ? collect(seq) :
-                Any[_JL_ITEM_TYPES[types[mod1(k, length(types))]](v) for (k, v) in enumerate(seq)]
-        container == "tuple" ? Tuple(items) : items
-    end
-    value isa Number && return shaped((value,))
-    value isa AbstractMatrix && return [shaped(value[i, :]) for i in axes(value, 1)]
-    return shaped(vec(value))
-end
-
-# A "container_rows" attribute read flat (mojolearn_estimator_attribute: still served for a container attribute), as
-# float64 in Julia's order (rows x cols; a read of no columns a Vector). One read; nothing for Python's None.
-function _flat_attribute(m::Estimator, est::String, h::Int64, name::AbstractString)
-    return _serially(m) do
-        rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
-        _attribute_copy(est, h, name, -1, C_NULL, 0, -1, rows, cols, dtype)
-        dtype[] == _DTYPE_NONE && return nothing
-        out = Matrix{Float64}(undef, rows[], max(cols[], 1))
-        length(out) > 0 && GC.@preserve out _attribute_copy(est, h, name, -1, pointer(out), sizeof(out),
-                                                            _DTYPE_F64 | _LAYOUT_COLUMN_MAJOR, rows, cols, dtype)
-        cols[] == 0 ? vec(out) : out
-    end
-end
+# ABI 15 (lane adapters-thin, K4): every container attribute ("tuple" / "list" / "csr", "container_rows" included) is
+# the core's nested RESULT (MOJOLEARN_PRESENT_RESULT, read by `_attribute_value`, the one nested reader: one container
+# per row, each item in its stated type). (thin6-g2, decided item 2: the flat-row read of a "container_rows" attribute,
+# `_rows_container` / `_flat_attribute` / `_JL_ITEM_TYPES` and the `:rows` answer, is deleted, as R's was in thin3-g2.)
 
 function attribute(m::Estimator{N}, name::AbstractString) where {N}
     # lane adapt2 (offer.attribute_answer): the class's constant (no read), the construction value (get_params), a dict
@@ -2514,10 +2475,6 @@ function attribute(m::Estimator{N}, name::AbstractString) where {N}
     name in _selves(Estimator{N}) && return m
     if answer !== nothing && answer[1] === :dict_keys
         return _dict_attribute(_attribute_value(m, est, h, name), answer[2])
-    end
-    if answer !== nothing && answer[1] === :rows
-        # (:rows, "tuple" | "list", item types): a "container_rows" attribute, read flat (open decision 5)
-        return _rows_container(_flat_attribute(m, est, h, name), answer[2], answer[3])
     end
     if answer !== nothing && answer[1] === :keyed
         # (:keyed, keys attribute): a STATE attribute keyed by another (plan `keyed_states`: SurvivalX's fitters_ by
@@ -2542,9 +2499,7 @@ function attribute(m::Estimator{N}, name::AbstractString) where {N}
     # parameter values
     compose = get(_composes(Estimator{N}), name, nothing)
     compose === nothing || return _compose(m, compose)
-    value = _attribute_value(m, est, h, name)
-    # an attribute of positions (support_, core_sample_indices_, ...): from 1
-    return name in _positions(Estimator{N}) ? _from0(value) : value
+    return _attribute_value(m, est, h, name)
 end
 
 function _compose(m::Estimator, spec)
@@ -2829,11 +2784,7 @@ keeps it: an Int64, a Float64, a Bool, a String, `nothing` for None, a Tuple or 
 list of whole numbers, exact), a Vector{String}, a Vector or Matrix (an array), a Dict; a nested model is the model it
 was given. `get_params(model)`: every parameter, by name.
 """
-function get_params(m::Estimator{N}, key::Union{Symbol,AbstractString}) where {N}
-    value = _get_params(m, key)
-    # a position parameter (the manifest's "positions") from 1, as it was given
-    return String(key) in _position_params(Estimator{N}) ? _from0(value) : value
-end
+get_params(m::Estimator, key::Union{Symbol,AbstractString}) = _get_params(m, key)
 
 function _get_params(m::Estimator, key::Union{Symbol,AbstractString})
     k = String(key)
@@ -3074,8 +3025,7 @@ end
 The model file of a fitted model: the bytes the Python package's `save` writes for the same model (a file saved here
 loads in Python, and one saved by Python loads here). With a path, the bytes are written there.
 """
-function save_model(m::Estimator{N}) where {N}
-    _model_file_or_refuse(N)
+function save_model(m::Estimator)
     h = _live(m)
     len = Ref{Int64}(0)
     # the sizing call keeps the built file on the state until the copy call: the two are one operation of the state
@@ -3101,8 +3051,7 @@ from: a file of another class is refused in words. `device`: `nothing` (the load
 # ABI 11 (decision (m)): the loaded state's CLASS is the core's answer (mojolearn_estimator_class), so a file of another
 # class of the same member family (a Ridge file loaded as LinearRegression) is refused here and its state freed.
 function load_model(::Type{Estimator{N}}, bytes::AbstractVector{UInt8}; device = nothing) where {N}
-    _model_file_or_refuse(N)
-    data = bytes isa Vector{UInt8} ? bytes : Vector{UInt8}(bytes)
+    data =bytes isa Vector{UInt8} ? bytes : Vector{UInt8}(bytes)
     word = _device_word(device)
     family, state = Ref{Int64}(-1), Ref{Int64}(0)
     # a construction that runs the member's NEW and IMPORT; the kind is known only after it: the process-wide lock.
@@ -3138,13 +3087,9 @@ function _device_word(device)
     return word[]
 end
 
-# Model files only for an estimator the core saves (the manifest's "model_file", lane W2-GEN feature 5): any other is
-# refused in words before any core call.
-function _model_file_or_refuse(N::Symbol)
-    _model_file(Estimator{N}) && return nothing
-    throw(MojolearnError(:NotImplementedError, "NotImplementedError: $N has no model file (the core saves no model of " *
-                                               "this class)"))
-end
+# (thin6-g2: `_model_file_or_refuse`, the refusal of a class without model files by the manifest's "model_file", is
+# deleted: the core refuses the save (core/seam_archive.mojo "has no attribute 'save'") and mojolearn_model_load_as the
+# load, in its words)
 
 """
     model_format(bytes)
@@ -3283,8 +3228,8 @@ mutable struct _Function
     # (Deleted: `splits`, `split_ends`, `split_offsets`, `_per_item_fields`: the cut and the "<list>_<name>_<i>" parsing.)
     nested::Vector{String}
     sizes::Vector{String}
-    # lane wiring-core: the scalar I64 outputs answered as a Bool
-    bools::Vector{String}
+    # (thin6-g2: `bools`, the scalar I64 outputs made Bool by the manifest's list, is deleted: the core answers them
+    # as MOJOLEARN_DTYPE_BOOL, thin6-core M3)
     # lane wiring-core (parity-main G18 W4): output => (the member family of the state handle it answers, the param
     # whose given model it may be: "" none): check_cv's cv, get_scorer's scorer
     handles::Dict{String,Tuple{Int64,String}}
@@ -3297,13 +3242,13 @@ mutable struct _Function
 end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
           dst_of = Dict{String,String}(), by_key = String[],
-          nested = String[], sizes = String[], bools = String[],
+          nested = String[], sizes = String[],
           handles = Dict{String,Tuple{Int64,String}}(), state_rows = String[], texts = String[]) =
     _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of),
               String[x for x in by_key], String[x for x in nested], String[x for x in sizes],
-              String[x for x in bools], Dict{String,Tuple{Int64,String}}(handles), String[x for x in state_rows],
+              Dict{String,Tuple{Int64,String}}(handles), String[x for x in state_rows],
               String[x for x in texts])
 
 # lane wiring-core (parity-main G18 W4): a handle a function answers as the caller's own model when it is the one given
@@ -3643,7 +3588,10 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                 name = f.out_names[k]
                 if f.out_kinds[k] == _OUTPUT_KIND_SCALAR
                     scalar += 1
-                    sdtypes[k] >= 0 && (outputs[k] = values_out[scalar])
+                    # (thin6-core M3: a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL; its value word 0 / 1 is a
+                    # Bool by that dtype word, no manifest list: thin6-g2 deleted `f.bools`)
+                    sdtypes[k] >= 0 && (outputs[k] = sdtypes[k] == _DTYPE_BOOL ? values_out[scalar] != 0 :
+                                                     values_out[scalar])
                 elseif dsts[k] !== nothing
                     given = get(given_dst, name, nothing)
                     outputs[k] = given !== nothing ? given : _function_value(dsts[k], sranks[k])
@@ -3659,10 +3607,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                     # field and stays nothing
                     outputs[k] = _result_field(r, name)
                 end
-                # outputs of positions (the manifest's "positions"): from 1 (a caller's out= array is left as written)
-                f.out_names[k] in f.positions && !haskey(given_dst, f.out_names[k]) && (outputs[k] = _from0(outputs[k]))
                 # lane wiring-core (parity-main G14 W3): a scalar I64 flag as a Bool
-                f.out_names[k] in f.bools && outputs[k] !== nothing && (outputs[k] = outputs[k] != 0)
                 haskey(f.handles, f.out_names[k]) && outputs[k] !== nothing &&
                     (outputs[k] = _answered_model(f, f.out_names[k], outputs[k], values))
             end

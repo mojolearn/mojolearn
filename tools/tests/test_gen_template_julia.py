@@ -109,7 +109,9 @@ def test_result_form_outputs_positions():
                                        {"name": "indices", "kind": "rows", "positions": True}])
     text = estimators_text(manifest([estimator(methods=[fit(), kn])]))
     assert ('const _M_Est_kneighbors = _Method("Est", "kneighbors", :one, _NO_TYPES; call = :result, '
-            'outputs = String["distances", "indices"], positions = String["indices"], x_table = true)') in text
+            'outputs = String["distances", "indices"], x_table = true)') in text
+    # thin6-g2 (decided item 4): no positions list on a method (the core writes them in Julia's base, "none" -1)
+    assert "positions = String" not in text
     # (lane thin-g2, Layer 2: a plain method is its entry of the estimator table; src/runtime.jl `_define_estimators`
     # defines `kneighbors(model::Est, X; kwargs...) = _apply(model, _M_Est_kneighbors, X, nothing, nothing, kwargs)`)
     assert '(Symbol("kneighbors"), Symbol("_M_Est_kneighbors"), 1, false, false, false, false, false)' in text
@@ -167,9 +169,34 @@ def test_positional_keywords_after_the_head_are_offered():
     late_x = method("forecast", inputs=("y", "X"), positional=["y", "h", "X"], python_positional=["h"],
                     params=[{"name": "h", "value": "int"}])
     assert not jt.keyword_tail(jt._plan_of(late_x))
-    assert "where the Julia rule has a keyword" in jt.julia_method_reason(late_x)
+    # thin6-g2: an order putting X after another name is offered in Python's order (`python_order`); a name that is
+    # neither an input, a keyword, an unused name nor a declared alias stays refused in the head rule's words
+    assert jt.python_order(jt._plan_of(late_x)) == [("y", "data"), ("h", "keyword"), ("X", "data")]
     alias = method("transform", inputs=("X", "y"), positional=["X", "y", "Y"])
-    assert not jt.keyword_tail(jt._plan_of(alias)) and jt.julia_method_reason(alias)
+    assert not jt.keyword_tail(jt._plan_of(alias)) and jt.python_order(jt._plan_of(alias)) is None
+    assert "where the Julia rule has a keyword" in jt.julia_method_reason(alias)
+
+
+def test_python_order_methods_are_offered():
+    """thin6-g2 (the 17 head refusals thin5-g2 left): a forecaster's fit(y, X=None) with X unused, PLS's fit(X, y=None,
+    Y=None) with Y y's alias, and an order putting y after another input (IPWEstimator.fit(X, treatment, y, p)) are
+    offered with Julia's positional arguments in Python's order."""
+    forecaster = method("fit", inputs=("y",), form="self", op="FIT", outputs=[], positional=["y", "X"], unused=["X"])
+    assert jt.julia_method_reason(forecaster) is None
+    pls = method("fit", inputs=("X", "y"), form="self", op="FIT", outputs=[], positional=["X", "y", "Y"],
+                 python_input_alias={"Y": "y"})
+    pls["inputs"][1]["optional"] = True
+    assert jt.julia_method_reason(pls) is None
+    ipw = method("fit", inputs=("X", "treatment", "y"), form="self", op="FIT", outputs=[],
+                 positional=["X", "treatment", "y", "p"], python_positional=["p"],
+                 params=[{"name": "p", "value": "array|None", "default": None}])
+    assert jt.python_order(jt._plan_of(ipw)) == [("X", "data"), ("treatment", "input"), ("y", "data"),
+                                                 ("p", "keyword")]
+    text = estimators_text(manifest([estimator(methods=[forecaster, method("predict")]),
+                                     estimator(name="Pls", methods=[pls, method("predict")])]))
+    assert "fit!(model::Est, y, X = nothing; kwargs...) = _fit!(model, _M_Est_fit, nothing, y, nothing, kwargs)" in text
+    assert ("fit!(model::Pls, X, y = nothing, Y = nothing; kwargs...) = _fit!(model, _M_Pls_fit, X, "
+            "(y === nothing ? Y : y), nothing, kwargs)") in text
 
 
 def test_attributes_none_positions_compose_model_file():
@@ -182,11 +209,11 @@ def test_attributes_none_positions_compose_model_file():
     text = estimators_text(manifest([estimator(attributes=attrs, params=params, model_file=False)]))
     # ABI 14 (lane adapters2): no attribute table: the core presents every attribute (attribute_form)
     assert "_A_Est" not in text and "_attributes(" not in text
-    assert '_positions(::Type{Estimator{:Est}}) = ("support_",)' in text
+    assert "_positions(::Type" not in text  # thin6-g2: attributes of positions are read as the core writes them
     assert '_position_params(::Type{Estimator{:Est}}) = ("cats",)' in text
     assert ('"monitor_" => (Pair{Symbol,String}[Symbol("n_iter") => "n_iter_"], '
             'Pair{Symbol,String}[Symbol("tol") => "tol"])') in text
-    assert "_model_file(::Type{Estimator{:Est}}) = false" in text
+    assert "_model_file(" not in text  # thin6-g2: the core refuses a model file of the class, in its words
 
 
 def test_call_protocol_and_construct_input():

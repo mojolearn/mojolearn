@@ -85,7 +85,7 @@ s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function:
 - **Positions count from 1, as MATLAB does.** Neighbour indices, row positions, support vectors, a splitter's folds,
   the indices a function answers and every position parameter count from 1, as in Julia and R: index a MATLAB array
   with them directly. The library itself applies the base (each model is made with index base 1 and each function
-  call asks for it); nothing here adds or subtracts 1. Cluster labels and class codes are labels, not positions: they
+  call asks for it); nothing here adds or subtracts 1. "No position" is `-1`, as in every language. Cluster labels and class codes are labels, not positions: they
   are the values the library answers in every language.
 - **Containers.** Where Python answers a tuple, a list, a dict or a sparse matrix, MATLAB answers a cell row (each item
   in its Python type: `m.fit_loop_` is `{n_epochs, ms}`), a column cell of cell rows (one record per row), a

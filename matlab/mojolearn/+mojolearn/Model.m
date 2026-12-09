@@ -254,11 +254,9 @@ classdef Model < handle
             mi = mojolearn.Model.method_schema(s, method);
             core = mojolearn.Model.core_method(obj.Estimator, method);
             [varargout{1:max(nargout, 1)}] = obj.apply_plain(method, core, mi, varargin);
-            if isfield(mi, 'container') && ~isempty(mi.container) && ~isempty(varargout)
-                % lane forms-b: a method's one output in its container (Session.shape a cell row of numbers,
-                % learning_rates a cell row; K3 (c): an output's container stays the adapter's this wave); layout only
-                varargout{1} = mojolearn.Model.contain(varargout{1}, mi.container);
-            end
+            % (thin6-g2: a method's one output container (Session.shape, learning_rates) arrives NESTED from the core,
+            % member_result_container, and is read by the one nested reader, result_value -> read_result; the
+            % `mi.container` wrap by `contain` is deleted)
             % (lane adapters-thin K2: `split_outputs`, the counts read after the call and the column cut, deleted: THE
             % LIST FORM is the core's, read nested by call_method / call_named / fit_method)
         end
@@ -281,8 +279,7 @@ classdef Model < handle
                 if ~isempty(k)
                     % plan `keyed_states`: a STATE attribute keyed by another (SurvivalX fitters_ by causes_): a
                     % containers.Map from the keys read to the models read (MATLAB's map from the two reads)
-                    v = mojolearn.Model.contain(v, struct('container', 'dict', 'types', {{}}, 'rows', false), ...
-                                                obj.attribute(s.keyed_from{k}));
+                    v = mojolearn.Model.keyed_map(v, obj.attribute(s.keyed_from{k}));
                 end
             end
         end
@@ -667,19 +664,13 @@ classdef Model < handle
             end
             % (thin4-g2 audit: 'state_rows', the spec field thin3-g2 renamed from 'state_names'; the old name left a function
             % of state rows only, cross_validate's estimator, without its models)
-            if isfield(spec, 'bool_outputs') || isfield(spec, 'state_rows') || isfield(spec, 'handle_names')
-                % lane forms-b round 2: flags as logical, state handles as models (the caller's own given one kept)
+            if isfield(spec, 'state_rows') || isfield(spec, 'handle_names')
+                % lane forms-b round 2: state handles as models (the caller's own given one kept)
                 [onames, outs] = mojolearn.Model.function_forms(onames, outs, spec, names, values);
             end
-            if isfield(spec, 'container_names') && ~isempty(spec.container_names)
-                % lane forms-b: outputs in their containers (K3 (c): a function output's container stays this wave)
-                for j = 1:numel(spec.container_names)  % driver-loop: over the function's contained outputs
-                    i = find(strcmp(onames, spec.container_names{j}), 1);
-                    if ~isempty(i)
-                        outs{i} = mojolearn.Model.contain(outs{i}, spec.container_specs{j});
-                    end
-                end
-            end
+            % (thin6-g2, thin6-core M1 / M3: a function output's container (band, fold_sizes, members, npde_tests)
+            % arrives nested from the core and is read above with the nested outputs; a scalar flag is the gateway's
+            % logical by its BOOL dtype word: the 'container_names' wrap and the 'bool_outputs' map are deleted)
             % (the core's sizes outputs are left out of the RESULT and of the template's output_names: call_function
             % never answers them)
             mojolearn.Model.warn(nt, nc);
@@ -763,7 +754,6 @@ classdef Model < handle
             s.role = '';
             s.family = '';
             s.construct_input = '';
-            s.model_file = [];
             s.param_names = {};
             s.param_types = {};
             s.readings = {};
@@ -954,54 +944,30 @@ classdef Model < handle
                                    (iscell(e) && numel(e) == 2 && isa(e{2}, 'mojolearn.Model')), v(:)'));
         end
 
-        function v = contain(v, spec, keys)
-            % An OUTPUT's container (a method's or a function's: lane adapters-thin K3 (c), not this wave; an
-            % attribute's is the core's nested RESULT, K4): a tuple / list a cell row of the read's items, each in its
-            % stated type (spec.types cycled: 'int' / 'float' a double (an int64 read stays int64, exact), 'bool' a
-            % logical, 'str' a char row; none: as read); with spec.rows one cell row per row in a column cell; 'dict'
-            % a containers.Map from `keys` (a keyed STATE attribute's keys: plan `keyed_states`) to the read's items.
-            % [] (Python's None) stays []. Layout only: nothing computed. (Deleted: the CSR record and its shape
-            % sources, the flat-read pairs rule: the core's, K4.)
-            if nargin < 3
-                keys = [];
-            end
+        function v = keyed_map(v, keys)
+            % A keyed STATE attribute (plan `keyed_states`: SurvivalX's fitters_ by causes_): a containers.Map from the
+            % keys read to the models read, the one container MATLAB still builds (its map from two reads). [] (Python's
+            % None) stays []. Layout only. (thin6-g2: `contain`'s tuple / list / rows forms, `typed_row` and
+            % `typed_item` are deleted: every method and function output container is the core's nested RESULT,
+            % thin5-core D3 and thin6-core M1.)
             if isequal(v, [])
                 return;
             end
-            types = spec.types;
-            if strcmp(spec.container, 'dict')
-                items = mojolearn.Model.cell_items(v);
-                ks = mojolearn.Model.cell_items(keys);
-                if ~isempty(types)
-                    ks = cellfun(@(x) mojolearn.Model.typed_item(x, types{1}), ks, 'UniformOutput', false);
-                end
-                if ~isempty(ks) && ischar(ks{1})
-                    m = containers.Map('KeyType', 'char', 'ValueType', 'any');
+            items = mojolearn.Model.cell_items(v);
+            ks = mojolearn.Model.cell_items(keys);
+            if ~isempty(ks) && ischar(ks{1})
+                m = containers.Map('KeyType', 'char', 'ValueType', 'any');
+            else
+                m = containers.Map('KeyType', 'double', 'ValueType', 'any');
+            end
+            for k = 1:min(numel(ks), numel(items))  % driver-loop: over the dict's entries
+                if ischar(ks{k})
+                    m(ks{k}) = items{k};
                 else
-                    m = containers.Map('KeyType', 'double', 'ValueType', 'any');
+                    m(double(ks{k})) = items{k};
                 end
-                for k = 1:min(numel(ks), numel(items))  % driver-loop: over the dict's entries
-                    if ischar(ks{k})
-                        m(ks{k}) = items{k};
-                    else
-                        m(double(ks{k})) = items{k};
-                    end
-                end
-                v = m;
-                return;
             end
-            if spec.rows && (isnumeric(v) || islogical(v))
-                if isvector(v) && ~isscalar(v)
-                    v = reshape(v(:), 2, []).';  % a flat read of pairs (fold_sizes: n_train, n_test; K3 (c), kept)
-                end
-                out = cell(size(v, 1), 1);
-                for i = 1:size(v, 1)  % driver-loop: over the records (one per row)
-                    out{i} = mojolearn.Model.typed_row(num2cell(v(i, :)), types);
-                end
-                v = out;
-                return;
-            end
-            v = mojolearn.Model.typed_row(mojolearn.Model.cell_items(v), types);
+            v = m;
         end
 
         function items = cell_items(v)
@@ -1017,45 +983,12 @@ classdef Model < handle
             end
         end
 
-        function row = typed_row(items, types)
-            % Each item in its stated type, the types cycled (none: as read).
-            row = items;
-            if isempty(types)
-                return;
-            end
-            for k = 1:numel(row)  % driver-loop: over the container's items (one type change each)
-                row{k} = mojolearn.Model.typed_item(row{k}, types{mod(k - 1, numel(types)) + 1});
-            end
-        end
-
-        function x = typed_item(x, t)
-            % One item as Python's type `t` in MATLAB's form: a change of type, never of a value.
-            switch t
-                case 'int'
-                    if ~isinteger(x), x = double(x); end
-                case 'float'
-                    x = double(x);
-                case 'bool'
-                    x = logical(x);
-                case 'str'
-                    x = char(x);
-            end
-        end
-
         function [onames, outs] = function_forms(onames, outs, spec, names, values)
-            % lane forms-b round 2 (wiring-core's function output keys): a scalar I64 flag ("bool_outputs") as a
-            % logical; an output of NEW state handles the core answers as (family, handle) rows ("state_rows":
-            % cross_validate's estimator; thin2-core rows 16-17) as a column cell of models that own them (handle 0, a
+            % lane forms-b round 2 (wiring-core's function output keys): an output of NEW state handles the core
+            % answers as (family, handle) rows ("state_rows": cross_validate's estimator; thin2-core rows 16-17) as a column cell of models that own them (handle 0, a
             % failed fit: []); a scalar state handle ("handle_family": check_cv's splitter) as a model, the caller's own
             % object when it is the handle the caller gave as "given_param" (never adopted twice), 0 as [].
             % Layout and ownership only.
-            if isfield(spec, 'bool_outputs')
-                for k = find(ismember(onames, spec.bool_outputs))  % driver-loop: over the flag outputs
-                    if ~isequal(outs{k}, [])
-                        outs{k} = outs{k} ~= 0;
-                    end
-                end
-            end
             if isfield(spec, 'state_rows')
                 for s = 1:numel(spec.state_rows)  % driver-loop: over the state outputs
                     i = find(strcmp(onames, spec.state_rows{s}), 1);
@@ -1787,13 +1720,8 @@ classdef Model < handle
             if want == -2 && isnumeric(v)
                 v = v ~= 0;
             end
-            if islogical(v) && strcmp(name, 'classes_')
-                % thin5-g2 (D2, audit of thin4-g2 row 29): classes_ of a fit on logical labels stays MATLAB's double
-                % [0; 1], what MATLAB answered at ff270fa293 (the labels went as double 0 / 1; nothing is lost in
-                % that form). The core keeps the labels BOOL since thin4-g2 (predictions logical, as before); this one
-                % attribute keeps its MATLAB class. One compare per attribute read.
-                v = double(v);
-            end
+            % (thin6-g2: classes_ of a fit on logical labels is what the core answers, BOOL -> logical, as in R; the
+            % name test that made it double is deleted: one rule, the core's)
         end
 
         function varargout = fit_method(obj, method, core, mi, X, y, w, kw)

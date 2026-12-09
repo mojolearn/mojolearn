@@ -377,9 +377,46 @@ def julia_method_reason(m):
     JULIA_BUFFER_RULES, with a positional order whose names after the head are Python's positional KEYWORDS offered
     (`keyword_tail`)."""
     mp = _plan_of(m)
-    if keyword_tail(mp):
+    if keyword_tail(mp) or python_order(mp) is not None:
         mp = dict(mp, head_refusal=None)
     return plan.buffer_method_reason(mp, JULIA_BUFFER_RULES)
+
+
+def python_order(mp):
+    """thin6-g2 (the 17 methods thin5-g2 left refused): the Julia arguments of a method whose positional order the
+    head rule refuses for X or y after another name (forecasters' fit(y, X=None), estimate_att(y, X, treatment),
+    IPWEstimator.fit(X, treatment, y, p)) or for an input's Python alias (PLS's fit(X, y=None, Y=None)): [(name, role)]
+    in Python's order, role "data" (X or y: the call's X / y), "alias" (an input's alias: handed to its input when
+    that is not given, as Python's template does), "unused" (a name Python never reads: taken and dropped), "input"
+    (another input, sent as a keyword) or "keyword" (Python's positional keyword); None when the order is not refused
+    that way (`keyword_tail` takes it), names something else, or names X / y twice. The method is then
+    `name(model, <Python's order>...; kwargs...)` (`python_order_def`)."""
+    refusal = mp.get("head_refusal")
+    if not refusal or refusal[0] != "keyword" or keyword_tail(mp):
+        return None
+    inputs = {i["name"] for i in mp["inputs"]}
+    aliases = {a: t for a, t in (mp.get("python_input_alias") or {}).items() if t in inputs}
+    unused = set(plan.unused_names(mp)) - set(aliases)
+    keywords = set(mp.get("python_positional") or []) - inputs - unused - set(aliases) - {"X", "y", "kwargs", "model"}
+    roles = []
+    for n in refusal[1]:
+        if n in ("X", "y") and n in inputs:
+            role = "data"
+        elif n in aliases:
+            role = "alias"
+        elif n in unused:
+            role = "unused"
+        elif n in inputs:
+            role = "input"
+        elif n in keywords:
+            role = "keyword"
+        else:
+            return None
+        roles.append((n, role))
+    names = [n for n, _ in roles]
+    if len(set(names)) != len(names):
+        return None
+    return roles
 
 
 def keyword_tail(mp):
@@ -873,11 +910,9 @@ def constructor(e, rows=None, kw_docs=None):
         # adapters2, core-state row 28): the state and that fit on the data in ONE C call (mojolearn_estimator_new_with_
         # block's x; a Vector is described as rank 1, the core reads it as one signal)
         out.append("(::Type{%s})(data; %s) = _construct(%s, %s, kwargs; x = data, fits = true)" % (T, sig, T, given))
-    # lane W2-GEN: positions (feature 4), "compose" attributes, model files (feature 5)
-    pos = [a["name"] for a in e["offered_attributes"] if a.get("positions")]
-    if pos:
-        out.append("_positions(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in pos)))
-    pp = [p["name"] for p in e["params"] if p.get("positions")]
+    # lane W2-GEN: position parameters (feature 4), "compose" attributes, model files (feature 5). (thin6-g2: no
+    # `_positions` of attributes: the core writes them in Julia's base, "none" -1, read as written.)
+    pp =[p["name"] for p in e["params"] if p.get("positions")]
     if pp:
         out.append("_position_params(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in pp)))
     composes = [(a["name"], a["compose"]) for a in e["offered_attributes"] if a["compose"] is not None]
@@ -889,8 +924,7 @@ def constructor(e, rows=None, kw_docs=None):
                 ", ".join("Symbol(%s) => %s" % (jl_string(k), jl_string(v)) for k, v in c["params"]))
                 for n, c in composes)))
         out.append("_composes(::Type{%s}) = _C_%s" % (T, e["name"]))
-    if e["model_file_stated"] is False:
-        out.append("_model_file(::Type{%s}) = false" % T)
+    # (thin6-g2: no `_model_file`: the core refuses a save or load of a class without model files, in its words)
     # lane wire-gen (G2): the attributes that are the model itself, hold a text, or are lists of byte strings
     selves = [a["name"] for a in e["offered_attributes"] if a.get("self")]
     if selves:
@@ -960,13 +994,8 @@ def constructor(e, rows=None, kw_docs=None):
             answers.append("%s => (:param,)" % jl_string(a["name"]))
         elif form == "dict_keys":
             answers.append("%s => (:dict_keys, %s)" % (jl_string(a["name"]), jl_strings(a["dict_keys"])))
-        elif a["nested"] and a.get("container_rows"):
-            # lane adapters-thin (K4; open decision 5, the rows of a flat read in Julia and R): a "container_rows"
-            # attribute keeps today's answer, a flat read one container per row (runtime `_rows_container`); every
-            # other container attribute is the core's nested RESULT (MOJOLEARN_PRESENT_RESULT): no entry here
-            answers.append("%s => (:rows, %s, String[%s])" % (
-                jl_string(a["name"]), jl_string(a.get("container")),
-                ", ".join(jl_string(t) for t in a.get("item_types") or [])))
+        # (thin6-g2, decided item 2: no (:rows, ...) answer: a "container_rows" attribute is the core's nested RESULT
+        # like every container attribute, read by the one nested reader)
         elif a["keyed_states"]:
             # plan `keyed_states`: a STATE attribute keyed by another (SurvivalX fitters_ by causes_): a Dict of the two
             answers.append("%s => (:keyed, %s)" % (jl_string(a["name"]), jl_string(a["keyed_states"])))
@@ -1067,12 +1096,7 @@ def slot_keywords(e, m):
         names = [o["name"] for o in m["outputs"]]
         if names:
             out.append("outputs = %s" % jl_strings(names))
-    pos = []
-    if m["output_positions"]:
-        pos.append(m["name"])
-    pos += [o["name"] for o in m["outputs"] if o["positions"] and o["name"] not in pos]
-    if pos:
-        out.append("positions = %s" % jl_strings(pos))
+    # (thin6-g2: no `positions` of outputs: the core writes them in Julia's base, "none" -1, read as written)
     pp = [q["name"] for q in m["params"] if q["positions"]]
     if pp:
         out.append("position_params = %s" % jl_strings(pp))
@@ -1186,6 +1210,10 @@ def method_def(e, m, defs=None):
         lines.append("%s%s(%s, args...; kwargs...) = _call_rich(model, %s, args, kwargs)" % (
             "Base." if m.get("julia_base") else "", method_name(m), model, slot))
         return lines
+    po = python_order(m)
+    if po is not None:
+        lines.extend(python_order_def(m, model, slot, po))
+        return lines
     # the data arguments (plan.call_args: the head rule; X optional where Python's is; y given, sent only where the C
     # method reads one; sample_weight a keyword of a fit and a score)
     ca = plan.call_args(m)
@@ -1225,6 +1253,55 @@ def method_def(e, m, defs=None):
     lines.append("%s%s(%s; %s) = %s" % ("Base." if m.get("julia_base") else "", method_name(m), ", ".join(args),
                                          ", ".join(kws), call))
     return lines
+
+
+def python_order_def(m, model, slot, po):
+    """thin6-g2: the method line of a `python_order` method: Julia's positional arguments in Python's order. X and y
+    are the call's X / y (y sent where the C method reads one, as `plan.call_args`), an input's alias is handed to its
+    input when that is not given, an unused name is taken and dropped, another input or a positional keyword goes with
+    the keywords (not given: `_UNSET`, not sent). An argument is required while every earlier one is and its input is
+    not optional; every later one takes a default (`nothing`, or `_UNSET` for a keyword). Layout only: the core checks
+    every value."""
+    inputs = {i["name"]: i for i in m["inputs"]}
+    fit = m["op"] in ("FIT", "PARTIAL_FIT")
+    args, merged, defaulted = [model], [], False
+    given = {}
+    for name, role in po:
+        jn = keyword(name)
+        required = (not defaulted and role in ("data", "input")
+                    and not (inputs.get(name) or {}).get("optional"))
+        if required:
+            args.append(jn)
+        else:
+            defaulted = True
+            args.append("%s = %s" % (jn, "_UNSET" if role in ("input", "keyword") else "nothing"))
+        if role == "data":
+            given[name] = jn
+        elif role in ("input", "keyword"):
+            merged.append(jn)
+    for name, role in po:
+        if role == "alias":
+            target = dict(m.get("python_input_alias") or {})[name]
+            if target in given:
+                given[target] = "(%s === nothing ? %s : %s)" % (given[target], keyword(name), given[target])
+            elif target in ("X", "y"):
+                given[target] = keyword(name)
+            else:
+                merged.append("%s = %s" % (keyword(target), keyword(name)))
+    x = given.get("X", "nothing")
+    y = given.get("y", "nothing") if (fit or m["op"] in plan.Y_CALL_OPS) else "nothing"
+    weight = m["takes_weight"] and (fit or m["op"] == "SCORE") and "sample_weight" not in dict(po)
+    kw = "kwargs"
+    if merged:
+        kw = "_with_positional(kwargs, (%s,))" % ", ".join(
+            k if " = " in k else "%s = %s" % (k, k) for k in merged)
+    call = "%s(model, %s, %s, %s, %s, %s)" % ("_fit!" if fit else "_apply", slot, x, y,
+                                              "sample_weight" if weight else "nothing", kw)
+    if m["result_object_attributes"]:
+        call = "_result_object(model, %s, %s)" % (slot, call)
+    kws = (["sample_weight = nothing"] if weight else []) + ["kwargs..."]
+    return ["%s%s(%s; %s) = %s" % ("Base." if m.get("julia_base") else "", method_name(m), ", ".join(args),
+                                    ", ".join(kws), call)]
 
 
 def generic_names(estimators):
@@ -1396,9 +1473,7 @@ def function_slot(f):
     if f["sizes_outputs"]:
         # the outputs the core cuts by and leaves out of the RESULT (plan "sizes_outputs"): never offered
         kws.append("sizes = %s" % jl_strings(f["sizes_outputs"]))
-    if f["bool_outputs"]:
-        # lane wiring-core (parity-main G14 W3): a scalar I64 flag answered as a Bool (has_fused, is_packed)
-        kws.append("bools = %s" % jl_strings(f["bool_outputs"]))
+    # (thin6-g2: no "bools": a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL by the core, thin6-core M3)
     if f["text_outputs"]:
         # thin3-g2 (thin2-core row 32): the text outputs kept in the RESULT (no dst): the core answers each as one TEXT
         # value ("utf8" / "json" / "json_tuple") or as BOOL ("bool")

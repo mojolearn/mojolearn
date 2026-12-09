@@ -22,8 +22,10 @@ test_that("a fit output is sized by asking the unfitted state: KMeans fit_transf
   d <- fit_transform(k_means(n_clusters = 3L, random_state = 7L), x)
   expect_identical(dim(d), c(nrow(x), 3L))
   expect_true(all(d >= 0))
-  # fit_predict: one cluster number a row, from 1
-  expect_length(fit_predict(k_means(n_clusters = 3L, random_state = 7L), x), nrow(x))
+  # fit_predict: one cluster label a row, the core's ids (0-based, as in every language)
+  labels <- fit_predict(k_means(n_clusters = 3L, random_state = 7L), x)
+  expect_length(labels, nrow(x))
+  expect_true(all(labels %in% 0:2))
 })
 
 test_that("the text buffer protocol: a short buffer is refused with the length written, then the length + 1 fits", {
