@@ -1232,10 +1232,20 @@ def conformance_m(conformance, estimators, offered_names):
         if s["estimator"] not in offered_names:
             left.append("% LEFT: " + s["estimator"] + ": its split case: not offered in MATLAB")
             continue
+        # lane fault-arms (2026-12-09): a META's nested base (split_cases "nested"): 'nested_param' and 'nested' (the
+        # base's class, made with its defaults and handed over), '' for none; 'whole' whether a one-output fit is
+        # compared
+        nested = s.get("nested")
+        if nested is not None and nested["estimator"] not in offered_names:
+            left.append("% LEFT: " + s["estimator"] + ": its split case: the nested base " + nested["estimator"]
+                        + " is not offered in MATLAB")
+            continue
         body += ["c.split_cases{end + 1} = struct('estimator', %s, 'method', %s, 'rows', %d, 'cols', %d, "
-                 "'outputs', %d, 'counts', %s, 'x', %s, 'y', %s);" % (
+                 "'outputs', %d, 'counts', %s, 'nested_param', %s, 'nested', %s, 'whole', %s, 'x', %s, 'y', %s);" % (
                      m_str(s["estimator"]), m_str(s["method"]), s["rows"], s["cols"], s["outputs"],
-                     m_doubles(s["counts"]), m_doubles(s["x"]), m_doubles(s["y"]))]
+                     m_doubles(s["counts"]), m_str(nested["param"] if nested is not None else ""),
+                     m_str(nested["estimator"] if nested is not None else ""),
+                     "true" if s.get("whole", True) else "false", m_doubles(s["x"]), m_doubles(s["y"]))]
     body.insert(3, "c.skipped = %s;" % pairs_m([(n, m_str(w)) for n, w in skipped]))
     lines += left + body + ["end"]
     return "\n".join(lines) + "\n"
