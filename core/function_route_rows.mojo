@@ -37,7 +37,7 @@ from x_decomp.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route, FN_F3A
 # lane F3b: fft, decomposition functions
 from x_decomp.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
 # lane F4: image, medimg, signal, neuralops
-from core.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE_TABLES
+from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE_TABLES
 # lane F5: astro, pde, portfolio, pharmadev, mcrisk, optimize, pharmacometrics
 from core.function_rows_f5 import fn_f5_route_serves, fn_f5_route, FN_F5_ROUTE_TABLES
 # lane F6a: conformal, causal, resample
@@ -51,9 +51,9 @@ from core.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_T
 # lane N-NLME: pharmacometrics.read_nmtran / write
 from core.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route, FN_P3NLME_ROUTE_TABLES
 # lane NEW-SIGNAL: the spectral table
-from core.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route, FN_NEW_SIGNAL_ROUTE_TABLES
+from signal.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route, FN_NEW_SIGNAL_ROUTE_TABLES
 # lane NEW-CSP: the cross-spectral table
-from core.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route, FN_NEW_CSP_ROUTE_TABLES
+from signal.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route, FN_NEW_CSP_ROUTE_TABLES
 # lane NEW-FINANCE: covariance, portfolio CVaR
 from core.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route, FN_NEW_FINANCE_ROUTE_TABLES
 # lane NEW-BIOMED: time-varying Cox, the Cox path, ECG

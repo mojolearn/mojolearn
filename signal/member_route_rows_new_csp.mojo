@@ -25,7 +25,7 @@ from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
-from core.csp_member import csp_member_v1
+from signal.csp_member import csp_member_v1
 
 #: The families this file routes, for the resolver's refusal words.
 comptime SIGNAL_SPATIAL_ROUTE_FAMILIES = "SignalSpatial (CSP, SPoC, Xdawn)"

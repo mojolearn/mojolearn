@@ -128,11 +128,11 @@ from tsa.forecast_x_rows import forecast_x_route_serves, forecast_x_route
 # lane N-GRAPH: Graph (59)
 from x_neighbors.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
 # lane N-SIGSPEC: Signal (60), Fft (61)
-from core.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
+from signal.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
 # lane NEW-BIOMED: Biomed (73)
 from core.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
 # lane NEW-CSP: SignalSpatial (74)
-from core.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
+from signal.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
 # lane NEW-FINANCE: Covariance (75)
 from core.member_route_rows_new_finance import finance_route_serves, finance_route
 # ---- wave 1 of "everything behind the C interface" (lane wire-core, 2026-12-07; docs/plans/WIRE_WAVE1_CONTRACT.md A1):
