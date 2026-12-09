@@ -3342,8 +3342,8 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 				"most %d", md.name, int64(t), listCap))
 		}
 		if C.int64_t(want) != form[2] {
-			return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s: this output has dtype %d: ask its parts in "+
-				"that element type", md.name, int64(form[2])))
+			// (thin4-g1 D1(b): converted, as before thin3-g1, never refused) the RESULT form of the same call
+			return listConverted[T](m, md, xv, wv, keys, values, flags, rows, counts[:t])
 		}
 		parts = make([]*Matrix[T], int(t))
 		// driver-loop: over the fit's outputs (t dsts)
@@ -3359,6 +3359,54 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	}
 	if err := m.callNamedDsts(md.op, xv, noY, wv, keys, values, views, rank, flags, nil, nil); err != nil {
 		return nil, err
+	}
+	return parts, nil
+}
+
+// listConverted is callList's parts in an element type other than the method's (thin4-g1 D1(b), the conversion as it
+// was before thin3-g1): ONE RESULT call (n_dst 0), whose fields "<output>.0" .. "<output>.<t-1>" the core cut; part j
+// (rows x counts[j]) read once by mojolearn_result_get, which converts to T in the core. The RESULT is freed on every
+// path; its warnings are kept as the model's last (Model.Warnings). The caller holds m.mu and pins xv and wv.
+func listConverted[T Number](m *Model, md *methodInfo, xv, wv arrayView, keys []string, values []Value,
+	flags C.int64_t, rows int, counts []C.int64_t) ([]*Matrix[T], error) {
+	var result C.int64_t
+	err := m.callNamedDsts(md.op, xv, arrayView{absent: true}, wv, keys, values, nil, 0, flags, nil, &result)
+	if result != 0 {
+		defer C.mojolearn_result_free(result)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if result == 0 {
+		return nil, newError("RuntimeError", "mojolearn: the core answered no RESULT for a fit of several outputs")
+	}
+	want := dtypeOf[T]()
+	parts := make([]*Matrix[T], len(counts))
+	// driver-loop: over the fit's outputs (t fields)
+	for j := range parts {
+		i := C.int64_t(j)
+		name, err := textOut("result_name", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
+			return C.mojolearn_result_name(result, i, buf, capacity, length)
+		})
+		if err != nil {
+			return nil, err
+		}
+		cn := keyCString(name)
+		p := NewMatrix[T](rows, int(counts[j]))
+		if len(p.Data) > 0 {
+			var r, c, dt C.int64_t
+			ptr := unsafe.Pointer(unsafe.SliceData(p.Data))
+			bytes := C.int64_t(int64(len(p.Data)) * elemSize(int64(want)))
+			if err := ccall("result_get", func() C.int64_t {
+				return C.mojolearn_result_get(result, cn, ptr, bytes, C.int64_t(want), &r, &c, &dt)
+			}); err != nil {
+				return nil, err
+			}
+		}
+		parts[j] = p
+	}
+	if ws, err := resultNotices(result); err == nil && len(ws) > 0 {
+		m.warnings = ws
 	}
 	return parts, nil
 }
