@@ -177,6 +177,22 @@ def pb_fit_y_rows_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, y
     return String("")
 
 
+def pb_fit_kw(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], kw: Kw) raises:
+    """A fit with its method's keywords (`kw`: event_observed=, sample arrays, ...). X may be absent (rows 0); y, when
+    not empty, is a float32 column of len(y) rows."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), len(y), 1, MEMBER_F32) if len(y) > 0 else MemberMatrix()
+    _fit_call(handle, x, rows, cols, ym, 0, MemberMatrix(), MEMBER_OP_FIT, kw)
+    _ = len(y)
+
+
+def pb_fit_kw_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], kw: Kw) raises -> String:
+    try:
+        pb_fit_kw(handle, x, rows, cols, y, kw)
+    except error:
+        return String(error)
+    return String("")
+
+
 def pb_fit_y2(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], targets: Int) raises:
     """Fit on X and a float32 y matrix of `targets` columns (row-major)."""
     var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, targets, MEMBER_F32)
