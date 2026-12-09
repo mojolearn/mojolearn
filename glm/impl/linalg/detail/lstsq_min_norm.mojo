@@ -117,8 +117,8 @@ from core.column_stats import (
 from gemm.gemm import gemm_nt, gemm_nt_gram, gemv_n
 from core.identity_trace import IdentityTrace
 from core.classical_identical_controls.fg_linear_controls import IDN_JACOBI_ROUND_ROBIN
-from decomposition.impl.linalg.detail.pca import _eig_rr_device
-from decomposition.checks.jacobi_eigh_device import (
+from x_decomp.pca import _eig_rr_device
+from x_decomp.jacobi_eigh_device import (
     JACOBI_INFO_UNWRITTEN,
     JACOBI_SWEEPS,
     JACOBI_TOL,

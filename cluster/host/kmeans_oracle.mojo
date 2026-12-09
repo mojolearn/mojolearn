@@ -174,7 +174,7 @@ from checks.numerics import ftz, identical_mul_add, identical_sqrt
 from core.classical_host_predict import host_gemm_nt_into
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32, host_predict_task_count
-from cluster.host.host_cells import ftz_v, host_cells, mul_add_v
+from x_decomp.host_cells import ftz_v, host_cells, mul_add_v
 from cluster.plus_plus_cells import pp_chunk_lane_sum, pp_scan_lane_live, pp_scan_value
 from cluster.impl.kmeans_params import KMEANS_LAZY_EVERY, KMEANS_LAZY_SHIFT_IDN, kmeans_validate_params
 from cluster.impl.sum_scale_plan import (

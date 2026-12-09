@@ -25,7 +25,7 @@ kernels (x_neighbors/ocsvm_dev.mojo) and the host column
 Nothing here imports a GPU module, so the CPU-only host binding compiles it.
 """
 from x_neighbors.items import FP
-from x_linear.ff import FF, ff_of, ff_add, ff_add_f, ff_sub, ff_mul, ff_div, ff_f32
+from x_decomp.ff import FF, ff_of, ff_add, ff_add_f, ff_sub, ff_mul, ff_div, ff_f32
 from x_neighbors.items import IP
 
 #: lane/fam2-neighbors (2026-10-04): the alpha start by the three stages

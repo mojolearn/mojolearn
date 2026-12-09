@@ -97,7 +97,7 @@ from hdbscan.impl.detail.sparse_mr import (
     sort_edges_total_order,
     triple_less_i,
 )
-from cluster.host.host_cells import ftz_v, mul_add_v
+from x_decomp.host_cells import ftz_v, mul_add_v
 from hdbscan.impl.detail.stability_fold import (
     stability_fold_host,
     stability_order_key_bits,

@@ -20,7 +20,7 @@ from std.memory import bitcast
 
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr, splitmix_at
-from x_linear.ff import FF, ff_add, ff_div, ff_f32, two_prod, two_sum
+from x_decomp.ff import FF, ff_add, ff_div, ff_f32, two_prod, two_sum
 
 comptime FOLD_CHUNK = 1024
 comptime FOLD_LANES = 256

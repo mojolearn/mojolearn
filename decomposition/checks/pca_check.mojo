@@ -49,7 +49,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
-from decomposition.impl.linalg.detail.pca import (
+from x_decomp.pca import (
     PCAResult,
     compute_covariance,
     pca_fit,
@@ -1031,7 +1031,7 @@ def check_pca_truncation() raises:
 
 from std.memory import bitcast
 
-from decomposition.impl.linalg.detail.pca import (
+from x_decomp.pca import (
     SIGNFLIP_TPB,
     sign_flip_kernel,
 )
@@ -1732,7 +1732,7 @@ from core.column_stats import (
     transpose_kernel,
 )
 from checks.numerics import ftz, identical_div, identical_mul
-from decomposition.impl.linalg.detail.pca import (
+from x_decomp.pca import (
     WHITEN_SKIP_ZERO,
     pca_transform,
     whiten_components,

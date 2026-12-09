@@ -31,7 +31,7 @@ by five) and the loss classes at the top of that file. Differences, named:
     team-parallel per-sample kernel (x_linear/device.mojo `_sgd_ps_grid`)
     run the same chains.
 """
-from x_linear.ops import (
+from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fsqrt, fexp, flog, fabs, fmax, fmin,
     ld, st, ldi, sti, i2f, fill, row_dot, shuffle, perm_fill, perm_key, axpy_acc, scale_acc, ftzv, fz, xmad, fsign,
     X_LINEAR_HOST_SABOTAGE,

@@ -7,7 +7,7 @@ change)."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 from gemm.f16_widen import f16_bits_to_f32
-from decomposition.linalg_public_device import (
+from x_decomp.linalg_public_device import (
     device_qr_r,
     device_svdvals,
     device_svdvals_at,

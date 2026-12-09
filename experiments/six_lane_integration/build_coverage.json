@@ -269495,7 +269495,7 @@
       "artifact_sha256": "ce52279c3d8a413e58634a5c602e5e8e7f1a57687089e0a2bc21c1e63d14fe90",
       "binding": "bindings/_mojolearn_x_neighbors_host.mojo",
       "changed_source_files": [
-        "decomposition/host/pca_oracle.mojo"
+        "x_decomp/pca_oracle.mojo"
       ],
       "compiler": "Mojo 1.0.0 (ed45d567)",
       "compiler_sha256": "d134bd9dfb22fc13a94cf4ba6bca58722bf5f6489e4e409c1a000632062a7979",
@@ -269754,7 +269754,7 @@
       "artifact_sha256": "f7160cc4d6e17fae8bf4e739b43dfdee1b352c7a92660d7e94395f0156fd90e8",
       "binding": "bindings/_mojolearn_kernel_methods_host.mojo",
       "changed_source_files": [
-        "decomposition/host/pca_oracle.mojo"
+        "x_decomp/pca_oracle.mojo"
       ],
       "compiler": "Mojo 1.0.0 (ed45d567)",
       "compiler_sha256": "d134bd9dfb22fc13a94cf4ba6bca58722bf5f6489e4e409c1a000632062a7979",
@@ -270162,7 +270162,7 @@
       "artifact_sha256": null,
       "binding": "bindings/_mojolearn_estimators_host.mojo",
       "changed_source_files": [
-        "decomposition/host/pca_oracle.mojo",
+        "x_decomp/pca_oracle.mojo",
         "kde/host/kde_oracle.mojo"
       ],
       "compiler": "Mojo 1.0.0 (ed45d567)",
@@ -445051,7 +445051,7 @@
         "core/xtdz_coalesced.mojo",
         "dbscan/impl/neighbors/epsilon_neighborhood.mojo",
         "dbscan/impl/sparse/detail/csr.mojo",
-        "decomposition/impl/linalg/detail/pca.mojo",
+        "x_decomp/pca.mojo",
         "core/classical_identical_controls/stats_controls.mojo",
         "gemm/contract.mojo",
         "glm/estimator.mojo",
@@ -463932,7 +463932,7 @@
         "checks/numerics.mojo",
         "core/six_lane_experiment_guards.mojo",
         "core/xtdz_coalesced.mojo",
-        "decomposition/impl/linalg/detail/pca.mojo",
+        "x_decomp/pca.mojo",
         "core/classical_identical_controls/stats_controls.mojo",
         "gemm/contract.mojo",
         "glm/estimator.mojo",

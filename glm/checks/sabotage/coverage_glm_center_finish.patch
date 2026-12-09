@@ -12,10 +12,10 @@ index 555e1f9731..9baf218cb0 100644
      var bad = 1 if test and word[0] != Int32(0) else 0
      _ = x^
      _ = coef^
-diff --git a/glm/host/center_host.mojo b/glm/host/center_host.mojo
+diff --git a/x_decomp/center_host.mojo b/x_decomp/center_host.mojo
 index a7c748a01b..80ff492b60 100644
---- a/glm/host/center_host.mojo
-+++ b/glm/host/center_host.mojo
+--- a/x_decomp/center_host.mojo
++++ b/x_decomp/center_host.mojo
 @@ -20,6 +20,7 @@ def col_sums_on_cpu(x: Int, dst: Int, rows: Int, cols: Int) raises:
          for r in range(rows):
              exact_add(acc, xp.unsafe_load(r * cols + c))
@@ -53,10 +53,10 @@ index 80c18f45f0..db0751a261 100644
      return 0
  
  
-diff --git a/glm/impl/center_device.mojo b/glm/impl/center_device.mojo
+diff --git a/x_decomp/center_device.mojo b/x_decomp/center_device.mojo
 index 6ebd557d86..218cc81b95 100644
---- a/glm/impl/center_device.mojo
-+++ b/glm/impl/center_device.mojo
+--- a/x_decomp/center_device.mojo
++++ b/x_decomp/center_device.mojo
 @@ -139,6 +139,8 @@ def col_sums_device(ctx: DeviceContext, x: Int, dst: Int, rows: Int, cols: Int)
                                           grid_dim=cols, block_dim=CS_TPB)
      ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=dst), src_buf=d_o)

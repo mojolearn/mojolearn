@@ -627,7 +627,7 @@
         "x_metrics/common.mojo",
         "core/classical_stats.mojo",
         "core/xtdz_coalesced.mojo",
-        "decomposition/host/pca_oracle.mojo"
+        "x_decomp/pca_oracle.mojo"
       ],
       "lane": "I.C",
       "mode": "identical",
@@ -641,7 +641,7 @@
         "x_metrics.common.PairSum",
         "x_metrics.plan.plan_program",
         "core.xtdz_coalesced.column_mean_launch",
-        "decomposition.host.pca_oracle.host_column_mean_launch"
+        "x_decomp.pca_oracle.host_column_mean_launch"
       ],
       "qualification": {
         "acceptance": "pending",
@@ -847,7 +847,7 @@
       },
       "implementation_paths": [
         "preprocessing/standard.mojo",
-        "glm/impl/center_device.mojo",
+        "x_decomp/center_device.mojo",
         "glm/estimator.mojo",
         "bindings/_mojolearn_estimators.mojo",
         "bindings/_mojolearn_estimators_host.mojo",
@@ -1105,8 +1105,8 @@
       },
       "implementation_paths": [
         "core/classical_centered.mojo",
-        "decomposition/impl/linalg/detail/pca.mojo",
-        "decomposition/host/pca_oracle.mojo",
+        "x_decomp/pca.mojo",
+        "x_decomp/pca_oracle.mojo",
         "x_prep/prims.mojo",
         "x_prep/units.mojo",
         "bindings/_mojolearn_x_prep.mojo",
@@ -1123,8 +1123,8 @@
         "No compilation/runtime/identity/quality/performance evidence exists for this source"
       ],
       "production_callers": [
-        "decomposition.impl.linalg.detail.pca.compute_covariance",
-        "decomposition.host.pca_oracle.host_pca_fit",
+        "x_decomp.pca.compute_covariance",
+        "x_decomp.pca_oracle.host_pca_fit",
         "python.mojolearn._expansion_prep.LinearDiscriminantAnalysis.transform -> centered_matmul op178"
       ],
       "qualification": {
@@ -3431,7 +3431,7 @@
       "implementation_paths": [
         "x_decomp/cells.mojo",
         "x_decomp/device.mojo",
-        "x_linear/ops.mojo",
+        "x_decomp/ops.mojo",
         "x_linear/ridge.mojo",
         "x_linear/ridge_grid.mojo",
         "bindings/mojolearn/_expansion_linear.py"
@@ -5154,8 +5154,8 @@
         "x_decomp/device.mojo",
         "x_decomp/kit.mojo",
         "x_decomp/kit_device.mojo",
-        "decomposition/impl/linalg/detail/pca.mojo",
-        "decomposition/host/pca_oracle.mojo",
+        "x_decomp/pca.mojo",
+        "x_decomp/pca_oracle.mojo",
         "x_decomp/mcd.mojo"
       ],
       "lane": "I.C",
@@ -61904,11 +61904,11 @@
           "declared_runtime": {},
           "define_sources": {
             "MOJOLEARN_AFCL_L07": [
-              "decomposition/impl/linalg/detail/pca.mojo"
+              "x_decomp/pca.mojo"
             ],
             "MOJOLEARN_PCA_FAST_COMPENSATED_COV": [
               "bindings/_mojolearn_estimators.mojo",
-              "decomposition/impl/linalg/detail/pca.mojo"
+              "x_decomp/pca.mojo"
             ]
           },
           "id": "AF.C.AFCL-L07:default",
@@ -61952,7 +61952,7 @@
         "source_files_present": true
       },
       "implementation_paths": [
-        "decomposition/impl/linalg/detail/pca.mojo",
+        "x_decomp/pca.mojo",
         "decomposition/estimator.mojo"
       ],
       "lane": "AF.C",
@@ -61963,7 +61963,7 @@
       "production_callers": [
         "PCA covariance-eigendecomposition route",
         "direct compute_covariance consumers",
-        "decomposition/impl/linalg/detail/pca.mojo",
+        "x_decomp/pca.mojo",
         "decomposition/estimator.mojo"
       ],
       "qualification": {

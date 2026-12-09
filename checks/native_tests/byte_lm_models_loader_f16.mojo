@@ -16,9 +16,9 @@ NaN by its sign and NaN-ness. The halves split into independent chunks.
 from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.host_parallel import host_parallelize
-from decomposition.linalg_host_impl import from_f16_host_run
+from x_decomp.linalg_host_impl import from_f16_host_run
 from max.gpu.host import DeviceContext
-from decomposition.linalg_door_impl import from_f16_device
+from x_decomp.linalg_door_impl import from_f16_device
 from std.testing import TestSuite
 from std.sys.compile import is_defined
 

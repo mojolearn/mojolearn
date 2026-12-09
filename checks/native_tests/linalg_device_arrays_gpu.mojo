@@ -19,8 +19,8 @@ from gemm.linalg_dev_arrays import (
     copy_dev_native,
 )
 from core.hostptr import f32_ptr
-from decomposition.linalg_door_impl import svdvals_device_at_into, qr_r_device_into
-from decomposition.linalg_host_impl import svdvals_host_at_run, qr_r_host_run
+from x_decomp.linalg_door_impl import svdvals_device_at_into, qr_r_device_into
+from x_decomp.linalg_host_impl import svdvals_host_at_run, qr_r_host_run
 from gemm.linalg_native import gemm_native as gemm_native_gpu
 from gemm.linalg_native import (
     quantize_int15_native as quantize_int15_gpu, dequantize_int15_native as dequantize_int15_gpu,

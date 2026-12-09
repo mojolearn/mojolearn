@@ -5,7 +5,7 @@
 # run on their grid drivers and never call this.
 from std.sys import is_gpu, num_physical_cores
 from core.host_parallel import host_parallelize
-from x_linear.ops import ROW_CHUNK, seq_rows
+from x_decomp.ops import ROW_CHUNK, seq_rows
 
 def par_rows[F: def(Int, Int) -> None](ref f: F, n: Int, grain: Int = ROW_CHUNK):
     """Runs f(lo, hi) over blocks of at most `grain` units covering [0, n).

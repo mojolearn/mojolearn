@@ -29,7 +29,7 @@ from core.entry_table import EntryRef, entry_ref_word, entry_ref_call
 from core.hostptr import f32_ptr
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT, XD_CAPABILITIES
 from x_decomp.descriptor_host import x_decomp_host_v1
-from decomposition.linalg_host_impl import qr_r_host_run, svdvals_host_run
+from x_decomp.linalg_host_impl import qr_r_host_run, svdvals_host_run
 from x_decomp.linalg_ops_kit_run import LinKit
 from x_decomp.decomp_kit_run import DKit, DK_HAS_IDN_FLAGS
 from x_decomp.linalg_decomp_run import LstsqOut, ld_gesv_run, ld_lu_solve_run, ld_lstsq_run

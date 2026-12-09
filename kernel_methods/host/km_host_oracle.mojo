@@ -92,7 +92,7 @@ from core.host_predict_threads import (
     host_predict_task_count,
 )
 from cholesky.host.chol_oracle import chol_host_factor_lower, chol_host_solve
-from decomposition.host.pca_oracle import (
+from x_decomp.pca_oracle import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
     host_jacobi_eigh,

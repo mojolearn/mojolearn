@@ -17,7 +17,7 @@ from x_decomp.jacobi2 import dev_barrier
 from checks.numerics import ftz, identical_mul_add
 from x_decomp.cells import F32Ptr, I32Ptr, add, sub, mul, div0, FOLD_BLOCK
 from x_decomp.rr import rr_cs, rr_block, rr_vrow, rr_row_off, rr_converged, rr_fro_kept, RR_EIGH_SWEEPS
-from decomposition.checks.jacobi_eigh_device import JACOBI_TOL
+from x_decomp.jacobi_eigh_device import JACOBI_TOL
 
 comptime MC_TPB = 256
 

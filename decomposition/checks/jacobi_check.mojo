@@ -49,8 +49,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.primitives.block import sum as block_sum
 
 from core.pinned_reduce import pinned_block_sum
-from decomposition.checks.jacobi_eigh import jacobi_eigh
-from decomposition.checks.jacobi_eigh_device import (
+from x_decomp.jacobi_eigh import jacobi_eigh
+from x_decomp.jacobi_eigh_device import (
     JACOBI_ROT_TPB,
     JACOBI_TPB,
     jacobi_eigh_kernel,

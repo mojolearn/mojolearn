@@ -62,7 +62,7 @@ from checks.numerics import ftz, identical_div, identical_mul
 from core.device_zero import enqueue_fill
 # TOMBSTONE: MOJOLEARN_IDN_PCA_RR_ONE_BLOCK_STEPS (broken) deleted 2026-10-09 by 16a2c0dd3; code recoverable at 16a2c0dd3^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_PCA_RR_ONE_BLOCK.patch; record in docs/TOMBSTONES.md.
-from decomposition.pca_rr_switch import (
+from x_decomp.pca_rr_switch import (
     PCA_RR_EIGH,
     PCA_RR_FLAG_TEST,
     PCA_RR_SWEEPS,
@@ -93,8 +93,8 @@ from core.column_stats import (
     scale_in_place_kernel,
     shift_columns_kernel,
 )
-from decomposition.checks.jacobi_eigh import jacobi_eigh
-from decomposition.checks.jacobi_eigh_device import (
+from x_decomp.jacobi_eigh import jacobi_eigh
+from x_decomp.jacobi_eigh_device import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
     JACOBI_ROT_TPB,

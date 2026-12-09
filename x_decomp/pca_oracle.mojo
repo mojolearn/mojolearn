@@ -149,7 +149,7 @@ from core.classical_centered import centered_gram_v1_cell
 from std.math import fma
 from std.math import sqrt
 from std.sys.compile import is_defined
-from decomposition.tsvd_finish import tsvd_finish_host
+from x_decomp.tsvd_finish import tsvd_finish_host
 
 from core.host_parallel import host_parallelize
 
@@ -169,8 +169,8 @@ from core.host_predict_threads import (
     host_predict_task_count,
 )
 from gemm.host.identical_gemm import OP_TN, gemm_oracle
-from decomposition.pca_rr_switch import PCA_RR_EIGH, PCA_RR_SWEEPS
-from decomposition.mean_switch import IDN_DECOMP_MEAN_LAUNCH
+from x_decomp.pca_rr_switch import PCA_RR_EIGH, PCA_RR_SWEEPS
+from x_decomp.mean_switch import IDN_DECOMP_MEAN_LAUNCH
 from x_decomp.rr import host_eigh_rr
 from x_decomp.eigh_scale import host_es_scale, host_es_unscale_diag
 

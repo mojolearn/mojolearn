@@ -65,7 +65,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
-from decomposition.checks.jacobi_eigh_device import (
+from x_decomp.jacobi_eigh_device import (
     JACOBI_TPB,
     _fold_lead_lanes_and_broadcast,
     _rot_add,

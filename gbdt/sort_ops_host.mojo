@@ -12,7 +12,7 @@ writes only the slots its counts own). A stable sort by the full key is one
 permutation, so the words are the device's.
 """
 from gbdt.float_sort_key import sort_key_bits
-from cluster.host.host_cells import host_cells
+from x_decomp.host_cells import host_cells
 
 #: core/fast_radix_sort.mojo's FRS_TILE and FRS_BINS (not imported: that
 #: module is the GPU's). The tile size moves no word (one permutation).

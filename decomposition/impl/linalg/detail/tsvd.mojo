@@ -76,7 +76,7 @@ from gemm.gemm import gemm_tn
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_MATRIX_UNITS (NOISE, A/B abf2 NVIDIA L40S: pca, tsvd, svd 8 cells 0.93-1.00, median 1.00)
 # deleted 2026-11-20 by lane/fx-verdicts6; code recoverable at 06d1e8ff34.
 # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_MATRIX_UNITS.patch
-from decomposition.impl.linalg.detail.pca import (
+from x_decomp.pca import (
     PCAResult,
     eig_and_truncate,
     pca_validate,

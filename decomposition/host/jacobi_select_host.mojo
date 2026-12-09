@@ -15,7 +15,7 @@ same budget (RR_EIGH_SWEEPS). `rel` then carries the last off-diagonal sum
 (the device's info[1] under the same flag); it only feeds refusal text.
 No GPU import."""
 from core.classical_identical_controls.fg_linear_controls import IDN_JACOBI_ROUND_ROBIN
-from decomposition.host.pca_oracle import JacobiHostResult, host_jacobi_eigh
+from x_decomp.pca_oracle import JacobiHostResult, host_jacobi_eigh
 from x_decomp.cells import F32Ptr
 from x_decomp.rr import RR_EIGH_SWEEPS, host_eigh_rr, rr_off_fold
 

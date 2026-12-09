@@ -28,8 +28,8 @@ from x_cluster.spectral_df64 import (
     cq_raise_status,
 )
 from x_decomp.jacobi2 import dev_barrier
-from x_linear.ff import FF, ff_sqrt
-from x_linear.ops import FP, IP
+from x_decomp.ff import FF, ff_sqrt
+from x_decomp.ops import FP, IP
 
 comptime SD_TPB = 256
 comptime SD_CHUNK = 8

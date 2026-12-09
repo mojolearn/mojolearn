@@ -12,8 +12,8 @@
   "status": "source_draft",
   "implementation_paths": [
     "core/classical_centered.mojo",
-    "decomposition/impl/linalg/detail/pca.mojo",
-    "decomposition/host/pca_oracle.mojo",
+    "x_decomp/pca.mojo",
+    "x_decomp/pca_oracle.mojo",
     "x_prep/prims.mojo",
     "x_prep/units.mojo",
     "bindings/_mojolearn_x_prep.mojo",

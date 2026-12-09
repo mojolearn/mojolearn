@@ -80,7 +80,7 @@ def repo(tmp_path):
     put(root / 'bindings/build_host_family.sh', 'host family\n')
     put(root / 'bindings/native.mojo', 'fn native(): pass\n')
     put(root / 'core/host_predict_threads.mojo', 'fn threads(): pass\n')
-    put(root / 'x_linear/ops.mojo', 'fn ops(): pass\n')
+    put(root / 'x_decomp/ops.mojo', 'fn ops(): pass\n')
     put(root / 'adapters/native/c_api.mojo', 'fn c_api(): pass\n')
     put(root / 'packaging/adapters/pins.json', PINS)
     put(root / 'packaging/adapters/build.sh', 'mojo build adapters\n')

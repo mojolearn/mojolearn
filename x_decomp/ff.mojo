@@ -12,7 +12,7 @@ So a float-float result is a fixed sequence of IDENTICAL operations: the same
 words on the host and on every device. The flush only touches error terms
 below 2^-126, far under the precision any caller needs.
 """
-from x_linear.ops import FP, fa, fs, fm, fd, fmad, fsqrt, ld, st
+from x_decomp.ops import FP, fa, fs, fm, fd, fmad, fsqrt, ld, st
 
 
 @fieldwise_init

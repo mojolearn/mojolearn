@@ -6,7 +6,7 @@ Each fold owns one count, d+1 means, and an augmented centered Gram.
 Training means and moments combine retained fold IDs ascending; no
 full-minus-held-out subtraction and no held-out value enters a training sum.
 """
-from x_linear.ops import FP, ld, st, fa, fs, fm, fd, fmad, i2f
+from x_decomp.ops import FP, ld, st, fa, fs, fm, fd, fmad, i2f
 
 
 def fold_stat_words(d: Int) -> Int:

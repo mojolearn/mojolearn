@@ -343,7 +343,7 @@ checks/native_tests/oracle_model_selection.mojo	core/sabotage/faults_msel_kfold_
 # g6b-numerics (lane faults, 2026-12-06): new fault arms. Format: comment lines, then <driver>TAB<patch>.
 # faults-linalg-qr-geqrf-row-cpu: x_decomp/qr_sliced_host.mojo:106 (geqrf trailing update skips row k); names: linalg.qr (complete, reduced wide, raw, wide 'r'); C smoke: not caught
 checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/linalg_qr_geqrf_row_cpu.patch
-# faults-linalg-qr-r-tail-cpu: decomposition/host/pca_full_oracle.mojo:201 (reflector tail counted twice); names: linalg.qr ('r' tall), linalg.svdvals, linalg.svd(compute_uv=False); C smoke: not caught
+# faults-linalg-qr-r-tail-cpu: x_decomp/pca_full_oracle.mojo:201 (reflector tail counted twice); names: linalg.qr ('r' tall), linalg.svdvals, linalg.svd(compute_uv=False); C smoke: not caught
 checks/native_tests/oracle_linalg_dense.mojo	decomposition/sabotage/linalg_qr_r_tail_cpu.patch
 # faults-linalg-eigh-uplo-cpu: x_decomp/host.mojo:441 (UPLO triangle swapped); names: linalg.eigh; C smoke: function_conformance_f3a.json eigh UPLO='U' row catches it
 checks/native_tests/oracle_linalg_dense.mojo	x_decomp/sabotage/linalg_eigh_uplo_cpu.patch
@@ -492,7 +492,7 @@ checks/native_tests/x_decomp_host_lu_bits.mojo	x_decomp/checks/sabotage/5307b_ho
 checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/checks/sabotage/5311_lasso_order.patch
 # faults-x_decomp-5312-omp-tie: x_decomp/cells.mojo:691 omp_row argmax tie to the higher atom; names: sparse_encode (omp); both columns (CPU row here; GPU via x_decomp_rows_check)
 checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/checks/sabotage/5312_omp_tie.patch
-# coverage-linalg-qr_r-result-cpu (already in coverage_sabotage.tsv:595): decomposition/linalg_host_impl.mojo:135 R negated; names: linalg.qr (mode 'r'); CPU column
+# coverage-linalg-qr_r-result-cpu (already in coverage_sabotage.tsv:595): x_decomp/linalg_host_impl.mojo:135 R negated; names: linalg.qr (mode 'r'); CPU column
 checks/native_tests/x_decomp_dense_check.mojo	x_decomp/checks/sabotage/5307c_device_pivot_tie_gpu.patch	# column: gpu
 checks/native_tests/oracle_linalg_dense.mojo	decomposition/checks/sabotage/coverage_qr_r_result_cpu.patch
 

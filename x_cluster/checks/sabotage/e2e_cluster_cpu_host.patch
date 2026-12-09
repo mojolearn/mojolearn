@@ -1,7 +1,7 @@
-diff --git a/cluster/host/host_gemm_cells.mojo b/cluster/host/host_gemm_cells.mojo
+diff --git a/x_decomp/host_gemm_cells.mojo b/x_decomp/host_gemm_cells.mojo
 index 735007f888..2c4a5aaa51 100644
---- a/cluster/host/host_gemm_cells.mojo
-+++ b/cluster/host/host_gemm_cells.mojo
+--- a/x_decomp/host_gemm_cells.mojo
++++ b/x_decomp/host_gemm_cells.mojo
 @@ -87,7 +87,8 @@ def host_gemm_oracle(
          var j0 = 0
          while j0 + GEMM_W <= n:
@@ -17,7 +17,7 @@ index 38dcde1e05..ce923f8fc6 100644
 --- a/cluster/host/kmeans_oracle.mojo
 +++ b/cluster/host/kmeans_oracle.mojo
 @@ -510,7 +510,8 @@ def host_cell_dots[W: Int](
-     acc))` over p ascending (`cluster/host/host_cells.mojo`: the lanes are
+     acc))` over p ascending (`x_decomp/host_cells.mojo`: the lanes are
      independent cells, never a split fold)."""
      var acc = SIMD[DType.float32, W](0)
 -    for p in range(d):
@@ -42,7 +42,7 @@ index 51756d77cc..98c9780a5d 100644
 +++ b/dbscan/host/dbscan_oracle.mojo
 @@ -183,7 +183,8 @@ def _eps_dists8(xt: HostF32Ptr, mp: Int, q: HostF32Ptr, d: Int, pos0: Int) -> SI
      reordered set, one per lane, each lane the pair's own chain over the
-     features ascending (`cluster/host/host_cells.mojo`)."""
+     features ascending (`x_decomp/host_cells.mojo`)."""
      var acc = SIMD[DType.float32, EPS_W](0)
 -    for f in range(d):
 +    for ff_ in range(d):

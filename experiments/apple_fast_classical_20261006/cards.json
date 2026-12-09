@@ -3910,7 +3910,7 @@
      "implementation_manifest": "lanes/linear.json",
      "actual_implementation": "Partition the existing compensated centered covariance into nominal 2048-row partials, then compensate the partial fold and divide once by n-1. Means and input restoration contract are retained.",
      "implementation_paths": [
-      "decomposition/impl/linalg/detail/pca.mojo"
+      "x_decomp/pca.mojo"
      ]
     },
     "experiments/apple_fast_classical_20261006/full_workloads.json": {
@@ -3969,10 +3969,10 @@
      "baseline_env": {},
      "candidate_env": {},
      "implementation_paths": [
-      "decomposition/impl/linalg/detail/pca.mojo"
+      "x_decomp/pca.mojo"
      ],
      "caller_paths": [
-      "decomposition/impl/linalg/detail/pca.mojo",
+      "x_decomp/pca.mojo",
       "decomposition/estimator.mojo"
      ],
      "affected_callers": [

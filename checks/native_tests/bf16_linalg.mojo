@@ -12,7 +12,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
-from decomposition.linalg_host_impl import gemm_bf16_host_run, gemm_host_run
+from x_decomp.linalg_host_impl import gemm_bf16_host_run, gemm_host_run
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from checks.native_tests.lowbit_oracles import expected_narrow, expected_widen
 from checks.native_tests.lowbit_oracles import make_values

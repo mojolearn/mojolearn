@@ -18,8 +18,8 @@
     "x_decomp/device.mojo",
     "x_decomp/kit.mojo",
     "x_decomp/kit_device.mojo",
-    "decomposition/impl/linalg/detail/pca.mojo",
-    "decomposition/host/pca_oracle.mojo",
+    "x_decomp/pca.mojo",
+    "x_decomp/pca_oracle.mojo",
     "x_decomp/mcd.mojo"
   ],
   "validation_paths": [],

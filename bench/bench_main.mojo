@@ -31,7 +31,7 @@ from cluster.impl.kmeans_params import (
     METRIC_L2_EXPANDED,
 )
 from dbscan.impl.dbscan import dbscan_fit_impl
-from decomposition.impl.linalg.detail.pca import pca_fit
+from x_decomp.pca import pca_fit
 from glm.impl.linalg.detail.lstsq import lstsq_eig
 from neighbors.impl.detail.knn_brute_force import (
     brute_force_knn_impl,

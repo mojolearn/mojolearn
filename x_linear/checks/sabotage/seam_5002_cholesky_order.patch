@@ -1,5 +1,5 @@
---- a/x_linear/ops.mojo
-+++ b/x_linear/ops.mojo
+--- a/x_decomp/ops.mojo
++++ b/x_decomp/ops.mojo
 @@ -179,7 +179,8 @@
      inner sum k ascending, products rounded on their own."""
      for j in range(m):

@@ -1,5 +1,5 @@
---- a/decomposition/linalg_host_impl.mojo
-+++ b/decomposition/linalg_host_impl.mojo
+--- a/x_decomp/linalg_host_impl.mojo
++++ b/x_decomp/linalg_host_impl.mojo
 @@ -190,9 +190,9 @@
      var qb = join_int15(read_i8(bh_address, n * k), read_i8(bl_address, n * k))
      var eb = read_i32(eb_address, n)

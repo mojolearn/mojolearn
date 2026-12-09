@@ -4,7 +4,7 @@
 _stochastic_gradient.py early_stopping/validation_fraction	refused at the API	pass 2; needs a held-out split inside the fit
 _stochastic_gradient.py average (ASGD)	refused at the API	pass 2; WeightVector.add_average
 _stochastic_gradient.py warm_start, partial_fit, coef_init, intercept_init	refused / absent	pass 2
-_sgd_fast.pyx.tp SequentialDataset.shuffle (MT19937)	replaced	splitmix64 Fisher-Yates (x_linear/ops.mojo); quality parity, not bit parity
+_sgd_fast.pyx.tp SequentialDataset.shuffle (MT19937)	replaced	splitmix64 Fisher-Yates (x_decomp/ops.mojo); quality parity, not bit parity
 glm.py solver=lbfgs	replaced	Newton-Cholesky (their newton-cholesky form) for every solver value; same minimizer
 glm.py warm_start	refused	pass 2 (sample_weight implemented)
 TweedieRegressor power<0 or 0<power<1, identity link with power>0	refused at the API	pass 2

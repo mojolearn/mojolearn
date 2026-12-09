@@ -40,7 +40,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
-from x_linear.ops import FP, IP, ld, st, ldi, i2f, c1_code_targets_row
+from x_decomp.ops import FP, IP, ld, st, ldi, i2f, c1_code_targets_row
 from x_linear.tops import fold_parts, fold_blocks, FOLD_BLOCK
 from x_linear.witness import witness_end
 

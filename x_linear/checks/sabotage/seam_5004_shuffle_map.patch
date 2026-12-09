@@ -1,5 +1,5 @@
---- a/x_linear/ops.mojo
-+++ b/x_linear/ops.mojo
+--- a/x_decomp/ops.mojo
++++ b/x_decomp/ops.mojo
 @@ -163,7 +163,7 @@
      """Fisher-Yates, i descending, j = draw mod (i + 1)."""
      var i = n - 1

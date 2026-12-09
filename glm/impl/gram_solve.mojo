@@ -60,7 +60,7 @@ from core.device_plan import DevicePlan
 from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_fill
 from gemm.contract import contract_leaf_size
-from glm.impl.center_device import col_means_buf, col_sums_pair_buf
+from x_decomp.center_device import col_means_buf, col_sums_pair_buf
 from glm.impl.ols_cells import ols_equilibration_scale
 from glm.impl.gram_solve_cells import gs_equilibrated_cell, gs_pivot_trusted, gs_regularized_diag, gs_scaled_rhs
 from core.classical_identical_controls.fg_linear_controls import (
@@ -83,8 +83,8 @@ from glm.impl.gram_ff_cells import (
     gff_pivot_trusted,
     gff_regularized_diag_f32,
 )
-from x_linear.ff import FF, ff_add, ff_centered, ff_ld, ff_mul, ff_mul_f, ff_st
-from glm.impl.center_device import center_buf
+from x_decomp.ff import FF, ff_add, ff_centered, ff_ld, ff_mul, ff_mul_f, ff_st
+from x_decomp.center_device import center_buf
 from glm.impl.ridge import RIDGE_ALGO_EIG, ridge_eig_scratch_traced
 from core.identity_trace import IdentityTrace
 

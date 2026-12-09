@@ -71,9 +71,9 @@ comptime _DEVCTX_SLOT = "MojolearnLinalgContextIdenticalV3" if _DEVCTX_MODE == _
 
 
 from x_decomp.householder_qr import qr_factor, qr_slice_count
-from decomposition.linalg_types import _validate_shape
-from decomposition.spectrum_order_device import enqueue_svdvals_descending
-from decomposition.impl.linalg.detail.svd_full import svd_of_r, _wide_transpose_kernel
+from x_decomp.linalg_types import _validate_shape
+from x_decomp.spectrum_order_device import enqueue_svdvals_descending
+from x_decomp.svd_full import svd_of_r, _wide_transpose_kernel
 
 
 def _upload(

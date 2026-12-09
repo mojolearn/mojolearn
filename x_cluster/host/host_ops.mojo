@@ -24,7 +24,7 @@ from checks.numerics import ftz, identical_div, identical_mul
 from x_cluster.minibatch_cells import mb_center_update, mb_wdraw_cell
 from x_cluster.optics_xi_cells import optics_xi_host
 from x_cluster.host.spectral_df64_host import cluster_qr_df64_host, discretize_df64_host
-from cluster.host.host_cells import ftz_v, host_cells, mul_v
+from x_decomp.host_cells import ftz_v, host_cells, mul_v
 from x_cluster.host.moments_gemm import gemm_fold_cov, gemm_fold_means
 
 from x_cluster.bodies import (

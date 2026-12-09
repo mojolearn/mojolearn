@@ -154,7 +154,7 @@ from core.column_stats import (
 from x_decomp.householder_qr import fold_and_broadcast, qr_factor, qr_slice_count, QR_TPB, qr_reflector_u1, qr_reflector_tau
 from x_decomp.cells import F32Ptr, svd_rotation_significant
 from x_decomp.eigh_scale import enqueue_es_scale_rect, enqueue_es_unscale
-from decomposition.checks.jacobi_eigh_device import (
+from x_decomp.jacobi_eigh_device import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
     JACOBI_TPB,
@@ -163,7 +163,7 @@ from decomposition.checks.jacobi_eigh_device import (
     jacobi_rotation_cs,
 )
 from std.sys.compile import is_defined
-from decomposition.impl.linalg.detail.pca import (
+from x_decomp.pca import (
     PCAResult,
     SIGNFLIP_TPB,
     order_truncate_spectrum,

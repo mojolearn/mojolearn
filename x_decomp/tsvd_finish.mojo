@@ -11,7 +11,7 @@ column variances [t c, (t + 1) c) ascending (c = ceil(n_features /
 TSVD_FIN_TPB)), the slots joined by a fixed halving tree (slot t takes slot
 t + half), rounded once to float32. Each ratio is one float32 division (0
 when the total is not positive). The same statements on both columns."""
-from x_linear.ff import FF, ff_add, ff_add_f, ff_f32
+from x_decomp.ff import FF, ff_add, ff_add_f, ff_f32
 from checks.numerics import ftz
 
 comptime TSVD_FIN_TPB = 256

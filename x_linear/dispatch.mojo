@@ -7,7 +7,7 @@ fit named by `algo` on the host column; the device binding runs every fit on
 its grid driver (x_linear/device.mojo `fit_device`). `decision_one` is the shared scoring of one (row, output)
 pair: link(b_c + sum_j x_ij w_cj), j ascending, the intercept added last.
 """
-from x_linear.ops import FP, IP, fa, fmad, fexp, ld, st, row_dot
+from x_decomp.ops import FP, IP, fa, fmad, fexp, ld, st, row_dot
 from checks.numerics import identical_sigmoid, ftz
 from x_linear.team import Team, TEAM_ROW_BUFS
 from x_linear.sgd import sgd_team_rows

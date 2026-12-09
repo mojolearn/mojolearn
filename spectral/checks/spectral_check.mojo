@@ -114,7 +114,7 @@ from max.gpu.host import DeviceContext
 from core.identity_trace import IdentityTrace, first_divergence, read_trace_lines
 from gemm.checks.gemm_oracle import OP_NT, gemm_oracle
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, numeric_mode_name
-from decomposition.checks.jacobi_eigh import jacobi_eigh
+from x_decomp.jacobi_eigh import jacobi_eigh
 from spectral.checks.device_io import download_f32, upload_f32, upload_i32
 from spectral.checks.spectral_fixture import (
     blobs_fixture,

@@ -90,7 +90,7 @@ measurement.
 from checks.numerics import ftz, identical_div, identical_mul_add, identical_sqrt
 from x_decomp.cells import F32Ptr, svd_rotation_significant
 from x_decomp.eigh_scale import host_es_scale_ptr, host_es_unscale
-from decomposition.host.pca_oracle import (
+from x_decomp.pca_oracle import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
     JACOBI_TPB,

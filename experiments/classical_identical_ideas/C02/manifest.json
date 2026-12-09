@@ -12,7 +12,7 @@
   "status": "source_draft",
   "implementation_paths": [
     "preprocessing/standard.mojo",
-    "glm/impl/center_device.mojo",
+    "x_decomp/center_device.mojo",
     "glm/estimator.mojo",
     "bindings/_mojolearn_estimators.mojo",
     "bindings/_mojolearn_estimators_host.mojo",

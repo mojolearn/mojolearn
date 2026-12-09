@@ -5,7 +5,7 @@
 from core.hostptr import f32_ptr, i8_ptr, i32_ptr, u16_ptr
 from gemm.contract import INT8_MAX_K, INT15_MAX_K, OP_NN, OP_NT, OP_TN
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32
-from decomposition.linalg_host_impl import (
+from x_decomp.linalg_host_impl import (
     gemm_host_run,
     gemm_bf16_host_run,
     gemm_int8_host_run,

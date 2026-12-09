@@ -18,7 +18,7 @@ from x_linear.linear_entry_table_ext import (
     XL_FIT_HEADER, xl_ops_check_spans, xl_ops_int32, xl_ops_float32,
 )
 from x_linear.class_prep import class_prep_host
-from x_linear.ops import FP, IP
+from x_decomp.ops import FP, IP
 from x_linear.ridgecv import ridge_best_alpha
 from x_linear.spearman import spearman_sign_host
 from x_linear.x_linear_host_impl import (

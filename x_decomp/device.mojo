@@ -29,8 +29,8 @@ from gemm.afn_apple_fast import (
 # f59d913b0b. Same commit: the whole scoped G1/G2 adapter family (MOJOLEARN_SCOPED_GEMM_G1_TALL, _G1_DENSE, _G1_GRAM,
 # _G2_NARROW, _SPLIT, _PCA, MOJOLEARN_LEGACY_NARROW_SCOPED_GEMM; gemm/scoped_dispatch.mojo) and the
 # try_scoped_gemm arms here. Restore: git apply experiments/removed/MOJOLEARN_SCOPED_GEMM_AUDIT.patch
-from decomposition.linalg_public_device import device_qr_r
-from decomposition.linalg_types import _validate_shape
+from x_decomp.linalg_public_device import device_qr_r
+from x_decomp.linalg_types import _validate_shape
 from x_decomp.classical_device import contrast_kernel
 from core.blocked_moments import bm_centered_gram_panels
 from core.blocked_moments_ops import C23_MCD_LEAF_ROWS
@@ -156,7 +156,7 @@ from x_decomp.tsqr_device import (
 )
 from x_decomp.tsqr_core import RSVD_IDN_TSQR_ORTHO, orth_tsqr_shape_ok
 from x_decomp.tsqr_multi_gpu import ts_factor_dispatch, tsqr_plan_current
-from glm.impl.center_device import col_means_buf, col_sums_buf, col_sums_pair_buf
+from x_decomp.center_device import col_means_buf, col_sums_buf, col_sums_pair_buf
 from x_decomp.jacobi_par import (
     PJ_TPB,
     eigh_par_cs_kernel,
@@ -171,9 +171,9 @@ from core.step_phase import step_count_d2h, step_count_sync
 from core.admitted_finite_status import ADMIT_FAST_FINITE_VERDICT, enqueue_finite_status, enqueue_finite_word
 from core.device_zero import enqueue_fill
 from x_decomp.eigh_ops import eigh_op_dense
-from decomposition.checks.jacobi_eigh_device import JACOBI_TOL
-from decomposition.spectrum_order_device import enqueue_eigh_ascending
-from decomposition.impl.linalg.detail.pca import SIGNFLIP_TPB, sign_flip_kernel
+from x_decomp.jacobi_eigh_device import JACOBI_TOL
+from x_decomp.spectrum_order_device import enqueue_eigh_ascending
+from x_decomp.pca import SIGNFLIP_TPB, sign_flip_kernel
 from x_decomp.eigh_tridiag import EIGH_TRIDIAG_ROUTE, eigh_td_enqueue, td_copy_kernel
 from core.step_gate import step_gate_open_word
 from x_decomp.eigh_tridiag_cells import TD_MIN_N

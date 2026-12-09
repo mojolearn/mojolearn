@@ -69,7 +69,7 @@ from core.gram_splitk import (
     gram_splitk_scratch_covers,
 )
 from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
-from glm.impl.center_device import center_buf, col_means_buf, col_sums_buf, col_sums_pair_buf
+from x_decomp.center_device import center_buf, col_means_buf, col_sums_buf, col_sums_pair_buf
 
 
 # _add_scalar_kernel (the intercept epilogue, DEVIATION 527) and ols_predict_host

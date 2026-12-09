@@ -1,5 +1,5 @@
---- a/decomposition/linalg_host_impl.mojo
-+++ b/decomposition/linalg_host_impl.mojo
+--- a/x_decomp/linalg_host_impl.mojo
++++ b/x_decomp/linalg_host_impl.mojo
 @@ -88,8 +88,8 @@
      """The GIL-free body of `quantize_int8_binding` (moved word for word)."""
      var x = read_f32(x_address, rows * cols)

@@ -49,7 +49,7 @@ from solver.ops_entry_device import SOLVER_DEVCTX_SLOT
 from solver.ops_entry_host import solver_ops_host_v1
 from solver.solver_entry_table import SV_OP_CD_FIT
 from x_linear.x_linear_input_impl import x_linear_finite_device
-from x_linear.ops import FP
+from x_decomp.ops import FP
 from glm.impl.ols_prep_device import ols_prep_device, OLS_PREP_WEIGHTED
 from x_decomp.device import DevExec
 from x_decomp.host import HostExec

@@ -147,7 +147,7 @@ from std.ffi import c_int, external_call
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.sha256_file import sha256_file
-from decomposition.linalg_host_impl import from_bf16_host_run, dequantize_int8_host_run
+from x_decomp.linalg_host_impl import from_bf16_host_run, dequantize_int8_host_run
 from training.byte_lm_config import ByteConfig
 from training.byte_lm_host_dispatch import byte_host_operation
 from training.byte_lm_glue_abi import (

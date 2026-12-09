@@ -10,7 +10,7 @@ n*sigma + sum_inliers r^2/sigma + sum_outliers (2 eps |r| - sigma eps^2)
 sigma >= 10 * float64 eps; here sigma = exp(s) and s is free, minimized by
 x_linear/lbfgs.mojo (the same minimizer; a different path).
 """
-from x_linear.ops import FP, IP, fa, fs, fm, fd, fmad, fexp, fabs, ld, st, ldi, i2f, fill, row_dot, axpy_acc, row_dots
+from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, fexp, fabs, ld, st, ldi, i2f, fill, row_dot, axpy_acc, row_dots
 from std.sys.info import is_gpu
 from x_linear.lbfgs import lbfgs, lbfgs_work, Objective
 from x_linear.team import Team, team_at

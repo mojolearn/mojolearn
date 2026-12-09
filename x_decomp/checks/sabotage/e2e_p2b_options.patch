@@ -1,7 +1,7 @@
-diff --git a/decomposition/host/pca_oracle.mojo b/decomposition/host/pca_oracle.mojo
+diff --git a/x_decomp/pca_oracle.mojo b/x_decomp/pca_oracle.mojo
 index c2e4a79fad..81f6717c49 100644
---- a/decomposition/host/pca_oracle.mojo
-+++ b/decomposition/host/pca_oracle.mojo
+--- a/x_decomp/pca_oracle.mojo
++++ b/x_decomp/pca_oracle.mojo
 @@ -803,7 +803,7 @@ def host_column_variance(m: List[Float32], n_rows: Int, n_cols: Int) -> List[Flo
          mu = host_column_mean(m, n_rows, n_cols)
      var c = host_shift_columns(m, mu, n_rows, n_cols, Float32(-1.0))

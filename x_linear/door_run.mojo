@@ -13,7 +13,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from x_linear.bayes import bayes_sigma_cell
 from x_linear.bayes_words import bayes_out_words, ard_out_words
 from x_linear.sgd_loop_words import sgd_result_words
-from x_linear.ops import FP
+from x_decomp.ops import FP
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_linear.linear_entry_table_ext import (

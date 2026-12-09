@@ -11,11 +11,11 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr
-from decomposition.linalg_host_impl import qr_r_host_run, svdvals_host_run
+from x_decomp.linalg_host_impl import qr_r_host_run, svdvals_host_run
 from x_decomp.cells import F32Ptr
 from x_decomp.host import HostExec
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
-from decomposition.linalg_door_impl import qr_r_device_into, svdvals_device_into
+from x_decomp.linalg_door_impl import qr_r_device_into, svdvals_device_into
 from x_decomp.device import DevExec
 from std.sys.compile import is_defined
 from std.testing import TestSuite

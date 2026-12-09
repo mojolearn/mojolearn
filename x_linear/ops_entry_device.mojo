@@ -27,7 +27,7 @@ from x_linear.device import (
 )
 from x_linear.dispatch import isotonic_abi_check, ALGO_SGD, ALGO_RIDGE
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE
-from x_linear.ops import FP, IP
+from x_decomp.ops import FP, IP
 from x_linear.ridgecv import ridge_best_alpha
 from x_linear.spearman_device import spearman_sign_device
 from x_linear.x_linear_input_impl import x_linear_finite_device

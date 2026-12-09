@@ -121,12 +121,12 @@ from x_decomp.householder_qr import (
     qr_reflector_u1,
     qr_slice_count,
 )
-from decomposition.checks.jacobi_eigh_device import (
+from x_decomp.jacobi_eigh_device import (
     _rot_add,
     _rot_sub,
     jacobi_rotation_cs,
 )
-from decomposition.impl.linalg.detail.svd_full import (
+from x_decomp.svd_full import (
     SVD_TPB,
     one_sided_jacobi_svd_kernel,
 )

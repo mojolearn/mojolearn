@@ -1,7 +1,7 @@
-diff --git a/x_linear/ops.mojo b/x_linear/ops.mojo
+diff --git a/x_decomp/ops.mojo b/x_decomp/ops.mojo
 index e329552bc6..c3f954fd52 100644
---- a/x_linear/ops.mojo
-+++ b/x_linear/ops.mojo
+--- a/x_decomp/ops.mojo
++++ b/x_decomp/ops.mojo
 @@ -156,6 +156,10 @@ def ld(p: FP, i: Int) -> Float32:
  
  @always_inline

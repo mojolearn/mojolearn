@@ -21,7 +21,7 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
-from x_linear.ops import FP, fs, fd, ld, st, i2f
+from x_decomp.ops import FP, fs, fd, ld, st, i2f
 from x_linear.tops import upper_cell, _acc_fa, _acc_fmad
 
 comptime MG_TR = 128

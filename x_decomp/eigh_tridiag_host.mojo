@@ -35,10 +35,10 @@ the shared statements in x_decomp/eigh_tridiag_cells.mojo):
 Every task writes only its own cells, so the host thread count moves no word.
 """
 from checks.numerics import ftz
-from cluster.host.host_cells import host_cells
-from cluster.host.host_gemm_cells import host_gemm_oracle
-from decomposition.host.linalg_public import eigh_ascending
-from decomposition.host.pca_oracle import host_sign_flip
+from x_decomp.host_cells import host_cells
+from x_decomp.host_gemm_cells import host_gemm_oracle
+from x_decomp.linalg_public import eigh_ascending
+from x_decomp.pca_oracle import host_sign_flip
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_scale import host_es_scale, host_es_unscale

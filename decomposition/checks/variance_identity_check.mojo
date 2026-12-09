@@ -7,8 +7,8 @@ Both sides call the shipped variance implementations. Run only on GPU boxes.
 from std.memory import bitcast
 from max.gpu.host import DeviceContext
 from decomposition.estimator import _column_variance
-from decomposition.host.pca_oracle import host_column_variance
-from decomposition.mean_switch import IDN_DECOMP_MEAN_LAUNCH
+from x_decomp.pca_oracle import host_column_variance
+from x_decomp.mean_switch import IDN_DECOMP_MEAN_LAUNCH
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.native_tests.kit import download_whole_into, upload_whole_into
 

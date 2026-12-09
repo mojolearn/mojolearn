@@ -22,9 +22,9 @@ answer does not hold (an unconverged Jacobi). The outputs of a failed
 problem are unspecified, as on the device.
 """
 from checks.numerics import ftz
-from cluster.host.host_cells import host_cells
-from decomposition.host.linalg_public import eigh_ascending
-from decomposition.host.pca_oracle import host_sign_flip
+from x_decomp.host_cells import host_cells
+from x_decomp.linalg_public import eigh_ascending
+from x_decomp.pca_oracle import host_sign_flip
 from x_decomp.cells import F32Ptr, eo_flush_item, eo_tridiag_cell
 from x_decomp.eigh_tridiag_cells import EIGH_TD_IDN, TD_MIN_N
 from x_decomp.eigh_tridiag_host import host_eigh_td, host_td_solve

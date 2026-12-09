@@ -41,8 +41,8 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from checks.numerics import ftz, identical_div, identical_mul
-from decomposition.checks.jacobi_eigh_device import JACOBI_TOL
-from decomposition.spectrum_order_device import spectrum_rank_desc
+from x_decomp.jacobi_eigh_device import JACOBI_TOL
+from x_decomp.spectrum_order_device import spectrum_rank_desc
 from x_decomp.rr import RR_OFF_TPB, pj_first, pj_second, rr_add, rr_converged, rr_cs, rr_row_off, rr_row_off_rel, rr_sub, RR_REL_TOL
 from x_prep.common import FP
 from x_decomp.eigh_scale import enqueue_es_scale_strided, enqueue_es_unscale_ptr, es_strided_words

@@ -24,8 +24,8 @@ from x_cluster.checks.oracles import oracle_df64_svd
 from x_cluster.checks.seam_util import require_equal, require_separates, seam_fixture
 from x_cluster.host.spectral_df64_host import _sd_svd_host, cluster_qr_df64_host, discretize_df64_host
 from x_cluster.spectral_df64 import SD_STATE_WORDS, SD_STATUS
-from x_linear.ff import FF, ff_add
-from x_linear.ops import FP, IP
+from x_decomp.ff import FF, ff_add
+from x_decomp.ops import FP, IP
 
 
 def _diff(a: List[FF], b: List[FF]) -> Int:

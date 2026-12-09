@@ -9,7 +9,7 @@ dense Float64 cross-check stays here: it imports
 decomposition/checks/jacobi_eigh.mojo, which the host binding does not
 carry."""
 
-from decomposition.checks.jacobi_eigh import jacobi_eigh
+from x_decomp.jacobi_eigh import jacobi_eigh
 from spectral.host.spectral_oracle import (
     HostLaplacian,
     LANCZOS_ALPHA_CLAMP,

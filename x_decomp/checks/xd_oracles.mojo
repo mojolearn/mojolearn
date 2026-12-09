@@ -22,7 +22,7 @@ from checks.numerics import (
     identical_tanh,
 )
 from core.philox import philox4x32_10
-from decomposition.host.linalg_public import host_qr_r
+from x_decomp.linalg_public import host_qr_r
 from x_decomp.qr_sliced import QS_ROWS
 
 

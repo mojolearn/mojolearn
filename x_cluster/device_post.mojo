@@ -37,7 +37,7 @@ from x_cluster.post_bodies import (
     order_key,
     rand_resp_row,
 )
-from x_linear.ff import FF, ff_add
+from x_decomp.ff import FF, ff_add
 
 comptime UPtr = MutPointer[UInt64, MutAnyOrigin]
 comptime PTPB = 128

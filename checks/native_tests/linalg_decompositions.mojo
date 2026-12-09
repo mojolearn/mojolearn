@@ -17,8 +17,8 @@ fixtures/linalg_decompositions/eigh-64x5-sym.f32 (generate.py beside it).
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
-from decomposition.linalg_host_impl import qr_r_host_run, svdvals_host_run
-from decomposition.linalg_door_impl import qr_r_device_into, svdvals_device_into
+from x_decomp.linalg_host_impl import qr_r_host_run, svdvals_host_run
+from x_decomp.linalg_door_impl import qr_r_device_into, svdvals_device_into
 from x_decomp.cells import F32Ptr
 from x_decomp.device import DevExec
 from x_decomp.host import HostExec

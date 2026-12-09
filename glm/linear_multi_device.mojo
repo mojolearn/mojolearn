@@ -21,7 +21,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot
-from glm.impl.center_device import col_sums_device, center_device, col_sums_buf, center_buf
+from x_decomp.center_device import col_sums_device, center_device, col_sums_buf, center_buf
 from glm.impl.lm_finish import lm_means_finish
 from glm.impl.ridge_multi import (
     MULTIOUT_RIDGE, ridge_fit_multi_host, ridge_predict_multi_host, ridge_fit_multi_buf, ridge_predict_multi_buf,

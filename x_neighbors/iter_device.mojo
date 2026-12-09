@@ -44,7 +44,7 @@ from x_neighbors.svgp_ff import (
     svgp_ff_bound,
     svgp_ff_failed,
 )
-from x_linear.ff import FF
+from x_decomp.ff import FF
 from x_neighbors.svgp_b32_gate import (
     IDN_SVGP_B_FP32_GATED, svgp_b32_sigma_item, svgp_b32_chol_item, svgp_b32_trusted, svgp_b32_select_item,
 )
@@ -52,7 +52,7 @@ from gemm.checks.gemm_identical import (
     identical_gemm_into as _svgp_gemm_into, identical_gemm_workspace_max_floats as _svgp_gemm_ws,
 )
 from gemm.contract import OP_TN as _SVGP_OP_TN
-from x_linear.ff import ff_of, ff_add, ff_sub, ff_mul, ff_div, ff_sqrt, ff_ld, ff_st
+from x_decomp.ff import ff_of, ff_add, ff_sub, ff_mul, ff_div, ff_sqrt, ff_ld, ff_st
 from std.memory import bitcast, unsafe_memcpy
 from std.atomic import Atomic
 from x_neighbors.cc_label_bodies import cc_hook_edge, cc_jump_node

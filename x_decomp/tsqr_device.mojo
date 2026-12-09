@@ -45,7 +45,7 @@ from max.gpu.sync import barrier
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, lib_smem_page_fits_for
 from checks.numerics import ftz, identical_div, identical_sqrt
 from core.device_zero import enqueue_fill
-from glm.impl.center_items import center_cell
+from x_decomp.center_items import center_cell
 from x_decomp.cells import F32Ptr
 from x_decomp.jacobi2 import dev_barrier
 from x_decomp.tsqr_core import (

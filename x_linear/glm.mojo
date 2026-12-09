@@ -15,7 +15,7 @@ and an Armijo backtracking line search that halves the step. The loss
 constants that do not depend on the coefficients are dropped (the
 minimizer is the same). float32 throughout.
 """
-from x_linear.ops import (
+from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fexp, flog, fabs, fmax, ld, st, ldi, i2f,
     fill, copy, row_dot, cholesky, chol_solve, mean_of, axpy_acc, seq_rows, row_dots,
 )

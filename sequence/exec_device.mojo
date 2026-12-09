@@ -86,7 +86,7 @@ from sequence.prophet_coop import PROPHET_COOP, prophet_fit_coop
 from sequence.ops import OP_ETS, OP_GARCH
 from sequence.recurrent_scan import OP_CELL_BWD_SCAN, OP_CELL_FWD_SCAN, cell_fwd_scan_kernel, scan_bwd_block, scan_fwd_block
 from autograd.kernels.recurrent_scan import cell_bwd_scan_kernel
-from x_linear.ops import IP
+from x_decomp.ops import IP
 from x_linear.witness import witness_end
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock

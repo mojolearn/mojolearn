@@ -3,7 +3,7 @@
 """The round-robin Jacobi's schedule and pinned steps, shared by the device
 kernels (x_decomp/jacobi_par.mojo) and the host solver below (no GPU imports)."""
 from std.math import sqrt
-from decomposition.checks.jacobi_eigh_device import jacobi_rotation_cs
+from x_decomp.jacobi_eigh_device import jacobi_rotation_cs
 from x_decomp.cells import F32Ptr
 from checks.numerics import ftz, identical_mul_add, identical_mul, identical_div
 

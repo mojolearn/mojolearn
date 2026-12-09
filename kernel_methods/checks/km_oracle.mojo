@@ -49,7 +49,7 @@ from cholesky.checks.cholesky_oracle import (
     reference_potrf_lower_f64,
     reference_solve_f64,
 )
-from decomposition.checks.jacobi_eigh import jacobi_eigh
+from x_decomp.jacobi_eigh import jacobi_eigh
 from gemm.checks.gemm_oracle import OP_NN, OP_NT, gemm_oracle
 from kernel_methods.checks.kernel_matrix import (
     KM_DOT_CELL_MAX_D,

@@ -54,9 +54,9 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz
 from core.device_zero import enqueue_fill
 from core.step_gate import StepI32, step_fail_joins_loop
-from decomposition.checks.jacobi_eigh_device import JACOBI_TOL
-from decomposition.impl.linalg.detail.pca import SIGNFLIP_TPB, sign_flip_kernel
-from decomposition.spectrum_order_device import enqueue_eigh_ascending
+from x_decomp.jacobi_eigh_device import JACOBI_TOL
+from x_decomp.pca import SIGNFLIP_TPB, sign_flip_kernel
+from x_decomp.spectrum_order_device import enqueue_eigh_ascending
 from x_decomp.cells import F32Ptr, I32Ptr, eo_flush_item, eo_tridiag_cell
 from x_decomp.eigh_scale import enqueue_es_scale, enqueue_es_unscale
 from x_decomp.eigh_tridiag import td_solve_enqueue

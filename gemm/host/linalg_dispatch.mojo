@@ -8,7 +8,7 @@ from gemm.host.linalg_native import gemm_native, gemm_bf16_native, gemm_int8_nat
 from gemm.host.linalg_fused_run import gemm_fused_native
 from core.shared_slot import SharedSlot
 from core.hostptr import f32_ptr, read_f32
-from decomposition.linalg_host_impl import qr_r_host_run, svdvals_host_at_run, cholesky_factor_host_run, cholesky_solve_host_run
+from x_decomp.linalg_host_impl import qr_r_host_run, svdvals_host_at_run, cholesky_factor_host_run, cholesky_solve_host_run
 from cholesky.host.chol_oracle import CholHostFactor, chol_host_jitter_pinned
 from core.hostptr import f64_ptr
 from std.memory import bitcast, alloc

@@ -40,7 +40,7 @@ Checked against the oracle, cell for cell, by
 from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
-from cluster.host.host_cells import ftz_v, host_cells, mul_add_v
+from x_decomp.host_cells import ftz_v, host_cells, mul_add_v
 from core.host_predict_threads import host_list_ptr
 from hierarchy.checks.edge_order import pack_edge_key, unpack_edge_hi, unpack_edge_lo, weight_order_key
 from hierarchy.checks.linkage_oracle import host_row_norms_pinned

@@ -94,11 +94,11 @@ from glm.impl.ols_cells import ols_equilibration_scale, ols_pinv_threshold
 from checks.numerics import ftz, identical_mul_add, identical_mul_add_simd, identical_sqrt
 from core.classical_host_predict import host_gemm_nt
 from x_decomp.eigh_scale import host_es_scale, host_es_unscale
-from decomposition.spectrum_order_device import spectrum_rank_desc
+from x_decomp.spectrum_order_device import spectrum_rank_desc
 from core.host_predict_threads import HostF32Ptr, host_list_ptr
 from core.host_tile_fold import IDN_XTY_TILED, host_xty_tiled
 from decomposition.host.jacobi_select_host import host_symmetric_eigh
-from decomposition.host.pca_oracle import (
+from x_decomp.pca_oracle import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
     STATS_TPB,

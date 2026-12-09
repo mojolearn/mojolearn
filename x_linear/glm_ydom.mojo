@@ -27,7 +27,7 @@ bindings read it.
 """
 
 from std.memory import bitcast
-from x_linear.ops import FP
+from x_decomp.ops import FP
 
 comptime XLIN_GLM_DEV_YDOM = True
 """Always on (no `_OFF` arm): kept as a name for its comptime callers."""

@@ -39,8 +39,8 @@ from max.gpu.host import DeviceBuffer
 
 from checks.numerics import ftz, identical_mul, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.sys.compile import is_defined
-from decomposition.tsvd_finish import TSVD_FIN_TPB, tsvd_slot_sum, tsvd_ratio
-from x_linear.ff import FF, ff_add, ff_f32
+from x_decomp.tsvd_finish import TSVD_FIN_TPB, tsvd_slot_sum, tsvd_ratio
+from x_decomp.ff import FF, ff_add, ff_f32
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -58,7 +58,7 @@ from gemm.gemm import gemm_nt
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_MATRIX_UNITS (NOISE, A/B abf2 NVIDIA L40S: pca, tsvd, svd 8 cells 0.93-1.00, median 1.00)
 # deleted 2026-11-20 by lane/fx-verdicts6; code recoverable at 06d1e8ff34.
 # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_MATRIX_UNITS.patch
-from decomposition.impl.linalg.detail.pca import (
+from x_decomp.pca import (
     PCA_FAST_GRAM_MMA,
     PCA_LEAN_SCRATCH,
     compute_covariance,
@@ -69,7 +69,7 @@ from decomposition.impl.linalg.detail.pca import (
     whiten_components,
 )
 from gemm.gemm import gemm_tn
-from decomposition.impl.linalg.detail.svd_full import (
+from x_decomp.svd_full import (
     pca_fit_full,
     pca_full_scratch_cells,
 )

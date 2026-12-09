@@ -166,7 +166,7 @@ from checks.fixed_point import choose_scale
 from dbscan.impl.dbscan import dbscan_fit_impl
 
 # ---- pca -------------------------------------------------------------------
-from decomposition.impl.linalg.detail.pca import pca_fit
+from x_decomp.pca import pca_fit
 
 # ---- ols -------------------------------------------------------------------
 from glm.impl.linalg.detail.lstsq import lstsq_eig

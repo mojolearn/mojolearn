@@ -36,8 +36,8 @@ No accelerator import: the CPU-only host binding compiles this file.
 """
 from core.classical_fast_nvamd import CF_IDN_RR_EIGH
 from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from decomposition.checks.jacobi_eigh_device import JACOBI_TOL
-from decomposition.spectrum_order_device import spectrum_rank_desc
+from x_decomp.jacobi_eigh_device import JACOBI_TOL
+from x_decomp.spectrum_order_device import spectrum_rank_desc
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_scale import host_es_scale_ptr, host_es_unscale_ptr
 from x_decomp.rr import rr_cs, rr_block, rr_vrow, rr_off_fold_mode, rr_converged, RR_REL_TOL

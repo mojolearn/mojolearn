@@ -23,7 +23,7 @@ alpha <= alpha_min with linear interpolation, the degenerate-regressor skip
     (plain LAR); theirs flips its sign and adds nothing next step, which
     diverges (see the comment at the step).
 """
-from x_linear.ops import (
+from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fsqrt, fabs, fmin, fsign, ld, st, ldi, sti, i2f,
     fill, copy,
 )

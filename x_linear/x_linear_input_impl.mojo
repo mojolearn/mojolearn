@@ -3,7 +3,7 @@
 """The GPU binding's input check (`bindings/_mojolearn_x_linear.mojo`), moved
 here with no Python import (lane thin-core, 2026-10-21: a pure move)."""
 from x_linear.device import linear_ctx as _p2m_ctx
-from x_linear.ops import FP
+from x_decomp.ops import FP
 from core.input_device import device_all_finite, device_buffer_all_finite, IND_MAX_N
 from core.fold_x_device import fold_x_fill
 

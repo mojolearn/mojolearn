@@ -17,7 +17,7 @@ from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, thread_idx, block_dim
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
-from x_linear.ops import FP, IP, ld, st, fexp, fm, fd, i2f
+from x_decomp.ops import FP, IP, ld, st, fexp, fm, fd, i2f
 from x_linear.team import team_at
 from x_linear.tops import fold_blocks, fold_parts, FOLD_BLOCK
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE, xlin_finite_device

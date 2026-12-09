@@ -37,11 +37,11 @@ from decomposition.estimator import (
     pca_whiten_transform_host,
     pca_whiten_transform_x,
 )
-from decomposition.impl.linalg.detail.pca import pca_transform
+from x_decomp.pca import pca_transform
 # split-stack-linalg (2026-12-08): the pool's reader is the leaf x_decomp/pool_slot.mojo (one locked lookup per
 # projection), the randomized fit the linalg stack's coarse entry (a whole fit, once per fit)
 from x_decomp.pool_slot import pool_buffer
-from decomposition.impl.linalg.detail.svd_full import pca_full_validate
+from x_decomp.svd_full import pca_full_validate
 from decomposition.impl.pca_rank import pca_rank_finish
 from x_decomp.cells import F32Ptr
 from x_decomp.seam_linalg import seam_pca_randomized_fit_device

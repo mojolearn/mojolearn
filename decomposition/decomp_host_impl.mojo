@@ -20,14 +20,14 @@ from core.classical_host_predict import (
     host_pca_whiten_transform_into,
 )
 from core.host_predict_threads import HostF32Ptr, host_predict_task_count
-from decomposition.host.pca_full_oracle import host_pca_fit_full, host_pca_full_validate
+from x_decomp.pca_full_oracle import host_pca_fit_full, host_pca_full_validate
 from decomposition.impl.pca_rank import pca_rank_finish
 from core.soft_f64 import sf64_from_f32
 from std.memory import bitcast
 from x_decomp.pca_mle import mle_scratch_words, pca_mle_rank_host
 # the randomized fit is the linalg stack's coarse entry (split-stack-linalg, 2026-12-08): a whole fit, once per fit
 from x_decomp.seam_linalg import seam_pca_randomized_fit_host
-from decomposition.host.pca_oracle import (
+from x_decomp.pca_oracle import (
     host_pca_fit,
     host_pca_validate,
     host_tsvd_explained,

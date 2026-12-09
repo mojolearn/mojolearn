@@ -28,8 +28,8 @@ core/tails64.mojo:_inv_betainc:sqrt  # SAFE-EXACT: host Float64 sqrt in NR invbe
 core/tails64.mojo:student_ppf:sqrt  # SAFE-EXACT: host Float64 t = sqrt(dof (1 - x) / x) in student_ppf (tails64.mojo:354), host code once per interval; IEEE correctly rounded on every host
 core/hotpath_impl_rows.mojo:strat_group_plan_i32:sqrt  # SAFE-EXACT: host strat_group_plan_i32 (hotpath_impl_rows.mojo:409); Float64 sqrt IEEE on host; result is a sort key
 x_decomp/rp_native_run.mojo:rp_density:sqrt  # SAFE-EXACT: host Float64 1/sqrt(d) for density="auto" on the member route (same as rp_native_door.mojo rp_fit); IEEE correctly rounded
-decomposition/impl/linalg/detail/pca.mojo:order_truncate_spectrum:sqrt  # SAFE-EXACT: host Float64 singular value in order_truncate_spectrum (host List[Float64], pca.mojo:376); IEEE correctly rounded
-decomposition/impl/linalg/detail/pca.mojo:whiten_scalar:sqrt  # SAFE-EXACT: host Float64 sqrt(n-1) in whiten_scalar (pca.mojo:798), called host-side at pca.mojo:844; IEEE correctly rounded then narrowed
+x_decomp/pca.mojo:order_truncate_spectrum:sqrt  # SAFE-EXACT: host Float64 singular value in order_truncate_spectrum (host List[Float64], pca.mojo:376); IEEE correctly rounded
+x_decomp/pca.mojo:whiten_scalar:sqrt  # SAFE-EXACT: host Float64 sqrt(n-1) in whiten_scalar (pca.mojo:798), called host-side at pca.mojo:844; IEEE correctly rounded then narrowed
 ensemble/randomforest.mojo:compute_max_features_sqrt:sqrt  # SAFE-EXACT: host Float64 compute_max_features_sqrt, caller randomforest.mojo:527 (host); IEEE correctly rounded
 gaussian_process/host/gpc_steps.mojo:gpc_pi_star:sqrt  # SAFE-EXACT: host Float64 sqrt (IEEE correctly rounded on x86-64 and arm64); the host gp binding, never compiled for a GPU (fb13 lead review)
 gbdt/gpu_lib/gpu_profiler.mojo:print_info:sqrt  # SAFE-EXACT: host Float64 rmse only passed to print() in the profiler report (gpu_profiler.mojo:213-223); never feeds a returned value

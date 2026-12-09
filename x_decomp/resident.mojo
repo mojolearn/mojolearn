@@ -73,7 +73,7 @@ from x_decomp.device import (
 )
 from x_decomp.qr_bounded import QRB_CELLS
 from x_decomp.jacobi_par import PJ_TPB, sym_from_triangle_kernel
-from decomposition.linalg_types import _validate_shape
+from x_decomp.linalg_types import _validate_shape
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 # split-stack-linalg (2026-12-08): two LEAVES moved out of this module unchanged and imported back (every importer of
 # these names from x_decomp.resident reads the same values): the pool's layout, slot and reader, and the resident-route

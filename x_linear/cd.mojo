@@ -23,7 +23,7 @@ Named differences: no gap-safe screening (theirs `do_screening`; it only
 skips coordinates), and the refit uses the Gram form (theirs sets
 precompute=False for the refit; the same minimizer). float32 throughout.
 """
-from x_linear.ops import (
+from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fabs, fmax, fexp, flog, fsign, ld, st, ldi, i2f, fill, copy,
     add_acc, axpy_centered,
 )

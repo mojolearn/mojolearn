@@ -61,7 +61,7 @@ Float64 rounding of xc or 1/xc, or within xc's Float32 rounding.
 
 Positions (n < 2^24) ride in Float32 sparse tables exactly."""
 from x_cluster.bodies import FPtr, IPtr
-from x_linear.ff import two_prod
+from x_decomp.ff import two_prod
 
 #: flag blocks of `f5` (each n long, then one trailing zero)
 comptime XB_SD = 0  # steep down

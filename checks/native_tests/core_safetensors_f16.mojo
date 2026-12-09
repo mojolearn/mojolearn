@@ -18,9 +18,9 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from std.memory import bitcast
 from core.hostptr import f32_ptr, u16_ptr
-from decomposition.linalg_host_impl import from_f16_host_run
+from x_decomp.linalg_host_impl import from_f16_host_run
 from max.gpu.host import DeviceContext
-from decomposition.linalg_door_impl import from_f16_device
+from x_decomp.linalg_door_impl import from_f16_device
 
 
 # The column this binary was built for (`-D MOJOLEARN_COLUMN_CPU=1` builds the host column).

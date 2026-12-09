@@ -13,7 +13,7 @@ from cholesky.host.chol_oracle import (
     chol_host_solve,
 )
 from gemm.host.identical_gemm import gemm_oracle
-from decomposition.host.linalg_public import (
+from x_decomp.linalg_public import (
     host_qr_r,
     host_svdvals,
 )

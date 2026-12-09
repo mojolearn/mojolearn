@@ -9,7 +9,7 @@ linalg_numpy_contract_gpu.mojo.
 from core.entry_table import EntryRef, entry_ref_word
 from core.hostptr import f32_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from decomposition.linalg_host_impl import qr_r_host_run, svdvals_host_run
+from x_decomp.linalg_host_impl import qr_r_host_run, svdvals_host_run
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT
 from x_decomp.descriptor_host import x_decomp_host_v1
 from std.testing import TestSuite

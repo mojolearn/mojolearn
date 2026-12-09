@@ -4,7 +4,7 @@
 2026-10-02): the same items (glm/impl/center_items.mojo), so the same
 words. The column sums are exact integer sums, so the host's one pass in
 row order is the device's blocked fold's total."""
-from glm.impl.center_items import CS_WORDS, exact_add, exact_finish, center_cell, scale_cell
+from x_decomp.center_items import CS_WORDS, exact_add, exact_finish, center_cell, scale_cell
 
 comptime _F32P = MutPointer[Float32, MutAnyOrigin]
 comptime _U64P = MutPointer[UInt64, MutAnyOrigin]

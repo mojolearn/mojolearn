@@ -79,17 +79,17 @@ oracles first, which is exactly why they came out with no GPU column at all
 purpose: the fold order is the oracles' business, the ORDER a public name
 promises is settled once, here.
 """
-from decomposition.spectrum_order_device import spectrum_rank_desc
+from x_decomp.spectrum_order_device import spectrum_rank_desc
 from x_decomp.cells import F32Ptr, X_DECOMP_SVD_SWEEPS, X_DECOMP_SVD_TOL
 from x_decomp.eigh_scale import host_es_scale_ptr, host_es_unscale
-from decomposition.linalg_types import EighHostResult, _validate_shape, _validate_square
-from decomposition.host.pca_oracle import (
+from x_decomp.linalg_types import EighHostResult, _validate_shape, _validate_square
+from x_decomp.pca_oracle import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
     host_jacobi_eigh,
     host_sign_flip,
 )
-from decomposition.host.pca_full_oracle import (
+from x_decomp.pca_full_oracle import (
     host_one_sided_jacobi_svd,
     host_qr_factor,
 )

@@ -31,7 +31,7 @@
             "x_metrics.common.PairSum",
             "x_metrics.plan.plan_program",
             "core.xtdz_coalesced.column_mean_launch",
-            "decomposition.host.pca_oracle.host_column_mean_launch"
+            "x_decomp.pca_oracle.host_column_mean_launch"
           ],
           "affected_estimators": [
             "PCA covariance/full",
@@ -47,7 +47,7 @@
             "x_metrics/common.mojo",
             "core/classical_stats.mojo",
             "core/xtdz_coalesced.mojo",
-            "decomposition/host/pca_oracle.mojo"
+            "x_decomp/pca_oracle.mojo"
           ],
           "source_gaps": [
             "GLM objective reducers and non-decomposition column-statistic consumers not migrated to C01."
@@ -78,7 +78,7 @@
             "x_metrics.common.PairSum",
             "x_metrics.plan.plan_program",
             "core.xtdz_coalesced.column_mean_launch",
-            "decomposition.host.pca_oracle.host_column_mean_launch"
+            "x_decomp.pca_oracle.host_column_mean_launch"
           ],
           "affected_estimators": [
             "PCA covariance/full",
@@ -94,7 +94,7 @@
             "x_metrics/common.mojo",
             "core/classical_stats.mojo",
             "core/xtdz_coalesced.mojo",
-            "decomposition/host/pca_oracle.mojo"
+            "x_decomp/pca_oracle.mojo"
           ],
           "source_gaps": [
             "GLM objective reducers and non-decomposition column-statistic consumers not migrated to C01."
@@ -178,7 +178,7 @@
             "tools/bench_board_algos.py:linear/ridge saved families"
           ],
           "source_paths": [
-            "glm/impl/center_device.mojo",
+            "x_decomp/center_device.mojo",
             "glm/estimator.mojo",
             "bindings/_mojolearn_estimators.mojo",
             "bindings/_mojolearn_estimators_host.mojo",
@@ -262,8 +262,8 @@
           "source_integration": "production_source_integrated_scope_below",
           "runtime_reach": "UNVERIFIED: no invocation authorized",
           "production_callers": [
-            "decomposition.impl.linalg.detail.pca.compute_covariance",
-            "decomposition.host.pca_oracle.host_pca_fit",
+            "x_decomp.pca.compute_covariance",
+            "x_decomp.pca_oracle.host_pca_fit",
             "python.mojolearn._expansion_prep.LinearDiscriminantAnalysis.transform -> centered_matmul op178"
           ],
           "affected_estimators": [
@@ -276,8 +276,8 @@
           ],
           "source_paths": [
             "core/classical_centered.mojo",
-            "decomposition/impl/linalg/detail/pca.mojo",
-            "decomposition/host/pca_oracle.mojo",
+            "x_decomp/pca.mojo",
+            "x_decomp/pca_oracle.mojo",
             "x_prep/prims.mojo",
             "x_prep/units.mojo",
             "bindings/_mojolearn_x_prep.mojo",

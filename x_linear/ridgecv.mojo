@@ -15,7 +15,7 @@ held-out predictions (`row_dot` plus the intercept ym - xm.w) and the R^2
 folds over the held-out rows ascending; the fold scores are summed folds
 ascending and divided by k. Without an intercept nothing is centered.
 """
-from x_linear.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, i2f, fill, cholesky, chol_solve, row_dot, seq_rows
+from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, i2f, fill, cholesky, chol_solve, row_dot, seq_rows
 from x_linear.ridge import chol_trusted, ridge_ff_unit, ridge_ff_units, ridge_ff_solve
 from x_linear.tops import FOLD_BLOCK
 from core.classical_identical_controls.linear_controls import C13_FOLD_STATS

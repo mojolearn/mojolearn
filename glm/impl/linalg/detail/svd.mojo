@@ -48,14 +48,14 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_scale import enqueue_es_scale, enqueue_es_unscale
 
-from decomposition.spectrum_order_device import spectrum_rank_desc
+from x_decomp.spectrum_order_device import spectrum_rank_desc
 
 from core.column_stats import diagonal_to_vector_kernel
 from gemm.gemm import gemm_nt, gemm_tn
 from core.identity_trace import IdentityTrace
 from core.classical_identical_controls.fg_linear_controls import IDN_JACOBI_ROUND_ROBIN
-from decomposition.impl.linalg.detail.pca import _eig_rr_device
-from decomposition.checks.jacobi_eigh_device import (
+from x_decomp.pca import _eig_rr_device
+from x_decomp.jacobi_eigh_device import (
     JACOBI_INFO_UNWRITTEN,
     JACOBI_SWEEPS,
     JACOBI_TOL,

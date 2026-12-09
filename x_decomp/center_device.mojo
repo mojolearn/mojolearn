@@ -19,7 +19,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from core.soft_f64 import sf64_div, sf64_from_int, sf64_to_f32
-from glm.impl.center_items import (
+from x_decomp.center_items import (
     CS_LIMBS, CS_WORDS, exact_add, exact_finish, center_cell, scale_cell,
 )
 
