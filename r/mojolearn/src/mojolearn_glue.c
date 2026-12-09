@@ -1710,7 +1710,8 @@ static SEXP ml_result_field(int64_t result, const char *name) {
         return ml_split_text(buf, cols);
     }
     int64_t width = cols > 0 ? cols : 1;
-    if (dtype == MOJOLEARN_DTYPE_U8) {
+    /* (audit doors-data I: a BOOL field, resample's rows of a logical column taken as given, is R's logical too) */
+    if (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) {
         unsigned char *buf = (unsigned char *)ml_alloc(rows * width > 0 ? rows * width : 1, 1);
         if (rows * width > 0) rc = mojolearn_result_get(result, name, buf, rows * width, -1, &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
