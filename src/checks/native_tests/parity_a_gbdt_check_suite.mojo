@@ -35,6 +35,8 @@ is the adapter's mapping, not checked here: plan 6b lists the core texts that lo
     22-26  class_weights under Logloss: [] "class_weights is empty", [1, -1] and [1, inf] "must have finite nonnegative
            entries", [1, 2] admitted; [1, 1] under RMSE "not accepted with loss='RMSE'" (test_gbdt_input_safety.py
            `test_nonfinite_class_weights_refused`)
+    27     loss MultiClassOneVsAll under Depthwise: refused naming the loss and the scheme (test_multiclass_ova_surface.py
+           `test_ova_remains_symmetric_only`)
 
 Every case builds its own values: independent units across the host cores (`check_cases`).
 """
@@ -45,7 +47,7 @@ from gbdt.gbdt_schema import (
     gbdt_store, _learner_defaults, _LOSS, _SUBSAMPLE, _CLASS_WEIGHTS, _CAT, _SCORE, _GROW, _GAIN, _HESSIAN, _FRACTION,
 )
 
-comptime PARITY_GBDT_CASES = 27
+comptime PARITY_GBDT_CASES = 28
 
 
 def _f(x: Float64) -> SchemaValue:
@@ -143,6 +145,11 @@ def store_case(unit: Int) raises:
     elif unit == 21:
         v[_SUBSAMPLE] = _f(0.5)
         want = String("the default bootstrap_type='Bayesian'")
+    elif unit == 27:
+        # MultiClassOneVsAll stays symmetric-only (test_multiclass_ova_surface.py `test_ova_remains_symmetric_only`)
+        v[_LOSS] = _t("MultiClassOneVsAll")
+        v[_GROW] = _t("Depthwise")
+        want = String("Loss=MultiClassOneVsAll;OptimizationScheme=Depthwise")
     else:
         # class_weights under Logloss (RMSE has no classes): [] refused empty, [1, -1] and [1, inf] refused,
         # [1, 2] admitted; [1, 1] under RMSE refused
