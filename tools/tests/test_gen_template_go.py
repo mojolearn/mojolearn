@@ -391,3 +391,26 @@ def test_identifiers_of_a_manifest_pass_the_name_check():
     assert check_adapter_names.check_identifiers("go", rows) == []
     # deterministic: the same names twice
     assert rows == list(go_template.identifiers(plan.build_plans(man, CONFORMANCE_DOC, None)))
+
+
+def admit(name, arrays):
+    return {"name": name, "op": "CALL", "call": "admit", "params": [], "inputs": [], "positional": [],
+            "arrays": [{"name": a, "dtypes": ["F32"]} for a in arrays], "output": {"form": "result"},
+            "outputs": [{"name": "out", "kind": "tensor"}]}
+
+
+def test_arguments_are_scoped_per_wrapper_not_per_type():
+    """The orchestrator's check run (2026-12-09, Conv2d / Session): a method taking `X` and another taking `x` are two
+    Go functions; each argument is `x` in its own scope, no collision. One method taking both gives x and xArg."""
+    est = estimator("Conv", methods=[method(), admit("forward", ["x"]), admit("backward", ["X"]),
+                                     admit("both", ["X", "x"])])
+    plans = plan.build_plans(manifest([est]), CONFORMANCE_DOC, None)
+    rows = list(go_template.identifiers(plans))
+    args = {(r[0], r[2]): r[3] for r in rows if r[0].startswith("args:")}
+    assert args[("args:type:Conv.Forward", "x")] == "x"
+    assert args[("args:type:Conv.Backward", "X")] == "x"
+    assert {args[("args:type:Conv.Both", "X")], args[("args:type:Conv.Both", "x")]} == {"x", "xArg"}
+    assert check_adapter_names.check_identifiers("go", rows) == []
+    # pooled into one type scope, the two are reported: the check compares names only within one emitted scope
+    pooled = [("args:type:Conv", "param", "X", "x"), ("args:type:Conv", "param", "x", "x")]
+    assert len(check_adapter_names.check_identifiers("go", pooled)) == 1

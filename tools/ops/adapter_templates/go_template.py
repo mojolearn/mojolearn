@@ -1385,7 +1385,7 @@ def record_go(names, t, struct, builder, fields, attrs, offered):
 def estimator_go(names, e):
     """The Go of one offered estimator, and its info variable."""
     t = names.take(type_name(e["name"]), "estimator %s" % e["name"])
-    names.current = "type:%s" % t
+    names.current = "type:%s.New" % t  # one wrapper, one argument scope (New<T>)
     if not t[0].isupper():
         raise ValueError("go_template: estimator %s does not start with a capital letter: add a naming rule" % t)
     lc = lower_first(t)
@@ -1490,6 +1490,7 @@ def estimator_go(names, e):
         # (deleted: deliverNamed, the second call)
         nn = names.take("New" + t + "Named" + pascal(p["name"]), "estimator %s (its %s given as named arrays)" % (
             t, p["name"]))
+        names.current = "type:%s.%s" % (t, nn)  # one wrapper, one argument scope
         others = [x for x in required if x["name"] != p["name"]]
         nformals, nsends = ["named map[string]Array"], ["With(%s, namedCounts(named))" % go_str(p["name"])]
         for x in others:
@@ -1568,6 +1569,7 @@ def estimator_go(names, e):
             fields = [(pascal(x), ("attr", x)) for x in ro.get("attributes", [])]
             record = record_struct(names, out, t, ro.get("class") or "Result", fields, attrs, offered_attrs)
         if m["call_form"] == "admit":
+            names.current = "type:%s.%s" % (t, go_method_name(m))  # one wrapper, one argument scope
             out += admit_method_go(names, t, m, var, call_made, list(call_made.values()))
         else:
             out += method_go(t, m, var, list(call_made.values()) + input_made, record)
