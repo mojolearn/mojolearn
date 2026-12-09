@@ -4109,9 +4109,8 @@ def _contain(value, container, item_types=(), rows=False, keys=None):
     return one(value)
 
 
-def _field(result, name):
-    """One named field of a method's answer (a dict, or an object / namedtuple with that attribute)."""
-    return result[name] if isinstance(result, dict) else getattr(result, name)
+# (Deleted, audit runtime-decisions: a first `_field`, shadowed at import by the `_field` defined later in this module,
+# which every caller already reached.)
 
 
 def _scalar_dict(result):
@@ -7197,13 +7196,7 @@ def _result_warnings(result):
         i += 1
 
 
-def _result_dtype(result, name):
-    """The stored dtype of a RESULT field (one sizing read, nothing copied)."""
-    rows, cols, dtype = c_int64(), c_int64(), c_int64()
-    rc = _result_get(result, name.encode("utf-8"), None, 0, -1, byref(rows), byref(cols), byref(dtype))
-    if rc:
-        _raise("result_get", rc)
-    return dtype.value
+# (Deleted, audit runtime-decisions: `_result_dtype`, called by nothing.)
 
 
 def _result_names(result):
