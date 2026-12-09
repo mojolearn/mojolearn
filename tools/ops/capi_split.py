@@ -318,9 +318,9 @@ def stage(m, dest):
     # the unit roots' imports reach core/split_unit.mojo, which imports the generated map (2026-12-09: the first
     # split build after round 3 stopped here, "unresolved import in core/split_unit.mojo: core.split_unit_map")
     paths = native_stage.sources(SRC, entries, adapter_tops=set(native_stage.ADAPTER_TOPS) - {"capi"},
-                                 generated=(SPLIT_MAP[:-5].replace("/", "."), "core.split_hooks_"))
+                                 generated=(SPLIT_MAP[:-5].replace("/", "."), "core.split_hooks_"), also=(REPO,))
     for p in paths:
-        rel = p.relative_to(SRC)
+        rel = native_stage.rel_of(p, (SRC, REPO))
         (dest / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(p, dest / rel)
     for target, source in m["front"]["overlay"].items():

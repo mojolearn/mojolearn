@@ -183,9 +183,10 @@ import stage  # noqa: E402
 # `-I .` is the import root as before
 root = Path("src").resolve()
 dest = Path(sys.argv[1])
-paths = stage.sources(root, sys.argv[2:], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"})
+repo = root.parent  # bench/ stays at the repository root: a second import root, staged beside core/ as before
+paths = stage.sources(root, sys.argv[2:], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"}, also=(repo,))
 for p in paths:
-    rel = p.relative_to(root)
+    rel = stage.rel_of(p, (root, repo))
     (dest / rel).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(p, dest / rel)
 print("capi_build: staged %d files; no adapter and no Python import in the closure" % len(paths))

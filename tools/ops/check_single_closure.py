@@ -32,7 +32,7 @@ def main():
     for _ in range(64):
         try:
             paths = stage.sources(SRC, [ROOT_MODULE], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"},
-                                  generated=tuple(generated))
+                                  generated=tuple(generated), also=(REPO,))
             break
         except ValueError as problem:
             found = re.search(r"unresolved import in (\S+): (\S+)", str(problem))
@@ -44,8 +44,8 @@ def main():
                 print("SINGLE CLOSURE %s" % problem)
                 return 1
             generated.append(found.group(2))  # another build-time file missing in this checkout
-    bad = [str(p.relative_to(SRC)) for p in paths
-           if "/capi/split/" in "/" + str(p.relative_to(SRC)) or p.name.startswith("split_unit")]
+    bad = [str(stage.rel_of(p, (SRC, REPO))) for p in paths
+           if "/capi/split/" in "/" + str(stage.rel_of(p, (SRC, REPO))) or p.name.startswith("split_unit")]
     for rel in bad:
         print("SINGLE CLOSURE reaches %s" % rel)
     print("check_single_closure: %d modules, %d split modules" % (len(paths), len(bad)))

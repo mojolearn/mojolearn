@@ -108,9 +108,9 @@ compile_unit() {
         return 0
     fi
     if [ -x /usr/bin/time ]; then
-        /usr/bin/time -v -o "$tm" pixi run mojo build $TS_FLAGS -I src -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
+        /usr/bin/time -v -o "$tm" pixi run mojo build $TS_FLAGS -I src -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
     else
-        pixi run mojo build $TS_FLAGS -I src -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
+        pixi run mojo build $TS_FLAGS -I src -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
     fi
     rc=$?
     # the lookup's lines (the miss report: the nearest stored key and the first differing field) stay in the log
@@ -240,7 +240,7 @@ one)
         src=""
         for f in "src/checks/native_tests/$name.mojo" "src/checks/$name.mojo" "tests/native/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
         [ -n "$src" ] || { echo "no TestSuite file named $name"; worst=2; continue; }
-        if ! pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_DEFINES $extra $TS_TARGET -I src -o "$work/$name" "$src" > "$work/build-$name.log" 2>&1; then
+        if ! pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_DEFINES $extra $TS_TARGET -I src -I . -o "$work/$name" "$src" > "$work/build-$name.log" 2>&1; then
             echo "$name: compile failed ($work/build-$name.log)"; grep -m 5 -A 6 'error' "$work/build-$name.log"; worst=1; continue
         fi
         pixi run "$work/$name" || worst=1

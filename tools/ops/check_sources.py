@@ -57,22 +57,22 @@ def parallel_map(function, items, workers):
         return list(pool.map(function, items))
 
 
-def parse_node(repo, path, dir_names):
+def parse_node(repo, path, dir_names, also=()):
     """(project imports of PATH as resolved paths, unresolved imports)."""
     dependencies, unresolved = set(), []
     for module, names in bincache.parse_imports(path.read_text(errors="replace")):
-        got = bincache.resolve(module, names, path, [repo], dir_names)
+        got = bincache.resolve(module, names, path, [repo, *also], dir_names)
         if got is None:
-            unresolved.append({"file": str(path.relative_to(repo)), "import": module})
+            unresolved.append({"file": str(path.relative_to(repo) if path.is_relative_to(repo) else path), "import": module})
         else:
             dependencies.update(p.resolve() for p in got)
     return dependencies, unresolved
 
 
-def parse_nodes(repo, paths):
+def parse_nodes(repo, paths, also=()):
     """parse_node over one chunk in a worker process (its own listing cache)."""
     dir_names = {}
-    return [(path, parse_node(repo, path, dir_names)) for path in paths]
+    return [(path, parse_node(repo, path, dir_names, also)) for path in paths]
 
 
 class SourceGraph:
@@ -81,8 +81,10 @@ class SourceGraph:
     `nodes` maps a resolved path to (its resolved project imports, its unresolved imports); `hashes` maps a resolved
     path to its sha256 (bincache.sha256_file), filled by hash_files."""
 
-    def __init__(self, repo, workers=None):
+    def __init__(self, repo, workers=None, also=()):
         self.repo = Path(repo).resolve()
+        # further import roots after `repo` (a later -I: the repository root, for bench/, beside the import root src/)
+        self.also = tuple(Path(p).resolve() for p in also)
         self.workers = workers or planner_workers()
         self.nodes = {}
         self.hashes = {}
@@ -105,17 +107,18 @@ class SourceGraph:
         try:
             while frontier:
                 frontier = sorted(p for p in frontier - seen
-                                  if p.is_file() and p.is_relative_to(self.repo) and p not in self.nodes)
+                                  if p.is_file() and any(p.is_relative_to(r) for r in (self.repo,) + self.also)
+                                  and p not in self.nodes)
                 seen.update(frontier)
                 if self.workers > 1 and len(frontier) >= 2 * PARSE_CHUNK:
                     if pool is None:
                         pool = ProcessPoolExecutor(max_workers=self.workers)
                     size = max(PARSE_CHUNK, math.ceil(len(frontier) / (4 * self.workers)))
                     chunks = [frontier[i:i + size] for i in range(0, len(frontier), size)]
-                    parsed = [row for rows in pool.map(parse_nodes, [self.repo] * len(chunks), chunks)
+                    parsed = [row for rows in pool.map(parse_nodes, [self.repo] * len(chunks), chunks, [self.also] * len(chunks))
                               for row in rows]
                 else:
-                    parsed = [(path, parse_node(self.repo, path, self.dir_names)) for path in frontier]
+                    parsed = [(path, parse_node(self.repo, path, self.dir_names, self.also)) for path in frontier]
                 following = set()
                 for path, (dependencies, unresolved) in parsed:
                     with self.lock:

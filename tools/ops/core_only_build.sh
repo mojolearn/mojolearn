@@ -40,12 +40,13 @@ import stage  # noqa: E402
 
 root = Path("src").resolve()  # the Mojo import root (2026-12-09): each ROOT is import-root-relative, as the stage is
 dest = Path(sys.argv[1])
-paths = stage.sources(root, sys.argv[2:])
+repo = root.parent  # bench/ (imported by a few checks) stays at the repository root: a second import root
+paths = stage.sources(root, sys.argv[2:], also=(repo,))
 for p in paths:
-    rel = p.relative_to(root)
+    rel = stage.rel_of(p, (root, repo))
     (dest / rel).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(p, dest / rel)
-tops = sorted({p.relative_to(root).parts[0] for p in paths})
+tops = sorted({stage.rel_of(p, (root, repo)).parts[0] for p in paths})
 print("core_only_build: staged %d files (%s); no adapter and no Python import in the closure" % (len(paths), ", ".join(tops)))
 PY
 [ $stage_only = 1 ] && exit 0

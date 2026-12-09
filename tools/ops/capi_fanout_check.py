@@ -236,9 +236,9 @@ def main():
 
     tree = Path(tempfile.mkdtemp(prefix="capi_fanout_"))
     try:
-        paths = stage.sources(src, [ROOT_MODULE], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"})
+        paths = stage.sources(src, [ROOT_MODULE], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"}, also=(repo,))
         for p in paths:
-            rel = p.relative_to(src)
+            rel = stage.rel_of(p, (src, repo))
             (tree / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(p, tree / rel)
         units, closure, hubs = units_to_depth(tree, tree / ROOT_MODULE, args.depth, args.hub_fraction)
