@@ -163845,7 +163845,7 @@
             ]
           },
           {
-            "method": "train_step",
+            "method": "fit",
             "tamper": true,
             "arrays": [
               {
@@ -163875,6 +163875,21 @@
               }
             ],
             "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 1
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 8
+              },
+              {
+                "key": "shuffle",
+                "kind": "bool",
+                "integer": 0
+              },
               {
                 "key": "seed",
                 "kind": "int",
@@ -163959,7 +163974,7 @@
             ]
           },
           {
-            "method": "train_step",
+            "method": "fit",
             "tamper": true,
             "arrays": [
               {
@@ -163989,6 +164004,21 @@
               }
             ],
             "values": [
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 1
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 8
+              },
+              {
+                "key": "shuffle",
+                "kind": "bool",
+                "integer": 0
+              },
               {
                 "key": "seed",
                 "kind": "int",
@@ -167736,9 +167766,11 @@
             "estimator": "ParamGroup",
             "construct": [
               {
-                "param": "params",
-                "kind": "str",
-                "value": "2.weight"
+                "param": "layers",
+                "kind": "numbers",
+                "value": [
+                  2
+                ]
               },
               {
                 "param": "lr",
@@ -167837,7 +167869,9 @@
               },
               {
                 "key": "param_groups",
-                "ref": "make:0"
+                "refs": [
+                  "make:0"
+                ]
               },
               {
                 "key": "no_decay",
@@ -167866,9 +167900,11 @@
             "estimator": "ParamGroup",
             "construct": [
               {
-                "param": "params",
-                "kind": "str",
-                "value": "2.weight"
+                "param": "layers",
+                "kind": "numbers",
+                "value": [
+                  2
+                ]
               },
               {
                 "param": "lr",
@@ -167972,7 +168008,9 @@
               },
               {
                 "key": "param_groups",
-                "ref": "make:0"
+                "refs": [
+                  "make:0"
+                ]
               },
               {
                 "key": "no_decay",
@@ -168001,9 +168039,11 @@
             "estimator": "ParamGroup",
             "construct": [
               {
-                "param": "params",
-                "kind": "str",
-                "value": "2.weight"
+                "param": "layers",
+                "kind": "numbers",
+                "value": [
+                  2
+                ]
               },
               {
                 "param": "lr",
@@ -168112,7 +168152,9 @@
               },
               {
                 "key": "param_groups",
-                "ref": "make:0"
+                "refs": [
+                  "make:0"
+                ]
               },
               {
                 "key": "no_decay",
