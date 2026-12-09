@@ -1593,6 +1593,55 @@
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                                     {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]},
                                     {"key": "sample_weight", "dtype": "F32", "rows": 12, "cols": 0, "data": [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2]}]}
+     ]},
+
+    {"name": "p3nb_refusals_first_call_without_classes",
+     "fixture": "capi/tests/smoke_p3nb.h:130-140 p3nb_refusals: MultinomialNB().partial_fit of the first six category rows (p3nb_rows :32-38) on int64 labels 10, 20, 30 (classes MOJOLEARN_CLASSES_LABELS) without classes= refused (bindings/prep_classify_common_door.mojo:663)",
+     "estimator": "MultinomialNB",
+     "calls": [
+       {"method": "partial_fit", "classes": -1,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1]},
+                   {"key": "y", "dtype": "I64", "rows": 6, "cols": 1, "data": [10, 20, 30, 10, 20, 30]}],
+        "refusal": {"text": "mojolearn: classes must be passed on the first call to partial_fit."}}
+     ]},
+
+    {"name": "p3nb_category_lists_n_categories",
+     "fixture": "capi/tests/smoke_p3nb.h:206-233 p3nb_category_lists: CategoricalNB(alpha=0.5) fitted on the 12 category rows (int64 labels 10, 20, 30): n_categories_ is each feature's largest category plus one, (3, 3, 3)",
+     "estimator": "CategoricalNB",
+     "construct": [{"param": "alpha", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "fit", "classes": -1,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]},
+                   {"key": "y", "dtype": "I64", "rows": 12, "cols": 1, "data": [10, 20, 30, 10, 20, 30, 10, 20, 30, 10, 20, 30]}]},
+       {"attribute": "n_categories_", "expect": [{"values": [3, 3, 3]}]}
+     ]},
+
+    {"name": "p3nb_parity_ridge_solver",
+     "fixture": "capi/tests/smoke_p3nb.h:335-352 p3nb_parity_items: Ridge().solver_ refused before a fit (Python's AttributeError; the C named no words) and the TEXT 'eig' after a fit on the 12 category rows with y = x0 + 2 x1 + 0.5",
+     "estimator": "Ridge",
+     "calls": [
+       {"attribute": "solver_", "refusal": {"any": true}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.5, 5.5, 2.5, 1.5, 4.5, 3.5, 0.5, 5.5, 4.5, 0.5, 5.5, 4.5]}]},
+       {"attribute": "solver_", "expect": [{"dtype": "TEXT", "text": "eig"}]}
+     ]},
+
+    {"name": "p3nb_parity_minmax_feature_range",
+     "fixture": "capi/tests/smoke_p3nb.h:382-404 p3nb_parity_items: MinMaxScaler(feature_range=(-1, 2.5)) fitted on the 12 category rows: feature_range_ (-1, 2.5) (exact in float32); numeric_mode_ the TEXT of the library's mode",
+     "estimator": "MinMaxScaler",
+     "construct": [{"param": "feature_range", "kind": "numbers", "value": [-1.0, 2.5]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}]},
+       {"attribute": "feature_range_", "expect": [{"values": [-1.0, 2.5]}]},
+       {"attribute": "numeric_mode_", "expect": [{"dtype": "TEXT", "text": "identical", "column": "identical"}, {"dtype": "TEXT", "text": "fast", "column": "fast"}]}
+     ]},
+
+    {"name": "p3nb_parity_standard_scaler_samples_seen",
+     "fixture": "capi/tests/smoke_p3nb.h:405-413 p3nb_parity_items: StandardScaler() fitted on the 12 category rows (unweighted, no NaN): n_samples_seen_ 12",
+     "estimator": "StandardScaler",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}]},
+       {"attribute": "n_samples_seen_", "expect": [{"values": [12]}]}
      ]}
   ]
 }
