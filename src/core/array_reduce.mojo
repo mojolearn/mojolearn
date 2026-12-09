@@ -15,6 +15,8 @@ THE ANSWERS (Python's builtins over the elements in storage order, the adapter's
   sum        an integer array's EXACT sum (a 128-bit total: no int64 overflow, Python's unbounded int); a float
              array's sum in float64.
   An empty array: min, max and argmax refused in the adapter's words; sum 0 (integers) or 0.0 (floats).
+  A BF16 array (the Array of typestr "<u2": bfloat16 bits as uint16 words) is reduced as those uint16 integers, as
+  the old door and the adapter's builtins did (doors-device-audit).
 The answer is one JSON value (an integer, a float in Python's repr, NaN / Infinity / -Infinity as Python's json
 reads them), so every adapter decodes it one way.
 
@@ -29,6 +31,7 @@ left-to-right sum.
 """
 from core.host_parallel import host_parallelize
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8
+from core.member_abi import MEMBER_BF16  # doors-device-audit: the "<u2" Array's uint16 words
 from core.member_schema_text import schema_float_repr
 
 comptime ARRAY_REDUCE_MIN = 0
@@ -72,7 +75,7 @@ def _first_extreme[dt: DType](address: Int, n: Int, want_max: Bool) -> Int:
         return 0
     var chunks = (n + ARRAY_REDUCE_CHUNK - 1) // ARRAY_REDUCE_CHUNK
     var found = List[Int](length=chunks, fill=-1)
-    var fp = found.unsafe_ptr()
+    var fp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(found.unsafe_ptr()))  # task writes
 
     def one(c: Int) {imm p, imm n, imm fp, imm want_max}:
         var lo = c * ARRAY_REDUCE_CHUNK
@@ -102,7 +105,7 @@ def _float_sum[dt: DType](address: Int, n: Int) -> Float64:
     var p = MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=address)
     var chunks = (n + ARRAY_REDUCE_CHUNK - 1) // ARRAY_REDUCE_CHUNK
     var parts = List[Float64](length=chunks, fill=0.0)
-    var pp = parts.unsafe_ptr()
+    var pp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(parts.unsafe_ptr()))  # task writes
 
     def one(c: Int) {imm p, imm n, imm pp}:
         var lo = c * ARRAY_REDUCE_CHUNK
@@ -136,8 +139,8 @@ def _int_sum_text[dt: DType](address: Int, n: Int) -> String:
     var chunks = (n + ARRAY_REDUCE_CHUNK - 1) // ARRAY_REDUCE_CHUNK
     var his = List[Int64](length=max(chunks, 1), fill=Int64(0))
     var los = List[UInt64](length=max(chunks, 1), fill=UInt64(0))
-    var hp = his.unsafe_ptr()
-    var lp = los.unsafe_ptr()
+    var hp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(his.unsafe_ptr()))  # task writes
+    var lp = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(los.unsafe_ptr()))  # task writes
 
     def one(c: Int) {imm p, imm n, imm hp, imm lp}:
         var lo_at = c * ARRAY_REDUCE_CHUNK
@@ -241,5 +244,11 @@ def array_reduce_json(address: Int, dtype: Int, rank: Int, extents: MutPointer[I
         return _reduce[DType.uint8](address, n, what)
     if dtype == MEMBER_U32:
         return _reduce[DType.uint32](address, n, what)
+    if dtype == MEMBER_BF16:
+        # doors-device-audit: the Array of typestr "<u2" (bfloat16 bits travel as uint16 words) reduced as its uint16
+        # words, as the old door did (bindings/mojolearn/_array.py at e8b04101e1^: "<u2" was "uint16", integer bounds
+        # (0, 65535), its reductions the native helper's code 6 over those words) and as the adapter's Python builtins
+        # over its memoryview ("H") did after it: the values `a.tolist()` shows
+        return _reduce[DType.uint16](address, n, what)
     raise Error("TypeError: array_reduce(): an array of dtype code " + String(dtype) + " is not reduced here "
-        + "(float32, float64, float16, int8, int32, int64, uint8 and uint32 are)")
+        + "(float32, float64, float16, int8, int32, int64, uint8, uint32 and bfloat16 bits as uint16 are)")

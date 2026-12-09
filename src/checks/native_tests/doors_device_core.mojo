@@ -24,7 +24,7 @@ reductions), in a process with no adapter. Each test names its fail-proof edit.
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_SCOPE_NONE
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_SCOPE_NONE, MEMBER_BF16
 from core.array_reduce import (
     array_reduce_json, ARRAY_REDUCE_MIN, ARRAY_REDUCE_MAX, ARRAY_REDUCE_SUM, ARRAY_REDUCE_ARGMAX, ARRAY_REDUCE_CHUNK,
 )
@@ -87,6 +87,12 @@ def test_reduce_sums() raises:
     except e:
         words = String(e)
     require(words == "ValueError: min of an empty Array", "the empty min refused: got '" + words + "'")
+    # doors-device-audit: bfloat16 bits ("<u2") reduce as their uint16 words, as the old door did
+    var bits: List[UInt16] = [UInt16(0x3F80), UInt16(0xBF80), UInt16(0x4000), UInt16(0xBF80)]
+    require(_reduce(Int(bits.unsafe_ptr()), MEMBER_BF16, 4, ARRAY_REDUCE_MAX) == "49024", "bf16 max of the words")
+    require(_reduce(Int(bits.unsafe_ptr()), MEMBER_BF16, 4, ARRAY_REDUCE_ARGMAX) == "1", "bf16 argmax: the first")
+    require(_reduce(Int(bits.unsafe_ptr()), MEMBER_BF16, 4, ARRAY_REDUCE_SUM) == "130688", "bf16 exact word sum")
+    _ = len(bits)
     _ = len(big)
     _ = len(low)
     _ = len(f)

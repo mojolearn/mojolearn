@@ -6714,6 +6714,10 @@ def _function_array(a, key, accept=_CORE_REALS):
             raise ValueError("%s: a bfloat16 array is passed by pointer in C order (not converted here)" % key)
         return (_In(a.__array_interface__["data"][0], a.shape[0] if a.ndim else 1, 1, DTYPE_BF16, a, False, a.ndim),
                 a.ndim, tuple(a.shape))
+    if DTYPE_BF16 in accept and isinstance(a, Array) and a.typestr == _TYPESTR[DTYPE_BF16]:
+        # glue (doors-device-audit): this package's own Array of bfloat16 bits ("<u2", always C-contiguous) by pointer
+        # as BF16, where the array takes it (array_reduce: the Array's reductions, as the old door took "<u2")
+        return (_In(a.address, a.shape[0] if a.ndim else 1, 1, DTYPE_BF16, a, False, a.ndim), a.ndim, tuple(a.shape))
     if _is_int(a) or _is_real(a) or _is_bool(a):
         code = DTYPE_I64 if (_is_int(a) and not _is_bool(a)) else DTYPE_F64
         cell = (c_int64 if code == DTYPE_I64 else c_double)(a)
