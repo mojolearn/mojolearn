@@ -10,7 +10,7 @@ from autograd.sequential_compile_admit import sequential_compile_hook, sequentia
 from bayes.bayes_schema import bayes_extra_fields_hook, bayes_param_names_hook, bayes_program_hook, bayes_var_names_hook
 from causal.causal_schema import causal_given_hook
 from conformal.conformal_schema import conformal_levels_hook
-from core.cross_vendor_schema import cross_vendor_ints_hook, cross_vendor_text_hook
+from training.cross_vendor_schema import cross_vendor_ints_hook, cross_vendor_text_hook
 from x_decomp.decomposition_schema import pca_n_components_hook
 from dbscan.density_schema import kde_metric_params_hook, kde_name_hook
 from extratrees.extra_trees_schema import et_max_features_hook

@@ -111,13 +111,13 @@ from core.parallel_byte_native_run import (
     parallel_session_shard_gradient, parallel_session_step_begin, parallel_session_step_commit,
     byte_optimizer_scalar_admit, byte_devices_admit, byte_pool_optimizer, byte_model_pool_admit,
 )
-from core.cross_vendor_native_run import (
+from training.cross_vendor_native_run import (
     CROSS_SCHEME_V1, CROSS_SCHEME_SLICED, CROSS_CONTINUE, CROSS_COMMIT, CROSS_DONE, CROSS_HOST_FOLD,
     CrossFeed, CrossRates, CrossWorkerState, cross_scheme_name, cross_worker_begin, cross_worker_end,
     cross_worker_receive, cross_worker_hello, cross_worker_reply, cross_worker_command, cross_worker_host_fold_with,
     _cross_nap,
 )
-from core.cross_vendor_socket_run import cross_socket_open
+from training.cross_vendor_socket_run import cross_socket_open
 from training.parallel_byte_impl import (
     parallel_require_finite_f32, parallel_require_nonnegative_f32, parallel_require_binary_i32,
 )

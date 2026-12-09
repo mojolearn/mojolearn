@@ -90,8 +90,8 @@ from core.native_transport_run import transport_hostname
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.member_result import member_result_array
 from core.result_store import ResultArray
-from core.cross_vendor_native_run import CrossWorkerState, CROSS_SCHEME_V1, CROSS_SCHEME_SLICED
-from core.cross_vendor_trainer_member import (
+from training.cross_vendor_native_run import CrossWorkerState, CROSS_SCHEME_V1, CROSS_SCHEME_SLICED
+from training.cross_vendor_trainer_member import (
     CROSS_KIND_WORKER, CROSS_KIND_TRAINER, cross_log_append, cross_fold_entry, cross_lm_state_copy, cross_trainer_new,
     cross_trainer_from_checkpoint, cross_trainer_free, cross_trainer_query, cross_trainer_scalars, cross_trainer,
     cross_worker_new, cross_worker_free, cross_worker_cell, cross_worker_run, cross_worker_drain, cross_worker_scalars,
@@ -114,12 +114,12 @@ from core.transport_header import (
     transport_header_find, transport_header_has, transport_header_text, transport_header_words,
     transport_header_int, transport_header_bool,
 )
-from core.cross_vendor_native_run import (
+from training.cross_vendor_native_run import (
     CROSS_DEFECT_NONE, CROSS_DEFECT_NAME, CROSS_DEFECT_IDS, CROSS_DEFECT_ID,
     CrossFeed, CrossRates, CrossCoordinatorState, cross_feed_address, cross_rate, cross_coordinator_clear,
     cross_coordinator_admit, cross_coordinator_step_with, cross_coordinator_done,
 )
-from core.cross_vendor_socket_run import cross_socket_open, cross_socket_accept, cross_socket_port
+from training.cross_vendor_socket_run import cross_socket_open, cross_socket_accept, cross_socket_port
 
 # ---- kinds (NEW word 0)
 comptime CROSS_KIND_FEED = 0
