@@ -47,7 +47,7 @@ from transformer.hf_catalog_verify import hf_catalog_verify_v1
 from autograd.session_member import session_member_v2, nn1_gradcheck_entry_v1, nn1_seal_entry_v1
 from core.cast_in import CastIn
 from core.seam_ids_nnrt import SEAM_NNRT_SCVI_FIT, SEAM_NNRT_SCVI_INFER
-from autograd.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
+from core.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
 from autograd.scvi_run import scvi_fit_run, scvi_infer_run
 from core.seam_ids_nnrt import (
     SEAM_NNRT_SOURCE_OPEN, SEAM_NNRT_SOURCE_MOVED, SEAM_NNRT_SOURCE_SPEC, SEAM_NNRT_SOURCE_OPEN_AT,

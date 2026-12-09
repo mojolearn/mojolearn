@@ -8,7 +8,7 @@ from core.cast_in import CastIn
 from core.split_unit import split_unit_seam
 from core.split_unit_map import SPLIT_UNIT_NNRT
 from core.seam_ids_nnrt import SEAM_NNRT_SCVI_FIT, SEAM_NNRT_SCVI_INFER
-from autograd.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
+from core.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
 
 
 def seam_scvi_fit(cfg_ints: List[Int], cfg_floats: List[Float64], opt: ScviFitOptions, x: ScviCounts, batch: CastIn,
