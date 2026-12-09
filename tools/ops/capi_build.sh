@@ -305,7 +305,7 @@ esac
 # rule); tools/ops/capi_wheel.py pack renames the bundled Mojo runtime libraries the same way.
 if [ "$mode" = identical ]; then
     if [ "${MOJOLEARN_HOST_MATH_OWNED:-1}" != 0 ]; then
-        "$hm_py" tools/ops/host_math.py helper "$out_dir" > "$out_dir/libMojolearnMath.json" \
+        "$hm_py" tools/ops/host_math.py helper "$out_dir" > "$out_dir/$name.libMojolearnMath.json" \
             || { echo "capi_build: REFUSING $out: libMojolearnMath did not build (tools/ops/host_math.py helper; a C compiler: \$CC or cc)"; exit 1; }
     fi
     "$hm_py" tools/ops/host_math.py pin "$out" > "$out_dir/$name.hostmath.json" \

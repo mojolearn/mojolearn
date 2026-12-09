@@ -608,7 +608,7 @@ def build(m, args):
                 except (OSError, subprocess.SubprocessError) as exc:
                     print("capi_split: REFUSING: libMojolearnMath did not build (tools/ops/host_math.py helper): %s" % exc)
                     return 2
-                with open(out_dir / "logs" / "libMojolearnMath.json", "w") as rec:
+                with open(out_dir / "logs" / ("libMojolearnMath.%s_%s.json" % (args.target, args.mode)), "w") as rec:
                     rec.write(json.dumps(receipt, sort_keys=True) + "\n")
             else:
                 hm_py = sys.executable  # the switch off: the audit alone, which needs no LIEF
