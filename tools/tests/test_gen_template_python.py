@@ -509,3 +509,66 @@ def test_rank3_output_construct_input_by_name_and_construct_with():
     assert "return self._arrays_call(_M_Mamba1Block_load_state_dict, state_dict, None)" in text
     assert "def __init__(self, batches):" in text
     assert "self._construct((), None, arrays=[('batches', batches)], x=None, trees=None)" in text
+
+
+# ---- lane adapter-names: the one Python name rule (adapter_templates/names.py) and the generator's name check
+
+
+def test_python_names_keep_every_legal_name_and_rename_only_illegal_ones():
+    assert pt.py_name("n_features_in_", "attribute") == "n_features_in_"
+    assert pt.py_name("SmallByteLanguageModelTrainer.parameter_registry", "function") == \
+        "SmallByteLanguageModelTrainer__parameter_registry"
+    assert pt.py_name("conv1.weight_", "attribute") == "conv1__weight_"
+    assert pt.py_name("lambda", "keyword") == "lambda_"
+    assert pt.py_name("3d", "attribute") == "n3d"
+    assert pt.py_name("a-b", "attribute") == "a_b"
+    with pytest.raises(pt.Refused, match="is a Python keyword"):
+        pt.identifier("lambda", "the keyword")  # a keyword the core receives by name keeps its name or is left
+    with pytest.raises(pt.Refused, match="not a Python identifier"):
+        pt.identifier("a.b", "the keyword")
+
+
+def test_a_dotted_attribute_is_a_property_of_its_python_name_read_by_its_core_name():
+    m = manifest(estimator(attributes=[attribute("conv1.weight_", doc="conv1's weights.")]))
+    est, left = offered(m)
+    a = est["T"]["offered_attributes"][0]
+    assert a["py_name"] == "conv1__weight_"
+    text = estimators_text(m)
+    assert "    conv1__weight_ = _Attribute('conv1.weight_', 1, " in text
+    assert "Its core name is `conv1.weight_`." in text
+    assert not [x for x in left if x[1] == "conv1.weight_"]
+
+
+def test_a_renamed_attribute_that_meets_another_name_is_left():
+    m = manifest(estimator(attributes=[attribute("a.b_"), attribute("a__b_")]))
+    est, left = offered(m)
+    assert [x for x in left if x[1] == "a.b_" and "also another name" in x[2]]
+
+
+def test_the_dotted_function_keeps_its_def_name_and_python_name():
+    f = function(name="Cls.method", module="", path="Cls.method")
+    m = manifest(estimator("Cls"), functions=[f])
+    text = pt.functions_py(m)
+    compile(text, "_generated_functions.py", "exec")
+    assert "def Cls__method(" in text
+    assert "('Cls', 'method', Cls__method)" in text
+
+
+def test_identifiers_of_a_tiny_manifest_pass_the_name_check():
+    import check_adapter_names as chk
+    f = function(name="Cls.method", module="", path="Cls.method")
+    m = manifest(estimator("Cls", attributes=[attribute("conv1.weight_")], params=[param("alpha", 1.0)]),
+                 functions=[f, function(name="g", arrays=[{"name": "x", "optional": False}])])
+    rows = list(pt.identifiers(pt._plans_of(m)))
+    assert ("class:Cls", "attribute", "conv1.weight_", "conv1__weight_") in rows
+    assert ("module:_generated_functions", "function", "Cls.method", "Cls__method") in rows
+    assert chk.check_identifiers("python", rows) == []
+
+
+def test_the_name_check_fails_an_illegal_or_colliding_python_name():
+    import check_adapter_names as chk
+    bad = chk.check_identifiers("python", [("class:T", "keyword", "lambda", "lambda")])
+    assert bad and "python" in bad[0] and "lambda" in bad[0] and "class:T" in bad[0]
+    clash = chk.check_identifiers("python", [("class:T", "attribute", "a.b", "a__b"),
+                                             ("class:T", "attribute", "a__b", "a__b")])
+    assert clash and "collides" in clash[0]
