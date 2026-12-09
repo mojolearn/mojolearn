@@ -266,7 +266,10 @@ def _library_closure(args):
     root, revision = args
     import bincache as BC
     tree = BC.revision_tree(root, revision)
-    files, _ = BC.import_closure(tree, [tree / CAPI_ROOT], [tree])
+    # the import root: src/ since 2026-12-09 (the move under src/), the tree itself at an older revision; the closure is
+    # keyed import-root-relative either way, so two revisions on either side of the move compare file by file
+    src = tree / "src" if (tree / "src" / CAPI_ROOT).is_file() else tree
+    files, _ = BC.import_closure(src, [src / CAPI_ROOT], [src])
     return files
 
 

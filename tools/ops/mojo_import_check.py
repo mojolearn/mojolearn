@@ -61,7 +61,7 @@ KNOWN_DEAD = {
 def _init(root):
     global ROOT, INCS
     ROOT = Path(root).resolve()
-    INCS = [ROOT]
+    INCS = [ROOT / "src", ROOT]  # the import root src/ (2026-12-09), then the repository root (bench/, experiments/)
     bincache.cache_directory_listings(True)
 
 
@@ -108,7 +108,7 @@ def generated_text(rel):
     """A build-time generated module (bincache.GENERATED_SOURCES) is absent from a clean tree: a name is present
     when its generator's sources spell it."""
     gen = bincache.GENERATED_SOURCES[rel][0]
-    path = ROOT / gen
+    path = ROOT / "src" / gen if (ROOT / "src" / gen).exists() else ROOT / gen  # a generator in src/ or tools/
     files = [path] if path.is_file() else sorted(q for q in path.rglob("*") if q.suffix in (".py", ".mojo"))
     return "\n".join(q.read_text(errors="replace") for q in files)
 

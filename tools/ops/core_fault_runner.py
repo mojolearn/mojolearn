@@ -190,13 +190,15 @@ def main(argv=None):
                 except queue.Empty:
                     return
                 log = w.dir / f"{arm}.log"
-                if w.sh(f"git apply --check {shlex.quote(patch)} && git apply {shlex.quote(patch)}", log):
+                # the patch and its paths are import-root-relative: applied with --directory=src (2026-12-09)
+                p = shlex.quote("src/" + patch)
+                if w.sh(f"git apply --directory=src --check {p} && git apply --directory=src {p}", log):
                     verdict = "NOAPPLY"
                 else:
                     try:
                         got = w.digests(core, log, arm)
                     finally:
-                        if w.sh(f"git apply -R {shlex.quote(patch)} && git diff --quiet", log):
+                        if w.sh(f"git apply --directory=src -R {p} && git diff --quiet", log):
                             raise RuntimeError(f"{patch} did not reverse; see {log}")
                     if got is None:
                         verdict = "BROKEN-ARM"

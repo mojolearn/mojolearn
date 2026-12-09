@@ -52,7 +52,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 CONFORMANCE = "capi/tests/conformance.json"
 FUNCTION_CONFORMANCE = "capi/tests/function_conformance.json"
-SCHEMA = REPO / "core" / "schema"
+SCHEMA = REPO / "src" / "core" / "schema"  # under the import root src/ (2026-12-09)
 
 #: parameters that repeat work (the score multiplies them)
 ITERATION_PARAMS = frozenset((
@@ -97,8 +97,10 @@ ON_GPU = frozenset(("gpu", "gpu_identical"))
 def read_committed(rel, commit=None):
     """The JSON of `rel` at `commit` (git show), or of the working tree's committed copy when `commit` is None."""
     if commit is None:
-        return json.loads((REPO / rel).read_text())
-    out = subprocess.run(["git", "-C", str(REPO), "show", "%s:%s" % (commit, rel)], capture_output=True, text=True)
+        return json.loads((REPO / "src" / rel).read_text())  # CONFORMANCE / FUNCTION_CONFORMANCE: under src/
+    out = subprocess.run(["git", "-C", str(REPO), "show", "%s:src/%s" % (commit, rel)], capture_output=True, text=True)
+    if out.returncode != 0:  # a commit before the move under src/ (2026-12-09) holds it at the repository root
+        out = subprocess.run(["git", "-C", str(REPO), "show", "%s:%s" % (commit, rel)], capture_output=True, text=True)
     if out.returncode != 0:
         return {}
     return json.loads(out.stdout)

@@ -41,7 +41,7 @@ class Fail(Exception):
     pass
 
 
-def native_columns(driver, root=ROOT):
+def native_columns(driver, root=ROOT / "src"):  # driver: import-root-relative
     """The columns a driver runs on: the words of its `# native-check: <cpu|gpu|cpu gpu>` line in its first lines
     (the native-checks workflow's own marker), else `("cpu",)`."""
     with open(Path(root) / driver, errors="replace") as fh:
@@ -66,7 +66,7 @@ def native_rows(listing):
                 raise Fail(f"{Path(listing).name}:{n}: a row is `<driver>\\t<patch>`, not {body.strip()!r}")
             continue
         for x in parts:
-            if not (ROOT / x).is_file():
+            if not (ROOT / "src" / x).is_file():  # rows are import-root-relative (the sources under src/)
                 raise Fail(f"{Path(listing).name}:{n} lists {x}, which does not exist")
         tag = note.strip()
         cols = (tag.split(":", 1)[1].strip(),) if tag.startswith("column:") else native_columns(parts[0])
@@ -140,7 +140,9 @@ class Worker:
         jobs = os.environ.get("MOJOLEARN_COMPILE_JOBS") or "1"   # one compiler thread per unit (AGENTS.md "Compiles")
         with open(log, "a") as fh:
             fh.write(f"\n[{why}]\n")
-        rc = self.sh(f"mojo build -j {jobs} {defines} {target} -I . -o {shlex.quote(str(exe))} {shlex.quote(driver)}",
+        # the import root src/, then the repository root (bench/); the driver and the patch are import-root-relative
+        src_driver = shlex.quote("src/" + driver)
+        rc = self.sh(f"mojo build -j {jobs} {defines} {target} -I src -I . -o {shlex.quote(str(exe))} {src_driver}",
                      log, env)
         if rc:
             return "BROKEN", f"did not build (exit {rc})"
@@ -158,12 +160,14 @@ class Worker:
         status, why = self.clean[driver]
         if status != "PASS":
             return f"CLEAN-{status}", why
-        if self.sh(f"git apply --check {shlex.quote(patch)} && git apply {shlex.quote(patch)}", log):
+        # a patch's paths are import-root-relative: applied with --directory=src (2026-12-09, the move under src/)
+        p = shlex.quote("src/" + patch)
+        if self.sh(f"git apply --directory=src --check {p} && git apply --directory=src {p}", log):
             return "NOAPPLY", "the patch does not apply to HEAD"
         try:
             sab, sab_why = self.driver(driver, log, f"sabotaged by {patch}")
         finally:
-            reversed_ok = self.sh(f"git apply -R {shlex.quote(patch)} && git diff --quiet", log) == 0
+            reversed_ok = self.sh(f"git apply --directory=src -R {p} && git diff --quiet", log) == 0
         if not reversed_ok:
             raise Fail(f"worker {self.k}: {patch} did not reverse to the clean tree; see {log}")
         return {"FAIL": "CAUGHT", "PASS": "NOT-SEEN", "BROKEN": "BROKEN-ARM"}[sab], sab_why

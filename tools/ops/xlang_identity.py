@@ -99,7 +99,7 @@ class Run:
         self.device, self.mode = args.device, args.mode
         self.out = Path(args.out).resolve()
         self.libdir, self.rtdir, self.libname, self.library = er.column_library(self.device, self.mode)
-        self.capidir = ROOT / "capi"
+        self.capidir = ROOT / "src" / "capi"  # the C header, under the import root src/ (2026-12-09)
         self.logs, self.bins, self.build, self.raw = (self.out / d for d in ("logs", "bin", "build", "raw"))
         env = dict(os.environ)
         env.update(MOJOLEARN_CAPI_DIR=str(self.capidir), MOJOLEARN_LIB_DIR=str(self.libdir),
