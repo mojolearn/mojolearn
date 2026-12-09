@@ -25,7 +25,7 @@ CHANGELOG entry (`## <version>`) first: the prose is the releaser's, and a missi
 
 | step | what it does |
 |---|---|
-| freeze-version | every version source (`capi/VERSION`, `capi/mojolearn_api.json` `package_version`, the adapter's `__version__`) says `<version>`; else edited and the generators run (`tools/ops/gen_member_schema.py`, then `tools/ops/gen_adapters.py` for every language) |
+| freeze-version | every version source (`capi/VERSION`, `capi/mojolearn_api.json` `package_version`, the adapter's `__version__`) says `<version>` and `tools/ops/check_versions.py` finds every other place agreeing; else edited, the generators run (`tools/ops/gen_member_schema.py`, then `tools/ops/gen_adapters.py` for every language) and the Rust / Julia / R / C++ manifests set (`check_versions.py --write`) |
 | freeze-changelog | `CHANGELOG.md` has `## <version>` |
 | freeze-commit | the files above committed if they changed, pushed; HEAD frozen as the source commit (clean tree) |
 | native-checks | `.github/workflows/native-checks.yml` (suite=checks, the CPU column) on the free GitHub runners for the frozen commit (`tools/release_native_checks.py`): dispatched once, each rerun looks once; nothing is published with a failing or missing check (AGENTS.md "Correctness nets") |
