@@ -622,29 +622,29 @@ def _pair_ends(field: ResultArray) raises -> List[Int]:
     return out^
 
 
-def _pair_side(whole: ResultArray, lo: Int, hi: Int, var name: String) raises -> ResultArray:
-    """Rows [lo, hi) of the rank-1 field `whole` as a field of its own named `name` (one memcpy)."""
+def _pair_check(whole: ResultArray, ends: List[Int]) raises:
+    """Ends that never decrease and stay inside the rank-1 field `whole` (`member_result_pairs`), refused in words
+    before anything is allocated. One int compare per split."""
     var n = whole.count()
-    if lo < 0 or hi < lo or hi > n:
-        raise Error("RuntimeError: mojolearn core: a split of " + whole.name + " runs from " + String(lo) + " to "
-            + String(hi) + ", past its " + String(n) + " rows")
-    var item = whole.byte_count() // max(n, 1)
-    var k = hi - lo
-    var data = List[UInt8](length=max(k * item, 8), fill=UInt8(0))
-    if k > 0:
-        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())),
-                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(whole.data.unsafe_ptr())
-                          + lo * item),
-                      count=k * item)
-    return ResultArray(name^, whole.dtype, 1, k, 0, data^)
+    var lo = 0
+    for j in range(len(ends)):  # native data loop (one end per split of the window)
+        var hi = ends[j]
+        if hi < lo or hi > n:
+            raise Error("RuntimeError: mojolearn core: a split of " + whole.name + " runs from " + String(lo) + " to "
+                + String(hi) + ", past its " + String(n) + " rows")
+        lo = hi
 
 
 def member_result_pairs(mut result: List[ResultArray], first: String, second: String) raises:
     """THE PAIRS FORM (above): the fields `first`, `first`_ends, `second`, `second`_ends of `result` replaced by the
     list of (first, second) pairs "<j>.0" / "<j>.1" with their "@nesting" fields. A missing field, ends of different
-    counts, or ends that decrease or pass their field are refused in words. Serial by nature: it appends the RESULT's
-    fields in split order, one memcpy of a few rows per side (the splits themselves were computed across the host's
-    workers by the member, model_selection/split_member.mojo `_lpo_window`)."""
+    counts, or ends that decrease or pass their field are refused in words before anything is written. Order: the
+    splits in the member's order (LeavePOut: scikit-learn's, itertools' lexicographic combinations of the test rows,
+    the train rows every other row ascending: model_selection/split_member.mojo `_lpo_window`), side 0 the first
+    (train), side 1 the second (test). Lane thin3-core: the pair fields are made in split order (each its own buffer,
+    allocated once, unfilled), then the rows are copied into them ACROSS THE HOST'S CORES by blocks of splits (each
+    task its own splits' memcpys, so the bytes do not depend on the task count): the output is the same for every
+    worker count."""
     var first_ends = first + "_ends"
     var second_ends = second + "_ends"
     var at_a = -1
@@ -669,19 +669,73 @@ def member_result_pairs(mut result: List[ResultArray], first: String, second: St
         raise Error("RuntimeError: mojolearn core: " + first_ends + " holds " + String(len(a_ends)) + " splits and "
             + second_ends + " " + String(len(b_ends)))
     var n = len(a_ends)
+    _pair_check(result[at_a], a_ends)
+    _pair_check(result[at_b], b_ends)
+    var a_item = result[at_a].byte_count() // max(result[at_a].count(), 1)
+    var b_item = result[at_b].byte_count() // max(result[at_b].count(), 1)
     var kept = List[ResultArray](capacity=len(result) - 4 + 2 * n + 3)
     for f in range(len(result)):  # small-loop(the fields of one result: any beside the four)
         if f != at_a and f != at_a_ends and f != at_b and f != at_b_ends:
             kept.append(result[f].copy())
+    var base = len(kept)
     var nesting = ResultNesting()
     var a = 0
     var b = 0
-    for j in range(n):  # native data loop (the window's splits: one pair each, written once into its fields)
-        kept.append(_pair_side(result[at_a], a, a_ends[j], String(j) + ".0"))
-        kept.append(_pair_side(result[at_b], b, b_ends[j], String(j) + ".1"))
+    var total = 0
+    # the pair fields, in split order (the RESULT's order); their bytes are copied below across the cores
+    for j in range(n):  # native data loop (the window's splits: two fields each, allocated once)
+        var ka = a_ends[j] - a
+        var kb = b_ends[j] - b
+        var da = List[UInt8](unsafe_uninit_length=max(ka * a_item, 8))
+        var db = List[UInt8](unsafe_uninit_length=max(kb * b_item, 8))
+        kept.append(ResultArray(String(j) + ".0", result[at_a].dtype, 1, ka, 0, da^))
+        kept.append(ResultArray(String(j) + ".1", result[at_b].dtype, 1, kb, 0, db^))
         nesting.as_tuple(String(j), 2)
+        total += ka * a_item + kb * b_item
         a = a_ends[j]
         b = b_ends[j]
+    if n > 0:
+        # every pair field's address, then the copies: task t owns splits [t * chunk, ...), each split's two memcpys
+        # (rows [end of split j-1, end of split j) of each side); no two tasks write one byte
+        var dst = List[Int](capacity=2 * n)
+        for f in range(base, base + 2 * n):  # native data loop (the pair fields' addresses)
+            dst.append(Int(kept[f].data.unsafe_ptr()))
+        var src_a = Int(result[at_a].data.unsafe_ptr())
+        var src_b = Int(result[at_b].data.unsafe_ptr())
+        var ends_a = Int(a_ends.unsafe_ptr())
+        var ends_b = Int(b_ends.unsafe_ptr())
+        var dst_at = Int(dst.unsafe_ptr())
+        var tasks = max(host_predict_task_count_work(n, total), 1)
+        var chunk = host_predict_chunk(n, tasks)
+
+        def _copy(task: Int) {imm dst_at, imm src_a, imm src_b, imm ends_a, imm ends_b, imm a_item, imm b_item, imm n,
+                              imm chunk}:
+            var d = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_at)
+            var ea = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=ends_a)
+            var eb = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=ends_b)
+            for j in range(task * chunk, min(n, task * chunk + chunk)):  # native data loop (this task's splits)
+                var lo_a = ea[j - 1] if j > 0 else 0
+                var lo_b = eb[j - 1] if j > 0 else 0
+                var ka = ea[j] - lo_a
+                var kb = eb[j] - lo_b
+                if ka > 0:
+                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=d[2 * j]),
+                                  src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src_a
+                                      + lo_a * a_item), count=ka * a_item)
+                if kb > 0:
+                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=d[2 * j + 1]),
+                                  src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src_b
+                                      + lo_b * b_item), count=kb * b_item)
+
+        if tasks <= 1:
+            _copy(0)
+        else:
+            host_parallelize(_copy, tasks)
+        _ = len(dst)  # read through their addresses by the tasks
+        _ = len(a_ends)
+        _ = len(b_ends)
+        _ = len(result[at_a].data)
+        _ = len(result[at_b].data)
     nesting.as_list(String(""), n)  # the root after its items: a reader folding the deepest paths first meets it last
     var declared = nesting.fields()
     for d in range(len(declared)):  # small-loop(the three nesting fields)
