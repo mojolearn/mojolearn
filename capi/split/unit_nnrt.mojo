@@ -20,8 +20,9 @@ from autograd.seam_nnrt_ids import (
     SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_MODEL, NNRT_ENTRY_XSEQ_GLUE, NNRT_ENTRY_XCNN, NNRT_ENTRY_MAMBA_STATE,
     NNRT_ENTRY_BYTE_LM_SESSIONS, NNRT_ENTRY_BYTE_LM_TRAINER, NNRT_ENTRY_BYTE_LM_GLUE, NNRT_ENTRY_TRAIN_PRIMITIVE,
     NNRT_ENTRY_OPTIMIZER, NNRT_ENTRY_NN2B_FN, NNRT_ENTRY_NN2B2_IMPORT, NNRT_ENTRY_HF_CATALOG,
-    NNRT_ENTRY_SESSION_MEMBER, NNRT_ENTRY_NN1_GRADCHECK, NNRT_ENTRY_NN1_SEAL,
+    NNRT_ENTRY_SESSION_MEMBER, NNRT_ENTRY_NN1_GRADCHECK, NNRT_ENTRY_NN1_SEAL, NNRT_ENTRY_MODEL_VERIFY,
 )
+from autograd.model_verify_entry import model_verify_fn_entry_v1
 from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
 from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
 from sequence.xseq_glue_host import x_sequence_glue_host_v1
@@ -132,6 +133,8 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
         return nn1_gradcheck_entry_v1
     if which == NNRT_ENTRY_NN1_SEAL:
         return nn1_seal_entry_v1
+    if which == NNRT_ENTRY_MODEL_VERIFY:
+        return model_verify_fn_entry_v1
     raise split_not_here("nnrt", "entry " + String(which))
 
 

@@ -37,6 +37,7 @@ from training.fn_entry_nn2b import nn2b_fn_entry_v1
 from autograd.import_entry_nn2b2 import nn2b2_import_entry_v1
 from transformer.hf_catalog_verify import hf_catalog_verify_v1
 from autograd.session_member import session_member_v2, nn1_gradcheck_entry_v1, nn1_seal_entry_v1
+from autograd.model_verify_entry import model_verify_fn_entry_v1
 
 
 @always_inline
@@ -154,3 +155,9 @@ def nnrt_entry_nn1_gradcheck() raises -> NativeDescriptorCall:
 def nnrt_entry_nn1_seal() raises -> NativeDescriptorCall:
     """The `ops.BatchSource.seal` function table."""
     return nn1_seal_entry_v1
+
+
+@always_inline
+def nnrt_entry_model_verify() raises -> NativeDescriptorCall:
+    """The verify_model function table (`mojolearn.model_verify.v1`; one entry for both columns)."""
+    return model_verify_fn_entry_v1

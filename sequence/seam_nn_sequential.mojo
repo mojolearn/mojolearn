@@ -8,8 +8,10 @@ capi/split/front/sequence/seam_nn_sequential.mojo over this file: the same names
 NnSequential (the nnlayer unit, SEAM_NN_SEQ_RECIPE_INTO / _LOAD), so the recipe unit compiles no Sequential and no
 autograd model. COARSE: once per recipe call each (the layers loop runs inside, over the model's structure)."""
 from core.native_json_value import JsonDoc
+from core.device_route import DeviceRoute
 from autograd.seam_nnrt_ids import SEAM_NN_SEQ_RECIPE_INTO  # (staged with the single form; the split form reads it)
-from sequence.sequential_member import sequential_recipe_into, sequential_recipe_load
+from autograd.model_verify_report import VerifyGiven
+from sequence.sequential_member import sequential_recipe_into, sequential_recipe_load, sequential_file_report
 
 
 @always_inline
@@ -22,3 +24,13 @@ def seam_sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
 def seam_sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
     """sequence/sequential_member.mojo `sequential_recipe_load` (once per verify_recipe call)."""
     sequential_recipe_load(state, doc, spec)
+
+
+@always_inline
+def seam_sequential_file_report(
+    route: DeviceRoute, path: String, sha256: String, nbytes: Int, execution_device: String, seed: Int,
+    rows_asked: Int, id_range_asked: Int, graph_nodes_asked: Int, graph_edges_asked: Int, given: VerifyGiven,
+) raises -> String:
+    """sequence/sequential_member.mojo `sequential_file_report` (once per verify_model call of a Sequential file)."""
+    return sequential_file_report(route, path, sha256, nbytes, execution_device, seed, rows_asked, id_range_asked,
+                                  graph_nodes_asked, graph_edges_asked, given)

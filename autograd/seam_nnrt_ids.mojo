@@ -32,6 +32,11 @@ comptime SEAM_NNRT_SOURCE_POSITION_OUT = 107
 #: addresses [0] the JsonDoc; ints [1] the Sequential's member state, [2] the recipe's node (INTO) or spec (LOAD).
 comptime SEAM_NN_SEQ_RECIPE_INTO = 110
 comptime SEAM_NN_SEQ_RECIPE_LOAD = 111
+#: verify_model's report of a Sequential file (sequence/sequential_member.mojo `sequential_file_report`), answered by
+#: the nnlayer unit: once per verify_model call. addresses [0] the DeviceRoute, [1] path, [2] sha256, [3] the execution
+#: device (Strings), [4] the VerifyGiven, [5] the caller's String answer; ints [1] nbytes, [2] seed, [3] rows asked,
+#: [4] id range asked, [5] graph nodes asked, [6] graph edges asked.
+comptime SEAM_NN_SEQ_FILE_REPORT = 112
 
 # ---- the entries (ints[1] of SEAM_NNRT_ENTRY): each the column's entry (host on the CPU library, device on a GPU one)
 
@@ -66,4 +71,6 @@ comptime NNRT_ENTRY_SESSION_MEMBER = 12
 comptime NNRT_ENTRY_NN1_GRADCHECK = 13
 #: autograd/session_member.mojo `nn1_seal_entry_v1`
 comptime NNRT_ENTRY_NN1_SEAL = 14
-comptime NNRT_ENTRY_COUNT = 15
+#: autograd/model_verify_entry.mojo `model_verify_fn_entry_v1` (`mojolearn.model_verify.v1`; both columns)
+comptime NNRT_ENTRY_MODEL_VERIFY = 15
+comptime NNRT_ENTRY_COUNT = 16
