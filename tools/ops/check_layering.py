@@ -19,6 +19,10 @@ hook module capi_units.json gives a unit (derived). Every direct import edge is 
   leaf  an allowed leaf imports a non-leaf module of its own group (linking the leaf would pull the stack in)
   map   the data does not hold: a directory in no group, a unit in no family or in two, a stale row
 
+A stack's unit root may import the other groups' modules its row lists under "root_serves" (the tables it answers a
+coarse entry with; lane untangle3): those edges are not rule b, and another group's module importing one is a map
+problem.
+
 The single forms of the front's overlays (capi_units.json front.overlay, and every core/<path> with a split form at
 capi/split/front/core/<path>) and the data's split_generated modules are the single build's direct calls: they are
 not judged; their split forms are (rule d).
@@ -166,6 +170,30 @@ class Layering:
             self.unit_groups[name] = set(fams) | set(stacks)
             if u.get("root"):
                 self.unit_root[u["root"]] = name
+        # ROOT_SERVES (lane untangle3, 2026-12-09; untangle-nn-AUDIT.md H1): a stack row may name, under "root_serves",
+        # the modules of other groups its UNIT ROOT answers a coarse entry with (the nnrt root answers SEAM_NNRT_ENTRY
+        # with the neural families' entry tables). Only that root may import them: its edges to them are not rule b,
+        # and any other group's module importing one is a map problem (and still rule b).
+        self.root_serves = {}
+        self.served_by = {}
+        root_of_unit = {u["unit"]: u["root"] for u in map_units if u.get("root")}
+        for row in data.get("stacks", []):
+            serves = row.get("root_serves")
+            if not serves:
+                continue
+            unit_root = root_of_unit.get(row.get("unit", ""))
+            if not unit_root:
+                self.problems.append(("map", "stack:" + row["dir"], "(root_serves names no unit with a root)"))
+                continue
+            served = self.root_serves.setdefault(unit_root, set())
+            for rel in serves.get("modules", []):
+                if not (root / rel).is_file():
+                    self.problems.append(("map", rel, "(root_serves of %s: no such file)" % row["dir"]))
+                elif self.group_of_dir.get(top_of(rel)) in (None, row["dir"]):
+                    self.problems.append(("map", rel, "(root_serves of %s: not another group's module)" % row["dir"]))
+                else:
+                    served.add(rel)
+                    self.served_by[rel] = unit_root
         # family code in core/: the rows files and hook modules of each unit (derived), then the data's rows
         self.fam_core = {}
         for u in map_units:
@@ -283,8 +311,14 @@ class Layering:
                 elif gs & gd:
                     if self.is_leaf(src) and not self.is_leaf(dst):
                         found.add(("leaf", src, dst))
-                elif not self.is_leaf(dst):
-                    found.add(("b", src, dst))
+                elif src in self.root_serves and dst in self.root_serves[src]:
+                    continue  # the unit root's own answer tables (root_serves): not rule b
+                else:
+                    if dst in self.served_by:
+                        found.add(("map", dst, "(root_serves module of %s imported outside its root, by %s)"
+                                   % (self.served_by[dst], src)))
+                    if not self.is_leaf(dst):
+                        found.add(("b", src, dst))
         for top, example in unmapped.items():
             found.add(("map", top + "/", "(no family, stack, floor or base directory in %s; e.g. %s)" % (DATA, example)))
         for rel, (group, _reason) in self.fam_core.items():

@@ -182,6 +182,32 @@ def test_a_stack_of_several_dirs_is_one_group(tmp_path):
     assert "LAYERING map stk2/ -> (in stk and fb)" in lines(tmp_path)
 
 
+def test_root_serves_lets_only_the_stack_unit_root_import_its_tables(tmp_path):
+    # lane untangle3 (untangle-nn-AUDIT H1): the stk unit root answers an entry with fb's table; without the row it is
+    # rule b, with "root_serves" it passes; another stk module importing the table is rule b AND a map problem; a
+    # root_serves row naming a module of the stack itself, or no file, is a map problem
+    clean_tree(tmp_path)
+    mod(tmp_path, "fb/table.mojo", "core.words")
+    mod(tmp_path, "capi/split/unit_stk.mojo", "stk.inner", "fb.table")
+    assert lines(tmp_path) == ["LAYERING b capi/split/unit_stk.mojo -> fb/table.mojo"]
+    data = json.loads((tmp_path / "tools/ops/layering.json").read_text())
+    data["stacks"][0]["root_serves"] = {"reason": "the stack unit answers its entry with fb's table",
+                                         "modules": ["fb/table.mojo"]}
+    (tmp_path / "tools/ops/layering.json").write_text(json.dumps(data))
+    assert lines(tmp_path) == []
+    mod(tmp_path, "stk/inner.mojo", "stk.leaf", "fb.table")
+    found = lines(tmp_path)
+    assert "LAYERING b stk/inner.mojo -> fb/table.mojo" in found, found
+    assert any(x.startswith("LAYERING map fb/table.mojo -> (root_serves module of capi/split/unit_stk.mojo imported"
+                            " outside its root") for x in found), found
+    mod(tmp_path, "stk/inner.mojo", "stk.leaf")
+    data["stacks"][0]["root_serves"]["modules"] = ["fb/table.mojo", "stk/inner.mojo", "fb/none.mojo"]
+    (tmp_path / "tools/ops/layering.json").write_text(json.dumps(data))
+    found = lines(tmp_path)
+    assert "LAYERING map stk/inner.mojo -> (root_serves of stk: not another group's module)" in found, found
+    assert "LAYERING map fb/none.mojo -> (root_serves of stk: no such file)" in found, found
+
+
 def test_leaf_importing_its_own_stack_non_leaf_fails(tmp_path):
     clean_tree(tmp_path)
     mod(tmp_path, "stk/leaf.mojo", "core.words", "stk.inner")

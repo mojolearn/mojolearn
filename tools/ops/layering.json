@@ -10,6 +10,7 @@
  ],
  "stacks": [
   {"dir": "autograd", "unit": "nnrt", "all_leaves": false,
+   "root_serves": {"reason": "the stack unit answers SEAM_NNRT_ENTRY with the neural families' entry tables (split-stack-nn; autograd/seam_nnrt_entries.mojo is the single form); only the unit root may import them, and they are compiled in that unit only (lane untangle3, 2026-12-09, untangle-nn-AUDIT H1)", "modules": ["mamba/host/native_block_dispatch.mojo", "mamba/native_state_dispatch.mojo", "sequence/model_device_dispatch.mojo", "sequence/model_host_dispatch.mojo", "sequence/xseq_glue_device.mojo", "sequence/xseq_glue_host.mojo", "training/byte_lm_glue_entry.mojo", "training/byte_lm_host_glue_entry.mojo", "training/byte_lm_host_session_entry.mojo", "training/byte_lm_host_trainer_dispatch.mojo", "training/byte_lm_native_dispatch.mojo", "training/byte_lm_session_entry.mojo", "training/fn_entry_nn2b.mojo", "training/host/native_primitive_dispatch.mojo", "training/host/optimizer_native.mojo", "training/native_primitive_dispatch.mojo", "training/optimizer_native_gpu.mojo", "x_cnn/entry_runs.mojo", "x_cnn/host/entry_runs_host.mojo"]},
    "leaves": [
     {"module": "autograd/amp_half.mojo", "reason": "the mixed-precision session words and half-precision step bodies a training step runs per step (sequence/model_train_session_device.mojo); imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "autograd/amp_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
