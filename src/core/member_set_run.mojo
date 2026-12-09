@@ -696,6 +696,14 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             call.flags |= MEMBER_FIT_OPTIONS
             call.params = Int(run[].options[u].unsafe_ptr())
             call.param_count = len(run[].options[u])
+        elif len(run[].plans[u].fit_options) > 0:
+            # audit doors-meta G (P3 a): a NESTED estimator's own fit option words, carried by its plan from its
+            # construction (ensemble/meta_admit.mojo `meta_nested_carry`), as its standalone fit hands them
+            # (core/member_host_door.mojo `_fit_steps`); one length test for every other member
+            call.flags |= MEMBER_FIT_OPTIONS
+            call.params = Int(run[].plans[u].fit_options.unsafe_ptr())
+            call.param_count = len(run[].plans[u].fit_options)
+        call.flags |= run[].plans[u].fit_flags  # its fit flags (C19), 0 for every plan without (one OR)
         call.pin = offer
         call.y_pin = y_offer
         call.weights_pin = w_offer

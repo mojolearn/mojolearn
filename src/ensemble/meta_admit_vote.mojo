@@ -56,8 +56,9 @@ False and its caller keeps the meta door's own path), and what the C admission d
      nested state keeps the dict keyed by the user's labels, which the host fit matches and the META's member set
      does not); None is served, and 'balanced' where the nested kind packs it into its NEW words (they travel in the
      clone); a kind that packs 'balanced' as a FIT OPTION word (lane M-TREES: the forests' and extra-trees'
-     FM_OPTION_CLASS_WEIGHT) is refused at construction by core/meta_admit.mojo META_NESTED_OPTIONS until the member
-     set hands nested fit options on (RESULT audit-p3-e1a, fallback table row 8b).
+     FM_OPTION_CLASS_WEIGHT) is now carried to the nested fits by the member set (audit doors-meta G:
+     ensemble/meta_admit.mojo `meta_nested_carry`; was refused as META_NESTED_OPTIONS, fallback table row 8b); a
+     dict that packs that word is refused there (META_NESTED_CW_DICT).
 PREFIT: no kind here reads a fitted nested state (CalibratedClassifierCV cv='prefit' is a str, which the door refuses
 with its TypeError: the schema's kind text), as lane E0's DEVIATION 2 records.
 
@@ -84,7 +85,7 @@ from core.member_schema_types import (
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves, meta_admit_cap,
     meta_nested_keep_settings,
-    meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
+    meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX, meta_nested_carry,
     meta_nested_options_refused,
     # the fit-time admission's shared parts (lane p3-e0b)
     MetaAdmitFit, meta_admit_encode, meta_admit_encode_outputs, meta_admit_folds,
@@ -465,17 +466,15 @@ def _default_nested(p: SchemaParam) raises -> MetaNested:
     """A nested plan made from the schema estimator `p.est_default_name` with its named values, exactly as
     `mojolearn_estimator_new_named` would make it (core/member_host_door.mojo `member_host_new_named`: the staged
     words, this library's route, the route words), cloned as a nested estimator (core/meta_admit.mojo
-    `meta_nested_of_plan`: its family union and kind mask). Refused as a handle is: fit- or call-stage option words
-    and lent arrays (core/meta_admit.mojo C_PENDING). Once per construction that leaves the parameter None."""
+    `meta_nested_of_plan`: its family union and kind mask). As a handle is: its fit options and flags carried on its
+    plan; call-stage option words and lent arrays refused (core/meta_admit.mojo C_PENDING). Once per construction
+    that leaves the parameter None."""
     var index = schema_find(p.est_default_name)
     if index < 0:
         raise Error("RuntimeError: mojolearn core: the default estimator " + p.est_default_name + " of " + p.name
             + " is not in the schema table")
     ref d = schema_estimator_ref(index)[]  # read in place (lane LOOP-SPINE)
     var packed = schema_words_staged_on(d, p.est_default_keys, p.est_default_values)
-    # one body with a nested handle's test (lane sfix-meta)
-    if meta_nested_options_refused(d.family, packed.fit_words, packed.fit_flags, packed.call_words, 0):
-        raise Error(String(META_NESTED_OPTIONS) + d.name)
     if len(packed.aux) > 0:
         raise Error(String(META_NESTED_AUX) + d.name)
     var plan = member_route(d.family, d.kind, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -483,6 +482,10 @@ def _default_nested(p: SchemaParam) raises -> MetaNested:
     var words = List[Float64]()
     swap(words, packed.words)  # moved, not copied
     plan.params = words^
+    # one body with a nested handle's (audit doors-meta G: the fit option words and flags carried on the plan; a
+    # call-stage word or a fit-word class_weight dict refused in words, as before)
+    meta_nested_carry(plan, d.family, d.name, packed.fit_words, packed.fit_flags, packed.call_words,
+                      p.est_default_keys, p.est_default_values, 0)
     plan.classes = 0
     var nested = meta_nested_of_plan(plan^)
     # THE CLASS'S TYPE (as core/meta_admit.mojo `meta_nested_of_state` sets it for a leaf): the schema role

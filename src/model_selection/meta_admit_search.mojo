@@ -117,7 +117,7 @@ from core.member_notice_text import (
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves,
     meta_admit_cap, meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
-    meta_nested_options_refused,
+    meta_nested_options_refused, meta_nested_carry,
     # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
 )
@@ -1422,13 +1422,9 @@ def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], value
     """One leaf candidate cloned from the base's schema estimator with its parameters (`msel_native_clone` +
     `msel_native_set_params`; their set_params check, the construct stage, ran for every candidate before the
     scorers: `meta_search_renew`), the staged NEW words of this library's route (as `member_host_new_named` packs
-    them), its family union and kind-exact mask (core/meta_admit.mojo `meta_nested_of_plan`). Fit- or call-stage
-    options and lent arrays are refused as for a nested handle."""
+    them), its family union and kind-exact mask (core/meta_admit.mojo `meta_nested_of_plan`). Its fit options and
+    flags are carried on its plan, and call-stage options and lent arrays refused, as for a nested handle."""
     var packed = schema_words_staged_on(ne, keys, values)
-    # one body with a nested handle's test (lane sfix-meta: a tree candidate's zero option words and schema fit
-    # flags are no options; `len(fit_words) > 0 or fit_flags != 0` refused every tree base of a search)
-    if meta_nested_options_refused(ne.family, packed.fit_words, packed.fit_flags, packed.call_words, 0):
-        raise Error(String(META_NESTED_OPTIONS) + ne.name)
     if len(packed.aux) > 0:
         raise Error(String(META_NESTED_AUX) + ne.name)
     var plan = member_route(ne.family, ne.kind, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -1436,6 +1432,10 @@ def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], value
     var words = List[Float64]()
     swap(words, packed.words)
     plan.params = words^
+    # one body with a nested handle's (audit doors-meta G: the candidate's fit option words and flags, its grid
+    # values' included, carried on its plan to every fold fit; a call-stage word or a fit-word class_weight dict
+    # refused in words, as before; lane sfix-meta's tree rule kept: zero words and the schema flags are none)
+    meta_nested_carry(plan, ne.family, ne.name, packed.fit_words, packed.fit_flags, packed.call_words, keys, values, 0)
     plan.classes = 0
     var nested = meta_nested_of_plan(plan^)
     nested.type_classifier = ne.role == SCHEMA_ESTIMATOR_CLASSIFIER

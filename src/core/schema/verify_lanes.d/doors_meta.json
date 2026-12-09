@@ -40,6 +40,24 @@
   {"lane": "identity.doors.radius-regressor-predict-self", "old_case": "e8b04101e1^ bindings/radius_estimators_door.mojo:600 _rn_regress (X None)", "profile": "identity",
    "note": "RadiusNeighborsRegressor(radius=1e6) fitted on the shared fixture: predict(X=None), each row the mean of every other row's target; digested.",
    "estimator": "RadiusNeighborsRegressor", "construct": {"radius": 1000000.0},
-   "call": {"method": "predict", "input": "none"}, "batch": false}
+   "call": {"method": "predict", "input": "none"}, "batch": false},
+  {"lane": "identity.doors.meta-nested-search-fit-option", "old_case": "e8b04101e1^ bindings/member_ensemble_boundary_door.mojo _admit_nested (a nested estimator's own fit options)", "profile": "identity",
+   "note": "audit doors-meta G (P3 a), the search kind: GridSearchCV(RandomForestClassifier(class_weight='balanced', n_estimators=2, max_depth=2, random_state=0), max_depth in [1, 2], cv=KFold(3) unshuffled) on the shared fixture: each candidate's fold fits get the forest's class_weight fit option word (ensemble/meta_admit.mojo meta_nested_carry; was refused as c_pending), and the unshuffled folds' training rows are imbalanced, so the weights move the fold scores; the fitted search state digested.",
+   "estimator": "GridSearchCV", "make": [{"estimator": "RandomForestClassifier", "construct": {"class_weight": "balanced", "n_estimators": 2, "max_depth": 2, "random_state": 0}},
+                                         {"estimator": "KFold", "construct": {"n_splits": 3}}],
+   "refs": {"estimator": 0, "cv": 1}, "grid": [{"key": "max_depth", "values": [1, 2]}], "fixture": "shared"},
+  {"lane": "identity.doors.meta-nested-stacking-fit-option", "old_case": "e8b04101e1^ bindings/member_ensemble_boundary_door.mojo _admit_nested (a nested estimator's own fit options)", "profile": "identity",
+   "note": "audit doors-meta G (P3 a), the vote kinds (ensemble/meta_admit_vote.mojo): StackingClassifier([RandomForestClassifier(class_weight='balanced', n_estimators=2, max_depth=2, random_state=0), DecisionTreeClassifier(max_depth=2)], final_estimator=DecisionTreeClassifier(max_depth=2), cv=KFold(3) unshuffled): the forest's held-out fits and its full fit get its class_weight fit option word (was refused as c_pending); predict_proba digested.",
+   "estimator": "StackingClassifier",
+   "make": [{"estimator": "RandomForestClassifier", "construct": {"class_weight": "balanced", "n_estimators": 2, "max_depth": 2, "random_state": 0}},
+            {"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 2}},
+            {"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 2}},
+            {"estimator": "KFold", "construct": {"n_splits": 3}}],
+   "refs": {"estimators": {"names": ["rf", "dt"], "makes": [0, 1]}, "final_estimator": 2, "cv": 3},
+   "fixture": "shared", "call": {"method": "predict_proba"}},
+  {"lane": "identity.doors.meta-nested-rfe-fit-option", "old_case": "e8b04101e1^ bindings/member_rfe_boundary_door.mojo (a nested estimator's own fit options)", "profile": "identity",
+   "note": "audit doors-meta G (P3 a), the select kind: RFE(RandomForestClassifier(class_weight='balanced', n_estimators=2, max_depth=2, random_state=0), n_features_to_select=2) on the square fixture (codes 0, 0, 1: imbalanced): every round's fit and the final fit get the forest's class_weight fit option word (x_prep/prep_select_run.mojo rfe_member_fit; was refused as c_pending); the fitted state digested.",
+   "estimator": "RFE", "make": [{"estimator": "RandomForestClassifier", "construct": {"class_weight": "balanced", "n_estimators": 2, "max_depth": 2, "random_state": 0}}],
+   "refs": {"estimator": 0}, "construct": {"n_features_to_select": 2}, "fixture": "square"}
  ]
 }

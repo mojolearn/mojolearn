@@ -62,6 +62,7 @@ from core.member_abi import (
     MEMBER_CAN_COEF, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_CLASSIFIER, MEMBER_BLOCK_COEF,
     MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
 )
+from core.member_abi import MEMBER_FIT_OPTIONS  # audit doors-meta G: a nested estimator's own fit option words
 from core.member_families import (
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE,
     MEMBER_FAMILY_KERNEL_APPROX, MEMBER_FAMILY_GP, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_MIXTURE,
@@ -753,11 +754,25 @@ def rfe_member_fit(plan: MemberPlan, mut call: MemberCall, x: Int, n: Int, k: In
     call.y = MemberMatrix(y, n, 1, y_dtype)
     var held = List[Float32]()
     member_fit_extras_apply(extras, call, columns, k, False, held)
+    var own = extras.option_count == 0 and len(plan.fit_options) > 0
+    var own_flags = plan.fit_flags
+    if own:
+        # audit doors-meta G (P3 a): the nested estimator's own fit option words, carried by its plan from its
+        # construction (ensemble/meta_admit.mojo `meta_nested_carry`), when RFE.fit forwards none; one length test
+        call.flags |= MEMBER_FIT_OPTIONS
+        call.params = Int(plan.fit_options.unsafe_ptr())
+        call.param_count = len(plan.fit_options)
+    call.flags |= own_flags  # its fit flags (C19), 0 for every plan without
     try:
         _ = member_call(plan.member, MEMBER_OP_FIT, call)
     finally:
         member_fit_extras_clear(call)
         member_fit_extras_options_clear(extras, call)  # lane wiring-core (G01 W1): the forwarded option words
+        if own:
+            call.flags &= ~MEMBER_FIT_OPTIONS  # a later call on this state names none
+            call.params = 0
+            call.param_count = 0
+        call.flags &= ~own_flags
         _ = len(held)  # the gathered held-out block lives until the fit returned
 
 
