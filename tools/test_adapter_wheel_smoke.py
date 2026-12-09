@@ -254,3 +254,11 @@ def test_the_medimage_extra_installs_from_the_wheel_metadata():
     cmds = smoke.install_commands("py", ["medimage"], dict(medimage=["nibabel>=5.3", "pydicom>=3.0"]))
     assert cmds == {"install-medimage": ["py", "-m", "pip", "install", "--disable-pip-version-check",
                                          "nibabel>=5.3", "pydicom>=3.0"]}
+
+
+def test_medimage_needs_no_extra_its_checker_oracles_are_test_packages():
+    # lane lost-mechanisms (2026-12-09): the shipped package declares no [medimage] extra (the core reads NIfTI and
+    # DICOM itself); the checker's nibabel and pydicom are installed as test packages
+    cmds = smoke.install_commands("py", ["medimage"], dict(torch=["torch>=2.13"]))
+    assert cmds == {"install-medimage": ["py", "-m", "pip", "install", "--disable-pip-version-check",
+                                         "nibabel>=5.3", "pydicom>=3.0"]}

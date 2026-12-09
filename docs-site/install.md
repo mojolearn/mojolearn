@@ -43,15 +43,14 @@ The `torch` extra installs PyTorch for
 pip install "mojolearn[torch]"
 ```
 
-Two more extras install the readers of optional front-ends, which ship in every wheel:
+One more extra installs the libraries of the AnnData and MuData front-ends, which ship in every wheel:
 
 ```sh
 pip install "mojolearn[anndata]"    # anndata and mudata, for the AnnData and MuData front-ends
-pip install "mojolearn[medimage]"   # nibabel and pydicom, for NIfTI and DICOM files
 ```
 
-See [AnnData](user_guide/anndata.md), [MuData](user_guide/mudata.md) and
-[Medical images](user_guide/medical_images.md).
+See [AnnData](user_guide/anndata.md) and [MuData](user_guide/mudata.md). NIfTI and DICOM files are read and written
+by the core itself and need no extra ([Medical images](user_guide/medical_images.md)).
 
 The MAX converter (`mojolearn.adapters.max`) needs MAX itself, `pip install max`; see
 [the adapters guide](user_guide/framework_adapters.md#train-on-max-data).
