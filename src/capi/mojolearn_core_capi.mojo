@@ -166,7 +166,8 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_CPU_FO
 from core.member_route_rule import MEMBER_ROUTE_IDENTICAL_FORWARD_MARK
 from core.device_route import DEVICE_CPU, DEVICE_GPU
 from core.column_forward import (
-    COLUMN_FORWARD_CPU_LIBRARY, COLUMN_FORWARD_IDENTICAL_LIBRARY, COLUMN_FORWARD_IDENTICAL, column_forward_target,
+    COLUMN_FORWARD_CPU_LIBRARY, COLUMN_FORWARD_IDENTICAL_LIBRARY, COLUMN_FORWARD_CPU, COLUMN_FORWARD_IDENTICAL,
+    column_forward_target,
     column_forward_identical_available,
     column_forward_owned, column_forward_entry, column_forward_available, column_forward_named_cpu,
     column_call2, column_call3, column_call4, column_call5, column_call6, column_call7, column_call8, column_call9,
