@@ -148,7 +148,7 @@ from core.member_route_rows_lm1 import lm1_route_serves, lm1_route, lm1_route_re
 # lane LM2: LmByte (71)
 from core.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
 # lane LM3: LmCausal (72)
-from core.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
+from transformer.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
 # lane causal: Causal (54)
 from core.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
 # lane misc-a: Explain (56; ImportedTreeModel)

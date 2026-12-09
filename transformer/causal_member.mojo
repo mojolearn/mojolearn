@@ -109,7 +109,7 @@ from transformer.hf_tokenizer_core import (
     hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens, hf_tok_merge_pairs,
 )
 from tokenizer.encoding import string_bytes
-from core.numeric_profile_spec import np_spec_from_value, NP_FAMILY_TRANSFORMER
+from transformer.numeric_profile_spec import np_spec_from_value, NP_FAMILY_TRANSFORMER
 # lane old-python-core r2 F9: the construction's NumericProfileSpeedWarning (the old _numeric_profile.py:258)
 from core.numeric_profile_table import np_speed_notices
 from core.member_abi import MEMBER_BLOCK_NOTICES

@@ -88,15 +88,15 @@ from core.hostptr import f32_ptr, i32_ptr
 from core.sha256 import Sha256
 from core.fitted_digest import fitted_digest_hex
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_text_bytes, archive_contiguous_strides
-from core.generation_buffers_impl import generation_ids_into
-from core.generation_policy_impl import GenerationSamplingScratch
-from core.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2
-from core.causal_owner import (
+from transformer.generation_buffers_impl import generation_ids_into
+from transformer.generation_policy_impl import GenerationSamplingScratch
+from transformer.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2
+from transformer.causal_owner import (
     causal_positions_admit, causal_state_refusals, CausalModelWords, CausalLeaseWord, causal_lease_take,
     causal_lease_release, causal_generation_next,
     CAUSAL_LEASE_TAKEN,
 )
-from core.causal_lm_entry_table_sessions import (
+from transformer.causal_lm_entry_table_sessions import (
     CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE, CAUSAL_SESSION_DECODE_CREATE,
     CAUSAL_SESSION_DECODE_CLOSE, CAUSAL_SESSION_LM_CREATE, CAUSAL_SESSION_LM_FORWARD, CAUSAL_SESSION_LM_CLOSE,
 )
@@ -109,13 +109,13 @@ from transformer.causal_route_core import (
 from autograd.block_step_ops import OPS_ATTN_STEP, OPS_M1_STEP, OPS_M2_STEP
 from transformer.causal_session_entry import causal_sessions_transformer_v1
 from mamba.causal_session_entry import causal_sessions_mamba_v1
-from core.causal_lm_entry_table import (
+from transformer.causal_lm_entry_table import (
     CAUSAL_PRIM_EMBED_FORWARD, CAUSAL_PRIM_NORM_FORWARD, CAUSAL_PRIM_LINEAR_FORWARD, CAUSAL_MAMBA1_FORWARD,
     CAUSAL_MAMBA2_FORWARD, CAUSAL_BLOCK_HOST_FORWARD, CAUSAL_BLOCK_HOST_FORWARD_INT15, CAUSAL_LIN_QUANTIZE_INT15,
     CAUSAL_LIN_GEMM_INT15, CAUSAL_LIN_QUANTIZE_INT8, CAUSAL_LIN_DEQUANTIZE_INT8, CAUSAL_LIN_TO_BF16,
     CAUSAL_LIN_FROM_BF16,
 )
-from core.neural_entry_table import (
+from transformer.neural_entry_table import (
     NEURAL_BLOCK_RESERVE, NEURAL_BLOCK_RELEASE, NEURAL_BLOCK_SESSION_FORWARD, NEURAL_BLOCK_SESSION_FORWARD_INT15,
 )
 from core.import_formats_table import (
@@ -152,8 +152,8 @@ from training.neural_host_dispatch import neural_host_dispatch
 from training.native_primitive_dispatch import native_primitive_v1
 from gemm.host.linalg_dispatch import linalg_native_v1 as causal_linalg_host_v1
 from gemm.linalg_dispatch import linalg_native_v1 as causal_linalg_device_v1
-from core.numeric_profile_parts import NP_MASK_FIXED15_V1, NP_MASK_FP32_V1, NP_PART_HEAD, np_part_on
-from core.numeric_profile_parts_sabotage import np_parts_sabotage_device, np_block_parts
+from transformer.numeric_profile_parts import NP_MASK_FIXED15_V1, NP_MASK_FP32_V1, NP_PART_HEAD, np_part_on
+from transformer.numeric_profile_parts_sabotage import np_parts_sabotage_device, np_block_parts
 
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

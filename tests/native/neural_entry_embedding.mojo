@@ -30,7 +30,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.neural_entry_table import (
+from transformer.neural_entry_table import (
     NeuralEntryKey, neural_entry_call, neural_ref,
     NEURAL_TABLE_EMBEDDING, NEURAL_TABLE_EMBEDDING_INFER, EMB_OP_FORWARD, EMB_OP_BACKWARD,
     EMB_OP_TENSOR_ALLOC,

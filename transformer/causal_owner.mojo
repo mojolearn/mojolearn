@@ -20,10 +20,10 @@ the state check of a forward; `causal_state_buffer_address` is the in-place
 check of one state buffer of a layer call. Both keep the door's refusals,
 words and order.
 """
-from core.causal_layer_run import (
+from transformer.causal_layer_run import (
     CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2, CAUSAL_LAYER_OTHER,
 )
-from core.generation_buffers_impl import generation_shape_size, generation_shape_text
+from transformer.generation_buffers_impl import generation_shape_size, generation_shape_text
 from core.shared_slot import SharedSlot
 from std.atomic import Atomic, Ordering
 

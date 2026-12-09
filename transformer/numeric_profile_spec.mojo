@@ -22,7 +22,7 @@ CARE: once per construction or load; a handful of keys; nothing per call.
 """
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT
 from core.member_schema_text import schema_word_put, schema_hook_refuse, schema_repr_text
-from core.numeric_profile_parts import (
+from transformer.numeric_profile_parts import (
     NP_PART_COUNT, NP_PART_HEAD, NP_PART_CONTEXT, NP_MASK_FIXED15_V1, NP_MASK_FP32_V1, np_part_name, np_part_index,
     np_mask_check,
 )

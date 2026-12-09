@@ -29,7 +29,7 @@ A handle word is `generation << 32 | index` (never 0: generations start at 1);
 no independent numerical work to split.
 """
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_same
-from core.neural_entry_table import NEURAL_BLOCK_SESSION_CREATE, NEURAL_BLOCK_SESSION_CLOSE
+from transformer.neural_entry_table import NEURAL_BLOCK_SESSION_CREATE, NEURAL_BLOCK_SESSION_CLOSE
 from core.state_registry import StateHandle
 
 

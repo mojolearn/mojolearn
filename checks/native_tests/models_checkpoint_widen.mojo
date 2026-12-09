@@ -21,7 +21,7 @@ The file reading, dtype admission, returned Array types, the `bits` path and
 the refusals stay in the Python test.
 """
 from std.memory import bitcast
-from core.causal_checkpoint_impl import checkpoint_widen_halves
+from transformer.causal_checkpoint_impl import checkpoint_widen_halves
 from checks.native_tests.byte_lm_models_loader_f16 import half_matches
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases

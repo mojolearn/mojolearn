@@ -11,7 +11,7 @@ the result words to the caller's output span. The numerical program is
 untouched.
 """
 from core.state_registry import StateRegistry
-from core.causal_lm_entry_table_sessions import (
+from transformer.causal_lm_entry_table_sessions import (
     causal_session_handle_word, causal_session_handle_of,
     CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE,
 )

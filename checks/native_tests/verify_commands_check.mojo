@@ -21,7 +21,7 @@ from core.member_abi import MEMBER_F32
 from core.result_store import ResultArray
 from core.verify_types import VerifyLane, VERIFY_KIND_ESTIMATOR
 from core.core_verify import _expect_check
-from core.verify_lm_capture import _lcg
+from transformer.verify_lm_capture import _lcg
 from core.verify_documents import challenge_of, verify_challenge_bump, commitment_of
 from core.native_json_value import (
     JsonDoc, json_add_object, json_add_array, json_add_string, json_add_int, json_put, json_push,

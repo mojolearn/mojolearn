@@ -11,9 +11,9 @@ on `close()` or when Python drops it, as the Python-owned session objects
 released their device state on collection. It holds no Python object and no
 device state of its own.
 """
-from core.causal_lm_entry_table import CausalEntryKey
+from transformer.causal_lm_entry_table import CausalEntryKey
 from core.entry_table import EntryRef
-from core.causal_lm_entry_table_sessions import causal_sessions_ref, causal_sessions_call, CAUSAL_SESSION_DECODE_CLOSE
+from transformer.causal_lm_entry_table_sessions import causal_sessions_ref, causal_sessions_call, CAUSAL_SESSION_DECODE_CLOSE
 
 
 struct CausalSessionHandles(Movable, Writable):

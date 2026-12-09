@@ -8,7 +8,7 @@ its state entry in its own (tier, cpu) slot of core/mamba_state_entry_table.mojo
 forward and decode.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.neural_entry_table import NeuralEntryKey, neural_table_publish, NEURAL_TABLE_MAMBA_TRAIN
+from transformer.neural_entry_table import NeuralEntryKey, neural_table_publish, NEURAL_TABLE_MAMBA_TRAIN
 from mamba.host.native_block_dispatch import NATIVE_MAMBA_HOST_BLOCK_API, NATIVE_MAMBA_HOST_STATE_API
 from core.mamba_state_entry_table import mamba_host_state_publish
 

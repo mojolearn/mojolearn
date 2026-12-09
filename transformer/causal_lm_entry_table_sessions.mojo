@@ -27,7 +27,7 @@ numerical work to split.
 """
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word, entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.causal_lm_entry_table import CausalEntryKey
+from transformer.causal_lm_entry_table import CausalEntryKey
 from core.state_registry import StateHandle
 
 comptime CAUSAL_SESSIONS_TRANSFORMER = 0

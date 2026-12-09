@@ -40,7 +40,7 @@ Publication and lookup are small metadata operations with no independent
 numerical work to split.
 """
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word, entry_table_publish, entry_table_read
-from core.neural_entry_table import NeuralEntryKey, neural_table_entry, NEURAL_TABLE_BLOCK_FORWARD, NEURAL_BLOCK_OPERATIONS
+from transformer.neural_entry_table import NeuralEntryKey, neural_table_entry, NEURAL_TABLE_BLOCK_FORWARD, NEURAL_BLOCK_OPERATIONS
 from core.native_descriptor_abi import (
     NativeDescriptorCall, PRIMITIVE_ABI_NAME, TRANSFORMER_BLOCK_ABI_NAME, MAMBA_STATE_ABI_NAME,
 )

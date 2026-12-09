@@ -37,8 +37,8 @@ load / export lists live in the set and are rewritten in place); the caches are 
 door's plain forward does, and once per READ (the door's read plan's deferred export) on a decode.
 """
 from core.entry_table import EntryRef
-from core.causal_owner import CausalModelWords, causal_resident_candidate
-from core.causal_lm_entry_table_sessions import (
+from transformer.causal_owner import CausalModelWords, causal_resident_candidate
+from transformer.causal_lm_entry_table_sessions import (
     CAUSAL_SESSION_DECODE_OPEN, CAUSAL_SESSION_DECODE_OPEN15, CAUSAL_SESSION_DECODE_EXPORT, CAUSAL_SESSION_DECODE_LOAD,
     CAUSAL_SESSION_LM_OPEN, CAUSAL_SESSION_LM_OPEN15,
 )

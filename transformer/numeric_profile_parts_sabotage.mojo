@@ -46,7 +46,7 @@ arm)."""
 
 from std.sys import is_defined
 
-from core.numeric_profile_parts import (
+from transformer.numeric_profile_parts import (
     NP_MASK_FIXED15_V1, NP_MASK_PROJECTIONS, NP_PART_K, NP_PART_Q, NP_PART_SCORES,
     np_mask_check,
 )

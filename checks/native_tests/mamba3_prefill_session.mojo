@@ -18,7 +18,7 @@ Run in a fresh process.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_call
-from core.neural_entry_table import (
+from transformer.neural_entry_table import (
     NeuralEntryKey,
     neural_ref,
     NEURAL_TABLE_MAMBA_TRAIN,

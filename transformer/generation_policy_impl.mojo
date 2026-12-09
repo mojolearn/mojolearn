@@ -8,7 +8,7 @@ Chunk boundaries never enter the counter. No process RNG or vendor math is used.
 """
 from std.math import isfinite
 from checks.numerics import portable_expf
-from core.generation_sampling_f32 import sampling_pick_f32, sampling_random
+from transformer.generation_sampling_f32 import sampling_pick_f32, sampling_random
 
 
 def generation_random(seed: UInt64, row: Int, position: Int) -> UInt64:

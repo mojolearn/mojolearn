@@ -36,7 +36,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from core.hostptr import f32_ptr
-from core.weight_epoch import weight_epoch
+from transformer.weight_epoch import weight_epoch
 from core.identity_trace import IdentityTrace
 from autograd.common.decode_slab import decode_slab_check, decode_slab_put, decode_slab_take
 from autograd.block_step_ops import (

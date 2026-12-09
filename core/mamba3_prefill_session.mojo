@@ -31,7 +31,7 @@ Creation and release are small metadata operations with no independent
 numerical work to split.
 """
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_same
-from core.neural_entry_table import NEURAL_MAMBA3_SESSION_CREATE, NEURAL_MAMBA3_SESSION_CLOSE, NEURAL_MAMBA3_SESSION_CAPS
+from transformer.neural_entry_table import NEURAL_MAMBA3_SESSION_CREATE, NEURAL_MAMBA3_SESSION_CLOSE, NEURAL_MAMBA3_SESSION_CAPS
 from core.state_registry import StateHandle
 
 

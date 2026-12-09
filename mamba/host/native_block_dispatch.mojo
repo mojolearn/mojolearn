@@ -8,7 +8,7 @@ from mamba.host.mamba_host_shell_impl import (
     _mamba1_run, _mamba2_run, _mamba1_backward_run, _mamba2_backward_run, _mamba3_backward_run, _mamba3_run,
 )
 from core.shared_slot import SharedSlot
-from core.neural_entry_table import NEURAL_MAMBA_OPERATIONS, NEURAL_MAMBA3_SESSION_CAPS
+from transformer.neural_entry_table import NEURAL_MAMBA_OPERATIONS, NEURAL_MAMBA3_SESSION_CAPS
 
 # TOMBSTONE: MOJOLEARN_NN40_OWNED_WEIGHTS (leftover: the CPU training image's owned-snapshot prefill sessions, HOST_PREFILL_SESSIONS with ops 0/1 reserve/release, 8/9, 15/16/17, 18 close, 44 create and 45 info; the host image has no prefill session, Mamba3StateRoute.has_sessions is False for it) deleted 2026-11-25 by lane/owned-weights-deletion; code recoverable at 097a876282.
 

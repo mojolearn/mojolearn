@@ -25,8 +25,8 @@ independent numerical work to split.
 """
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve
 from core.native_descriptor_abi import NativeDescriptorCall, MAMBA_STATE_ABI_NAME
-from core.causal_lm_entry_table import CausalEntryKey, causal_ref, CAUSAL_TABLE_MAMBA, CAUSAL_MAMBA_OPERATIONS
-from core.neural_entry_table import NeuralEntryKey, neural_ref, NEURAL_TABLE_MAMBA_TRAIN
+from transformer.causal_lm_entry_table import CausalEntryKey, causal_ref, CAUSAL_TABLE_MAMBA, CAUSAL_MAMBA_OPERATIONS
+from transformer.neural_entry_table import NeuralEntryKey, neural_ref, NEURAL_TABLE_MAMBA_TRAIN
 
 comptime MAMBA3_STATE_FORWARD = 4
 """a: the Mamba-3 carried-state buffers; words [B, L, d, buffered, pending] -> buffered tokens."""

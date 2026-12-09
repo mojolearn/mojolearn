@@ -228,7 +228,7 @@ from core.member_meta_archive import meta_state_save_into, meta_state_load, meta
 from core.member_construct_steps import (
     member_construct_steps, member_construct_fit, member_construct_settings_keys, member_construct_settings_values,
 )
-from core.causal_blocks_result import causal_blocks_result, CAUSAL_BLOCKS_NAME
+from transformer.causal_blocks_result import causal_blocks_result, CAUSAL_BLOCKS_NAME
 # lane core-params (rows 12, 17, 20, 26, 27, 33): param groups, get_params keys, frameworks, the call forms
 from core.member_host_params import (
     member_host_lift_groups, member_host_free_minted, member_host_param_names, member_host_framework_state,
