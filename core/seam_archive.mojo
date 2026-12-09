@@ -46,8 +46,8 @@ comptime _NNLAYER = 8
 
 @always_inline
 def _body(family: Int) -> Int:
-    if (family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_LINEAR
-            or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LOGISTIC):
+    if (family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_CD
+            or family == MEMBER_FAMILY_LOGISTIC):
         return _LINEAR
     if family == MEMBER_FAMILY_CHOLESKY or family == MEMBER_FAMILY_DECOMPOSITION or family == MEMBER_FAMILY_MANIFOLD:
         return _DECOMPOSITION
@@ -58,7 +58,8 @@ def _body(family: Int) -> Int:
             or family == MEMBER_FAMILY_ISOLATION_FOREST or family == MEMBER_FAMILY_GBDT):
         return _TREES
     if (family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_MIXTURE or family == MEMBER_FAMILY_HIERARCHY
-            or family == MEMBER_FAMILY_SPECTRAL or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_HDBSCAN):
+            or family == MEMBER_FAMILY_SPECTRAL or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_HDBSCAN
+            or family == MEMBER_FAMILY_KMEANS):  # KMeans: unit cluster's since lane untangle2-map (O4)
         return _CLUSTER
     if family == MEMBER_FAMILY_FORECAST:
         return _ARIMA

@@ -14,6 +14,9 @@ from core.split_unit_map import SPLIT_UNIT_CLUSTER
 from cluster.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
 )
+# KMeans (24): its row moved out of the linear unit's own rows (lane untangle2-map, O4), with the own rows' rule
+from core.split_unit import split_with_kind, split_library_refusal
+from cluster.member_route_rows_kmeans import kmeans_rows_serves, kmeans_rows_route
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
@@ -42,6 +45,26 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     raise split_not_here("cluster", "seam " + String(seam))
 
 
+def _kmeans_answer(operation: Int, family: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    """KMeans (lane untangle2-map, O4): what capi/split/unit_linear.mojo answered for it, as the single library's
+    resolver does (core/member_route_resolve.mojo `_own_route`: no rule of its own, then the library's rules and the
+    row; no kind, no words). Once per route question or construction."""
+    if operation == SPLIT_OP_REFUSAL:
+        split_put_text(split_int(aa, na, 0), String(""))  # no rule of its own
+    elif operation == SPLIT_OP_ROUTE:
+        var refusal = split_library_refusal(split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4))
+        if refusal.byte_length() > 0:
+            raise Error(refusal)
+        split_put_plan(split_int(aa, na, 0), split_with_kind(kmeans_rows_route(family, split_int(pp, np, 2),
+            split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
+    elif operation == SPLIT_OP_NEW_KIND:
+        split_put_result(result, -1)
+    elif operation == SPLIT_OP_WORDS:
+        pass
+    else:
+        raise split_not_here("cluster", "operation " + String(operation))
+
+
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_VERIFY:
         verify_cluster_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_cluster.mojo)
@@ -53,6 +76,9 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         _seam(aa, na, pp, np)
         return
     var family = split_int(pp, np, 0)
+    if kmeans_rows_serves(family):
+        _kmeans_answer(operation, family, aa, na, pp, np, result)
+        return
     if not fam2d_route_serves(family):
         raise split_not_here("cluster", "the " + member_family_name(family) + " member family")
     if operation == SPLIT_OP_REFUSAL:

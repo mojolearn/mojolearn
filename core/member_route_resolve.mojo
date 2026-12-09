@@ -84,6 +84,8 @@ from core.member_route_rule import (
 # of the split C library can hold them (classical and trees)
 from glm.member_route_rows_own import own_route_serves, own_route_row
 from ensemble.member_route_rows_forest import forest_route_serves, forest_route_row
+# KMeans' row (moved unchanged out of the own rows by lane untangle2-map, O4: unit cluster holds it)
+from cluster.member_route_rows_kmeans import kmeans_rows_serves, kmeans_rows_route
 # The pass 2 families (module note)
 from glm.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 from kernel_methods.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
@@ -182,8 +184,9 @@ comptime MEMBER_ROUTE_KIND_ANY = -2
 
 def _own_serves(family: Int) -> Bool:
     """The four families whose rows this resolver held (core/member_route_rows_own.mojo and
-    core/member_route_rows_forest.mojo since lane split-build)."""
-    return own_route_serves(family) or forest_route_serves(family)
+    core/member_route_rows_forest.mojo since lane split-build; KMeans' cluster/member_route_rows_kmeans.mojo since lane
+    untangle2-map: the same four families, one more compare)."""
+    return own_route_serves(family) or forest_route_serves(family) or kmeans_rows_serves(family)
 
 
 @always_inline
@@ -486,4 +489,6 @@ def _own_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Membe
     # lane split-build, 2026-12-08)
     if forest_route_serves(family):
         return forest_route_row(family, device, mode, vendor)
+    if kmeans_rows_serves(family):
+        return kmeans_rows_route(family, device, mode, vendor)
     return own_route_row(family, device, mode, vendor)
