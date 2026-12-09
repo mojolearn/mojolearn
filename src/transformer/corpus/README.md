@@ -1,7 +1,7 @@
 # Transformer reference corpus
 
 This is the independent, tolerance-based reference for the Llama-shaped block
-defined by `mojolearn.identical.transformer.fp32.v1`. `gen_corpus.py`
+defined by `mojolearn.identical.transformer.fp32.v1`. `tools/oracle/transformer_gen_corpus.py`
 reimplements the block order from Hugging Face Transformers commit
 `d56c55bf564ddb176759eb6ec199442682564916` in PyTorch without importing
 mojolearn or the `transformers` package.
@@ -16,8 +16,8 @@ It complements, but does not replace, the bitwise host/device gate:
 ## Commands
 
 ```sh
-pixi run -e skgpu python transformer/corpus/gen_corpus.py --verify
-pixi run -e skgpu python transformer/corpus/gen_corpus.py --self-test
+pixi run -e skgpu python tools/oracle/transformer_gen_corpus.py --verify
+pixi run -e skgpu python tools/oracle/transformer_gen_corpus.py --self-test
 python tools/transformer_corpus_check.py transformer/corpus/<case> <dump_dir>
 python tools/transformer_corpus_check.py transformer/corpus/<case> --self-test
 python tools/transformer_corpus_check.py transformer/corpus/<case> --negative-control

@@ -7,7 +7,7 @@
 
 
 This directory contains independently generated tolerance references for
-Mamba 1, Mamba 2 (SSD), and Mamba 3 (SISO). `gen_corpus.py` implements cited
+Mamba 1, Mamba 2 (SSD), and Mamba 3 (SISO). `tools/oracle/mamba_gen_corpus.py` (at the repository root) implements cited
 PyTorch references and emits deterministic inputs plus per-stage
 float64 and float32 results.
 
@@ -27,7 +27,7 @@ pixi run -e skgpu mamba-corpus-m3
 
 Each task regenerates into a temporary directory and runs all verification
 arms without overwriting committed fixtures. To intentionally refresh the
-corpus, run `gen_corpus.py --family <family> --verify --out mamba/corpus` in
+corpus, run `python tools/oracle/mamba_gen_corpus.py --family <family> --verify --out src/checks/native_tests/fixtures/mamba` in
 that environment and review every binary/hash change before committing it.
 
 Recorded reproduction hashes:

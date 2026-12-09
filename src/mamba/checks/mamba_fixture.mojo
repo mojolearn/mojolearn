@@ -65,7 +65,7 @@ struct MambaDims(Copyable, Movable):
 
 struct MambaWeights(Copyable, Movable):
     """One block's parameters, host side, in the reference shapes
-    (`shapes_for` in `checks/native_tests/fixtures/mamba/gen_corpus.py`), all row-major:
+    (`shapes_for` in `tools/oracle/mamba_gen_corpus.py`), all row-major:
 
         norm_w   [d_model]
         w_in     [2*d_inner, d_model]     in_proj.weight   (bias: none, use_bias False)
@@ -107,7 +107,7 @@ struct MambaWeights(Copyable, Movable):
 
 # ===========================================================================
 # The corpus hash, spec `mojolearn.mamba.corpus.hash.v1`
-# (checks/native_tests/fixtures/mamba/gen_corpus.py::splitmix64_scalar / hashed_unit / map_range).
+# (tools/oracle/mamba_gen_corpus.py::splitmix64_scalar / hashed_unit / map_range).
 # ===========================================================================
 
 

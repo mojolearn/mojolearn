@@ -64,7 +64,7 @@ THE MAMBA OPPONENT, AND WHICH ONE RAN
 The real opponent is `mamba_ssm.ops.selective_scan_interface.selective_scan_fn`,
 which dispatches to the fused `selective_scan_cuda` extension: arm
 `mamba-ssm-cuda`. If that package is not importable, the fallback is the
-PURE-PYTORCH sequential reference scan that `checks/native_tests/fixtures/mamba/gen_corpus.py`
+PURE-PYTORCH sequential reference scan that `tools/oracle/mamba_gen_corpus.py`
 already contains verbatim (`selective_scan_ref`, a Python loop over the
 sequence): arm `torch-ref-scan-gpu`. **A sequential PyTorch scan is not the
 thing anyone deploys**, and every line says which one ran. If only
@@ -76,7 +76,7 @@ THE WEIGHTS ARE THE SAME ON BOTH SIDES
 Every tensor comes from the same hashed generator the Mojo driver uses:
 `value = f32(lo + (hi-lo) * top24(splitmix64(key + i)) * 2^-24)` with
 `key = splitmix64(seed ^ (tensor_id << 32))`. The implementation is
-`checks/native_tests/fixtures/mamba/gen_corpus.py::hashed_unit`, IMPORTED rather than re-spelled.
+`tools/oracle/mamba_gen_corpus.py::hashed_unit`, IMPORTED rather than re-spelled.
 The tensor ids and ranges are the same ids and ranges the Mojo side uses,
 and every tensor's WITNESS HASH is printed as `FSPEED-WEIGHTS` by both
 sides. Two sides that agree on every witness agree on the generator. If a
@@ -99,7 +99,7 @@ identity lane's pinned kernel with its pins compiled off, not a tuned one;
 and torch's modules are one library call where ours are thirty.
 
 Deviations: 1852 (the lean eager llama forward written here rather than
-reusing `transformer/corpus/gen_corpus.py::block_forward`, which recomputes
+reusing `tools/oracle/transformer_gen_corpus.py::block_forward`, which recomputes
 the rotary tables in numpy on every call), 1855 (`map_range_fast`), 1856
 (the corpus generators' import-time determinism switches are turned back
 off here).
@@ -148,20 +148,20 @@ FNV_BYTE_BUDGET = 1 << 18
 SEQ_SEED_BASE = 0x53657153706564FF
 TID_CTX_X = 20
 
-#: `transformer/corpus/gen_corpus.py`, the pinned FP32 constants.
+#: `tools/oracle/transformer_gen_corpus.py`, the pinned FP32 constants.
 RMS_EPS = 1e-6
 ROPE_THETA = 10000.0
 MASK_FILL = -3.4028234663852886e38   # 0xFF7FFFFF, masking_utils.py:601-603
 UNMASKED_FILL = 0.0                  # ADDED and may not be elided
 
-#: `checks/native_tests/fixtures/mamba/gen_corpus.py`.
+#: `tools/oracle/mamba_gen_corpus.py`.
 MAMBA_EPS = 1e-5
 D_STATE = 16
 D_CONV = 4
 EXPAND = 2
 
 #: The ten llama tensor ids. Identical in
-#: `transformer/corpus/gen_corpus.py::TENSOR_IDS` and in
+#: `tools/oracle/transformer_gen_corpus.py::TENSOR_IDS` and in
 #: `transformer/checks/transformer_fixture.mojo::TID_*`.
 LLAMA_TIDS = {
     "x": 1, "norm1.weight": 2, "norm2.weight": 3,
@@ -309,9 +309,9 @@ def _load_module(alias, path):
 try:
     mamba_corpus = _load_module(
         "mojolearn_mamba_corpus",
-        os.path.join(REPO, "src", "checks", "native_tests", "fixtures", "mamba", "gen_corpus.py"))
+        os.path.join(REPO, "tools", "oracle", "mamba_gen_corpus.py"))   # moved out of src/, lane src-no-python
 except Exception as e:                          # pragma: no cover
-    raise SystemExit("speed_torch_seq: cannot import checks/native_tests/fixtures/mamba/gen_corpus.py "
+    raise SystemExit("speed_torch_seq: cannot import tools/oracle/mamba_gen_corpus.py "
                      "(needed for the hash spec and the reference scan): %s" % e)
 
 import numpy as np                              # noqa: E402
@@ -496,7 +496,7 @@ def set_tf32(torch, on):
 
 # ---------------------------------------------------------------------------
 # The llama opponent. DEVIATION 1852: written here rather than reusing
-# `transformer/corpus/gen_corpus.py::block_forward`, which rebuilds the rotary
+# `tools/oracle/transformer_gen_corpus.py::block_forward`, which rebuilds the rotary
 # tables in NUMPY on the host on every call. That is correct for a corpus and
 # fatal for a timing harness: at L=512 it is tens of thousands of float64
 # trig evaluations on the CPU inside what is supposed to be a GPU
@@ -1153,7 +1153,7 @@ def main():
 
 
 def _crosscheck_llama(torch, dev, rows, consts, lane):
-    """`LlamaEager` against `transformer/corpus/gen_corpus.py::block_forward`
+    """`LlamaEager` against `tools/oracle/transformer_gen_corpus.py::block_forward`
     on the smallest row, in float64 on the CPU.
 
     DEVIATION 1852 is the decision to write a second eager forward here; this
@@ -1170,10 +1170,10 @@ def _crosscheck_llama(torch, dev, rows, consts, lane):
     try:
         xf_corpus = _load_module(
             "mojolearn_transformer_corpus",
-            os.path.join(REPO, "src", "transformer", "corpus", "gen_corpus.py"))
+            os.path.join(REPO, "tools", "oracle", "transformer_gen_corpus.py"))
         undeterminize(torch)
     except Exception as e:
-        note(lane, "torch", "crosscheck REFUSED: transformer/corpus/gen_corpus.py "
+        note(lane, "torch", "crosscheck REFUSED: tools/oracle/transformer_gen_corpus.py "
                             "not importable (%s)" % str(e)[:120])
         return
     try:

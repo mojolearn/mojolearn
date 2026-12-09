@@ -39,8 +39,10 @@ emits into `checks/native_tests/fixtures/mamba/mamba2/<case>/` / `checks/native_
 with its own top-level manifest, and leaves every Mamba-1 byte untouched
 (the Mamba-1 sha256 is computed EXCLUDING `mamba2/` and `mamba3/`).
 
-Run (see README.md for the scratch venv):
-    python checks/native_tests/fixtures/mamba/gen_corpus.py [--out checks/native_tests/fixtures/mamba] [--verify] [--family mamba1|mamba2|mamba3|all]
+Run (see src/checks/native_tests/fixtures/mamba/README.md for the scratch venv):
+    python tools/oracle/mamba_gen_corpus.py [--out src/checks/native_tests/fixtures/mamba] [--verify] [--family mamba1|mamba2|mamba3|all]
+(Moved from src/checks/native_tests/fixtures/mamba/gen_corpus.py by lane src-no-python, 2026-12-09: no Python under
+src/. The default --out is still that fixture directory; nothing it writes changed, so its output stays byte-identical.)
 `--verify` additionally runs the verbatim selective_scan_ref over the HF-shaped
 path with z and D and compares against the composed stages, and regenerates
 every file into a temp dir and byte-compares (determinism). The mamba2 family
@@ -3250,7 +3252,8 @@ def m3_run_verify(m3_root, all_meta):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=os.path.dirname(os.path.abspath(__file__)))
+    ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))), "src", "checks", "native_tests", "fixtures", "mamba"))
     ap.add_argument("--verify", action="store_true")
     ap.add_argument("--family", choices=["mamba1", "mamba2", "mamba3", "all"], default="all",
                     help="which corpus family to (re)generate; mamba1 output is byte-stable "

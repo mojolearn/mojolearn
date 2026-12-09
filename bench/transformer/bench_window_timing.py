@@ -5,9 +5,11 @@ forward+backward under a sliding window, against PyTorch eager fp32 with
 `scaled_dot_product_attention` and an explicit sliding-window mask, on
 the same shape and the same weights, on one GPU.
 
-    MOJOLEARN_NUMERIC_MODE=identical python3 transformer/bench_window_timing.py \\
+    MOJOLEARN_NUMERIC_MODE=identical python3 bench/transformer/bench_window_timing.py \\
         --dm 1024 --heads 16 --kv 4 --window 2048 --seq 4096 --batch 4 \\
         --log /tmp/window_timing.log
+
+(Moved from src/transformer/ by lane src-no-python, 2026-12-09: no Python under src/.)
 
 Ours is the Python adapter (`mojolearn_capi.TransformerBlock`, the C library): `forward` is
 one block call from a zero cache; `backward` recomputes that forward and

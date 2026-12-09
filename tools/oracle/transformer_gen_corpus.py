@@ -74,9 +74,12 @@ library RNG. The generator asserts that exactness against exact rationals for
 every element of every tensor. Hash spec name:
 `mojolearn.transformer.corpus.hash.v1`.
 
-Run (see README.md):
-    python transformer/corpus/gen_corpus.py [--out DIR] [--verify]
-    python transformer/corpus/gen_corpus.py --self-test
+Run (see src/transformer/corpus/README.md):
+    python tools/oracle/transformer_gen_corpus.py [--out DIR] [--verify]
+    python tools/oracle/transformer_gen_corpus.py --self-test
+
+(Moved from src/transformer/corpus/gen_corpus.py by lane src-no-python, 2026-12-09: no Python under src/. The
+default --out is still src/transformer/corpus/; nothing it writes changed, so its output stays byte-identical.)
 
 DEVIATIONS 1040-1049 belong to this lane; see README.md, section "Deviations".
 """
@@ -1576,7 +1579,8 @@ def run_self_test(out_root):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", default=os.path.dirname(os.path.abspath(__file__)))
+    ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))), "src", "transformer", "corpus"))
     ap.add_argument("--verify", action="store_true",
                     help="run every control and print what each one proves")
     ap.add_argument("--self-test", action="store_true",

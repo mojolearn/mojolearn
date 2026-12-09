@@ -90,6 +90,20 @@ def main(argv):
         'comptime UNICODE_PRINTABLE_SHA256 = "%s"\n'
         'comptime UNICODE_NONPRINT_RANGES = "%s"\n' % (unicodedata.unidata_version, sha, text)
     )
+    if "--check" in argv:
+        # write nothing (lane src-no-python, 2026-12-09): the generated file, when present, must be what this writes;
+        # standalone like gen_unicode_categories.py `check_only`
+        try:
+            with open(OUT, "r", encoding="utf-8") as fh:
+                current = fh.read()
+        except OSError:
+            print("%s: absent, nothing to compare (unicodedata %s)" % (OUT, want))
+            return 0
+        if current != body:
+            print("%s: DIFFERS from what this generator writes; rerun sh tools/tokenizer/gen_unicode_table.sh" % OUT)
+            return 1
+        print("%s: up to date (unicodedata %s, sha256 %s)" % (OUT, want, sha[:16]))
+        return 0
     try:
         with open(OUT, "r", encoding="utf-8") as fh:
             if fh.read() == body:

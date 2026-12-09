@@ -12,7 +12,7 @@ second copy: the element rule is `mojolearn.mamba.corpus.hash.v1` unchanged
 tensor names"), so the only things new here are the SEED BASE, the tensor
 names/ids and the case table.
 
-THE CASE TABLE MIRRORS `checks/native_tests/fixtures/mamba/gen_corpus.py`'s LANDED mamba2 family
+THE CASE TABLE MIRRORS `tools/oracle/mamba_gen_corpus.py`'s LANDED mamba2 family
 (commit 35e7ceaa, `M2_SEED_BASE`/`M2_TENSOR_IDS`/`M2_CASES`) bit for bit --
 seed base 0x4D6D6232436F7270 ("Mmb2Corp"), tensor ids 21-31 disjoint from
 the Mamba-1 table, cases landing in `checks/native_tests/fixtures/mamba/mamba2/<case>/`. This

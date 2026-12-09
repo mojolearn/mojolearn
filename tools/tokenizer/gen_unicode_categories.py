@@ -31,6 +31,7 @@ Run from the repository root:
 
     sh tools/tokenizer/gen_unicode_table.sh            # the build's entry
     python3 tools/tokenizer/gen_unicode_categories.py --print-sha
+    sh tools/tokenizer/gen_unicode_table.sh --check     # write nothing: the pin holds and any generated file is current
 """
 
 import hashlib
@@ -98,6 +99,23 @@ def mojo_literal(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\t", "\\t").replace("\n", "\\n") + '"'
 
 
+def check_only(out, body, what):
+    """`--check` (lane src-no-python, 2026-12-09): write nothing. The tracked pin is the committed table (its sha256
+    is checked before this); the gitignored generated file, when present, must be exactly what this generator writes.
+    Exit 0 when it is (or when it is absent: a fresh checkout), 1 when it differs."""
+    try:
+        with open(out, "r", encoding="utf-8") as fh:
+            current = fh.read()
+    except OSError:
+        print("%s: absent, nothing to compare (%s)" % (out, what))
+        return 0
+    if current != body:
+        print("%s: DIFFERS from what this generator writes; rerun sh tools/tokenizer/gen_unicode_table.sh" % out)
+        return 1
+    print("%s: up to date (%s)" % (out, what))
+    return 0
+
+
 def main(argv):
     text = table_text()
     sha = hashlib.sha256(text.encode("ascii")).hexdigest()
@@ -125,6 +143,8 @@ def main(argv):
         'comptime UNICODE_TABLE_SHA256 = "%s"\n'
         "comptime UNICODE_TABLE_TEXT = %s\n" % (unicodedata.unidata_version, sha, mojo_literal(text))
     )
+    if "--check" in argv:
+        return check_only(OUT, body, "unicodedata %s, sha256 %s matches the pin" % (want_version, sha[:16]))
     try:
         with open(OUT, "r", encoding="utf-8") as fh:
             if fh.read() == body:
