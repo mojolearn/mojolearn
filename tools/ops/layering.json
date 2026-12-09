@@ -530,7 +530,7 @@
     {"module": "umap/spectral_components_math.mojo", "reason": "words and cell bodies of UMAP's spectral start (hash, seeds, accept rules, the SpectralInitReport struct and its fallback words); imports only std, checks/ and core. The cluster family's UMAP spectral start (spectral/umap_spectral_init.mojo, spectral/host/umap_spectral_components_host.mojo, moved there by lane untangle3) and the cluster unit's seam answers name them (lane untangle3, 2026-12-09)"}
    ],
    "note": "Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne; the linalg, decomposition, graph and manifold tables"},
-  {"family": "neural", "units": ["nnmodels", "nnsession", "nnlayer", "nnscvi"], "dirs": ["sequence", "x_cnn", "training", "mamba", "transformer", "embedding"],
+  {"family": "neural", "units": ["nnmodels", "nnsession", "nnlayer", "nnscvi"], "dirs": ["sequence", "x_cnn", "training", "mamba", "transformer", "embedding", "scvi"],
    "leaves": [
     {"module": "embedding/checks/embedding_identical.mojo", "reason": "the identical embedding backward's launch words and run-sort body (autograd/kernels/embedding.mojo runs it per step); imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "embedding/checks/embedding_oracle.mojo", "reason": "a host oracle / fixture body (no state) a kernel or the host column calls per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},

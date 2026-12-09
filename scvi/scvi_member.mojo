@@ -109,7 +109,7 @@ from core.scvi_types import (
     scvi_infer_width, SCVI_LATENT, SCVI_NORMALIZED, SCVI_PREDICTIVE, SCVI_ELBO, SCVI_RECONSTRUCTION, SCVI_MARGINAL_LL,
 )
 from autograd.seam_nnrt_scvi import seam_scvi_fit, seam_scvi_infer
-from autograd.scvi_schema import (
+from scvi.scvi_schema import (
     SCVI_WORDS, SCVI_SETTING_WORDS, SCVI_W_HIDDEN, SCVI_W_LATENT, SCVI_W_LAYERS, SCVI_W_DROPOUT, SCVI_W_DISPERSION,
     SCVI_W_LIKELIHOOD, SCVI_W_LATENT_DIST, SCVI_W_OBSERVED_LIB, SCVI_W_ENCODE_COV, SCVI_W_DEEP_INJECT,
     SCVI_W_BATCH_NORM, SCVI_W_LAYER_NORM, SCVI_W_MAX_EPOCHS, SCVI_W_BATCH_SIZE, SCVI_W_TRAIN_SIZE,
@@ -119,7 +119,7 @@ from autograd.scvi_schema import (
     scvi_value_int, scvi_value_opt_int,
     scvi_value_float, scvi_value_truthy, scvi_model_path,
 )
-from autograd.scvi_archive import ScviSaved, scvi_file_bytes, scvi_file_read, scvi_settings_named
+from scvi.scvi_archive import ScviSaved, scvi_file_bytes, scvi_file_read, scvi_settings_named
 
 comptime SCVI_KIND = 0
 #: The query codes (the door's op codes, bindings/scvi_pyapi_door.mojo:11-15; core/schema/nn_scvi.json "query").

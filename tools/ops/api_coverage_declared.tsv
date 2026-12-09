@@ -34,7 +34,7 @@ parallel_classical.solve_cholesky	cpu	A cooperative several-GPU driver by design
 parallel_classical.fit_kernel_method	cpu	A cooperative several-GPU driver by design (core/schema/functions/parallel_classical.json note: GPU only, Python's CPU-only install refused it in words, parallel/parallel_plan_run.mojo plan_vendor_admit); on the CPU the estimator's own fit runs over the host's cores.
 parallel_classical.apply_kernel_method	cpu	A cooperative several-GPU driver by design (core/schema/functions/parallel_classical.json note: GPU only, Python's CPU-only install refused it in words, parallel/parallel_plan_run.mojo plan_vendor_admit); on the CPU the estimator's own transform runs over the host's cores.
 # ---- GPU columns chosen deeper than the rows file (lane coverage, 2026-12-08): the guard line, checked by the audit
-family:NN_SCVI	route_gpu	autograd/scvi_member.mojo:276
+family:NN_SCVI	route_gpu	scvi/scvi_member.mojo:276
 family:SPLIT	route_gpu	ensemble/member_route_rows_meta.mojo:169
 table:mojolearn.msel.functions.v1	route_gpu	ensemble/member_route_rows_meta.mojo:169
 # ---- family EXPLAIN (lane gpu-gaps, 2026-12-08): xtrees/member_route_rows_explain.mojo routes every kind to the column's

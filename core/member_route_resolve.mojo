@@ -166,7 +166,7 @@ from training.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_rout
 from sequence.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served
 from x_cnn.member_route_rows_nncnn import nncnn_route, nncnn_route_refusal, nncnn_kind_served
 from x_cnn.member_route_rows_nngraph import nngraph_route_serves, nngraph_route, nngraph_route_refusal
-from autograd.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
+from scvi.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
 
 #: The families this resolver routes (on either column), for the refusal's words. tools/ops/gen_member_schema.py
 #: reads this ONE literal (its regex: one line, "Name (n), ...") to mark every schema family routed (spec C31).

@@ -13,8 +13,8 @@ from core.device_route import DeviceRoute
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 from core.member_late_entry import member_late_publish
 from core.member_schema_types import SchemaValue
-from autograd.scvi_member import scvi_member_settings, scvi_member_device_set, scvi_member_file_bytes, scvi_member_v2
-from autograd.scvi_archive import scvi_archive_load
+from scvi.scvi_member import scvi_member_settings, scvi_member_device_set, scvi_member_file_bytes, scvi_member_v2
+from scvi.scvi_archive import scvi_archive_load
 from sequence.sequential_member import sequential_model_bytes
 # (NN_OPTIM's device word is core/seam_nn_optim.mojo: core/member_host_door.mojo imports it, and this module's members
 # reach the host door: one module each keeps the import graph free of a cycle)

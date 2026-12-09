@@ -14,7 +14,7 @@ source (bindings/scvi_pyapi_door.mojo; file:line beside each check). No data, no
 """
 from checks.native_tests.testsuite_cases import require
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
-from autograd.scvi_schema import (
+from scvi.scvi_schema import (
     scvi_default_words, scvi_member_config, scvi_member_fit_options, scvi_setting_word, scvi_model_path,
     SCVI_W_BATCH_NORM, SCVI_W_SEED_LO, SCVI_W_SEED_HI,
 )

@@ -19,9 +19,9 @@ from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_nnscvi import verify_nnscvi_answer
 from core.split_unit import SEAM_SCHEMA_HOOK
 from core.split_hooks_nnscvi import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
-from autograd.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
-from autograd.scvi_member import scvi_member_v2, scvi_member_settings, scvi_member_device_set, scvi_member_file_bytes
-from autograd.scvi_archive import scvi_archive_load
+from scvi.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
+from scvi.scvi_member import scvi_member_v2, scvi_member_settings, scvi_member_device_set, scvi_member_file_bytes
+from scvi.scvi_archive import scvi_archive_load
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
