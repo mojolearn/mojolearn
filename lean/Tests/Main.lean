@@ -1110,13 +1110,13 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
                   absolute
         if same == differ then mcFail c s!"{what} {if differ then "is the same as" else "differs from"} {r}"
   if !(x.get "finite").isNull then
-    match f.values.findIdx? fun v => v.isNaN || v.isInf with
+    match f.values.findIdx? (fun v => v.isNaN || v.isInf) with
     | some i => mcFail c s!"{what}[{i}] = {f.values[i]!} is not finite"
     | Option.none => pure ()
   if let .arr lohi := x.get "range" then
     let lo := ((lohi[0]?.bind J.number?)).getD (0.0 / 0.0)
     let hi := ((lohi[1]?.bind J.number?)).getD (0.0 / 0.0)
-    match f.values.findIdx? fun v => !(decide (v ≥ lo) && decide (v ≤ hi)) with
+    match f.values.findIdx? (fun v => !(decide (v ≥ lo) && decide (v ≤ hi))) with
     | some i => mcFail c s!"{what}[{i}] = {f.values[i]!} is outside [{lo}, {hi}]"
     | Option.none => pure ()
   if let some want := (x.get "rows_sum").number? then
@@ -1135,7 +1135,7 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
     if let some i := bad then mcFail c s!"{what} is not monotone {dir} at {i}"
   if let .arr setItems := x.get "in_set" then
     let wants := setItems.filterMap J.number?
-    match f.values.findIdx? fun v => !(wants.any fun w => mcClose v w tol rtol absolute) with
+    match f.values.findIdx? (fun v => !(wants.any fun w => mcClose v w tol rtol absolute)) with
     | some i => mcFail c s!"{what}[{i}] = {f.values[i]!} is in none of the expected values"
     | Option.none => pure ()
 
