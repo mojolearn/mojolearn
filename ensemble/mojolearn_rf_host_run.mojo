@@ -23,6 +23,7 @@ from ensemble.mojolearn_rf_host_impl import (
     rf_host_weights_from,
 )
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
+from ensemble.forest_multi_output import multi_output_pack_host, multi_output_code_fits, MULTI_OUTPUT_PLANES_MAX
 from xtrees.common.weight_compact_host import (
     host_all_unit,
     host_gather_colmajor,
@@ -446,12 +447,72 @@ def _rf_export_verify_native(id: Int, dst: List[Int]) raises -> Int:
     return forest_export_verify_lists(offsets, colid, quesval, left_child, leaves, dst)
 
 
+def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHostForest:
+    """THE MULTI-OUTPUT CLASSIFIER FIT on the host column (lane trees-multioutput; XF_W_OUTPUTS >= 2): the GPU
+    image's `rf_multi_classifier_fit_forest` (ensemble/mojolearn_rf_multi_run.mojo) restated: the per-output codes
+    (rows x n_outputs int32, row-major) packed into one label word a row (ensemble/forest_multi_output.mojo
+    `multi_output_pack_host`, the device kernel's body), the weights read and the zero-weight rows dropped as the
+    single-output classifier's, then `rf_host_fit[MULTI=True]` over `n_outputs * stride` planes. The out-of-bag
+    outputs are refused (the member refuses them first)."""
+    var n_outputs = params.outputs
+    if params.oob != 0 or params.score != 0:
+        raise Error("NotImplementedError: mojolearn: the out-of-bag outputs of a multi-output forest classifier "
+                    + "are not served; fit with oob_score=False")
+    if params.y < 0:
+        raise Error("rf_classifier_fit: a multi-output fit takes its labels from the host")
+    if not _params_len_ok(params):
+        raise Error(
+            "rf_classifier_fit: params must hold " + String(N_RF_FIT_PARAMS)
+            + " values (17 with min_weight_fraction_leaf), got " + String(len(params))
+        )
+    var n_rows = params.i(0)
+    var n_cols = params.i(1)
+    var stride = params.i(2)
+    if n_rows < 1 or n_cols < 1:
+        raise Error("rf_classifier_fit: n_rows and n_cols must be >= 1")
+    if stride < 2:
+        raise Error("rf_classifier_fit: a multi-output fit's class stride must be >= 2")
+    if n_outputs * stride > MULTI_OUTPUT_PLANES_MAX or not multi_output_code_fits(n_outputs, stride):
+        raise Error("rf_classifier_fit: the multi-output fit exceeds the label word or the leaf planes")
+    var crit = params.criterion
+    _check_criterion("rf_classifier_fit", crit, True)
+    var p = _params_from(params, crit)
+    var weights = _read_weights(params.weights, n_rows, String("class"))
+    var x = _read_x_col_major(params.x, n_rows, n_cols, ROWMAJOR)
+    var packed = List[Int32](length=n_rows, fill=Int32(0))
+    multi_output_pack_host(params.y, Int(packed.unsafe_ptr()), n_rows, n_outputs, stride)
+    var y_kept = List[Int32]()
+    var n_fit = _host_drop_zero_weight_rows(x, weights, y_kept, Int(packed.unsafe_ptr()), n_rows, n_cols,
+                                            p.bootstrap)
+    var labels: List[Int32]
+    if n_fit == n_rows:
+        labels = packed^
+    else:
+        labels = y_kept^  # the kept rows' packed codes (the gather read `packed` above)
+    var mwl = _apply_min_weight_fraction(p, _min_weight_fraction(params), weights, n_fit)
+    var forest = rf_host_fit[True](
+        x^, labels, List[Float32](), n_fit, n_cols, n_outputs * stride, True, p,
+        Float32(1.0), params.tree_start, weights, params.importance != 0,
+        mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_stride=stride,
+    )
+    if params.importance != 0:
+        rf_host_importance(forest, n_cols, params.importance)
+    return forest^
+
+
 def _rf_fit_forest[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHostForest:
     """The typed body of `_rf_fit` (wave 8 run split), run by the
     binding with the GIL released: the slot checks, the fit, the OOB and
     importance outputs. The binding keeps the fit (`_retain_rf_handle`,
-    under the GIL)."""
+    under the GIL).
+
+    THE OUTPUTS WORD (lane trees-multioutput, XF_W_OUTPUTS): a classifier fit
+    of 2 or more label outputs is `_rf_multi_fit_forest`; read once per fit
+    (one compare for every other classifier fit)."""
     comptime entry = "rf_classifier_fit" if CLASSIFIER else "rf_regressor_fit"
+    comptime if CLASSIFIER:
+        if params.outputs > 1:
+            return _rf_multi_fit_forest[ROWMAJOR](params)
     var weights_addr = params.weights
     var tree_start = params.tree_start
     var oob_addr = params.oob
