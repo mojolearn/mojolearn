@@ -275,6 +275,16 @@ def pb_fit_weighted(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List
     _ = len(w)
 
 
+def pb_fit_weighted_kw(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], w: List[Float32],
+                       kw: Kw) raises:
+    """A fit with float32 targets, a sample_weight of len(w) rows and the fit's keywords."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32)
+    var wm = MemberMatrix(Int(w.unsafe_ptr()), len(w), 1, MEMBER_F32)
+    _fit_call(handle, x, rows, cols, ym, 0, wm, MEMBER_OP_FIT, kw)
+    _ = len(y)
+    _ = len(w)
+
+
 def pb_partial_fit_codes(handle: Int, x: List[Float32], rows: Int, cols: Int, codes: List[Int32], classes: Int,
                          kw: Kw) raises:
     """partial_fit on int32 codes; `kw` the method's keywords (classes=)."""
