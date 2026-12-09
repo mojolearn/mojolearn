@@ -403,6 +403,153 @@
         "refusal": {"text": "TypeError: seasonality name requires a native string"}}
      ]},
 
+    {"name": "p3rand_streams_seed0_state_and_refusals",
+     "fixture": "capi/tests/smoke_p3rand.h:201-243 p3r_streams: RandomStream() random(size=37) answers 37 values (shape [37]; the draws' oracle bits stay C); state_dict after one call: seed 0, counter 1 (randstreams_door.mojo:384-394); gamma() without shape refused (randstreams.py:116); uniform(low=inf) refused (`_f32` :83-89); integers(5, 5) refused (:317-318)",
+     "estimator": "RandomStream",
+     "calls": [
+       {"method": "random", "values": [{"key": "size", "kind": "int", "integer": 37}], "expect": [{"of": "values", "shape": [37]}]},
+       {"method": "state_dict", "expect": [{"of": "counter", "values": [1]}, {"of": "seed", "values": [0]}]},
+       {"method": "gamma", "refusal": {"text": "TypeError: RandomStream.gamma() missing 1 required positional argument: 'shape'"}},
+       {"method": "uniform", "values": [{"key": "low", "kind": "float", "number": "inf"}],
+        "refusal": {"text": "ValueError: RandomStream.uniform: low must be finite in float32"}},
+       {"method": "integers", "values": [{"key": "low", "kind": "int", "integer": 5}, {"key": "high", "kind": "int", "integer": 5}],
+        "refusal": {"text": "ValueError: RandomStream.integers: low >= high"}}
+     ]},
+
+    {"name": "p3rand_streams_properties",
+     "fixture": "capi/tests/smoke_p3rand.h:290-331 p3r_streams: RandomStream(seed=42) twice: normal(size=(3, 4)) the same bits, shape (3, 4); integers(1, 7, size=50): 50 values in [1, 7). (permutation(10) stays C: 'each value once' is not a case check.)",
+     "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "int", "value": 42}],
+     "calls": [
+       {"make": {"estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 42}]}, "as": "$twin"},
+       {"method": "normal", "values": [{"key": "size", "kind": "numbers", "tuple": [3.0, 4.0]}], "as": "$a",
+        "expect": [{"of": "values", "shape": [3, 4]}]},
+       {"method": "normal", "on": "$twin", "values": [{"key": "size", "kind": "numbers", "tuple": [3.0, 4.0]}],
+        "expect": [{"of": "values", "same_as": "$a.values"}]},
+       {"method": "integers", "values": [{"key": "low", "kind": "int", "integer": 1}, {"key": "high", "kind": "int", "integer": 7},
+                                         {"key": "size", "kind": "int", "integer": 50}],
+        "expect": [{"of": "values", "shape": [50], "range": [1, 6]}]}
+     ]},
+
+    {"name": "p3rand_streams_stream_2_32",
+     "fixture": "capi/tests/smoke_p3rand.h:346-355 p3r_streams: RandomStream(stream=2**32) refused (randstreams_door.mojo:202-204)",
+     "estimator": "RandomStream",
+     "construct": [{"param": "stream", "kind": "int", "value": 4294967296}],
+     "refusal": {"text": "ValueError: RandomStream: stream must be in [0, 2**32)"}},
+
+    {"name": "p3rand_qmc_sobol_generated",
+     "fixture": "capi/tests/smoke_p3rand.h:363-395 p3r_qmc: Sobol(2, scramble=False).random(16) (its oracle bits stay C): num_generated 16; random_base2(2) after 16 points refused in scipy's balance words (randstreams_door.mojo:521-525); reset",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "scramble", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 16}]},
+       {"attribute": "num_generated", "expect": [{"values": [16]}]},
+       {"method": "random_base2", "values": [{"key": "m", "kind": "int", "integer": 2}],
+        "refusal": {"text": "ValueError: The balance properties of Sobol' points require n to be a power of 2. 16 points have been previously generated, then: n=16+2**2=20. If you still want to do this, the function 'Sobol.random()' can be used."}},
+       {"method": "reset"}
+     ]},
+
+    {"name": "p3rand_qmc_sobol_d38",
+     "fixture": "capi/tests/smoke_p3rand.h:413-419 p3r_qmc: Sobol(38, scramble=False) refused at NEW (randstreams/qmc.mojo:161-162)",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 38}, {"param": "scramble", "kind": "bool", "value": false}],
+     "refusal": {"text": "ValueError: randstreams: Sobol needs 1 <= d <= 37, got 38"}},
+
+    {"name": "p3rand_qmc_sobol_lloyd",
+     "fixture": "capi/tests/smoke_p3rand.h:420-429 p3r_qmc: Sobol(2, optimization='lloyd') refused (randstreams_door.mojo:445-446)",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "optimization", "kind": "str", "value": "lloyd"}],
+     "refusal": {"text": "ValueError: Sobol: optimization must be None; 'random-cd' and 'lloyd' are not offered"}},
+
+    {"name": "p3rand_copulas_gaussian_rvs",
+     "fixture": "capi/tests/smoke_p3rand.h:475-500 p3r_copulas: GaussianCopula(corr=0.6).rvs(nobs=50, random_state=3): 100 values (nobs x k_dim) in [0, 1]; random_state 3 again the same bits; 4 other bits",
+     "estimator": "GaussianCopula",
+     "construct": [{"param": "corr", "kind": "float", "value": 0.6}],
+     "calls": [
+       {"method": "rvs", "values": [{"key": "nobs", "kind": "int", "integer": 50}, {"key": "random_state", "kind": "int", "integer": 3}], "as": "$a",
+        "expect": [{"of": "samples", "shape": [50, 2], "range": [0, 1]}]},
+       {"method": "rvs", "values": [{"key": "nobs", "kind": "int", "integer": 50}, {"key": "random_state", "kind": "int", "integer": 3}],
+        "expect": [{"of": "samples", "same_as": "$a.samples"}]},
+       {"method": "rvs", "values": [{"key": "nobs", "kind": "int", "integer": 50}, {"key": "random_state", "kind": "int", "integer": 4}],
+        "expect": [{"of": "samples", "differs_from": "$a.samples", "shape": [50, 2]}]}
+     ]},
+
+    {"name": "p3rand_copulas_scalar_corr_k3",
+     "fixture": "capi/tests/smoke_p3rand.h:503-515 p3r_copulas: GaussianCopula(corr=0.5, k_dim=3).logpdf([[0.5, 0.5, 0.5]]) refused at the call (mcrisk/mcrisk_run.mojo:391-393)",
+     "estimator": "GaussianCopula",
+     "construct": [{"param": "corr", "kind": "float", "value": 0.5}, {"param": "k_dim", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "logpdf", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.5, 0.5, 0.5]}],
+        "refusal": {"text": "ValueError: GaussianCopula.logpdf: a scalar corr needs k_dim=2"}}
+     ]},
+
+    {"name": "p3rand_copulas_not_positive_definite",
+     "fixture": "capi/tests/smoke_p3rand.h:516-530 p3r_copulas (GaussianCopula.oracle not_positive_definite): GaussianCopula(corr=[[1, .9, .9], [.9, 1, -.9], [.9, -.9, 1]], k_dim=3).logpdf([[0.5, 0.5, 0.5]]) refused (mcrisk/mcrisk_run.mojo:328-331)",
+     "estimator": "GaussianCopula",
+     "construct": [{"param": "corr", "kind": "array", "cols": 3, "value": [[1.0, 0.9, 0.9], [0.9, 1.0, -0.9], [0.9, -0.9, 1.0]]},
+                   {"param": "k_dim", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "logpdf", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.5, 0.5, 0.5]}],
+        "refusal": {"text": "ValueError: GaussianCopula.logpdf: corr is not positive definite"}}
+     ]},
+
+    {"name": "p3rand_copulas_student_t_without_df",
+     "fixture": "capi/tests/smoke_p3rand.h:531-536 p3r_copulas: StudentTCopula().rvs() refused (mcrisk_native_door.mojo:637-639)",
+     "estimator": "StudentTCopula",
+     "calls": [
+       {"method": "rvs", "refusal": {"text": "ValueError: StudentTCopula.rvs: df is required"}}
+     ]},
+
+    {"name": "p3rand_audit_size_kinds",
+     "fixture": "capi/tests/smoke_p3rand.h:575-592 p3r_audit: RandomStream().random(size=True) / random(size=2.0) refused in tuple()'s words (randstreams_door.mojo:92-101 `_shape`)",
+     "estimator": "RandomStream",
+     "calls": [
+       {"method": "random", "values": [{"key": "size", "kind": "bool", "integer": 1}], "refusal": {"text": "TypeError: 'bool' object is not iterable"}},
+       {"method": "random", "values": [{"key": "size", "kind": "float", "number": 2.0}], "refusal": {"text": "TypeError: 'float' object is not iterable"}}
+     ]},
+
+    {"name": "p3rand_audit_seed_text",
+     "fixture": "capi/tests/smoke_p3rand.h:594-617 p3r_audit: RandomStream(seed='42') draws what RandomStream(seed=42) draws (random(size=8), the same bits; `_u64` :68-80)",
+     "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "int", "value": 42}],
+     "calls": [
+       {"make": {"estimator": "RandomStream", "construct": [{"param": "seed", "kind": "str", "value": "42"}]}, "as": "$text"},
+       {"method": "random", "values": [{"key": "size", "kind": "int", "integer": 8}], "as": "$a", "expect": [{"of": "values", "shape": [8]}]},
+       {"method": "random", "on": "$text", "values": [{"key": "size", "kind": "int", "integer": 8}], "expect": [{"of": "values", "same_as": "$a.values"}]}
+     ]},
+
+    {"name": "p3rand_audit_seed_2_64_minus_1",
+     "fixture": "capi/tests/smoke_p3rand.h:618-651 p3r_audit: RandomStream(seed='18446744073709551615') is served: state_dict seed is its 64 bits as int64 (-1); load_state_dict(state=[-1, 0, 3] as int64 words, exact past 2**53) then state_dict: seed -1, counter 3",
+     "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "str", "value": "18446744073709551615"}],
+     "calls": [
+       {"method": "state_dict", "expect": [{"of": "seed", "values": [-1]}]},
+       {"method": "load_state_dict", "values": [{"key": "state", "kind": "integers", "integers": [-1, 0, 3]}]},
+       {"method": "state_dict", "expect": [{"of": "seed", "values": [-1]}, {"of": "counter", "values": [3]}]}
+     ]},
+
+    {"name": "p3rand_audit_seed_hex",
+     "fixture": "capi/tests/smoke_p3rand.h:652-655 p3r_audit: RandomStream(seed='0x10') refused (`_u64`)",
+     "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "str", "value": "0x10"}],
+     "refusal": {"text": "TypeError: RandomStream: seed must be an integer"}},
+
+    {"name": "p3rand_audit_seed_2_64",
+     "fixture": "capi/tests/smoke_p3rand.h:656-659 p3r_audit: RandomStream(seed='18446744073709551616') refused (`_u64`)",
+     "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "str", "value": "18446744073709551616"}],
+     "refusal": {"text": "ValueError: RandomStream: seed must be in [0, 2**64)"}},
+
+    {"name": "p3rand_audit_k_dim_text",
+     "fixture": "capi/tests/smoke_p3rand.h:662-680 p3r_audit: GaussianCopula(k_dim='x') constructs (parameters converted at each call, mcrisk_native_door.mojo:619 int(k_dim)); rvs() and pdf([[0.5, 0.5]]) refused in int()'s words",
+     "estimator": "GaussianCopula",
+     "construct": [{"param": "k_dim", "kind": "str", "value": "x"}],
+     "calls": [
+       {"method": "rvs", "refusal": {"text": "ValueError: invalid literal for int() with base 10: 'x'"}},
+       {"method": "pdf", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.5, 0.5]}],
+        "refusal": {"text": "ValueError: invalid literal for int() with base 10: 'x'"}}
+     ]},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",
