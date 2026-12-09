@@ -235,14 +235,14 @@ def test_run_decisions() raises:
     try:
         _ = nmf_fit_init(NMF_INIT_NNDSVD, 4, 5, 3)
     except error:
-        refused = String(error).startswith("init = 'nndsvd' can only be used")
+        refused = String(error).startswith("ValueError: init = 'nndsvd' can only be used")
     require(refused, "NMF nndsvd above min(n, d) is refused")
     require(nmf_check_custom(5, 3, 5, 2, 2, 3) == 2, "NMF custom factors give n_components")
     refused = False
     try:
         _ = nmf_check_custom(5, 3, 5, 2, 2, 4)
     except error:
-        refused = String(error).startswith("NMF: W must be")
+        refused = String(error).startswith("ValueError: NMF: W must be")
     require(refused, "NMF custom factor shapes are checked")
     nmf_check_features(3, 3)
     refused = False

@@ -326,6 +326,53 @@ def default_literal(p):
     return py_value(p.get("default"))
 
 
+#: a "default_python" that is a bare Python name (the old package's spelling: mu=GM_EARTH, score_func=f_classif)
+_DEFAULT_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _default_names(node, found):
+    """Every bare name a "default_python" of the plans spells (`default_literal` writes it as itself)."""
+    if isinstance(node, dict):
+        v = node.get("default_python")
+        if isinstance(v, str) and _DEFAULT_NAME.match(v) and v not in ("None", "True", "False"):
+            found.add(v)
+        for x in node.values():
+            if isinstance(x, (dict, list)):
+                _default_names(x, found)
+    elif isinstance(node, list):
+        for x in node:
+            if isinstance(x, (dict, list)):
+                _default_names(x, found)
+    return found
+
+
+def default_name_lines(plans, in_functions):
+    """The module-level bindings of the bare names the defaults spell (audit deleted-api-audit: `default_literal`
+    wrote GM_EARTH, f_classif, ... into the signatures and the _FD_ tuples with nothing binding them, so importing the
+    generated module raised NameError): a public constant's value (the manifest's constants), or, in the estimators'
+    module, the public function of that name (imported from the functions' module, which imports no estimator). Any
+    other bare name is refused here, never generated."""
+    constants = {}
+    for c in plans["constants"]:
+        constants.setdefault(c["name"], c)
+    top_functions = {f["name"] for f in plans["functions"] if not f.get("module") and "." not in f["name"]}
+    out = []
+    for name in sorted(_default_names(plans, set())):
+        if name in ("_INF", "_NAN"):
+            continue  # bound by every module's header
+        if name in constants and constants[name].get("form", "value") == "value":
+            out.append("%s = %s  # the public constant (its default here)" % (name, py_value(constants[name]["value"])))
+        elif name in top_functions and not in_functions:
+            out.append("from ._generated_functions import %s  # noqa: E402,F401 (the public function, a default here)"
+                       % name)
+        elif name in top_functions:
+            continue  # the functions' module: no function's default names a function (SelectKBest's score_func does)
+        else:
+            raise Refused("default_python %r is a bare name that is neither a public constant nor a top-level "
+                          "function: write its value (a Python literal) in the schema" % name)
+    return out + ([""] if out else [])
+
+
 def doc_text(text):
     """Text inside a docstring: backslashes escaped, no closing quotes."""
     return text.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
@@ -1098,6 +1145,12 @@ def constants_py(plans):
     modules = {}
     for c in constants:
         modules.setdefault(c["module"], []).append(c)
+    for c in constants:
+        # lane deleted-api-audit (the manifest's constant "also_modules"): the old package held the constant in that
+        # submodule too (models.config.FAMILIES, models.tokenizer.PATTERNS): the same value there
+        for module in c.get("also_modules") or ():
+            if c not in modules.setdefault(module, []):
+                modules[module].append(c)
     for module, cs in modules.items():
         out.append("    %r: {" % module)
         for c in cs:
@@ -2054,6 +2107,21 @@ def class_lines(e):
                 out.append("    %s = _Unavailable(%r)" % (method, why))
     if e.get("model_format"):
         out.append("    _MODEL_FORMAT = %r" % e["model_format"])
+    # audit deleted-api-audit: the core's two reserved attributes of a class whose schema declares neither, wrapped in
+    # Python's protocol (nothing computed here): feature_names_in_ (the X column names the core kept at the fit,
+    # core/member_schema_run.mojo SCHEMA_FEATURE_NAMES_ATTRIBUTE; AttributeError when none, so hasattr is False) and,
+    # for a class whose model file the core writes, model_sha256() (core/model_sha256.mojo: the SHA-256 of that file's
+    # bytes; the old package's Host* models' method)
+    own = ({a["name"] for a in attrs} | {m["name"] for m in e["offered_methods"]}
+           | {p["name"] for p in e.get("params", ())})
+    if "feature_names_in_" not in own:
+        out.append("    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, %r)"
+                   % "Names of the features seen during fit (a DataFrame's string column names).")
+    if e["model_file"] and "model_sha256" not in own:
+        out += ["", "    def model_sha256(self):",
+                '        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds',
+                '        (save writes the same bytes), so it identifies the exact model used for a prediction."""',
+                "        return str(self._read_attribute(b'model_sha256')[0])", ""]
     construct = e.get("construct_input")
     if construct:
         out.append("    _CONSTRUCT_INPUT = %r" % construct)
@@ -2169,6 +2237,27 @@ def class_lines(e):
                 "        return tuple(self._read_result(%r))" % pname.encode("utf-8")]
     for pname, private in read_props:
         out += ["", "    %s = property(%s)" % (pname, private)]
+    # lane deleted-api-audit (the manifest's "python_operators": {"__add__": "Sum", "__mul__": "Product"}): a SPEC
+    # value Python spells with an operator (the old package's Kernel.__add__ / __mul__, bindings/mojolearn/_gp_impl.py
+    # :127-131 at e8b04101e1^, scikit-learn's k1 + k2 and k1 * k2): the named class made from both operands; the core
+    # admits them (a kernel specification each) as that class's k1 and k2
+    for op, cls in sorted((e.get("python_operators") or {}).items()):
+        out += ["", "    def %s(self, other):" % op,
+                '        """self %s other: %s(self, other)."""' % ({"__add__": "+", "__mul__": "*"}.get(op, op), cls),
+                "        return %s(self, other)" % cls]
+    if isinstance(e.get("python_value_object"), str):
+        # lane deleted-api-audit (the manifest's "python_value_object": the parent class's name): an immutable SPEC
+        # record compared and hashed by its parameters, one value with its aliases (the old ByteLanguageModelConfig.
+        # __eq__ / __hash__, bindings/mojolearn/_byte_lm_config.py:90-94 at e8b04101e1^); read once per comparison
+        out += ["", "    _VALUE_OF = %r" % e["python_value_object"], "",
+                "    def __eq__(self, other):",
+                '        """Equal when other is the same record with the same parameters."""',
+                "        if getattr(type(other), '_VALUE_OF', None) != self._VALUE_OF:",
+                "            return NotImplemented",
+                "        return self.get_params(deep=False) == other.get_params(deep=False)", "",
+                "    def __hash__(self):",
+                '        """The hash of the parameters (the record is immutable)."""',
+                "        return hash((self._VALUE_OF,) + tuple(sorted(self.get_params(deep=False).items())))"]
     if e["model_file_stated"] is False and any(m["name"] == "state_dict" for m in e["offered_methods"]) and any(
             m["name"] == "load_state_dict" for m in e["offered_methods"]):
         # lane adapt2 (nn2b2): pickling of a class with no model file, Python's: its get_params(), then its
@@ -2416,6 +2505,7 @@ def estimators_py(plans):
             # unimported (a NameError at run_torch)
             "                       _torch_run, _torch_answer)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
+    out += default_name_lines(plans, False)
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
     placed_in = {}  # module -> the module-level forms placed there by "python_function_module"
@@ -2597,6 +2687,10 @@ def star_list(f):
     last = positional[-1]
     a = arrays.get(last["name"]) if last["array"] else None
     if a is None or not a.get("list") or a.get("named") or a.get("part_of") or a.get("python_shards"):
+        return None
+    if a.get("python_list"):
+        # lane deleted-api-audit (the manifest's "python_list"): the old signature took this list as ONE positional
+        # argument (ordered_fold(gradients, *, ...)); as *args a caller's list became one 2-D item
         return None
     return last["name"]
 
@@ -2936,6 +3030,7 @@ def functions_py(plans):
             "from ._runtime import _per_key, _chains, _unchain  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
+    out += default_name_lines(plans, True)
     slots = []
     # lane adapter-fix (2026-12-06): every function is a def of ONE file, so two modules' functions of one leaf name
     # (linalg.expm and pharmacometrics.expm, linalg.matmul and the top-level matmul, ...) were two defs of one name: the
@@ -3319,7 +3414,10 @@ CLI_COMMANDS = (("env", "verify_env"), ("check-fixture", "verify_check_fixture")
 CLI_SELECTORS = (("--tamper-test", "verify_tamper_test", 0), ("--cross-check", "verify_cross_check", 1),
                  ("--compare", "verify_compare", 2), ("--commitment", "verify_commitment", 1),
                  ("--challenge", "verify_challenge", 1), ("--report", "verify_report", 0),
-                 ("--recipe", "verify_recipe", 1), ("--show-paths", "verify_show_paths", 0))
+                 ("--recipe", "verify_recipe", 1), ("--show-paths", "verify_show_paths", 0),
+                 # audit deleted-api-audit P1: the old `verify --check MODEL [--inputs F] [--method M] [--estimator C]`
+                 # (v0.9.0 __main__.py:376-445), the core's verify_check_model (recipe/check_model_entry.mojo)
+                 ("--check", "verify_check_model", 1))
 #: an option whose old flag is not its param's name (W-VC4)
 CLI_FLAGS = {"as_json": "--json", "challenge_from_a": "--challenge-from", "from_doc": "--from"}
 #: lane verify-in-core (2026-12-08): the old `verify` profile switches (bindings/mojolearn/_verification_profiles.py:
@@ -3355,7 +3453,8 @@ def main_py(plans):
            "`verify [--lanes L] [--units U] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane (--all,",
            "--classic and --neural too; --coverage lists the core's coverage); a selector",
            "(--tamper-test, --cross-check SCOPE, --compare A B, --commitment DOC, --challenge DOC --challenge-from A B,",
-           "--report, --recipe RECIPE, --show-paths [LANES] [--from DOC]) runs that check; env, check-fixture, install-reference, identity, verify-model,",
+           "--report, --recipe RECIPE, --show-paths [LANES] [--from DOC], --check MODEL [--inputs FILE] [--method M]",
+           "[--estimator CLASS] [--sha256 HEX]) runs that check; env, check-fixture, install-reference, identity, verify-model,",
            "verify-generation, verify-causal-lm, verify-graph, verify-distributed-program, verify-partitioned-program and",
            "conformance export / validate / diff run theirs. The core runs and judges; this prints its lines.",
            "`cross-vendor coordinator --workers N --shards K --steps N [--host HOST] [--port PORT] [--log PATH]",

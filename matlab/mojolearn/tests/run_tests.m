@@ -37,7 +37,7 @@ saved = warning();
 cleanup = onCleanup(@() warning(saved));
 % the core's warnings (a small fixture warns as Python does: Nystroem's n_components > n_samples) are not test output
 for w = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', 'DeprecationWarning', ...
-         'ComplexWarning', 'NumericProfileSpeedWarning', 'Warning'}
+         'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning', 'Warning'}
     warning('off', ['mojolearn:' w{1}]);
 end
 column = struct('device', 'cpu', 'vendor', 'cpu', 'numeric_mode', 'identical');
@@ -216,11 +216,11 @@ check(n.kind == CELLS && n.feature == 6 && isequal(n.tags, uint8([3; 0; 3])) && 
 expect_error(@() mojolearn.internal.mojolearn_mex('table_describe', struct('mojolearn_table', true)), 'table');
 end
 
-% lane forms-c (capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* 1 .. 7): each category is raised with its
+% lane forms-c (capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* 1 .. 8): each category is raised with its
 % Python warning class as the identifier
 function test_notice_words()
 words = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', 'DeprecationWarning', ...
-         'ComplexWarning', 'NumericProfileSpeedWarning'};
+         'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning'};
 for k = 1:numel(words)
     id = ['mojolearn:' words{k}];
     warning('error', id);  % (the warning raised as an error of its identifier, read below; off again after)

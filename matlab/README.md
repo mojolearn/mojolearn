@@ -101,7 +101,7 @@ s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function:
   `mojolearn:TypeError`, `mojolearn:AttributeError`, ...); the core's warnings are MATLAB warnings
   with the Python warning class as the identifier (`mojolearn:UserWarning`, `mojolearn:RuntimeWarning`,
   `mojolearn:UndefinedMetricWarning`, `mojolearn:DataConversionWarning`, `mojolearn:DeprecationWarning`,
-  `mojolearn:ComplexWarning`, `mojolearn:NumericProfileSpeedWarning`).
+  `mojolearn:ComplexWarning`, `mojolearn:NumericProfileSpeedWarning`, `mojolearn:FitFailedWarning`).
 - **Lifetime.** A model is a handle object that owns the core's state and frees it once (`delete(m)`, or when its
   last reference goes). A model saved to a MAT file loads without its native state; save a fitted model with
   `bytes = m.save_model()` (or `m.save_model(file)`), the same file the Python package writes, and load it with

@@ -78,7 +78,16 @@
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "score": "member"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F32[n,k]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F32[n,k]",
+         "fit_keywords_of": "estimator",
+         "params": [
+           {"name": "feature_importances", "type": "truthy", "default": false,
+            "pack": {"option": 0},
+            "kind_texts": ["feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request"],
+            "stage": "fit_xy", "value": "bool",
+            "doc": "A forest estimator's request to compute ``feature_importances_`` in the final fit."}
+         ],
+         "note": "lane deleted-api-audit: fit's keywords too (the old package's RFE.fit_transform(X, y, **fit_params) handed them to fit: bindings/mojolearn/_prep_encode.py:43 at e8b04101e1^, as scikit-learn's TransformerMixin does), option word 0 and the nested estimator's forwarded fit keywords as fit's (core/member_host_door.mojo `_fit_keyword_method` finds this method by its fit_output)."},
         {"name": "get_support", "op": "PREDICT", "query": 0, "inputs": [], "outputs": [{"name": "support", "kind": "data", "dtype": "U8", "block": "FAMILY+21", "doc": "Mask of the selected features (bool)."}],
          "python_flags": {"flags": [{"name": "indices", "method": "get_support_indices", "returns": ["indices"]}]},
          "note": "lane lack-a2: Python's get_support(indices=False) (scikit-learn's SelectorMixin): the RFE kind's query 0 checks the fit (ensemble/ensemble_member.mojo `_call_rfe`), its RESULT the export block META_BLOCK_RFE_MASK (bool bytes of support_); indices=True is the method get_support_indices (python_flags, WIRING W2: one flag, one returned value)"},

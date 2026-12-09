@@ -682,6 +682,12 @@ def schema_feature_names_read(record: MemberSchemaRecord) raises -> SchemaAttrib
     return _text_read(shown^)
 
 
+def schema_text_read(var shown: List[UInt8]) -> SchemaAttributeRead:
+    """`_text_read` for a reserved attribute answered outside this module (core/model_sha256.mojo's model_sha256):
+    the NUL-ended UTF-8 values `shown` as the one TEXT form. Once per read."""
+    return _text_read(shown^)
+
+
 def _text_read(var shown: List[UInt8]) -> SchemaAttributeRead:
     """A TEXT attribute (or item) the read owns: its NUL-ended UTF-8 values `shown`, as rows 1 x cols = their byte
     count (every NUL counted) of MEMBER_U8 with `text` set (the C library answers MOJOLEARN_DTYPE_TEXT). The one form

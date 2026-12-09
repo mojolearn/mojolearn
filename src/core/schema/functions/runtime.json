@@ -187,7 +187,7 @@
       "dims": {"m": null},
       "arrays": [
         {"name": "gpu", "role": "data", "list": true, "any_rank": true, "min_items": 0, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8"], "shape": "[...]", "pack": {"address": 4}, "doc": "The GPU side's outputs, in the call's output order, each in its own dtype (never cast)."},
-        {"name": "cpu", "role": "data", "list": true, "any_rank": true, "min_items": 0, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8"], "shape": "[...]", "pack": {"address": 5}, "doc": "The CPU side's outputs, in the same order."}
+        {"name": "cpu", "role": "data", "list": true, "python_list": true, "any_rank": true, "min_items": 0, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8"], "shape": "[...]", "pack": {"address": 5}, "doc": "The CPU side's outputs, in the same order."}
       ],
       "params": [],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "65536", "count": "result", "doc": "The JSON text of the verdict: an object with verdict, match, outputs, elements, first, gpu and cpu."}],

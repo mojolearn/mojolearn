@@ -151,11 +151,11 @@ func TestYMatrixMarksAMatrixYOnly(t *testing.T) {
 // Today's notice categories are named as Python names them.
 func TestNoticeCategories(t *testing.T) {
 	want := []string{"Warning", "UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning",
-		"DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning"}
+		"DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning"}
 	got := []string{categoryName(0), categoryName(1), categoryName(2), categoryName(3), categoryName(4),
-		categoryName(5), categoryName(6), categoryName(7)}
+		categoryName(5), categoryName(6), categoryName(7), categoryName(8)}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("categories 0 .. 7 are %v; want %v", got, want)
+		t.Errorf("categories 0 .. 8 are %v; want %v", got, want)
 	}
 }
 

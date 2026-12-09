@@ -22,7 +22,7 @@
         {"on": 0, "method": "capture", "values": [{"key": "inputs", "ref": "g_bx"}, {"key": "inputs", "ref": "g_gy"}, {"key": "outputs", "ref": "g_gx"}], "as": "g_b"}
       ], "values": [{"key": "forward", "ref": "g_f"}, {"key": "backward", "ref": "g_b"}, {"key": "saved", "kind": "int", "integer": 1}, {"key": "outputs", "kind": "int", "integer": 1}, {"key": "raise_exception", "kind": "bool", "integer": 0}], "arrays": [{"key": "inputs", "dtype": "F32", "rows": 2, "cols": 2, "shape": [2, 2], "data": [0.5, -0.25, 0.75, 1.0]}], "digest": "result"}},
       "arrays": [
-        {"name": "inputs", "role": "input", "dtypes": ["F32", "F64", "F16", "I32", "I64", "U8"], "shape": "[...]", "list": true, "any_rank": true, "pack": {"address": 0}, "doc": "One array per input of the forward program, of its captured rank (an integer array for an input made with Session.ids, which takes no gradient and is not checked)."}
+        {"name": "inputs", "role": "input", "dtypes": ["F32", "F64", "F16", "I32", "I64", "U8"], "shape": "[...]", "list": true, "python_list": true, "any_rank": true, "pack": {"address": 0}, "doc": "One array per input of the forward program, of its captured rank (an integer array for an input made with Session.ids, which takes no gradient and is not checked)."}
       ],
       "aux_counts": [{"address": 2, "count": {"int": 5}}],
       "params": [
@@ -32,7 +32,7 @@
         {"name": "backward", "type": "estimator", "required": true, "default": null, "pack": {"int": 1}, "fitted": "borrow",
          "kind_texts": ["TypeError: gradcheck: backward must be a Program", "TypeError: gradcheck: backward must be a Program", "TypeError: gradcheck: backward must be a Program", "TypeError: gradcheck: backward must be a Program", "TypeError: gradcheck: backward must be a Program"],
          "stage": "construct", "value": "estimator", "doc": "The backward Program, as passed to Session.custom_op."},
-        {"name": "saved", "type": "int_list", "default": [], "pack": {"address": 2}, "scalar_as_list": "all",
+        {"name": "saved", "type": "int_list", "default": [], "default_python": "()", "pack": {"address": 2}, "scalar_as_list": "all",
          "element_text": "TypeError: saved must be an integer",
          "kind_texts": ["", "TypeError: saved must be an integer", "TypeError: saved must be an integer", "TypeError: saved must be an integer", "TypeError: object of type 'NoneType' has no len()"],
          "stage": "construct", "value": "list", "doc": "As in Session.custom_op: the forward outputs kept for the backward."},

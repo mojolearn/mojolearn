@@ -121,9 +121,9 @@ const _SPARSE_ONE_BASED = Int64(1)
 # (`_Sparse`'s last three fields); the core refuses a short array in words before reading it
 const _SPARSE_COUNTED = Int64(8)
 const _VENDORS = (:cpu, :metal, :cuda, :hip)
-# the Python warning class of each MOJOLEARN_NOTICE_CATEGORY_* word (capi/mojolearn_estimators.h, 1 .. 7)
+# the Python warning class of each MOJOLEARN_NOTICE_CATEGORY_* word (capi/mojolearn_estimators.h, 1 .. 8)
 const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning, :DataConversionWarning,
-                            :DeprecationWarning, :ComplexWarning, :NumericProfileSpeedWarning)
+                            :DeprecationWarning, :ComplexWarning, :NumericProfileSpeedWarning, :FitFailedWarning)
 # ABI 15 (lane forms-c; capi/mojolearn_core.h "A TABLE X"): the table X's words (`_table_arg`)
 const _X_TABLE = Int64(8192)                # x_dtype: x is a mojolearn_table (6 words) of mojolearn_column pieces
 const _TABLE_WORDS = 6

@@ -1510,8 +1510,9 @@ def _cross_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if len(failed) > 0:
         if len(failed) == k:
             raise Error(msel_all_fits_failed_words(k, failed))
-        # scikit-learn's FitFailedWarning (a RuntimeWarning subclass: category 2)
-        fields.notice(2, msel_some_fits_failed_words(k, failed, String(error_score)))
+        # scikit-learn's FitFailedWarning: its own category 8 (core/member_notice_text.mojo
+        # MEMBER_NOTICE_CATEGORY_FIT_FAILED; lane deleted-api-audit: it was 2, RuntimeWarning, its base class)
+        fields.notice(8, msel_some_fits_failed_words(k, failed, String(error_score)))
     var address = fields.alloc(0, [k])
     unsafe_memcpy(dest=ParU8P(unsafe_from_address=address), src=ParU8P(unsafe_from_address=Int(scores.unsafe_ptr())),
                   count=8 * k)

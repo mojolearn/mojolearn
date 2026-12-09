@@ -278,7 +278,7 @@
         {"name": "startprob_", "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "The start probabilities."},
         {"name": "transmat_", "block": "FAMILY+1", "shape": "[k,k]", "dtype": "F64", "doc": "Row i is the distribution of the next state after state i."},
         {"name": "means_", "block": "FAMILY+2", "shape": "[k,d]", "dtype": "F64", "doc": "The mean of each state."},
-        {"name": "covars_", "block": "FAMILY+3", "shape": "[k,q]", "dtype": "F64", "doc": "The covariance matrices (diagonal), hmmlearn's (K, D, D) form flattened to K rows of D*D, row-major."},
+        {"name": "covars_", "block": "FAMILY+3", "shape": "[k,d,d]", "dtype": "F64", "doc": "The covariance matrix of each state (diagonal), hmmlearn's (n_components, n_features, n_features) form.", "note": "audit deleted-api-audit: the old package's covars_ was (n_components, n_features, n_features) as hmmlearn's (bindings/mojolearn/_seqmc_hmm.py:300 at e8b04101e1^); the block keeps K rows of D*D and the core presents it rank 3 over the fitted features (core/member_schema_run.mojo SCHEMA_RANK3_FEATURES), as GaussianMixture's covariances_; it was presented [k, D*D]."},
         {"name": "n_features", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The number of features the model emits."},
         {"name": "monitor_history_", "block": "FAMILY+4", "shape": "[h]", "dtype": "F64", "doc": "ConvergenceMonitor.history: the log-likelihoods of the last two iterations (two or fewer)."},
         {"name": "monitor_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "ConvergenceMonitor.iter: iterations made."},
@@ -350,14 +350,14 @@
          "output": "self"}
       ],
       "attributes": [
-        {"name": "logLt_", "block": "FAMILY", "shape": "[b]", "dtype": "F64", "doc": "Estimate of the log-likelihood of each filter's data (a float in Python for one filter)."},
-        {"name": "logLts_", "block": "FAMILY+1", "shape": "[b,t]", "dtype": "F64", "doc": "The estimate after each step, one row per filter."},
-        {"name": "ESSs_", "block": "FAMILY+2", "shape": "[b,t]", "dtype": "F64", "doc": "Effective sample size of the weights each step's resampling decision used."},
-        {"name": "rs_flags_", "block": "FAMILY+3", "shape": "[b,t]", "dtype": "I64", "doc": "1 where the filter resampled."},
+        {"name": "logLt_", "block": "FAMILY", "shape": "[s]", "scalar_when_one": true, "dtype": "F64", "doc": "Estimate of the log-likelihood of each filter's data (a float for one filter).", "note": "audit deleted-api-audit: the old package's 'float, or Array of shape (n_filters,)' (bindings/mojolearn/_seqmc_pf.py:218 at e8b04101e1^); s (the filters, one per series) so rank_by_y may drop it below; with no y the fit's y is never a matrix, so ONE filter (data (T,) or (T, dy)) reads as the old 1-D forms."},
+        {"name": "logLts_", "block": "FAMILY+1", "shape": "[s,t]", "rank_by_y": true, "dtype": "F64", "doc": "The estimate after each step, one row per filter ((T,) for one filter)."},
+        {"name": "ESSs_", "block": "FAMILY+2", "shape": "[s,t]", "rank_by_y": true, "dtype": "F64", "doc": "Effective sample size of the weights each step's resampling decision used ((T,) for one filter)."},
+        {"name": "rs_flags_", "block": "FAMILY+3", "shape": "[s,t]", "rank_by_y": true, "dtype": "I64", "doc": "1 where the filter resampled ((T,) for one filter)."},
         {"name": "means_", "block": "FAMILY+4", "shape": "[r,x]", "dtype": "F64", "doc": "Weighted mean of the state after each step, (n_filters * T) x dx."},
         {"name": "vars_", "block": "FAMILY+5", "shape": "[r,x]", "dtype": "F64", "doc": "Weighted variance of the state after each step, (n_filters * T) x dx."},
         {"name": "X_", "block": "FAMILY+6", "shape": "[p,x]", "dtype": "F64", "doc": "The final particles, (n_filters * N) x dx."},
-        {"name": "lw_", "block": "FAMILY+7", "shape": "[b,n]", "dtype": "F64", "doc": "Their log-weights, normalized so that their exponentials sum to one, one row per filter."}
+        {"name": "lw_", "block": "FAMILY+7", "shape": "[s,n]", "rank_by_y": true, "dtype": "F64", "doc": "Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter)."}
       ]
     },
     {
@@ -468,14 +468,14 @@
         {"name": "dt", "type": "number", "default": 1.0, "pack": {"word": 3}, "text_read": "float", "text_read_door": true,
          "kind_texts": ["", "", "", "ValueError: BearingsOnly: dt must be a number", "ValueError: BearingsOnly: dt must be a number", "ValueError: BearingsOnly: dt must be a number", "ValueError: BearingsOnly: dt must be a number", "ValueError: BearingsOnly: dt must be a number"],
          "stage": "construct", "value": "float", "doc": "The length of a step."},
-        {"name": "x0", "type": "numbers", "default": [0.0, 0.4, 0.0, -0.05], "length": 4, "pack": {"words": 4},
+        {"name": "x0", "type": "numbers", "default": [0.0, 0.4, 0.0, -0.05], "default_python": "(0.0, 0.4, 0.0, -0.05)", "length": 4, "pack": {"words": 4},
          "length_text": "ValueError: BearingsOnly: x0 must have shape (4,)",
          "kind_texts": ["ValueError: BearingsOnly: x0 must have shape (4,)", "ValueError: BearingsOnly: x0 must have shape (4,)", "ValueError: BearingsOnly: x0 must have shape (4,)", "ValueError: BearingsOnly: x0 must have shape (4,)", "ValueError: BearingsOnly: x0 must have shape (4,)", "", "", "ValueError: BearingsOnly: x0 must have shape (4,)"],
          "stage": "construct", "value": "tuple", "doc": "Mean of the initial state (x, y, vx, vy)."},
-        {"name": "sigma0", "type": "number_list", "default": [0.5, 0.3, 0.005, 0.01], "scalar_as_list": "all", "pack": {"count_tail": 10},
+        {"name": "sigma0", "type": "number_list", "default": [0.5, 0.3, 0.005, 0.01], "default_python": "(0.5, 0.3, 0.005, 0.01)", "scalar_as_list": "all", "pack": {"count_tail": 10},
          "kind_texts": ["", "", "", "ValueError: BearingsOnly: sigma0 must be a number or four numbers", "ValueError: BearingsOnly: sigma0 must be a number or four numbers", "", "", "ValueError: BearingsOnly: sigma0 must be a number or four numbers"],
          "stage": "construct", "value": "float|tuple", "doc": "Standard deviations of the initial state (independent coordinates): one number or four."},
-        {"name": "sensor", "type": "numbers", "default": [0.0, 0.0], "length": 2, "pack": {"words": 8},
+        {"name": "sensor", "type": "numbers", "default": [0.0, 0.0], "default_python": "(0.0, 0.0)", "length": 2, "pack": {"words": 8},
          "length_text": "ValueError: BearingsOnly: sensor must be two numbers (x, y)",
          "kind_texts": ["ValueError: BearingsOnly: sensor must be two numbers (x, y)", "ValueError: BearingsOnly: sensor must be two numbers (x, y)", "ValueError: BearingsOnly: sensor must be two numbers (x, y)", "ValueError: BearingsOnly: sensor must be two numbers (x, y)", "ValueError: BearingsOnly: sensor must be two numbers (x, y)", "", "", "ValueError: BearingsOnly: sensor must be two numbers (x, y)"],
          "stage": "construct", "value": "tuple", "doc": "Position of the sensor."}

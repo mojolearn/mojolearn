@@ -2335,8 +2335,8 @@ struct Warning {
     std::string text;
 
     /// Python's class of the warning (MOJOLEARN_NOTICE_CATEGORY_*, capi/mojolearn_estimators.h): "UserWarning",
-    /// "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning", "DeprecationWarning", "ComplexWarning" or
-    /// "NumericProfileSpeedWarning", else "Warning".
+    /// "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning", "DeprecationWarning", "ComplexWarning",
+    /// "NumericProfileSpeedWarning" or "FitFailedWarning", else "Warning".
     const char *category_name() const noexcept {
         switch (category) {
         case MOJOLEARN_NOTICE_CATEGORY_USER:
@@ -2353,6 +2353,8 @@ struct Warning {
             return "ComplexWarning";
         case MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED:
             return "NumericProfileSpeedWarning";
+        case MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED:
+            return "FitFailedWarning";
         default:
             return "Warning";
         }

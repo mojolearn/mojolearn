@@ -30,7 +30,7 @@
           "doc": "Numeric mode; None uses the library default."
         },
         {
-          "name": "quantile_range", "type": "numbers", "default": [25.0, 75.0], "length": 2,
+          "name": "quantile_range", "type": "numbers", "default": [25.0, 75.0], "default_python": "(25.0, 75.0)", "length": 2,
           "kind_texts": ["TypeError: RobustScaler quantile_range requires native sequence metadata", "TypeError: RobustScaler quantile_range requires native sequence metadata", "TypeError: RobustScaler quantile_range requires native sequence metadata", "", "TypeError: RobustScaler quantile_range requires native sequence metadata", ""],
           "length_text": "RobustScaler quantile_range must contain two values",
           "element_range": {"min": 0.0, "max": 100.0, "nondecreasing": true, "nan_refused": true, "text": "mojolearn: invalid quantile range {repr}", "text_no_repr": "mojolearn: invalid quantile range"},

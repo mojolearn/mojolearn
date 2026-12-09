@@ -484,6 +484,10 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a 
                   # audit-p3-m-gp R2-4: a SPEC value Python spells as an operator ("Kernel.__add__"): no class whose
                   # signature could be read
                   "python_operator",
+                  # lane deleted-api-audit: an immutable SPEC record Python compares and hashes by its parameters (the
+                  # old ByteLanguageModelConfig.__eq__ / __hash__, bindings/mojolearn/_byte_lm_config.py:90-94 at
+                  # e8b04101e1^): true
+                  "python_value_object",
                   # W1C-CORE's (M-MANI SN3): the aux array a transformer's member reads lent in call.eval_x
                   # ("eval_x"; SchemaEstimator.aux_eval_x)
                   "aux_slot",
@@ -869,6 +873,9 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # condition read as None (when_word's None form); an empty read None. A rank-3 attribute's extents
                   # from the state's words ({"lead_word": k} or {"middle_pow2_of": "<scalar attribute>"}).
                   "scalar_when_one", "rank_by_y", "none_unless_word", "none_when_empty", "rank3",
+                  # audit deleted-api-audit: the LAST (target) axis dropped after a fit on a vector y ("[n,t]":
+                  # KernelRidge dual_coef_)
+                  "rank_by_y_last",
                   # lane parity-wiring (manifest only; tools/ops/adapter_templates/plan.py `container_of`): THE
                   # CONTAINER a language presents the read in, decided once in the plan: "tuple" | "list" | "dict"
                   # (with "item_types": the Python type of each element, cycled: ["int", "float"] fit_loop_, ["int"]
@@ -888,7 +895,8 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   "shape_block"}
 #: lane parity-wiring: SchemaAttribute.present_bits by schema key (core/member_schema_types.mojo SCHEMA_PRESENT_*), and
 #: SchemaAttribute.rank3_kind by "rank3" key (SCHEMA_RANK3_*)
-PRESENT_BITS = {"scalar_when_one": 1, "rank_by_y": 2, "none_unless_word": 4, "none_when_empty": 8}
+PRESENT_BITS = {"scalar_when_one": 1, "rank_by_y": 2, "none_unless_word": 4, "none_when_empty": 8,
+                "rank_by_y_last": 16}
 RANK3_KINDS = {"lead_word": 1, "middle_pow2_of": 2}
 #: lane parity-wiring: the containers an attribute / output may be presented in, and their element types
 CONTAINERS = ("tuple", "list", "dict",
@@ -2414,6 +2422,8 @@ def check_estimator(e, file_doc):
                                    or e.get("role") != "spec"):
         problem(where, "python_operator is \"<Class>.__<op>__\", the operator a SPEC value is spelled with "
                        "(audit-p3-m-gp R2-4)")
+    if "python_value_object" in e and (e["python_value_object"] is not True or e.get("role") != "spec"):
+        problem(where, "python_value_object takes true, on a SPEC class (lane deleted-api-audit)")
     if "added_at_import" in e:
         added = e["added_at_import"]
         if not isinstance(added, list) or not all(a in names for a in added):
@@ -3492,11 +3502,13 @@ def check_attribute(e, a, where):
     if "none_sentinel" in a and (not _is_int(a["none_sentinel"]) or "block" not in a):
         problem(w, "none_sentinel is the integer an adapter answers as None, on a block attribute")
     # lane parity-wiring (wave 3): the core's presented forms and the plan's containers
-    for key in ("scalar_when_one", "rank_by_y", "none_when_empty", "container_rows"):
+    for key in ("scalar_when_one", "rank_by_y", "none_when_empty", "container_rows", "rank_by_y_last"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
     if a.get("rank_by_y") and not str(a.get("shape", "")).startswith(("[t", "[s")):
         problem(w, "rank_by_y drops the target (or series) axis: the shape leads with t or s (\"[t,d]\" / \"[s]\")")
+    if a.get("rank_by_y_last") and not str(a.get("shape", "")).endswith(",t]"):
+        problem(w, "rank_by_y_last drops the target axis: the shape ends with t (\"[n,t]\")")
     if "none_unless_word" in a:
         # (round 2: a list of up to two conditions, OR-ed: StandardScaler mean_)
         conds = a["none_unless_word"] if isinstance(a["none_unless_word"], list) else [a["none_unless_word"]]
@@ -3834,12 +3846,22 @@ def constant_rows_value(rows, w):
 
 
 def manifest_constants(constants):
-    """The manifest's "constants" (C_LIBRARY_PASS3_SPEC.md 5.5): name, module, value, doc (and form)."""
+    """The manifest's "constants" (C_LIBRARY_PASS3_SPEC.md 5.5): name, module, value, doc (and form).
+
+    lane deleted-api-audit: "also_modules", the other public submodules the old package held the constant in (the
+    public layout keyed by its dotted path, as a submodule's function: models.FAMILIES also models.config.FAMILIES,
+    models.PATTERNS also models.tokenizer.PATTERNS), when the layout names any; adapters lay the same value out there
+    too (Python: the same name in each module)."""
     out = []
+    layout = public_layout()
     for c in constants:
         entry = {"module": c["module"], "name": c["name"], "value": c["value"], "doc": c["doc"]}
         if c.get("form", "value") != "value":
             entry["form"] = c["form"]
+        key = "%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]
+        also = [m for m in layout.get(key, ()) if m != c["module"]]
+        if also:
+            entry["also_modules"] = also
         out.append(entry)
     return out
 
@@ -6392,9 +6414,13 @@ def functions_manifest(functions):
     layout = public_layout()
     paths = {f["path"] for f in out}
     for k, f in enumerate(out):
-        if f["module"] or "." in f["name"]:
+        if "." in f["name"]:
             continue
-        also = [m for m in layout.get(f["name"], ()) if "%s.%s" % (m, f["name"]) not in paths]
+        # lane deleted-api-audit: a SUBMODULE's function the old package also held in another submodule
+        # (models.plan_for, also models.config.plan_for: bindings/mojolearn/models/config.py __all__ at e8b04101e1^) is
+        # keyed by its dotted path in the layout; a top-level one by its name, as before
+        key = f["path"] if f["module"] else f["name"]
+        also = [m for m in layout.get(key, ()) if m != f["module"] and "%s.%s" % (m, f["name"]) not in paths]
         if also:
             out[k] = dict(f, also_modules=also)
     return out
@@ -6451,6 +6477,13 @@ def manifest_estimators(estimators):
            "estimators": []}
     layout = public_layout()
     formats = model_formats()
+    # lane deleted-api-audit: the SPEC classes a family spells with a Python operator (gp_kernels.json's Sum
+    # "Kernel.__add__", Product "Kernel.__mul__"): {family: {"__add__": "Sum", ...}}, given below to every SPEC class
+    # of that family as "python_operators" (the old package's Kernel.__add__ / __mul__ at e8b04101e1^)
+    operators = {}
+    for e in estimators:
+        if isinstance(e.get("python_operator"), str):
+            operators.setdefault(e["_family_name"], {})[e["python_operator"].split(".", 1)[1]] = e["name"]
     for e in estimators:
         by_name = {p["name"]: p for p in e["params"]}
         params = []
@@ -6524,6 +6557,12 @@ def manifest_estimators(estimators):
         # (audit-a3-rust SN6, audit-a3-python SN5: mojolearn_model_save serves it; its tag or null), the module-level
         # def that makes it (R2-F8b), a constructor taking the data (sigspec T1)
         entry["modules"] = estimator_modules(e, layout)
+        if e["role"] == "spec" and operators.get(e["_family_name"]):
+            entry["python_operators"] = dict(sorted(operators[e["_family_name"]].items()))
+        if e.get("python_value_object") is True:
+            # lane deleted-api-audit: Python compares and hashes it by its parameters, as one value with its aliases
+            # (LanguageModelConfig is ByteLanguageModelConfig): "python_value_object" the parent class's name
+            entry["python_value_object"] = e["_alias"]["of"] if "_alias" in e else e["name"]
         served, tag = formats.get(e["name"], (False, None))
         if not served and isinstance(e.get("model_file"), str):
             # lane wire-gen2 (nn2a2 W5): a class whose file the schema names (Sequential's MLCKPT01)

@@ -833,10 +833,11 @@ void table_x_and_todays_words() {
     }
     CHECK(refused);
 
-    // today's notice categories (MOJOLEARN_NOTICE_CATEGORY_* 4 .. 7)
+    // today's notice categories (MOJOLEARN_NOTICE_CATEGORY_* 4 .. 8)
     mojolearn::Warning w;
-    const char *names[] = {"DataConversionWarning", "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning"};
-    for (std::int64_t i = 0; i < 4; ++i) {  // driver-loop: over the four categories
+    const char *names[] = {"DataConversionWarning", "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning",
+                           "FitFailedWarning"};
+    for (std::int64_t i = 0; i < 5; ++i) {  // driver-loop: over the five categories
         w.category = MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION + i;
         CHECK(std::string(w.category_name()) == names[i]);
     }

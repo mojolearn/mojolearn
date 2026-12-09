@@ -68,7 +68,7 @@
         {"name": "score", "op": "SCORE", "score": "r2_weighted", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
-        {"name": "dual_coef_", "block": "FAMILY+1", "shape": "[n,t]", "dtype": "F32", "doc": "Dual coefficients, 1-D when y was 1-D."},
+        {"name": "dual_coef_", "block": "FAMILY+1", "shape": "[n,t]", "rank_by_y_last": true, "dtype": "F32", "doc": "Dual coefficients, 1-D when y was 1-D.", "note": "audit deleted-api-audit: rank_by_y_last gives the (n_samples,) form the doc states (scikit-learn's and the old package's); it was always (n_samples, n_targets)."},
         {"name": "X_fit_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training data, used by predict."},
         {"name": "info_", "block": "SCALARS", "at": 8, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Status of the factorization; always 0 on a fitted model."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."},

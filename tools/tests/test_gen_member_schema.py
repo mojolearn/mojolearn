@@ -1736,6 +1736,20 @@ def test_public_layout_and_admit_docs(tmp_path, monkeypatch):
     monkeypatch.setattr(gen, "_LAYOUT_TABLES", {})
     with pytest.raises(gen.SchemaError):
         gen.public_layout()
+    # lane deleted-api-audit: a submodule's function and a constant are keyed by their dotted path ("models.plan_for",
+    # "models.FAMILIES"), a top-level function by its name; the function's own module is never repeated
+    (layout_dir / "public_modules.json").write_text(json.dumps({"source": "s", "modules": {
+        "models.plan_for": ["models.config", "models"], "models.FAMILIES": ["models.config"],
+        "matmul": ["linalg"]}}))
+    monkeypatch.setattr(gen, "_LAYOUT_TABLES", {})
+    fns = [{"_manifest": {"name": "plan_for", "module": "models", "path": "models.plan_for"}},
+           {"_manifest": {"name": "matmul", "module": "", "path": "matmul"}},
+           {"_manifest": {"name": "matmul", "module": "linalg", "path": "linalg.matmul"}}]
+    out = gen.functions_manifest(fns)
+    assert out[0]["also_modules"] == ["models.config"] and "also_modules" not in out[1] and "also_modules" not in out[2]
+    consts = gen.manifest_constants([{"module": "models", "name": "FAMILIES", "value": 1, "doc": "d"},
+                                     {"module": "models", "name": "PATTERNS", "value": 2, "doc": "d"}])
+    assert consts[0]["also_modules"] == ["models.config"] and "also_modules" not in consts[1]
 
 
 def test_w2_offer_call_forms():

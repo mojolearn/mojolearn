@@ -275,6 +275,12 @@ def _check(a: _IntP, q: _IntP) raises -> String:
         raise problem^
 
 
+def check_state_text(a: _IntP, q: _IntP) raises -> String:
+    """`_check` for another entry that lays out THE REQUEST itself (recipe/check_model_entry.mojo: verify --check
+    MODEL, the state it loaded at q[7] and the rows it read at a[1]); the same body, nothing added. Once per check."""
+    return _check(a, q)
+
+
 def _free_twin(handle: Int):
     try:
         member_state_free(member_state_find(handle)[].family, handle)

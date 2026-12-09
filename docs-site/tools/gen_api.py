@@ -47,7 +47,7 @@ FAMILIES = [
     ("gaussian_process", "Gaussian processes", "Gaussian process regression and classification, with kernels.",
      ("gaussian_process",), ("GP",), set()),
     ("neighbors", "Neighbors and vector search", "Exact neighbors, IVF, CAGRA and quantized indexes for vector search.",
-     ("neighbors", "semi_supervised", "knn_graph", "neighbors_graph", "refine"), ("NEIGHBORS", "XNEIGHBORS"),
+     ("neighbors", "semi_supervised"), ("NEIGHBORS", "XNEIGHBORS"),
      {"IVFIndex", "IVFPQIndex", "IVFSQIndex", "IVFRaBitQIndex", "CagraIndex", "refine", "knn_graph",
       "neighbors_graph"}),
     ("clustering", "Clustering and mixture models", "K-means and its variants, density and hierarchical clustering, spectral clustering and Gaussian mixtures.",

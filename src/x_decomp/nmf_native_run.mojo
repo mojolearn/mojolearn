@@ -74,7 +74,9 @@ def nmf_fit_init(init: Int, nc: Int, n: Int, d: Int) raises -> Int:
     if code < 0:
         code = NMF_INIT_NNDSVDA if nc <= smaller else NMF_INIT_RANDOM
     if code != NMF_INIT_RANDOM and nc > smaller:
-        raise Error("init = 'nndsvd' can only be used when n_components <= min(n_samples, n_features)")
+        # (audit deleted-api-audit: scikit-learn's and the old package's ValueError; with no class word the adapters
+        # raised the core's generic error, a RuntimeError in Python)
+        raise Error("ValueError: init = 'nndsvd' can only be used when n_components <= min(n_samples, n_features)")
     return code
 
 
@@ -83,7 +85,9 @@ def nmf_check_custom(n: Int, d: Int, w_rows: Int, w_cols: Int, h_rows: Int, h_co
     `nmf_fit_transform`."""
     var nc = h_rows
     if w_rows != n or w_cols != nc or h_cols != d:
-        raise Error("NMF: W must be (n_samples, n_components) and H (n_components, n_features) for init='custom'")
+        # (the old package's ValueError: bindings/mojolearn/tests/test_nmf_native_boundary.py:215 at e8b04101e1^)
+        raise Error("ValueError: NMF: W must be (n_samples, n_components) and H (n_components, n_features) for "
+            + "init='custom'")
     return nc
 
 

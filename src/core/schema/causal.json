@@ -27,7 +27,7 @@
         {"name": "tol", "type": "ignored", "default": 0.0001, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Convergence tolerance of the solver."},
         {"name": "max_iter", "type": "ignored", "default": 1000, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Maximum number of solver iterations."},
         {"name": "fit_intercept", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether to fit an (unpenalized) intercept."},
-        {"name": "clip_bounds", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": [0.001, 0.999], "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "Predicted probabilities are clipped to [lower, upper], 0 < lower <= upper < 1."}
+        {"name": "clip_bounds", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": [0.001, 0.999], "default_python": "(0.001, 0.999)", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "Predicted probabilities are clipped to [lower, upper], 0 < lower <= upper < 1."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "note": "y is the treatment (0 or 1), read as given (float64)."},
@@ -64,7 +64,7 @@
         {"name": "estimand", "type": "ignored", "default": "ate", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str", "doc": "'ate' or 'att'."},
         {"name": "weighting", "type": "ignored", "default": "hajek", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str", "doc": "'hajek', 'horvitz_thompson' or 'stabilized'."},
         {"name": "propensity_model", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|str|None", "doc": "A LogisticRegression or LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression()."},
-        {"name": "clip_bounds", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": [0.001, 0.999], "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "Bounds the propensity scores are clipped to."},
+        {"name": "clip_bounds", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": [0.001, 0.999], "default_python": "(0.001, 0.999)", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "Bounds the propensity scores are clipped to."},
         {"name": "trim", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|None|tuple|list|array", "doc": "Trimming rule applied after clipping: None, 'crump' or a (lower, upper) band."},
         {"name": "alpha", "type": "ignored", "default": 0.05, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "float", "doc": "The confidence interval has level 1 - alpha."}
       ],

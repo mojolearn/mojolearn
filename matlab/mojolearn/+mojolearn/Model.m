@@ -1586,9 +1586,10 @@ classdef Model < handle
             % The core's warnings, raised as MATLAB warnings with their Python warning class
             % (mojolearn:UserWarning, mojolearn:RuntimeWarning, mojolearn:UndefinedMetricWarning,
             % mojolearn:DataConversionWarning, mojolearn:DeprecationWarning, mojolearn:ComplexWarning,
-            % mojolearn:NumericProfileSpeedWarning: capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* 1 .. 7).
+            % mojolearn:NumericProfileSpeedWarning, mojolearn:FitFailedWarning: capi/mojolearn_estimators.h
+            % MOJOLEARN_NOTICE_CATEGORY_* 1 .. 8).
             words = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', ...
-                     'DeprecationWarning', 'ComplexWarning', 'NumericProfileSpeedWarning'};
+                     'DeprecationWarning', 'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning'};
             for k = 1:numel(texts)
                 word = 'Warning';
                 if cats(k) >= 1 && cats(k) <= numel(words)

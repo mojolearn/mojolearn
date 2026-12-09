@@ -552,6 +552,15 @@ PYTHON_ONLY_KEYS = {
     # lane forms-c (today's additions, item 2)
     "python_shards": "Python's list of lists of shard arrays flattened into the C form's parts; every other "
                      "language passes the C form itself (the flat shard tensors and the counts param)",
+    # lane deleted-api-audit (the old package's layout and spellings, bindings/mojolearn at e8b04101e1^)
+    "also_modules": "Python's other import paths of one function or constant (the old package's submodules, "
+                    "models.config.plan_for); every other language names it once, by its own path",
+    "python_operators": "Python's operator spelling of a SPEC value (k1 + k2, k1 * k2 for the kernels); every other "
+                        "language constructs the named Sum / Product itself",
+    "python_list": "Python takes this ARRAY LIST as ONE positional list (the old signature f(data, *, ...)), not as "
+                   "*args; every other language passes the list as it always does",
+    "python_value_object": "Python's == and hash() of an immutable SPEC record by its parameters (a config); other "
+                           "languages compare the parameters they read back",
 }
 
 

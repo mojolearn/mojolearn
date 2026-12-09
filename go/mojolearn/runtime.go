@@ -2069,6 +2069,8 @@ func categoryName(category C.int64_t) string {
 		return "ComplexWarning"
 	case C.MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED:
 		return "NumericProfileSpeedWarning"
+	case C.MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED:
+		return "FitFailedWarning"
 	}
 	return "Warning"
 }

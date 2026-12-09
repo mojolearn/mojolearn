@@ -74,10 +74,10 @@
 
 # A WARNING of the core (a fit's notices, a RESULT's: mojolearn_estimator_notice / mojolearn_result_notice) raised with
 # its Python class as its first condition class (category 1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning,
-# 4 DataConversionWarning, 5 DeprecationWarning, 6 ComplexWarning, 7 NumericProfileSpeedWarning:
+# 4 DataConversionWarning, 5 DeprecationWarning, 6 ComplexWarning, 7 NumericProfileSpeedWarning, 8 FitFailedWarning:
 # MOJOLEARN_NOTICE_CATEGORY_* of capi/mojolearn_estimators.h), then "mojolearn_warning"; the text is the core's.
 .ml_warning_classes <- c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning",
-                         "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning")
+                         "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning")
 
 .ml_warn <- function(text, category = NA_integer_) {
   cls <- if (isTRUE(category >= 1L && category <= length(.ml_warning_classes))) .ml_warning_classes[[category]]

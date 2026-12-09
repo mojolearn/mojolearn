@@ -696,11 +696,11 @@ def table_x_in(mut call: MemberCall, family: Int, mut held: List[UInt64]) raises
 
 # ---- lane forms-c (item 2): the state's warnings, in the Mojo form (no warnings module: read, never raised)
 
-#: Python's warning class of each capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* (1 .. 7)
+#: Python's warning class of each capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* (1 .. 8)
 def notice_category_name(category: Int) -> String:
     """The Python warning class of a notice category (MOJOLEARN_NOTICE_CATEGORY_*): 1 UserWarning, 2 RuntimeWarning, 3
     UndefinedMetricWarning, 4 DataConversionWarning, 5 DeprecationWarning, 6 ComplexWarning, 7
-    NumericProfileSpeedWarning; any other "Warning"."""
+    NumericProfileSpeedWarning, 8 FitFailedWarning; any other "Warning"."""
     if category == 1:
         return String("UserWarning")
     if category == 2:
@@ -715,6 +715,8 @@ def notice_category_name(category: Int) -> String:
         return String("ComplexWarning")
     if category == 7:
         return String("NumericProfileSpeedWarning")
+    if category == 8:
+        return String("FitFailedWarning")
     return String("Warning")
 
 

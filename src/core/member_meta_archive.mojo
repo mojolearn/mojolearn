@@ -220,6 +220,16 @@ def meta_model_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state
     return n
 
 
+def meta_model_file_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
+    """The model file's bytes of a fitted state, built now and kept nowhere: the same choice and the same bytes as
+    `meta_model_save_into` (a META state made by name: `meta_archive_save`; any other: `archive_model_save`), for a
+    reader that wants the bytes themselves (core/model_sha256.mojo, audit deleted-api-audit P2). The record's kept
+    save bytes are neither read nor dropped. Once per ask."""
+    if (plan.family != MEMBER_FAMILY_ENSEMBLE and not _held_family(plan.family)) or not record.named():
+        return archive_model_save(plan, record, state)
+    return meta_archive_save(plan, record, state)
+
+
 def meta_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNamed:
     """mojolearn_model_load's body: a META file (its first 16 bytes) is loaded here (`meta_archive_load`), any other
     format by core/archive_member_entry.mojo `archive_model_load`. The caller mints the state's handle."""

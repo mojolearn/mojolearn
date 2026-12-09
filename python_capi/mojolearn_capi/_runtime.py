@@ -722,7 +722,9 @@ class CrossVendorMismatch(RuntimeError):
     refusal; parity-par W-PAR4)."""
 
 
-EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers"), "GradcheckError": ("ops",),
+# (lane deleted-api-audit: models.config held UnsupportedModel too, bindings/mojolearn/models/config.py __all__ at
+# e8b04101e1^; the module exists by then, laid out from the manifest's HFConfig / ModelPlan "modules")
+EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"), "GradcheckError": ("ops",),
                      "CrossVendorMismatch": ("cross_vendor",)}
 _EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
                       "CrossVendorMismatch": CrossVendorMismatch}
@@ -6548,6 +6550,11 @@ def _warning_class(category):
         return getattr(getattr(module, "exceptions", module), "ComplexWarning", ComplexWarning)
     if category == 7:
         return NumericProfileSpeedWarning  # (lane old-python-core r2 F9: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED)
+    if category == 8:
+        # (lane deleted-api-audit: MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED) scikit-learn's FitFailedWarning when scikit-learn
+        # is imported, else RuntimeWarning, its base class: the old package's bindings/msel_common_door.mojo:125-135
+        module = sys.modules.get("sklearn.exceptions")
+        return getattr(module, "FitFailedWarning", RuntimeWarning)
     return UserWarning
 
 
