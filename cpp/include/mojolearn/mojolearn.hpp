@@ -1692,6 +1692,15 @@ public:
         return v;
     }
 
+    /// A tuple of values of any kind (Python's tuple: a (host, port) pair, a digest's tuple), sent as ONE nested value
+    /// (MOJOLEARN_TREE_TUPLE; lane thin3-g1: Value::numbers is a tuple of numbers only).
+    static Value tuple(const std::vector<Value> &items) {
+        Value v;
+        v.tree_begin(MOJOLEARN_TREE_TUPLE, items.size());
+        for (const Value &x : items) v.tree_add(x);  // driver-loop: over the value's items (its structure, once)
+        return v;
+    }
+
     /// A dict of text keys and values of any kind (Python's dict: one dict of a param_grid, a settings dict), in this
     /// order, sent as ONE nested value (ABI 14, MOJOLEARN_VALUE_TREE).
     static Value map(const std::vector<std::pair<std::string, Value>> &entries) {

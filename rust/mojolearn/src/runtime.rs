@@ -1729,6 +1729,9 @@ pub enum Value {
     /// A list of values (ABI 14, MOJOLEARN_VALUE_TREE: Python's list; a param_grid's list of dicts, a candidate list):
     /// sent as ONE nested value the core reads (a grid's checks, a JSON-text parameter's text).
     List(Vec<Value>),
+    /// A tuple of values of any kind (MOJOLEARN_TREE_TUPLE: Python's tuple, a digest's tuple; lane thin3-g1:
+    /// [`Value::Numbers`] is a tuple of numbers only): sent as ONE nested value.
+    Tuple(Vec<Value>),
     /// A dict of text keys and values of any kind (ABI 14, MOJOLEARN_VALUE_TREE: one dict of a param_grid, a settings
     /// dict), in this order: sent as ONE nested value.
     Map(Vec<(String, Value)>),
@@ -1862,6 +1865,7 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
         }
         Value::Numbers(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, ""),
         Value::List(items) => (sys::MOJOLEARN_TREE_LIST, items.len(), 0, 0.0, ""),
+        Value::Tuple(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, ""),
         Value::Map(entries) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, ""),
         other => {
             return Err(Error::adapter("TypeError", format!("{other:?} is not a value the core takes inside a nested value")));
@@ -1881,7 +1885,7 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
                 tree_node(&Value::Float(*x), words, nums, texts, &mut Vec::new())?;
             }
         }
-        Value::List(items) => {
+        Value::List(items) | Value::Tuple(items) => {
             for x in items {
                 tree_node(x, words, nums, texts, nested)?;
             }
@@ -2463,8 +2467,8 @@ impl<'v> Packed<'v> {
                 self.owned_i64.push(lengths);
                 self.row(VALUE_BYTES, 0.0, items.len() as i64, b, ptr::null(), l);
             }
-            Value::List(_) | Value::Map(_) | Value::ByteString(_) | Value::BigInt(_) | Value::Record(..) | Value::Other(_)
-            | Value::ArrayItem(_) | Value::Tree(_) => {
+            Value::List(_) | Value::Tuple(_) | Value::Map(_) | Value::ByteString(_) | Value::BigInt(_) | Value::Record(..)
+            | Value::Other(_) | Value::ArrayItem(_) | Value::Tree(_) => {
                 // ABI 14 (lane adapters2; core-params W9): ONE TREE value: integers[i] the node count, handles[i] the
                 // node words, tuples[i] the node numbers, texts[i] the node texts back to back
                 let (mut words, mut nums, mut texts) = (Vec::new(), Vec::new(), Vec::new());
