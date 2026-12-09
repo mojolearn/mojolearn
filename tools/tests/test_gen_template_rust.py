@@ -140,15 +140,15 @@ def test_containers_are_rusts_vecs_tuples_pairs_and_csr():
              {"name": "graph_", "container": "csr", "csr_shape": ["n_", "n_"], "list": True, "dtype": "F32",
               "rank": 1, "shape": "[k]", "doc": "Graph."}]
     text = text_of(estimator([fit()], attrs))
-    assert "pub fn fit_loop_(&self) -> Result<(i64, f64)> {" in text
-    assert 'let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;' in text
-    assert "Ok((t[0] as i64, t[1]))" in text
-    assert "pub fn loss_curve_(&self) -> Result<Vec<f64>> {" in text
-    assert "pub fn runs_(&self) -> Result<Vec<(i64, i64, f64)>> {" in text and "tuple_rows::<3>(" in text
-    assert "pub fn fitters_(&self) -> Result<Vec<(i64, Estimator)>> {" in text
-    assert 'let keys = self.inner.attribute_matrix::<i64>(c"causes_")?.into_vec();' in text
+    # lane adapters-thin (K4, plan attribute "nested"): every container the core writes is ONE nested read
+    for a in ("fit_loop_", "loss_curve_", "runs_", "graph_"):
+        assert "pub fn %s(&self) -> Result<FunctionOutput> {" % a in text
+        assert 'self.inner.attribute_nested(c"%s")' % a in text
+    assert "tuple_of" not in text and "attribute_csr" not in text
+    # the one container the adapter still builds: a state attribute keyed by another (plan "keyed_states")
+    assert "pub fn fitters_(&self) -> Result<Vec<(f64, Estimator)>> {" in text
+    assert 'let keys = self.inner.attribute_matrix::<f64>(c"causes_")?.into_vec();' in text
     assert 'let values = self.inner.attr_estimators(c"fitters_")?;' in text and "dict_of(keys, values)" in text
-    assert 'self.inner.attribute_csr(c"graph_", [c"n_", c"n_"])' in text
 
 
 def test_function_forms_and_the_record_sent_as_its_parts():
@@ -162,9 +162,11 @@ def test_function_forms_and_the_record_sent_as_its_parts():
     text = rs.functions_text(manifest([], functions=[f]))
     assert "pub fn molecules_record(mut self, molecules_record: &'a Outputs) -> Self {" in text
     assert 'if let Some(a) = record_part(molecules_record, "atom_ptr") { call.array(c"atom_ptr", a); }' in text
-    assert ('FunctionCell::formed(c"chem.fp", &[], &[], &[OutputForm { name: "edges", items: &[], rows: false, '
-            'width: 0, by: "n_bins", minus: 1, ends: 0, ..OutputForm::BASE }, OutputForm { name: "band", '
-            'items: &["float"], rows: false, width: 0, by: "", minus: 0, ends: 0, ..OutputForm::BASE }]);') in text
+    # lane adapters-thin (K3): the split output is the core's (nested), its sizes output the core's (not offered); the
+    # band tuple stays the adapter's wrap this wave (plan output "container_form")
+    assert ('FunctionCell::formed(c"chem.fp", &[], &[], &[OutputForm { name: "edges", nested: true, '
+            '..OutputForm::BASE }, OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE }, OutputForm { '
+            'name: "band", items: &["float"], rows: false, width: 0, ..OutputForm::BASE }]);') in text
 
 
 def _fn(outputs):
@@ -188,11 +190,22 @@ def test_round2_state_family_and_handle_family():
     assert 'OutputForm { name: "cv", handle: true, handle_family: 7, given: "cv", ..OutputForm::BASE }' in text
 
 
-def test_round2_split_ends():
+def test_split_ends_are_the_cores():
+    # lane adapters-thin (K3 (a)): the cut, its ends and offsets are the core's; the adapter reads the output whole
     text = rs.functions_text(manifest([], functions=[_fn([
         {"name": "members", "kind": "data", "dtype": "I64", "split_by": "offsets", "split_ends": "offsets"},
         {"name": "offsets", "kind": "data", "dtype": "I64"}])]))
-    assert 'by: "offsets", minus: 0, ends: 2, ..OutputForm::BASE }' in text
+    assert 'OutputForm { name: "members", nested: true, ..OutputForm::BASE }' in text
+    assert 'OutputForm { name: "offsets", sizes: true, ..OutputForm::BASE }' in text
+    assert "ends:" not in text and "by:" not in text
+
+
+def test_list_form_companion_makes_the_result_call():
+    # lane adapters-thin (K2): the one-array method is unchanged, the companion makes the RESULT call
+    m = method("predict_proba", op="PREDICT_PROBA", split_by_attribute="n_classes_per_output_")
+    text = text_of(estimator([fit(), m]))
+    assert "-> Result<Vec<Matrix<" in text and "self.inner.call_list(" in text
+    assert "split_refuse" not in text and "PerOutput" not in text
 
 
 def test_x_table_reads_the_plan_key():
@@ -214,8 +227,7 @@ def test_round2_method_keys():
 def test_round2_python_only_containers_keep_the_read():
     a = {"name": "last_state", "container": "named", "item_keys": ["a"], "dtype": "F64", "rank": 1, "shape": "[1]",
          "doc": "S."}
-    assert rs.container_type(rs.plan.attribute_plan(a) if hasattr(rs.plan, "attribute_plan") else
-                             dict(a, container_form=rs.plan.container_of(a))) is None
+    assert rs.container_type(rs.plan.attribute_plan(a)) is None
 
 
 def test_named_value_is_any_value():

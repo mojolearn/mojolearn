@@ -562,8 +562,11 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
         // a TEXT field has no numbers (`same_bits` compares texts as texts below)
         // (adapters4: a fields-by-key output's fields are compared field by field by `same_bits`)
         FunctionOutput::Texts(_) | FunctionOutput::Text(_) | FunctionOutput::Fields(_) => Vec::new(),
-        // lane forms-a: a container's items and a split's parts are the output's elements in order
-        FunctionOutput::Parts(parts) => parts.iter().flat_map(|a| numbers(&FunctionOutput::Array(a.clone()))).collect(),
+        // lane adapters-thin: a nested list's / tuple's items (a split's parts, a container's items) in order
+        FunctionOutput::List(parts) | FunctionOutput::Tuple(parts) => parts.iter().flat_map(numbers).collect(),
+        FunctionOutput::Map(m) => m.iter().flat_map(|(_, o)| numbers(o)).collect(),
+        FunctionOutput::Sparse(s) => s.data.clone(),
+        FunctionOutput::None => Vec::new(),
         FunctionOutput::Items(items) => items.iter().map(item_number).collect(),
         FunctionOutput::Rows(rows) => rows.iter().flatten().map(item_number).collect(),
         // lane forms-a round 2: a flag is its 0 / 1; states and a given object have no numbers

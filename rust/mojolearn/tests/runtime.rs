@@ -381,7 +381,7 @@ fn an_attribute_by_name_and_an_unknown_one() -> TestResult {
 /// constant and a construction value as attributes, digest of a value of any structure).
 #[test]
 fn the_second_wave_forms() -> TestResult {
-    use mojolearn::{ArrayRef, ConstantLR, DigestValue, SGD};
+    use mojolearn::{ArrayRef, ConstantLR, TreeArg, SGD};
     assert_eq!(
         Value::tuple_texts(&[&["w", "1"][..], &["b", "2"][..]]),
         Value::Texts(vec!["w\u{1f}1".to_owned(), "b\u{1f}2".to_owned()])
@@ -398,14 +398,16 @@ fn the_second_wave_forms() -> TestResult {
 
     assert_eq!(ConstantLR::builder().build()?.kind(), "constant");
 
+    // lane adapters-thin (row 6): digest(value) of any structure is ONE TREE (a Value) and the arrays its ArrayItem
+    // nodes index; the core writes the structure text
     let raw = [1u8, 2];
-    let value = DigestValue::List(vec![
-        DigestValue::None,
-        DigestValue::Int(3),
-        DigestValue::Text("ab".to_owned()),
-        DigestValue::Dict(vec![(DigestValue::Text("k".to_owned()), DigestValue::Array(ArrayRef::of(&raw, &[2])?))]),
+    let value = Value::List(vec![
+        Value::None,
+        Value::Int(3),
+        Value::Text("ab".to_owned()),
+        Value::Map(vec![("k".to_owned(), Value::ArrayItem(0))]),
     ]);
-    mojolearn::functions::digest(&value).call()?;
+    mojolearn::functions::digest(TreeArg::tree(&value, vec![ArrayRef::of(&raw, &[2])?])).call()?;
     Ok(())
 }
 

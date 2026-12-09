@@ -17,10 +17,12 @@ pub use estimators::*;
 pub use functions::{verify, verify_coverage, VerifyCoverageRow, VerifyRow};
 pub use runtime::{
     call_function, check_result_object, column, core_version, device_word, linked_library, ragged_bytes, AdmitOutput, AdmitResult, ArrayData, ArrayElement, ArrayRef, Attribute, Column,
-    ConstValue, DateTimes, Device, Dict, DigestValue, Element, Error, ErrorKind, Estimator, FunctionOutput, HeldArrays, Labels, Layout, Matrix,
+    ConstValue, DateTimes, Device, Dict, Element, Error, ErrorKind, Estimator, FunctionOutput, HeldArrays, Labels, Layout, Matrix,
     MatrixView, MatrixViewMut, MethodInfo, Mode, NdArray, Nested, Options, Output, Outputs, PackedText, ParamValue,
-    // lane adapter-split-key: a split method's answer, one column-major view per output
-    PerOutput,
+    // lane adapters-thin (row 6): digest(value)'s argument, an array or ONE TREE and its arrays
+    TreeArg,
+    // lane adapters-thin (leftover "iterated"): an answer read a window at a time (LeavePOut::split)
+    Windows,
     Params, Result, SavedState, SparseIndex, SparseMatrix, SparseOutput, StateRef, Target, TextLabels, Value, Vendor,
     View, Warning,
     WarningCategory,
