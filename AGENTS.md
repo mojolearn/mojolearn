@@ -775,6 +775,14 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 - **Subagent limits (Andrew, 2026-12-09).** Subagents cannot call any subagents. The orchestrator can call no
   more than 10 at once; the rest are queued and launched as one finishes. Subagents do not compile or measure.
   Every brief and spawn prompt carries these limits.
+- **Calling subagents is structured to avoid conflict and overlap (Andrew, 2026-12-09).** Before a lane is called,
+  the orchestrator names the files and directories it will change and checks them against every lane in flight. Work
+  that would conflict with or overlap a lane in flight waits until that lane has merged; conflicting changes are
+  never run side by side. Work that is split is split so that no two lanes edit the same files (for the adapters: by
+  language; for the core: by family or module).
+- **No new Python tests (Andrew, 2026-12-09).** The Python adapter is a thin wrapper. No lane writes a new Python
+  test file. What is missing from the old Python adapter goes into the core, and its check is a Mojo native check or
+  a verify lane.
 - **Final reply, short:** branch and head; one line per change with the cause as `file:line`; deletions; bit
   changes (and anything kept serial or duplicated to avoid one: there should be none); the A/B define; what it queued (box and id) and any RUN OWED; open doubts. No narrative, no diffs.
 - **Peer communication only for execution (Andrew, 2026-10-29).** Contact peers only to resolve ownership,

@@ -218,6 +218,8 @@ API_NOT_MEASURED = (
     ("mojolearn.verify*", "the verify command's own entries (a testing tool, never product work to time)"),
     ("mojolearn.conformance_*", "the cross-language conformance tooling; no compute"),
     ("mojolearn.check_verdict", "a verdict getter of the check tooling; no compute"),
+    ("mojolearn.adapters.single_cell.*", "the single-cell front-ends' plan and name lookups (which step, which slots, "
+                                         "name positions): call planning, no numeric work to race"),
     # lane verify-in-core round 3
     ("mojolearn.cross_vendor.trainer_state_hash", "the cross-vendor evidence's digest of a trainer's state (a SHA-256 "
                                                   "over its blocks): identity tooling, no product compute to time"),

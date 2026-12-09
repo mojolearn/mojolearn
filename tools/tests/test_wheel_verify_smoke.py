@@ -384,8 +384,10 @@ class AdaptersStep(unittest.TestCase):
     def test_default_steps_carry_adapters(self):
         text = SMOKE_SH.read_text()
         # both identical-mode sides: the core verify in place of the old lanes / frames / selftest steps
-        self.assertEqual(text.count("STEPS=${STEPS:-install,imports,core-verify,test-deps,tests,adapters}"), 2)
-        self.assertIn("STEPS=${STEPS:-install,imports,fast,test-deps,tests}", text)
+        # (audit deleted-api-audit P1: the check-model step, `verify --check MODEL`, in every default list)
+        self.assertEqual(
+            text.count("STEPS=${STEPS:-install,imports,core-verify,check-model,test-deps,tests,adapters}"), 2)
+        self.assertIn("STEPS=${STEPS:-install,imports,fast,check-model,test-deps,tests}", text)
 
 
 if __name__ == "__main__":

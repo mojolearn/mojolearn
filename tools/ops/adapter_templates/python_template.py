@@ -360,7 +360,7 @@ def default_name_lines(plans, in_functions):
     for name in sorted(_default_names(plans, set())):
         if name in ("_INF", "_NAN"):
             continue  # bound by every module's header
-        if name in constants and constants[name].get("form", "value") == "value":
+        if name in constants and (constants[name].get("form") or "value") == "value":  # (the plan carries form=None)
             out.append("%s = %s  # the public constant (its default here)" % (name, py_value(constants[name]["value"])))
         elif name in top_functions and not in_functions:
             out.append("from ._generated_functions import %s  # noqa: E402,F401 (the public function, a default here)"
