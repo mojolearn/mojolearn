@@ -56,6 +56,46 @@ def _align_space_signs(mut used: List[Float32], want: List[Float64], n: Int, k: 
                     used[at] = -used[at]
 
 
+def _drop_null(values: List[Float32], n: Int, k: Int, inner: Int, mask: Int) -> List[Float32]:
+    """audit native-fix3: the cells of the components NOT in `mask` (bit j: component j), laid out n x k x inner,
+    in order (the generator's NULLMASK: tools/oracle/gen_signal_csp.py `case` leaves the same components out)."""
+    var kept = List[Float32]()
+    for e in range(n):  # driver-loop: the epochs (a comparison copy)
+        for j in range(k):  # small-loop(the components)
+            if ((mask >> j) & 1) == 0:
+                for s in range(inner):  # driver-loop: the cells of one component (1, or T in csp_space)
+                    kept.append(values[(e * k + j) * inner + s])
+    return kept^
+
+
+def _null_power_check(x: List[Float32], filters: List[Float32], n: Int, c: Int, t: Int, k: Int, mask: Int,
+                      label: String) raises:
+    """audit native-fix3: the components the fixture leaves out (NULLMASK) carry no power in Mojolearn either, by the
+    generator's rule (`null_components`): every epoch's band power mean_t (f_j . x_e[:, t])^2 below float32's eps
+    times the largest band power of any of the first k components in any epoch. So the comparison still fails when
+    Mojolearn's filter of that component maps the data to real power."""
+    var power = List[Float64](length=n * k, fill=0.0)
+    var top = 0.0
+    for e in range(n):  # driver-loop: the epochs (the check's own band powers)
+        for j in range(k):  # small-loop(the components)
+            var acc = 0.0
+            for s in range(t):  # driver-loop: the times
+                var v = 0.0
+                for a in range(c):  # small-loop(the channels)
+                    v += Float64(filters[j * c + a]) * Float64(x[(e * c + a) * t + s])
+                acc += v * v
+            power[e * k + j] = acc / Float64(t)
+            if power[e * k + j] > top:
+                top = power[e * k + j]
+    var bound = top * 1.1920928955078125e-07  # float32's eps
+    for j in range(k):  # small-loop(the components)
+        if ((mask >> j) & 1) != 0:
+            for e in range(n):  # driver-loop: the epochs
+                require(power[e * k + j] < bound, label + ": component " + String(j) + " is powerless in the "
+                        + "reference (NULLMASK) but carries band power " + String(power[e * k + j]) + " in epoch "
+                        + String(e) + " (bound " + String(bound) + ")")
+
+
 def _run_xdawn(c: OracleCase) raises:
     """AUDIT (audit-new-csp): pyriemann's Xdawn: words N, C, T, K, NFILTER; inputs X and the class codes; outputs
     filters_, patterns_, evokeds_ (each row in the generator's canonical sign: the filter row's largest-magnitude
@@ -170,15 +210,23 @@ def _run_case(c: OracleCase) raises:
         tr.log = req.log != 0
         tr.dst = Int(feats.unsafe_ptr())
         csp_transform_host(tr, req.x, fit.filters, fit.mean, fit.std)
+        # audit native-fix3: the components the generator found powerless (NULLMASK) are checked powerless here
+        # too, then left out of mean_, std_ and transform on this side as on the fixture's
+        var mask = c.word("NULLMASK", 0)
+        var inner = req.t if req.transform_into == CSP_INTO_SPACE else 1
+        var kept_k = fit.k
+        if mask != 0:
+            _null_power_check(x, fit.filters, req.n, req.c, req.t, fit.k, mask, c.label())
+            for j in range(fit.k):  # small-loop(the components)
+                if ((mask >> j) & 1) != 0:
+                    kept_k -= 1
         results.append(widen(f))
         results.append(widen(p))
-        results.append(widen(fmean))
-        results.append(widen(fstd))
-        var used = List[Float32](length=words, fill=Float32(0))
-        for i in range(words):  # driver-loop: the transform's cells (a copy for the comparison)
-            used[i] = feats[i]
+        results.append(widen(_drop_null(fmean, 1, fit.k, 1, mask)))
+        results.append(widen(_drop_null(fstd, 1, fit.k, 1, mask)))
+        var used = _drop_null(feats, req.n, fit.k, inner, mask)
         if req.transform_into == CSP_INTO_SPACE and len(c.outs) > 4:
-            _align_space_signs(used, c.outs[4].want, req.n, fit.k, req.t)
+            _align_space_signs(used, c.outs[4].want, req.n, kept_k, req.t)
         results.append(widen(used))
         _ = x^
         _ = second^

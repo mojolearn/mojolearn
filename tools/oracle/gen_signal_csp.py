@@ -20,6 +20,16 @@ The words (the check maps them onto signal/csp.mojo's CspRequest):
   1 alternate); float REGV; input 1 the class codes 0 .. K-1 as float32 words (or SPoC's target);
   outputs slot 0 filters_ (canonical), slot 1 patterns_ (canonical), slot 2 mean_, slot 3 std_, slot 4
   transform(X) (flattened: N x k, or N x k x T for csp_space).
+  NULLMASK (written only when nonzero; audit native-fix3, 2026-12-09): bit j for each of the first k components that
+  carries no power on the data (`null_components`: its largest band power over the epochs below float32's eps times
+  the largest band power of any component and epoch: the reference's null direction of an average-referenced X).
+  Its band power is rounding on both sides (about e^-21 in float32, e^-64 in float64), so its log power, its mean_ /
+  std_ and its z-scored feature compare two roundings: slots 2, 3 and 4 hold the OTHER components only, and the
+  check drops the same components from Mojolearn's after checking that Mojolearn finds them powerless by the same
+  rule. filters_ and patterns_ stay whole (the null component's filter is a well-defined generalized eigenvector).
+  The component is found by its power, never by an index: SPoC sorts by |eigenvalue|, and the null direction's
+  eigenvalue is NOT small under a shrinkage (Cz and C both carry the per-epoch shrinkage terms there), so it can sort
+  anywhere (component 1 of 5 in avg_ref_oas_full).
 
     ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_signal_csp.py --write
 """
@@ -167,21 +177,39 @@ def construct_texts():
     return out
 
 
+def null_components(filters, data, k):
+    """The first k components that carry no power on `data` (float64, N x C x T): component j's band power
+    mean_t (filters[j] . X_e[:, t])^2, as MNE's transform computes it, below float32's eps times the largest band power
+    of any of the k components in any epoch, in every epoch. A general rule (the module note, NULLMASK): it finds the
+    reference's null direction of an average-referenced X wherever its eigenvalue sorts it, and nothing in data whose
+    components all carry power."""
+    comp = np.einsum("jc,nct->njt", np.asarray(filters, dtype=np.float64)[:k], data)
+    power = (comp * comp).mean(axis=2)
+    bound = float(np.finfo(np.float32).eps) * float(power.max())
+    return [j for j in range(k) if float(power[:, j].max()) < bound]
+
+
 def case(fix, name, x, y, est, kind, words, regv=0.0, why="", fit_x=None):
     """fit_x: the float64 data MNE fits (x, its float32 rounding, is what Mojolearn reads); None: x itself."""
+    data = np.asarray(x if fit_x is None else fit_x, dtype=np.float64)
     est.fit(x if fit_x is None else fit_x, y)
-    feats = est.transform(x if fit_x is None else fit_x)
+    feats = np.asarray(est.transform(x if fit_x is None else fit_x))
     f, p = canonical(est.filters_, est.patterns_)
     n, c, t = x.shape
+    k = feats.shape[1]
+    null = null_components(est.filters_, data, k)
+    keep = [j for j in range(k) if j not in null]
     cs = fix.case(name).op("SPOC" if kind == "spoc" else "CSP")
     cs.word("N", n).word("C", c).word("T", t).word("K", 0 if kind == "spoc" else len(np.unique(y)))
     for key, value in words.items():
         cs.word(key, value)
+    if null:
+        cs.word("NULLMASK", sum(1 << j for j in null))
     cs.float("REGV", regv)
     cs.input(x, 1).input(np.asarray(y, dtype=np.float32), 1)
     cs.output(f, 1, 2e-3, 2e-4).output(p, 1, 2e-3, 2e-4)
-    cs.output(est.mean_, 1, 2e-3, 1e-6).output(est.std_, 1, 2e-3, 1e-6)
-    cs.output(np.asarray(feats).ravel(), 1, 2e-3, 2e-4)
+    cs.output(np.asarray(est.mean_)[keep], 1, 2e-3, 1e-6).output(np.asarray(est.std_)[keep], 1, 2e-3, 1e-6)
+    cs.output(feats[:, keep].ravel(), 1, 2e-3, 2e-4)
     cs.why(why or "MNE in float64, Mojolearn in float32: the covariances, the generalized eigenvectors (Cholesky + "
            "Jacobi against LAPACK's sygvd) and the band powers agree to float32's accumulated rounding")
 
@@ -298,13 +326,20 @@ def gen_spoc():
     # both sides. The configuration's documented output (transform_into='average_power', log None -> log power) is
     # kept; n_components is 5: filters_ and patterns_ stay whole (all six rows, the case's point: the regular OAS C),
     # transform, mean_ and std_ cover the five ordered components that carry power (the null one sorts sixth on both
-    # sides: the run's every-sixth-cell failure). Tolerances unchanged. RUN OWED: this generator (MNE 1.13.2), its
-    # fixture regenerated
-    case(fix, "avg_ref_oas_full", f32(x64), y32, SPoC(n_components=c - 1, reg="oas", rank="full"), "spoc",
-         base_words(NCOMP=c - 1, REG=3, COV_EST=1, RANK=-2), fit_x=x64,
-         why="SPoC on an average reference with rank='full': OAS shrinks C in all six dimensions (regular); the "
-             "five components that carry power (the sixth, the reference's null direction, is rounding on both "
-             "sides); float32 against float64 rounding")
+    # sides: the run's every-sixth-cell failure). Tolerances unchanged.
+    # audit native-fix3 (2026-12-09; native checks 5767d8c673: cells 1, 6, 11, ... of a 5-wide row): the null one
+    # sorts SECOND on both sides, not sixth. SPoC sorts by |eigenvalue| (mne/decoding/_mod_ged.py `_spoc_mod`), and
+    # with a shrinkage both Cz and C carry the per-epoch shrinkage terms in the null direction (lambda_e mu_e, with mu_e
+    # growing with the epoch's power and so with its target), so that eigenvalue is a sizeable ratio, not 0. No index
+    # is chosen here any more: `case` finds the powerless component by its band power (`null_components`, NULLMASK)
+    # and leaves it out of mean_, std_ and transform on both sides; n_components is back to six, so all five
+    # components that carry power are compared. RUN OWED: this generator (MNE 1.13.2), its fixture regenerated
+    case(fix, "avg_ref_oas_full", f32(x64), y32, SPoC(n_components=c, reg="oas", rank="full"), "spoc",
+         base_words(NCOMP=c, REG=3, COV_EST=1, RANK=-2), fit_x=x64,
+         why="SPoC on an average reference with rank='full': OAS shrinks C in all six dimensions (regular); filters_ "
+             "and patterns_ whole; mean_, std_ and transform over the five components that carry power (the "
+             "reference's null direction, found by its band power below float32's eps times the largest: NULLMASK, "
+             "is rounding on both sides); float32 against float64 rounding")
     # MNE refuses one distinct target value: SPoC.fit -> CSP._validate_params (csp.py:862 -> :230-236), classes_ =
     # np.unique(y); the text ends with y's repr, so the case keeps the head
     const = np.ones(n, dtype=np.float32)
