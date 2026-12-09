@@ -470,3 +470,17 @@ enqueue; a stream this process never captures cannot change state between enqueu
 `ctx.enqueue_function[kernel](...)` (function lookup or compile cache, argument packing) and whether a function
 compiled once (`ctx.compile_function[kernel]()`) and enqueued with its handle skips that work; and whether dropping a
 `DeviceBuffer` frees it in stream order (so a free after enqueued work needs no `synchronize`).
+
+## Supply or pin the host math library the runtime links (2026-12-09, host-math; NOT SENT)
+
+**What.** The Mojo runtime libraries a Mojo shared library loads and ships (libKGENCompilerRTShared,
+libAsyncRTRuntimeGlobals, libAsyncRTMojoBindings, ...) import C99 math from the machine's libm (`log10` when the
+runtime formats a float; `sqrt` since MAX 26.7). libm's transcendental functions differ in the last bit between glibc
+versions, musl and Apple's libSystem, so host bits of a library built with Mojo can depend on the user's machine.
+
+**Ask.** A way to supply or pin the host math library the runtime links (a build option naming the library, or runtime
+libraries that call no platform libm), so a library built with Mojo gives the same host bits on every machine.
+
+**Meanwhile.** The build renames those imports to an owned library shipped beside the runtime (stage OWNED HOST MATH,
+switch `MOJOLEARN_HOST_MATH_OWNED`; tools/ops/host_math.py, docs/build/HOST_MATH.md), an authorized exception to
+"do not rewrite toolchain output", deleted when this ships.
