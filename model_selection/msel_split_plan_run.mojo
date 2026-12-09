@@ -70,8 +70,16 @@ from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
 from model_selection.msel_split_run import (
-    MSEL_SPLIT_GOLDEN, MSEL_SPLIT_NONE, MselCounterRng, MselFoldRows, msel_fold_rows_fits, msel_split_mix64,
-    msel_split_signed32, msel_shuffled_fold_rows_plan, msel_stratified_fold_rows_plan,
+    MSEL_SPLIT_NONE, MselFoldRows, msel_fold_rows_fits, msel_shuffled_fold_rows_plan, msel_stratified_fold_rows_plan,
+)
+# The size words (MSEL_SIZE_*, MselSizeWord, msel_size_none), msel_seed_refusal, MselSeed, MselSplitRoute and
+# msel_split_route_none moved unchanged to core/msel_split_words.mojo (lane untangle-front, 2026-12-09: they are the
+# field types of the splitter spec core/member_schema_state.mojo's record holds); imported back for every caller. The
+# counter RNG words of model_selection/msel_split_run.mojo are imported from their defining module too (one hop).
+from core.msel_split_words import (
+    MSEL_SIZE_NONE, MSEL_SIZE_INT, MSEL_SIZE_REAL, MSEL_SIZE_BAD, msel_seed_refusal, MselSeed, MselSplitRoute,
+    msel_split_route_none, MselSizeWord, msel_size_none, MSEL_SPLIT_GOLDEN, MselCounterRng, msel_split_mix64,
+    msel_split_signed32,
 )
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -91,14 +99,6 @@ comptime MSEL_FILL_LEAVE_ONE = 8  # split s is row s (test) against every other 
 comptime MSEL_LABELS_ALIGNED = 0     # sorted-order codes, one per row: first-seen order by first rows
 comptime MSEL_LABELS_SORTED = 1      # sorted-order codes: first-seen order by `first_seen_i32`
 comptime MSEL_LABELS_FIRST_SEEN = 2  # codes already in first-seen order
-
-# The size words (MSEL_SIZE_*, MselSizeWord, msel_size_none), msel_seed_refusal, MselSeed, MselSplitRoute and
-# msel_split_route_none moved unchanged to core/msel_split_words.mojo (lane untangle-front, 2026-12-09: they are the
-# field types of the splitter spec core/member_schema_state.mojo's record holds); imported back for every caller.
-from core.msel_split_words import (
-    MSEL_SIZE_NONE, MSEL_SIZE_INT, MSEL_SIZE_REAL, MSEL_SIZE_BAD, msel_seed_refusal, MselSeed, MselSplitRoute,
-    msel_split_route_none, MselSizeWord, msel_size_none,
-)
 
 
 def msel_mix_seed(seed: UInt64, r: Int) -> Int:

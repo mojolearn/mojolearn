@@ -19,6 +19,10 @@ offset.
 No Python object is read, built or called here.
 """
 from core.metrics_program_plan import MetricProgramPlan
+# MSEL_SPLIT_GOLDEN, msel_split_mix64, msel_split_signed32 and MselCounterRng moved unchanged to
+# core/msel_split_words.mojo (lane untangle-front, 2026-12-09: a splitter spec's seed draws through MselCounterRng, and
+# the spec is a field of core/member_schema_state.mojo's record); imported back for every caller that names them here.
+from core.msel_split_words import MSEL_SPLIT_GOLDEN, msel_split_mix64, msel_split_signed32, MselCounterRng
 
 #: `_expansion_metrics._FOLD_ROWS_BOUND`: the largest K-fold row table.
 comptime MSEL_SPLIT_FOLD_ROWS_BOUND = 1 << 27
@@ -26,11 +30,6 @@ comptime MSEL_SPLIT_NONE = -1
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
-
-# MSEL_SPLIT_GOLDEN, msel_split_mix64, msel_split_signed32 and MselCounterRng moved unchanged to
-# core/msel_split_words.mojo (lane untangle-front, 2026-12-09: a splitter spec's seed draws through MselCounterRng, and
-# the spec is a field of core/member_schema_state.mojo's record); imported back for every caller that names them here.
-from core.msel_split_words import MSEL_SPLIT_GOLDEN, msel_split_mix64, msel_split_signed32, MselCounterRng
 
 
 @fieldwise_init

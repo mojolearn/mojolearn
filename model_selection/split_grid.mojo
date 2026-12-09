@@ -26,6 +26,10 @@ over the candidates (the door's odometer), each row written once.
 """
 from model_selection.msel_parameter_grid_run import ParameterGridShape, parameter_grid_advance
 from core.member_schema_text import schema_repr_text
+# _text_less, _grid_ranks and split_grid_words (the grid's call words the host door writes) moved unchanged to
+# core/split_grid_words.mojo (lane untangle-front, 2026-12-09: the door is shared code, which never imports family or
+# stack code); imported back for split_grid_layout and every caller that names them here.
+from core.split_grid_words import _grid_ranks, split_grid_words
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -42,12 +46,6 @@ struct SplitGridLayout(Movable):
         self.shape = ParameterGridShape()
         self.entry_of = List[List[Int]]()
         self.entries = 0
-
-
-# _text_less, _grid_ranks and split_grid_words (the grid's call words the host door writes) moved unchanged to
-# core/split_grid_words.mojo (lane untangle-front, 2026-12-09: the door is shared code, which never imports family or
-# stack code); imported back for split_grid_layout and every caller that names them here.
-from core.split_grid_words import _grid_ranks, split_grid_words
 
 
 def _layout_of(dicts: List[Int], counts: List[Int], ranks: List[Int]) raises -> SplitGridLayout:

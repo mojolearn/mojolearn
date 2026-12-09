@@ -67,6 +67,10 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from metrics.checks.device_io import download_f32
+# CANONICAL_NAN_BITS and canonicalize_nan moved unchanged to core/canonical_nan.mojo (lane untangle-front, 2026-12-09:
+# the host rows of core/ read them, and shared code never imports family code); imported back for every caller that
+# names them here.
+from core.canonical_nan import CANONICAL_NAN_BITS, canonicalize_nan
 
 
 #: NUMERIC: the slab width. A different W is a different tree.
@@ -162,12 +166,6 @@ def host_tree_sum(values: List[Float32], n: Int) -> Float32:
             step //= 2
         partials.append(slab[0])
     return host_fold_partials(partials, chunks)
-
-
-# CANONICAL_NAN_BITS and canonicalize_nan moved unchanged to core/canonical_nan.mojo (lane untangle-front, 2026-12-09:
-# the host rows of core/ read them, and shared code never imports family code); imported back below for every caller
-# that names them here.
-from core.canonical_nan import CANONICAL_NAN_BITS, canonicalize_nan
 
 
 def host_fold_partials(partials: List[Float32], chunks: Int) -> Float32:

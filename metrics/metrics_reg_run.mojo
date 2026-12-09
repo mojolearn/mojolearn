@@ -15,6 +15,9 @@ from core.metrics_program_plan import MetricProgramPlan, metric_term
 from core.host_finite_scan import host_all_finite_f32
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_slots_run
 from core.family_cast_impl import family_min_f32, family_max_f32
+# reg_check_weights moved unchanged to core/reg_check_weights.mojo (lane untangle-front, 2026-12-09: the host door's
+# composed score admits a sample_weight with it, and shared code never imports family code); imported back.
+from core.reg_check_weights import reg_check_weights
 
 comptime _NONE = -1
 # reg_epi (op 60, x_metrics/reg_epi.mojo): kinds, MEAN modes, AVG modes.
@@ -687,11 +690,6 @@ def reg_check_target(address: Int, count: Int, caller: String, name: String) rai
     """A target's float32 words are finite (`_reg_target`)."""
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address), count):
         raise Error("mojolearn " + caller + ": " + name + " contains NaN or infinity")
-
-
-# reg_check_weights moved unchanged to core/reg_check_weights.mojo (lane untangle-front, 2026-12-09: the host door's
-# composed score admits a sample_weight with it, and shared code never imports family code); imported back.
-from core.reg_check_weights import reg_check_weights
 
 
 def reg_check_custom(count: Int, d: Int) raises:

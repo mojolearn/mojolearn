@@ -19,6 +19,13 @@ cannot drift (cpu-gpu-cleanup lane n-gemm, 2026-10-02: moved out of
 from std.memory import bitcast
 from std.sys.compile import is_defined
 from core.package_profile import identical_mode_enabled
+# lane untangle-front (2026-12-09): the leaf switch's five words, CONTRACT_K_LEAF_MIN, CONTRACT_MAX_LEAVES and
+# contract_leaf_size moved unchanged to core/gemm_contract_leaf.mojo (the blocked moments of core/ read the leaf size,
+# and shared code never imports a stack); imported back here, so every importer of gemm.contract is unchanged.
+from core.gemm_contract_leaf import (
+    GEMM_LEAF_ARM_NEURAL128, GEMM_LEAF_ARM_NEURAL256, GEMM_LEAF_ARM_ALL256, GEMM_LEAF_ARM, _NEURAL_GEMM_LEAF256,
+    CONTRACT_K_LEAF_MIN, CONTRACT_MAX_LEAVES, contract_leaf_size,
+)
 
 
 #: THE NEGATIVE CONTROL OF THE CPU IDENTITY GATE (the CPU training lane,
@@ -124,13 +131,6 @@ def gemm_oracle_sabotage_value_flip(v: Float32) -> Float32:
 #   (overnight-ab-20261006/nvidia/default-repair-normalized-measurements.json).
 # TOMBSTONE: MOJOLEARN_IDN_GEMM_LEAF, MOJOLEARN_IDN_ALL_OFF (build-wide leaf arms: EXP:1766 SPLIT, the mlp-train-step win kept by SMALL_MLP_GEMM_LEAF128 in autograd/small_mlp_op.mojo, every other model slower; umbrella old path EXP:2438) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 27caa1d5fe.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GEMM_LEAF.patch and experiments/removed/MOJOLEARN_IDN_ALL_OFF.patch; record in docs/TOMBSTONES.md.
-# lane untangle-front (2026-12-09): the leaf switch's five words, CONTRACT_K_LEAF_MIN, CONTRACT_MAX_LEAVES and
-# contract_leaf_size moved unchanged to core/gemm_contract_leaf.mojo (the blocked moments of core/ read the leaf size,
-# and shared code never imports a stack); imported back here, so every importer of gemm.contract is unchanged.
-from core.gemm_contract_leaf import (
-    GEMM_LEAF_ARM_NEURAL128, GEMM_LEAF_ARM_NEURAL256, GEMM_LEAF_ARM_ALL256, GEMM_LEAF_ARM, _NEURAL_GEMM_LEAF256,
-    CONTRACT_K_LEAF_MIN, CONTRACT_MAX_LEAVES, contract_leaf_size,
-)
 # TOMBSTONE: MOJOLEARN_GEMM_FAST_LEAF512 (the contract's shortest leaf 512 instead of 128, build-wide, profile
 # mojolearn.identical.gemm.fp32.v2-leaf512, version 4; NOISE on two A/Bs: abf2 2026-11-20, NVIDIA L40S host 79f003b8e8ae,
 # wheel e41b5148b24d, base and arm back to back in one job, one run per arm: lm-forward 21.19 -> 20.31 ms (0.96),

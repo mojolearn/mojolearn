@@ -17,14 +17,12 @@ from core.member_state_table import member_state_find
 from core.member_state_ops import member_state_free
 from core.seam_meta import seam_meta_fitted_clone  # lane split-build round 3 (seams-a WIRING D)
 from core.result_store import ResultArray
-
-comptime _HELD_ONE = MEMBER_BLOCK_FAMILY + 2   # core/conformal_member.mojo CONF_BLOCK_ESTIMATOR
-comptime _HELD_LIST = MEMBER_BLOCK_FAMILY + 3  # core/conformal_member.mojo CONF_BLOCK_ESTIMATORS
-
-
 # conformal_held_names moved unchanged to core/seam_front_words.mojo (lane untangle-front, 2026-12-09: the C root asks
 # it before calling this module through core/seam_capi_results.mojo); imported back.
 from core.seam_front_words import conformal_held_names
+
+comptime _HELD_ONE = MEMBER_BLOCK_FAMILY + 2   # core/conformal_member.mojo CONF_BLOCK_ESTIMATOR
+comptime _HELD_LIST = MEMBER_BLOCK_FAMILY + 3  # core/conformal_member.mojo CONF_BLOCK_ESTIMATORS
 
 
 def _i64_field(var name: String, values: List[Int64], rank: Int) -> ResultArray:

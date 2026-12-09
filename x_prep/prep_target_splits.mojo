@@ -32,13 +32,12 @@ from model_selection.msel_split_spec_run import (
 # lane split-seams-b: the splitter's spec through core/seam_split.mojo (the SPLIT family's member, its unit in a split
 # build); once per construction / set_params
 from core.seam_split import seam_split_spec_of_handle
-
-#: The parameter whose splitter or folds this module reads (TargetEncoder's `cv`).
-comptime _CV_KEY = "cv"
-
 # PrepSplitsHeld moved unchanged to core/seam_front_words.mojo (lane untangle-front, 2026-12-09: the host door holds one
 # in its frame and calls this module through core/seam_door_family.mojo); imported back.
 from core.seam_front_words import PrepSplitsHeld
+
+#: The parameter whose splitter or folds this module reads (TargetEncoder's `cv`).
+comptime _CV_KEY = "cv"
 
 
 def _cv_handle(record: MemberSchemaRecord) -> Int:

@@ -35,16 +35,12 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.label_encode import host_unique_inverse, LABEL_KIND_F64
 from model_selection.msel_split_plan_run import (
-    MselSeed, MselSplitRoute, MselSplitPlan, MselCodes, MselSizeWord, msel_size_none, msel_split_route_none,
-    msel_split_fill, msel_code_counts, MSEL_LABELS_SORTED, msel_plan_kfold, msel_plan_stratified,
-    msel_plan_group_kfold, msel_plan_strat_group, msel_plan_time_series, msel_plan_shuffle,
+    MselSplitPlan, MselCodes, msel_split_fill, msel_code_counts, MSEL_LABELS_SORTED, msel_plan_kfold,
+    msel_plan_stratified, msel_plan_group_kfold, msel_plan_strat_group, msel_plan_time_series, msel_plan_shuffle,
     msel_plan_group_shuffle, msel_plan_strat_shuffle, msel_plan_select, msel_plan_group_set,
     msel_plan_leave_one_out, msel_plan_leave_p_out, msel_repeated_check, msel_plan_repeat,
     msel_shuffle_sizes_run,
 )
-
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
-comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 # The spec words (MSEL_SPEC_*, msel_spec_stratified / _has_n_splits / _grouped), MselSplitSpec and MselSides moved
 # unchanged to core/msel_split_words.mojo (lane untangle-front, 2026-12-09: core/member_schema_state.mojo's record holds
@@ -54,8 +50,12 @@ from core.msel_split_words import (
     MSEL_SPEC_STRATIFIED_GROUP_KFOLD, MSEL_SPEC_TIME_SERIES, MSEL_SPEC_LOO, MSEL_SPEC_LPO, MSEL_SPEC_LOGO,
     MSEL_SPEC_LPGO, MSEL_SPEC_PREDEFINED, MSEL_SPEC_SHUFFLE, MSEL_SPEC_GROUP_SHUFFLE, MSEL_SPEC_STRATIFIED_SHUFFLE,
     MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_REPEATED_STRATIFIED_KFOLD, MSEL_SPEC_LISTED, msel_spec_stratified,
-    msel_spec_has_n_splits, msel_spec_grouped, MselSplitSpec, MselSides,
+    msel_spec_has_n_splits, msel_spec_grouped, MselSplitSpec, MselSides, MselSeed, MselSplitRoute, MselSizeWord,
+    msel_size_none, msel_split_route_none,
 )
+
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 comptime _CHUNK = 64
 comptime _INDEX_SPAN = 16777216
