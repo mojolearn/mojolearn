@@ -123,6 +123,7 @@ from core.archive_member_entry import archive_model_load  # lane verify-in-core:
 from core.archive_member_common import archive_named_value  # audit verify-parts: `_fingerprint_setting`
 from core.member_schema_state import MemberSchemaRecord  # audit verify-parts: `_no_model_file`
 from core.member_state_ops import member_state_mint_made  # lane verify-in-core: `_roundtrip_check`
+from core.member_meta_archive import meta_archive_save, meta_archive_load  # lane doors-data P8: `_walk_roundtrip`
 from core.result_store import ResultArray, result_at, result_release, result_mint, RESULT_DTYPE_TEXT
 from core.host_parallel import host_parallelize
 # interface version 13 (lane wire-core; contract A6): fitted makes, function lanes' makes, the multi-call form, the
@@ -2682,6 +2683,8 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
         # a class with no model file, or a configuration its save documents as having none, has nothing to round
         # trip; every other refusal of a save is the lane's (`_no_model_file`: exact words, class by class)
         if _no_model_file(String(error), entry[].record):
+            if _blob_roundtrip(entry[].record.name):
+                _walk_roundtrip(lane, entry)  # lane doors-data P8: the saved-state walk instead (one compare otherwise)
             return
         raise error^
     var loaded = member_state_mint_made(archive_model_load(Int(bytes.unsafe_ptr()), len(bytes), _ROUNDTRIP_DEVICE))
@@ -2729,6 +2732,40 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
                 + "differs from the first save at byte " + String(i) + " of " + String(len(bytes))
                 + " (a setting or member the file stores does not come back from its load)")
     _ = len(bytes)  # the load read these bytes and the compare above reads them: alive past both (AGENTS.md part 6)
+
+
+def _blob_roundtrip(name: String) -> Bool:
+    """lane doors-data P8: a class with no model file whose SAVED STATE (every adapter's pickle: the state blob's
+    "mojolearn-meta-1" EXPORT-by-index walk, core/member_meta_archive.mojo) the round trip checks instead: AutoARIMA (its
+    IMPORT is new: tsa/autoarima_member.mojo `_import`). A class is added here when its walk's IMPORT is written."""
+    return name == "AutoARIMA"
+
+
+def _walk_roundtrip(lane: VerifyLane, entry: MemberStatePtr) raises:
+    """lane doors-data P8: the fitted state saved by the walk every state blob carries (`meta_archive_save`), loaded
+    (`meta_archive_load`: NEW, every block IMPORTed, the last with MEMBER_IMPORT_DONE) and the loaded state's MODEL FILE
+    DIGEST (`member_file_digest`) compared with the fitted state's, refused in words naming what differs. The loaded
+    state is freed on every path. Once per such lane, never on a fit or a call."""
+    var bytes = meta_archive_save(entry[].plan, entry[].record, entry[].state)
+    var loaded = member_state_mint_made(meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), _ROUNDTRIP_DEVICE))
+    var again = MemberFileDigest(String(""))
+    var want = MemberFileDigest(String(""))
+    try:
+        var found = member_state_find(loaded)
+        var skip = List[String]()
+        again = member_file_digest(found[].plan, found[].record, found[].state, skip, False)
+        want = member_file_digest(entry[].plan, entry[].record, entry[].state, skip, False)
+        if again.whole != want.whole:
+            again = member_file_digest(found[].plan, found[].record, found[].state, skip, True)
+            want = member_file_digest(entry[].plan, entry[].record, entry[].state, skip, True)
+    except error:
+        _free_handle(loaded)
+        raise error^
+    _free_handle(loaded)
+    _ = len(bytes)  # read by the load through its address
+    if again.whole != want.whole:
+        raise Error("ValueError: " + _WORDS + lane.name + ": the saved state's walk (save, load) answers digest "
+            + again.whole + ", the fitted state " + want.whole + " (" + _file_digest_diff(want, again) + ")")
 
 
 def _documented_not_held(name: String, attr: String) -> Bool:
