@@ -79158,7 +79158,16 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "numbers",
+            "value": [
+              3,
+              1
+            ]
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -79171,7 +79180,7 @@
           {
             "param": "batch_size",
             "kind": "int",
-            "value": 12
+            "value": 1
           },
           {
             "param": "shuffle",
@@ -79198,6 +79207,9 @@
           },
           {
             "method": "relu"
+          },
+          {
+            "method": "flatten"
           },
           {
             "method": "linear",
@@ -79235,57 +79247,15 @@
             "dtype": "I64",
             "shape": [
               2,
-              24
+              3
             ],
             "data": [
               0,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11
+              0
             ],
             "key": "graph"
           }
@@ -79302,7 +79272,16 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "numbers",
+            "value": [
+              3,
+              1
+            ]
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -79315,7 +79294,7 @@
           {
             "param": "batch_size",
             "kind": "int",
-            "value": 12
+            "value": 1
           },
           {
             "param": "shuffle",
@@ -79342,6 +79321,9 @@
           },
           {
             "method": "relu"
+          },
+          {
+            "method": "flatten"
           },
           {
             "method": "linear",
@@ -79379,57 +79361,15 @@
             "dtype": "I64",
             "shape": [
               2,
-              24
+              3
             ],
             "data": [
               0,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11
+              0
             ],
             "key": "graph"
           }
@@ -79446,7 +79386,16 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "numbers",
+            "value": [
+              3,
+              1
+            ]
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -79459,7 +79408,7 @@
           {
             "param": "batch_size",
             "kind": "int",
-            "value": 12
+            "value": 1
           },
           {
             "param": "shuffle",
@@ -79493,6 +79442,9 @@
             "method": "relu"
           },
           {
+            "method": "flatten"
+          },
+          {
             "method": "linear",
             "values": [
               {
@@ -79528,57 +79480,15 @@
             "dtype": "I64",
             "shape": [
               2,
-              24
+              3
             ],
             "data": [
               0,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11
+              0
             ],
             "key": "graph"
           }
@@ -79595,7 +79505,16 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "numbers",
+            "value": [
+              3,
+              1
+            ]
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -79608,7 +79527,7 @@
           {
             "param": "batch_size",
             "kind": "int",
-            "value": 12
+            "value": 1
           },
           {
             "param": "shuffle",
@@ -79642,6 +79561,9 @@
             "method": "relu"
           },
           {
+            "method": "flatten"
+          },
+          {
             "method": "linear",
             "values": [
               {
@@ -79677,57 +79599,15 @@
             "dtype": "I64",
             "shape": [
               2,
-              24
+              3
             ],
             "data": [
               0,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11
+              0
             ],
             "key": "graph"
           }
@@ -79744,7 +79624,16 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "numbers",
+            "value": [
+              3,
+              1
+            ]
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -79757,7 +79646,7 @@
           {
             "param": "batch_size",
             "kind": "int",
-            "value": 12
+            "value": 1
           },
           {
             "param": "shuffle",
@@ -79832,6 +79721,9 @@
             ]
           },
           {
+            "method": "flatten"
+          },
+          {
             "method": "linear",
             "values": [
               {
@@ -79867,57 +79759,15 @@
             "dtype": "I64",
             "shape": [
               2,
-              24
+              3
             ],
             "data": [
               0,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
               1,
               2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              0,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11
+              0
             ],
             "key": "graph"
           }
