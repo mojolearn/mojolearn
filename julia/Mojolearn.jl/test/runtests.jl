@@ -1039,3 +1039,19 @@ end
                                            :DataConversionWarning, :DeprecationWarning, :ComplexWarning,
                                            :NumericProfileSpeedWarning)
 end
+
+# lane adapter-split-key: a fit on rows x outputs labels answers a split method (split_by_attribute) as one (n, k_j)
+# view per output, k_j the core's counts; one output answers the whole (n, k) matrix
+@testset "split outputs: one (n, k_j) array per output (split_by_attribute)" begin
+    for case in (isdefined(@__MODULE__, :SPLIT_CASES) ? SPLIT_CASES : Any[])
+        X = permutedims(reshape(case.x, case.cols, case.rows))
+        Y = permutedims(reshape(case.y, case.outputs, case.rows))
+        method = getfield(Mojolearn, Symbol(case.method))
+        fitted = fit!(model_of(case.estimator, Pair{Symbol,Any}[]), X, Y)
+        parts = method(fitted, X)
+        @test parts isa AbstractVector && length(parts) == case.outputs
+        @test [size(p) for p in parts] == [(case.rows, k) for k in case.counts]
+        whole = method(fit!(model_of(case.estimator, Pair{Symbol,Any}[]), X, Y[:, 1]), X)
+        @test whole isa AbstractMatrix && size(whole) == (case.rows, case.counts[1])
+    end
+end

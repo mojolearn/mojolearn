@@ -2489,6 +2489,51 @@ function _read_present(est::String, h::Int64, name::AbstractString, item::Intege
     return PermutedDimsArray(reshape(buf, reverse(ext)...), Tuple(length(ext):-1:1))
 end
 
+# lane adapter-split-key (the manifest's "split_by_attribute", plan.split_by_attribute: one rule for every adapter): the
+# per-output column counts of a split method, read from the core. counts 0 ("item_sizes"): each item's element count of
+# LIST attribute `name` (mojolearn_estimator_attribute_form kind MOJOLEARN_PRESENT_LIST, then
+# mojolearn_estimator_attribute_item with no dst); `nothing` for any other presented form (a one-output fit: no cut).
+# counts 1 ("values"): the values of integer vector attribute `name`. Nothing decided here.
+function _split_counts(m::Estimator{N}, name::AbstractString, counts::Integer) where {N}
+    h = _live(m)
+    est = String(N)
+    return _serially(m) do
+        rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
+        if counts == 1
+            _attribute_copy(est, h, name, -1, C_NULL, 0, -1, rows, cols, dtype)
+            n = rows[] * cols[]
+            vals = Vector{Int64}(undef, n)
+            n > 0 && GC.@preserve vals _attribute_copy(est, h, name, -1, pointer(vals), 8 * n, _DTYPE_I64, rows, cols,
+                                                       dtype)
+            return vals
+        end
+        form = zeros(Int64, 6)
+        _check("attribute_form", ccall(_fp_estimator_attribute_form[], Int64, (Cstring, Int64, Cstring, Ptr{Int64}),
+                                       est, h, name, form))
+        form[1] == _PRESENT_LIST || return nothing
+        out = Vector{Int64}(undef, form[3])
+        for i in 0:form[3]-1  # (one size ask per output, once per call)
+            _attribute_copy(est, h, name, i, C_NULL, 0, -1, rows, cols, dtype)
+            out[i+1] = rows[] * cols[]
+        end
+        return out
+    end
+end
+
+# The answer of a split method as one (n, k_j) VIEW per output (Julia's arrays are column-major: a block of columns is
+# contiguous), k_j from `_split_counts`; no counts leaves the answer whole. Only the offsets are computed here.
+function _split_outputs(m::Estimator, name::AbstractString, counts::Integer, answer)
+    ks = _split_counts(m, name, counts)
+    (ks === nothing || !(answer isa AbstractMatrix)) && return answer
+    parts = Vector{Any}(undef, length(ks))
+    at = 0
+    for (j, k) in enumerate(ks)
+        parts[j] = view(answer, :, at+1:at+k)
+        at += k
+    end
+    return parts
+end
+
 # Item i of a list attribute (mojolearn_estimator_attribute_item): an OPTIONAL item is MOJOLEARN_DTYPE_NONE (`nothing`)
 # or one integer; any other item its stored rows x cols (a TEXT item: one value a String). Layout only.
 function _read_item(est::String, h::Int64, name::AbstractString, i::Integer, optional::Bool)

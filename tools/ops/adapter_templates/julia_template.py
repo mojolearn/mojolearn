@@ -1037,6 +1037,11 @@ def method_def(e, m):
     # feature 6: a method returning Python's result object (STL fit's DecomposeResult): the NamedTuple of its fields
     if m["result_object_attributes"]:
         call = "_result_object(model, %s, %s)" % (slot, call)
+    sb = m.get("split_by_attribute")
+    if sb:
+        # lane adapter-split-key (plan.split_by_attribute): one (n, k_j) view per output, k_j from the core
+        # (src/runtime.jl `_split_outputs`); a one-output fit's answer whole
+        call = "_split_outputs(model, %s, %d, %s)" % (jl_string(sb["attribute"]), sb["word"], call)
     lines.append("%s%s(%s; %s) = %s" % ("Base." if m.get("julia_base") else "", method_name(m), ", ".join(args),
                                          ", ".join(kws), call))
     return lines
@@ -1695,6 +1700,19 @@ def conformance_jl(conformance, plans, function_conformance=None):
               if p.get("reading") in ("estimator", "estimator_list")]
     out.append("const NESTED_PARAMS = Tuple{String,String}[%s]" % ", ".join(
         "(%s, %s)" % (jl_string(a), jl_string(b)) for a, b in nested))
+    # lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute), replayed by
+    # test/runtests.jl "split outputs": x and y row-major as stated
+    splits = []
+    for c in conformance.get("split_outputs") or []:
+        if c["estimator"] not in served:
+            out.append("# LEFT: %s: split case: not offered in Julia" % c["estimator"])
+            continue
+        splits.append("  (estimator = %s, method = %s, rows = %d, cols = %d, outputs = %d, counts = Int64[%s],\n"
+                      "   x = Float64[%s],\n   y = Float64[%s])" % (
+                          jl_string(c["estimator"]), jl_string(c["method"]), c["rows"], c["cols"], c["outputs"],
+                          ", ".join(str(int(k)) for k in c["counts"]), ", ".join(jl_float(v) for v in c["x"]),
+                          ", ".join(jl_float(v) for v in c["y"])))
+    out.append("const SPLIT_CASES = Any[%s]" % (("\n" + ",\n".join(splits) + "\n") if splits else ""))
     function_cases, function_left = function_cases_jl(function_conformance, plan.position_outputs_by_function(plans))
     out += ["", "# the functions' conformance, cases inline (capi/tests/function_conformance.json)"]
     out += function_left
