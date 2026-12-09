@@ -1630,16 +1630,30 @@ struct _NamedInputs(Movable):
         self.dtypes = List[Int64]()
 
 
-def _imported_inputs(io: String, given: SessionArrays, mut held: _NamedInputs) raises -> SessionArrays:
+def _imported_inputs(io: String, given: SessionArrays, n_in: Int, mut held: _NamedInputs) raises -> SessionArrays:
     """ImportedProgram.run / profile / run_dynamic: the inputs by position or BY NAME, as the deleted door read them
     (old bindings/autograd_program_pyapi_door.mojo:779-811 `ops_imported_run_py`, lane deleted-doors-audit: the
     schema's run is "named", but nothing read the names, so named inputs in another order bound the wrong arrays).
     Named: every caller key a declared input, every declared input given, reordered into the declared order; the
-    door's four refusals in its words. Once per call over the declared inputs (a handful); the arrays are not copied:
-    only their words are reordered into `held`."""
+    door's four refusals in its words. The arrays are not copied: only their words are reordered into `held`.
+    Positional (no caller key: every C caller that passes array_keys NULL, the core verify's positional lanes): one
+    compare of the count against `n_in` (the program's inputs, which import_model made the declared inputs), no
+    parse. Named only: one parse of the io JSON (a few hundred bytes) and the names, paid by the caller who names
+    (audit deleted-doors-audit-AUDIT: was parsed on every run, positional ones included)."""
+    var keyed = 0
+    if given.keys != 0:
+        for i in range(given.count):  # small-loop(the caller's inputs: a handful)
+            if _IP(unsafe_from_address=given.keys)[i] != 0:
+                keyed += 1
+    if keyed == 0:
+        if given.count != n_in:
+            raise Error("ValueError: the model takes " + String(n_in) + " inputs, got " + String(given.count))
+        return given
+    if keyed != given.count:
+        raise Error("ValueError: pass the inputs either in order or by name, not both")
     var raw = List[UInt8]()
     var bytes = io.as_bytes()
-    for j in range(len(bytes)):  # small-loop(the descriptors' JSON, a few hundred bytes, once per call)
+    for j in range(len(bytes)):  # small-loop(the descriptors' JSON, a few hundred bytes, named calls only)
         raw.append(bytes[j])
     var doc = JsonDoc()
     var root = json_parse(doc, raw)
@@ -1648,17 +1662,6 @@ def _imported_inputs(io: String, given: SessionArrays, mut held: _NamedInputs) r
     var names = List[String](capacity=n)
     for q in range(n):  # driver-loop: over the model's declared inputs (descriptors)
         names.append(json_string(doc, json_item(doc, json_item(doc, ins, q), 0)))
-    var keyed = 0
-    if given.keys != 0:
-        for i in range(given.count):  # small-loop(the caller's inputs: a handful)
-            if _IP(unsafe_from_address=given.keys)[i] != 0:
-                keyed += 1
-    if keyed == 0:
-        if given.count != n:
-            raise Error("ValueError: the model takes " + String(n) + " inputs, got " + String(given.count))
-        return given
-    if keyed != given.count:
-        raise Error("ValueError: pass the inputs either in order or by name, not both")
     var keys = List[String](capacity=given.count)
     for i in range(given.count):  # small-loop(the caller's inputs: a handful)
         var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_IP(unsafe_from_address=given.keys)[i])
@@ -1716,7 +1719,7 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         var held = _NamedInputs()
         if slot[].kind == SESSION_KIND_IMPORTED:
             # ImportedProgram: positional or by name (lane deleted-doors-audit); one compare for a Program
-            block = _imported_inputs(slot[].io, arrays, held)
+            block = _imported_inputs(slot[].io, arrays, s[].programs[s[]._program_index(pid)].n_in, held)
         if query == SESSION_Q_PROGRAM_RUN_DYNAMIC:
             # run_dynamic(*arrays, optimize=False, profile=False): dynamic_shapes 2 (compatibility checked at each node)
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, True, a.truthy(0), a.truthy(1), True, sink)
