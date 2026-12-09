@@ -64,26 +64,6 @@ static int64_t p3hdb_flags(const char *method) {
     return query >= 0 ? query + 1 : 0;
 }
 
-/* approximate_predict(points) with its two outputs; `device` NULL: the keyword not given */
-static int64_t p3hdb_approximate(int64_t state, const float *x, int64_t rows, int32_t *labels, float *probabilities,
-                                 const char *device) {
-    const char *keys[1] = {"device"};
-    int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
-    double numbers[1] = {0};
-    const char *texts[1] = {device};
-    void *dsts[2] = {labels, probabilities};
-    int64_t ranks[2] = {1, 1};
-    int64_t shape0[1] = {rows}, shape1[1] = {rows};
-    const int64_t *shapes[2] = {shape0, shape1};
-    int64_t dtypes[2] = {MOJOLEARN_DTYPE_I32, MOJOLEARN_DTYPE_F32};
-    return mojolearn_member_call_named(MOJOLEARN_FAMILY_HDBSCAN, state, MOJOLEARN_OP_PREDICT, x, rows, P3HDB_COLS,
-                                       MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0,
-                                       MOJOLEARN_DTYPE_F32, device ? 1 : 0, device ? keys : NULL,
-                                       device ? kinds : NULL, device ? numbers : NULL, NULL, device ? texts : NULL,
-                                       NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 2, dsts, ranks, shapes, dtypes,
-                                       p3hdb_flags("approximate_predict"), NULL, NULL);
-}
-
 /* membership_vector(points, batch_size) or all_points_membership_vectors(batch_size) (x NULL) into dst rows x k */
 static int64_t p3hdb_membership(int64_t state, const float *x, int64_t rows, int64_t k, float *dst, int64_t batch) {
     const char *method = x ? "membership_vector" : "all_points_membership_vectors";
@@ -102,16 +82,12 @@ static int64_t p3hdb_membership(int64_t state, const float *x, int64_t rows, int
                                        p3hdb_flags(method), NULL, NULL);
 }
 
-/* every value in [0, 1] and every row's sum at most 1 (a membership row: soft_clustering's normalized, scaled form) */
+/* every row's sum at most 1 (a membership row: soft_clustering's normalized, scaled form; each value's [0, 1] is the
+   member case csmoke_b.p3hdb_leaf_fit_and_queries) */
 static void p3hdb_rows_unit(const char *what, const float *v, int64_t rows, int64_t k) {
     for (int64_t i = 0; i < rows; i++) {
         double sum = 0.0;
-        for (int64_t j = 0; j < k; j++) {
-            float e = v[i * k + j];
-            CHECK(isfinite(e) && e >= 0.0f && e <= 1.0f, "%s[%lld, %lld] = %g", what, (long long)i, (long long)j,
-                  (double)e);
-            sum += e;
-        }
+        for (int64_t j = 0; j < k; j++) sum += v[i * k + j];
         CHECK(sum <= 1.0 + 1e-5, "%s row %lld sums to %g", what, (long long)i, sum);
     }
 }
@@ -206,28 +182,24 @@ static void smoke_p3hdb(void) {
     const float *fx = MOJOLEARN_CONFORMANCE_X;
     int64_t family = -1, state = 0;
     int32_t fitted[P3HDB_ROWS], labels[P3HDB_ROWS];
-    float core[P3HDB_ROWS], probs[P3HDB_ROWS];
 
-    /* construct by name (non-default values), fit_predict, every attribute */
+    /* lane csmoke2-b: fit_predict = labels_, the attributes' dtypes / ranges / counts, approximate_predict's labels and
+     * strengths, device='tpu', the membership values in [0, 1], batch_size=0, 2-column and empty points, the snapshot
+     * after the membership queries, a short y, the second fit's same bytes, the column's own and other device, no
+     * prediction data, the unfitted queries, cluster_selection_method='bogus' and one row are the member cases
+     * csmoke_b.p3hdb_*. What stays here: the two groups split with one label each and n_outliers_ the count of noise
+     * labels (FORM NEEDED RELATION), each membership row summing to at most 1 (FORM NEEDED ROW-AT-MOST), the handle
+     * family, and the stored scikit-learn fixture (FORM NEEDED BITS / CANONICAL) */
     OK(p3hdb_new(1, "leaf", &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_HDBSCAN, "HDBSCAN's family %lld", (long long)family);
     if (state == 0) return;
     OK(p3hdb_fit(family, state, fx, fitted));
     p3hdb_vector(state, "labels_", labels, MOJOLEARN_DTYPE_I32);
-    p3hdb_vector(state, "core_distances_", core, MOJOLEARN_DTYPE_F32);
-    p3hdb_vector(state, "probabilities_", probs, MOJOLEARN_DTYPE_F32);
     int64_t k = p3hdb_scalar(state, "n_clusters_");
-    CHECK(k == 2, "HDBSCAN found %lld clusters in the two groups (want 2)", (long long)k);
-    CHECK(p3hdb_scalar(state, "n_features_in_") == P3HDB_COLS, "HDBSCAN.n_features_in_");
     int64_t outliers = p3hdb_scalar(state, "n_outliers_");
     int64_t noise = 0;
-    for (int i = 0; i < P3HDB_ROWS; i++) {
-        CHECK(fitted[i] == labels[i], "fit_predict[%d] = %d, labels_[%d] = %d", i, fitted[i], i, labels[i]);
-        CHECK(isfinite(core[i]) && core[i] >= 0.0f, "core_distances_[%d] = %g", i, (double)core[i]);
-        CHECK(isfinite(probs[i]) && probs[i] >= 0.0f && probs[i] <= 1.0f, "probabilities_[%d] = %g", i,
-              (double)probs[i]);
+    for (int i = 0; i < P3HDB_ROWS; i++)
         if (labels[i] < 0) noise++;
-    }
     CHECK(outliers == noise, "n_outliers_ %lld, labels_ holds %lld noise points", (long long)outliers,
           (long long)noise);
     CHECK(labels[0] >= 0 && labels[6] >= 0 && labels[0] != labels[6], "the two groups split (%d, %d)", labels[0],
@@ -235,152 +207,15 @@ static void smoke_p3hdb(void) {
     for (int i = 1; i < 6; i++) {
         CHECK(labels[i] == labels[0] && labels[6 + i] == labels[6], "group label of rows %d / %d", i, 6 + i);
     }
-    CHECK(p3hdb_scalar(state, "n_boruvka_rounds_") >= 1, "HDBSCAN.n_boruvka_rounds_");
-    CHECK(p3hdb_scalar(state, "n_condensed_clusters_") >= k, "HDBSCAN.n_condensed_clusters_");
-
-    /* approximate_predict of the training rows: their own labels; probabilities in [0, 1] */
-    int32_t predicted[P3HDB_ROWS];
-    float strength[P3HDB_ROWS];
-    OK(p3hdb_approximate(state, fx, P3HDB_ROWS, predicted, strength, NULL));
-    for (int i = 0; i < P3HDB_ROWS; i++) {
-        CHECK(predicted[i] == labels[i], "approximate_predict[%d] = %d, labels_ %d", i, predicted[i], labels[i]);
-        CHECK(isfinite(strength[i]) && strength[i] >= 0.0f && strength[i] <= 1.0f, "approximate strength[%d] = %g",
-              i, (double)strength[i]);
-    }
-    /* the keyword `device` naming this library's own side is served; a word that is no device is refused in
-     * core/device_route.mojo `device_refusal`'s words (the door's device_unpack) */
-    int64_t column = -1;
-    OK(mojolearn_core_column(&column, NULL, NULL));
-    OK(p3hdb_approximate(state, fx, P3HDB_ROWS, predicted, strength,
-                         column == MOJOLEARN_DEVICE_CPU ? "cpu" : "gpu"));
-    REFUSED(p3hdb_approximate(state, fx, P3HDB_ROWS, predicted, strength, "tpu"), "approximate_predict device='tpu'");
-    EXPECT_TEXT("ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'");
-
-    /* membership_vector of the training rows and all_points_membership_vectors: unit rows, the same values */
+    /* membership_vector of the training rows and all_points_membership_vectors: unit rows */
     if (k == 2) {
         float soft[P3HDB_ROWS * 2], all[P3HDB_ROWS * 2];
         OK(p3hdb_membership(state, fx, P3HDB_ROWS, 2, soft, 4096));
         OK(p3hdb_membership(state, NULL, P3HDB_ROWS, 2, all, 5));
         p3hdb_rows_unit("membership_vector", soft, P3HDB_ROWS, 2);
         p3hdb_rows_unit("all_points_membership_vectors", all, P3HDB_ROWS, 2);
-        /* batch_size 0: refused after the fitted checks (bindings/hdbscan_public_lifecycle_run.mojo:49) */
-        REFUSED(p3hdb_membership(state, fx, P3HDB_ROWS, 2, soft, 0), "membership_vector batch_size=0");
-        EXPECT_TEXT("mojolearn membership_vector: batch_size must be > 0, got 0");
-    }
-    /* points of another width (bindings/hdbscan_public_lifecycle_run.mojo:65) */
-    {
-        float two[P3HDB_ROWS * 2] = {0};
-        void *dsts[2] = {predicted, strength};
-        int64_t ranks[2] = {1, 1};
-        int64_t s0[1] = {P3HDB_ROWS}, s1[1] = {P3HDB_ROWS};
-        const int64_t *shapes[2] = {s0, s1};
-        int64_t dtypes[2] = {MOJOLEARN_DTYPE_I32, MOJOLEARN_DTYPE_F32};
-        REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, two, P3HDB_ROWS, 2,
-                                            MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0,
-                                            MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL,
-                                            NULL, NULL, NULL, NULL, 2, dsts, ranks, shapes, dtypes, 0, NULL, NULL),
-                "approximate_predict of 2-column points after a 3-column fit");
-        EXPECT_TEXT("mojolearn approximate_predict: points_to_predict has 2 features, the clusterer was fit on 3");
-    }
-    /* audit lane AUDIT-P3-M-HDB: no points, in the door's words (bindings/admitted_family_door.mojo:134-142
-     * `admit_family_refuse_empty`; needs the SHARED NEED that skips the C door's generic empty-X check) */
-    REFUSED(p3hdb_approximate(state, fx, 0, predicted, strength, NULL), "approximate_predict of no points");
-    EXPECT_TEXT("mojolearn: points_to_predict is empty, shape (0, 3): Found array with 0 sample(s) (shape=(0, 3)) "
-                "while a minimum of 1 is required.");
-    /* the other side's device (the state was made with device=None, so it runs on the library's column):
-     * 'gpu' on the CPU column is the absent-GPU refusal (core/device_route.mojo DEVICE_GPU_ABSENT_TEXT, the door's
-     * `function_device_decide` on a CPU-only installation); 'cpu' on a GPU column the fitted rule's
-     * (core/function_device_fitted.mojo:36-39) */
-    REFUSED(p3hdb_approximate(state, fx, P3HDB_ROWS, predicted, strength,
-                              column == MOJOLEARN_DEVICE_CPU ? "gpu" : "cpu"),
-            "approximate_predict on the other side's device");
-    if (column == MOJOLEARN_DEVICE_CPU) {
-        EXPECT_TEXT("ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use "
-                    "device='cpu', or leave device=None to run on this installation's device");
-    } else {
-        EXPECT_TEXT("ValueError: approximate_predict was given device='cpu' but its HDBSCAN was constructed with "
-                    "device=None and runs on this installation's GPU; a fitted model is queried where it was fitted: "
-                    "construct it with device='cpu', or leave device=None");
-    }
-    /* the one snapshot serves every kind: approximate_predict again after the membership queries, the same labels */
-    OK(p3hdb_approximate(state, fx, P3HDB_ROWS, predicted, strength, NULL));
-    for (int i = 0; i < P3HDB_ROWS; i++) {
-        CHECK(predicted[i] == labels[i], "approximate_predict after the membership queries [%d] = %d, labels_ %d", i,
-              predicted[i], labels[i]);
-    }
-    /* a y of another length (the door's `_target`, bindings/estimator_tabular_boundary_pyapi_unpack.mojo:26;
-     * needs the SHARED NEED in member_host_admit) */
-    {
-        float y_short[P3HDB_ROWS - 1] = {0};
-        REFUSED(mojolearn_member_fit(family, state, fx, P3HDB_ROWS, P3HDB_COLS, MOJOLEARN_DTYPE_F32, y_short,
-                                     P3HDB_ROWS - 1, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0,
-                                     NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
-                "HDBSCAN fit with a y of 11 rows");
-        EXPECT_TEXT("Found input variables with inconsistent numbers of samples: [12, 11]");
-    }
-
-    /* two fits of one column: the same bytes of every fitted array */
-    {
-        int64_t f2 = -1, s2 = 0;
-        int32_t labels2[P3HDB_ROWS];
-        float core2[P3HDB_ROWS], probs2[P3HDB_ROWS];
-        OK(p3hdb_new(1, "leaf", &f2, &s2));
-        if (s2) {
-            OK(p3hdb_fit(f2, s2, fx, NULL));
-            p3hdb_vector(s2, "labels_", labels2, MOJOLEARN_DTYPE_I32);
-            p3hdb_vector(s2, "core_distances_", core2, MOJOLEARN_DTYPE_F32);
-            p3hdb_vector(s2, "probabilities_", probs2, MOJOLEARN_DTYPE_F32);
-            CHECK(memcmp(labels, labels2, sizeof labels) == 0 && memcmp(core, core2, sizeof core) == 0
-                      && memcmp(probs, probs2, sizeof probs) == 0,
-                  "two HDBSCAN fits of one column differ");
-            OK(mojolearn_member_free(f2, s2));
-        }
     }
     OK(mojolearn_member_free(family, state));
-
-    /* a fit without prediction_data: the queries are refused in cuML's words
-     * (bindings/hdbscan_public_lifecycle_pyapi_unpack.mojo:283) */
-    OK(p3hdb_new(0, "eom", &family, &state));
-    if (state) {
-        OK(p3hdb_fit(family, state, fx, NULL));
-        REFUSED(p3hdb_approximate(state, fx, P3HDB_ROWS, predicted, strength, NULL),
-                "approximate_predict without prediction data");
-        EXPECT_TEXT("mojolearn approximate_predict: Prediction data not yet generated. Fit with "
-                    "HDBSCAN(prediction_data=True); cuML refuses the same call the same way (hdbscan.pyx:1104-1108)");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* an unfitted state (bindings/hdbscan_public_lifecycle_pyapi_unpack.mojo:280) */
-    OK(p3hdb_new(1, "eom", &family, &state));
-    if (state) {
-        REFUSED(p3hdb_approximate(state, fx, P3HDB_ROWS, predicted, strength, NULL), "approximate_predict unfitted");
-        EXPECT_TEXT("mojolearn approximate_predict: this HDBSCAN instance is not fitted yet; call fit first");
-        /* audit lane AUDIT-P3-M-HDB: the membership queries of an unfitted C state, the same words (they reached the
-         * door's query path and its "takes 35 parameter words") */
-        float soft[P3HDB_ROWS * 2];
-        REFUSED(p3hdb_membership(state, fx, P3HDB_ROWS, 2, soft, 4096), "membership_vector unfitted");
-        EXPECT_TEXT("mojolearn membership_vector: this HDBSCAN instance is not fitted yet; call fit first");
-        REFUSED(p3hdb_membership(state, NULL, P3HDB_ROWS, 2, soft, 4096), "all_points_membership_vectors unfitted");
-        EXPECT_TEXT("mojolearn all_points_membership_vectors: this HDBSCAN instance is not fitted yet; call fit first");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* a parameter refusal at fit, the schema's text (bindings/hdbscan_fit_boundary_unpack.mojo:168-169) */
-    OK(p3hdb_new(1, "bogus", &family, &state));
-    if (state) {
-        REFUSED(p3hdb_fit(family, state, fx, NULL), "HDBSCAN(cluster_selection_method='bogus').fit");
-        EXPECT_TEXT("mojolearn HDBSCAN: cluster_selection_method must be 'eom' or 'leaf', got 'bogus'");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* fewer than two rows, before the parameters (bindings/hdbscan_public_lifecycle_run.mojo:83; the Python door's
-     * order: the rows, then the settings) */
-    OK(p3hdb_new(1, "bogus", &family, &state));
-    if (state) {
-        REFUSED(mojolearn_member_fit(family, state, fx, 1, P3HDB_COLS, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
-                                     MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0,
-                                     NULL, NULL, NULL, NULL, NULL, NULL),
-                "HDBSCAN fit of one row");
-        EXPECT_TEXT("Found array with 1 sample(s) (shape=(1, 3)) while a minimum of 2 is required.");
-        OK(mojolearn_member_free(family, state));
-    }
     /* the stored scikit-learn fixture (audit lane AUDIT-P3-M-HDB) */
     p3hdb_oracle();
 }

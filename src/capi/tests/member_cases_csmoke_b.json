@@ -1140,6 +1140,120 @@
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}],
         "refusal": {"text": "ValueError: PhenoGraph: jaccard=False (phenograph's Gaussian kernel weights) is not supported; the edge weights are the Jaccard indices of the neighbor lists"}}
+     ]},
+
+    {"name": "p3hdb_leaf_fit_and_queries",
+     "fixture": "capi/tests/smoke_p3hdb.h:205-339 smoke_p3hdb: HDBSCAN(min_cluster_size=4, min_samples=3, prediction_data=True, cluster_selection_method='leaf') on the shared fixture (12 x 3): fit_predict equals labels_ (int32, 12), core_distances_ float32 finite >= 0, probabilities_ float32 in [0, 1], n_clusters_ 2, n_features_in_ 3, n_boruvka_rounds_ >= 1, n_condensed_clusters_ >= n_clusters_ (2); approximate_predict of the training rows gives labels_ and strengths in [0, 1], device='tpu' refused; membership_vector (batch 4096) and all_points_membership_vectors (batch 5) values finite in [0, 1]; membership batch_size=0 refused; 2-column points refused; no points refused; approximate_predict again after the membership queries gives labels_; a y of 11 rows refused; a second state's fit gives the same labels_, core_distances_ and probabilities_ bytes",
+     "estimator": "HDBSCAN",
+     "construct": [{"param": "min_cluster_size", "kind": "int", "value": 4}, {"param": "min_samples", "kind": "int", "value": 3},
+                   {"param": "prediction_data", "kind": "bool", "value": true}, {"param": "cluster_selection_method", "kind": "str", "value": "leaf"}],
+     "calls": [
+       {"method": "fit_predict", "as": "$fitted", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "labels_", "as": "$labels", "expect": [{"dtype": "I32", "same_as": "$fitted"}]},
+       {"attribute": "core_distances_", "as": "$core", "expect": [{"dtype": "F32", "finite": true, "range": [0, "inf"]}]},
+       {"attribute": "probabilities_", "as": "$probs", "expect": [{"dtype": "F32", "range": [0, 1]}]},
+       {"attribute": "n_clusters_", "expect": [{"values": [2]}]},
+       {"attribute": "n_features_in_", "expect": [{"values": [3]}]},
+       {"attribute": "n_boruvka_rounds_", "expect": [{"range": [1, "inf"]}]},
+       {"attribute": "n_condensed_clusters_", "expect": [{"range": [2, "inf"]}]},
+       {"method": "approximate_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"of": "labels", "same_as": "$labels.labels_"}, {"of": "probabilities", "range": [0, 1]}]},
+       {"method": "approximate_predict", "values": [{"key": "device", "kind": "str", "text": "tpu"}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}},
+       {"method": "membership_vector", "values": [{"key": "batch_size", "kind": "int", "integer": 4096}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"finite": true, "range": [0, 1]}]},
+       {"method": "all_points_membership_vectors", "values": [{"key": "batch_size", "kind": "int", "integer": 5}],
+        "expect": [{"finite": true, "range": [0, 1]}]},
+       {"method": "membership_vector", "values": [{"key": "batch_size", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "mojolearn membership_vector: batch_size must be > 0, got 0"}},
+       {"method": "approximate_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}],
+        "refusal": {"text": "mojolearn approximate_predict: points_to_predict has 2 features, the clusterer was fit on 3"}},
+       {"method": "approximate_predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [0, 3], "data": []}],
+        "refusal": {"text": "mojolearn: points_to_predict is empty, shape (0, 3): Found array with 0 sample(s) (shape=(0, 3)) while a minimum of 1 is required."}},
+       {"method": "approximate_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"of": "labels", "same_as": "$labels.labels_"}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 11, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}],
+        "refusal": {"text": "Found input variables with inconsistent numbers of samples: [12, 11]"}},
+       {"make": {"estimator": "HDBSCAN", "construct": [{"param": "min_cluster_size", "kind": "int", "value": 4}, {"param": "min_samples", "kind": "int", "value": 3},
+                                                       {"param": "prediction_data", "kind": "bool", "value": true}, {"param": "cluster_selection_method", "kind": "str", "value": "leaf"}]}, "as": "$second"},
+       {"method": "fit", "on": "$second", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "labels_", "on": "$second", "expect": [{"same_as": "$labels.labels_"}]},
+       {"attribute": "core_distances_", "on": "$second", "expect": [{"same_as": "$core.core_distances_"}]},
+       {"attribute": "probabilities_", "on": "$second", "expect": [{"same_as": "$probs.probabilities_"}]}
+     ]},
+
+    {"name": "p3hdb_device_cpu_column",
+     "fixture": "capi/tests/smoke_p3hdb.h:250-255, :290-304 smoke_p3hdb on the CPU column: approximate_predict(device='cpu') (this library's side) is served; device='gpu' is the absent-GPU refusal",
+     "estimator": "HDBSCAN",
+     "column": "cpu",
+     "construct": [{"param": "min_cluster_size", "kind": "int", "value": 4}, {"param": "min_samples", "kind": "int", "value": 3},
+                   {"param": "prediction_data", "kind": "bool", "value": true}, {"param": "cluster_selection_method", "kind": "str", "value": "leaf"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "approximate_predict", "values": [{"key": "device", "kind": "str", "text": "cpu"}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "approximate_predict", "values": [{"key": "device", "kind": "str", "text": "gpu"}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}}
+     ]},
+
+    {"name": "p3hdb_device_gpu_column",
+     "fixture": "capi/tests/smoke_p3hdb.h:250-255, :290-304 smoke_p3hdb on a GPU column: approximate_predict(device='gpu') (this library's side) is served; device='cpu' is the fitted rule's refusal",
+     "estimator": "HDBSCAN",
+     "column": "gpu",
+     "construct": [{"param": "min_cluster_size", "kind": "int", "value": 4}, {"param": "min_samples", "kind": "int", "value": 3},
+                   {"param": "prediction_data", "kind": "bool", "value": true}, {"param": "cluster_selection_method", "kind": "str", "value": "leaf"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "approximate_predict", "values": [{"key": "device", "kind": "str", "text": "gpu"}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "approximate_predict", "values": [{"key": "device", "kind": "str", "text": "cpu"}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "ValueError: approximate_predict was given device='cpu' but its HDBSCAN was constructed with device=None and runs on this installation's GPU; a fitted model is queried where it was fitted: construct it with device='cpu', or leave device=None"}}
+     ]},
+
+    {"name": "p3hdb_without_prediction_data",
+     "fixture": "capi/tests/smoke_p3hdb.h:341-351 smoke_p3hdb: HDBSCAN(min_cluster_size=4, min_samples=3, prediction_data=False, cluster_selection_method='eom') fitted: approximate_predict refused in cuML's words",
+     "estimator": "HDBSCAN",
+     "construct": [{"param": "min_cluster_size", "kind": "int", "value": 4}, {"param": "min_samples", "kind": "int", "value": 3},
+                   {"param": "prediction_data", "kind": "bool", "value": false}, {"param": "cluster_selection_method", "kind": "str", "value": "eom"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "approximate_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "mojolearn approximate_predict: Prediction data not yet generated. Fit with HDBSCAN(prediction_data=True); cuML refuses the same call the same way (hdbscan.pyx:1104-1108)"}}
+     ]},
+
+    {"name": "p3hdb_unfitted_queries",
+     "fixture": "capi/tests/smoke_p3hdb.h:352-365 smoke_p3hdb: an unfitted HDBSCAN(min_cluster_size=4, min_samples=3, prediction_data=True, cluster_selection_method='eom'): approximate_predict, membership_vector (batch 4096) and all_points_membership_vectors (batch 4096) refused in the door's words",
+     "estimator": "HDBSCAN",
+     "construct": [{"param": "min_cluster_size", "kind": "int", "value": 4}, {"param": "min_samples", "kind": "int", "value": 3},
+                   {"param": "prediction_data", "kind": "bool", "value": true}, {"param": "cluster_selection_method", "kind": "str", "value": "eom"}],
+     "calls": [
+       {"method": "approximate_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "mojolearn approximate_predict: this HDBSCAN instance is not fitted yet; call fit first"}},
+       {"method": "membership_vector", "values": [{"key": "batch_size", "kind": "int", "integer": 4096}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "mojolearn membership_vector: this HDBSCAN instance is not fitted yet; call fit first"}},
+       {"method": "all_points_membership_vectors", "values": [{"key": "batch_size", "kind": "int", "integer": 4096}],
+        "refusal": {"text": "mojolearn all_points_membership_vectors: this HDBSCAN instance is not fitted yet; call fit first"}}
+     ]},
+
+    {"name": "p3hdb_selection_method_bogus",
+     "fixture": "capi/tests/smoke_p3hdb.h:366-372 smoke_p3hdb: HDBSCAN(..., cluster_selection_method='bogus').fit refused in the schema's text",
+     "estimator": "HDBSCAN",
+     "construct": [{"param": "min_cluster_size", "kind": "int", "value": 4}, {"param": "min_samples", "kind": "int", "value": 3},
+                   {"param": "prediction_data", "kind": "bool", "value": true}, {"param": "cluster_selection_method", "kind": "str", "value": "bogus"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "mojolearn HDBSCAN: cluster_selection_method must be 'eom' or 'leaf', got 'bogus'"}},
+       {"make": {"estimator": "HDBSCAN", "construct": [{"param": "min_cluster_size", "kind": "int", "value": 4}, {"param": "min_samples", "kind": "int", "value": 3},
+                                                       {"param": "prediction_data", "kind": "bool", "value": true}, {"param": "cluster_selection_method", "kind": "str", "value": "bogus"}]}, "as": "$fresh"},
+       {"method": "fit", "on": "$fresh", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [-0.25, 0.0, 0.25]}],
+        "refusal": {"text": "Found array with 1 sample(s) (shape=(1, 3)) while a minimum of 2 is required."}}
      ]}
   ]
 }
