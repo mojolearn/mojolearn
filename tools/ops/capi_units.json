@@ -43,6 +43,7 @@
    "gaussian_process/seam_prob.mojo": "capi/split/front/gaussian_process/seam_prob.mojo",
    "xtrees/seam_trees_glue.mojo": "capi/split/front/xtrees/seam_trees_glue.mojo",
    "ensemble/seam_rsf.mojo": "capi/split/front/ensemble/seam_rsf.mojo",
+   "cluster/seam_kmeans_resident.mojo": "capi/split/front/cluster/seam_kmeans_resident.mojo",
    "naive_bayes/seam_nb_publish.mojo": "capi/split/front/naive_bayes/seam_nb_publish.mojo",
    "decomposition/seam_pca_ops.mojo": "capi/split/front/decomposition/seam_pca_ops.mojo",
    "core/seam_schema_finish.mojo": "capi/split/front/core/seam_schema_finish.mojo",
