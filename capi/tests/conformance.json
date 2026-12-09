@@ -71523,11 +71523,6 @@
             "value": "NewtonL2"
           },
           {
-            "param": "leaf_estimation_method",
-            "kind": "str",
-            "value": "Gradient"
-          },
-          {
             "param": "random_state",
             "kind": "int",
             "value": 5
