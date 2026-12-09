@@ -1065,7 +1065,9 @@ typedef struct mojolearn_device_array {
  * value kind. No adapter sends it: explicit folds are ONE TREE, below "EXPLICIT FOLDS AS A TREE". Kind 17 stays
  * unused; a value of kind 17 is refused as an unknown kind.) */
 /* ABI 15 (lane wiring-core): or-ed into a TREE kind holding explicit folds: their rows count from 1 (a 1-based language:
- * Julia, R); the core takes 1 off each row once, at admission. No adapter shifts an index. */
+ * Julia, R); the core takes 1 off each row once, at admission. No adapter shifts an index. Or-ed into an INT /
+ * INTEGERS / NUMBERS / ARRAY value of positions: each element is a whole number of at least 1 (1 taken off once), or -1,
+ * "no position" in every base (kept -1); any other element is refused in words (lane capi-root2). */
 #define MOJOLEARN_VALUE_BASE1 512
 /* ABI 15 (lane wiring-rows): or-ed into an INTEGERS kind: its 0 / 1 elements are a BOOLEAN array's (NumPy bool, a list
  * of bools, a logical vector), which a parameter that tells a mask from indices reads (TotalCountNormalizer's columns).
@@ -1726,7 +1728,9 @@ int64_t mojolearn_estimator_method_for(int64_t state, int64_t method, int64_t n,
  * mojolearn_member_call (NEW, FREE, PARTIAL_FIT, OUTPUTS, EXPORT and IMPORT are refused here). ABI 10: op
  * MOJOLEARN_OP_FIT runs a FIT METHOD WHOSE OUTPUTS ARE A RESULT (RandomTreesEmbedding's fit_transform: its width is
  * known only after the fit): the flags' query field is the method's *fit_output (mojolearn_estimator_method), no dst,
- * result may NOT be NULL; every other fit is mojolearn_member_fit's. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1) is
+ * result may NOT be NULL; every other fit is mojolearn_member_fit's, except a plain fit (query 0) given KEYWORDS
+ * (n_keywords > 0, ESTIMATOR values through handles: mojolearn_member_fit has no handles) or its keyword arrays
+ * (n_arrays > 0), taken here with result NULL. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1) is
  * SCORE's or TRANSFORM's (a label transformer, a splitter). The keywords:
  * n_keywords values (kinds, numbers, integers, texts, tuples, handles as mojolearn_estimator_new_with_handles) named by
  * keywords[i], or, with keywords NULL, the method's parameters in their documented order (the first n_keywords of
