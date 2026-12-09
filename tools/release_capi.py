@@ -266,9 +266,9 @@ class Release:
         dirty = git("status", "--porcelain", "--untracked-files=no")
         if dirty:
             changed = [line[3:] for line in dirty.splitlines()]
-            allowed = {str(version_file().relative_to(ROOT)), "capi/mojolearn_api.json"}
+            allowed = {str(version_file().relative_to(ROOT)), "src/capi/mojolearn_api.json"}
             if any(not (c in allowed or c.startswith(("python_capi/", "r/", "julia/", "rust/", "go/", "cpp/",
-                                                       "matlab/", "lean/", "mojo_api/", "core/", "capi/")))
+                                                       "matlab/", "lean/", "src/mojo_api/", "src/core/", "src/capi/")))
                    for c in changed):
                 raise Failed("the tree has changes the freeze did not make: %s" % ", ".join(changed[:8]))
             git("add", "-u")
@@ -365,8 +365,8 @@ class Release:
             if owed:
                 report = self.rel / "reports" / "cpu.json"
                 raise Owed("the CPU column verified with %d lane(s) that have no recorded reference (%s): record them "
-                           "(python3 tools/ops/gen_verify_table.py --record %s), commit core/verify_references/, core/verify_references.json "
-                           "and core/verify_table.mojo, then `pixi run release %s --refreeze`" % (
+                           "(python3 tools/ops/gen_verify_table.py --record %s), commit src/core/verify_references/, src/core/verify_references.json "
+                           "and src/core/verify_table.mojo, then `pixi run release %s --refreeze`" % (
                                len(owed), ", ".join(owed[:5]), report, self.version))
         elif not verify and not isinstance(self, Candidate):
             raise Failed("%s left no CPU column evidence (verify-mojolearn_core.json) under %s" % (st["job"], dest))
@@ -671,7 +671,7 @@ class Release:
     def evidence_context(self):
         """tools/release_evidence_set.py's view of this release: the core records and what the steps left."""
         import release_evidence_set as ES
-        refs_text = git("show", "%s:core/verify_references.json" % self.commit, check=False)
+        refs_text = git("show", "%s:src/core/verify_references.json" % self.commit, check=False)
         refs = None
         if refs_text:
             refs = self.rel / "record-references.json"
@@ -683,7 +683,7 @@ class Release:
             date=dt.date.today().isoformat(), rel=self.rel,
             columns={c: self.rel / "reports" / ("%s.json" % c) for c in COLUMNS},
             admit=self.rel / "admit.json", ledger=self.rel / "ledger.json", references=refs,
-            references_ref="%s:core/verify_references.json" % self.commit if refs else "",
+            references_ref="%s:src/core/verify_references.json" % self.commit if refs else "",
             publish=self.args.publish or "", published=sorted(p.name for p in self.wheels()),
             wheels={p.name: p for p in self.wheels()}, steps=dict(self.state.get("steps") or {}),
             audit=self.rel / "audit.json", sums=self.rel / "SHA256SUMS",
