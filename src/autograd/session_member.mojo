@@ -1079,7 +1079,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         if program[].owner != handle:
             raise Error("ValueError: Program belongs to another Session")
         _program_execute[E, KIND](s, sid, program[].pid, arrays, 0, arrays.count, a.truthy(1), a.truthy(2), False,
-                                  False, sink)
+                                  False, sink, program[].ints)
         return
     if query == _SOP_SCAN:
         # ops door:1119: (cell, xs, init_state, *, params, reverse, lengths, counter, checkpoint_every)
@@ -1517,13 +1517,17 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
 def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
     s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], sid: Int, pid: Int, arrays: SessionArrays, first: Int,
     count: Int, dynamic: Bool, optimize: Bool, profile: Bool, variable_rank: Bool, mut sink: SessionSink,
+    int_outs: List[Int],
 ) raises:
     """`ops_program_execute_py` (bindings/autograd_program_pyapi_door.mojo:372): the fixed-shape route
     (`_program_run_fixed`: the outputs written into the caller's dsts when it sized them, else RESULT fields
     `output0` ...) or the prepared route (dynamic shapes, optimize, profile). Lane forms-c: a block of the caller's
     device arrays is the DEVICE route (`_program_device_run`; two bit tests per call: the first array's word and the
     last one's, which is a device output in every device run, so a host input among device arrays meets the device
-    route's words)."""
+    route's words). `int_outs`: an ImportedProgram's outputs declared int32 (1; its slot's `ints`, made once at
+    import_model), tagged int32 in the RESULT and never written into a caller's float32 dst, as the deleted door
+    returned them (old bindings/autograd_program_pyapi_door.mojo:845-846 `output_array_dims(want, "int32")`; audit
+    deleted-doors-audit: they were tagged float32); empty for a Program (one length compare per output)."""
     if count > 0 and (arrays.device(first) or arrays.device(first + count - 1)):
         _program_device_run(s[].programs[s[]._program_index(pid)], sid, pid, arrays, first, count,
                             dynamic or optimize or profile)
@@ -1542,7 +1546,8 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
         var direct = List[Bool](capacity=n_out)
         for k in range(n_out):  # driver-loop: over program outputs, one result array each
             var at = sink.dst(k)
-            if at != 0 and (sink.dst_dtype(k) & MEMBER_DTYPE_MASK) == MEMBER_F32:
+            if (at != 0 and (sink.dst_dtype(k) & MEMBER_DTYPE_MASK) == MEMBER_F32
+                    and not (k < len(int_outs) and int_outs[k] != 0)):
                 dsts.append(FP(unsafe_from_address=at))
                 direct.append(True)
                 held.append(List[UInt8]())
@@ -1556,14 +1561,19 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
             if not direct[k]:
                 var data = List[UInt8]()
                 swap(data, held[k])
-                sink.put_field(_shape_field("output" + String(k), s[].programs[pi].out_shapes[k], data^, MEMBER_F32))
+                sink.put_field(_shape_field("output" + String(k), s[].programs[pi].out_shapes[k], data^,
+                    MEMBER_I32 if (k < len(int_outs) and int_outs[k] != 0) else MEMBER_F32))
         _ = len(held)
         return
     var plan = program_execute_prepare[E, KIND](sid, pid, sid, optimize, profile)
     var inputs = _program_inputs(plan.program, arrays, first, count, dynamic, variable_rank)
     var r = program_execute_run[E, KIND](sid, plan, inputs^, profile)
     for k in range(len(r.outputs)):  # driver-loop: over program outputs
-        sink.put_field(_host_field("output" + String(k), r.outputs[k]))
+        if k < len(int_outs) and int_outs[k] != 0:
+            sink.put_field(_shape_field("output" + String(k), r.outputs[k].shape, _f32_bytes(r.outputs[k].data),
+                                        MEMBER_I32))
+        else:
+            sink.put_field(_host_field("output" + String(k), r.outputs[k]))
     if not profile:
         return
     var doc = JsonDoc()
@@ -1722,11 +1732,12 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
             block = _imported_inputs(slot[].io, arrays, s[].programs[s[]._program_index(pid)].n_in, held)
         if query == SESSION_Q_PROGRAM_RUN_DYNAMIC:
             # run_dynamic(*arrays, optimize=False, profile=False): dynamic_shapes 2 (compatibility checked at each node)
-            _program_execute[E, KIND](s, sid, pid, block, 0, block.count, True, a.truthy(0), a.truthy(1), True, sink)
+            _program_execute[E, KIND](s, sid, pid, block, 0, block.count, True, a.truthy(0), a.truthy(1), True, sink,
+                                      slot[].ints)
         else:
             # run(*arrays, dynamic_shapes=False, optimize=False); profile(...) the same with the report
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, a.truthy(0), a.truthy(1),
-                                      query == SESSION_Q_PROGRAM_PROFILE, False, sink)
+                                      query == SESSION_Q_PROGRAM_PROFILE, False, sink, slot[].ints)
         _ = held^  # the reordered words the run read, kept alive past it
         return
     if query == SESSION_Q_PROGRAM_DESCRIBE:
@@ -2971,6 +2982,10 @@ def session_member_import[E: Exec & Movable & Deinitable, KIND: Int](
         program.pid = r.pid
         program.owns_owner = True
         program.io = _json_text(doc, root)
+        # audit deleted-doors-audit: the outputs declared int32 (1) in the slot's `ints` (a Session's scratch, unused
+        # by a program slot), made once here and read by every run (`_program_execute`'s int_outs): no per-run parse
+        for q in range(len(r.out_names)):  # driver-loop: over the graph's outputs (descriptors, once)
+            program.ints.append(1 if r.out_int32[q] != 0 else 0)
         return _mint(program^)
     except error:
         try:

@@ -18,7 +18,8 @@ struct SessionSlot(Copyable, Movable, Defaultable):
     var generation: Int
     var live: Bool
     var kind: Int
-    # Session (kind 0): the session's id and OpsSession address (0: closed), its record flag, the scratch lists
+    # Session (kind 0): the session's id and OpsSession address (0: closed), its record flag, the scratch lists;
+    # an ImportedProgram (kind 2) keeps in `ints` its outputs declared int32 (1 each; set once by import_model)
     var sid: Int
     var addr: Int
     var record: Bool
