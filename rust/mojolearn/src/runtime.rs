@@ -7064,25 +7064,6 @@ impl Estimator {
     }
 }
 
-/// Output `name` of an admit method's outputs as f64 / i64 items (plan output "container_form", the adapter's wrap this
-/// wave: Session.shape a tuple of ints, learning_rates a list of floats).
-#[allow(dead_code)]
-pub(crate) fn output_reals(outputs: &Outputs, name: &str) -> Result<Vec<f64>> {
-    match outputs.array(name) {
-        Some(a) => a.data.reals().ok_or_else(|| Error::adapter("TypeError", format!("{name} is not numbers"))),
-        None => Ok(Vec::new()),
-    }
-}
-
-/// See [`output_reals`].
-#[allow(dead_code)]
-pub(crate) fn output_wholes(outputs: &Outputs, name: &str) -> Result<Vec<i64>> {
-    match outputs.array(name) {
-        Some(a) => a.data.wholes().ok_or_else(|| Error::adapter("TypeError", format!("{name} is not numbers"))),
-        None => Ok(Vec::new()),
-    }
-}
-
 /// AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated": LeavePOut.split over
 /// split_window): Python's generator as Rust walks it, an iterator whose each item is one window call's splits (at most
 /// `chunk`), each one (train, test) pair of int64 index arrays as the core answers them (lane thin3-g1: the window

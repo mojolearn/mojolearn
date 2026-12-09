@@ -760,18 +760,12 @@ def keyed_key(a):
 
 
 def output_container(o):
-    """(Rust type, body tail reading `outputs_`) of an admit method's one data output in its container (plan output
-    "container_form", the adapter's wrap this wave: Session.shape a tuple of ints, learning_rates a list of floats), or
-    a list output the core nests (plan output "nested": the one nested reader), or None."""
-    cf = plan.output_container(o)
-    if cf is not None and cf["container"] in ("tuple", "list") and not cf["rows"]:
-        items = set(cf["item_types"]) or {"float"}
-        if items == {"int"}:
-            return "Vec<i64>", "output_wholes(&outputs_, %s)" % rust_str(o["name"])
-        if items == {"float"}:
-            return "Vec<f64>", "output_reals(&outputs_, %s)" % rust_str(o["name"])
-        return None
-    if plan.output_plan(o)["nested"]:
+    """(Rust type, body tail reading `outputs_`) of an admit method's one data output the core answers NESTED, read by
+    the one nested reader by its name: a list output (plan output "nested") or, lane thin5-core D3 (plan.method_plan), a
+    METHOD output's tuple / list (Session.shape, learning_rates: fields "<output>.<i>", the output a TUPLE / LIST in
+    "@nesting"); or None. (Deleted, lane thin6-g1: the Vec<i64> / Vec<f64> wrap of the old plain field, output_wholes /
+    output_reals.)"""
+    if o.get("nested") or plan.output_plan(o)["nested"] or plan.output_container(o) is not None:
         return "Option<FunctionOutput>", "Ok(outputs_.take(%s))" % rust_str(o["name"])
     return None
 
@@ -1159,7 +1153,7 @@ def admit_rs(e, m, cell, names):
             lines += ["    pub fn %s(%s) -> Result<Estimator> {" % (name, sig)] + body + [
                 "        %s?.take_state(0)" % call]
     elif len(outs) == 1 and kinds[0] == "data" and output_container(outs[0]) is not None:
-        # lane forms-a (plan.container_of): the one data output in its container (Session.shape's tuple of ints)
+        # the one data output the core answers nested (a list; a method's tuple / list: Session.shape)
         ty, tail = output_container(outs[0])
         lines += ["    pub fn %s(%s) -> Result<%s> {" % (name, sig, ty)] + body + [
             "        let %soutputs_ = %s?.outputs;" % ("mut " if ".take(" in tail else "", call), "        %s" % tail]
@@ -1893,7 +1887,7 @@ def estimators_text(plans):
             "    AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,",
             "};",
             "#[allow(unused_imports)]",
-            "use crate::runtime::{count_of, dict_of, output_reals, output_wholes, split_pairs, Windows};",
+            "use crate::runtime::{count_of, dict_of, split_pairs, Windows};",
             "",
             "/// The estimator schema these wrappers were generated from: the linked library must be of the same",
             "/// (`mojolearn_core_schema_hash`), else every construction is refused in words.",
