@@ -100,7 +100,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from std.memory import bitcast
 from std.math import sqrt
 
-from core.gemm import gemm_tn, gemm_tn_via_transpose
+from gemm.gemm import gemm_tn, gemm_tn_via_transpose
 from core.column_stats import shift_columns_kernel
 from core.xtdz_coalesced import column_mean_launch
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL

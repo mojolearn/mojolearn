@@ -28,8 +28,8 @@ from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
-from core.ivf_entry_table import IVF_OPERATION_COUNT
-from core.neighbors_entry_table_ann import ANN_OPERATION_COUNT
+from ivf.ivf_entry_table import IVF_OPERATION_COUNT
+from x_ann.neighbors_entry_table_ann import ANN_OPERATION_COUNT
 # the x_neighbors, IVF and ANN entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a
 # split build)
 from neighbors.seam_entries import (

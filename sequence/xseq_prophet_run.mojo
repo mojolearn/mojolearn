@@ -12,7 +12,7 @@ them alive, releases the GIL around each glue call here, and publishes the
 fitted state.
 """
 from std.math import floor
-from core.xseq_entry_table import (
+from sequence.xseq_entry_table import (
     XS_PROPHET_DAYS, XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT,
     XS_PROPHET_PREDICT_DAYS,
 )

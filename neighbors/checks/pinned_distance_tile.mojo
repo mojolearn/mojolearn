@@ -45,7 +45,7 @@ THE FAST ARM'S BITS DO NOT MOVE. Nothing here is reachable unless
 `GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL`; `tiled_brute_force_knn` keeps
 calling `gemm_nt` plus `expand_distances_kernel` in the default build.
 """
-from core.classical_distance import direct_squared_distance
+from neighbors.classical_distance import direct_squared_distance
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 

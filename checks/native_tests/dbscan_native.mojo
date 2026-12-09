@@ -11,7 +11,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from std.sys.compile import is_defined
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.dbscan_native_api import (
+from dbscan.dbscan_native_api import (
     DBSCANNativeDriver,
     DBSCANFitRequest,
     DBSCANCoreRequest,

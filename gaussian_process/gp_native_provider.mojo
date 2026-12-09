@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Image-owned GP descriptor table for the existing provider implementations."""
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.gp_native_api import GP_NATIVE_ABI, GPNativeKernels, gp_native_dispatch
+from gaussian_process.gp_native_api import GP_NATIVE_ABI, GPNativeKernels, gp_native_dispatch
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 

@@ -11,7 +11,7 @@
 # iteration, batch, bisection and seed loop runs inside the entry.
 from core.kmeans_variants_api import VariantsSpan
 from std.math import isinf
-from core.optics_fit_api import OpticsMetric, OpticsFitRequest
+from x_cluster.optics_fit_api import OpticsMetric, OpticsFitRequest
 
 
 # ------------------------------------------------------------------ shared

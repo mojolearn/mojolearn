@@ -4,7 +4,7 @@ vendor and capabilities of each connected provider image, keyed by the
 provider's address word. The door (`bindings/pca_descriptor_boundary_door.mojo`)
 admits the provider and keeps its pin at the same index."""
 from core.shared_slot import SharedSlot
-from core.pca_native_api import (
+from x_decomp.pca_native_api import (
     PCA_MODE, PCA_VENDOR, PCA_CAPABILITIES, PCA_CAP_WHITEN, PCANativeDriver, pca_vendor_name,
 )
 

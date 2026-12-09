@@ -101,7 +101,7 @@ from decomposition.host.pca_oracle import (
 from gemm.host.identical_gemm import OP_NN, OP_NT, gemm_oracle
 from x_decomp.rr import RR_EIGH_SWEEPS, host_eigh_rr
 from x_decomp.eigh_scale import host_es_scale, host_es_unscale_diag
-from core.host_gemm_simd import host_gemm_identical
+from gemm.host_gemm_simd import host_gemm_identical
 from kernel_methods.checks.random_features import (
     km_basis_indices,
     km_feature_scale,

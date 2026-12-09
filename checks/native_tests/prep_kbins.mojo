@@ -25,8 +25,8 @@ boundary). Every case is an independent unit; the case tables run across host co
 """
 from std.math import isnan
 from std.memory import bitcast
-from core.prep_encode_prog_run import EncProgram
-from core.prep_encode_kbins_run import (
+from x_prep.prep_encode_prog_run import EncProgram
+from x_prep.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage, KB_DRAW_NONE,
     enc_weights_stage,
 )

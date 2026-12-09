@@ -30,9 +30,9 @@ from core.hostptr import f32_ptr
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT, XD_CAPABILITIES
 from x_decomp.descriptor_host import x_decomp_host_v1
 from decomposition.linalg_host_impl import qr_r_host_run, svdvals_host_run
-from core.linalg_ops_kit_run import LinKit
-from core.decomp_kit_run import DKit, DK_HAS_IDN_FLAGS
-from core.linalg_decomp_run import LstsqOut, ld_gesv_run, ld_lu_solve_run, ld_lstsq_run
+from x_decomp.linalg_ops_kit_run import LinKit
+from x_decomp.decomp_kit_run import DKit, DK_HAS_IDN_FLAGS
+from x_decomp.linalg_decomp_run import LstsqOut, ld_gesv_run, ld_lu_solve_run, ld_lstsq_run
 from checks.native_tests.linalg_numpy_cases import (
     NumpyLinalgCalls, qr_mode, qr_r_route, eigh_route, svd_route, svdvals_route,
 )

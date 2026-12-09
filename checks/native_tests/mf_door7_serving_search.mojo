@@ -27,14 +27,14 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     ensemble_member_v2, meta_plan_mint_with, meta_plan_release, META_SEARCH_CLASSIFIER, META_BLOCK_NESTED,
     META_BLOCK_SEARCH, META_PARAM_COUNT, META_PARAM_SERVING,
 )
-from core.msel_scorer_run import MselScorerOptions, msel_scorer_group_words
+from model_selection.msel_scorer_run import MselScorerOptions, msel_scorer_group_words
 from glm.logistic_member import logistic_member_v2
-from core.logistic_native_api import QnNativeDriver
-from core.logistic_route import LogisticRoute, logistic_route_pack
+from glm.logistic_native_api import QnNativeDriver
+from glm.logistic_route import LogisticRoute, logistic_route_pack
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,

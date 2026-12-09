@@ -18,7 +18,7 @@ Run in a fresh process.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_call
-from core.neural_entry_table import (
+from transformer.neural_entry_table import (
     NeuralEntryKey,
     neural_ref,
     NEURAL_TABLE_MAMBA_TRAIN,
@@ -29,7 +29,7 @@ from core.neural_entry_table import (
     NEURAL_MAMBA3_SESSION_INFO,
     NEURAL_MAMBA3_SESSION_CAPS,
 )
-from core.mamba3_prefill_session import Mamba3PrefillHandle
+from mamba.mamba3_prefill_session import Mamba3PrefillHandle
 from mamba.host.neural_entry_host import publish_neural_mamba_host
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require, check_cases_serial

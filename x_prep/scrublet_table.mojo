@@ -44,8 +44,8 @@ A leaf of the prep family (no device import), so both x_prep bindings and the do
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.neighbors_entry_table import NeighborsEntryKey, neighbors_ops_entry
-from core.decomp_entry_table_pca import pca_ops_entry
+from neighbors.neighbors_entry_table import NeighborsEntryKey, neighbors_ops_entry
+from x_decomp.decomp_entry_table_pca import pca_ops_entry
 
 comptime PREP_SCRUBLET_ABI = "mojolearn.preprocessing.scrublet.v1"
 comptime DB_OP_EMBED = 0

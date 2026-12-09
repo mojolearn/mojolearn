@@ -46,30 +46,30 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_word
-from core.msel_entry_table import MselEntryKey
-from core.msel_helpers_host import publish_msel_helpers_host
-from core.msel_helpers_calls import msel_helpers_ref
+from model_selection.msel_entry_table import MselEntryKey
+from model_selection.msel_helpers_host import publish_msel_helpers_host
+from model_selection.msel_helpers_calls import msel_helpers_ref
 from core.base_entry_table import BaseEntryKey
 from core.base_helpers_host import publish_base_helpers_host
 from core.base_helpers_calls import base_helpers_ref
 from x_metrics.descriptor_host import metrics_program_host_v1
-from core.msel_split_plan_run import (
+from model_selection.msel_split_plan_run import (
     MselSeed, MselSplitRoute, MselSplitPlan, MselSizeWord, msel_size_none, msel_plan_leave_one_out,
     msel_plan_leave_p_out, msel_shuffle_sizes_run, msel_plan_kfold, msel_plan_shuffle, msel_mix_seed, msel_split_fill,
     MSEL_SIZE_INT, MSEL_SIZE_REAL,
 )
-from core.msel_split_spec_run import (
+from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselSides, MselGroupCodes, msel_spec_sides, msel_sides_i32, msel_group_codes_run, MSEL_SPEC_KFOLD,
     MSEL_SPEC_STRATIFIED_KFOLD, MSEL_SPEC_GROUP_KFOLD, MSEL_SPEC_LOGO, MSEL_SPEC_LPGO, MSEL_SPEC_PREDEFINED,
     MSEL_SPEC_SHUFFLE, MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_LISTED, msel_spec_mint, msel_spec_release,
 )
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     ensemble_member_v2, meta_plan_mint_with, meta_plan_release, meta_plan_split, META_STACK_CLASSIFIER,
     META_CALIBRATED,
 )
 from glm.logistic_member import logistic_member_v2
-from core.logistic_native_api import QnNativeDriver
-from core.logistic_route import LogisticRoute, logistic_route_pack
+from glm.logistic_native_api import QnNativeDriver
+from glm.logistic_route import LogisticRoute, logistic_route_pack
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT,
@@ -79,7 +79,7 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_XLINEAR
 from glm.host.logistic_native_host import qn_host_native_v1
 from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.trees_meta_vote_run import STACK_PROBA
-from core.xlinear_member import xlinear_member_v2, XL_MEMBER_BLOCK_MSE_PATH
+from x_linear.xlinear_member import xlinear_member_v2, XL_MEMBER_BLOCK_MSE_PATH
 from x_linear.ops_entry_host import x_linear_ops_host_v1
 
 comptime CASES = 17

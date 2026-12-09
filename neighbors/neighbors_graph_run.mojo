@@ -12,7 +12,7 @@ each float word is decided here. Nothing here imports Python.
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.sparse_coo_csr_impl import sparse_coo_to_csr_summed, sparse_dense_row_counts, sparse_dense_fill
-from core.neighbors_graph_impl import xn_graph_even_rows
+from neighbors.neighbors_graph_impl import xn_graph_even_rows
 
 #: `_expansion_neighbors._KERNELS["rbf"]` and `_U_IDENTITY`.
 comptime XN_KERNEL_RBF = 2

@@ -73,7 +73,7 @@ from core.gram_splitk import gram_splitk_applies
 
 from core.xtdz_coalesced import xty_launch
 from core.column_stats import STATS_TPB, xty_kernel
-from core.gemm import gemv_n
+from gemm.gemm import gemv_n
 from core.identity_trace import IdentityTrace
 from glm.impl.linalg.detail.svd import svd_eig_scratch_traced, svd_eig_traced
 from glm.impl.matrix.math import (

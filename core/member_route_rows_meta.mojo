@@ -59,16 +59,16 @@ from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
-from core.ensemble_member import ensemble_member_v2
+from ensemble.ensemble_member import ensemble_member_v2
 # the trees glue (both columns: the column's own compile)
 from xtrees.glue_abi import XT_OP_COUNT
 from xtrees.glue_runs import x_trees_glue_v1
 # the metric program runner
 from core.arena_prog_run import MetricRoute
 # the cluster label-pair entry
-from core.metrics_cluster_table import CLUSTER_OPERATION_COUNT
+from metrics.metrics_cluster_table import CLUSTER_OPERATION_COUNT
 # the x_prep transport (the RFE rounds' programs)
-from core.prep_classify_prog_run import ClsRunPlan
+from x_prep.prep_classify_prog_run import ClsRunPlan
 from x_prep.transport_abi import XP_OP_COUNT
 # the prep stack's entries: the metric program, the cluster entry, the transport (x_prep/seam_prep.mojo: inlined in the
 # single library, the prep unit's in a split build)
@@ -77,10 +77,10 @@ from x_prep.seam_prep import (
     seam_xp_transport_host, seam_xp_transport_device,
 )
 # the model-selection helpers (the splitters' route)
-from core.msel_split_plan_run import MselSplitRoute
-from core.msel_entry_table import MH_OP_COUNT
-from core.msel_helpers_host import msel_helpers_host_v1
-from core.msel_helpers_device import msel_helpers_device_v1
+from model_selection.msel_split_plan_run import MselSplitRoute
+from model_selection.msel_entry_table import MH_OP_COUNT
+from model_selection.msel_helpers_host import msel_helpers_host_v1
+from model_selection.msel_helpers_device import msel_helpers_device_v1
 
 #: The families these rows route, for the resolver's MEMBER_ROUTE_FAMILIES words.
 comptime META_ROUTE_FAMILIES = "Ensemble (39)"

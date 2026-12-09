@@ -101,18 +101,18 @@ from std.math import inf
 from std.atomic import Atomic, Ordering
 from core.admitted_refusals import admitted_finite_wording, admitted_finite_refuse, door_rows_refuse
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.gp_native_api import (
+from gaussian_process.gp_native_api import (
     GPDriver, GPRFitRequest, GPRQueryRequest, GPROptimizeRequest,
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPThetaRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest, GPCCombineRequest,
     GP_CAP_OVR, GP_CAP_POINTER, GP_CAP_RESIDENT, GP_CAP_OPTIMIZE,
     GP_CAP_COVARIANCE, GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_THETA,
 )
-from core.gp_native_fit_summary import GPCFitSummary
-from core.gp_schema import gp_spec_is_kernel, gp_spec_counts, GP_SPEC_HEAD
+from gaussian_process.gp_native_fit_summary import GPCFitSummary
+from gaussian_process.gp_schema import gp_spec_is_kernel, gp_spec_counts, GP_SPEC_HEAD
 from gaussian_process.gp_kernel_public_native_run import _kernel_log
-from core.gp_native_normalization import GPRNormalizeRequest, gp_normalize_targets
-from core.gp_native_storage import GPKernelStorage, GPCQueryScratch
+from gaussian_process.gp_native_normalization import GPRNormalizeRequest, gp_normalize_targets
+from gaussian_process.gp_native_storage import GPKernelStorage, GPCQueryScratch
 from core.hotpath_impl import cast_elements, HP_I32, HP_I64
 from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import (
@@ -142,7 +142,7 @@ from core.member_families import MEMBER_FAMILY_GP
 from core.member_notices import member_notice_add, MEMBER_NOTICE_GP_RIDGE, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.scaler_native_api import ScalerDriver, PrepProgramDriver, SCALER_OP_DIRECT
+from preprocessing.scaler_native_api import ScalerDriver, PrepProgramDriver, SCALER_OP_DIRECT
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime _CHUNK = 256

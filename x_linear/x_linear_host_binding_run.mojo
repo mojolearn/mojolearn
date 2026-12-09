@@ -4,13 +4,13 @@
 2026-11-12): the native publication of the CPU binding's linear entry tables,
 called once from the module builder. Typed Mojo only, no Python import
 (tools/python_free_dirs.sh). Moved word for word."""
-from core.linear_entry_table import LinearEntryKey, linear_table_publish, LINEAR_TABLE_X_LINEAR, LINEAR_TABLE_TSQR
+from glm.linear_entry_table import LinearEntryKey, linear_table_publish, LINEAR_TABLE_X_LINEAR, LINEAR_TABLE_TSQR
 from x_decomp.descriptor_schema import XD_ABI_NAME, XD_OPERATION_COUNT
 from x_linear.tsqr_descriptor_host import x_linear_tsqr_host_v1, X_LINEAR_TSQR_HOST_API
-from core.linear_fit_types import RIDGE_FIT_ABI
-from core.linear_entry_table_ext import xl_ops_publish
-from core.xlinear_member import xlinear_member_publish
-from core.sgd_member import sgd_member_publish
+from glm.linear_fit_types import RIDGE_FIT_ABI
+from x_linear.linear_entry_table_ext import xl_ops_publish
+from x_linear.xlinear_member import xlinear_member_publish
+from x_linear.sgd_member import sgd_member_publish
 from x_linear.ridge_descriptor_host import ridge_fit_host_v1, RIDGE_FIT_HOST_API
 from x_linear.ops_entry_host import x_linear_ops_host_v1, XLINEAR_OPS_HOST_API
 from checks.numerics import GLOBAL_NUMERIC_MODE

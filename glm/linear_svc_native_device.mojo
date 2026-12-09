@@ -5,7 +5,7 @@ from core.hostptr import f32_ptr, i32_ptr
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.linear_svc_native_api import (
+from glm.linear_svc_native_api import (
     LINEAR_SVC_NATIVE_ABI, LinearSvcFitRequest, LinearSvcFitState,
     LinearSvcOvrKernels, linear_svc_dispatch,
 )

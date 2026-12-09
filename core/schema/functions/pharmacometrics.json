@@ -6,7 +6,7 @@
     {
       "name": "simulate", "python": "bindings/mojolearn/_pmx_numerics.py", "doc": "Simulate compartment amounts from NONMEM-style dosing and observation records.",
       "signature": ["time", "amt", "*", "id", "evid", "cmt", "rate", "ii", "ss", "addl", "model", "route", "params", "rate_matrix", "terms", "method", "bioavailability", "lag", "modeled_rate", "modeled_duration", "initial", "rtol", "atol", "max_step", "first_step", "dense_output", "max_steps", "ss_rtol", "ss_atol", "max_ss_iter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pharmacometrics.functions.v1", "operation": 1, "host": "core/pmx_fn_entry.mojo pmx_fn_entry_v1", "layout": "descriptor", "addresses": 32, "ints": 120, "floats": 12},
+      "entry": {"table": "mojolearn.pharmacometrics.functions.v1", "operation": 1, "host": "pmx/pmx_fn_entry.mojo pmx_fn_entry_v1", "layout": "descriptor", "addresses": 32, "ints": 120, "floats": 12},
       "entry_result": true,
       "result_object": true,
       "dims": {"n": {"int": 0}, "n1": {"int": 2}, "n2": {"int": 4}, "n3": {"int": 6}, "n4": {"int": 8}, "n5": {"int": 10}, "n6": {"int": 12}, "n7": {"int": 14}, "n8": {"int": 16}, "k17": {"int": 34}, "c17": {"int": 35}, "n18": {"int": 36}, "n19": {"int": 38}},
@@ -62,7 +62,7 @@
     {
       "name": "vpc", "python_result": "dict", "python": "bindings/mojolearn/_pmx_diagnostics.py", "doc": "Visual predictive check: observed and simulated percentiles by time bin.",
       "signature": ["time", "observed", "simulated", "*", "bins", "stratify", "pi", "ci", "pred_corr", "pred", "pred_corr_lower_bnd", "lloq", "uloq", "bin_mid", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pharmacometrics.functions.v1", "operation": 2, "host": "core/pmx_fn_entry.mojo pmx_fn_entry_v1", "layout": "descriptor", "addresses": 32, "ints": 120, "floats": 12},
+      "entry": {"table": "mojolearn.pharmacometrics.functions.v1", "operation": 2, "host": "pmx/pmx_fn_entry.mojo pmx_fn_entry_v1", "layout": "descriptor", "addresses": 32, "ints": 120, "floats": 12},
       "entry_result": true,
       "dims": {"n": {"int": 0}, "n1": {"int": 2}, "k": {"int": 4}, "n2": {"int": 5}, "n3": {"int": 6}, "n4": {"int": 8}},
       "texts": [{"param": "bin_mid", "address": 20, "length": {"int": 40}}],
@@ -104,7 +104,7 @@
     {
       "name": "npde", "python_result": "dict", "python": "bindings/mojolearn/_pmx_diagnostics.py", "doc": "Normalised prediction distribution errors (NPDE) and discrepancies (NPD).",
       "signature": ["observed", "simulated", "ids", "*", "decorr_method", "lloq", "cens_method", "ties", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pharmacometrics.functions.v1", "operation": 3, "host": "core/pmx_fn_entry.mojo pmx_fn_entry_v1", "layout": "descriptor", "addresses": 32, "ints": 120, "floats": 12},
+      "entry": {"table": "mojolearn.pharmacometrics.functions.v1", "operation": 3, "host": "pmx/pmx_fn_entry.mojo pmx_fn_entry_v1", "layout": "descriptor", "addresses": 32, "ints": 120, "floats": 12},
       "dims": {"n": {"int": 0}, "k": {"int": 2}, "n1": {"int": 3}, "n2": {"int": 4}},
       "texts": [{"param": "decorr_method", "address": 20, "length": {"int": 40}}, {"param": "cens_method", "address": 21, "length": {"int": 41}}],
       "arrays": [

@@ -51,7 +51,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from std.os import getenv
 from gemm.checks.gemm_identical import (
     identical_gemm_into,

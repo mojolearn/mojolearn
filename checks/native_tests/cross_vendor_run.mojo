@@ -16,7 +16,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.sha256 import sha256_hex_addr
 from core.transport_header import TransportHeader, transport_header_int
-from core.cross_vendor_native_run import (
+from training.cross_vendor_native_run import (
     CROSS_PROTOCOL, CROSS_SCHEME_V1, CROSS_SCHEME_SLICED, CROSS_DEFECT_NONE, CROSS_DEFECT_NAME,
     CrossFeed, CrossRates, CrossCoordinatorState,
     cross_header_put_floats, cross_header_floats, cross_feed_address, cross_rate,

@@ -9,8 +9,8 @@ entry-table-zero-alloc); a refusal of the fit comes back in the words the
 fit raised.
 """
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_op, entry_ref_word
-from core.trees_entry_table import TreesEntryKey
-from core.gbdt_entry_table import gbdt_table_entry
+from xtrees.trees_entry_table import TreesEntryKey
+from gbdt.gbdt_entry_table import gbdt_table_entry
 from std.memory import unsafe_memcpy
 from core.fit_loop_clock import FitLoop
 from gbdt.data.category_map import CATEGORY_MAX_VALUES

@@ -16,7 +16,7 @@ run instead of the first fails here.
 Host column: the suite is host work and does not branch on the target."""
 from std.testing import TestSuite
 
-from core.metrics_exp_impl import mexp_gather_i32
+from metrics.metrics_exp_impl import mexp_gather_i32
 from checks.native_tests.testsuite_cases import require
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]

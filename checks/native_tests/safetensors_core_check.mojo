@@ -20,7 +20,7 @@ from std.os import getenv
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.lm_corpus_files_run import corpus_run_write_bytes, corpus_run_mkdirs
+from tokenizer.lm_corpus_files_run import corpus_run_write_bytes, corpus_run_mkdirs
 from tokenizer.encoding import string_bytes
 from transformer.safetensors_core import (
     StFile, StTensor, StCheckpoint, ST_F32, ST_I64, ST_BF16, st_file_open, st_file_read, st_checkpoint_open,

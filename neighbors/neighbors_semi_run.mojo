@@ -10,7 +10,7 @@ wording are unchanged) and hands each request to the bound x_neighbors
 binary. Nothing here imports Python. The chi2 samplers' requests and their
 calls are neighbors/chi2_run.mojo; their checks stay here.
 """
-from core.p3nc_scan import p3nc_dense_nnz_f32, p3nc_dense_to_csr_f32
+from neighbors.p3nc_scan import p3nc_dense_nnz_f32, p3nc_dense_to_csr_f32
 from neighbors.neighbors_graph_run import XnOpRequest, xn_f32_word, xn_i32_word, xn_double_words
 
 #: `_expansion_neighbors._U_LOG`, the unary op code of `log(a * x + b)`.

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The existing host Spectral assignment entry, without Python envelopes."""
-from core.spectral_assignment_api import SpectralAssignmentBackend
+from x_cluster.spectral_assignment_api import SpectralAssignmentBackend
 from x_cluster.host.execution import cluster_host_execute
 from x_cluster.entries import ENTRY_SPECTRAL_ASSIGN
 from x_cluster.out import ClusterOut

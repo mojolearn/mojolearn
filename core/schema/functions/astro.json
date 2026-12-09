@@ -6,7 +6,7 @@
     {
       "name": "quaternion_multiply", "python": "bindings/mojolearn/astro.py", "doc": "The Hamilton product p q of quaternions (SciPy's composition of rotations), not normalised.",
       "signature": ["p", "q", "*", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 1, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 1, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "p", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}},
@@ -23,7 +23,7 @@
     {
       "name": "quaternion_rotate", "python": "bindings/mojolearn/astro.py", "doc": "Rotate vectors by quaternions (SciPy Rotation.from_quat(q).apply(vectors, inverse)); each quaternion is normalised first.",
       "signature": ["q", "vectors", "*", "inverse", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 2, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 2, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}},
@@ -41,7 +41,7 @@
     {
       "name": "quaternion_slerp", "python": "bindings/mojolearn/astro.py", "doc": "Spherical linear interpolation between rotations along the shorter arc.",
       "signature": ["q0", "q1", "t", "*", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 3, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 3, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "q0", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}},
@@ -58,7 +58,7 @@
     {
       "name": "quaternion_to_matrix", "python": "bindings/mojolearn/astro.py", "doc": "Rotation matrices of quaternions (SciPy Rotation.from_quat(q).as_matrix()).",
       "signature": ["q", "*", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 4, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 4, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}}
@@ -73,7 +73,7 @@
     {
       "name": "matrix_to_quaternion", "python": "bindings/mojolearn/astro.py", "doc": "Unit quaternions of rotation matrices (SciPy Rotation.from_matrix(matrix).as_quat()).",
       "signature": ["matrix", "*", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 5, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 5, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "matrix", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}}
@@ -89,7 +89,7 @@
     {
       "name": "quaternion_to_euler", "python": "bindings/mojolearn/astro.py", "doc": "Euler angles of rotations (SciPy Rotation.from_quat(q).as_euler(seq, degrees)).",
       "signature": ["q", "seq", "degrees", "*", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 6, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 6, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "texts": [{"param": "seq", "address": 7, "length": {"int": 58}}],
       "arrays": [
@@ -108,7 +108,7 @@
     {
       "name": "euler_to_quaternion", "python": "bindings/mojolearn/astro.py", "doc": "Quaternions of Euler-angle rotations (SciPy Rotation.from_euler(seq, angles, degrees).as_quat()).",
       "signature": ["seq", "angles", "degrees", "*", "scalar_first", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 7, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 7, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "texts": [{"param": "seq", "address": 7, "length": {"int": 58}}],
       "arrays": [
@@ -126,7 +126,7 @@
     {
       "name": "geodetic2ecef", "python": "bindings/mojolearn/astro.py", "doc": "Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).",
       "signature": ["lat", "lon", "alt", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 8, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 8, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "lat", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.geodetic2ecef: lat (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -149,7 +149,7 @@
     {
       "name": "ecef2geodetic", "python": "bindings/mojolearn/astro.py", "doc": "Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).",
       "signature": ["x", "y", "z", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 9, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 9, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.ecef2geodetic: x (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -171,7 +171,7 @@
     {
       "name": "ecef2enu", "python": "bindings/mojolearn/astro.py", "doc": "ECEF to local East-North-Up about a geodetic origin (pymap3d ecef2enu).",
       "signature": ["x", "y", "z", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 10, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 10, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.ecef2enu: x (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -196,7 +196,7 @@
     {
       "name": "ecef2ned", "python": "bindings/mojolearn/astro.py", "doc": "ECEF to local North-East-Down about a geodetic origin (pymap3d ecef2ned).",
       "signature": ["x", "y", "z", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 11, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 11, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.ecef2ned: x (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -221,7 +221,7 @@
     {
       "name": "geodetic2enu", "python": "bindings/mojolearn/astro.py", "doc": "Geodetic point to local East-North-Up about a geodetic origin (pymap3d geodetic2enu).",
       "signature": ["lat", "lon", "h", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 12, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 12, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "lat", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.geodetic2enu: lat (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -246,7 +246,7 @@
     {
       "name": "geodetic2ned", "python": "bindings/mojolearn/astro.py", "doc": "Geodetic point to local North-East-Down about a geodetic origin (pymap3d geodetic2ned).",
       "signature": ["lat", "lon", "h", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 13, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 13, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "lat", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.geodetic2ned: lat (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -271,7 +271,7 @@
     {
       "name": "enu2ecef", "python": "bindings/mojolearn/astro.py", "doc": "Local East-North-Up about a geodetic origin to ECEF (pymap3d enu2ecef).",
       "signature": ["e1", "n1", "u1", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 14, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 14, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "e1", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.enu2ecef: e1 (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -296,7 +296,7 @@
     {
       "name": "ned2ecef", "python": "bindings/mojolearn/astro.py", "doc": "Local North-East-Down about a geodetic origin to ECEF (pymap3d ned2ecef).",
       "signature": ["n", "e", "d", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 15, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 15, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "n", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.ned2ecef: n (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -321,7 +321,7 @@
     {
       "name": "enu2geodetic", "python": "bindings/mojolearn/astro.py", "doc": "Local East-North-Up about a geodetic origin to geodetic coordinates (pymap3d enu2geodetic).",
       "signature": ["e", "n", "u", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 16, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 16, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "e", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.enu2geodetic: e (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -346,7 +346,7 @@
     {
       "name": "ned2geodetic", "python": "bindings/mojolearn/astro.py", "doc": "Local North-East-Down about a geodetic origin to geodetic coordinates (pymap3d ned2geodetic).",
       "signature": ["n", "e", "d", "lat0", "lon0", "h0", "ell", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 17, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 17, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "n", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.ned2geodetic: n (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -371,7 +371,7 @@
     {
       "name": "eci_to_ecef", "python": "bindings/mojolearn/astro.py", "doc": "Inertial to Earth-fixed coordinates by the Earth rotation angle: r_ecef = R3(era) r_eci.",
       "signature": ["x", "y", "z", "era", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 18, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 18, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.eci_to_ecef: x (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -392,7 +392,7 @@
     {
       "name": "ecef_to_eci", "python": "bindings/mojolearn/astro.py", "doc": "Earth-fixed to inertial coordinates by the Earth rotation angle (the transpose of eci_to_ecef).",
       "signature": ["x", "y", "z", "era", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 19, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 19, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.ecef_to_eci: x (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -413,7 +413,7 @@
     {
       "name": "earth_rotation_angle", "python": "bindings/mojolearn/astro.py", "doc": "The IAU 2000 Earth rotation angle (rad) of a UT1 Julian date given as a day and a fraction.",
       "signature": ["jd_day", "jd_fraction", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 20, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 20, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "jd_day", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.earth_rotation_angle: jd_day (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -428,7 +428,7 @@
     {
       "name": "haversine_distance", "python": "bindings/mojolearn/astro.py", "doc": "The great-circle distance on a sphere of the given radius (the haversine formula).",
       "signature": ["lat1", "lon1", "lat2", "lon2", "radius", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 21, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 21, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "lat1", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.haversine_distance: lat1 (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -448,7 +448,7 @@
     {
       "name": "vincenty_inverse", "python": "bindings/mojolearn/astro.py", "doc": "The geodesic distance and the forward azimuths between two points on WGS-84 (Vincenty's inverse method).",
       "signature": ["lat1", "lon1", "lat2", "lon2", "deg", "tol", "max_iter", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 22, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 22, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "lat1", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.vincenty_inverse: lat1 (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -473,7 +473,7 @@
     {
       "name": "vincenty_direct", "python": "bindings/mojolearn/astro.py", "doc": "The end point and its forward azimuth of a geodesic on WGS-84 (Vincenty's direct method).",
       "signature": ["lat1", "lon1", "azimuth1", "distance", "deg", "tol", "max_iter", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 23, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 23, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "lat1", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.vincenty_direct: lat1 (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -497,7 +497,7 @@
     {
       "name": "kepler_to_state", "python": "bindings/mojolearn/astro.py", "doc": "Classical orbital elements to position and velocity (Vallado's COE2RV).",
       "signature": ["a", "ecc", "inc", "raan", "argp", "nu", "mu", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 24, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 24, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "doc": "mojolearn.astro.kepler_to_state: a (item width 1): any shape, every element an item; a single item is broadcast (astro_plan)"},
@@ -521,7 +521,7 @@
     {
       "name": "state_to_kepler", "python": "bindings/mojolearn/astro.py", "doc": "Position and velocity to classical orbital elements (poliastro's rv2coe).",
       "signature": ["r", "v", "mu", "deg", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 25, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 25, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}},
@@ -545,7 +545,7 @@
     {
       "name": "kepler_propagate", "python": "bindings/mojolearn/astro.py", "doc": "Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.",
       "signature": ["r0", "v0", "t", "mu", "*", "newton_iterations", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 26, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 26, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "arrays": [
         {"name": "r0", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}},
@@ -567,7 +567,7 @@
     {
       "name": "propagate_orbits", "python": "bindings/mojolearn/astro.py", "doc": "Propagate an ensemble of bodies under two-body gravity, J2 and drag (RK45 with solve_ivp's step control, RK4, leapfrog, Yoshida 4).",
       "signature": ["r0", "v0", "t_eval", "*", "method", "force_model", "t0", "dt", "rtol", "atol", "max_step", "first_step", "max_steps", "mu", "j2", "r_eq", "ballistic_coefficient", "rho0", "h0", "scale_height", "omega", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 27, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 27, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "texts": [{"param": "method", "address": 7, "length": {"int": 58}}, {"param": "force_model", "address": 8, "length": {"int": 59}}],
       "arrays": [
@@ -605,7 +605,7 @@
     {
       "name": "ballistic_trajectory", "python": "bindings/mojolearn/astro.py", "doc": "A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.",
       "signature": ["r0", "v0", "t_eval", "*", "method", "t0", "dt", "rtol", "atol", "max_step", "first_step", "max_steps", "g", "ballistic_coefficient", "rho0", "h0", "scale_height", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 28, "host": "core/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
+      "entry": {"table": "mojolearn.astro.functions.v1", "operation": 28, "host": "astro/astro_fn_entry.mojo astro_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 18},
       "entry_result": true,
       "texts": [{"param": "method", "address": 7, "length": {"int": 58}}],
       "arrays": [

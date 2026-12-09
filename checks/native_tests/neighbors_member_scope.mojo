@@ -33,7 +33,7 @@ from core.member_abi import (
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX,
 )
-from core.neighbors_member import neighbors_member_v2
+from neighbors.neighbors_member import neighbors_member_v2
 from neighbors.ops_entry_host import neighbors_ops_host_v1
 from neighbors.ops_entry_device import neighbors_ops_device_v1
 from core.arena_cache_run import arena_scope_new, arena_scope_close

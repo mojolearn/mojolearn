@@ -39,7 +39,7 @@ from core.member_abi import (
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR
 from core.member_set_run import MemberFitExtras, member_eval_columns, member_fit_extras_apply, member_fit_extras_clear
-from core.prep_select_run import rfe_member_source, RFE_NO_IMPORTANCES
+from x_prep.prep_select_run import rfe_member_source, RFE_NO_IMPORTANCES
 
 comptime CASES = 4
 

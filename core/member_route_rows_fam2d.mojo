@@ -94,8 +94,8 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 # Neighbors (11)
-from core.neighbors_member import neighbors_member_v2
-from core.neighbors_entry_table import NB_OPERATION_COUNT
+from neighbors.neighbors_member import neighbors_member_v2
+from neighbors.neighbors_entry_table import NB_OPERATION_COUNT
 # the neighbors and x_neighbors entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a
 # split build)
 from neighbors.seam_entries import (
@@ -103,14 +103,14 @@ from neighbors.seam_entries import (
 )
 from core.member_route_rows_p3nbr import p3nbr_host_slots, p3nbr_device_slots
 # XNeighbors (12): the host and the device files each define `xn_native_v1`
-from core.xneighbors_member import (
+from x_neighbors.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_NEAREST_CENTROID, XNEIGHBORS_KIND_OCSVM, XNEIGHBORS_KIND_PCS,
     XNEIGHBORS_KIND_ACHI2, XNEIGHBORS_KIND_SCHI2, XNEIGHBORS_KIND_IMPUTER, XNEIGHBORS_KIND_SVGP,
     XNEIGHBORS_KIND_KERNEL_PCA, XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING,
 )
 # KernelPCA's eigensolver and reduction entries (the forms checks/native_tests/kpca_native.mojo:39-50, :298, :311
 # compiles on both columns)
-from core.kpca_native_api import kpca_native_v1, KPCA_NATIVE_COUNT
+from x_decomp.kpca_native_api import kpca_native_v1, KPCA_NATIVE_COUNT
 from x_decomp.kpca_native_provider import KPCAEigenKernels
 from x_decomp.host import HostExec
 from x_decomp.pca_randomized import NoRDev
@@ -122,9 +122,9 @@ from x_neighbors.kapprox_dev import XN_KPCA_RESIDENT
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from x_neighbors.kfeat_dev import kfeat_flags, XN_KFEAT_ANY
 from x_neighbors.nan_cells_device import nc_fit_lean
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from svm.svc_ocsvm_native_run import OC_SOLVE_GRAM, OC_SOLVE_RESIDENT, OC_SOLVE_DESCRIPTOR
-from core.ocsvm_resident_api import OcResidentAPI, OCSVM_RESIDENT_COUNT
+from svm.ocsvm_resident_api import OcResidentAPI, OCSVM_RESIDENT_COUNT
 from x_neighbors.ocsvm_resident_native_device import OcDeviceResident
 from x_neighbors.ocsvm_dev import OCSVM_CLS2_RES
 # XCluster (25)
@@ -132,42 +132,42 @@ from x_cluster.xcluster_member import xcluster_member_v2
 from core.kmeans_variants_api import KMeansVariantsDriver, VARIANTS_CAPABILITIES, KMEANS_VARIANTS_COUNT
 from x_cluster.variants_host import kmeans_variants_host_v1
 from x_cluster.variants_device import kmeans_variants_device_v1
-from core.cluster_centroid_fit_api import CENTROID_FIT_COUNT
+from x_cluster.cluster_centroid_fit_api import CENTROID_FIT_COUNT
 from x_cluster.centroid_fit_host import cluster_centroid_fit_host_v1
 from x_cluster.centroid_fit_device import cluster_centroid_fit_device_v1
-from core.optics_fit_api import OPTICS_FIT_COUNT
+from x_cluster.optics_fit_api import OPTICS_FIT_COUNT
 from x_cluster.optics_fit_host import optics_fit_host_v1
 from x_cluster.optics_fit_device import optics_fit_device_v1
-from core.bgmm_native_api import BGMM_NATIVE_COUNT
+from x_cluster.bgmm_native_api import BGMM_NATIVE_COUNT
 from x_cluster.bgmm_native_host import bgmm_native_host_v1
 from x_cluster.bgmm_native_device import bgmm_native_device_v1
 # lane M-XCL (pass 3): Harmony (kind 6), SelfOrganizingMap (7) and FlowSOM (8): their typed entries in the third slot
 # (the x_cluster images' `harmony_native_api_v1` / `flowsom_native_api_v1` tables' one entry each)
-from core.harmony_api import HARMONY_COUNT
+from x_cluster.harmony_api import HARMONY_COUNT
 from x_cluster.harmony_host import harmony_host_v1
 from x_cluster.harmony_device import harmony_device_v1
-from core.flowsom_api import FLOWSOM_COUNT
+from x_cluster.flowsom_api import FLOWSOM_COUNT
 from x_cluster.flowsom_host import flowsom_host_v1
 from x_cluster.flowsom_device import flowsom_device_v1
 # Mixture (26)
 from mixture.mixture_member import mixture_member_v2
-from core.mixture_native_api import GmmDriver, MIXTURE_NATIVE_CAPABILITIES, MIXTURE_NATIVE_COUNT
+from mixture.mixture_native_api import GmmDriver, MIXTURE_NATIVE_CAPABILITIES, MIXTURE_NATIVE_COUNT
 from mixture.host.gmm_native_host import gmm_native_host_v1
 from mixture.gmm_native_device import gmm_native_device_v1
 # Density (27) and the Hierarchy's labeled reference
 from dbscan.density_member import density_member_v2
-from core.dbscan_native_api import DBSCANNativeDriver, dbscan_native_v1, DBSCAN_CAPABILITIES, DBSCAN_NATIVE_COUNT
+from dbscan.dbscan_native_api import DBSCANNativeDriver, dbscan_native_v1, DBSCAN_CAPABILITIES, DBSCAN_NATIVE_COUNT
 from dbscan.dbscan_native_host import DBSCANHostKernels
 from dbscan.dbscan_native_device import DBSCANDeviceKernels
-from core.kde_native_api import KDENativeDriver, kde_native_v1, KDE_CAPABILITIES, KDE_NATIVE_COUNT
+from kde.kde_native_api import KDENativeDriver, kde_native_v1, KDE_CAPABILITIES, KDE_NATIVE_COUNT
 from kde.kde_native_host import KDEHostKernels
 from kde.kde_native_device import KDEDeviceKernels
 # Hdbscan (28)
 from hdbscan.hdbscan_member import hdbscan_member_v2, HDB_ROUTE_HOST
-from core.hdbscan_fit_api import HdbscanFitDriver, HDBSCAN_FIT_COUNT, HDBSCAN_FIT_HOST
+from hdbscan.hdbscan_fit_api import HdbscanFitDriver, HDBSCAN_FIT_COUNT, HDBSCAN_FIT_HOST
 from hdbscan.native_fit_host import hdbscan_fit_host_v1
 from hdbscan.native_fit_device import hdbscan_fit_device_v1
-from core.hdbscan_query_api import HDBSCAN_QUERY_COUNT
+from hdbscan.hdbscan_query_api import HDBSCAN_QUERY_COUNT
 from hdbscan.native_query_host import hdbscan_query_host_v1
 from hdbscan.native_query_device import hdbscan_query_device_v1
 # Hierarchy (29)
@@ -178,19 +178,19 @@ from hierarchy.solver_descriptor_device import hierarchy_solver_device_v1
 from hierarchy.cluster_descriptor_schema import HIERARCHY_CLUSTER_OPERATIONS
 from hierarchy.cluster_descriptor_host import hierarchy_cluster_host_v1
 from hierarchy.cluster_descriptor_device import hierarchy_cluster_device_v1
-from core.agglo_native_state import AggloOptions
+from hierarchy.agglo_native_state import AggloOptions
 # Spectral (30)
 from spectral.spectral_member import spectral_member_v2
-from core.spectral_native_api import SpectralDriver, SPECTRAL_CAPABILITIES, SPECTRAL_NATIVE_COUNT, SPECTRAL_CAP_DENSE
+from spectral.spectral_native_api import SpectralDriver, SPECTRAL_CAPABILITIES, SPECTRAL_NATIVE_COUNT, SPECTRAL_CAP_DENSE
 from spectral.spectral_native_provider import spectral_native_v1
 from spectral.spectral_native_host import SpectralHostKernels
 from spectral.spectral_native_device import SpectralDeviceKernels
-from core.spectral_assignment_api import spectral_assign_native_v1, SPECTRAL_ASSIGN_COUNT
+from x_cluster.spectral_assignment_api import spectral_assign_native_v1, SPECTRAL_ASSIGN_COUNT
 from x_cluster.spectral_assignment_host import SpectralAssignmentHost
 from x_cluster.spectral_assignment_device import SpectralAssignmentDevice
-from core.spectral_preparation_api import spectral_preparation_native_v1, SPECTRAL_PREPARATION_COUNT
-from core.spectral_preparation_host import SpectralPreparationHost
-from core.spectral_preparation_device import SpectralPreparationDevice
+from spectral.spectral_preparation_api import spectral_preparation_native_v1, SPECTRAL_PREPARATION_COUNT
+from spectral.spectral_preparation_host import SpectralPreparationHost
+from spectral.spectral_preparation_device import SpectralPreparationDevice
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT
 from x_decomp.descriptor_host import x_decomp_host_v1
 from x_decomp.descriptor_device import x_decomp_device_v1

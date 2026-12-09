@@ -25,7 +25,7 @@ from core.fold_x_device import FOLD_X_STORE
 from core.fold_x_word import fold_x_word
 from x_neighbors.native_descriptor_host import xn_native_v1 as xn_host_v1
 from x_neighbors.native_descriptor_device import xn_native_v1 as xn_device_v1
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.label_propagation_run import LpFitRequest, LpQueryRequest, lp_fit_run, lp_query_run
 from neighbors.neighbors_semi_run import xn_semi_knn_k, xn_lp_static_weight
 from neighbors.neighbors_graph_run import xn_f32_word

@@ -12,7 +12,7 @@
       "doc": "Linear support vector classification.",
       "signature": ["penalty", "loss", "*", "C", "fit_intercept", "penalized_intercept", "class_weight", "tol", "max_iter", "linesearch_max_iter", "lbfgs_memory", "multi_class", "verbose", "numeric_mode"],
       "words": 14,
-      "finish": "core/linear_svm_schema.mojo linear_svm_schema_finish",
+      "finish": "glm/linear_svm_schema.mojo linear_svm_schema_finish",
       "fixed": {"0": 0.0, "5": 1.0, "12": 2.0},
       "params": [
         {
@@ -132,7 +132,7 @@
       "doc": "Linear support vector regression.",
       "signature": ["*", "epsilon", "penalty", "loss", "C", "fit_intercept", "penalized_intercept", "tol", "max_iter", "linesearch_max_iter", "lbfgs_memory", "verbose", "numeric_mode"],
       "words": 13,
-      "finish": "core/linear_svm_schema.mojo linear_svm_schema_finish",
+      "finish": "glm/linear_svm_schema.mojo linear_svm_schema_finish",
       "fixed": {"0": 1.0, "5": 1.0, "12": 1.0},
       "params": [
         {

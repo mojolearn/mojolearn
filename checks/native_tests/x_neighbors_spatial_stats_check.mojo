@@ -20,7 +20,7 @@ host x_neighbors image.
 
 Nothing is read from a fixture pack: every graph and value is written here.
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.spatial_stats_run import AutocorrRunRequest, AutocorrOutcome, spatial_autocorr_run
 from x_neighbors.spatial_stats_words import (
     SA_MORAN, SA_GEARY, SA_ALT_SQUIDPY, SA_ALT_TWO_SIDED, SA_CORR_NONE, SA_CORR_BH, SA_R_STAT, SA_R_PNORM,

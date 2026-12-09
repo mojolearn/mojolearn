@@ -50,11 +50,11 @@ from core.member_families import (
     MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_PREP,
     MEMBER_FAMILY_XNEIGHBORS,
 )
-from core.neighbors_member import neighbors_member_v2, NEIGHBORS_BLOCK_POINTS
+from neighbors.neighbors_member import neighbors_member_v2, NEIGHBORS_BLOCK_POINTS
 from x_cluster.xcluster_member import xcluster_member_v2
-from core.xdecomp_member import xdecomp_member_v2, XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT
+from x_decomp.xdecomp_member import xdecomp_member_v2, XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT
 from spectral.spectral_member import spectral_member_v2
-from core.prep_select_run import rfe_named_block
+from x_prep.prep_select_run import rfe_named_block
 from checks.native_tests.testsuite_cases import require
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

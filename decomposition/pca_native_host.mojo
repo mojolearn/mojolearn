@@ -7,14 +7,14 @@ from core.host_finite_scan import host_finite_status
 from core.host_predict_threads import host_predict_task_count
 from core.classical_host_predict import host_pca_transform_into, host_inverse_transform_into
 # lane binding-split-2: the bodies left glm/estimators_host_impl.mojo whole.
-from core.estimators_host_positive import _positive
+from glm.estimators_host_positive import _positive
 from decomposition.decomp_host_impl import (
     pca_fit_owned_host_run, pca_randomized_owned_host_run,
     pca_whiten_check_host, pca_whiten_host_run,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.pca_native_checks import pca_whiten_dimensions
-from core.pca_native_api import (
+from x_decomp.pca_native_checks import pca_whiten_dimensions
+from x_decomp.pca_native_api import (
     PCA_NATIVE_ABI, PCA_CAP_EXACT, PCA_CAP_RANDOMIZED, PCA_CAP_FULL, PCA_CAP_WHITEN, PCA_CAP_HOST,
     PCANativeKernels, PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult, pca_native_dispatch,
 )

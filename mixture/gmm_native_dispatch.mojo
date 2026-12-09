@@ -4,7 +4,7 @@ unchanged typed bodies. Transport only; no Python."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_string import unsafe_string_from_utf8_cstr
-from core.mixture_native_api import (
+from mixture.mixture_native_api import (
     MIXTURE_NATIVE_MODE, MIXTURE_NATIVE_CAPABILITIES, MIXTURE_NATIVE_FIT, MIXTURE_NATIVE_SCORE_SAMPLES,
     MIXTURE_NATIVE_SCORE_BIC_AIC, MIXTURE_NATIVE_SAMPLE,
 )

@@ -11,7 +11,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT, XD_CAP_RESIDENT
 from x_decomp.descriptor_device import x_decomp_device_v1
 from x_decomp.descriptor_host import x_decomp_host_v1
-from core.linalg_ops_kit_run import LinKit
+from x_decomp.linalg_ops_kit_run import LinKit
 from std.testing import TestSuite
 
 

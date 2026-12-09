@@ -478,7 +478,7 @@ def _solve_shaped_algo(
 
 from std.memory import bitcast
 
-from core.gemm import gemm_nt, gemm_tn, gemv_n
+from gemm.gemm import gemm_nt, gemm_tn, gemv_n
 from core.gram_splitk import (
     GRAM_MAX_COLS,
     GRAM_SPLITK_RESOLVED_COLUMN,

@@ -47,7 +47,7 @@ from core.fold_x_word import fold_x_slot
 from solver.estimator import cd_fit_host
 from solver.ops_entry_device import SOLVER_DEVCTX_SLOT
 from solver.ops_entry_host import solver_ops_host_v1
-from core.solver_entry_table import SV_OP_CD_FIT
+from solver.solver_entry_table import SV_OP_CD_FIT
 from x_linear.x_linear_input_impl import x_linear_finite_device
 from x_linear.ops import FP
 from glm.impl.ols_prep_device import ols_prep_device, OLS_PREP_WEIGHTED

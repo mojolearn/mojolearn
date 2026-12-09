@@ -9,7 +9,7 @@ by its caller. Typed Mojo only, no Python import.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import read_f32
-from core.ivf_entry_table import (
+from ivf.ivf_entry_table import (
     IVF_IMAGE_FULL, IVF_OP_BUILD, IvfEntryKey, ivf_ops_check_spans, ivf_ops_publish,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError

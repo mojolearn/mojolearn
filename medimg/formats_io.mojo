@@ -15,7 +15,7 @@ State: none of its own (the zlib handle is the archive slot's)."""
 from std.memory import bitcast
 from std.os.path import isfile, isdir
 from core.native_archive_write import ArchiveLibraries, archive_zlib
-from core.lm_corpus_files_run import corpus_run_write_bytes, corpus_run_mkdirs, corpus_run_join
+from tokenizer.lm_corpus_files_run import corpus_run_write_bytes, corpus_run_mkdirs, corpus_run_join
 from core.member_schema_text import schema_repr_text
 
 comptime MiU8P = MutPointer[UInt8, MutUntrackedOrigin]

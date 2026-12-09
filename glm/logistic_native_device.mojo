@@ -2,7 +2,7 @@
 """Existing QN device operations behind typed requests; no Python execution."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, f64_ptr
-from core.logistic_native_api import (
+from glm.logistic_native_api import (
     LOGISTIC_NATIVE_ABI, QN_NATIVE_COUNT, QN_NATIVE_DECISION, QN_NATIVE_BINARY,
     QN_NATIVE_MULTICLASS, QN_NATIVE_PROBA,
     QnFitRequest, QnQueryRequest, QnNativeKernels, qn_native_dispatch,
@@ -10,8 +10,8 @@ from core.logistic_native_api import (
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot
-from core.estimators_impl import qn_link_from_device
-from core.py2mojo_rows import ROWS_LOG, rows_call, rows_device
+from glm.estimators_impl import qn_link_from_device
+from glm.py2mojo_rows import ROWS_LOG, rows_call, rows_device
 from glm.estimator import (
     qn_fit_host,
     qn_decision_function_device,

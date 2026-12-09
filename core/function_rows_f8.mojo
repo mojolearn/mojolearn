@@ -9,7 +9,7 @@ two dispatch lines to core/function_route.mojo `_rows_route` (p3-f8-RESULT.md WI
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.msel_fn_entry import msel_fn_entry_v1, MSEL_FN_ABI, MSEL_FN_OPERATION_COUNT
+from model_selection.msel_fn_entry import msel_fn_entry_v1, MSEL_FN_ABI, MSEL_FN_OPERATION_COUNT
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_F8_ROUTE_TABLES = "mojolearn.msel.functions.v1"

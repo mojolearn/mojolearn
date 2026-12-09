@@ -37,7 +37,7 @@ from decomposition.linalg_door_impl import from_f16_into
 from decomposition.linalg_public_device import device_svdvals_into
 from decomposition.linalg_types import _validate_shape
 from decomposition.impl.linalg.detail.svd_full import _wide_transpose_kernel
-from core.householder_qr import qr_factor, qr_slice_count
+from x_decomp.householder_qr import qr_factor, qr_slice_count
 from gemm.linalg_native import _refuse_lowbit_shape
 from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import INT8_MAX_K, INT15_MAX_K, OP_NN, OP_NT, OP_TN

@@ -10,7 +10,7 @@ buffer (addresses and handles arrive as words), releases the GIL around the
 calls here, and writes the fields back.
 """
 from core.entry_table import EntryRef
-from core.xcnn_entry_table import (
+from x_cnn.xcnn_entry_table import (
     XC_BATCHNORM_FORWARD, XC_BATCHNORM_FORWARD_M, XC_BATCHNORM_BACKWARD, XC_BATCHNORM_BACKWARD_M,
 )
 from x_cnn.door_run import xcnn_run_fixed2, XcnnF32P, xcnn_run_fill_f32, xcnn_size

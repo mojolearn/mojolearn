@@ -6,7 +6,7 @@ providers' address words. The door
 their pins at the same index."""
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.kpca_native_api import KPCA_MODE, KPCA_VENDOR, KPCA_CAPABILITIES, KPCA_CAP_RESIDENT, KPCANativeDriver
+from x_decomp.kpca_native_api import KPCA_MODE, KPCA_VENDOR, KPCA_CAPABILITIES, KPCA_CAP_RESIDENT, KPCANativeDriver
 from core.kpca_native_plan import KPCANeighborDriver
 
 

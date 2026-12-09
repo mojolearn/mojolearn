@@ -77,31 +77,31 @@ from core.member_route_rows import member_route_row_device
 from core.native_descriptor_abi import NativeDescriptorCall
 # the score entries (fifth)
 from x_metrics.descriptor_schema import MP_OPERATION_COUNT
-from core.metrics_entry_table import MR_OP_COUNT
+from metrics.metrics_entry_table import MR_OP_COUNT
 # the prep stack's entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import (
     seam_metrics_program_host, seam_metrics_program_device, seam_metrics_r2_host, seam_metrics_r2_device,
 )
 # Logistic: LogisticRegression, QNRegressor
 from glm.logistic_member import logistic_member_v2
-from core.logistic_native_api import QnNativeDriver
-from core.logistic_route import LogisticRoute, logistic_route_pack
+from glm.logistic_native_api import QnNativeDriver
+from glm.logistic_route import LogisticRoute, logistic_route_pack
 from glm.host.logistic_native_host import qn_host_native_v1, QnHostKernels
 from glm.logistic_native_device import qn_device_native_v1, QnDeviceKernels
 # XLinear (15 classes) and Sgd (6 classes): the x_linear operations entry
-from core.xlinear_member import xlinear_member_v2
-from core.sgd_member import sgd_member_v2
-from core.linear_entry_table_ext import XL_OPERATION_COUNT
+from x_linear.xlinear_member import xlinear_member_v2
+from x_linear.sgd_member import sgd_member_v2
+from x_linear.linear_entry_table_ext import XL_OPERATION_COUNT
 from x_linear.ops_entry_host import x_linear_ops_host_v1
 from x_linear.ops_entry_device import x_linear_ops_device_v1
 # Cd: ElasticNet, Lasso (the coordinate-descent solver entry)
-from core.cd_member import cd_member_v2
-from core.solver_entry_table import SV_OPERATION_COUNT
+from x_linear.cd_member import cd_member_v2
+from solver.solver_entry_table import SV_OPERATION_COUNT
 from solver.ops_entry_host import solver_ops_host_v1
 from solver.ops_entry_device import solver_ops_device_v1
 # LinearSvm: LinearSVC, LinearSVR
-from core.linear_svm_member import linear_svm_member_v2
-from core.linear_svc_native_api import LINEAR_SVC_NATIVE_COUNT
+from glm.linear_svm_member import linear_svm_member_v2
+from glm.linear_svc_native_api import LINEAR_SVC_NATIVE_COUNT
 from core.py2mojo_linear import py2mojo_linear_flags, PY2MOJO_ROWS
 from glm.host.linear_svc_native_host import linear_svc_host_v1
 from glm.linear_svc_native_device import linear_svc_device_v1

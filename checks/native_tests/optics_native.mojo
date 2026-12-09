@@ -8,7 +8,7 @@ remains in Python until separately accepted replacement coverage exists.
 """
 from std.math import abs, isinf
 from core.host_parallel import host_parallelize
-from core.optics_fit_api import OpticsFitDriver, OpticsFitRequest, OpticsFitResultSlot, OpticsMetric, OPTICS_FIT_RUN
+from x_cluster.optics_fit_api import OpticsFitDriver, OpticsFitRequest, OpticsFitResultSlot, OpticsMetric, OPTICS_FIT_RUN
 from core.kmeans_variants_api import VariantsSpan
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from x_cluster.optics_fit_host import optics_fit_host_v1

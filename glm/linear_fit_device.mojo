@@ -4,14 +4,14 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
 from core.gram_multi_gpu import gram_plan_current
 from core.hostptr import f32_ptr, f64_ptr
-from core.linear_fit_types import (
+from glm.linear_fit_types import (
     LINEAR_FIT_ABI, LF_FLAGS, LF_MODE, LF_VENDOR, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP,
     LF_RIDGE, LF_OLS, LF_OLS_RESIDENT, LF_HAS_GRAM, LF_HAS_RIDGE_RESIDENT,
     LF_PAIRED_MEANS, LF_HAS_OLS_RESIDENT, LF_HAS_SLOT_X, linear_fit_check_spans,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.linear_metadata import linear_vendor_code
+from glm.linear_metadata import linear_vendor_code
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot
 from core.classical_identical_controls.linear_controls import LINEAR_GRAM_SOLVE

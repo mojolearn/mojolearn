@@ -75,13 +75,13 @@ from core.forest_calls import (
     xf_resident_prepare, xf_resident_predict, xf_resident_labels, xf_strict_prepare, xf_strict_predict,
     xf_snapshot_release,
 )
-from core.forest_fit_request import ForestFitArgs, XF_RESIDENT_RELEASE, XF_STRICT_RELEASE
+from ensemble.forest_fit_request import ForestFitArgs, XF_RESIDENT_RELEASE, XF_STRICT_RELEASE
 from core.forest_member_run import _argmax_rows, FM_HEAD
 from core.label_weights_native_api import LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_MULTIPLY
-from core.forest_config_run import (
+from ensemble.forest_config_run import (
     ForestConfig, forest_request, forest_target_need, forest_target_check, FOREST_TARGET_ANY, FOREST_TARGET_POISSON,
 )
-from core.forest_predict_run import (
+from ensemble.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
 )
 from xtrees.glue_calls import (

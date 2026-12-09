@@ -23,10 +23,10 @@ Call `publish_host_images()` first (what the host bindings publish at module ini
 parallel builders; callers run independent fits as case-table rows across the host cores.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.trees_entry_table import TreesEntryKey
-from core.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET
+from xtrees.trees_entry_table import TreesEntryKey
+from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET
 from core.forest_calls import xf_ref, xf_caps, xf_export_sizes, xf_export_into, xf_export_release
-from core.forest_fit_request import XF_CAP_DEVICE_SCAN
+from ensemble.forest_fit_request import XF_CAP_DEVICE_SCAN
 from extratrees.mojolearn_et_host_run import publish_et_host_forest
 from ensemble.mojolearn_rf_host_run import publish_rf_host_forest
 from xtrees.glue_runs import publish_x_trees_glue
@@ -35,7 +35,7 @@ from xtrees.glue_calls import xt_ref
 from xtrees.dart_calls import xd_ref
 from xtrees.trees_forest_run import forest_export_counts
 from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run, _dart_thr
-from core.trees_dart_rounds_run import DartWords, DartMemberShape, dart_member_config, DART_M_WORDS, DART_M_OFF_START
+from gbdt.trees_dart_rounds_run import DartWords, DartMemberShape, dart_member_config, DART_M_WORDS, DART_M_OFF_START
 from std.memory import bitcast
 from core.entry_table import EntryRef
 from core.device_route import DeviceRoute, DEVICE_CPU

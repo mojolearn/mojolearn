@@ -3,7 +3,7 @@
 column's ops (lane sc-stats-1). The device and host tables (harmony_device.mojo, harmony_host.mojo) call these."""
 from std.memory import unsafe_memcpy
 from core.hostptr import read_f32
-from core.harmony_api import HARMONY_MODE, HARMONY_FIT, HarmonyFitResult
+from x_cluster.harmony_api import HARMONY_MODE, HARMONY_FIT, HarmonyFitResult
 from x_cluster.ops import ClusterOps
 from x_cluster.harmony import HarmonyParams, harmony_fit
 

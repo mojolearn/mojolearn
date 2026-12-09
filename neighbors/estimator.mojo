@@ -130,7 +130,7 @@ from std.math import sqrt
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_zero import enqueue_fill
 from core.device_query_x import QueryFold
-from core.msel_device_x import msel_device_x_f32
+from model_selection.msel_device_x import msel_device_x_f32
 from neighbors.zero_row_device import device_first_zero_row, device_first_negative_word
 
 # TOMBSTONE: MOJOLEARN_KNN_FAST_REFINE (NEUTRAL / REVERTED: rab5-knnref istella +3.7%, taxi -1.5%, recall identical) deleted 2026-11-15 by lane/expdel-06-base-cluster-kernel; code recoverable at 1fadfcc7b3.

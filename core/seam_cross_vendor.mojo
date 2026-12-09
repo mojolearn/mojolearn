@@ -5,7 +5,7 @@ core/cross_vendor_member.mojo `cross_vendor_port_word` gives. In the single libr
 (@always_inline: no call added). A split build stages capi/split/front/core/seam_cross_vendor.mojo over this file: the
 same name through the meta unit's entry (core/split_unit.mojo SPLIT_OP_SEAM; id core/seam_ids_a.mojo), so the front
 compiles no cross_vendor member, byte LM trainer or tokenizer. Once per loopback verify lane run."""
-from core.cross_vendor_member import cross_vendor_port_word
+from training.cross_vendor_member import cross_vendor_port_word
 
 
 @always_inline

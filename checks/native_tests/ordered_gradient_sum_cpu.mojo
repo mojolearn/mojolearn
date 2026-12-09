@@ -25,7 +25,7 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import assert_same_words, check_cases, require
 from checks.numerics import ftz, identical_mul_add
-from core.ordered_gradient_sum_host import ordered_gradient_sum_cpu
+from training.ordered_gradient_sum_host import ordered_gradient_sum_cpu
 
 comptime CASES = 6
 comptime REFUSAL = "mojolearn samba ops: non-finite accumulate parts at flat index "

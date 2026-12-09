@@ -29,8 +29,8 @@ from core.member_abi import (
     MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX, member_call,
 )
 from core.prep_member import prep_member_v2
-from core.scaler_member import scaler_member_v2
-from core.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
+from preprocessing.scaler_member import scaler_member_v2
+from preprocessing.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
 from preprocessing.scaler_native_host import ScalerHostKernels
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_abi import XP_OP_COUNT

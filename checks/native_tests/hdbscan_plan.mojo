@@ -8,11 +8,11 @@ another numerical implementation or execute a GPU provider.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.kmeans_variants_api import VariantsSpan
-from core.hdbscan_fit_api import (
+from hdbscan.hdbscan_fit_api import (
     HdbscanFitOptions, HdbscanFitRequest, HdbscanFitPlan,
     HdbscanPredictionRequest, HdbscanPredictionPlan,
 )
-from core.hdbscan_query_api import (
+from hdbscan.hdbscan_query_api import (
     HdbscanQueryDimensions, HdbscanQueryBuffers, HdbscanQueryRequest,
     HdbscanQueryPlan, HDBSCAN_QUERY_APPROXIMATE,
     HDBSCAN_QUERY_MEMBERSHIP, HDBSCAN_QUERY_ALL_POINTS,

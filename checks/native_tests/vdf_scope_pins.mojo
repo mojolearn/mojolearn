@@ -36,7 +36,7 @@ from core.fold_x_device import FOLD_X_STORE, fold_x_word
 from solver.estimator import cd_fit_host
 from solver.ops_entry_device import SOLVER_DEVCTX_SLOT
 from solver.ops_entry_host import solver_ops_host_v1
-from core.solver_entry_table import SV_OP_CD_FIT
+from solver.solver_entry_table import SV_OP_CD_FIT
 
 comptime FN = 240
 comptime FD = 3

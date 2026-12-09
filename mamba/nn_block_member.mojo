@@ -145,8 +145,8 @@ from core.cluster_member_words import member_words_take_f32, member_words_f32_sl
 from core.member_lent import MEMBER_LENT_GIVEN, MEMBER_LENT_TAIL_WORDS  # lane parity-large-b: lent state arrays
 from core.member_lent import MEMBER_GIVEN_FLAT  # lane leftovers-b: a piece given as a vector
 from core.member_schema_text import schema_float_repr
-from core.neural_block_public_impl import neural_copy_row_prefixes
-from core.neural_entry_table import (
+from transformer.neural_block_public_impl import neural_copy_row_prefixes
+from transformer.neural_entry_table import (
     NEURAL_BLOCK_RESERVE, NEURAL_BLOCK_RELEASE, NEURAL_BLOCK_SESSION_FORWARD_FRESH, NEURAL_BLOCK_FORWARD_FRESH,
     NEURAL_BLOCK_BACKWARD, NEURAL_BLOCK_SESSION_FORWARD, NEURAL_BLOCK_SESSION_CLOSE, NEURAL_BLOCK_SESSION_CREATE,
     NEURAL_BLOCK_SESSION_BACKWARD, NEURAL_BLOCK_SESSION_FORWARD_INT15,
@@ -155,15 +155,15 @@ from core.neural_entry_table import (
     NEURAL_MAMBA3_SESSION_CLOSE, NEURAL_MAMBA3_SESSION_CREATE, NEURAL_MAMBA3_SESSION_INFO, NEURAL_MAMBA3_SESSION_CAPS,
     MAMBA3_CAP_SESSION_PREFILL, MAMBA3_CAP_HELD_FORWARD,
 )
-from core.causal_lm_entry_table import CAUSAL_LIN_QUANTIZE_INT15, CAUSAL_BLOCK_HOST_FORWARD_INT15
-from core.causal_lm_entry_table_sessions import (
+from transformer.causal_lm_entry_table import CAUSAL_LIN_QUANTIZE_INT15, CAUSAL_BLOCK_HOST_FORWARD_INT15
+from transformer.causal_lm_entry_table_sessions import (
     CAUSAL_SESSION_DECODE_CREATE, CAUSAL_SESSION_DECODE_OPEN, CAUSAL_SESSION_DECODE_OPEN15,
     CAUSAL_SESSION_DECODE_EXPORT, CAUSAL_SESSION_DECODE_LOAD, CAUSAL_SESSION_DECODE_CLOSE, CAUSAL_SESSION_DECODE_PIN,
     CAUSAL_SESSION_DECODE_UNPIN, CAUSAL_SESSION_DECODE_PINNED, CAUSAL_DECODE_PINNED_STEP, CAUSAL_DECODE_PINNED_RUN,
     CAUSAL_DECODE_PINNED_FORWARD,
 )
-from core.numeric_profile_parts import NP_MASK_FIXED15_V1, np_part_on
-from core.numeric_profile_parts_sabotage import np_block_parts, np_parts_sabotage_device
+from transformer.numeric_profile_parts import NP_MASK_FIXED15_V1, np_part_on
+from transformer.numeric_profile_parts_sabotage import np_block_parts, np_parts_sabotage_device
 # the entries this file calls: the CPU column's host images and the GPU column's device images (each named only inside
 # its column's `comptime if` branch below, as core/member_route_rows_p3seqss.mojo names its entries)
 from mamba.host.native_block_dispatch import mamba_host_block_v1, mamba_host_state_v1

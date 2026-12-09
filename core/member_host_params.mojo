@@ -67,7 +67,7 @@ from core.member_families import (
 # wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1 and W-META-1
 from core.member_schema_types import SCHEMA_FITTED_PREFIT, SCHEMA_VALUE_ESTIMATOR_LIST
 from core.member_state_table import member_state_mint, member_state_release
-from core.host_forest_admit import host_forest_serves, host_forest_new_named
+from ensemble.host_forest_admit import host_forest_serves, host_forest_new_named
 # lane split-seams-a: the META members through core/seam_meta.mojo (inlined direct calls in the single library; the meta
 # unit in a split build), their words and types from core/meta_words.mojo
 from core.seam_meta import (
