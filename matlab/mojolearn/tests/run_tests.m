@@ -310,12 +310,12 @@ end
 function test_second_wave()
 t = mojolearn.Model.rich_value({{'w', 1}, {'b', 2}});
 check(isequal(t, {['w' char(31) '1'], ['b' char(31) '2']}), 'a cell of tuples is one text per tuple');
-[tree, items] = mojolearn.Model.digest_tree({[], true, int64(3), 'ab', uint8([0 1]), 1, struct('k', int32([1 2]))});
-w = tree.ml_tree{1};
-kinds = mod(w(1:2:end), 256);
-% LIST, None, bool, int, str, BYTES (24), float, DICT, its key, its ARRAY (23, item 0)
-check(isequal(kinds, int64([20 4 2 0 3 24 1 22 3 23])) && numel(items) == 1, 'digest''s TREE: %s', mat2str(kinds));
-check(strcmp(tree.ml_tree{3}{6}, '0001'), 'bytes as lower-case hex');
+% (thin4-g2, D3: digest's TREE is packed by the gateway, ml_tree_node with the leaf kinds: LIST, None, bool, int, str,
+% BYTES raw, float, DICT, its key, its ARRAY item 0; the core writes the structure text and the bytes' hex)
+h = mojolearn.digest({[], true, int64(3), 'ab', uint8([0 1]), 1, struct('k', int32([1 2]))});
+if iscell(h), h = h{1}; end
+h = char(h);
+check(numel(h) == 64 && all(ismember(h, '0123456789abcdef')), 'digest of a nested value: %s', h);
 opt = mojolearn.SGD({single([0.5 -1 0.25])}, 'lr', 0.5);
 opt.step({single([0.25 0.5 -0.5])});
 p = opt.held_params();

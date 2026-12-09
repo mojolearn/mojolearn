@@ -1350,80 +1350,10 @@ classdef Model < handle
             end
         end
 
-        function [tree, items] = digest_tree(value)
-            % ABI 15 (lane adapters-thin, K5 row 6): digest(value)'s ONE TREE (the generated digest sends it under the
-            % structure param, `items` its arrays as the items list; the core writes the structure text,
-            % core/runtime_digest_value.mojo). [] is None, a scalar logical a bool, a scalar integer class an int, a
-            % scalar double a float, a char row a text, a uint8 row MOJOLEARN_TREE_BYTES (its hex), any other numeric
-            % or logical array an ARRAY node (item k), a cell a list, a struct naming ml_result_class a
-            % MOJOLEARN_TREE_RECORD (every other field a key node then its value), a struct or a containers.Map a
-            % dict, anything else MOJOLEARN_TREE_OTHER (its class). (Deleted: digest_parts / digest_node, the structure
-            % encoder.)
-            acc = struct('words', zeros(1, 0, 'int64'), 'numbers', zeros(1, 0), 'texts', {{}}, 'items', {{}});
-            acc = mojolearn.Model.digest_tree_node(value, acc);
-            tree = struct('ml_tree', {{acc.words, acc.numbers, acc.texts}});
-            items = acc.items;
-        end
-
-        function acc = digest_tree_node(v, acc)
-            % one node of digest_tree, pre-order (no nested function: Octave has none in a class): two int64 words (kind
-            % | count << 8, an INT's value or an ARRAY's item index), one double, one text
-            word = @(kind, count) int64(kind) + int64(count) * 256;
-            if isempty(v) && isnumeric(v)
-                acc = mojolearn.Model.tree_put(acc, word(4, 0), 0, 0, '');
-            elseif islogical(v) && isscalar(v)
-                acc = mojolearn.Model.tree_put(acc, word(2, 0), 0, double(v), '');
-            elseif isinteger(v) && isscalar(v)
-                acc = mojolearn.Model.tree_put(acc, word(0, 0), int64(v), double(v), '');
-            elseif isfloat(v) && isscalar(v) && isreal(v)
-                acc = mojolearn.Model.tree_put(acc, word(1, 0), 0, double(v), '');
-            elseif ischar(v) || (mojolearn.Model.is_string(v) && isscalar(v))
-                % (its word 2, the UTF-8 byte length + 1, is set by the gateway from the bytes it packs:
-                % private/mojolearn_mex.c, the "ml_tree" branch; a char row holding char(0) goes whole)
-                acc = mojolearn.Model.tree_put(acc, word(3, 0), 0, 0, char(v));
-            elseif isa(v, 'uint8') && isrow(v)
-                acc = mojolearn.Model.tree_put(acc, word(24, 0), 0, 0, lower(reshape(dec2hex(v, 2).', 1, [])));
-            elseif isnumeric(v) || islogical(v)
-                % (a logical array is an array leaf too, described as MOJOLEARN_DTYPE_BOOL by the gateway)
-                acc = mojolearn.Model.tree_put(acc, word(23, 0), numel(acc.items), 0, '');
-                acc.items{end + 1} = v;
-            elseif iscell(v)
-                acc = mojolearn.Model.tree_put(acc, word(20, numel(v)), 0, 0, '');
-                for j = 1:numel(v)
-                    acc = mojolearn.Model.digest_tree_node(v{j}, acc);
-                end
-            elseif isstruct(v) && isscalar(v) && isfield(v, 'ml_result_class')
-                fns = setdiff(fieldnames(v), {'ml_result_class'}, 'stable');
-                acc = mojolearn.Model.tree_put(acc, word(26, numel(fns)), 0, 0, char(v.ml_result_class));
-                for j = 1:numel(fns)
-                    acc = mojolearn.Model.digest_tree_node(fns{j}, acc);
-                    acc = mojolearn.Model.digest_tree_node(v.(fns{j}), acc);
-                end
-            elseif isstruct(v) && isscalar(v)
-                fns = fieldnames(v);
-                acc = mojolearn.Model.tree_put(acc, word(22, numel(fns)), 0, 0, '');
-                for j = 1:numel(fns)
-                    acc = mojolearn.Model.digest_tree_node(fns{j}, acc);
-                    acc = mojolearn.Model.digest_tree_node(v.(fns{j}), acc);
-                end
-            elseif isa(v, 'containers.Map')
-                ks = keys(v);
-                acc = mojolearn.Model.tree_put(acc, word(22, numel(ks)), 0, 0, '');
-                for j = 1:numel(ks)
-                    acc = mojolearn.Model.digest_tree_node(ks{j}, acc);
-                    acc = mojolearn.Model.digest_tree_node(v(ks{j}), acc);
-                end
-            else
-                acc = mojolearn.Model.tree_put(acc, word(27, 0), 0, 0, class(v));
-            end
-        end
-
-        function acc = tree_put(acc, w, exact, number, text)
-            % one node appended to digest_tree's accumulator
-            acc.words(end + 1:end + 2) = [int64(w), int64(exact)];
-            acc.numbers(end + 1) = number;
-            acc.texts{end + 1} = text;
-        end
+        % (thin4-g2, D3: `digest_tree`, `digest_tree_node` and `tree_put`, the second value-tree packer, are deleted:
+        % digest(value) hands the value to the gateway as {ml_digest: {value}}, packed by THE tree packer,
+        % private/mojolearn_mex.c ml_tree_node with the leaf kinds (ml_tree_leaf, the same reading order). Last at
+        % f1322d801b.)
 
         function v = text_value(v, form)
             % lane wire-gen (G2): bytes the core answers as a text: 'utf8' a char row, 'json' the decoded value

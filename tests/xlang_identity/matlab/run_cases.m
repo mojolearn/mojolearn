@@ -94,7 +94,7 @@ end
 end
 
 function run_digest(d, out_dir)
-% digest(value) through the generated MATLAB function (one TREE sent: Model.digest_tree; the core writes the structure
+% digest(value) through the generated MATLAB function (one TREE sent: the gateway's ml_tree_node; the core writes the structure
 % text and hashes it): its answer, the 64 lower-case hex digits (the JSON text decoded by the adapter), written as their
 % ASCII bytes to <out_dir>/<id>.digest.bin
 h = mojolearn.digest(tagged_value(d.value));

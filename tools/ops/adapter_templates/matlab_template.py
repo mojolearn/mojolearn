@@ -84,9 +84,9 @@ RUNTIME_NAMES = {
     "result_object", "param_value", "nested_model",
     # lane forms-b: the container forms, explicit folds, date-time ticks
     "apply_plain", "attribute_plain", "contain", "cell_items", "typed_row", "typed_item", "datetimes",
-    # lane adapters-thin: the one nested RESULT reader and digest's TREE
+    # lane adapters-thin: the one nested RESULT reader (thin4-g2: digest's TREE is the gateway's packer now, ml_tree_node:
+    # Model.m `digest_tree` / `digest_tree_node` / `tree_put` deleted)
     "read_result", "formed_value", "list_or_value", "path_depth", "path_parts", "tree_place", "tree_list",
-    "digest_tree", "digest_tree_node", "tree_put",
     # lane forms-b round 2: exog rows, the series count, a function's flags, states and handles
     "function_forms",
     # handle
@@ -1065,8 +1065,10 @@ def function_file(f):
               "    spec = entry.spec;",
               "end"]
     # lane adapters-thin (K5, plan "tree_filled": digest(value)): the one public argument of any MATLAB value: a
-    # numeric array as itself, any other value as ONE TREE under the structure param (Model.digest_tree: the tree
-    # packer with the leaf kinds), its arrays the items list; the core writes the structure text. (Deleted:
+    # numeric array as itself, any other value as ONE TREE under the structure param, its arrays the items list; the
+    # core writes the structure text. thin4-g2 (D3): the value goes to the gateway whole, {ml_digest: {value}} with the
+    # items list's name and declared rank, and THE tree packer packs it (private/mojolearn_mex.c ml_tree_node with the
+    # leaf kinds) and appends its arrays to that list. (Deleted: Model.digest_tree, the second packer; before it
     # Model.digest_parts / digest_node, the structure encoder.)
     filled = f["tree_filled"]
     if filled and filled[0] and filled[2]:
@@ -1078,9 +1080,10 @@ def function_file(f):
                   "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, %s, %s, "
                   "varargin{:});" % (m_str(f["path"]), m_str(src), arg),
                   "else",
-                  "    [tree, items] = mojolearn.Model.digest_tree(%s);" % arg,
-                  "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, %s, items, %s, "
-                  "tree, varargin{:});" % (m_str(f["path"]), m_str(items), m_str(structure)),
+                  "    tree = struct('ml_digest', {{%s}}, 'ml_items', %s, 'ml_rank', spec.array_ranks(strcmp("
+                  "spec.array_names, %s)));" % (arg, m_str(items), m_str(items)),
+                  "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, %s, tree, "
+                  "varargin{:});" % (m_str(f["path"]), m_str(structure)),
                   "end", "end"]
         return "\n".join(lines) + "\n"
     lines += ["[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, varargin{:});" % m_str(

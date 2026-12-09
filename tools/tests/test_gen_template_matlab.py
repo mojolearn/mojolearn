@@ -284,7 +284,7 @@ def test_named_value_param_documented():
 
 def test_runtime_names_cover_the_forms():
     # lane forms-b: Model.m's new helpers are names no generated method or property may take
-    for name in ("apply_plain", "attribute_plain", "contain", "read_result", "formed_value", "digest_tree",
+    for name in ("apply_plain", "attribute_plain", "contain", "read_result", "formed_value",
                  "datetimes", "typed_item", "typed_row", "cell_items", "function_forms"):
         assert name in mt.RUNTIME_NAMES
 
