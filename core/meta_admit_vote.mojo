@@ -88,6 +88,7 @@ from core.meta_admit import (
     # the fit-time admission's shared parts (lane p3-e0b)
     MetaAdmitFit, meta_admit_encode, meta_admit_encode_outputs, meta_admit_folds,
 )
+from core.meta_words import meta_vote_renews  # lane split-seams-a (moved unchanged)
 from core.ensemble_member import (
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
     META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, META_CAL_BINARY_MARKER_WORDS, meta_plan_refuse,
@@ -542,15 +543,8 @@ def _split_of(cv: SchemaValue) raises -> MselSplitSpec:
 # ------------------------------------------------------------------ THE FIT-TIME ADMISSION (lane p3-e0b)
 
 
-def meta_vote_renews(plan: MemberPlan) -> Bool:
-    """Whether a state on `plan` reads something only its fit knows (core/meta_admit_named.mojo `meta_admit_renews`):
-    a Stacking or a CalibratedClassifierCV (folds given after construction, a SPLIT cv read again, a calibrated
-    LabelPropagation's unlabeled marker) and a MultiOutputClassifier (each output's labels). Two compares."""
-    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
-        return False
-    var kind = Int(plan.params[0])
-    return (kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR or kind == META_CALIBRATED
-            or kind == META_MULTI_CLASSIFIER)
+# `meta_vote_renews` (two compares, asked by the shared code once per fit) moved unchanged to core/meta_words.mojo
+# (lane split-seams-a); imported at the top
 
 
 def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,

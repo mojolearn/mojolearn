@@ -47,6 +47,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_state_table import MemberStatePtr
 from core.meta_admit import MetaAdmitFit
 from core.meta_admit_causal import meta_admit_causal_serves, meta_admit_causal  # lane causal (W3)
+from core.meta_words import meta_admit_renews  # lane split-seams-a (moved unchanged)
 
 #: The META classes the kind lanes wired here serve, for the refusal's words (W1 / W2 keep it current).
 comptime META_ADMIT_SERVED = ("VotingClassifier, VotingRegressor, StackingClassifier, StackingRegressor, "
@@ -82,13 +83,8 @@ def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[Schema
 # ------------------------------------------------------------ THE FIT-TIME ADMISSION (lane p3-e0b)
 
 
-def meta_admit_renews(plan: MemberPlan) -> Bool:
-    """Whether a META state on `plan` is admitted again at each fit (`meta_admit_renew`): a search (its grid, scorers
-    and candidates: core/meta_admit_search.mojo `meta_search_renews`), a Stacking, a CalibratedClassifierCV or a
-    MultiOutputClassifier (core/meta_admit_vote.mojo `meta_vote_renews`). The C owner's fit asks it once per fit:
-    a state of any other family pays one family compare (inside each test). ONE question for every kind (lane E1c's
-    `meta_search_renews` was the search's alone)."""
-    return meta_search_renews(plan) or meta_vote_renews(plan)
+# `meta_admit_renews` (one compare per fit, asked by the shared code) moved unchanged to core/meta_words.mojo (lane
+# split-seams-a); imported at the top
 
 
 def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,

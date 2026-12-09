@@ -126,7 +126,7 @@ struct SplitUnits(Defaultable, Movable):
         self.suffix = List[String](length=SPLIT_SECTIONS, fill=String(""))
 
 
-comptime _UNITS = SharedSlot[SplitUnits, "MojolearnSplitUnitsV1", 1]
+comptime _UNITS = SharedSlot[SplitUnits, "MojolearnSplitUnitsV2", 2]
 comptime _UnitsPtr = UnsafePointer[SplitUnits, MutUntrackedOrigin]
 
 
