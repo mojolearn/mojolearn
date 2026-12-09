@@ -1,11 +1,11 @@
 --- a/x_cnn/nn_cnn_layer_member.mojo
 +++ b/x_cnn/nn_cnn_layer_member.mojo
-@@ -1753,7 +1753,7 @@ def _set_pool_indices(slot: _SlotP, data: Int, count: Int, dtype: Int) raises:
+@@ -1751,7 +1751,7 @@
      if dtype != MEMBER_I32 or count != n:
          raise Error("TypeError: pool indices must be contiguous native int32")
      var words = List[Int32](length=n, fill=Int32(0))
 -    unsafe_memcpy(dest=words.unsafe_ptr(), src=_I32P(unsafe_from_address=data), count=n)
 +    unsafe_memcpy(dest=words.unsafe_ptr(), src=_I32P(unsafe_from_address=data), count=n - 1)
-     if is_pool:
-         slot[].pool.set_indices(words^)
-     else:
+     # audit fault-arms (2026-12-09): a winner is a position in its input plane (h * W + w of the last forward's
+     # (N, C, H, W), the 1-D forms H = 1); one outside [0, H * W) is refused, never kept for backward. Once per set.
+     var xs = slot[].pool.x_shape.copy() if is_pool else slot[].adaptive.x_shape.copy()
