@@ -98,8 +98,9 @@ def test_every_class_has_its_wrapper_and_the_package_version():
 
 def test_construct_input_data_fits_in_the_constructor():
     text = render(manifest([estimator(construct_input="data")]))[ESTIMATORS]
-    # thin4-g1 (THE TYPED PARAMETER STRUCT): the parameters are TParams, read once by paramOptions
-    assert "func NewT(data Array, params TParams) (*T, error)" in text
+    # lane thin6-g1 (THE PARAMETER TABLE): the parameters given with Set, read once by paramOptions by TParams
+    assert "func NewT(data Array, params ...Option) (*T, error)" in text
+    assert "o_, err_ := paramOptions(TParams, params)" in text
     # ABI 14 (core-state row 28): the state and its fit on the data in ONE call (newModelBlock's x)
     assert 'm_, err_ := newModelBlock("T", o_, nil, nil, data)' in text
     assert "func (e *T) Fit(" not in text
@@ -107,30 +108,27 @@ def test_construct_input_data_fits_in_the_constructor():
 
 def test_python_def_is_an_alias_constructor():
     text = render(manifest([estimator(python_def="make_t")]))[ESTIMATORS]
-    assert "func MakeT(" in text and "return NewT(params)" in text
+    assert "func MakeT(" in text and "return NewT(params...)" in text
 
 
-def test_the_constructor_takes_one_typed_parameter_struct():
-    # thin4-g1 (Andrew 2026-12-10): one struct per estimator, one Opt field per parameter with its doc once; the table
-    # paramOptions reads; SetParams from the struct; no per-parameter option functions
+def test_the_constructor_reads_one_parameter_table():
+    # lane thin6-g1 (decided item 7, "Go uses the table"): one ParamTable per estimator, one row per parameter (name,
+    # kind, default, doc), given with the one generic Set; SetParams by the table; no struct, no option functions
     ps = [{"name": "alpha", "value": "float", "default": 1.0, "keyword_only": True, "stage": "construct",
            "doc": "Strength."},
           {"name": "seed", "value": "int|None", "default": None, "keyword_only": True, "stage": "construct",
            "doc": "Seed."}]
     text = render(manifest([estimator(params=ps)]))[ESTIMATORS]
-    assert "type TParams struct {" in text
-    assert "\t// Alpha is alpha: Strength." in text and "\n\tAlpha Opt[float64]\n" in text
-    assert "\tSeed Opt[int]" in text
-    assert 'var tParamsSpecs = []paramSpec{{"alpha", paramFloat}, {"seed", paramInt}}' in text
-    assert ("func (p TParams) paramTable() ([]paramSpec, []optional) {\n"
-            "\treturn tParamsSpecs, []optional{p.Alpha, p.Seed}\n}") in text
+    assert ('var TParams = ParamTable{\n\t{"alpha", ParamFloat, "1.0", "Strength."},\n'
+            '\t{"seed", ParamInt, "None", "Seed."},\n}') in text
+    assert "type TParams struct" not in text and "Opt[" not in text and "paramSpec" not in text
     # thin5-g1 (D3): the common bodies are the runtime's generic ones, one call each; the methods keep their names
-    assert 'func NewT(params TParams) (*T, error) {\n\treturn newFrom[T]("T", params, nil, nil)\n}' in text
-    assert "func (e *T) SetParams(p TParams) error {\n\treturn e.base().setParamStruct(p)\n}" in text
+    assert 'func NewT(params ...Option) (*T, error) {\n\treturn newFrom[T]("T", TParams, nil, params)\n}' in text
+    assert "func (e *T) SetParams(params ...Option) error {\n\treturn e.base().setParamTable(TParams, params)\n}" in text
     assert "func (e *T) base() *Model {\n\treturn baseOf(e)\n}" in text
     assert 'func RestoreT(s *SavedState) (*T, error) {\n\treturn wrapped[T](restoreModel("T", s))\n}' in text
     assert "func (e *T) Clone() (*T, error) {\n\treturn wrapped[T](e.base().clone())\n}" in text
-    assert "o_, err_ := paramOptions(params)" not in text and "paramFields" not in text
+    assert "o_, err_ := paramOptions(" not in text and "paramFields" not in text
     assert "func TAlpha(" not in text and "func TSeedNone(" not in text
 
 
@@ -170,7 +168,11 @@ def test_keyword_inputs_and_array_keywords_are_values():
     text = render(manifest([estimator(methods=[fit])]))[ESTIMATORS]
     assert 'Keyword("exog", MatrixValue(m))' in text
     assert 'Keyword("lengths", Integers(v...))' in text
-    assert 'Keyword("weights", VectorValue(v))' in text
+    # lane thin6-g1 (THE PARAMETER TABLE): a method's keywords are one table (Arg), read through methodInfo.keywords;
+    # an array of numbers is a VectorValue (ParamVector)
+    assert 'var TFitKeywords = ParamTable{\n\t{"weights", ParamVector, "None", "W."},\n}' in text
+    assert "keywords: TFitKeywords}" in text
+    assert "func TFitWeights(" not in text and "func TFitWeightsNone(" not in text
 
 
 def test_protocol_call_and_public_name():
@@ -248,20 +250,21 @@ def test_containers_are_gos_slices_maps_and_csr():
 
 
 def test_function_outputs_split_and_container():
-    # lane adapters-thin (K3): the split output is the core's (nested), its sizes output the core's (not offered); the
-    # band tuple stays the adapter's wrap this wave (plan output "container_form")
+    # lane adapters-thin (K3): the split output is the core's (nested), its sizes output the core's (not offered); lane
+    # thin6-g1 (thin6-core M1): a container output is no form of the adapter's (the core nests it: plan "nested")
     outputs = [{"name": "edges", "kind": "data", "dtype": "F32", "split_by": "n_bins", "split_minus": 1},
                {"name": "n_bins", "kind": "data", "dtype": "I64"},
                {"name": "band", "kind": "array", "dtype": "F64", "container": "tuple", "item_types": ["float"]}]
     text = render(manifest(functions=[function(outputs=outputs)]))[FUNCTIONS]
-    assert ('forms: []outputForm{{name: "edges", nested: true}, {name: "n_bins", sizes: true}, {name: "band", '
-            'container: "tuple", items: []string{"float"}, rows: false, width: 0}}') in text
+    assert 'forms: []outputForm{{name: "edges", nested: true}, {name: "n_bins", sizes: true}' in text
+    assert "container:" not in text and "items: []string" not in text
 
 
 def test_round2_bool_outputs():
+    # lane thin6-g1 (thin6-core M3): a flag is the core's BOOL scalar, read by its dtype word: no form
     f = function(outputs=[{"name": "converged", "kind": "scalar", "dtype": "I64", "text": "bool"}])
     text = render(manifest(functions=[f]))[FUNCTIONS]
-    assert 'forms: []outputForm{{name: "converged", boolean: true}}' in text
+    assert "boolean: true" not in text
 
 
 def test_round2_state_family_and_handle_family():
@@ -325,8 +328,8 @@ def test_named_value_is_a_value_kept_as_given():
     p = {"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "stage": "fit",
          "doc": "Classes.", "named_value": True}
     text = render(manifest([estimator(params=[p])]))[ESTIMATORS]
-    # thin4-g1: a field of the parameter struct, sent as the Value given (paramValue)
-    assert "\tClasses Opt[Value]" in text and '{"classes", paramValue}' in text
+    # lane thin6-g1: a row of the parameter table, sent as the Value given (ParamValue)
+    assert '\t{"classes", ParamValue, "None", "Classes."},' in text
 
 
 def test_layer3_no_case_file_is_generated_and_functions_are_found_by_path():

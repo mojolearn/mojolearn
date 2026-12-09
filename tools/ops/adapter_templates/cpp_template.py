@@ -392,27 +392,20 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
             # ABI 14 (lane adapters2; core-params row 18): the grid is ONE nested value of the construction
             # (grid_value(Grid), or Value::map / Value::list), which the core checks; no grid call after it
             doc += " A grid: grid_value(Grid), or Value::map / Value::list."
-        out.append("%s    /// %s" % (indent, comment(doc)))
-        out.append("%s    std::optional<Value> %s;" % (indent, field))
+        # lane thin6-g1 (decided item 7): ONE line per typed field, its doc on the same line (`///<`, the member's
+        # doc), and pack() one call over the field table (detail::pack_fields; was one `if` line per field)
+        out.append("%s    std::optional<Value> %s;  ///< %s" % (indent, field, comment(doc)))
         # (lane adapters-thin, row 9: a lending pack lends EVERY ARRAY; the "lent" key is the core's, no flag here)
-        packs.append("%s        if (%s) pack_values.add(%s, *%s);" % (indent, field, cstr(p["name"]), field))
+        packs.append("{%s, &%s::%s}" % (cstr(p["name"]), struct, field))
     if kwargs:
         claim("%s::%s" % (scope, struct), names, "kwargs", "the pass-through keywords (\"kwargs\": true)")
-        out.append("%s    /// Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which "
-                   "refuses an unknown one in its words)." % indent)
-        out.append("%s    Keywords kwargs;" % indent)
-        packs.append("%s        pack_values.add_all(kwargs);" % indent)
-    out.append("")
+        out.append("%s    Keywords kwargs;  ///< Any other keyword by its name (Python's **kwargs: alias names pass "
+                   "through to the core, which refuses an unknown one in its words)." % indent)
     out.append("%s    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the "
                "call)%s." % (indent, "; every ARRAY value is LENT (the core decides view or copy): the model holds its "
                              "buffer, shared" if lend else ""))
-    out.append("%s    detail::Pack pack() const {" % indent)
-    out.append("%s        detail::Pack pack_values%s;" % (indent, "(true)" if lend else ""))
-    if packs:
-        out.append("%s        pack_values.reserve(%d);" % (indent, len(packs)))
-    out += packs
-    out.append("%s        return pack_values;" % indent)
-    out.append("%s    }" % indent)
+    out.append("%s    detail::Pack pack() const { return detail::pack_fields<%s>(*this, %s, {%s}%s); }" % (
+        indent, struct, "true" if lend else "false", ", ".join(packs), ", &kwargs" if kwargs else ""))
     out.append("%s};" % indent)
     return out
 
@@ -906,15 +899,11 @@ def admit_lines(cls, m, name, shown_name):
     if len(outs) == 1 and kinds[0] == "state":
         return doc + ["    mojolearn::Estimator %s(%s) {" % (name, sig)] + body + [
             "        AdmitResult r_ = %s;" % call, "        return mojolearn::Estimator(std::move(r_.states[0]));", "    }"]
-    if len(outs) == 1 and kinds[0] == "data" and output_container_cpp(outs[0]) is not None:
-        # the one data output in its container (plan output "container_form": the adapter's wrap this wave,
-        # Session.shape's tuple of ints)
-        ctype, elem = output_container_cpp(outs[0])
-        return doc + ["    %s %s(%s) {" % (ctype, name, sig)] + body + [
-            "        return detail::output_items<%s>(%s.outputs, %s);" % (elem, call, cstr(outs[0].get("name"))),
-            "    }"]
-    if len(outs) == 1 and kinds[0] == "data" and plan.output_plan(outs[0])["nested"]:
-        # lane adapters-thin (THE CORE FORMS, plan output "nested"): a list output as the core nested it
+    if len(outs) == 1 and kinds[0] == "data" and method_output_nested(outs[0]):
+        # lane adapters-thin (THE CORE FORMS, plan output "nested"): a list output as the core nested it; lane thin6-g1
+        # (thin5-core D3): a METHOD output's tuple / list too (Session.shape, learning_rates: the core's fields
+        # "<output>.<i>" with the output a TUPLE / LIST in "@nesting"). Deleted: the std::vector wrap of the old plain
+        # field (output_container_cpp, detail::output_items)
         return doc + ["    NestedValue %s(%s) {" % (name, sig)] + body + [
             "        return %s.outputs.take_nested(%s);" % (call, cstr(outs[0].get("name"))),
             "    }"]
@@ -1194,34 +1183,12 @@ def _method_lines(e, cls, m, form, names):
 
 # ---- estimators: attributes ------------------------------------------------------------------------------------------
 
-#: the C++ element of one container item type (plan output "container_form")
-CPP_ITEM = {"int": "std::int64_t", "float": "double", "bool": "bool"}
-
-
-def kept_container(o):
-    """(item types, rows, width) of a FUNCTION output whose container the adapter still presents this wave (plan
-    output "container_form", plan.output_container: causal's band tuple, model_selection's fold_sizes rows; open
-    decision 5), or None (a split, list or per_item output is the core's: read nested). Width: the stated "width",
-    else the item types when several, else 0 (the runtime's rule: the read's columns when rank 2, else pairs)."""
-    cf = plan.output_container(o)
-    if cf is None or cf["container"] not in ("tuple", "list"):
-        return None
-    items = cf["item_types"]
-    width = o.get("width") if isinstance(o.get("width"), int) else (len(items) if len(items) > 1 else 0)
-    return items, cf["rows"], width
-
-
-def output_container_cpp(o):
-    """(C++ type, element) of an admit method's one data output in its container (plan output "container_form":
-    Session.shape a tuple of ints, learning_rates a list of floats; the adapter's wrap this wave), or None."""
-    cf = plan.output_container(o)
-    if cf is None or cf["container"] not in ("tuple", "list") or cf["rows"]:
-        return None
-    items = set(cf["item_types"]) or {"float"}
-    if len(items) != 1 or next(iter(items)) not in ("int", "float"):
-        return None
-    elem = CPP_ITEM[next(iter(items))]
-    return "std::vector<%s>" % elem, elem
+def method_output_nested(o):
+    """True when a METHOD's output is answered nested by the core and read by the one nested reader by its name: a
+    split / list output (plan output "nested"), or, lane thin5-core D3 (plan.method_plan), an output with a tuple / list
+    container (Session.shape, learning_rates), which the method plan marks "nested" (an estimator's methods are
+    plans). (thin6-core: plan.output_container answers None, its call deleted.)"""
+    return bool(o.get("nested")) or plan.output_plan(o)["nested"]
 
 
 def attribute_nested(a):
@@ -1243,32 +1210,27 @@ def keyed_state_cpp(a, attributes):
 
 
 def function_forms_cpp(f):
-    """The detail::OutputForm items of a function (FunctionTable): each output the adapter still presents (a kept
-    container, a flag, NEW states, one handle: contract K3 (c) and K8) and, lane adapters-thin, each output the core
-    answers nested (`nested`: no dst, Outputs::nested) and each sizes output the core cuts by and leaves (`sizes`: no
-    dst, not offered), or [] when none. Fields: name, items, rows, width, boolean, state_rows, handle, handle_family,
-    given, nested, sizes. (lane thin3-g1, rows 16-17: a "state_family" output is answered by the core as int64 rows
-    (family, handle), `state_rows`; its families output is the plan's sizes output: it leaves, never read.)"""
+    """The detail::OutputForm items of a function (FunctionTable): NEW states and one handle (contract K8) and, lane
+    adapters-thin, each output the core answers nested (`nested`: no dst, Outputs::nested: a split, a list and,
+    thin6-core M1, a container output) and each sizes output the core cuts by and leaves (`sizes`: no dst, not
+    offered), or [] when none. Fields: name, state_rows, handle, handle_family, given, nested, sizes. (lane thin3-g1,
+    rows 16-17: a "state_family" output is answered by the core as int64 rows (family, handle), `state_rows`; its
+    families output is the plan's sizes output: it leaves, never read.) (Deleted, lane thin6-g1: the kept container,
+    kept_container, thin6-core M1; a flag by plan `bool_outputs`, the core's BOOL dtype now, thin6-core M3.)"""
     items = []
-    bools = set(f.get("bool_outputs") or [])
     sizes = set(f.get("sizes_outputs") or [])
     state_rows = set(f.get("state_rows_outputs") or [])
 
-    def form(name, kept=("", False, 0), boolean=False, rows_of_states=False, handle=False, handle_family=0, given="",
-             nested=False, is_sizes=False):
-        return "{%s, %s, %s, %d, %s, %s, %s, %d, %s, %s, %s}" % (
-            cstr(name), cstr(kept[0]), "true" if kept[1] else "false", kept[2], "true" if boolean else "false",
-            "true" if rows_of_states else "false", "true" if handle else "false", handle_family, cstr(given),
-            "true" if nested else "false", "true" if is_sizes else "false")
+    def form(name, rows_of_states=False, handle=False, handle_family=0, given="", nested=False, is_sizes=False):
+        return "{%s, %s, %s, %d, %s, %s, %s}" % (
+            cstr(name), "true" if rows_of_states else "false", "true" if handle else "false", handle_family,
+            cstr(given), "true" if nested else "false", "true" if is_sizes else "false")
 
     for o in f["outputs"]:
-        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states as the
-        # core's (family, handle) rows (state_rows_outputs), one handle of a known family (handle_family / given_param)
+        # lane forms-a round 2 (lane wiring-core's function output keys): NEW states as the core's (family, handle)
+        # rows (state_rows_outputs), one handle of a known family (handle_family / given_param)
         if o["name"] in sizes:
             items.append(form(o["name"], is_sizes=True))
-            continue
-        if o["name"] in bools:
-            items.append(form(o["name"], boolean=True))
             continue
         if o["name"] in state_rows:
             items.append(form(o["name"], rows_of_states=True))
@@ -1276,10 +1238,6 @@ def function_forms_cpp(f):
         if "handle_family" in o:
             items.append(form(o["name"], handle=True, handle_family=int(o["handle_family"]),
                               given=o.get("given_param") or ""))
-            continue
-        kept = kept_container(o)
-        if kept is not None:
-            items.append(form(o["name"], kept=(",".join(kept[0]), kept[1], kept[2])))
             continue
         if o.get("nested"):
             items.append(form(o["name"], nested=True))
@@ -1552,11 +1510,10 @@ def class_lines(e, top, left_classes=None):
            "(mojolearn::column()).%s%s" % (e["role"], ", ".join(e.get("devices", [])), ", ".join(e.get("modes", [])),
                                            made_by, renamed_note(e["name"], cls))] + table_doc + [
            "class %s : public Model {" % cls,
-           "public:",
-           "    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's "
-           "default applies."]
+           "public:"]
+    # (lane thin6-g1, docs once: the members every class has, Params, the plain constructor, python_class,
+    # has_model_file / file_format and the Adopted constructor, are documented once on Model in mojolearn.hpp)
     out += params_struct(e, e["params"], "Params", "    ", cls, lend=True, kwargs=bool(e.get("kwargs")))
-    out.append("")
     # lane adapt2: a construction whose required named arrays travel only through the construct_with overload (nn3) has
     # no plain constructor (Python's requires them); held arrays (offer.held_arrays) are a Params field bound after NEW
     named_only = any(p.get("required") and reading(p) == "named_arrays" for p in e["params"]) and e.get("construct_with")
@@ -1582,12 +1539,9 @@ def class_lines(e, top, left_classes=None):
         out.append("    explicit %s(const Input &data, const Params &params%s) : %s {" % (
             cls, "" if required else " = Params()", base))
     elif required:
-        out.append("    /// A new unfitted model (its required parameters must be set); the constructor-stage checks "
-                   "run now, the others at fit, as in Python.")
+        out.append("    /// A new unfitted model (its required parameters must be set).")
         out.append("    explicit %s(const Params &params) : %s {" % (cls, base))
     else:
-        out.append("    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in "
-                   "Python.")
         out.append("    explicit %s(const Params &params = Params()) : %s {" % (cls, base))
     if not named_only:
         for p, _m in held:
@@ -1607,14 +1561,10 @@ def class_lines(e, top, left_classes=None):
                    "params.pack(), %s, Input()) {}" % (cls, arg, cstr(e["name"]), arg))
     # lane A3-CPP (ABI 10): the class's Python name (mojolearn::load<%s>(path)) and a model of a state the core minted
     # (clone<%s>(), a model file's load), checked to be of this class (ABI 11: the class the core answers for the state)
-    out.append("")
-    out.append("    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<%s>(path))." % cls)
     out.append("    static constexpr const char *python_class = %s;" % cstr(e["name"]))
     if e["model_file"] is not None:
         # W2-GEN T-CR (ABI 11, manifest "model_file" / "model_format"): the core's model file for this class, or none
         fmt = e.get("model_format")
-        out.append("    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or "
-                   "nullptr.")
         out.append("    static constexpr bool has_model_file = %s;" % ("true" if e.get("model_file") else "false"))
         out.append("    static constexpr const char *file_format = %s;" % (cstr(fmt) if isinstance(fmt, str) and fmt
                                                                           else "nullptr"))
@@ -1624,8 +1574,6 @@ def class_lines(e, top, left_classes=None):
             out.append("    std::vector<unsigned char> save_bytes() = delete;")
             out.append("    void save(const std::string &path) = delete;")
             out.append("    SavedModel save() { return Model::save(); }")
-    out.append("    /// A model of a state the core made for the caller (clone<%s>(), mojolearn::load<%s>), of this class." % (
-        cls, cls))
     out.append("    explicit %s(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }" % cls)
     for ce, method in e.get("cpp_constructors") or []:
         # lane wire-gen (C56): Python's classmethod constructor, made by the ENTRY's name (its own params and checks)
@@ -1689,8 +1637,10 @@ def class_lines(e, top, left_classes=None):
             if left_classes is not None:
                 left_classes.add((e["name"], m["name"]))
             out.append("    // LEFT: %s.%s: %s" % (e["name"], m["name"], comment(why)))
-    for a, form, element in e["cpp_attributes"]:
+    if e["cpp_attributes"]:
         out.append("")
+    for a, form, element in e["cpp_attributes"]:
+        # (lane thin6-g1: the accessors one after another, each its doc and one line: no blank line between them)
         if form == "keyed_states":
             # (the keys' C++ type from the keys attribute's dtype: lane adapters-thin, plan "keyed_states")
             a = dict(a, _keyed_cpp=keyed_state_cpp(a, e.get("attributes") or []))
@@ -1699,6 +1649,40 @@ def class_lines(e, top, left_classes=None):
         except (Refused, KeyError) as why:
             out.append("    // LEFT: %s.%s: %s" % (e["name"], a["name"], comment(why)))
     out.append("};")
+    return fold_bodies(out)
+
+
+#: a class member's signature opening its body, at the class's indent (fold_bodies)
+_MEMBER_OPEN = re.compile(r"^    [^ /].*[^=] \{$")
+_TEMPLATE_HEAD = re.compile(r"^    template <.*>$")
+
+
+def fold_bodies(lines):
+    """THE ONE-LINE MEMBERS (lane thin6-g1, decided item 7): every member function of a generated class whose body is
+    one statement (or empty) is written on its signature's line, `sig { statement }` (`sig {}`), and a `template <...>`
+    head joins the line it heads, as the accessors already were: the same declarations, a third of the lines. A
+    nested struct, a class, an enum or anything at another indent passes as it is."""
+    out, i = [], 0
+    while i < len(lines):
+        line = lines[i]
+        if _TEMPLATE_HEAD.match(line) and i + 1 < len(lines) and lines[i + 1].startswith("    ") \
+                and lines[i + 1][4:5] not in (" ", "/", "") and not lines[i + 1].startswith("    template "):
+            lines = lines[:i] + [line + " " + lines[i + 1][4:]] + lines[i + 2:]
+            continue
+        opens = _MEMBER_OPEN.match(line) and not re.match(r"^    (struct|class|enum|union|namespace)\b", line)
+        if opens and i + 1 < len(lines) and lines[i + 1] == "    }":
+            out.append(line + "}")
+            i += 2
+            continue
+        if opens and i + 2 < len(lines) and lines[i + 2] == "    }":
+            body = lines[i + 1]
+            if body.startswith("        ") and body[8:9] not in (" ", "/", "") and body.endswith(";") \
+                    and body.count("{") == body.count("}"):
+                out.append("%s %s }" % (line, body.strip()))
+                i += 3
+                continue
+        out.append(line)
+        i += 1
     return out
 
 
@@ -1928,7 +1912,7 @@ def function_lines(f, scope_names, scope, mode=None):
         sizes = set(f.get("sizes_outputs") or [])
         returns = "the outputs by name: %s" % ", ".join(
             "%s (%s%s%s)" % (o["name"], o["kind"], ", when given" if o.get("conditional") else "",
-                             ", nested: Outputs::nested" if o.get("nested") and kept_container(o) is None else "")
+                             ", nested: Outputs::nested" if o.get("nested") else "")
             for o in outputs if o["name"] not in sizes)
     if mode == "array" and not dst_params:
         # thin2-g1 (thin-g1 audit doubt): the TREE overload, which the array overload calls for a non-numeric array, is

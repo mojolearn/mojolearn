@@ -9,7 +9,7 @@ In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GP
 
 ```go
 x := mojolearn.NewMatrix[float32](100, 3) // fill x.Data, row after row
-km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(3), RandomState: mojolearn.Some(0)})
+km, err := mojolearn.NewKMeans(mojolearn.Set("n_clusters", 3), mojolearn.Set("random_state", 0))
 if err != nil {
 	log.Fatal(err)
 }
@@ -24,25 +24,27 @@ fmt.Println(labels.Data[:5], digest)
 
 ## Parameters
 
-Each estimator takes ONE struct of its parameters, `<Name>Params`, one field per parameter of the Python class, each
-documented on the field (`go doc mojolearn.KMeansParams`). A field you leave out is not sent, so the core's default
-applies; `mojolearn.Some(v)` gives a value (so `0` and a default of `1.0` stay different) and `mojolearn.NoneOf[T]()`
-gives Python's `None`. The compiler checks every field name and every value's type; the core checks the values, in
-Python's words. A required parameter (`Pipeline`'s steps) is a typed argument of `New<Name>` before the struct.
+Each estimator's parameters are given by their Python names with ONE generic setter, `mojolearn.Set(name, v)`
+(`nil` for Python's `None`). The table `<Name>Params` lists them, one row per parameter of the Python class: its
+name, the Go type it takes, its default as Python writes it, and its doc (`go doc mojolearn.KMeansParams`). A
+parameter you leave out is not sent, so the core's default applies. The constructor reads the row of each name given
+to make the value the core's (an int for a float parameter becomes a float); the core checks the values, in Python's
+words. A required parameter (`Pipeline`'s steps) is a typed argument of `New<Name>` before the parameters. A
+method's keywords are given the same way with `mojolearn.Arg(name, v)`, listed in `<Name><Method>Keywords`.
 
 | Python | Go |
 |---|---|
-| `KMeans(n_clusters=3, random_state=0)` | `NewKMeans(KMeansParams{NClusters: Some(3), RandomState: Some(0)})` |
-| `KMeans(random_state=None)` | `NewKMeans(KMeansParams{RandomState: NoneOf[int]()})` |
-| `KMeans()` | `NewKMeans(KMeansParams{})` |
-| `km.set_params(n_clusters=4)` | `km.SetParams(KMeansParams{NClusters: Some(4)})` |
-| `PCA(n_components=2)` (a parameter of several kinds) | `NewPCA(PCAParams{NComponents: Some(Int(2))})` |
-| `ParameterGrid({"a": [1, 2]})` | `NewParameterGrid(ParameterGridParams{ParamGrid: Some([]Grid{{0, "a", []Value{Int(1), Int(2)}}})})` |
+| `KMeans(n_clusters=3, random_state=0)` | `NewKMeans(Set("n_clusters", 3), Set("random_state", 0))` |
+| `KMeans(random_state=None)` | `NewKMeans(Set("random_state", nil))` |
+| `KMeans()` | `NewKMeans()` |
+| `km.set_params(n_clusters=4)` | `km.SetParams(Set("n_clusters", 4))` |
+| `PCA(n_components=2)` (a parameter of several kinds) | `NewPCA(Set("n_components", 2))` |
+| `ParameterGrid({"a": [1, 2]})` | `NewParameterGrid(Set("param_grid", []Grid{{0, "a", []Value{Int(1), Int(2)}}}))` |
+| `pca.get_feature_names_out(input_features=["a", "b"])` | `pca.GetFeatureNamesOut(Arg("input_features", []string{"a", "b"}))` |
 
-An int parameter is Go's `int` (`Some(3)`), a float `float64` (`Some(0.5)`; write `Some(1.0)`, not `Some(1)`), an
-estimator `Estimator` (`Some[Estimator](scaler)`), a parameter of several kinds a `Value` (`Some(Int(2))`,
-`Some(Str("auto"))`). An alias a `**kwargs` class takes is given with `With(name, value)` after the struct, and
-`km.Model.SetParams(With(name, value))` sets any parameter by name.
+An int parameter takes Go's `int`, a float `float64` (or an `int`), an estimator an `Estimator`, a list of numbers a
+`[]float64`, a parameter of several kinds any of its Go types or a `Value` (`Int(2)`, `Str("auto")`). An alias a
+`**kwargs` class takes is given with `Set` too (it is sent by its Go type).
 
 Values inside a parameter or `Digest(value)`: `Int`, `Float`, `Bool`, `Str`, `None()`, `Numbers(...)` (a tuple of
 numbers), `ValueList(...)` (a list), `ValueTuple(...)` (a tuple of values of any kind), `ValueDict(keys, values)` (a

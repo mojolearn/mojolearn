@@ -7,12 +7,13 @@
 //
 // # Estimators
 //
-// Every estimator is a type with a constructor that takes one struct of its parameters (<Name>Params, one field per
-// parameter of the Python class, each Opt[T]), named after the Python class and its parameters. Only the fields you
-// give (Some(v), or NoneOf[T]() for Python's None) are sent; every other parameter takes its usual default.
+// Every estimator is a type named after the Python class, with a constructor that takes its parameters by their
+// Python names: Set(name, v) (nil for Python's None). Its table <Name>Params lists them, one row each (the name, the
+// Go type it takes, the default as Python writes it, the doc). Only the parameters you give are sent; every other
+// takes its usual default.
 //
 //	x := mojolearn.NewMatrix[float32](100, 3) // fill x.Data, row after row
-//	km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(3), RandomState: mojolearn.Some(0)})
+//	km, err := mojolearn.NewKMeans(mojolearn.Set("n_clusters", 3), mojolearn.Set("random_state", 0))
 //	if err != nil {
 //		log.Fatal(err)
 //	}
@@ -26,9 +27,9 @@
 //
 // A method of the Python class is a method of the same name in Go (fit_predict is FitPredict); a fitted
 // attribute is a method too (cluster_centers_ is ClusterCenters), and Attribute reads any of them by its Python
-// name. A method's keyword arguments are options of their own (RandomForestClassifierFitFeatureImportances), and
-// SampleWeight gives a fit one weight per row. Any parameter or keyword can also be given by name with With or
-// Keyword.
+// name. A method's keyword arguments are given with Arg(name, v), listed in the method's table
+// (<Name><Method>Keywords: RandomForestClassifierFitKeywords), and SampleWeight gives a fit one weight per row. Any
+// parameter or keyword can also be given as a Value with With or Keyword.
 //
 // A method Python answers with a tuple returns its parts in the same order (KNeighborsClassifier.Kneighbors returns
 // the distances and the indices; one the call does not give, as distances with return_distance=False, is nil). A

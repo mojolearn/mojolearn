@@ -111,7 +111,11 @@ def test_model_file_words_and_lending_params():
     text = header(e)
     assert "static constexpr bool has_model_file = false;" in text
     assert "void save(const std::string &path) = delete;" in text
-    assert "detail::Pack pack_values(true);" in text
+    # lane thin6-g1 (decided item 7): one line per typed field, its doc on the line; pack() one call over the fields
+    assert "        std::optional<Value> dictionary;  ///< array, default None: D." in text
+    assert ('detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, '
+            '{{"dictionary", &Params::dictionary}}); }') in text
+    assert "pack_values.add(" not in text
     assert 'inline constexpr std::string_view package_version = "0.9.2";' in text
 
 
@@ -120,9 +124,23 @@ def test_construct_input_data_and_kwargs():
     text = header(e)
     assert "explicit Toy(const Input &data, const Params &params = Params())" in text
     # ABI 14 (core-state row 28): the state and its fit on the data in ONE construction call
-    assert ': Model("Toy", params.pack(), {}, data) {' in text
-    assert "Keywords kwargs;" in text and "pack_values.add_all(kwargs);" in text
+    assert ': Model("Toy", params.pack(), {}, data) {}' in text
+    assert "Keywords kwargs;" in text and ", &kwargs); }" in text
     assert "Toy &fit(" not in text
+
+
+def test_fold_bodies_one_line_members():
+    # lane thin6-g1: a one-statement or empty member body on its signature's line, a template head joined; a longer
+    # body, a nested struct and a comment pass as they are
+    lines = ["    /// P.", "    template <class T = float>", "    Matrix<T> predict(const Input &X) {",
+             "        return call_rows<T>(detail::Method{1, 2}, X, {});", "    }", "    explicit Toy(int a) : Model(a) {",
+             "    }", "    Toy &fit(const Input &X) {", "        fit_with(X);", "        return *this;", "    }",
+             "    struct Params {", "        int a;", "    };"]
+    assert cpp.fold_bodies(lines) == [
+        "    /// P.",
+        "    template <class T = float> Matrix<T> predict(const Input &X) { return call_rows<T>(detail::Method{1, 2}, "
+        "X, {}); }",
+        "    explicit Toy(int a) : Model(a) {}"] + lines[7:]
 
 
 def test_function_out_and_array_list():
@@ -170,11 +188,11 @@ def test_function_forms_and_the_record_sent_as_its_parts():
     top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
     text = cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
     # lane adapters-thin (K3): the split output is the core's (nested, no dst), its sizes output the core's (not
-    # offered); the band tuple stays the adapter's this wave (contract K3 (c))
+    # offered); lane thin6-g1 (thin6-core M1): a container output is no form of the adapter's (the core nests it)
     assert ('static const detail::FunctionTable table("chem.fp", {}, false, '
-            '{{"edges", "", false, 0, false, false, false, 0, "", true, false}, '
-            '{"n_bins", "", false, 0, false, false, false, 0, "", false, true}, '
-            '{"band", "float", false, 0, false, false, false, 0, "", false, false}});') in text
+            '{{"edges", false, false, 0, "", true, false}, '
+            '{"n_bins", false, false, 0, "", false, true}') in text
+    assert '"float"' not in text
     assert "inline Outputs fp(const Outputs &molecules, const Keywords &keywords = Keywords()) {" in text
     assert 'return fp(Input(), detail::record_part(molecules, "atom_ptr"), keywords);' in text
 
@@ -214,7 +232,8 @@ def test_tree_filled_digest_has_an_array_and_a_tree_overload():
 def test_round2_bool_outputs():
     text = _fn_text([{"name": "ok", "kind": "scalar", "dtype": "I64", "text": "bool"},
                      {"name": "n", "kind": "scalar", "dtype": "I64"}])
-    assert '{"ok", "", false, 0, true, false, false, 0, "", false, false}' in text
+    # lane thin6-g1 (thin6-core M3): a flag is the core's BOOL scalar, read by its dtype word: no form
+    assert '{"ok",' not in text
 
 
 def test_round2_state_family_and_handle_family():
@@ -222,9 +241,9 @@ def test_round2_state_family_and_handle_family():
                      {"name": "fam", "kind": "data", "dtype": "I64"},
                      {"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7, "given_param": "cv"}])
     # lane thin3-g1 (rows 16-17): the core answers the states as (family, handle) rows; the families output leaves
-    assert '{"estimator", "", false, 0, false, true, false, 0, "", false, false}' in text
-    assert '{"fam", "", false, 0, false, false, false, 0, "", false, true}' in text
-    assert '{"cv", "", false, 0, false, false, true, 7, "cv", false, false}' in text
+    assert '{"estimator", true, false, 0, "", false, false}' in text
+    assert '{"fam", false, false, 0, "", false, true}' in text
+    assert '{"cv", false, true, 7, "cv", false, false}' in text
 
 
 def test_split_ends_are_the_cores():
@@ -232,8 +251,8 @@ def test_split_ends_are_the_cores():
     text = _fn_text([{"name": "members", "kind": "data", "dtype": "I64", "split_by": "offsets",
                       "split_ends": "offsets"},
                      {"name": "offsets", "kind": "data", "dtype": "I64"}])
-    assert '{"members", "", false, 0, false, false, false, 0, "", true, false}' in text
-    assert '{"offsets", "", false, 0, false, false, false, 0, "", false, true}' in text
+    assert '{"members", false, false, 0, "", true, false}' in text
+    assert '{"offsets", false, false, 0, "", false, true}' in text
     assert "members (data, nested: Outputs::nested)" in text and "offsets (data" not in text
 
 

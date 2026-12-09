@@ -1,85 +1,245 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// THE TYPED PARAMETER STRUCT (lane thin4-g1, Andrew 2026-12-10: Go's compact wrapper form). Each estimator has ONE
-// generated struct <Name>Params, one field per parameter of Python's constructor, its doc comment the parameter's doc,
-// written once. New<Name>(p) and SetParams(p) read it through ONE generic function here (paramOptions) and the
-// estimator's generated table (field index -> the core's parameter name and value kind): no reflection, nothing
-// resolved per call beyond one pass over the struct's fields (a construction or set_params, never a hot path). The
-// compiler checks every field name and every value's type; the core checks the values, in Python's words.
+// THE PARAMETER TABLE (lane thin6-g1, Andrew 2026-12-09, decided item 7: "Go uses the table"). Each estimator has ONE
+// generated table <Name>Params, one row per parameter of Python's constructor (its name, the Go type it takes, its
+// default as Python writes it, its doc), and each method with keywords a table <Name><Method>Keywords. A parameter is
+// given by name with the ONE generic setter Set(name, v) (a method keyword with Arg(name, v)); the construction
+// (newFrom, SetParams) and the method call (splitCall) read the row of that name to make v the core's value of the
+// row's kind. A name the table does not hold (an alias a **kwargs class takes, a name the core refuses in its words)
+// is sent by v's Go type. Nothing here decides a default or checks a value: the core does, in Python's words. A table
+// is a package variable, built once; a row is looked up once per parameter given (a construction or a call's few
+// keywords), never per element.
 //
-// UNSET IS NOT ZERO: each field is an Opt[T]. Its zero value is "not given" (the parameter is not sent and the core's
-// default applies); Some(v) gives v, so a user's 0 and a default of 1.0 stay different; NoneOf[T]() gives Python's
-// None (a parameter that does not take None refuses it in the core's words). Nothing here decides a default or checks
-// a value.
-//
-// (Deleted with it: the per-parameter option functions <Name><Param>(v) Option and <Name><Param>None() Option, five to
-// ten generated lines each.)
+// (Deleted with it, lane thin6-g1: the typed parameter struct <Name>Params of Opt[T] fields with its paramSpec table
+// and paramTable method, Opt / Some / NoneOf, and the per-keyword option functions <Name><Method><Keyword>(v) and
+// <Name><Method><Keyword>None(), five to ten generated lines each.)
 
 package mojolearn
 
-// Opt is one parameter of a <Name>Params struct: not given (its zero value), a value (Some) or Python's None (NoneOf).
-type Opt[T any] struct {
-	v     T
-	state uint8 // 0 not given, 1 a value, 2 None
+import "fmt"
+
+// ParamKind is the Go type a parameter takes and how it becomes the core's value (a table row states it).
+type ParamKind uint8
+
+const (
+	ParamInt           ParamKind = iota // int (an int64 too): Int
+	ParamFloat                          // float64 (an int too): Float
+	ParamBool                           // bool: Bool
+	ParamStr                            // string: Str (a path too)
+	ParamNumbers                        // []float64: Numbers (a constructor's tuple or list of numbers)
+	ParamVector                         // []float64: VectorValue (a method keyword's array of numbers)
+	ParamTexts                          // []string: Texts
+	ParamMatrix                         // *Matrix[float64]: MatrixValue
+	ParamEstimator                      // Estimator: Nested
+	ParamEstimatorList                  // []ListItem: NestedList
+	ParamValue                          // Value (a union, a dict, a lent array, a named value), or a Go value above
+	ParamTensor                         // int64 (an int too): a session tensor id (Int)
+	ParamTensors                        // []int64: session tensor ids (TensorIDs)
+	ParamBytes                          // [][]byte: ByteStrings
+	ParamTupleTexts                     // [][]string: TupleTexts
+	ParamDecimal                        // string: an integer beyond int64, its decimal digits (Decimal)
+	ParamGrid                           // []Grid: GridParam entries, one nested value per grid parameter
+)
+
+var paramKindNames = [...]string{"int", "float64", "bool", "string", "[]float64", "[]float64", "[]string",
+	"*Matrix[float64]", "Estimator", "[]ListItem", "Value", "int64", "[]int64", "[][]byte", "[][]string",
+	"string (decimal digits)", "[]Grid"}
+
+// String is the Go type the kind takes.
+func (k ParamKind) String() string {
+	if int(k) < len(paramKindNames) {
+		return paramKindNames[k]
+	}
+	return fmt.Sprintf("ParamKind(%d)", uint8(k))
 }
 
-// Some gives a parameter the value v.
-func Some[T any](v T) Opt[T] { return Opt[T]{v: v, state: 1} }
+// ParamRow is one parameter of a generated table: its Python name, the Go type it takes, its default as Python
+// writes it, and its doc.
+type ParamRow struct {
+	Name    string
+	Kind    ParamKind
+	Default string
+	Doc     string
+}
 
-// NoneOf gives a parameter Python's None (where Python's parameter takes None).
-func NoneOf[T any]() Opt[T] { return Opt[T]{state: 2} }
+// ParamTable is a generated estimator's parameters (<Name>Params) or a method's keywords (<Name><Method>Keywords),
+// one row each, in Python's order.
+type ParamTable []ParamRow
 
-// Get answers the value given and true, or the zero T and false when the parameter is not given or None.
-func (o Opt[T]) Get() (T, bool) { return o.v, o.state == 1 }
+// Set gives the constructor parameter name the value v: a Go value of the type its table row states (an int, a
+// float64, a string, a []float64, an Estimator, ...), a Value, or nil for Python's None. Only the parameters given are
+// sent; every other takes the core's default. NewKMeans(Set("n_clusters", 3), Set("random_state", 0)).
+func Set(name string, v any) Option { return Option{key: name, raw: v, pending: true} }
 
-// IsNone reports whether the parameter is given as Python's None.
-func (o Opt[T]) IsNone() bool { return o.state == 2 }
-
-// given is the field as the generic reader sees it: the value boxed once, and its state.
-func (o Opt[T]) given() (any, uint8) { return o.v, o.state }
-
-// optional is any Opt[T] (the generated paramTable lists a struct's fields as these, in the table's order).
-type optional interface{ given() (any, uint8) }
+// Arg gives the method keyword name the value v (as Set does; the method's <Name><Method>Keywords table states its
+// type). km.GetFeatureNamesOut(Arg("input_features", []string{"a", "b"})).
+func Arg(name string, v any) CallOption { return CallOption{key: name, raw: v, pending: true} }
 
 // Grid is one entry of a search's grid parameter (param_grid, param_distributions): the candidates of parameter Key in
-// dict number Dict (0 for a single dict). A grid field takes them in order, one per (dict, key).
+// dict number Dict (0 for a single dict). Set a grid parameter to a []Grid, one entry per (dict, key), in order.
 type Grid struct {
 	Dict       int
 	Key        string
 	Candidates []Value
 }
 
-// paramKind is how a field's Go value becomes the core's value (the generated table states it per field).
-type paramKind uint8
-
-const (
-	paramInt           paramKind = iota // int: Int
-	paramFloat                          // float64: Float
-	paramBool                           // bool: Bool
-	paramStr                            // string: Str (a path too)
-	paramNumbers                        // []float64: Numbers (a tuple or list of numbers)
-	paramMatrix                         // *Matrix[float64]: MatrixValue
-	paramEstimator                      // Estimator: Nested
-	paramEstimatorList                  // []ListItem: NestedList
-	paramValue                          // Value: as given (a union, a dict, a lent array, a named value)
-	paramTensor                         // int64: a session tensor id (Int)
-	paramTensors                        // []int64: session tensor ids (TensorIDs)
-	paramBytes                          // [][]byte: ByteStrings
-	paramTupleTexts                     // [][]string: TupleTexts
-	paramDecimal                        // string: an integer beyond int64, its decimal digits (Decimal)
-	paramGrid                           // []Grid: GridParam entries, one nested value per grid parameter
-)
-
-// paramSpec is one field of a <Name>Params struct: the core's parameter name and the value's kind.
-type paramSpec struct {
-	name string
-	kind paramKind
+// kindOf is the kind of the row named name, and whether the table holds it (a nil table holds none).
+func (t ParamTable) kindOf(name string) (ParamKind, bool) {
+	for _, r := range t { // driver-loop: over one table's rows, once per parameter given
+		if r.Name == name {
+			return r.Kind, true
+		}
+	}
+	return 0, false
 }
 
-// paramStruct is a generated <Name>Params: its table (a package variable, built once) and its fields in the table's
-// order (thin5-g1: one generated method, was two).
-type paramStruct interface {
-	paramTable() ([]paramSpec, []optional)
+// goKind is the kind a Go value is sent as when no row states one; numbers: a []float64's kind (ParamNumbers for a
+// constructor, ParamVector for a method keyword).
+func goKind(v any, numbers ParamKind) (ParamKind, bool) {
+	switch v.(type) {
+	case int, int64:
+		return ParamInt, true
+	case float64:
+		return ParamFloat, true
+	case bool:
+		return ParamBool, true
+	case string:
+		return ParamStr, true
+	case []float64:
+		return numbers, true
+	case []string:
+		return ParamTexts, true
+	case *Matrix[float64]:
+		return ParamMatrix, true
+	case []ListItem:
+		return ParamEstimatorList, true
+	case []int64:
+		return ParamTensors, true
+	case [][]byte:
+		return ParamBytes, true
+	case [][]string:
+		return ParamTupleTexts, true
+	case Estimator:
+		return ParamEstimator, true
+	}
+	return 0, false
+}
+
+// valueOf is v, given for the parameter name, as the core's value: a Value as it is, nil as None, else by the kind
+// of the table's row (by v's Go type when the table holds no such row). A Go value of another type is refused in
+// words (a TypeError).
+func (t ParamTable) valueOf(name string, v any, numbers ParamKind) (Value, error) {
+	switch x := v.(type) {
+	case nil:
+		return None(), nil
+	case Value:
+		return x, nil
+	}
+	k, ok := t.kindOf(name)
+	if !ok || k == ParamValue {
+		if k, ok = goKind(v, numbers); !ok {
+			return Value{}, newError("TypeError", fmt.Sprintf("mojolearn: %s: a Go %T is no parameter value", name, v))
+		}
+	}
+	switch k {
+	case ParamInt, ParamTensor:
+		switch x := v.(type) {
+		case int:
+			return Int(int64(x)), nil
+		case int64:
+			return Int(x), nil
+		}
+	case ParamFloat:
+		switch x := v.(type) {
+		case float64:
+			return Float(x), nil
+		case int:
+			return Float(float64(x)), nil
+		}
+	case ParamBool:
+		if x, ok := v.(bool); ok {
+			return Bool(x), nil
+		}
+	case ParamStr:
+		if x, ok := v.(string); ok {
+			return Str(x), nil
+		}
+	case ParamDecimal:
+		if x, ok := v.(string); ok {
+			return Decimal(x), nil
+		}
+	case ParamNumbers:
+		if x, ok := v.([]float64); ok {
+			return Numbers(x...), nil
+		}
+	case ParamVector:
+		if x, ok := v.([]float64); ok {
+			return VectorValue(x), nil
+		}
+	case ParamTexts:
+		if x, ok := v.([]string); ok {
+			return Texts(x...), nil
+		}
+	case ParamMatrix:
+		if x, ok := v.(*Matrix[float64]); ok {
+			return MatrixValue(x), nil
+		}
+	case ParamEstimator:
+		if x, ok := v.(Estimator); ok {
+			return Nested(x), nil
+		}
+	case ParamEstimatorList:
+		if x, ok := v.([]ListItem); ok {
+			return NestedList(x...), nil
+		}
+	case ParamTensors:
+		if x, ok := v.([]int64); ok {
+			return TensorIDs(x...), nil
+		}
+	case ParamBytes:
+		if x, ok := v.([][]byte); ok {
+			return ByteStrings(x...), nil
+		}
+	case ParamTupleTexts:
+		if x, ok := v.([][]string); ok {
+			return TupleTexts(x...), nil
+		}
+	}
+	return Value{}, newError("TypeError", fmt.Sprintf("mojolearn: %s takes a Go %s, not a %T", name, k, v))
+}
+
+// paramOptions is THE ONE READER of the options given to a construction or set_params: every Set value made the
+// core's by its row of table (a []Grid one GridParam option per entry), every other option as it is, in the order
+// given. A nil table makes each by its Go type.
+func paramOptions(table ParamTable, given []Option) ([]Option, error) {
+	pending := false
+	for _, o := range given { // small-loop(the options given: none made again when none is a Set value)
+		pending = pending || o.pending
+	}
+	if !pending {
+		return given, nil
+	}
+	out := make([]Option, 0, len(given))
+	for _, o := range given { // driver-loop: over the options given (once per construction or set_params)
+		if !o.pending {
+			out = append(out, o)
+			continue
+		}
+		if grid, ok := o.raw.([]Grid); ok {
+			if k, held := table.kindOf(o.key); !held || k == ParamGrid {
+				for _, g := range grid { // small-loop(the grid's entries, as given)
+					out = append(out, GridParam(o.key, g.Dict, g.Key, g.Candidates...))
+				}
+				continue
+			}
+		}
+		v, err := table.valueOf(o.key, o.raw, ParamNumbers)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, With(o.key, v))
+	}
+	return out, nil
 }
 
 // ---- the generated estimator's common bodies (lane thin5-g1, D3) ------------------------------------------------
@@ -107,22 +267,24 @@ func wrapped[E wrapper](m *Model, err error) (*E, error) {
 	return &E{m}, nil
 }
 
-// newFrom is a generated New<Name>: the options of `first` (its required arguments, in their order), then every field
-// of p given (paramOptions), then `more` (a **kwargs class's opts), sent in ONE construction (newModel).
-func newFrom[E wrapper](class string, p paramStruct, first, more []Option) (*E, error) {
-	o, err := paramOptions(p)
+// newFrom is a generated New<Name>: the options of `first` (its required arguments, in their order), then every
+// parameter given (Set by the class's table, paramOptions; With and an alias as given), sent in ONE construction
+// (newModel).
+func newFrom[E wrapper](class string, table ParamTable, first, params []Option) (*E, error) {
+	o, err := paramOptions(table, params)
 	if err != nil {
 		return nil, err
 	}
 	if len(first) > 0 {
-		o = append(first, o...)
+		o = append(append([]Option{}, first...), o...)
 	}
-	return wrapped[E](newModel(class, append(o, more...)))
+	return wrapped[E](newModel(class, o))
 }
 
-// setParamStruct is a generated SetParams: the fields of p given replace the model's own (Model.SetParams).
-func (m *Model) setParamStruct(p paramStruct) error {
-	o, err := paramOptions(p)
+// setParamTable is a generated SetParams: the parameters given (Set by the class's table) replace the model's own
+// (Model.SetParams).
+func (m *Model) setParamTable(table ParamTable, params []Option) error {
+	o, err := paramOptions(table, params)
 	if err != nil {
 		return err
 	}
@@ -137,67 +299,4 @@ func answerAs[R any](out Array, err error) (R, error) {
 		return zero, err
 	}
 	return out.(R), nil
-}
-
-// paramOptions is THE ONE READER of a <Name>Params: every field given, as the option the core takes (its name, its
-// value of the stated kind; None for NoneOf), in the struct's order. A field not given is not sent. Nothing is checked
-// here but the generated table against the struct (a mismatch is a generator defect, refused in words).
-func paramOptions(p paramStruct) ([]Option, error) {
-	specs, fields := p.paramTable()
-	if len(fields) != len(specs) {
-		return nil, newError("RuntimeError", "mojolearn: a parameter struct and its generated table disagree")
-	}
-	var opts []Option
-	// driver-loop: over the struct's fields (once per construction or set_params)
-	for i, f := range fields {
-		v, state := f.given()
-		if state == 0 {
-			continue
-		}
-		s := specs[i]
-		if state == 2 {
-			opts = append(opts, With(s.name, None()))
-			continue
-		}
-		var val Value
-		switch s.kind {
-		case paramInt:
-			val = Int(int64(v.(int)))
-		case paramFloat:
-			val = Float(v.(float64))
-		case paramBool:
-			val = Bool(v.(bool))
-		case paramStr:
-			val = Str(v.(string))
-		case paramNumbers:
-			val = Numbers(v.([]float64)...)
-		case paramMatrix:
-			val = MatrixValue(v.(*Matrix[float64]))
-		case paramEstimator:
-			val = Nested(v.(Estimator))
-		case paramEstimatorList:
-			val = NestedList(v.([]ListItem)...)
-		case paramValue:
-			val = v.(Value)
-		case paramTensor:
-			val = Int(v.(int64))
-		case paramTensors:
-			val = TensorIDs(v.([]int64)...)
-		case paramBytes:
-			val = ByteStrings(v.([][]byte)...)
-		case paramTupleTexts:
-			val = TupleTexts(v.([][]string)...)
-		case paramDecimal:
-			val = Decimal(v.(string))
-		case paramGrid:
-			for _, g := range v.([]Grid) { // small-loop(the grid's entries, as given)
-				opts = append(opts, GridParam(s.name, g.Dict, g.Key, g.Candidates...))
-			}
-			continue
-		default:
-			return nil, newError("RuntimeError", "mojolearn: a parameter of an unknown kind in a generated table")
-		}
-		opts = append(opts, With(s.name, val))
-	}
-	return opts, nil
 }

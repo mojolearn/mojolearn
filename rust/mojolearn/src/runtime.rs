@@ -2103,6 +2103,100 @@ macro_rules! setters {
 }
 pub(crate) use setters;
 
+/// THE ESTIMATOR SHELL (lane thin6-g1, decided item 7: the generated wrappers' repeated parts once): the type
+/// `pub struct $name { inner: Estimator }` (its docs the caller's, then the builder note), its builder
+/// `pub struct $builder { params: Params }` with `set`, `$name::builder()`, the private `from_inner` that
+/// [`estimator_members`] uses, and `From<&$name> for Value`; with `plain`, also the builder's `build()` (one
+/// construction call). `custom`: the template writes the type's own `build` (named, construct_with, construct_input).
+/// The same public API and rustdoc the template wrote out whole per estimator before (~45 lines each).
+macro_rules! estimator_type {
+    ($(#[$doc:meta])* $name:ident, $(#[$bdoc:meta])* $builder:ident, $c:literal, plain) => {
+        $crate::runtime::estimator_type!($(#[$doc])* $name, $(#[$bdoc])* $builder, $c, custom);
+
+        impl $builder {
+            /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+            /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
+            /// estimator.
+            pub fn build(self) -> Result<$name> {
+                Ok($name { inner: Estimator::make_static($c, self.params)? })
+            }
+        }
+    };
+    ($(#[$doc:meta])* $name:ident, $(#[$bdoc:meta])* $builder:ident, $c:literal, custom) => {
+        $(#[$doc])*
+        ///
+        #[doc = concat!("Made by [`", stringify!($name), "::builder`] with the Python class's parameters: only the ones set are sent; the core")]
+        /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+        #[derive(Debug)]
+        pub struct $name {
+            inner: Estimator,
+        }
+
+        $(#[$bdoc])*
+        #[derive(Clone, Debug, Default)]
+        #[must_use]
+        pub struct $builder {
+            params: Params,
+        }
+
+        impl $builder {
+            /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+            /// words).
+            pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.params.set(name, value);
+                self
+            }
+        }
+
+        impl $name {
+            /// A builder with every parameter at the Python class's default.
+            pub fn builder() -> $builder {
+                $builder::default()
+            }
+
+            #[allow(dead_code)] // the target of estimator_members' clone_unfitted / restore_state and the loads
+            fn from_inner(inner: Estimator) -> Self {
+                $name { inner }
+            }
+        }
+
+        impl From<&$name> for Value {
+            /// The estimator as a nested estimator value (its handle; the core clones its settings).
+            fn from(e: &$name) -> Value {
+                Value::from(&e.inner)
+            }
+        }
+    };
+}
+pub(crate) use estimator_type;
+
+/// THE ONE-CALL MEMBERS (lane thin6-g1, decided item 7): a generated method or attribute accessor whose body is one
+/// call of the generic [`Estimator`] is ONE row, `#[doc = "..."] ro|rw name['a, T: Element](arg: Type, ...) -> Ret =
+/// call(expr, ...);`, expanded to `pub fn name<'a, T: Element>(&self | &mut self, arg: Type, ...) -> Result<Ret> {
+/// self.inner.call(expr, ...) }`: the same public API and rustdoc the template wrote out as five lines each before
+/// (doc, signature, body, brace, blank). `ro` takes `&self`, `rw` `&mut self`. Used inside the type's `impl` (its
+/// struct holds `inner: Estimator`).
+macro_rules! members {
+    (@one ro $(#[$attr:meta])* $name:ident $([$($gen:tt)*])? ($($arg:ident: $aty:ty),*) -> $ret:ty = $call:ident($($e:expr),*)) => {
+        $(#[$attr])*
+        pub fn $name $(<$($gen)*>)? (&self $(, $arg: $aty)*) -> Result<$ret> {
+            self.inner.$call($($e),*)
+        }
+    };
+    (@one rw $(#[$attr:meta])* $name:ident $([$($gen:tt)*])? ($($arg:ident: $aty:ty),*) -> $ret:ty = $call:ident($($e:expr),*)) => {
+        $(#[$attr])*
+        pub fn $name $(<$($gen)*>)? (&mut self $(, $arg: $aty)*) -> Result<$ret> {
+            self.inner.$call($($e),*)
+        }
+    };
+    ($($(#[$attr:meta])* $recv:ident $name:ident $([$($gen:tt)*])? ($($arg:ident: $aty:ty),*) -> $ret:ty = $call:ident($($e:expr),*);)*) => {
+        $(
+            $crate::runtime::members!(@one $recv $(#[$attr])* $name $([$($gen)*])? ($($arg: $aty),*) -> $ret = $call($($e),*));
+        )*
+    };
+}
+pub(crate) use members;
+
 /// THE MEMBERS EVERY GENERATED ESTIMATOR HAS (lane thin4-g1, D4 docs-once): digest, training_digest,
 /// numeric_mode_used, vendor_used, clone_unfitted, warnings, save_state, restore_state, devices, modes, as_estimator,
 /// as_estimator_mut, into_estimator and close, written ONCE here with their docs (rustdoc shows them on every type,
@@ -5752,12 +5846,9 @@ pub enum FunctionOutput {
     Sparse(SparseOutput),
     /// Python's None inside a nested value (a None item keeps its place).
     None,
-    /// lane forms-a (contract K3 (c), kept this wave: a function output's tuple / list the core writes flat, causal's
-    /// band): Python's tuple or list of the output's items in their types.
-    Items(Vec<Item>),
-    /// lane forms-a (contract K3 (c), kept this wave): one tuple per row (model_selection's fold_sizes pairs).
-    Rows(Vec<Vec<Item>>),
-    /// lane forms-a round 2 (plan `bool_outputs`): a flag the core answers as an int, Python's bool.
+    /// A flag, Python's bool: a scalar output the core answers dtype MOJOLEARN_DTYPE_BOOL (thin6-core M3). (Deleted,
+    /// lane thin6-g1: `Items` / `Rows`, a function output's container the adapter presented: the core nests it, read as
+    /// [`FunctionOutput::List`] / [`FunctionOutput::Tuple`], thin6-core M1.)
     Bool(bool),
     /// lane forms-a round 2 (`state_family` / `handle_family`): NEW fitted states the caller owns (cross_validate's
     /// estimators, check_cv's splitter), taken as estimators by [`Outputs::take_estimators`]; freed when dropped untaken.
@@ -5903,23 +5994,7 @@ impl Outputs {
         }
     }
 
-    /// Output `name` as Python's tuple / list of items (lane forms-a; contract K3 (c)).
-    pub fn items(&self, name: &str) -> Option<&[Item]> {
-        match self.get(name) {
-            Some(FunctionOutput::Items(v)) => Some(v),
-            _ => None,
-        }
-    }
-
-    /// Output `name` as one tuple per row (lane forms-a).
-    pub fn rows(&self, name: &str) -> Option<&[Vec<Item>]> {
-        match self.get(name) {
-            Some(FunctionOutput::Rows(v)) => Some(v),
-            _ => None,
-        }
-    }
-
-    /// Output `name` as a bool (lane forms-a round 2: a flag output, plan `bool_outputs`).
+    /// Output `name` as a bool (a flag output: the core answers its dtype BOOL, thin6-core M3).
     pub fn flag(&self, name: &str) -> Option<bool> {
         match self.get(name) {
             Some(FunctionOutput::Bool(v)) => Some(*v),
@@ -6723,7 +6798,11 @@ impl<'a> FunctionCall<'a> {
             if *kind == sys::MOJOLEARN_OUTPUT_KIND_SCALAR {
                 // every scalar keeps its place in `values`; one absent for these values answers dtype -1
                 let v = scalars.next().unwrap_or(f64::NAN);
-                if dtype >= 0 {
+                if dtype == sys::MOJOLEARN_DTYPE_BOOL {
+                    // thin6-core M3: a flag (has_fused's available) by the core's dtype word (deleted, lane thin6-g1:
+                    // the generated `boolean` form from the manifest's bool_outputs)
+                    items.push((shown, FunctionOutput::Bool(v != 0.0)));
+                } else if dtype >= 0 {
                     items.push((shown, FunctionOutput::Scalar(v)));
                 }
                 continue;
@@ -7001,24 +7080,9 @@ impl Estimator {
 // element in the stated type, nothing computed. Cost: one pass over the elements of one read (per accessor call, as
 // Python's per read); a split copies the flat output once into its items (Rust owns each).
 
-/// One item of a tuple a container answers (plan.container_of's item types: an int, a float, a bool).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Item {
-    /// An int (exact for the counts the core answers).
-    Int(i64),
-    /// A float.
-    Float(f64),
-    /// A bool.
-    Bool(bool),
-}
-
-fn item_of(v: f64, word: &str) -> Item {
-    match word {
-        "int" => Item::Int(v as i64),
-        "bool" => Item::Bool(v != 0.0),
-        _ => Item::Float(v),
-    }
-}
+// (Deleted, lane thin6-g1 after thin6-core M1: `Item` and `item_of`, the items of a FUNCTION output's container the
+// adapter presented (causal's band, fold_sizes' rows): the core nests those outputs now, read by the one nested
+// reader as FunctionOutput::List / Tuple.)
 
 impl ArrayData {
     /// Its elements as f64, one pass (None for bytes).
@@ -7061,25 +7125,6 @@ impl Estimator {
         let result = ResultHandle(result);
         check("estimator_result", rc)?;
         read_nested(result.0)
-    }
-}
-
-/// Output `name` of an admit method's outputs as f64 / i64 items (plan output "container_form", the adapter's wrap this
-/// wave: Session.shape a tuple of ints, learning_rates a list of floats).
-#[allow(dead_code)]
-pub(crate) fn output_reals(outputs: &Outputs, name: &str) -> Result<Vec<f64>> {
-    match outputs.array(name) {
-        Some(a) => a.data.reals().ok_or_else(|| Error::adapter("TypeError", format!("{name} is not numbers"))),
-        None => Ok(Vec::new()),
-    }
-}
-
-/// See [`output_reals`].
-#[allow(dead_code)]
-pub(crate) fn output_wholes(outputs: &Outputs, name: &str) -> Result<Vec<i64>> {
-    match outputs.array(name) {
-        Some(a) => a.data.wholes().ok_or_else(|| Error::adapter("TypeError", format!("{name} is not numbers"))),
-        None => Ok(Vec::new()),
     }
 }
 
@@ -7169,19 +7214,16 @@ pub(crate) fn dict_of<K, V>(keys: Vec<K>, values: Vec<V>) -> Result<Vec<(K, V)>>
     Ok(keys.into_iter().zip(values).collect())
 }
 
-/// One function output's form the adapter still applies this wave (generated): a container of its items (contract K3
-/// (c): causal's band, fold_sizes' rows), a flag read as a bool (bool_outputs), NEW states the core answers as int64
-/// rows (family, handle) (`state_rows`: state_family; lane thin3-g1, rows 16-17: its families output is a `sizes` one),
-/// one handle of family `handle_family` (`handle`), the caller's own object when it is the one
-/// given as `given`; lane adapters-thin (K3 (a), (b)): `nested` an output the core answers nested in the RESULT (no
-/// dst, read whole), `sizes` the output another is cut by (no dst; the core leaves it: not offered).
+/// One function output's form (generated): NEW states the core answers as int64 rows (family, handle) (`state_rows`:
+/// state_family; lane thin3-g1, rows 16-17: its families output is a `sizes` one), one handle of family
+/// `handle_family` (`handle`), the caller's own object when it is the one given as `given`; lane adapters-thin (K3
+/// (a), (b)): `nested` an output the core answers nested in the RESULT (no dst, read whole: a split or list output
+/// and, thin6-core M1, a container one), `sizes` the output another is cut by (no dst; the core leaves it: not
+/// offered). (Deleted, lane thin6-g1: `items` / `rows` / `width`, the adapter's container of a function output,
+/// thin6-core M1; `boolean`, a flag by the manifest's bool_outputs: the core answers its dtype BOOL, thin6-core M3.)
 #[derive(Debug)]
 pub(crate) struct OutputForm {
     pub(crate) name: &'static str,
-    pub(crate) items: &'static [&'static str],
-    pub(crate) rows: bool,
-    pub(crate) width: usize,
-    pub(crate) boolean: bool,
     pub(crate) state_rows: bool,
     pub(crate) handle: bool,
     pub(crate) handle_family: i64,
@@ -7193,9 +7235,8 @@ pub(crate) struct OutputForm {
 impl OutputForm {
     /// A form with no key set (the generated forms name the keys they set, `..OutputForm::BASE`).
     #[allow(dead_code)] // a target of the GENERATED wrappers
-    pub(crate) const BASE: OutputForm = OutputForm { name: "", items: &[], rows: false, width: 0, boolean: false,
-                                                    state_rows: false, handle: false, handle_family: 0, given: "",
-                                                    nested: false, sizes: false };
+    pub(crate) const BASE: OutputForm = OutputForm { name: "", state_rows: false, handle: false, handle_family: 0,
+                                                    given: "", nested: false, sizes: false };
 }
 
 /// An output's one word (a scalar, or the first element of an array): a flag or a handle.
@@ -7207,9 +7248,8 @@ fn first_word(o: &FunctionOutput) -> Option<i64> {
     }
 }
 
-/// The function's outputs in their forms (once per call, after they are read): a kept container's items
-/// ([`FunctionOutput::Items`] / [`FunctionOutput::Rows`]), a flag, a handle, states; a sizes output leaves the outputs
-/// (lane adapters-thin: the core's).
+/// The function's outputs in their forms (once per call, after they are read): a handle, states; a sizes output
+/// leaves the outputs (lane adapters-thin: the core's).
 fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], params: &Params) -> Result<()> {
     let mut gone: Vec<&str> = Vec::new();
     for f in forms {
@@ -7221,13 +7261,7 @@ fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], 
             continue; // read whole, as the core nested it
         }
         let Some(k) = items.iter().position(|(n, _)| n == f.name) else { continue };
-        // round 2 (lane wiring-core's output keys): a flag, one handle, NEW states with their families
-        if f.boolean {
-            if let Some(w) = first_word(&items[k].1) {
-                items[k].1 = FunctionOutput::Bool(w != 0);
-            }
-            continue;
-        }
+        // round 2 (lane wiring-core's output keys): one handle, NEW states with their families
         if f.handle {
             let Some(h) = first_word(&items[k].1) else { continue };
             // the caller's own object when the handle is the one it gave as `given` (nothing new owned): a scan of the
@@ -7253,27 +7287,7 @@ fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], 
                 return Err(Error::adapter("RuntimeError", format!("the states of {} are not the core's (family, handle) rows", f.name)));
             };
             items[k].1 = FunctionOutput::States(StateHandles::new(rows.chunks_exact(2).map(|p| (p[0], p[1])).collect()));
-            continue;
         }
-        let FunctionOutput::Array(a) = &items[k].1 else { continue };
-        // a kept container (contract K3 (c)): the flat read's items in their types, or its rows (Python's width rule:
-        // "width" when given, else the read's columns when it is rank 2, else pairs)
-        let Some(reals) = a.data.reals() else { continue };
-        let word = |i: usize| if f.items.is_empty() { "float" } else { f.items[i % f.items.len()] };
-        let flat: Vec<Item> = reals.iter().enumerate().map(|(i, &v)| item_of(v, word(i))).collect();
-        let presented = if f.rows {
-            let w = if f.width > 0 {
-                f.width
-            } else if a.shape.len() == 2 && a.shape[1] > 0 {
-                a.shape[1]
-            } else {
-                2
-            };
-            FunctionOutput::Rows(flat.chunks_exact(w).map(<[Item]>::to_vec).collect())
-        } else {
-            FunctionOutput::Items(flat)
-        };
-        items[k].1 = presented;
     }
     items.retain(|(n, _)| !gone.contains(&n.as_str()));
     Ok(())
@@ -7398,40 +7412,29 @@ mod forms_tests {
 
     #[test]
     fn a_functions_output_forms() {
-        // the kept containers (contract K3 (c)): Python's width rule; a sizes output leaves; a nested one stays whole
+        // a sizes output leaves; a nested one (a split, a list and, thin6-core M1, a container: causal's band) stays
+        // whole, as the core nested it (lane thin6-g1: no container of the adapter's)
         let arr = |data: ArrayData, n: usize| FunctionOutput::Array(NdArray { shape: vec![n], dtype: 0, data });
-        let mut items = vec![
-            ("n_bins".to_owned(), arr(ArrayData::I64(vec![2, 3]), 2)),
-            ("band".to_owned(), arr(ArrayData::F64(vec![0.1, 0.9]), 2)),
-            ("fold_sizes".to_owned(), arr(ArrayData::I64(vec![8, 2, 7, 3]), 4)),
-        ];
+        let band = FunctionOutput::Tuple(vec![FunctionOutput::Scalar(0.1), FunctionOutput::Scalar(0.9)]);
+        let mut items = vec![("n_bins".to_owned(), arr(ArrayData::I64(vec![2, 3]), 2)), ("band".to_owned(), band.clone())];
         let forms = [
             OutputForm { name: "edges", nested: true, ..OutputForm::BASE },
             OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE },
-            OutputForm { name: "band", items: &["float"], ..OutputForm::BASE },
-            OutputForm { name: "fold_sizes", items: &["int"], rows: true, ..OutputForm::BASE },
+            OutputForm { name: "band", nested: true, ..OutputForm::BASE },
         ];
         apply_forms(&mut items, &forms, &Params::new()).unwrap();
         let out = Outputs { items, warnings: Vec::new() };
         assert!(out.get("n_bins").is_none(), "the sizes output left the outputs");
-        assert_eq!(out.items("band").unwrap(), &[Item::Float(0.1), Item::Float(0.9)]);
-        assert_eq!(out.rows("fold_sizes").unwrap(), &[vec![Item::Int(8), Item::Int(2)], vec![Item::Int(7), Item::Int(3)]]);
+        assert_eq!(out.get("band"), Some(&band));
     }
 
     #[test]
     fn the_round_two_output_forms() {
-        // a flag as a bool; a 0 handle held as None (nothing to free)
-        let mut items = vec![
-            ("converged".to_owned(), FunctionOutput::Scalar(1.0)),
-            ("splitter".to_owned(), FunctionOutput::Scalar(0.0)),
-        ];
-        let forms = [
-            OutputForm { name: "converged", boolean: true, ..OutputForm::BASE },
-            OutputForm { name: "splitter", handle: true, handle_family: 3, given: "cv", ..OutputForm::BASE },
-        ];
+        // a 0 handle held as None (nothing to free); a flag is the core's BOOL scalar (thin6-core M3), no form
+        let mut items = vec![("splitter".to_owned(), FunctionOutput::Scalar(0.0))];
+        let forms = [OutputForm { name: "splitter", handle: true, handle_family: 3, given: "cv", ..OutputForm::BASE }];
         apply_forms(&mut items, &forms, &Params::new()).unwrap();
         let out = Outputs { items, warnings: Vec::new() };
-        assert_eq!(out.flag("converged"), Some(true));
         assert_eq!(out.take_estimators("splitter").unwrap().len(), 1);
         assert!(out.take_estimators("splitter").unwrap().is_empty(), "taken once");
     }

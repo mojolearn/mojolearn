@@ -3,10 +3,8 @@
 // THE WAVE-4 FORMS (hand-written, generic; lane forms-a, 2026-12-08; lane adapters-thin, 2026-12-09: the containers of
 // ATTRIBUTES, the split and list function outputs, the folds layout and the digest encoder are the CORE's now, read
 // with the one nested reader: runtime.go resultOutputs / attributeNested):
-//   - OUTPUT CONTAINERS (plan output "container_form", the adapter's wrap this wave: a method output's tuple, a
-//     function output kept in its caller's form, fold_sizes' rows, causal's band): a read presented in Go's natural
-//     container: a slice of the stated item type ([]int64, []float64, []string; a tuple of mixed items []any), one
-//     slice per row ([][]T); a STATE map keyed by another read (dictOf, plan "keyed_states").
+//   - A STATE map keyed by another read (dictOf, plan "keyed_states"), the keys a slice (vectorOf / textsOf). (Every
+//     method and function output container is the core's now, nested: thin5-core D3, thin6-core M1.)
 //   - EXPLICIT FOLDS: (train, test) folds given as `cv`, sent as ONE TREE (FoldPairs).
 //   - LENT FLOAT32 (ABI 15, the NN blocks' in-place state): a float32 array described to the core and, on a
 //     construction, lent for the state's life (pinned by the model, as every lent value).
@@ -107,80 +105,9 @@ func textsOf(a Array) ([]string, error) {
 	return nil, newError("TypeError", fmt.Sprintf("mojolearn: a read of dtype %d is not a list of texts", a.DType()))
 }
 
-// itemOf is one element in the plan's item type: "int" an int64, "bool" a bool, any other a float64.
-func itemOf(v float64, item string) any {
-	switch item {
-	case "int":
-		return int64(v)
-	case "bool":
-		return v != 0
-	}
-	return v
-}
-
-// tupleOf is a read presented as a tuple of mixed item types (plan item_types, cycled: fit_loop_'s (iterations,
-// loss) is []any{int64, float64}). None: nil.
-func tupleOf(a Array, items []string) ([]any, error) {
-	if a == nil {
-		return nil, nil
-	}
-	flat := elementsOf[float64](a)
-	if flat == nil {
-		return nil, newError("TypeError", fmt.Sprintf("mojolearn: a read of dtype %d is not a tuple of numbers",
-			a.DType()))
-	}
-	out := make([]any, len(flat))
-	for i, v := range flat { // small-loop(the items of one tuple)
-		item := "float" // (no item types: as read, a number)
-		if len(items) > 0 {
-			item = items[i%len(items)]
-		}
-		out[i] = itemOf(v, item)
-	}
-	return out, nil
-}
-
-// rowWidth is the items per row of a "rows" container: width when given (the plan's item types, one per column),
-// else the read's columns when it is rank 2, else pairs (model_selection's fold_sizes, n_train and n_test per fold, as
-// Python's reshape(-1, 2); Python's rule, the core's for attributes).
-func rowWidth(a Array, width int) int {
-	if width > 0 {
-		return width
-	}
-	// (a Go Matrix holds a vector as n x 1: one column reads as a vector here)
-	if s := a.Shape(); len(s) == 2 && s[1] > 1 {
-		return s[1]
-	}
-	return 2
-}
-
-// rowsOf is a read presented as one slice per row (plan "rows"): each row a view of the read's elements. None: nil.
-func rowsOf[T int64 | float64](a Array, width int) ([][]T, error) {
-	flat, err := vectorOf[T](a)
-	if err != nil || flat == nil {
-		return nil, err
-	}
-	w := rowWidth(a, width)
-	out := make([][]T, 0, len(flat)/w)
-	for at := 0; at+w <= len(flat); at += w { // small-loop(the rows of one read)
-		out = append(out, flat[at:at+w:at+w])
-	}
-	return out, nil
-}
-
-// tupleRowsOf is a read presented as one tuple per row (optimizer_runs_: (iterations, evaluations, stop, lml)).
-func tupleRowsOf(a Array, items []string, width int) ([][]any, error) {
-	flat, err := tupleOf(a, items)
-	if err != nil || flat == nil {
-		return nil, err
-	}
-	w := rowWidth(a, width)
-	out := make([][]any, 0, len(flat)/w)
-	for at := 0; at+w <= len(flat); at += w { // small-loop(the rows of one read)
-		out = append(out, flat[at:at+w:at+w])
-	}
-	return out, nil
-}
+// (Deleted, lane thin6-g1 after thin6-core M1: itemOf, tupleOf, rowWidth, rowsOf and tupleRowsOf, a FUNCTION output's
+// container the adapter presented (causal's band, model_selection's fold_sizes, butina's members, npde_tests): the
+// core nests those outputs in the RESULT now, read by the one nested reader.)
 
 // Windows is AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated":
 // LeavePOut.Split over SplitWindow): Python's generator as Go walks it. Next answers one window call's splits (at most
@@ -328,21 +255,16 @@ func dictOf[K comparable, V any](keys []K, values []V) (map[K]V, error) {
 	return out, nil
 }
 
-// outputForm is one function output's form the adapter still applies this wave (generated): a container of its items
-// (plan output "container_form": fold_sizes' rows, causal's band); round 2 (lane wiring-core's function output keys):
-// boolean: a flag read as Go's bool (plan bool_outputs); stateRows: NEW states the core answers as int64 rows (family,
+// outputForm is one function output's form (generated): stateRows: NEW states the core answers as int64 rows (family,
 // handle) (state_family; lane thin3-g1, rows 16-17: its families output is a sizes output, it leaves); handleFamily /
-// given: one handle of that family, the caller's own model when it is
-// the one given as that param (handle_family / given_param). Lane adapters-thin (K3 (a), (b)): nested: an output the
-// core answers nested in the RESULT (no dst; read whole, Output.Items / Map); sizes: the output another is cut by (no
-// dst; the core leaves it: not offered).
+// given: one handle of that family, the caller's own model when it is the one given as that param (handle_family /
+// given_param). Lane adapters-thin (K3 (a), (b)): nested: an output the core answers nested in the RESULT (no dst;
+// read whole, Output.Items / Map: a split or list output and, thin6-core M1, a container one); sizes: the output
+// another is cut by (no dst; the core leaves it: not offered). (Deleted, lane thin6-g1: container / items / rows /
+// width, the adapter's container of a function output, thin6-core M1; boolean, a flag by the manifest's bool_outputs:
+// the core answers its dtype MOJOLEARN_DTYPE_BOOL, thin6-core M3, read in function.call.)
 type outputForm struct {
 	name         string
-	container    string
-	items        []string
-	rows         bool
-	width        int
-	boolean      bool
 	stateRows    bool
 	handle       bool
 	handleFamily int64
@@ -380,39 +302,10 @@ func answeredModel(h, family int64, given string, keys []string, values []Value)
 	return typed(m), nil
 }
 
-// containerOf is an output presented in its container (the forms vectorOf / tupleOf / rowsOf / textsOf): Go's typed
-// slice for one item type, []any for mixed items.
-func containerOf(a Array, f outputForm) (any, error) {
-	uniform := ""
-	for i, t := range f.items {
-		if i == 0 {
-			uniform = t
-		} else if t != uniform {
-			uniform = "mixed"
-		}
-	}
-	if _, ok := a.(Labels); ok {
-		return textsOf(a)
-	}
-	switch {
-	case f.rows && uniform == "int":
-		return rowsOf[int64](a, f.width)
-	case f.rows && (uniform == "float" || uniform == ""):
-		return rowsOf[float64](a, f.width)
-	case f.rows:
-		return tupleRowsOf(a, f.items, f.width)
-	case uniform == "int":
-		return vectorOf[int64](a)
-	case uniform == "float" || uniform == "":
-		return vectorOf[float64](a)
-	}
-	return tupleOf(a, f.items)
-}
-
-// applyForms presents a function's outputs in their forms (once per call, after the outputs are read): a kept container
-// in Output.Container; round 2: a flag as a bool in Container, state handles as Estimators in Container ([]Estimator
-// with their families output, which then leaves; one Estimator for a handle_family output); a sizes output leaves (the
-// core's). keys / values: the call's named values (a given_param's model).
+// applyForms presents a function's outputs in their forms (once per call, after the outputs are read): state handles
+// as Estimators in Container ([]Estimator with their families output, which then leaves; one Estimator for a
+// handle_family output); a sizes output leaves (the core's). keys / values: the call's named values (a given_param's
+// model).
 func applyForms(out Outputs, forms []outputForm, keys []string, values []Value) (Outputs, error) {
 	drop := map[string]bool{}
 	for _, f := range forms { // small-loop(the function's output forms, a handful)
@@ -433,9 +326,6 @@ func applyForms(out Outputs, forms []outputForm, keys []string, values []Value) 
 			continue
 		}
 		switch {
-		case f.boolean:
-			out[k].Container = firstWord(out[k]) != 0
-			continue
 		case f.handle:
 			m, err := answeredModel(firstWord(out[k]), f.handleFamily, f.given, keys, values)
 			if err != nil {
@@ -469,14 +359,6 @@ func applyForms(out Outputs, forms []outputForm, keys []string, values []Value) 
 			out[k].Container = models
 			continue
 		}
-		if out[k].Array == nil {
-			continue
-		}
-		c, err := containerOf(out[k].Array, f)
-		if err != nil {
-			return nil, err
-		}
-		out[k].Container = c
 	}
 	if len(drop) == 0 {
 		return out, nil

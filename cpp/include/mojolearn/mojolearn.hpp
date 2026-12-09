@@ -2103,6 +2103,29 @@ private:
     std::vector<std::shared_ptr<mojolearn_strided>> descs_;
 };
 
+/// One field of a generated params struct P (lane thin6-g1, decided item 7): its Python name and the member.
+template <class P>
+struct Field {
+    const char *name;
+    std::optional<Value> P::*member;
+};
+
+/// A generated params struct's pack() as ONE call over its field table (lane thin6-g1, decided item 7: the struct's
+/// fields stay typed, one line each; was one generated `if (field) pack.add(...)` line per field): every set field by
+/// its Python name, in the struct's order, borrowed from `p` (keep it alive for the call); an unset field is not sent.
+/// `kwargs`: a **kwargs class's pass-through keywords, after the fields.
+template <class P>
+Pack pack_fields(const P &p, bool lend, std::initializer_list<Field<P>> fields, const Keywords *kwargs = nullptr) {
+    Pack pack_values(lend);
+    pack_values.reserve(fields.size());
+    for (const Field<P> &f : fields) {  // driver-loop: over the struct's fields (once per construction or call)
+        const std::optional<Value> &v = p.*(f.member);
+        if (v) pack_values.add(f.name, *v);
+    }
+    if (kwargs != nullptr) pack_values.add_all(*kwargs);
+    return pack_values;
+}
+
 /// A call's keywords and its keyword arguments (`extra`), packed once; `lend`: a constructor's or set_params' pack.
 inline Pack pack(const Keywords &keywords, std::initializer_list<Named> extra = {}, bool lend = false) {
     Pack p(lend);
@@ -2271,10 +2294,8 @@ struct SparseResult {
     std::vector<Warning> warnings;
 };
 
-/// lane forms-a: one item of a FUNCTION output's container (Python's int, float or bool, by the plan's item types).
-/// Kept this wave (contract K3 (c): a container on a function output stays the flat field the core writes; its rows
-/// form is open decision 5), read by FunctionTable's forms.
-using Item = std::variant<std::int64_t, double, bool>;
+// (Deleted, lane thin6-g1 after thin6-core M1: `Item`, one item of a FUNCTION output's container the adapter built; the
+// core nests such an output now, read by the one nested reader.)
 
 class NestedValue;
 
@@ -2300,12 +2321,9 @@ public:
         // the RESULT's "@nesting": a split function output, a list output, a nested_result method's dict of dicts):
         // the value the one nested reader built (detail::read_result), else null
         std::shared_ptr<const NestedValue> tree;
-        // lane forms-a (contract K3 (c), kept this wave): a function output's container items in their types
-        // (`items`), or one tuple per row (`rows`); `array` keeps the flat read
-        std::vector<Item> items;
-        std::vector<std::vector<Item>> rows;
-        // lane forms-a round 2: a flag output as a bool (plan bool_outputs); `given`: the handle answered is the one the
-        // caller gave as this parameter (its own model: nothing new owned, `states` empty)
+        // a flag output as a bool (a scalar the core answers dtype BOOL, thin6-core M3); `given`: the handle answered is
+        // the one the caller gave as this parameter (its own model: nothing new owned, `states` empty). (Deleted, lane
+        // thin6-g1: `items` / `rows`, a function output's container the adapter built: the core nests it, `tree`.)
         std::optional<bool> flag;
         std::string given;
     };
@@ -2336,9 +2354,6 @@ public:
     const std::string &text(std::string_view name) const { return at(name).text; }
     /// The fields of a fields-by-key output, one per key (adapters4, genfix4 G4-1: read_h5ad's elements).
     const std::vector<Entry> &fields(std::string_view name) const { return at(name).fields; }
-    /// A function output's container items, its rows (see Entry; contract K3 (c)).
-    const std::vector<Item> &items(std::string_view name) const { return at(name).items; }
-    const std::vector<std::vector<Item>> &rows(std::string_view name) const { return at(name).rows; }
     /// An output as a nested value, moved out: its `tree` when the core nested it, else the field itself (one field).
     NestedValue take_nested(std::string_view name);
     /// The entry named `name`, or nullptr (lane forms-a: a record's part that may be absent).
@@ -2441,19 +2456,6 @@ inline std::vector<double> reals_of(const AnyArray &a) {
     case MOJOLEARN_DTYPE_I64: return std::vector<double>(a.data<std::int64_t>(), a.data<std::int64_t>() + a.size());
     default: return {};
     }
-}
-
-/// An admit method's one data output in its container (plan output "container_form", the adapter's wrap this wave:
-/// Session.shape a tuple of ints, learning_rates a list of floats): its elements as T, empty when absent.
-template <class T>
-std::vector<T> output_items(const Outputs &outputs, std::string_view name) {
-    const Outputs::Entry *e = outputs.find(name);
-    if (e == nullptr || !e->present) return {};
-    const std::vector<double> reals = reals_of(e->array);
-    std::vector<T> out;
-    out.reserve(reals.size());
-    for (double v : reals) out.push_back(static_cast<T>(v));  // driver-loop: over one output's few items
-    return out;
 }
 
 /// THE NESTING of one RESULT (its "@nesting" / "@nesting_forms" / "@nesting_counts" fields, read by name once): the
@@ -2731,21 +2733,16 @@ inline Input record_part(const Outputs &record, std::string_view name) {
     return Input::raw(e->array.raw(), e->array.dtype(), e->array.rank(), shape.data());
 }
 
-/// One function output's form the adapter still applies this wave (the core side is not in this wave): a container
-/// (contract K3 (c): its item types "int", "float", "bool" comma-joined in `items`; one tuple per row when `rows`,
-/// `width` items each, 0: the read's columns, a vector's pairs); `boolean` a flag (K8 row 32, bool_outputs:
-/// Entry::flag); `state_rows` NEW states the core answers as int64 rows (family, handle), n x 2 (K8 rows 16, 17,
-/// state_family; lane thin3-g1: the core pairs them, its families output leaves as a `sizes` one: Entry::states,
-/// take_models); `handle` one handle of family `handle_family` (Entry::states), the caller's own
-/// model when it is the one given as `given` (Entry::given). lane adapters-thin (contract K3 (a), (b): the split by a
-/// sizes output and a list output are the core's): `nested` an output the core answers nested in the RESULT (no dst;
-/// Outputs::nested); `sizes` the output another is cut by, which the core uses and leaves (no dst; not offered).
+/// One function output's form: `state_rows` NEW states the core answers as int64 rows (family, handle), n x 2 (K8
+/// rows 16, 17, state_family; lane thin3-g1: the core pairs them, its families output leaves as a `sizes` one:
+/// Entry::states, take_models); `handle` one handle of family `handle_family` (Entry::states), the caller's own model
+/// when it is the one given as `given` (Entry::given). lane adapters-thin (contract K3 (a), (b)): `nested` an output
+/// the core answers nested in the RESULT (no dst; Outputs::nested: a split, a list and, thin6-core M1, a container
+/// output); `sizes` the output another is cut by, which the core uses and leaves (no dst; not offered). (Deleted, lane
+/// thin6-g1: `items` / `rows` / `width`, the adapter's container of a function output, thin6-core M1; `boolean`, a
+/// flag by the manifest's bool_outputs: the core answers its dtype BOOL, read in FunctionTable::call_locked, M3.)
 struct OutputForm {
     const char *name;
-    const char *items = "";
-    bool rows = false;
-    std::int64_t width = 0;
-    bool boolean = false;
     bool state_rows = false;
     bool handle = false;
     std::int64_t handle_family = 0;
@@ -3095,6 +3092,14 @@ struct AdmitResult {
 /// One estimator's core state, owned (move-only RAII): the destructor frees it (mojolearn_member_free); a moved-from or
 /// reset() model is empty, frees nothing and refuses every call. The generated estimator classes (estimators.hpp)
 /// derive from it; Estimator makes any estimator by its name.
+///
+/// Every generated class (docs once, lane thin6-g1) has: `Params`, the constructor's parameters in Python's names and
+/// order (a field left unset is not sent: the core's default applies); `explicit C(const Params &params = Params())`,
+/// a new unfitted model whose constructor-stage checks run now, the others at fit, as in Python; `python_class`, the
+/// Python class it wraps (a model file is loaded as it: mojolearn::load<C>(path)); where the manifest states it,
+/// `has_model_file` (does the core serve its MODEL FILE, mojolearn_model_save / _load?) and `file_format` (its format
+/// tag, or nullptr); and `explicit C(detail::Adopted)`, a model of a state the core made for the caller (clone<C>(),
+/// mojolearn::load<C>), checked to be of this class.
 class Model {
     // a nested-estimator value shares the buffers this model lent (ABI 11, decision (q))
     friend class Value;
@@ -4925,16 +4930,6 @@ public:
     explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {}, bool follows = false,
                            std::initializer_list<OutputForm> forms = {})
         : by_key_(by_key.begin(), by_key.end()), follows_(follows), forms_(forms.begin(), forms.end()) {
-        for (const OutputForm &f : forms_) {  // driver-loop: over the function's output forms (once per process)
-            std::vector<std::string> words;
-            std::string_view items(f.items != nullptr ? f.items : "");
-            while (!items.empty()) {
-                const std::size_t comma = items.find(',');
-                words.emplace_back(items.substr(0, comma));
-                items = comma == std::string_view::npos ? std::string_view() : items.substr(comma + 1);
-            }
-            words_.push_back(std::move(words));
-        }
         check_library();
         check(mojolearn_function_find(path, &id_), "function_find");
         std::int64_t n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0, flags = 0;
@@ -5009,12 +5004,8 @@ private:
             }
             if (form.sizes) gone.emplace_back(form.name);  // (lane adapters-thin: the core's, never offered)
             if (e == nullptr || !e->present || form.nested || form.sizes) continue;
-            // round 2 (lane wiring-core's output keys): a flag; one handle (the caller's own, or NEW); NEW states as the
-            // core's (family, handle) rows (each owned by the entry until Outputs::take_models; 0 a failed fit: skipped)
-            if (form.boolean) {
-                e->flag = first_word(*e) != 0;
-                continue;
-            }
+            // round 2 (lane wiring-core's output keys): one handle (the caller's own, or NEW); NEW states as the core's
+            // (family, handle) rows (each owned by the entry until Outputs::take_models; 0 a failed fit: skipped)
             if (form.handle) {
                 const std::int64_t h = first_word(*e);
                 bool mine = false;
@@ -5049,36 +5040,8 @@ private:
                 e->states = std::move(states);
                 continue;
             }
-            if (e->array.dtype() < 0) continue;
-            // a container (contract K3 (c), kept this wave): the flat read's items in their types, or its rows
-            const std::vector<std::string> &words = words_[f];
-            const std::vector<double> reals = reals_of(e->array);
-            std::vector<Item> flat;
-            flat.reserve(reals.size());
-            for (std::size_t k = 0; k < reals.size(); ++k) {  // driver-loop: over one output's items
-                const std::string &w = words.empty() ? std::string() : words[k % words.size()];
-                if (w == "int") {
-                    flat.emplace_back(static_cast<std::int64_t>(reals[k]));
-                } else if (w == "bool") {
-                    flat.emplace_back(reals[k] != 0.0);
-                } else {
-                    flat.emplace_back(reals[k]);
-                }
-            }
-            if (!form.rows) {
-                e->items = std::move(flat);
-                continue;
-            }
-            std::size_t width = static_cast<std::size_t>(form.width);
-            if (width == 0) {
-                // (Python's rule, the core's: the read's columns when it is rank 2, else pairs)
-                width = e->array.rank() == 2 && e->array.extent(1) > 0 ? static_cast<std::size_t>(e->array.extent(1))
-                                                                        : 2;
-            }
-            for (std::size_t at = 0; at + width <= flat.size(); at += width) {
-                e->rows.emplace_back(flat.begin() + static_cast<std::ptrdiff_t>(at),
-                                     flat.begin() + static_cast<std::ptrdiff_t>(at + width));
-            }
+            // (Deleted, lane thin6-g1 after thin6-core M1: a function output's container items / rows the adapter built
+            // from the flat read; the core nests such an output, read by its `tree`.)
         }
         if (gone.empty()) return;
         result.entries_.erase(std::remove_if(result.entries_.begin(), result.entries_.end(),
@@ -5183,7 +5146,11 @@ private:
         std::size_t scalar = 0;
         for (std::size_t k = 0; k < n; ++k) {
             Outputs::Entry &e = result.entries_[k];
-            if (e.kind == MOJOLEARN_OUTPUT_KIND_SCALAR) e.number = numbers[scalar++];
+            if (e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR) continue;
+            e.number = numbers[scalar++];
+            // thin6-core M3: a flag (has_fused's available) by the core's dtype word, BOOL (deleted, lane thin6-g1: the
+            // generated `boolean` form from the manifest's bool_outputs)
+            if (out_dtypes[k] == MOJOLEARN_DTYPE_BOOL) e.flag = e.number != 0.0;
         }
         if (kept.handle == 0) return result;
         // every field the RESULT kept, read ONCE (its rank and extents, one copy in its own dtype; TEXT split; NONE
@@ -5227,9 +5194,8 @@ private:
     std::vector<std::int64_t> kinds_;
     std::vector<std::string> by_key_;  // the fields-by-key outputs (adapters4, genfix4 G4-1)
     bool follows_ = false;  // an output's dtype follows an input array's (row 18: the core says which)
-    std::vector<OutputForm> forms_;                // the outputs' forms the adapter still applies (see OutputForm)
-    std::vector<std::vector<std::string>> words_;  // each form's item types, split once
-    std::vector<bool> in_result_;                  // per output: nested or a sizes output (a RESULT field), once
+    std::vector<OutputForm> forms_;  // the outputs' forms the adapter still applies (see OutputForm)
+    std::vector<bool> in_result_;    // per output: nested or a sizes output (a RESULT field), once
 };
 
 } // namespace detail

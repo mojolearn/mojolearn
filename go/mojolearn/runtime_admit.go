@@ -89,7 +89,10 @@ func (m *Model) callAdmit(md *methodInfo, arrays []Array, keys []string, outs []
 	if err := m.live(); err != nil {
 		return nil, err
 	}
-	_, vkeys, values := splitCall(opts)
+	_, vkeys, values, err := splitCall(md, opts)
+	if err != nil {
+		return nil, err
+	}
 	p, err := pack(vkeys, values)
 	if err != nil {
 		return nil, err

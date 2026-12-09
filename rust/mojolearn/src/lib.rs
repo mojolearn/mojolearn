@@ -26,8 +26,9 @@ pub use runtime::{
     Params, Result, SavedState, SparseIndex, SparseMatrix, SparseOutput, StateRef, Target, TextLabels, Value, Vendor,
     View, Warning,
     WarningCategory,
-    // lane forms-a (ABI 15 / wave 4): a container's item, the float32 buffer shared with the core
-    Item, SharedF32,
+    // lane forms-a (ABI 15 / wave 4): the float32 buffer shared with the core (lane thin6-g1: `Item` deleted, every
+    // output container is the core's, read nested)
+    SharedF32,
     // lane forms-a round 2: the NEW states a function answers
     StateHandles,
     // lane forms-c: THE TABLE X (text and categorical columns)

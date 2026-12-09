@@ -112,8 +112,8 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  "PackedText", "ParamValue", "Params", "Result", "SavedState", "SparseIndex", "SparseMatrix",
                  "SparseOutput",
                  "StateRef", "Target", "TextLabels", "Value", "Vendor", "View", "Warning", "WarningCategory",
-                 # lane forms-a (wave 4): a container's item, the float32 buffer shared with the core
-                 "Item", "SharedF32",
+                 # lane forms-a (wave 4): the float32 buffer shared with the core (lane thin6-g1: Item deleted)
+                 "SharedF32",
                  # lane forms-c: THE TABLE X (runtime.rs; exported at the crate root by src/lib.rs)
                  "Table", "TableColumn", "CodeElement"}
 #: the methods every generated estimator struct has (a manifest method or attribute may not take one)
@@ -268,6 +268,95 @@ def doc(text, indent="", mark="///"):
     out = []
     for raw in str(text).replace("\r", "").split("\n"):
         out.append(("%s%s %s" % (indent, mark, raw.strip())).rstrip())
+    return out
+
+
+def doc_attr(lines):
+    """The `///` doc lines `lines` as ONE `#[doc = "..."]` attribute (lane thin6-g1, decided item 7: a row's doc on the
+    row's own line): each line's text after `///`, joined by newlines, which rustdoc reads as the same doc comment."""
+    texts = []
+    for line in lines:
+        s = line.strip()
+        if not s.startswith("///"):
+            raise TemplateError("doc_attr: %r is no doc line" % line)
+        texts.append(s[3:])
+    return "#[doc = %s]" % rust_str("\n".join(texts))
+
+
+#: a generated member's signature and one-call body (fold_members)
+_MEMBER_SIG = re.compile(r"^    pub fn (\w+)(?:<(.*?)>)?\((&self|&mut self)(?:, (.*))?\) -> Result<(.*)> \{$")
+_MEMBER_BODY = re.compile(r"^        self\.inner\.(\w+)\((.*)\)$")
+_MEMBER_ARG = re.compile(r"^(\w+): (.+)$")
+
+
+def _top_split(text):
+    """`text` split at its top-level commas (none inside <>, (), [] or a string)."""
+    parts, depth, cur, quoted = [], 0, [], False
+    for i, ch in enumerate(text):
+        if quoted:
+            cur.append(ch)
+            if ch == '"' and text[i - 1] != "\\":
+                quoted = False
+            continue
+        if ch == '"':
+            quoted = True
+        elif ch in "<([":
+            depth += 1
+        elif ch in ">)]" and not (ch == ">" and i and text[i - 1] == "-"):
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append("".join(cur).strip())
+            cur = []
+            continue
+        cur.append(ch)
+    if "".join(cur).strip():
+        parts.append("".join(cur).strip())
+    return parts
+
+
+def _member_row(docs, sig, body):
+    """The `members!` row of one member (doc lines, signature line, body line), or None when it is not one call of
+    the generic Estimator with plain `name: Type` arguments (that member keeps its whole form)."""
+    s, b = _MEMBER_SIG.match(sig), _MEMBER_BODY.match(body)
+    if s is None or b is None:
+        return None
+    name, gen, recv, args, ret = s.groups()
+    arg_list = _top_split(args) if args else []
+    if any(_MEMBER_ARG.match(a) is None or a.startswith("self") for a in arg_list):
+        return None
+    return "        %s%s %s%s(%s) -> %s = %s(%s);" % (
+        (doc_attr(docs) + " ") if docs else "", "ro" if recv == "&self" else "rw", name,
+        "[%s]" % gen if gen else "", ", ".join(arg_list), ret, b.group(1), b.group(2))
+
+
+def fold_members(lines):
+    """THE ONE-CALL MEMBERS (lane thin6-g1, decided item 7; runtime.rs `members!`): every generated member of an
+    estimator's `impl` whose body is one call of the generic Estimator (doc lines, `pub fn` signature, the call, `}`,
+    a blank) becomes ONE row of a `crate::runtime::members!` block (consecutive rows share a block): the same public
+    API and rustdoc in a fifth of the lines. Every other line passes as it is."""
+    out, rows, i = [], [], 0
+
+    def flush():
+        if rows:
+            out.extend(["    crate::runtime::members! {"] + rows + ["    }", ""])
+            del rows[:]
+
+    while i < len(lines):
+        j = i
+        while j < len(lines) and lines[j].startswith("    ///"):
+            j += 1
+        if j + 2 < len(lines) and lines[j + 2] == "    }":
+            row = _member_row(lines[i:j], lines[j], lines[j + 1])
+            if row is not None:
+                rows.append(row)
+                i = j + 3
+                if i < len(lines) and lines[i] == "":
+                    i += 1
+                continue
+        flush()
+        out.extend(lines[i:j + 1] if j > i else lines[i:i + 1])
+        i = (j + 1) if j > i else (i + 1)
+    flush()
     return out
 
 
@@ -760,18 +849,13 @@ def keyed_key(a):
 
 
 def output_container(o):
-    """(Rust type, body tail reading `outputs_`) of an admit method's one data output in its container (plan output
-    "container_form", the adapter's wrap this wave: Session.shape a tuple of ints, learning_rates a list of floats), or
-    a list output the core nests (plan output "nested": the one nested reader), or None."""
-    cf = plan.output_container(o)
-    if cf is not None and cf["container"] in ("tuple", "list") and not cf["rows"]:
-        items = set(cf["item_types"]) or {"float"}
-        if items == {"int"}:
-            return "Vec<i64>", "output_wholes(&outputs_, %s)" % rust_str(o["name"])
-        if items == {"float"}:
-            return "Vec<f64>", "output_reals(&outputs_, %s)" % rust_str(o["name"])
-        return None
-    if plan.output_plan(o)["nested"]:
+    """(Rust type, body tail reading `outputs_`) of an admit method's one data output the core answers NESTED, read by
+    the one nested reader by its name: a list output (plan output "nested") or, lane thin5-core D3 (plan.method_plan), a
+    METHOD output's tuple / list (Session.shape, learning_rates: fields "<output>.<i>", the output a TUPLE / LIST in
+    "@nesting"); or None. (Deleted, lane thin6-g1: the Vec<i64> / Vec<f64> wrap of the old plain field, output_wholes /
+    output_reals.)"""
+    # (the method plan marks a container output "nested"; thin6-core: plan.output_container answers None, call deleted)
+    if o.get("nested") or plan.output_plan(o)["nested"]:
         return "Option<FunctionOutput>", "Ok(outputs_.take(%s))" % rust_str(o["name"])
     return None
 
@@ -1159,7 +1243,7 @@ def admit_rs(e, m, cell, names):
             lines += ["    pub fn %s(%s) -> Result<Estimator> {" % (name, sig)] + body + [
                 "        %s?.take_state(0)" % call]
     elif len(outs) == 1 and kinds[0] == "data" and output_container(outs[0]) is not None:
-        # lane forms-a (plan.container_of): the one data output in its container (Session.shape's tuple of ints)
+        # the one data output the core answers nested (a list; a method's tuple / list: Session.shape)
         ty, tail = output_container(outs[0])
         lines += ["    pub fn %s(%s) -> Result<%s> {" % (name, sig, ty)] + body + [
             "        let %soutputs_ = %s?.outputs;" % ("mut " if ".take(" in tail else "", call), "        %s" % tail]
@@ -1375,10 +1459,10 @@ def method_rs_lines(e, m, kind, detail, cell, names):
         life = "<'a>" if any("'a" in s for s in sig) else ""
         lines = [head]
         if opts:
-            lines.append("    ///")
-            lines.append("    /// With [`Options`]: %s." % ", ".join(
+            # lane thin6-g1 (decided item 7, docs once): the variant names its base form instead of repeating its doc
+            lines = ["    /// [`Self::%s`] with [`Options`]: %s." % (name, ", ".join(
                 (["the sample weights"] if takes_w else []) + (["the method's keywords"] if m.get("params") else [])
-                + ["`%s` by name" % n for n in by_name]))
+                + ["`%s` by name" % n for n in by_name]))]
             lines += keywords_doc(m, "    ")
         recv, call_args = "&self", "%s.get()?, %s, %s, %s" % (cell, x_expr, y_expr, opt_expr)
         if kind in ("fit", "partial") and m.get("result_object"):
@@ -1437,10 +1521,8 @@ def method_rs_lines(e, m, kind, detail, cell, names):
         out += lines + [""]
     if kind == "rows" and detail != "labels" and not x_opt:
         into = names.take(name + "_into", "method %s" % m["name"])
-        out += [head,
-                "    ///",
-                "    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no",
-                "    /// allocation."]
+        out += ["    /// [`Self::%s`] written into `dst` (rows of X x the output's columns), in its element type and "
+                "layout: no allocation." % name]
         if sb:
             out += ["    /// %s" % plan.split_doc(sb, split, "whole")]
         out += ["    pub fn %s<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {"
@@ -1609,32 +1691,50 @@ def estimator_rs(e):
     name = e["name"]
     builder = name + "Builder"
     prefix = "M_%s__" % name.upper()
-    out = []
-    out += doc(str(e["doc"]))
+    held_types = bool(e["held"])
+    struct_doc = doc(str(e["doc"]))
     if e.get("python_def"):
-        out += ["///", "/// Python makes it with `%s(...)`; here its builder." % e["python_def"]]
+        struct_doc += ["///", "/// Python makes it with `%s(...)`; here its builder." % e["python_def"]]
     # lane thin4-g1 (D4, docs-once): THE TABLE X said once for the type (was one line on every method taking X)
     table = [x["public"] for x, _k, _d in e.get("rust_methods") or [] if x.get("x_table")]
     if table:
-        out += ["///", "/// The X of %s may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): "
-                "give it as `&table`; its columns are lent for the call." % ", ".join("`%s`" % t for t in table)]
-    out += ["///",
-            "/// Made by [`%s::builder`] with the Python class's parameters: only the ones set are sent; the core" % name,
-            "/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.",
-            "#[derive(Debug)]",
-            "pub struct %s {" % name,
-            "    inner: Estimator,",
-            "}",
-            ""]
-    # the builder
+        struct_doc += ["///", "/// The X of %s may be a `Table` (numbers, texts and categorical columns, "
+                       "MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call."
+                       % ", ".join("`%s`" % t for t in table)]
     setters = Names("%sBuilder" % name, BUILDER_RESERVED)
     none_only = [p["name"] for p in e["params"] if value_type(p) is None]
-    out += ["/// The builder of [`%s`]: one setter per parameter of the Python class `%s`." % (name, name)]
+    builder_doc = ["/// The builder of [`%s`]: one setter per parameter of the Python class `%s`." % (name, name)]
     if none_only:
-        out += ["///", "/// Parameters whose only value is their default (None) have no setter: %s." % ", ".join(
+        builder_doc += ["///", "/// Parameters whose only value is their default (None) have no setter: %s." % ", ".join(
             "`%s`" % n for n in none_only)]
-    out += ["#[derive(Clone, Debug, Default)]", "#[must_use]", "pub struct %s {" % builder, "    params: Params,", "}", "",
-            "impl %s {" % builder]
+    if e.get("kwargs") and not held_types:
+        builder_doc += ["///", "/// [`%s::set`] also takes its **kwargs alias names: they pass through to the core." % builder]
+    # (the plain build: every type but a held, construct_with or construct_input one; a dict_delivered type has it too,
+    # beside its build_named)
+    plain_build = not (e.get("construct_with") or e.get("construct_input"))
+    out = []
+    if held_types:
+        out += struct_doc
+        out += ["///",
+                "/// Made by [`%s::builder`] with the Python class's parameters: only the ones set are sent; the core"
+                % name,
+                "/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.",
+                "#[derive(Debug)]",
+                "pub struct %s {" % name,
+                "    inner: Estimator,",
+                "}",
+                ""]
+        out += builder_doc
+        out += ["#[derive(Clone, Debug, Default)]", "#[must_use]", "pub struct %s {" % builder, "    params: Params,",
+                "}", ""]
+    else:
+        # lane thin6-g1 (decided item 7): THE ESTIMATOR SHELL is one runtime macro (the type, its builder with `set`,
+        # `builder()`, `from_inner`, From<&T> for Value and, `plain`, the one-call build): ~45 generated lines each
+        # before, the same public API and rustdoc
+        out += ["crate::runtime::estimator_type! {"] + ["    " + x for x in struct_doc] + ["    %s," % name]
+        out += ["    " + x for x in builder_doc]
+        out += ["    %s, %s, %s" % (builder, c_lit(name), "plain" if plain_build else "custom"), "}", ""]
+    out += ["impl %s {" % builder]
     # LAYER 2 (lane thin-g1, adapters-dedup-PLAN.md: Rust macros from one table): the setters are ONE
     # `crate::runtime::setters!` table, a row per parameter (its doc, `ident(Type) c"name" => |value| <its Value>;`),
     # which the macro expands to the same `pub fn ident(mut self, value: Type) -> Self` the template wrote whole before
@@ -1660,19 +1760,22 @@ def estimator_rs(e):
             text += " Kernels exist for: %s; the linked library runs one column (`column()`)." % ", ".join(e["devices"])
         if p["name"] == "numeric_mode":
             text += " Kernels exist for: %s; the linked library runs one mode (`column()`)." % ", ".join(e["modes"])
-        out += doc(text, "        ")
-        out += renamed_doc(p["name"], ident, "        ")  # lane adapter-names: a renamed setter gives its core name
+        # lane thin6-g1 (decided item 7): the parameter's doc on its row's own line (`#[doc = "..."]`, the macro's
+        # attribute): one line per typed setter, the same rustdoc (was its `///` block above the row)
+        docs = doc(text, "        ") + renamed_doc(p["name"], ident, "        ")
         # (lane adapters-thin, row 9: every ARRAY of a construction is lent, the core decides view or copy: no
         # "lent" param list here)
-        out += ["        %s(%s) %s => |value| %s;" % (ident, ty, c_lit(p["name"]), expr % {"v": "value"})]
+        out += ["        %s %s(%s) %s => |value| %s;" % (doc_attr(docs), ident, ty, c_lit(p["name"]),
+                                                       expr % {"v": "value"})]
     out += ["    }", ""]
-    out += ["    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's",
-            "    /// words%s)." % ("; its **kwargs alias names pass through to the core" if e.get("kwargs") else ""),
-            "    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {",
-            "        self.params.set(name, value);",
-            "        self",
-            "    }",
-            ""]
+    if held_types:
+        out += ["    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's",
+                "    /// words%s)." % ("; its **kwargs alias names pass through to the core" if e.get("kwargs") else ""),
+                "    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {",
+                "        self.params.set(name, value);",
+                "        self",
+                "    }",
+                ""]
     # W2-GEN T-CR: "construct_input": "data" (WaveletPacket(data, ...)): the builder's build takes the data and fits
     data_fit = None
     construct_with = None
@@ -1755,14 +1858,8 @@ def estimator_rs(e):
                 "}",
                 ""]
     else:
-        out += ["    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs",
-                "    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the",
-                "    /// estimator.",
-                "    pub fn build(self) -> Result<%s> {" % name,
-                "        Ok(%s { inner: Estimator::make_static(%s, self.params)? })" % (name, c_lit(name)),
-                "    }",
-                "}",
-                ""]
+        # (the plain build is the estimator_type! macro's `plain` arm)
+        out += ["}", ""]
     out += object_structs(e)
     # the method lookups, one per method, made at the first call (none for get_feature_names_out: the core answers it)
     cells = {}
@@ -1775,12 +1872,14 @@ def estimator_rs(e):
     if cells:
         out.append("")
     names = Names(name, STRUCT_RESERVED)
-    out += ["impl %s {" % name,
-            "    /// A builder with every parameter at the Python class's default.",
-            "    pub fn builder() -> %s {" % builder,
-            "        %s::default()" % builder,
-            "    }",
-            ""]
+    out += ["impl %s {" % name]
+    body = []
+    if held_types:
+        body += ["    /// A builder with every parameter at the Python class's default.",
+                 "    pub fn builder() -> %s {" % builder,
+                 "        %s::default()" % builder,
+                 "    }",
+                 ""]
     # lane FIX-TEMPLATES: a method or attribute whose Rust name the naming rule cannot give is LEFT with its reason
     # (reached by name through `as_estimator()`), never a raise
     for m, kind, detail in e["rust_methods"]:
@@ -1789,53 +1888,54 @@ def estimator_rs(e):
         try:
             lazy = iterated_rs(e, m)
             if lazy is None:
-                out += method_rs(e, m, kind, detail, cells[m["name"]], names)
+                body += method_rs(e, m, kind, detail, cells[m["name"]], names)
             else:
                 # lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the
                 # whole-answer method crate-private (`<name>_all`), the public one Python's generator as Rust walks it
                 hidden_m = dict(m, public=str(m["public"]) + "_all")
                 hidden = method_rs(e, hidden_m, kind, detail, cells[m["name"]], names)
-                out += [x.replace("    pub fn ", "    pub(crate) fn ", 1) for x in hidden]
-                out += lazy_rs(m, lazy, names)
+                body += [x.replace("    pub fn ", "    pub(crate) fn ", 1) for x in hidden]
+                body += lazy_rs(m, lazy, names)
         except (TemplateError, KeyError) as why:
-            out += ["    // LEFT: %s.%s: %s" % (name, m["name"], " ".join(str(why).split())), ""]
+            body += ["    // LEFT: %s.%s: %s" % (name, m["name"], " ".join(str(why).split())), ""]
     for a, typed in e["rust_attributes"]:
         try:
-            out += attribute_rs(e, a, typed, names)
+            body += attribute_rs(e, a, typed, names)
         except (TemplateError, KeyError) as why:
-            out += ["    // LEFT: %s.%s: %s" % (name, a["name"], " ".join(str(why).split())), ""]
+            body += ["    // LEFT: %s.%s: %s" % (name, a["name"], " ".join(str(why).split())), ""]
+    # lane thin6-g1 (decided item 7): every one-call method and accessor is ONE row of `members!` (fold_members)
+    out += fold_members(body)
     # lane thin4-g1 (D4, docs-once): the members every estimator has are ONE macro of the runtime (their docs written
     # once there, the class's name in the text): estimator_members! and model_file_members!; the type gives them its
-    # one private constructor from_inner. (Deleted: ~70 generated lines per estimator, docs and bodies.)
-    out += ["    fn from_inner(inner: Estimator) -> Self {",
-            "        %s { inner%s }" % (name, ", held: Vec::new()" if held else ""),
-            "    }",
-            "",
-            "    crate::runtime::estimator_members!(%s, [%s], [%s]);" % (
+    # one private constructor from_inner (lane thin6-g1: estimator_type! writes it, a held type here). (Deleted: ~70
+    # generated lines per estimator, docs and bodies.)
+    if held_types:
+        out += ["    fn from_inner(inner: Estimator) -> Self {",
+                "        %s { inner, held: Vec::new() }" % name,
+                "    }",
+                ""]
+    out += ["    crate::runtime::estimator_members!(%s, [%s], [%s]);" % (
                 rust_str(name), ", ".join(rust_str(d) for d in e["devices"]),
-                ", ".join(rust_str(x) for x in e["modes"])),
-            ""]
+                ", ".join(rust_str(x) for x in e["modes"]))]
     if e["model_file"] is not None:
         # W2-GEN T-CR (ABI 11, the manifest's "model_file" / "model_format"): the core's model file of this class
+        # (lane thin6-g1: each constant's doc on its own line)
         fmt = e.get("model_format")
-        out += ["    /// Does the core serve this class's MODEL FILE (save / load)?",
-                "    pub const HAS_MODEL_FILE: bool = %s;" % ("true" if e.get("model_file") else "false"),
-                "",
-                "    /// The format tag of its model file (None: no model file).",
-                "    pub const MODEL_FORMAT: Option<&'static str> = %s;" % (
-                    "Some(%s)" % rust_str(fmt) if isinstance(fmt, str) and fmt else "None"),
-                ""]
+        out += ["    #[doc = \"Does the core serve this class's MODEL FILE (save / load)?\"] pub const HAS_MODEL_FILE: "
+                "bool = %s;" % ("true" if e.get("model_file") else "false"),
+                "    #[doc = \"The format tag of its model file (None: no model file).\"] pub const MODEL_FORMAT: "
+                "Option<&'static str> = %s;" % ("Some(%s)" % rust_str(fmt) if isinstance(fmt, str) and fmt else "None")]
     if e["model_file"] is not False:
-        out += ["    crate::runtime::model_file_members!(%s, %s);" % (rust_str(name), c_lit(name)), ""]
-    out += ["}",
-            "",
-            "impl From<&%s> for Value {" % name,
-            "    /// The estimator as a nested estimator value (its handle; the core clones its settings).",
-            "    fn from(e: &%s) -> Value {" % name,
-            "        Value::from(&e.inner)",
-            "    }",
-            "}",
-            ""]
+        out += ["    crate::runtime::model_file_members!(%s, %s);" % (rust_str(name), c_lit(name))]
+    out += ["}", ""]
+    if held_types:
+        out += ["impl From<&%s> for Value {" % name,
+                "    /// The estimator as a nested estimator value (its handle; the core clones its settings).",
+                "    fn from(e: &%s) -> Value {" % name,
+                "        Value::from(&e.inner)",
+                "    }",
+                "}",
+                ""]
     if held:
         # lane adapt2: the type borrows its held arrays ('p); an estimator made otherwise (load, restore, clone) holds none
         fixed = []
@@ -1893,7 +1993,7 @@ def estimators_text(plans):
             "    AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,",
             "};",
             "#[allow(unused_imports)]",
-            "use crate::runtime::{count_of, dict_of, output_reals, output_wholes, split_pairs, Windows};",
+            "use crate::runtime::{count_of, dict_of, split_pairs, Windows};",
             "",
             "/// The estimator schema these wrappers were generated from: the linked library must be of the same",
             "/// (`mojolearn_core_schema_hash`), else every construction is refused in words.",
@@ -2201,24 +2301,21 @@ def function_rs(f, ind, names):
 
 
 def function_forms(f):
-    """The OutputForm items of a function (runtime apply_forms): each output the adapter still presents (a kept
-    container: plan output "container_form"; a flag, states, one handle: contract K8) and, lane adapters-thin, each
-    output the core answers nested (`nested`: no dst, read whole) and each sizes output (`sizes`: not offered), joined,
-    or "" when none."""
+    """The OutputForm items of a function (runtime apply_forms): states and one handle (contract K8) and, lane
+    adapters-thin, each output the core answers nested (`nested`: no dst, read whole: a split, a list and, thin6-core
+    M1, a container output) and each sizes output (`sizes`: not offered), joined, or "" when none. (Deleted, lane
+    thin6-g1: the kept container of a function output, thin6-core M1; a flag by plan `bool_outputs`, which the core
+    answers dtype BOOL now, thin6-core M3.)"""
     items = []
-    bools = set(f.get("bool_outputs") or [])
     sizes = set(f.get("sizes_outputs") or [])
     state_rows = set(f.get("state_rows_outputs") or [])
     for o in f["outputs"]:
         if o["name"] in sizes:
             items.append("OutputForm { name: %s, sizes: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
-        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states as the
-        # core's (family, handle) rows (state_rows_outputs, lane thin3-g1: its families output is a sizes output), one
-        # handle of a known family (handle_family / given_param)
-        if o["name"] in bools:
-            items.append("OutputForm { name: %s, boolean: true, ..OutputForm::BASE }" % rust_str(o["name"]))
-            continue
+        # lane forms-a round 2 (lane wiring-core's function output keys): NEW states as the core's (family, handle) rows
+        # (state_rows_outputs, lane thin3-g1: its families output is a sizes output), one handle of a known family
+        # (handle_family / given_param)
         if o["name"] in state_rows:
             items.append("OutputForm { name: %s, state_rows: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
@@ -2228,17 +2325,6 @@ def function_forms(f):
             continue
         if o.get("nested"):
             items.append("OutputForm { name: %s, nested: true, ..OutputForm::BASE }" % rust_str(o["name"]))
-            continue
-        cf = plan.output_container(o)
-        if cf is None or cf["container"] not in ("tuple", "list"):
-            continue
-        # (contract K3 (c): the kept container; width the stated one, else the item types when several, else the
-        # runtime's rule: the read's columns when rank 2, else pairs)
-        width = o.get("width") if isinstance(o.get("width"), int) else (
-            len(cf["item_types"]) if len(cf["item_types"]) > 1 else 0)
-        items.append("OutputForm { name: %s, items: &[%s], rows: %s, width: %d, ..OutputForm::BASE }" % (
-            rust_str(o["name"]), ", ".join(rust_str(t) for t in cf["item_types"]),
-            "true" if cf["rows"] else "false", width))
     return ", ".join(items)
 
 

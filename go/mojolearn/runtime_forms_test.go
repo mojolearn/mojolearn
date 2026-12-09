@@ -59,24 +59,12 @@ func TestAFloat32ValueIsDescribedAndLent(t *testing.T) {
 	unpinAll(lent)
 }
 
-// The containers (plan.container_of): a slice of the item type, a tuple of mixed items, one slice per row (pairs
-// for a flat vector), a dict of two reads, a text tuple; None stays nil.
+// The keyed state map's reads (plan "keyed_states"): the keys a slice of the item type or a text tuple, a dict of two
+// reads; None stays nil. (lane thin6-g1: tupleOf / rowsOf / tupleRowsOf deleted, every output container is the core's.)
 func TestTheContainers(t *testing.T) {
 	counts := &Matrix[float64]{Rows: 1, Cols: 2, Data: []float64{3, 0.5}}
 	if v, err := vectorOf[int64](counts); err != nil || !reflect.DeepEqual(v, []int64{3, 0}) {
 		t.Errorf("vectorOf[int64] = %v, %v", v, err)
-	}
-	if v, err := tupleOf(counts, []string{"int", "float"}); err != nil || !reflect.DeepEqual(v, []any{int64(3), 0.5}) {
-		t.Errorf("tupleOf(int, float) = %#v, %v; want (int64 3, 0.5)", v, err)
-	}
-	flat := &Matrix[int64]{Rows: 4, Cols: 1, Data: []int64{8, 2, 7, 3}}
-	if v, err := rowsOf[int64](flat, 0); err != nil || !reflect.DeepEqual(v, [][]int64{{8, 2}, {7, 3}}) {
-		t.Errorf("rowsOf a flat vector = %v, %v; want its pairs", v, err)
-	}
-	runs := &Matrix[float64]{Rows: 1, Cols: 4, Data: []float64{10, 12, 0, -1.5}}
-	if v, err := tupleRowsOf(runs, []string{"int", "int", "int", "float"}, 4); err != nil || len(v) != 1 ||
-		!reflect.DeepEqual(v[0], []any{int64(10), int64(12), int64(0), -1.5}) {
-		t.Errorf("tupleRowsOf one run = %#v, %v", v, err)
 	}
 	if v, err := vectorOf[float64](nil); err != nil || v != nil {
 		t.Errorf("a None read = %v, %v; want nil", v, err)
@@ -92,16 +80,16 @@ func TestTheContainers(t *testing.T) {
 	}
 }
 
-// lane adapters-thin (K3): a sizes output leaves the outputs, a nested one stays whole; a kept container output is
-// presented once per call.
+// lane adapters-thin (K3): a sizes output leaves the outputs, a nested one (a split, a list and, thin6-core M1, a
+// container output: causal's band) stays whole, as the core nested it.
 func TestAFunctionsOutputForms(t *testing.T) {
 	out := Outputs{
 		{Name: "edges", Items: []Output{{Name: "0"}, {Name: "1"}}},
 		{Name: "n_bins", Array: &Matrix[int64]{Rows: 2, Cols: 1, Data: []int64{2, 3}}},
-		{Name: "band", Array: &Matrix[float64]{Rows: 2, Cols: 1, Data: []float64{0.1, 0.9}}},
+		{Name: "band", Items: []Output{{Name: "0", Scalar: 0.1}, {Name: "1", Scalar: 0.9}}, Tuple: true},
 	}
 	got, err := applyForms(out, []outputForm{{name: "edges", nested: true}, {name: "n_bins", sizes: true},
-		{name: "band", container: "tuple", items: []string{"float"}}}, nil, nil)
+		{name: "band", nested: true}}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,25 +99,21 @@ func TestAFunctionsOutputForms(t *testing.T) {
 	if edges, _ := got.Get("edges"); len(edges.Items) != 2 {
 		t.Errorf("edges items %v; want its two parts as read", edges.Items)
 	}
-	band, _ := got.Get("band")
-	if !reflect.DeepEqual(band.Container, []float64{0.1, 0.9}) {
-		t.Errorf("band container %#v; want []float64{0.1, 0.9}", band.Container)
+	if band, _ := got.Get("band"); !band.Tuple || len(band.Items) != 2 || band.Items[1].Scalar != 0.9 {
+		t.Errorf("band %#v; want the core's tuple (0.1, 0.9)", band)
 	}
 }
 
-// round 2 (lane wiring-core's output keys): a flag as a bool, a handle of 0 as no model.
+// round 2 (lane wiring-core's output keys): a handle of 0 as no model. (A flag is the core's BOOL scalar, thin6-core
+// M3: function.call, no form.)
 func TestTheRoundTwoOutputForms(t *testing.T) {
 	out := Outputs{
-		{Name: "converged", Scalar: 1},
 		{Name: "splitter", Scalar: 0},
 	}
-	got, err := applyForms(out, []outputForm{{name: "converged", boolean: true},
-		{name: "splitter", handle: true, handleFamily: 3, given: "cv"}}, nil, nil)
+	got, err := applyForms(out, []outputForm{{name: "splitter", handle: true, handleFamily: 3, given: "cv"}}, nil,
+		nil)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if c, _ := got.Get("converged"); c.Container != true {
-		t.Errorf("a flag output = %#v; want true", c.Container)
 	}
 	if s, _ := got.Get("splitter"); s.Container != nil {
 		t.Errorf("a 0 handle = %#v; want no model", s.Container)
