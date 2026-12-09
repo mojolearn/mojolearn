@@ -145,7 +145,9 @@
         {"name": "params_", "rank_by_y": true, "block": "FAMILY+1", "shape": "[s,c]", "dtype": "F32", "doc": "``mu, omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series, then ``nu`` (the degrees of freedom) with Student's t errors."},
         {"name": "conditional_volatility_", "rank_by_y": true, "block": "FAMILY+2", "shape": "[s,o]", "dtype": "F32", "doc": "Fitted conditional volatility."},
         {"name": "loglikelihood_", "rank_by_y": true, "block": "FAMILY+3", "shape": "[s]", "dtype": "F32", "doc": "Maximized log-likelihood per series (Gaussian, or Student's t)."},
-        {"name": "n_iter_", "rank_by_y": true, "block": "FAMILY+4", "shape": "[s]", "dtype": "I64", "doc": "Nelder-Mead iterations used per series."}
+        {"name": "n_iter_", "rank_by_y": true, "block": "FAMILY+4", "shape": "[s]", "dtype": "I64", "doc": "Nelder-Mead iterations used per series."},
+        {"name": "y_", "block": "FAMILY", "shape": "[s,o]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): sequence/forecast_x_member.mojo _BLOCK_SERIES, the fitted series forecast / simulate read (:600, :610); hashed by digest_", "doc": "The fitted series, one row per series."},
+        {"name": "forecast_", "block": "FAMILY+5", "shape": "[s,h]", "dtype": "F32", "note": "rt4r2-walk: the stored forecast at the fit's horizon (new by-name block FAMILY+5 in sequence/forecast_x_member.mojo `_export`), which forecast(h) answers from (:614-620)", "doc": "The variance forecast the fit stored, series by horizon."}
       ]
     },
     {
@@ -351,6 +353,7 @@
         {"name": "d_", "block": "FAMILY+1", "shape": "[s]", "dtype": "I64", "doc": "Differencing order chosen for each series. Set by search."},
         {"name": "order_", "block": "FAMILY+2", "shape": "[s,c]", "dtype": "I64", "doc": "Chosen (p, d, q, P, D, Q, s, k) per series, k 1 with an intercept. Set by search."},
         {"name": "ic_", "block": "FAMILY+3", "shape": "[s]", "dtype": "F64", "doc": "Information criterion of the chosen order. Set by search."},
+        {"name": "models_state_", "block": "FAMILY+5", "shape": "[m]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): tsa/autoarima_member.mojo _BLOCK_MODEL_WORDS (new, by name): each chosen model's series and params_ (the ARIMA member's blocks predict / forecast run on, :433), models in group order; AttributeError before fit; hashed by digest_ (before: the search's d_ / order_ / ic_ only)", "doc": "The fitted models' series and parameters, model by model, flat."},
         {"name": "models", "block": "FAMILY+4", "shape": "[m,c]", "dtype": "I64", "doc": "Distinct chosen models, one row (p, d, q, P, D, Q, s, k) each, in the order they were tried.", "note": "Python's list of ((p, d, q), (P, D, Q, s), k) tuples as rows (an adapter may rebuild the tuples); 0 rows before a search (Python's [])."}
       ]
     },
@@ -413,6 +416,7 @@
         {"name": "n_iter_", "rank_by_y": true, "block": "FAMILY+4", "shape": "[s]", "dtype": "I64", "doc": "L-BFGS iterations per series."},
         {"name": "trend_", "block": "FAMILY+5", "shape": "[s,m]", "dtype": "F32", "doc": "Trend component at the times of the last predict call."},
         {"name": "info_", "block": "FAMILY", "shape": "[s,4]", "dtype": "F32", "doc": "Fit diagnostics per series: y scale, objective, iterations and 0."},
+        {"name": "y_scale_", "block": "FAMILY", "column": 0, "shape": "[s]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): info_ column 0, the y scale predict multiplies back (sequence/prophet_member_form.mojo :721); info_ is a training name, so digest_ hashes the scale under this name", "doc": "The scale each series' y was divided by at fit."},
         {"name": "start_", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "refuse_unless_zero": {"at": 10, "text": "AttributeError: 'ProphetForecaster' object has no attribute 'start_'"}, "doc": "First time of the history, in days."},
         {"name": "t_scale_", "block": "SCALARS", "at": 7, "shape": "scalar", "dtype": "F64", "refuse_unless_zero": {"at": 10, "text": "AttributeError: 'ProphetForecaster' object has no attribute 't_scale_'"}, "doc": "Span of the history in days (1 for a single instant)."}
       ]

@@ -56,7 +56,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT,
     MEMBER_CAN_FORECAST, MEMBER_GIL_DOOR, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
-    member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported, member_call,
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -78,6 +78,12 @@ comptime _BLOCK_D = MEMBER_BLOCK_FAMILY + 1
 comptime _BLOCK_ORDER = MEMBER_BLOCK_FAMILY + 2
 comptime _BLOCK_IC = MEMBER_BLOCK_FAMILY + 3
 comptime _BLOCK_MODELS = MEMBER_BLOCK_FAMILY + 4
+# rt4r2-walk (2026-12-08): by name only, the chosen models' fitted words predict / forecast run on (each model's
+# series block, then its params_ block, models in group order; `_model_words`), core/schema/forecast_x.json
+# models_state_, hashed by digest_ (before: only d_, order_ and ic_ of the search)
+comptime _BLOCK_MODEL_WORDS = MEMBER_BLOCK_FAMILY + 5
+comptime _ARIMA_BLOCK_SERIES = MEMBER_BLOCK_FAMILY       # tsa/forecast_member.mojo _BLOCK_SERIES
+comptime _ARIMA_BLOCK_PARAMS = MEMBER_BLOCK_FAMILY + 2   # tsa/forecast_member.mojo _BLOCK_PARAMS
 # the search's option words (module note THE C FORMS)
 comptime _OPT_IC = 0
 comptime _OPT_MAXITER = 1
@@ -108,6 +114,8 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
     var handles: List[Int]
     var models: List[Int64]
     var scalars: List[Float64]
+    # rt4r2-walk: the _BLOCK_MODEL_WORDS export's words (filled at its export)
+    var model_words: List[Float32]
 
     def __init__(out self):
         self.generation = 0
@@ -120,6 +128,7 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
         self.handles = List[Int]()
         self.models = List[Int64]()
         self.scalars = List[Float64]()
+        self.model_words = List[Float32]()
 
 
 struct AutoArimaStore(Defaultable, Movable):
@@ -137,8 +146,8 @@ struct AutoArimaStore(Defaultable, Movable):
 
 
 # V1 (lane P3-N-AUTOARIMA): the first layout (THE RULE, core/shared_slot.mojo: a layout change bumps the name and
-# version).
-comptime _STORE = SharedSlot[AutoArimaStore, "MojolearnAutoArimaMemberStoreV1", 1]
+# version). V2 (rt4r2-walk): model_words.
+comptime _STORE = SharedSlot[AutoArimaStore, "MojolearnAutoArimaMemberStoreV2", 2]
 
 comptime _SlotP = MutPointer[AutoArimaSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -449,6 +458,39 @@ def _attribute_name(block: Int) -> String:
     return ""
 
 
+def _append_block(arima_call: MemberCall, mut words: List[Float32]):
+    """The float32 words of one exported block of a model, row by row (its stride and offset kept)."""
+    var view = arima_call.dst
+    if view.rows * view.cols <= 0 or view.data == 0:
+        return
+    var first = view.data + view.offset * view.stride * 4
+    for i in range(view.rows):  # small-loop(one model block's rows, once per export)
+        var row = _F32P(unsafe_from_address=first + i * view.stride * 4)
+        for j in range(view.cols):  # small-loop(one row's words)
+            words.append(row[j])
+
+
+def _model_words(slot: _SlotP, call: _CallP) raises:
+    """`_BLOCK_MODEL_WORDS`: each chosen model's series block and params_ block (tsa/forecast_member.mojo
+    _BLOCK_SERIES, _BLOCK_PARAMS: what its predict reads), models in group order, into `slot.model_words`. Once per
+    export; never on a fit or a call. Modelled on tsa/auto_arima_search.mojo `_predict_model` (the same member, the
+    same route)."""
+    var words = List[Float32]()
+    var arima = autoarima_arima_member()
+    for g in range(len(slot[].handles)):  # driver-loop: over the chosen models (one export pair each)
+        if slot[].handles[g] == 0:
+            continue  # no model for this group
+        var series = MemberCall(call[].route, slot[].handles[g])
+        series.block = _ARIMA_BLOCK_SERIES
+        _ = member_call(arima, MEMBER_OP_EXPORT, series)
+        _append_block(series, words)
+        var params = MemberCall(call[].route, slot[].handles[g])
+        params.block = _ARIMA_BLOCK_PARAMS
+        _ = member_call(arima, MEMBER_OP_EXPORT, params)
+        _append_block(params, words)
+    slot[].model_words = words^
+
+
 def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one block, valid until this state's next search or free (module note FITTED BLOCKS). The state never
     borrows a caller's buffer (the model states own their series), so MEMBER_EXPORT_OWN has nothing to copy."""
@@ -479,6 +521,11 @@ def _export(slot: _SlotP, call: _CallP) raises:
                                   MEMBER_I64)
     elif block == _BLOCK_IC:
         call[].dst = MemberMatrix(Int(slot[].search.ic.unsafe_ptr()), slot[].search.batch, 1, MEMBER_F64)
+    elif block == _BLOCK_MODEL_WORDS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        if not slot[].fitted or len(slot[].handles) != len(slot[].search.groups):
+            raise Error(_no_attribute("models_state_"))
+        _model_words(slot, call)
+        call[].dst = MemberMatrix(Int(slot[].model_words.unsafe_ptr()), 1, len(slot[].model_words))
     else:
         raise Error("member ABI: an AutoARIMA member has no block " + String(block))
     call[].block = block
