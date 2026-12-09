@@ -1,0 +1,24 @@
+diff --git a/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo b/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
+index 942aa9ea86..82158e9846 100644
+--- a/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
+@@ -184,6 +184,7 @@ struct MultiOutputClassificationObjective[
+         sentinel) is rejected."""
+         var plane_span = Int(n_bins) * Int(self.stride)
+         var total = Scalar[Self.DataT](0)
++        return self.inner.GainPerSplit(hist, i, n_bins, len, nLeft, nRight)  # SABOTAGE (trees-multi-output0-only): the single-output gain of output 0
+         for o in range(Int(self.n_outputs)):  # small-loop(the outputs: the fixed fold order 0 .. n_outputs - 1)
+             var g = self.inner.GainPerSplit(hist.unsafe_offset(plane_span * o), i, n_bins, len, nLeft, nRight)
+             if g == -Scalar[Self.DataT].MAX_FINITE:
+diff --git a/ensemble/host/rf_oracle.mojo b/ensemble/host/rf_oracle.mojo
+index 02a96fed65..0d95693689 100644
+--- a/ensemble/host/rf_oracle.mojo
++++ b/ensemble/host/rf_oracle.mojo
+@@ -1466,6 +1466,7 @@ def host_multi_output_gain(
+     candidate any output rejects returns the sentinel."""
+     var total = Float32(0)
+     var n_out = len(subs)
++    n_out = 1  # SABOTAGE (trees-multi-output0-only): the single-output gain of output 0
+     for o in range(n_out):  # small-loop(the outputs: the fixed fold order 0 .. n_outputs - 1)
+         var g: Float32
+         if weighted:

@@ -1,0 +1,35 @@
+diff --git a/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo b/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
+index 942aa9ea86..dad99cb374 100644
+--- a/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
+@@ -144,7 +144,7 @@ struct MultiOutputClassificationObjective[
+             var digit = code % self.stride
+             code = code // self.stride
+             self.inner.IncrementHistogram(
+-                histogram.unsafe_offset(plane_span * o), n_bins, bin, Scalar[Self.LabelT](Int(digit)), dataset, row
++                histogram.unsafe_offset(plane_span * (Int(self.n_outputs) - 1 - o)), n_bins, bin, Scalar[Self.LabelT](Int(digit)), dataset, row  # SABOTAGE (trees-multi-hist-swap): each output counted in the mirrored output's planes
+             )
+ 
+     @always_inline
+diff --git a/ensemble/host/rf_oracle.mojo b/ensemble/host/rf_oracle.mojo
+index 02a96fed65..0bc844426e 100644
+--- a/ensemble/host/rf_oracle.mojo
++++ b/ensemble/host/rf_oracle.mojo
+@@ -1624,7 +1624,7 @@ def _node_best_split[MULTI: Bool = False](
+                 for o in range(mo_outputs):  # small-loop(the outputs of one row)
+                     var digit = code % mo_stride
+                     code = code // mo_stride
+-                    var moff = (o * mo_stride + digit) * nb + b
++                    var moff = ((mo_outputs - 1 - o) * mo_stride + digit) * nb + b  # SABOTAGE (trees-multi-hist-swap): each output counted in the mirrored output's planes
+                     counts[moff] = counts[moff] + UInt32(1)
+                     if weighted:
+                         wraw[moff] = wraw[moff] + Int32(weights[row] * wscale)
+@@ -2019,7 +2019,7 @@ def _host_multi_leaf(
+         var row = Int(row_ids[j])
+         var code = Int(labels_i[row])
+         for o in range(mo_outputs):  # small-loop(the outputs of one row)
+-            var plane = o * mo_stride + code % mo_stride
++            var plane = (mo_outputs - 1 - o) * mo_stride + code % mo_stride  # SABOTAGE (trees-multi-hist-swap)
+             code = code // mo_stride
+             if weighted_obj:
+                 whist[plane] = whist[plane] + Int32(weights[row] * wscale)

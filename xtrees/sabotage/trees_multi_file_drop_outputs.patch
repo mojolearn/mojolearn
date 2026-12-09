@@ -1,0 +1,13 @@
+diff --git a/xtrees/archive_member_trees.mojo b/xtrees/archive_member_trees.mojo
+index 5b1e5ff0e6..59a8ea487d 100644
+--- a/xtrees/archive_member_trees.mojo
++++ b/xtrees/archive_member_trees.mojo
+@@ -115,7 +115,7 @@ def archive_save_forest(plan: MemberPlan, record: MemberSchemaRecord, state: Int
+         # Python's None, no words, for one output) decides the class table's form: `class_counts` and every
+         # output's classes in turn, else the one table as before (a one-output file is unchanged)
+         var per_output = _held_view(plan, state, _FM_BLOCK_CLASSES_PER_OUTPUT)
+-        if per_output.dtype == MEMBER_I64 and per_output.rows * per_output.cols >= 2:
++        if False and per_output.dtype == MEMBER_I64 and per_output.rows * per_output.cols >= 2:  # SABOTAGE (trees-multi-file-drop-outputs): the file keeps one class table, no n_outputs
+             _multi_output_classes(admitted, record, per_output)
+         else:
+             admitted.append(archive_classes_member(plan, record, state, String("classes")))

@@ -1,0 +1,40 @@
+diff --git a/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo b/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
+index 942aa9ea86..e8ba9f53dc 100644
+--- a/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
+@@ -256,5 +256,5 @@ struct MultiOutputClassificationObjective[
+             stride = 1
+         for o in range(Int(nclasses) // stride):  # small-loop(the outputs of one leaf)
+             ClassificationObjectiveFunction[Self.dtype, Self.label_dtype, Self.B].SetLeafVector(
+-                shist.unsafe_offset(o * stride), Int32(stride), out_ptr.unsafe_offset(o * stride), scales
++                shist.unsafe_offset(0), Int32(stride), out_ptr.unsafe_offset(o * stride), scales  # SABOTAGE (trees-multi-leaf-from-output0): every output's leaf from output 0's planes
+             )
+diff --git a/ensemble/host/rf_oracle.mojo b/ensemble/host/rf_oracle.mojo
+index 02a96fed65..924577fc56 100644
+--- a/ensemble/host/rf_oracle.mojo
++++ b/ensemble/host/rf_oracle.mojo
+@@ -2030,20 +2030,20 @@ def _host_multi_leaf(
+         if weighted_obj:
+             var wtotal = Float32(0)
+             for c in range(mo_stride):  # small-loop(one output's classes)
+-                wtotal = ftz(wtotal + _wcls_weight(whist, first + c, wscale))
++                wtotal = ftz(wtotal + _wcls_weight(whist, c, wscale))  # SABOTAGE (trees-multi-leaf-from-output0)
+             if wtotal <= 0:
+                 continue
+             for c in range(mo_stride):  # small-loop(one output's classes)
+-                vleaf[at + first + c] = ftz(_wcls_weight(whist, first + c, wscale) / wtotal)
++                vleaf[at + first + c] = ftz(_wcls_weight(whist, c, wscale) / wtotal)  # SABOTAGE (trees-multi-leaf-from-output0)
+         else:
+             var total = Int64(0)
+             for c in range(mo_stride):  # small-loop(one output's classes)
+-                total = total + Int64(Int(hist[first + c]))
++                total = total + Int64(Int(hist[c]))  # SABOTAGE (trees-multi-leaf-from-output0)
+             if total <= 0:
+                 continue
+             for c in range(mo_stride):  # small-loop(one output's classes)
+                 vleaf[at + first + c] = ftz(
+-                    Int64(Int(hist[first + c])).cast[DType.float32]() / total.cast[DType.float32]()
++                    Int64(Int(hist[c])).cast[DType.float32]() / total.cast[DType.float32]()  # SABOTAGE (trees-multi-leaf-from-output0)
+                 )
+ 
+ 
