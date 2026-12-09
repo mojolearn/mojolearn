@@ -8,8 +8,8 @@
  *
  *   Embedding  forward(ids, device=True, session=S) answers a tensor whose numpy() is BIT FOR BIT the host
  *              forward's y; to_device(dy) then backward(ids, dy_tensor=..., session=S) answers a tensor whose numpy()
- *              is the host backward's dW; the model file (mojolearn_model_save) loads back (mojolearn_model_load)
- *              into a layer whose forward gives the same bytes and whose format is mojolearn-embedding-1.
+ *              is the host backward's dW. (Its model file round trip and its session=None refusals are the member
+ *              cases embedding_model_file and embedding_device_without_session of member_cases_proof.json.)
  *   MoEBlock   forward_tensor(x=to_device(X), session=S) equals the host forward bit for bit, and the routing
  *              weights read after it sum to one per token; set_weights(router=<wrong shape>) is TAKEN (Python's
  *              attribute assignment) and the next forward is refused in `_check`'s words; the right shape back runs.
@@ -205,26 +205,19 @@ static void ng2_embedding_case(void) {
         int64_t vi[2] = {1, ss};
         ng2_id_out o;
         ng2_id_at(&o, 1);
-        int64_t vk2[2] = {MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_NONE};
-        int64_t vi2[2] = {1, 0};
+        /* (device=True with session=None, refused per column in other words: the member case
+           embedding_device_without_session of capi/tests/member_cases_proof.json; lane cases-m) */
         if (cpu) {
-            /* the CPU library has no device I/O: refused before the session is read, with or without one */
+            /* the CPU library has no device I/O: refused before the session is read */
             REFUSED(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_E_FORWARD, 2, vk, vn, vi, 1, NULL, arrays, ranks, shapes,
                              dtypes, 2, o.dsts, o.ranks, NULL, o.dtypes), "Embedding.forward(device=True) on the CPU library");
             NG2_EXPECT_HAS("has no device I/O entries; use host arrays (device=False)");
-            REFUSED(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_E_FORWARD, 2, vk2, vn, vi2, 1, NULL, arrays, ranks, shapes,
-                             dtypes, 2, o.dsts, o.ranks, NULL, o.dtypes), "Embedding.forward(device=True), CPU, no session");
-            NG2_EXPECT_HAS("has no device I/O entries");
         } else {
             OK(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_E_FORWARD, 2, vk, vn, vi, 1, NULL, arrays, ranks, shapes, dtypes,
                         2, o.dsts, o.ranks, NULL, o.dtypes));
             CHECK(o.id != 0, "Embedding.forward(device=True) answered no tensor");
             ng2_numpy(sf, ss, o.id, y_dev, 15);
             CHECK(!memcmp(y_host, y_dev, sizeof y_host), "Embedding.forward(device=True) differs from the host forward");
-            /* device=True with no session: refused in words */
-            REFUSED(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_E_FORWARD, 2, vk2, vn, vi2, 1, NULL, arrays, ranks, shapes,
-                             dtypes, 2, o.dsts, o.ranks, NULL, o.dtypes), "Embedding.forward(device=True) without a session");
-            NG2_EXPECT_HAS("requires session=");
         }
     }
     /* backward: host dW, then the device dW of a to_device dy */
@@ -283,25 +276,8 @@ static void ng2_embedding_case(void) {
         ng2_numpy(sf, ss, o.id, dw_dev, 12);
         CHECK(!memcmp(dw_host, dw_dev, sizeof dw_host), "Embedding.backward of a device dy differs from the host dW");
     }
-    /* the model file: saved, its format named, loaded back, the same forward */
-    {
-        int64_t length = 0;
-        OK(mojolearn_model_save(f, s, NULL, 0, &length));
-        CHECK(length > 0, "Embedding model file of %lld bytes", (long long)length);
-        void *bytes = malloc((size_t)length);
-        OK(mojolearn_model_save(f, s, bytes, length, &length));
-        char tag[64] = {0};
-        int64_t tag_len = 0;
-        OK(mojolearn_model_format(bytes, length, tag, (int64_t)sizeof tag, &tag_len));
-        CHECK(!strcmp(tag, "mojolearn-embedding-1"), "Embedding model format '%s'", tag);
-        int64_t lf = -1, ls = 0;
-        OK(mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_DEFAULT, &lf, &ls));
-        float y_loaded[15];
-        ng2_emb_forward_host(lf, ls, ids, y_loaded);
-        CHECK(!memcmp(y_host, y_loaded, sizeof y_host), "the loaded Embedding's forward differs");
-        mojolearn_member_free(lf, ls);
-        free(bytes);
-    }
+    /* (the model file: saved, its format named, loaded back, the same forward: the member case embedding_model_file of
+       capi/tests/member_cases_proof.json; lane cases-m) */
     mojolearn_member_free(f, s);
     mojolearn_member_free(sf, ss);
 }
