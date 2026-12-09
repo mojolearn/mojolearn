@@ -5,7 +5,8 @@ neighbor search (cluster, decomposition, kernel, stats, prepsel, metricsfn, meta
 function table: it answers HELLO and the stack's seams (neighbors/seam_ids.mojo, range 300-349) with the direct
 call, as the single library's seam modules (neighbors/seam_*.mojo, x_ann/seam_*.mojo) make it inline:
   - SEAM_NBR_ENTRY / SEAM_NBR_OPS_PUBLISHER: the stack's entry tables, once per route or function plan;
-  - (the k-NN search and graph seams are added below as they are written).
+  - SEAM_NBR_KNN_* / SEAM_NBR_TRUST_EMBEDDED_KNN (neighbors/seam_knn.mojo): one whole exact k-NN search per call;
+  - SEAM_NBR_IVF_GRAPH_* (x_ann/seam_graph.mojo): one whole IVF k-NN graph build per call.
 Every seam is called once per route, plan, whole search or whole graph build: never per row, element or iteration.
 Exports `mjunit_nbr_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -38,6 +39,9 @@ from neighbors.estimator import (
     knn_self_search_device_indices,
 )
 from neighbors.trust_knn_run import trust_embedded_knn
+from neighbors.seam_ids import SEAM_NBR_IVF_GRAPH_ENQUEUE, SEAM_NBR_IVF_GRAPH_HOST
+from x_ann.cagra_fast_knn import ivf_graph_enqueue
+from x_ann.host.knn_graph_host import ivf_graph_host
 
 comptime _Ctx = MutPointer[DeviceContext, MutUntrackedOrigin]
 comptime _F32Buf = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin]
@@ -155,6 +159,27 @@ def _knn_seam(seam: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises
         raise split_not_here("nbr", "seam " + String(seam))
 
 
+def _graph_seam(seam: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    """The whole IVF k-NN graph builds (x_ann/seam_graph.mojo; the layout is its split form's note)."""
+    if seam == SEAM_NBR_IVF_GRAPH_ENQUEUE:
+        var ctx = _Ctx(unsafe_from_address=split_int(aa, na, 0))
+        var dx = _F32Buf(unsafe_from_address=split_int(aa, na, 1))
+        var dnd = _F32Buf(unsafe_from_address=split_int(aa, na, 2))
+        var dni = MutPointer[DeviceBuffer[DType.int32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
+        var built = ivf_graph_enqueue(ctx[], dx[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
+                                      split_int(pp, np, 4), split_int(pp, np, 5), split_int(pp, np, 6), dnd[], dni[])
+        split_put_result(result, 1 if built else 0)
+    elif seam == SEAM_NBR_IVF_GRAPH_HOST:
+        var built = ivf_graph_host(
+            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=split_int(pp, np, 1)), split_int(pp, np, 2),
+            split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 5), split_int(pp, np, 6),
+            split_int(pp, np, 7), MutPointer[Float32, MutAnyOrigin](unsafe_from_address=split_int(pp, np, 8)),
+            MutPointer[Int32, MutAnyOrigin](unsafe_from_address=split_int(pp, np, 9)))
+        split_put_result(result, 1 if built else 0)
+    else:
+        raise split_not_here("nbr", "seam " + String(seam))
+
+
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     var seam = split_int(pp, np, 0)
     if seam == SEAM_NBR_ENTRY:
@@ -163,6 +188,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         split_put_result(result, _publisher(split_int(pp, np, 1)))
     elif seam >= SEAM_NBR_KNN_SEARCH and seam <= SEAM_NBR_TRUST_EMBEDDED_KNN:
         _knn_seam(seam, aa, na, pp, np, result)
+    elif seam == SEAM_NBR_IVF_GRAPH_ENQUEUE or seam == SEAM_NBR_IVF_GRAPH_HOST:
+        _graph_seam(seam, aa, na, pp, np, result)
     else:
         raise split_not_here("nbr", "seam " + String(seam))
 
