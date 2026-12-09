@@ -15,6 +15,11 @@ fixture (tens of values), and names its fail-proof edit. The tests are a handful
                              holding 2^31 for an int32-only argument, are refused "holds an id outside ..." naming the
                              element; in-range ids convert exactly.
                              Fail-proof: answer False from `admission_int_checked`.
+    test_result_rank4_square D2 (audit): a "rank": "call" field of steps MEMBER_STEPS_RANK4_BASE - T is (rows, T, s,
+                             s); a non-square view is refused; steps 3 / -1 / -2 keep ranks 3 / 1 / 0.
+                             Fail-proof: drop the rank-4 branch of `member_result_array`.
+    test_copy_false_write_back  P9 (audit): `_write_back` writes the output into the in-place float32 X only.
+                             Fail-proof: drop its unsafe_memcpy.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
@@ -29,6 +34,9 @@ from core.member_abi import (
 from core.member_convert import member_narrows, member_fits, member_convert
 from core.member_labels import member_labels_encode, member_labels_decode_rows
 from core.member_present import member_present_label_dtype
+from core.member_abi import MEMBER_F32, MEMBER_STEPS_RANK4_BASE  # audit doors-data J
+from core.member_result import member_result_array  # audit doors-data J: D2's rank-4 rule
+from core.member_host_door import _write_back  # audit doors-data J: P9's copy=False write-back
 
 
 def _desc(data: Int, dtype: Int, n: Int, item: Int) -> List[Int64]:
@@ -61,10 +69,26 @@ def test_label_dtypes_kept() raises:
     member_labels_decode_rows(labels, Int(predicted.unsafe_ptr()), Int(out16.unsafe_ptr()), MEMBER_I16, 3, 1, False,
                               MEMBER_I32)
     require(out16[0] == 9 and out16[2] == 7, "int16 labels decoded")
+    # float16 labels (audit doors-data A): their table is float64, decoded into float16; an int64 table is not
+    # compiled into float16 (its labels never present as float16) and such a dst is refused in words
+    var yh: List[Float16] = [Float16(2.0), Float16(1.0), Float16(2.0)]
+    var hcodes = List[Int32]()
+    var hl = member_labels_encode(MemberMatrix(Int(yh.unsafe_ptr()), 3, 1, MEMBER_F16), String("GaussianNB"), hcodes)
+    require(hl.dtype == MEMBER_F64 and hl.count() == 2, "float16 labels encode to two float64 classes")
+    var hpred: List[Int32] = [1, 0]
     var outh = List[Float16](length=3, fill=Float16(0.0))
-    member_labels_decode_rows(labels, Int(predicted.unsafe_ptr()), Int(outh.unsafe_ptr()), MEMBER_F16, 3, 1, False,
+    member_labels_decode_rows(hl, Int(hpred.unsafe_ptr()), Int(outh.unsafe_ptr()), MEMBER_F16, 2, 1, False,
                               MEMBER_I32)
-    require(outh[1] == Float16(3.0), "float16 labels decoded")
+    require(outh[0] == Float16(2.0) and outh[1] == Float16(1.0), "float16 labels decoded")
+    var no_f16 = String("")
+    try:
+        member_labels_decode_rows(labels, Int(predicted.unsafe_ptr()), Int(outh.unsafe_ptr()), MEMBER_F16, 3, 1,
+                                  False, MEMBER_I32)
+    except e:
+        no_f16 = String(e)
+    require(no_f16.startswith("TypeError"), "integer labels into float16 refused: " + no_f16)
+    _ = yh
+    _ = hpred
     # a class a uint8 dst cannot hold: refused before any row is written
     var big: List[Int64] = [3, 300]
     var bcodes = List[Int32]()
@@ -128,6 +152,59 @@ def test_ids_not_wrapped() raises:
     _ = wide
     _ = fine
     _ = held
+
+
+def test_result_rank4_square() raises:
+    # D2 (audit doors-data J): a member-ranked RESULT field ("rank": "call") whose export view says steps
+    # MEMBER_STEPS_RANK4_BASE - T is (rows, T, s, s): KalmanFilter's (n_filters, T, n, n) covariances; a view whose
+    # columns are not T square blocks is refused in words, never shaped wrong; steps 3 stays rank 3, -1 rank 1, -2 a
+    # scalar (nothing else's rank moves)
+    var words = List[Float32](length=2 * 3 * 4, fill=Float32(0.0))
+    for k in range(len(words)):  # small-loop(24 fixture words)
+        words[k] = Float32(k)
+    var view = MemberMatrix(Int(words.unsafe_ptr()), 2, 12, MEMBER_F32)
+    view.steps = MEMBER_STEPS_RANK4_BASE - 3
+    var four = member_result_array(String("filtered_state_covariances"), view, -2)
+    require(four.rank == 4 and len(four.shape) == 4, "rank 4")
+    require(four.shape[0] == 2 and four.shape[1] == 3 and four.shape[2] == 2 and four.shape[3] == 2, "(2, 3, 2, 2)")
+    var odd = MemberMatrix(Int(words.unsafe_ptr()), 2, 10, MEMBER_F32)
+    odd.steps = MEMBER_STEPS_RANK4_BASE - 3
+    var refused = String("")
+    try:
+        _ = member_result_array(String("filtered_state_covariances"), odd, -2)
+    except e:
+        refused = String(e)
+    require(refused.find("says rank 4") >= 0, "10 columns are not 3 square blocks: " + refused)
+    var three = MemberMatrix(Int(words.unsafe_ptr()), 2, 12, MEMBER_F32)
+    three.steps = 3
+    require(member_result_array(String("m"), three, -2).rank == 3, "steps 3: rank 3 as before")
+    var one = MemberMatrix(Int(words.unsafe_ptr()), 2, 1, MEMBER_F32)
+    one.steps = -1
+    require(member_result_array(String("ll"), one, -2).rank == 1, "steps -1: rank 1 as before")
+    var scalar = MemberMatrix(Int(words.unsafe_ptr()), 1, 1, MEMBER_F32)
+    scalar.steps = -2
+    require(member_result_array(String("ll"), scalar, -2).rank == 0, "steps -2: a scalar as before")
+    _ = words
+
+
+def test_copy_false_write_back() raises:
+    # P9 (audit doors-data J): copy=False's write-back (core/member_host_door.mojo `_write_back`, reached only for an X
+    # the caller handed writable): the output's words land in X when X is the dense float32 X the core read in place;
+    # a cast X (a copy) and a dst that IS X are left alone.
+    # Fail-proof: drop the unsafe_memcpy of `_write_back`.
+    var x: List[Float32] = [1.0, 2.0, 3.0, 4.0]
+    var out: List[Float32] = [-1.0, -2.0, -3.0, -4.0]
+    var xv = MemberMatrix(Int(x.unsafe_ptr()), 2, 2, MEMBER_F32)
+    var dv = MemberMatrix(Int(out.unsafe_ptr()), 2, 2, MEMBER_F32)
+    _write_back(xv, dv, True)
+    require(x[0] == 1.0 and x[3] == 4.0, "a cast X is a copy: not written")
+    _write_back(xv, dv, False)
+    require(x[0] == -1.0 and x[3] == -4.0, "the result written into X")
+    var other = MemberMatrix(Int(out.unsafe_ptr()), 2, 2, MEMBER_F32)
+    _write_back(other, dv, False)  # dst IS X: nothing to copy
+    require(out[1] == -2.0, "dst = X untouched")
+    _ = x
+    _ = out
 
 
 def main() raises:

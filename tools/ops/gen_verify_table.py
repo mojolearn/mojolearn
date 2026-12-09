@@ -111,10 +111,11 @@ LANES_PER_BLOCK = 64
 
 #: the core's dtype codes of a function case array (capi/mojolearn_core.h MOJOLEARN_DTYPE_*; core/member_abi.mojo)
 DTYPE_CODES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "U8": 4, "TEXT": 5, "BF16": 7, "U32": 9, "I8": 10, "C64": 11,
-               "C128": 12, "F16": 6}
+               "C128": 12, "F16": 6,
+               "BOOL": 16}  # (audit doors-data J: MOJOLEARN_DTYPE_BOOL, one byte 0 / 1)
 #: struct formats of one element (a complex array's data is its (re, im) parts: one part each)
 DTYPE_PACK = {"F32": "<f", "F64": "<d", "I32": "<i", "I64": "<q", "U8": "<B", "BF16": "<H", "U32": "<I", "I8": "<b",
-              "C64": "<f", "C128": "<d", "F16": "<e"}
+              "C64": "<f", "C128": "<d", "F16": "<e", "BOOL": "<B"}
 DTYPE_PARTS = {"C64": 2, "C128": 2}
 
 #: the runtime functions whose answer DESCRIBES THE LIBRARY (its column, mode, vendor, host, profile or this process's

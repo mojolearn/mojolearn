@@ -388,7 +388,9 @@ CASE_C_TYPES = {"F32": ("float", "%rf"), "F64": ("double", "%r"), "I32": ("int32
                 # W2-GEN (THE ONE dtype table): byte / 16-bit / unsigned codes as integers; a complex array's data is
                 # its (re, im) parts, 2 x the elements (C64 float parts, C128 double parts); TEXT its values (below)
                 "U8": ("uint8_t", "%d"), "BF16": ("uint16_t", "%d"), "U32": ("uint32_t", "%d"), "I8": ("int8_t", "%d"),
-                "C64": ("float", "%rf"), "C128": ("double", "%r"), "TEXT": ("uint8_t", "%d")}
+                "C64": ("float", "%rf"), "C128": ("double", "%r"), "TEXT": ("uint8_t", "%d"),
+                # audit doors-data I / J: a bool array (MOJOLEARN_DTYPE_BOOL), one byte 0 / 1 an element
+                "BOOL": ("uint8_t", "%d")}
 #: the MOJOLEARN_DTYPE_ code of a case dtype (the generated header writes the name; capi/mojolearn_core.h defines it)
 CASE_DTYPE_PARTS = {"C64": 2, "C128": 2}
 
@@ -2921,7 +2923,7 @@ def check_case_arrays(gen, arrays, w):
         elif not all(gen._is_number_word(x) for x in a["data"]):
             gen.problem(w, "array %s's data are numbers (\"inf\" / \"-inf\" / \"nan\" for those)" % a["key"])
             ok = False
-        elif a["dtype"] in ("I32", "I64", "U8", "U32", "I8", "BF16") and not all(gen._is_int(x) for x in a["data"]):
+        elif a["dtype"] in ("I32", "I64", "U8", "U32", "I8", "BF16", "BOOL") and not all(gen._is_int(x) for x in a["data"]):
             gen.problem(w, "array %s's data are integers (dtype %s)" % (a["key"], a["dtype"]))
             ok = False
     return ok
