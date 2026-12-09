@@ -372,6 +372,10 @@ comptime META_BLOCK_CAL = MEMBER_BLOCK_FAMILY + 2
 comptime META_BLOCK_DRAWS = MEMBER_BLOCK_FAMILY + 3
 #: Bagging oob_score: the out-of-bag outputs, float64 1 x (n * width + 1), the score last.
 comptime META_BLOCK_OOB = MEMBER_BLOCK_FAMILY + 4
+#: rt4r2-walk (2026-12-08): by name only, a vote's / a stack's answer-deciding settings the admission keeps outside
+#: the packed words: [flag (soft vote / passthrough), the weight count, the weights...] float64 (`_vote_form`;
+#: core/schema/ensemble_vote.json _vote_form, hashed by digest_)
+comptime META_BLOCK_VOTE_FORM = MEMBER_BLOCK_FAMILY + 23
 
 #: The entry's settings words of each unit kind.
 comptime META_OVR_DECISION = 0          # the base has decision_function (1.0)
@@ -1305,6 +1309,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var weights: List[Float64]
     var stack_kinds: List[Int]
     var masks: List[Int]
+    var vote_form: List[Float64]  # rt4r2-walk: META_BLOCK_VOTE_FORM's words (filled at its export)
     var glue: EntryRef
     var fitted: Bool
     var classes: Int
@@ -1493,6 +1498,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.weights = List[Float64]()
         self.stack_kinds = List[Int]()
         self.masks = List[Int]()
+        self.vote_form = List[Float64]()
         self.glue = entry_ref_unresolved()
         self.fitted = False
         self.classes = 0
@@ -1617,7 +1623,8 @@ struct EnsembleMemberStore(Defaultable, Movable):
 # `bag_targets` (a C Bagging's deviance target codes) and `loop_words`, `feature_iota`, `stack_words` (the C
 # attributes' views). (audit-p3-e0b: no layout change after V5; its decode guard reads the existing `flag`.)
 # V6 (lane lack-a2): EnsembleMemberSlot gained `rfe_mask`, `rfe_indices` (RFE get_support).
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV6", 6]
+# V7 (rt4r2-walk): EnsembleMemberSlot gained `vote_form` (META_BLOCK_VOTE_FORM).
+comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV7", 7]
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -7100,6 +7107,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == META_BLOCK_WIDTHS and not _unit_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].width_words.unsafe_ptr()), 1 if len(slot[].width_words) > 0 else 0,
                                   len(slot[].width_words), MEMBER_I64)
+    elif block == META_BLOCK_VOTE_FORM and call[].flags != MEMBER_BLOCK_BY_INDEX and (
+            _stack_kind_code(slot[].kind) or slot[].kind == META_VOTE_CLASSIFIER or slot[].kind == META_VOTE_REGRESSOR):
+        # rt4r2-walk: by name only (never in the restore walk); built once per export (a few words)
+        var form: List[Float64] = [1.0 if slot[].flag else 0.0, Float64(len(slot[].weights))]
+        for w in range(len(slot[].weights)):  # small-loop(one weight per member)
+            form.append(slot[].weights[w])
+        slot[].vote_form = form^
+        call[].dst = MemberMatrix(Int(slot[].vote_form.unsafe_ptr()), 1, len(slot[].vote_form), MEMBER_F64)
     elif block == META_BLOCK_CAL and slot[].kind == META_CALIBRATED:
         call[].dst = MemberMatrix(Int(slot[].cal_words.unsafe_ptr()), 1, len(slot[].cal_words), MEMBER_F64)
     elif block == META_BLOCK_DRAWS and (_bag_kind(slot[].kind) or slot[].kind == META_MULTI_CLASSIFIER):
