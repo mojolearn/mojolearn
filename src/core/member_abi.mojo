@@ -709,6 +709,12 @@ comptime MEMBER_BOOL = 16
 comptime MEMBER_I16 = 17
 comptime MEMBER_U16 = 18
 comptime MEMBER_U64 = 19
+#: lane doors-data D2: an export view's `steps` word below this, for a RESULT output whose rank the member decides
+#: ("rank": "call", out_ranks -2; core/member_result.mojo `member_result_array`), is a RANK-4 field with square trailing
+#: axes: (rows, T, s, s) with T = MEMBER_STEPS_RANK4_BASE - steps and s * s = cols / T (a filter's covariances per
+#: (filter, step): KalmanFilter's (n_filters, T, n, n)). Above it the rule is unchanged (> 0 rank 3, 0 rank 2, -1 rank
+#: 1, -2 rank 0)
+comptime MEMBER_STEPS_RANK4_BASE = -3
 
 
 @always_inline

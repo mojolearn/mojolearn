@@ -3472,8 +3472,11 @@ def check_attribute(e, a, where):
     for key in ("scalar_when_one", "rank_by_y", "none_when_empty", "container_rows"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
-    if a.get("rank_by_y") and not str(a.get("shape", "")).startswith(("[t", "[s")):
-        problem(w, "rank_by_y drops the target (or series) axis: the shape leads with t or s (\"[t,d]\" / \"[s]\")")
+    # (lane doors-data D2: or a FILTER axis "[b": ParticleFilter's per-filter rows, one filter presented without it, as
+    # the deleted door seqmc_pf_door.mojo packed it)
+    if a.get("rank_by_y") and not str(a.get("shape", "")).startswith(("[t", "[s", "[b")):
+        problem(w, "rank_by_y drops the target (series, filter) axis: the shape leads with t, s or b (\"[t,d]\" / "
+                   "\"[s]\" / \"[b,t]\")")
     if "none_unless_word" in a:
         # (round 2: a list of up to two conditions, OR-ed: StandardScaler mean_)
         conds = a["none_unless_word"] if isinstance(a["none_unless_word"], list) else [a["none_unless_word"]]

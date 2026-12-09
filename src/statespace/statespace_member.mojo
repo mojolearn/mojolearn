@@ -66,7 +66,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_DOOR,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT,
-    member_call_from_spans, member_unsupported,
+    MEMBER_STEPS_RANK4_BASE, member_call_from_spans, member_unsupported,
 )
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
@@ -147,6 +147,10 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
     var b4_rows: Int
     var b5_rows: Int
     var b_cols_uc: Int                # nobs (UC smoothed blocks' columns)
+    # lane doors-data D2: the last filter call's X was one filter (rank 1 or 2) and its steps T: how `_export` shapes
+    # the RESULT fields (pykalman's shapes)
+    var b_single: Bool
+    var b_nt: Int
     var names: List[Float64]          # UC name codes
     var scalars: List[Float64]
 
@@ -175,6 +179,8 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
         self.b4_rows = 0
         self.b5_rows = 0
         self.b_cols_uc = 0
+        self.b_single = True
+        self.b_nt = 0
         self.names = List[Float64]()
         self.scalars = List[Float64]()
 
@@ -935,6 +941,7 @@ def _run(call: _CallPtr, job: SsMemberJob) raises:
 def _filter_keep(slot: _SlotPtr, var job: SsMemberJob):
     """The call's outputs into the state's blocks (moved, not copied): one row per (filter, step)."""
     var rows = job.nf * job.nt
+    slot[].b_nt = job.nt  # lane doors-data D2 (`_export`'s shapes)
     if job.req.op == SS_OP_LOGLIK:
         swap(slot[].b2, job.ll)
         slot[].b2_rows = job.nf
@@ -1019,6 +1026,7 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
         var job = ss_nonlinear_job(slot, call[].x, query)
         _run(call, job)
         _filter_keep(slot, job^)
+    slot[].b_single = call[].x.steps <= 0  # lane doors-data D2: one filter unless X came with its steps (rank 3)
 
 
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1045,14 +1053,32 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: mojolearn core: " + _class_name(slot[].kind) + " has no results yet: call a method")
     var block = call[].block
     var uc = slot[].kind == SS_MEMBER_UC
-    if block == SS_BLOCK_MEAN:
+    # lane doors-data D2 (the deleted door statespace_door.mojo `_outputs`, pykalman's shapes): a filter's RESULT fields
+    # are "rank": "call" (core/member_result.mojo `member_result_array` rank -2 reads the view's `steps` word). One
+    # filter (X of rank 1 or 2): means (T, n), covariances (T, n, n), the log-likelihood a scalar; n_filters filters
+    # (X of rank 3): means (B, T, n), covariances (B, T, n, n), log-likelihoods (B,). The words are the same contiguous
+    # row-major block either way: only the view's rows / cols / steps say the shape (no copy)
+    var single = slot[].b_single
+    var nt = slot[].b_nt
+    if block == SS_BLOCK_MEAN and not uc and not single and nt > 0:
+        var nf = slot[].b0_rows // nt
+        call[].dst = MemberMatrix(Int(slot[].b0.unsafe_ptr()), nf, nt * slot[].b0_cols, MEMBER_F32)
+        call[].dst.steps = nt  # rank 3 (B, T, n)
+    elif block == SS_BLOCK_MEAN:
         call[].dst = MemberMatrix(Int(slot[].b0.unsafe_ptr()), slot[].b0_rows, slot[].b0_cols, MEMBER_F32)
+    elif block == SS_BLOCK_COV and not uc and not single and nt > 0:
+        var nf = slot[].b1_rows // nt
+        call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), nf, nt * slot[].b1_cols, MEMBER_F32)
+        call[].dst.steps = MEMBER_STEPS_RANK4_BASE - nt  # rank 4 (B, T, n, n): member_result_array's square form
     elif block == SS_BLOCK_COV and not uc:
         call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), slot[].b1_rows, slot[].b1_cols, MEMBER_F32)
+        call[].dst.steps = slot[].b0_cols  # rank 3 (T, n, n)
     elif block == SS_BLOCK_COV:
         call[].dst = MemberMatrix(Int(slot[].names.unsafe_ptr()), 1, len(slot[].names), MEMBER_F64)
     elif block == SS_BLOCK_LL:
         call[].dst = MemberMatrix(Int(slot[].b2.unsafe_ptr()), slot[].b2_rows, slot[].b2_cols, MEMBER_F32)
+        if not uc:
+            call[].dst.steps = -2 if single else -1  # one filter: a scalar; several: (B,)
     elif block == SS_BLOCK_RET and uc:
         call[].dst = MemberMatrix(Int(slot[].b3.unsafe_ptr()), slot[].b2_rows, 2, MEMBER_F32)
     elif block == SS_BLOCK_STATE and uc:

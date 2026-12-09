@@ -62,19 +62,19 @@
       ],
       "methods": [
         {"name": "filter", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,m]"],
-         "note": "X is (n_timesteps, n_dim_obs) for one filter (a vector is n_timesteps x 1), or with MOJOLEARN_X_STEPS(n_timesteps) n_filters rows of n_timesteps * n_dim_obs; NaN marks a missing observation. The outputs are kept in a RESULT read by name, row-major as Python's arrays: (n_filters * n_timesteps) x n_dim_state and (n_filters * n_timesteps) x n_dim_state**2.",
+         "note": "X is (n_timesteps, n_dim_obs) for one filter (a vector is n_timesteps x 1), or with MOJOLEARN_X_STEPS(n_timesteps) n_filters rows of n_timesteps * n_dim_obs; NaN marks a missing observation. The outputs are kept in a RESULT read by name in pykalman's shapes, decided by the member (\"rank\": \"call\"; lane doors-data D2, the deleted door statespace_door.mojo `_outputs`): one filter (n_timesteps, n_dim_state), (n_timesteps, n_dim_state, n_dim_state) and a scalar log-likelihood; n_filters filters (n_filters, n_timesteps, n_dim_state), (n_filters, n_timesteps, n_dim_state, n_dim_state) and (n_filters,).",
          "outputs": [
-           {"name": "filtered_state_means", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape": "[r,s]", "doc": "The mean of each state given the observations up to its step; one row per (filter, step)."},
-           {"name": "filtered_state_covariances", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "shape": "[r,q]", "doc": "Their covariances, each n_dim_state x n_dim_state row-major in one row."}
+           {"name": "filtered_state_means", "kind": "data", "dtype": "F32", "block": "FAMILY", "rank": "call", "doc": "The mean of each state given the observations up to its step; one row per (filter, step)."},
+           {"name": "filtered_state_covariances", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "rank": "call", "doc": "Their covariances, each n_dim_state x n_dim_state row-major in one row."}
          ]},
         {"name": "smooth", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,m]"],
          "outputs": [
-           {"name": "smoothed_state_means", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape": "[r,s]", "doc": "The mean of each state given every observation; one row per (filter, step)."},
-           {"name": "smoothed_state_covariances", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "shape": "[r,q]", "doc": "Their covariances, each n_dim_state x n_dim_state row-major in one row."}
+           {"name": "smoothed_state_means", "kind": "data", "dtype": "F32", "block": "FAMILY", "rank": "call", "doc": "The mean of each state given every observation; one row per (filter, step)."},
+           {"name": "smoothed_state_covariances", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "rank": "call", "doc": "Their covariances, each n_dim_state x n_dim_state row-major in one row."}
          ]},
         {"name": "loglikelihood", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,m]"],
          "outputs": [
-           {"name": "loglikelihood", "kind": "data", "dtype": "F32", "block": "FAMILY+2", "shape": "[b]", "doc": "The log-likelihood of each filter's observations (one value for one filter, a float in Python)."}
+           {"name": "loglikelihood", "kind": "data", "dtype": "F32", "block": "FAMILY+2", "rank": "call", "doc": "The log-likelihood of each filter's observations (one value for one filter, a float in Python)."}
          ]},
         {"name": "filter_information", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,m]"], "python_positional": ["initial_information_vector", "initial_information_matrix"],
          "note": "The two information arrays are this call's keywords, packed matrix_words into its option words: the vector's header at option 3 and the matrix's at option 0, so the vector (packed first, the positional order) appends its data after option 5 and the matrix's data follows it (core/member_schema.mojo `_put_at` grows the words; statespace_member.mojo `_info_prior` walks them in that order).",
@@ -87,8 +87,8 @@
             "stage": "call", "value": "array|None", "doc": "Its information matrix; give both or neither (default: made from the initial mean and covariance)."}
          ],
          "outputs": [
-           {"name": "information_vectors", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape": "[r,s]", "doc": "The information vector after each step's update; one row per (filter, step)."},
-           {"name": "information_matrices", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "shape": "[r,q]", "doc": "The information matrix after each step's update, n_dim_state x n_dim_state row-major in one row."}
+           {"name": "information_vectors", "kind": "data", "dtype": "F32", "block": "FAMILY", "rank": "call", "doc": "The information vector after each step's update; one row per (filter, step)."},
+           {"name": "information_matrices", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "rank": "call", "doc": "The information matrix after each step's update, n_dim_state x n_dim_state row-major in one row."}
          ]}
       ],
       "attributes": []
@@ -149,12 +149,12 @@
         {"name": "filter", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,m]"],
          "note": "X is (n_timesteps, 2) for one filter, or with MOJOLEARN_X_STEPS(n_timesteps) n_filters rows of n_timesteps * 2.",
          "outputs": [
-           {"name": "filtered_state_means", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape": "[r,s]", "doc": "The filtered means; one row per (filter, step)."},
-           {"name": "filtered_state_covariances", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "shape": "[r,q]", "doc": "Their covariances, n_dim_state x n_dim_state row-major in one row."}
+           {"name": "filtered_state_means", "kind": "data", "dtype": "F32", "block": "FAMILY", "rank": "call", "doc": "The filtered means; one row per (filter, step)."},
+           {"name": "filtered_state_covariances", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "rank": "call", "doc": "Their covariances, n_dim_state x n_dim_state row-major in one row."}
          ]},
         {"name": "loglikelihood", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,m]"],
          "outputs": [
-           {"name": "loglikelihood", "kind": "data", "dtype": "F32", "block": "FAMILY+2", "shape": "[b]", "doc": "The sum of each step's Gaussian innovation term, per filter."}
+           {"name": "loglikelihood", "kind": "data", "dtype": "F32", "block": "FAMILY+2", "rank": "call", "doc": "The sum of each step's Gaussian innovation term, per filter."}
          ]}
       ],
       "attributes": []
@@ -237,12 +237,12 @@
         {"name": "filter", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,m]"],
          "note": "X is (n_timesteps, 2) for one filter, or with MOJOLEARN_X_STEPS(n_timesteps) n_filters rows of n_timesteps * 2.",
          "outputs": [
-           {"name": "filtered_state_means", "kind": "data", "dtype": "F32", "block": "FAMILY", "shape": "[r,s]", "doc": "The filtered means; one row per (filter, step)."},
-           {"name": "filtered_state_covariances", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "shape": "[r,q]", "doc": "Their covariances, n_dim_state x n_dim_state row-major in one row."}
+           {"name": "filtered_state_means", "kind": "data", "dtype": "F32", "block": "FAMILY", "rank": "call", "doc": "The filtered means; one row per (filter, step)."},
+           {"name": "filtered_state_covariances", "kind": "data", "dtype": "F32", "block": "FAMILY+1", "rank": "call", "doc": "Their covariances, n_dim_state x n_dim_state row-major in one row."}
          ]},
         {"name": "loglikelihood", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,m]"],
          "outputs": [
-           {"name": "loglikelihood", "kind": "data", "dtype": "F32", "block": "FAMILY+2", "shape": "[b]", "doc": "The sum of each step's Gaussian innovation term, per filter."}
+           {"name": "loglikelihood", "kind": "data", "dtype": "F32", "block": "FAMILY+2", "rank": "call", "doc": "The sum of each step's Gaussian innovation term, per filter."}
          ]}
       ],
       "attributes": []

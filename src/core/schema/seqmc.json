@@ -350,10 +350,10 @@
          "output": "self"}
       ],
       "attributes": [
-        {"name": "logLt_", "block": "FAMILY", "shape": "[b]", "dtype": "F64", "doc": "Estimate of the log-likelihood of each filter's data (a float in Python for one filter)."},
-        {"name": "logLts_", "block": "FAMILY+1", "shape": "[b,t]", "dtype": "F64", "doc": "The estimate after each step, one row per filter."},
-        {"name": "ESSs_", "block": "FAMILY+2", "shape": "[b,t]", "dtype": "F64", "doc": "Effective sample size of the weights each step's resampling decision used."},
-        {"name": "rs_flags_", "block": "FAMILY+3", "shape": "[b,t]", "dtype": "I64", "doc": "1 where the filter resampled."},
+        {"name": "logLt_", "block": "FAMILY", "shape": "[b]", "dtype": "F64", "scalar_when_one": true, "doc": "Estimate of the log-likelihood of each filter's data (a float for one filter)."},
+        {"name": "logLts_", "block": "FAMILY+1", "shape": "[b,t]", "dtype": "F64", "rank_by_y": true, "doc": "The estimate after each step, one row per filter ((T,) for one filter)."},
+        {"name": "ESSs_", "block": "FAMILY+2", "shape": "[b,t]", "dtype": "F64", "rank_by_y": true, "doc": "Effective sample size of the weights each step's resampling decision used ((T,) for one filter)."},
+        {"name": "rs_flags_", "block": "FAMILY+3", "shape": "[b,t]", "dtype": "I64", "rank_by_y": true, "doc": "1 where the filter resampled ((T,) for one filter)."},
         {"name": "means_", "block": "FAMILY+4", "shape": "[r,x]", "dtype": "F64", "doc": "Weighted mean of the state after each step, (n_filters * T) x dx."},
         {"name": "vars_", "block": "FAMILY+5", "shape": "[r,x]", "dtype": "F64", "doc": "Weighted variance of the state after each step, (n_filters * T) x dx."},
         {"name": "X_", "block": "FAMILY+6", "shape": "[p,x]", "dtype": "F64", "doc": "The final particles, (n_filters * N) x dx."},
