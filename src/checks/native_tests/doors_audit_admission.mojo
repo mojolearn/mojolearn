@@ -8,6 +8,10 @@ family's admission), in a process with no adapter, and checks the words; each na
     test_ocsvm_x_finite     OneClassSVM's X with a NaN cell is refused at fit and at a query with
                             "ValueError: Input X contains NaN or infinity (OneClassSVM)."; finite X passes.
                             Fail-proof: drop the XNEIGHBORS_HOST_KIND_OCSVM branch of `member_host_admit`.
+    test_names_kept         get_feature_names_out's input names (core/member_names_rules.mojo `_input_names`): the fit's
+                            kept names answer when none are given; given names equal to them pass, others are refused
+                            "ValueError: input_features is not equal to feature_names_in_"; no kept names: x0, x1.
+                            Fail-proof: drop the `len(kept) > 0` return.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
@@ -15,6 +19,7 @@ from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_P
 from core.member_families import MEMBER_FAMILY_XNEIGHBORS
 from core.member_admit_words import XNEIGHBORS_HOST_KIND_OCSVM
 from core.member_host_surface import member_host_admit
+from core.member_names_rules import _input_names
 
 
 def _refusal(family: Int, kind: Int, operation: Int, x: MemberMatrix, est: String) -> String:
@@ -39,6 +44,26 @@ def test_ocsvm_x_finite() raises:
         "OneClassSVM")
     require(at_query == want, "OneClassSVM non-finite X at predict: got '" + at_query + "'")
     _ = cells^
+
+
+def test_names_kept() raises:
+    var kept: List[String] = ["a", "b"]
+    var none = Optional[List[String]]()
+    var got = _input_names(none, 2, kept)
+    require(len(got) == 2 and got[0] == "a" and got[1] == "b", "the kept names answer when none are given")
+    var same: List[String] = ["a", "b"]
+    var echoed = _input_names(Optional(same^), 2, kept)
+    require(len(echoed) == 2 and echoed[1] == "b", "given names equal to the kept ones pass")
+    var other: List[String] = ["a", "c"]
+    var words = String("")
+    try:
+        _ = _input_names(Optional(other^), 2, kept)
+    except e:
+        words = String(e)
+    require(words == "ValueError: input_features is not equal to feature_names_in_", "other names: got '" + words + "'")
+    var empty = List[String]()
+    var plain = _input_names(none, 2, empty)
+    require(len(plain) == 2 and plain[0] == "x0" and plain[1] == "x1", "no kept names: x0, x1")
 
 
 def main() raises:
