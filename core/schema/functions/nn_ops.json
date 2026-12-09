@@ -36,7 +36,7 @@
          "element_text": "TypeError: saved must be an integer",
          "kind_texts": ["", "TypeError: saved must be an integer", "TypeError: saved must be an integer", "TypeError: saved must be an integer", "TypeError: object of type 'NoneType' has no len()"],
          "stage": "construct", "value": "list", "doc": "As in Session.custom_op: the forward outputs kept for the backward."},
-        {"name": "outputs", "type": "ignored", "default": null, "pack": {"int": 2},
+        {"name": "outputs", "type": "number", "default": null, "none": 0, "pack": {"int": 2},
          "kind_texts": ["", "TypeError: outputs must be an integer", "TypeError: outputs must be an integer", "TypeError: outputs must be an integer", ""],
          "stage": "construct", "value": "int|None", "doc": "As in Session.custom_op: how many of the forward's outputs the operation returns (None: all)."},
         {"name": "expected", "type": "estimator", "default": null, "pack": {"int": 3}, "fitted": "borrow",
