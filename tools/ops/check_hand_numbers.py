@@ -494,8 +494,14 @@ def resolve_values(scans: list[FileScan]) -> dict[str, list[Const]]:
 
 
 # --- checks -----------------------------------------------------------------------------------
+#: The Mojo import root, under the walked root (2026-12-09, the move under src/): a file under it is named
+#: import-root-relative (`core/member_abi.mojo`), as TABLES, MIRRORS and hand_numbers_slots.tsv name it.
+SRC = "src"
+
+
 def rel(root: str, path: str) -> str:
-    return os.path.relpath(path, root)
+    r = os.path.relpath(path, root)
+    return r[len(SRC) + 1:] if r.startswith(SRC + os.sep) else r
 
 
 def find_tables(root: str, scans: list[FileScan], literal_arms: dict[str, list]) -> list[dict]:
@@ -805,7 +811,7 @@ def shared_flags(by_name: dict[str, list[Const]], root: str) -> dict[str, Const]
 def call_flag_names(root: str, shared: dict[str, Const]) -> set[str]:
     """The shared names that are bits of `call.flags`: those defined in member_abi.mojo between the
     first and the last flag the file documents as `call.flags`."""
-    path = os.path.join(root, "core", "member_abi.mojo")
+    path = os.path.join(root, SRC, "core", "member_abi.mojo")
     with open(path, encoding="utf-8") as handle:
         lines = handle.read().split("\n")
     names = set()
