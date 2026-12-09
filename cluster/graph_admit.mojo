@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE GRAPH FAMILY'S X-SHAPE ADMISSION, a LEAF (sub-lane split-stack-nbr, round 3, 2026-12-08). Moved unchanged out of
-x_neighbors/graph_member.mojo (which imports every name back): the kinds, their public names, the lifecycle's
+cluster/graph_member.mojo (which imports every name back): the kinds, their public names, the lifecycle's
 refusal wording and `graph_member_admit_shape`, the shape check the host door (core/member_host_surface.mojo
 `member_host_admit_shape`) asks once per public fit. The shared door then reaches these few compares and texts, not
 the Graph member and the x_neighbors runtime it drives. No call added: the same functions, in a smaller module.

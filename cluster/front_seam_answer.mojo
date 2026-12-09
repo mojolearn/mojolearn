@@ -7,7 +7,7 @@ from core.split_unit import split_int
 from core.member_labels import MemberLabels
 from core.member_schema_state import MemberSchemaRecord
 from core.seam_ids_front import SEAM_OUTLIER_LABEL_BLOCK
-from neighbors.member_outlier_label import outlier_label_block
+from cluster.member_outlier_label import outlier_label_block
 
 
 def front_seam_cluster_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:

@@ -8,12 +8,12 @@ every fitted array; the Python doors keep theirs in the estimator and are not ch
 ONE BODY: every numerical step is the SAME table call the Python door makes, through the entry the state's route
 holds (`route.third`: the IVF-Flat operations table, core/ivf_entry_table.mojo, or the ANN operations table,
 core/neighbors_entry_table_ann.mojo; filled by core/member_route_rows_p3nbr.mojo), with the door's words in the
-door's order: the builds of x_ann/neighbors_ann_fit_run.mojo (bindings/neighbors_ann_native_door.mojo `_pq_fit`,
-`_sq_fit`, `_rabitq_fit`, `_cagra_fit`, `_ivf_fit`), the search plan of x_ann/neighbors_ann_query_run.mojo
+door's order: the builds of cluster/neighbors_ann_fit_run.mojo (bindings/neighbors_ann_native_door.mojo `_pq_fit`,
+`_sq_fit`, `_rabitq_fit`, `_cagra_fit`, `_ivf_fit`), the search plan of cluster/neighbors_ann_query_run.mojo
 (bindings/neighbors_ann_query_native_door.mojo `neighbors_ann_search`: the resident index on a device column, minted
 at the first search; the per-call search with an all-ones filter on the CPU column), the IVF search, export and
 extend of core/ivf_entry_table.mojo (bindings/neighbor_query_native_door.mojo `_ivf_search`, `_ivf_extend`). The
-refusals are the door's typed checks (x_ann/neighbors_ann_run.mojo, x_ann/neighbors_ann_query_run.mojo) in the
+refusals are the door's typed checks (x_ann/neighbors_ann_run.mojo, cluster/neighbors_ann_query_run.mojo) in the
 door's order. No kernel, word or order changes: the bits are the door's on the same column.
 
 A search `filter` of the four ANN kinds (parity-main G05) is the search method's array block (core/schema/ann.json,
@@ -39,11 +39,11 @@ from x_ann.neighbors_entry_table_ann import (
     ann_index_prepare_call, ann_index_search_call, ann_index_release_call, ann_index_export_codes_call,
     ann_search_call,
 )
-from x_ann.neighbors_ann_fit_run import (
+from cluster.neighbors_ann_fit_run import (
     AnnPqFitRequest, AnnSqFitRequest, AnnRabitqFitRequest, AnnCagraFitRequest, ANN_NO_TICKET, ann_pq_fit_run,
     ann_pq_fit_resident_run, ann_pq_register_run, ann_sq_fit_run, ann_rabitq_fit_run, ann_cagra_fit_run,
 )
-from x_ann.neighbors_ann_query_run import (
+from cluster.neighbors_ann_query_run import (
     ANN_SEARCH_PQ, ANN_SEARCH_SQ, ANN_SEARCH_RABITQ, ANN_SEARCH_CAGRA, AnnSearchRequest, ann_search_plan,
     ann_handle_addresses, ann_full_addresses, ann_search_operation, ann_check_search_dims,
     ann_check_query_features, cagra_check_search, ivf_check_search, pq_check_search, ann_mask_fill_ones,
@@ -282,7 +282,7 @@ def ann_member_fit(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: Boo
 
 
 def _stored(f: AnnFitted) -> List[Int]:
-    """The fitted arrays' addresses in the search plan's schema order (x_ann/neighbors_ann_query_run.mojo
+    """The fitted arrays' addresses in the search plan's schema order (cluster/neighbors_ann_query_run.mojo
     `ann_search_plan`): CAGRA dataset, graph; the IVF kinds centers, offsets, indices, then IVF-PQ's codebooks and
     (host codes only) codes, IVF-SQ's vmin, delta, codes, IVF-RaBitQ's codes, norms, ip factors."""
     var stored = List[Int](capacity=6)
@@ -310,7 +310,7 @@ def _stored(f: AnnFitted) -> List[Int]:
 
 def ann_cagra_seed(value: Float64, given: Bool) raises -> Int:
     """CagraIndex's search seed word (bindings/neighbors_ann_query_native_door.mojo `_cagra_seed` with
-    x_ann/neighbors_ann_query_run.mojo `cagra_seed_word`): 0 for None; a negative random_state refused in its words;
+    cluster/neighbors_ann_query_run.mojo `cagra_seed_word`): 0 for None; a negative random_state refused in its words;
     else r mod (2^31 - 2) + 1 (the same int31 fold of the exact integer, for an int the float64 word holds exactly)."""
     if not given:
         return 0

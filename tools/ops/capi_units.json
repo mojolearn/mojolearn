@@ -126,7 +126,7 @@
    "families": [58, 46, 47, 60, 61, 74], "kind_families": [], "words_families": [], "hook_modules": ["seqmc.seqmc_schema", "signal.signal_schema"],
    "note": "ForecastX, SeqMC, StateSpace, Signal, Fft, SignalSpatial; runtime/stationarity, spectral, cross-spectral and image/medimg/signal/neuralops function tables (measured 2.6 GiB)"},
   {"unit": "stats", "root": "capi/split/unit_stats.mojo",
-   "member_rows": ["survival/member_route_rows_surv.mojo", "mixedmodels/member_route_rows_p3mixbayes.mojo", "nlme/member_route_rows_p3nlme.mojo", "geostat/member_route_rows_p3geo.mojo", "randstreams/member_route_rows_p3rand.mojo", "biomed/member_route_rows_biomed.mojo", "covariance/member_route_rows_new_finance.mojo", "causal/member_route_rows_causal.mojo", "x_neighbors/member_route_rows_graph.mojo"],
+   "member_rows": ["survival/member_route_rows_surv.mojo", "mixedmodels/member_route_rows_p3mixbayes.mojo", "nlme/member_route_rows_p3nlme.mojo", "geostat/member_route_rows_p3geo.mojo", "randstreams/member_route_rows_p3rand.mojo", "biomed/member_route_rows_biomed.mojo", "covariance/member_route_rows_new_finance.mojo", "causal/member_route_rows_causal.mojo", "cluster/member_route_rows_graph.mojo"],
    "function_rows": ["survival/function_rows_f2b.mojo", "pkpd/function_rows_f5.mojo", "conformal/function_rows_f6a.mojo", "bayes/function_rows_f6b.mojo", "nlme/function_rows_p3nlme.mojo", "portfolio/function_rows_new_finance.mojo", "biomed/function_rows_biomed.mojo"],
    "families": [44, 45, 48, 49, 50, 51, 52, 53, 73, 75, 54, 59], "kind_families": [], "words_families": [],
    "hook_modules": ["geostat.geostat_schema", "bayes.bayes_schema", "causal.causal_schema", "mixedmodels.mixedmodels_schema",

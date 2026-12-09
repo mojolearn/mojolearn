@@ -28,7 +28,7 @@ from mixedmodels.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3
 from nlme.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
 from geostat.member_route_rows_p3geo import p3geo_route_serves, p3geo_route
 from randstreams.member_route_rows_p3rand import p3rand_route_serves, p3rand_route, p3rand_route_refusal
-from x_neighbors.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
+from cluster.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
 from biomed.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
 from covariance.member_route_rows_new_finance import finance_route_serves, finance_route
 from causal.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
@@ -40,7 +40,7 @@ from nlme.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route
 from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route
 from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered by the family modules
-from x_neighbors.member_admit_stats import member_admit_stats_answer
+from cluster.member_admit_stats import member_admit_stats_answer
 from nlme.state_ops_nlme import state_ops_nlme_answer
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_stats import verify_stats_answer

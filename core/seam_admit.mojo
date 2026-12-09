@@ -33,7 +33,7 @@ from decomposition.member_admit_decomposition import (
     decomposition_host_shape,
 )
 from sequence.member_admit_nnmodels import nnmodels_admit_shape, nnmodels_host_shape
-from x_neighbors.member_admit_stats import stats_admit_shape
+from cluster.member_admit_stats import stats_admit_shape
 
 comptime _NONE = 0
 comptime _LINEAR = 1

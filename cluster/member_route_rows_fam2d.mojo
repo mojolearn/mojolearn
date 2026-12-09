@@ -94,16 +94,16 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 # Neighbors (11)
-from x_neighbors.neighbors_member import neighbors_member_v2
+from cluster.neighbors_member import neighbors_member_v2
 from neighbors.neighbors_entry_table import NB_OPERATION_COUNT
 # the neighbors and x_neighbors entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a
 # split build)
 from neighbors.seam_entries import (
     nbr_neighbors_host_entry, nbr_neighbors_device_entry, nbr_xn_host_entry, nbr_xn_device_entry,
 )
-from x_neighbors.member_route_rows_p3nbr import p3nbr_host_slots, p3nbr_device_slots
+from cluster.member_route_rows_p3nbr import p3nbr_host_slots, p3nbr_device_slots
 # XNeighbors (12): the host and the device files each define `xn_native_v1`
-from x_neighbors.xneighbors_member import (
+from cluster.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_NEAREST_CENTROID, XNEIGHBORS_KIND_OCSVM, XNEIGHBORS_KIND_PCS,
     XNEIGHBORS_KIND_ACHI2, XNEIGHBORS_KIND_SCHI2, XNEIGHBORS_KIND_IMPUTER, XNEIGHBORS_KIND_SVGP,
     XNEIGHBORS_KIND_KERNEL_PCA, XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING,
@@ -527,7 +527,7 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
                     words[9] = Float64(OC_SOLVE_RESIDENT) if plan.route.has_second else Float64(OC_SOLVE_GRAM)
                     words[10] = 1.0
                     words[11] = 1.0
-        # PolynomialCountSketch reads no image word: its NEW words are the schema's six (x_neighbors/xneighbors_member.mojo
+        # PolynomialCountSketch reads no image word: its NEW words are the schema's six (cluster/xneighbors_member.mojo
         # `_new`, count 6; audit fix-classical: the reserved seventh word grown here made every construction by name
         # fail the member's count once the member took the schema's layout)
         elif kind == XNEIGHBORS_KIND_ACHI2 or kind == XNEIGHBORS_KIND_SCHI2:

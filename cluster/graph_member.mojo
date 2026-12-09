@@ -94,7 +94,7 @@ from core.tensor_view import shape_text
 # THE ONE CSR FORM (lane M-MANI, core/member_csr_input.mojo, on the design's descriptor after its audit): called by name
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_given, MEMBER_SPARSE_ONE_BASED
 from neighbors.neighbors_native_driver import XnDriver
-from x_neighbors.xneighbors_member import (
+from cluster.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_PAGERANK, XNEIGHBORS_KIND_LOUVAIN, XNEIGHBORS_KIND_LEIDEN,
     XNEIGHBORS_KIND_PAGA, XNEIGHBORS_KIND_PHENOGRAPH, LV_BLOCK_LABELS, PH_BLOCK_LABELS,
 )
@@ -106,9 +106,9 @@ from neighbors.neighbors_graph_run import (
 )
 
 # ---- the kinds (core/schema/graph.json "kind", NEW word 0), their names, the lifecycle's refusal words and the X-shape
-# admission: moved unchanged to the leaf x_neighbors/graph_admit.mojo (sub-lane split-stack-nbr, 2026-12-08), so the
+# admission: moved unchanged to the leaf cluster/graph_admit.mojo (sub-lane split-stack-nbr, 2026-12-08), so the
 # host door reaches them without this member
-from x_neighbors.graph_admit import (
+from cluster.graph_admit import (
     GRAPH_KIND_PAGERANK, GRAPH_KIND_LOUVAIN, GRAPH_KIND_LEIDEN, GRAPH_KIND_PAGA, GRAPH_KIND_PHENOGRAPH,
     GRAPH_KIND_COUNT, graph_kind_name, _lifecycle_refusal, graph_member_admit_shape, _graph_empty_check,
 )
@@ -689,7 +689,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 # `_lifecycle_refusal`, `graph_member_admit_shape` and `_graph_empty_check`: moved unchanged to
-# x_neighbors/graph_admit.mojo (imported above).
+# cluster/graph_admit.mojo (imported above).
 
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:

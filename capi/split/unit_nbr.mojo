@@ -64,7 +64,7 @@ def _entry_code(table: Int) raises -> Int:
     # THE COLUMN GUARD (audit untangle-classical H, 2026-12-09): the device tables, the device publisher, the device
     # k-NN searches and the IVF graph enqueue are referenced only in a GPU build (`comptime if not
     # MEMBER_ROUTE_COLUMN_HOST`), as the single library's callers reference them only there
-    # (cluster/member_route_rows_fam2d.mojo `_device_slots`, x_neighbors/member_route_rows_p3nbr.mojo
+    # (cluster/member_route_rows_fam2d.mojo `_device_slots`, cluster/member_route_rows_p3nbr.mojo
     # `p3nbr_device_slots`, the device estimators). Unguarded, the host build of this unit elaborated their device
     # kernels with no accelerator target ("target 'unknown' is not supported by this build", as unit_linalg did).
     if table == NBR_TABLE_XN_HOST:

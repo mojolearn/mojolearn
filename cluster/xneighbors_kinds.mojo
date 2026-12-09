@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The XNeighbors member's kind words and LabelPropagation / LabelSpreading's unlabeled-marker word (lane
-untangle-series-stats, 2026-12-09): moved unchanged out of x_neighbors/xneighbors_member.mojo, which imports them
+untangle-series-stats, 2026-12-09): moved unchanged out of cluster/xneighbors_member.mojo, which imports them
 back. A layering leaf of the cluster family (tools/ops/layering.json): it imports only x_decomp/kpca_member_words.mojo
 (an x_decomp leaf, words), so the meta vote admission (ensemble/meta_admit_vote.mojo, which recognizes a nested
 LabelPropagation / LabelSpreading) reads the words without linking the XNeighbors member. Words only; no state.

@@ -7,7 +7,7 @@ mode, with NO Python and NO table a Python image publishes. The signature and me
   graph_route_serves(family) -> Bool                       GRAPH (59)
   graph_route_refusal(family, device, mode, vendor)        the request rule's refusal in words, or ""
   graph_route(family, device, mode, vendor) -> MemberPlan  the plan: `plan.member` the GRAPH member entry
-                                                           (x_neighbors/graph_member.mojo `graph_member_v2`),
+                                                           (cluster/graph_member.mojo `graph_member_v2`),
                                                            `plan.route.entry` the x_neighbors native operations entry
 
 THE ENTRY is the XNEIGHBORS row's own (core/member_route_rows_fam2d.mojo `_host_slots` / `_device_slots`): on the CPU
@@ -34,7 +34,7 @@ from core.member_route_rule import (
     member_route_mode_refusal, member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
-from x_neighbors.graph_member import graph_member_v2
+from cluster.graph_member import graph_member_v2
 # the x_neighbors entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a split build)
 from neighbors.seam_entries import nbr_xn_host_entry, nbr_xn_device_entry
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT

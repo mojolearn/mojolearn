@@ -38,7 +38,7 @@ from std.memory import bitcast
 from x_ann.neighbors_entry_table_ann import ANN_OP_CAGRA_SEARCH, ANN_OP_FILTER_TOPK, ann_search_call
 from core.native_descriptor_abi import NativeDescriptorCall
 from x_ann.neighbors_ann_run import cagra_degrees
-from x_ann.neighbors_ann_query_run import (
+from cluster.neighbors_ann_query_run import (
     ANN_SEARCH_CAGRA, AnnSearchRequest, ann_search_plan, ann_full_addresses, ann_filter_params,
 )
 from x_ann.host.cagra_host import cagra_build_host

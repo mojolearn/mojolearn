@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE STATS UNIT'S HOST ADMISSION (lane split-seams-b, 2026-12-08): the branch of core/member_host_surface.mojo's
-`member_host_admit_shape` for Graph (x_neighbors/graph_member.mojo: the door's graph admission, empty X in
+`member_host_admit_shape` for Graph (cluster/graph_member.mojo: the door's graph admission, empty X in
 admit_family's words, square, before FIT_X; audit-p3-n-graph SHARED NEED 2), moved here unchanged
 (core/member_admit_linear.mojo's note). Family code (the stats unit's). Once per public call."""
 from core.member_abi import MemberMatrix
 from core.member_families import MEMBER_FAMILY_GRAPH
-from x_neighbors.graph_admit import graph_member_admit_shape  # split-stack-nbr W8 (the admission without the member)
+from cluster.graph_admit import graph_member_admit_shape  # split-stack-nbr W8 (the admission without the member)
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ADMIT_SHAPE
 

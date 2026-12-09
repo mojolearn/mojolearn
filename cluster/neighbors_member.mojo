@@ -194,15 +194,15 @@ from ivf.ivf_query_run import (
     ivf_release_run, ivf_search_run,
 )
 # THE INDEX KINDS' MEMBER FORM (lane M-NBR, pass 3): IVFIndex (kind 6) and the four ANN indexes (kinds 7 to 10) made
-# through the C library own their fitted arrays (x_ann/ann_member_form.mojo), over the tables of the route's `third`.
-from x_ann.ann_member_form import (
+# through the C library own their fitted arrays (cluster/ann_member_form.mojo), over the tables of the route's `third`.
+from cluster.ann_member_form import (
     AnnFitted, ANN_FITTED_IVF, ann_member_owner, ann_member_fit, ann_member_search, ann_member_export,
     ann_member_release, ivf_member_fit, ivf_member_search, ivf_member_extend, ann_member_walk, ann_member_import,
 )
 from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_BLOCK_SCALARS
 # parity-main G05: an ANN search's filter (`_ann_search_flags`), one byte per indexed row as the door took it
 from core.member_abi import MEMBER_U8
-from x_ann.neighbors_ann_query_run import ann_mask_refusal
+from cluster.neighbors_ann_query_run import ann_mask_refusal
 comptime _ANN_FILTER_DTYPE = MEMBER_U8
 
 comptime _CHUNK = 256
@@ -352,7 +352,7 @@ comptime NB_VOTE_OUTLIER = 256
 comptime NB_KIND_RADIUS_CLASSIFIER = 4
 comptime NB_KIND_RADIUS_REGRESSOR = 5
 #: THE ANN KINDS (lane M-NBR, pass 3; C_LIBRARY_PASS3_SPEC.md 5.1 "NEIGHBORS (11) new kinds"): IVFPQIndex 7,
-#: IVFSQIndex 8, IVFRaBitQIndex 9, CagraIndex 10 (after IVFIndex's 6), the member form only (x_ann/ann_member_form.mojo;
+#: IVFSQIndex 8, IVFRaBitQIndex 9, CagraIndex 10 (after IVFIndex's 6), the member form only (cluster/ann_member_form.mojo;
 #: their Python doors keep their own state). NEW: ten words, [0] the kind, [1 ..] the constructor's words in
 #: core/schema/ann.json's layout (kind - 7 is the x_ann search kind, ANN_SEARCH_*).
 comptime NB_KIND_ANN_PQ = 7
@@ -3263,7 +3263,7 @@ def _ann_search_flags(call: _CallPtr, owner: String, n: Int) raises -> Int:
     """An ANN search's `filter` (parity-main G05; core/schema/ann.json: array 0 of the search's block, optional):
     0 when not given, else the address of its n one-byte flags. The door's refusal and its condition (origin/main
     bindings/neighbors_ann_query_native_door.mojo `_mask`: rank 1, n_rows_ long, a one-byte bool, row-major), in
-    its words (x_ann/neighbors_ann_query_run.mojo `ann_mask_refusal`). Once per search; nothing for a search without
+    its words (cluster/neighbors_ann_query_run.mojo `ann_mask_refusal`). Once per search; nothing for a search without
     a filter."""
     if call[].array_count < 1 or call[].arrays == 0:
         return 0
@@ -3317,7 +3317,7 @@ def _ivf_search_flags(call: _CallPtr, n: Int) raises -> Int:
 
 def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """THE INDEX KINDS' MEMBER FORM (lane M-NBR, pass 3): every operation on IVFIndex made through the C library
-    (kind 6, member form) and on the four ANN indexes (kinds 7 to 10), over x_ann/ann_member_form.mojo's bodies and
+    (kind 6, member form) and on the four ANN indexes (kinds 7 to 10), over cluster/ann_member_form.mojo's bodies and
     the table of the route's `third` (core/member_route_rows_p3nbr.mojo; on a device column the image's resident
     index, minted through it and released at refit and FREE). FIT: X (dense float32 host, admitted by the caller);
     IVFIndex reads its fit option words (MEMBER_FIT_OPTIONS: [2] n_lists, [3] metric, [4] kmeans_n_iters,
@@ -3331,7 +3331,7 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var owner = ann_member_owner(kind)
     if operation == MEMBER_OP_EXPORT:
         if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-            # THE SAVE WALK (lane SFIX-RESTORE; x_ann/ann_member_form.mojo `ann_member_walk`): index i is the kind's
+            # THE SAVE WALK (lane SFIX-RESTORE; cluster/ann_member_form.mojo `ann_member_walk`): index i is the kind's
             # i-th fitted array, answered by its name; before, the walk was refused ("has no fitted block 0")
             if not slot[].fitted:
                 raise Error("NotFittedError: mojolearn " + owner + ": call fit before reading its fitted arrays")

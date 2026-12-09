@@ -26,7 +26,7 @@ comptime SEAM_FINISH_XLINEAR = 435
 comptime SEAM_FINISH_TREE = 436
 
 # ---- the host door's family calls (core/seam_door_family.mojo)
-#: RadiusNeighborsClassifier's outlier_label block (neighbors/member_outlier_label.mojo `outlier_label_block`):
+#: RadiusNeighborsClassifier's outlier_label block (cluster/member_outlier_label.mojo `outlier_label_block`):
 #: addresses [record, classes, the caller's List[Int32]], ints [seam, codes_count, outputs]. Once per such fit.
 comptime SEAM_OUTLIER_LABEL_BLOCK = 440
 #: TargetEncoder's cv splits of one fit_transform (x_prep/prep_target_splits.mojo `prep_target_splits`): addresses

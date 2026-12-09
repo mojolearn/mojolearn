@@ -126,7 +126,7 @@ from randstreams.member_route_rows_p3rand import p3rand_route_serves, p3rand_rou
 # lane N-FCST: ForecastX (58) (its row depends on the kind; AutoARIMA's and ProphetForecaster's members by kind)
 from tsa.forecast_x_rows import forecast_x_route_serves, forecast_x_route
 # lane N-GRAPH: Graph (59)
-from x_neighbors.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
+from cluster.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
 # lane N-SIGSPEC: Signal (60), Fft (61)
 from signal.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
 # lane NEW-BIOMED: Biomed (73)

@@ -314,7 +314,7 @@ from x_decomp.kpca_member_words import (
     KPCA_BLOCK_ROWS, KPCA_BLOCK_VALUES, KPCA_BLOCK_VECTORS, KPCA_BLOCK_COLUMNS, KPCA_BLOCK_TOTAL,
     KPCA_BLOCK_GAMMA, KPCA_QUERY_CURRENT, KPCA_FIT_ALPHAS, KPCA_QUERY_WORDS,
 )
-from x_neighbors.pcs_native_api import PCSFitPlan, PCSNativeDriver, pcs_options, pcs_feature_width
+from cluster.pcs_native_api import PCSFitPlan, PCSNativeDriver, pcs_options, pcs_feature_width
 from neighbors.chi2_run import (
     Achi2FitRequest, Achi2Request, achi2_fit_run, achi2_interval_check, achi2_transform_run, achi2_csr_run,
     Schi2FitRequest, Schi2Request, schi2_fit_run, schi2_check_run, schi2_transform_run,
@@ -355,9 +355,9 @@ from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_
 from neighbors.neighbors_graph_run import xn_svgp_gamma, xn_svgp_zero_denominator
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
 # the kind words (and LabelPropagation / LabelSpreading's LP_MARKER_WORD) moved unchanged to
-# x_neighbors/xneighbors_kinds.mojo (lane untangle-series-stats, 2026-12-09: a layering leaf the meta vote admission
+# cluster/xneighbors_kinds.mojo (lane untangle-series-stats, 2026-12-09: a layering leaf the meta vote admission
 # reads); imported back here, so every importer of them from this module keeps them
-from x_neighbors.xneighbors_kinds import (
+from cluster.xneighbors_kinds import (
     XNEIGHBORS_KIND_NEAREST_CENTROID, XNEIGHBORS_KIND_LOF, XNEIGHBORS_KIND_OCSVM, XNEIGHBORS_KIND_KERNEL_PCA,
     XNEIGHBORS_KIND_PCS, XNEIGHBORS_KIND_ACHI2, XNEIGHBORS_KIND_SCHI2, XNEIGHBORS_KIND_LABEL_PROPAGATION,
     XNEIGHBORS_KIND_LABEL_SPREADING, XNEIGHBORS_KIND_IMPUTER, XNEIGHBORS_KIND_SVGP, XNEIGHBORS_KIND_PAGERANK,
@@ -476,7 +476,7 @@ comptime LP_BLOCK_TRANSDUCTION = MEMBER_BLOCK_FAMILY + 2
 comptime LP_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 3
 comptime _LP_BLOCKS = 4
 comptime _LP_WORDS = 14
-# LP_MARKER_WORD (word [13], the unlabeled marker): x_neighbors/xneighbors_kinds.mojo (imported above)
+# LP_MARKER_WORD (word [13], the unlabeled marker): cluster/xneighbors_kinds.mojo (imported above)
 #: LabelPropagation / LabelSpreading's word [11] (lane typed-core-L4 wave 5; family-local bits, 0 for every
 #: earlier caller): THE PUBLIC ADAPTER'S WORDS (bindings/xneighbors_public_door.mojo, section
 #: "LabelPropagation / LabelSpreading"). LP_CODES_ADMITTED: the codes are the caller's own encoder's (every code
