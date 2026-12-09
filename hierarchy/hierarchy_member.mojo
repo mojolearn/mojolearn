@@ -97,11 +97,11 @@ from cluster.cfb_agglo_run import (
     agglo_zero_rows_request, agglo_check_requested_clusters, agglo_cluster_request, agglo_publishes_distances,
     agglo_cut_counts, agglo_fitted_clusters, agglo_x_predicts, AGGLO_PREDICT_RULE_TEXT, AGGLO_NO_PREDICTION_DATA_TEXT,
 )
-from core.agglo_native_api import (
+from hierarchy.agglo_native_api import (
     AggloSolverDriver, AggloSolverScratch, agglo_reference_request, agglo_query_request, agglo_resident_query,
     AggloClusterDriver, AggloClusterScratch, AggloZeroRowsDriver, AggloZeroRowsScratch,
 )
-from core.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, AggloOptions, agglo_tree_plan, agglo_predicts
+from hierarchy.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, AggloOptions, agglo_tree_plan, agglo_predicts
 from core.cluster_member_words import (
     member_words_f32_slots, member_words_byte_slots, member_words_take_f32, member_words_take_text,
 )
@@ -133,7 +133,7 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from hierarchy.solver_descriptor_schema import HIERARCHY_SOLVER_CAPABILITIES, HIERARCHY_SOLVER_CAP_FOLD_X
 from hierarchy.cluster_descriptor_schema import HIERARCHY_CLUSTER_CAPABILITIES, HIERARCHY_CLUSTER_CAP_FOLD_X
 from core.arena_cache_run import arena_cache_free, arena_store_read
-from core.hierarchy_connectivity_plan import (
+from hierarchy.hierarchy_connectivity_plan import (
     HierarchyConnectivityPlan, connectivity_descriptor,
 )  # lane sparse2: a sparse connectivity keyword array's edge triples (Python-free; the Python door's own plan)
 

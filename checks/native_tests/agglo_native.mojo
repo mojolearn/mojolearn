@@ -14,7 +14,7 @@ from std.math import isfinite
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from dbscan.dbscan_native_api import DBSCANNativeDriver, DBSCANQueryRequest, dbscan_native_v1
-from core.agglo_native_api import (
+from hierarchy.agglo_native_api import (
     AggloSolverDriver,
     AggloClusterDriver,
     AggloZeroRowsDriver,

@@ -10,8 +10,8 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from dbscan.dbscan_native_api import DBSCANNativeDriver, DBSCAN_MODE
-from core.agglo_native_api import AggloSolverScratch, AggloClusterScratch, AggloZeroRowsScratch
-from core.agglo_native_state import AggloOptions, AggloReferenceKey, AggloReferenceState, agglo_linkage_code, agglo_metric_code, agglo_connectivity_code, agglo_predicts, agglo_tree_plan, AGGLO_PAIRWISE_MAX_ROWS, AGGLO_FULL_AUTO, AGGLO_FULL_FALSE, AGGLO_FULL_TRUE
+from hierarchy.agglo_native_api import AggloSolverScratch, AggloClusterScratch, AggloZeroRowsScratch
+from hierarchy.agglo_native_state import AggloOptions, AggloReferenceKey, AggloReferenceState, agglo_linkage_code, agglo_metric_code, agglo_connectivity_code, agglo_predicts, agglo_tree_plan, AGGLO_PAIRWISE_MAX_ROWS, AGGLO_FULL_AUTO, AGGLO_FULL_FALSE, AGGLO_FULL_TRUE
 
 comptime AGGLO_STATE_FIXTURES = 103
 

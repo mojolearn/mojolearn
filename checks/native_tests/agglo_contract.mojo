@@ -12,7 +12,7 @@ from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from neighbors.neighbors_native_driver import XnDriver
-from core.agglo_native_api import AggloSolverDriver, AggloClusterDriver, AggloZeroRowsDriver, AggloSolverRequest, AggloClusterRequest, AggloZeroRowsRequest, agglo_reference_request, agglo_query_request, agglo_resident_query
+from hierarchy.agglo_native_api import AggloSolverDriver, AggloClusterDriver, AggloZeroRowsDriver, AggloSolverRequest, AggloClusterRequest, AggloZeroRowsRequest, agglo_reference_request, agglo_query_request, agglo_resident_query
 from hierarchy.solver_descriptor_schema import HIERARCHY_SOLVER_LINKAGE
 from hierarchy.cluster_descriptor_schema import HIERARCHY_CLUSTER_FIT
 from x_neighbors.descriptor_schema import xn_operation_id

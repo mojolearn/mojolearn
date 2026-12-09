@@ -177,7 +177,7 @@ from hierarchy.solver_descriptor_device import hierarchy_solver_device_v1
 from hierarchy.cluster_descriptor_schema import HIERARCHY_CLUSTER_OPERATIONS
 from hierarchy.cluster_descriptor_host import hierarchy_cluster_host_v1
 from hierarchy.cluster_descriptor_device import hierarchy_cluster_device_v1
-from core.agglo_native_state import AggloOptions
+from hierarchy.agglo_native_state import AggloOptions
 # Spectral (30)
 from spectral.spectral_member import spectral_member_v2
 from spectral.spectral_native_api import SpectralDriver, SPECTRAL_CAPABILITIES, SPECTRAL_NATIVE_COUNT, SPECTRAL_CAP_DENSE

@@ -59,7 +59,7 @@ from mixture.mixture_door_run import bgmm_entry_ints, bgmm_entry_floats
 from x_cluster.bgmm_native_host import bgmm_native_host_v1
 from hdbscan.hdbscan_fit_api import HdbscanFitDriver, HdbscanFitOptions, HdbscanFitRequest, HdbscanFitPlan
 from hdbscan.native_fit_host import hdbscan_fit_host_v1
-from core.agglo_native_api import (
+from hierarchy.agglo_native_api import (
     AggloSolverDriver, AggloClusterDriver, AggloSolverRequest, AggloClusterRequest, AggloSolverScratch,
     AggloClusterScratch,
 )
