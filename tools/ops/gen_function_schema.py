@@ -2461,6 +2461,10 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.families_of = %d" % (v, names.index(o["state_family"])))
         if o.get("dtype") == "U8" and o.get("text") in TEXT_FORM_CODES:
             out.append("    %s.text_form = %d" % (v, TEXT_FORM_CODES[o["text"]]))
+        elif o.get("kind") == "scalar" and o.get("text") == "bool":
+            # lane thin6-core (item 1): a scalar flag the core answers as MOJOLEARN_DTYPE_BOOL (function_route.mojo
+            # sizing, function_call.mojo's result-object field); was every adapter's bool_outputs map
+            out.append("    %s.text_form = %d" % (v, TEXT_FORM_CODES["bool"]))
         if isinstance(o.get("split_by"), str) and o["split_by"] in names:
             out.append("    %s.split_by = %d" % (v, names.index(o["split_by"])))
             ends = o.get("split_ends")

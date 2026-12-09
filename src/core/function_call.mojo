@@ -2740,6 +2740,11 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 # every scalar field as float64, so an int field such as OptimizeResult.nit read back as a double)
                 var bytes = List[UInt8](length=8, fill=UInt8(0))
                 MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = raw
+                if o.text_form == FUNCTION_TEXT_BOOL:
+                    # lane thin6-core (item 1): a scalar flag ("text": "bool") is a one-byte BOOL field, 0 false (was
+                    # every adapter's bool_outputs map); the sizing answers it MOJOLEARN_DTYPE_BOOL too
+                    bytes = List[UInt8](length=1, fill=UInt8(1) if value != 0.0 else UInt8(0))
+                    raw_dtype = MEMBER_BOOL
                 kept.append(ResultArray(o.name.copy(), raw_dtype, 0, 1, 0, bytes^))
             if to_values:
                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[scalar] = value

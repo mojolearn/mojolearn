@@ -2868,7 +2868,8 @@ def function_lines(f, def_name=None):
         # lane parity-wiring: the RESULT as Python's dict / SimpleNamespace of its fields
         extra.append("python_result=%r" % f["python_result"])
     forms = {o["name"]: {k: o[k] for k in FUNCTION_OUTPUT_FORMS
-                         if k in o and (k != "text" or o.get("kind") == "scalar" or o[k] == "json_tuple")}
+                         # (lane thin6-core, item 1: a scalar's "text": "bool" is the core's BOOL dtype now)
+                         if k in o and (k != "text" or o[k] == "json_tuple")}
              for o in f["outputs"]}
     forms = {k: v for k, v in forms.items() if v}
     if forms:

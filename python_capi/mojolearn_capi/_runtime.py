@@ -6797,7 +6797,10 @@ def _function_call(f, arrays, values, outs=()):
                     if s_dtypes[k] >= 0:
                         # (lane wiring-core, parity-main G02 W10: an I64 scalar is Python's int, as the old functions
                         # returned it; the value word holds it exactly below 2**53)
-                        outputs[k] = int(values_out[scalar]) if s_dtypes[k] == DTYPE_I64 else values_out[scalar]
+                        # (lane thin6-core, item 1: a flag the core answers MOJOLEARN_DTYPE_BOOL is Python's bool; was
+                        # the manifest's "text": "bool" form read below)
+                        outputs[k] = int(values_out[scalar]) if s_dtypes[k] == DTYPE_I64 else (
+                            values_out[scalar] != 0.0 if s_dtypes[k] == _W["DTYPE_BOOL"] else values_out[scalar])
                     scalar += 1
                 elif dsts[k] is not None:
                     outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
@@ -6865,9 +6868,8 @@ def _function_call(f, arrays, values, outs=()):
             elif form.get("text") == "json_tuple":
                 # (parity-main G03 W7: numeric_profiles' JSON array as Python's tuple)
                 outputs[k] = tuple(outputs[k]) if isinstance(outputs[k], list) else outputs[k]
-            elif form.get("text") == "bool" and f.out_kinds[k] == OUTPUT_KIND_SCALAR:
-                # (a scalar I64 flag, has_fused / is_packed: parity-main G14 W3; a U8 output's "bool" is `texts`')
-                outputs[k] = bool(outputs[k].reshape(-1)[0] if hasattr(outputs[k], "reshape") else outputs[k])
+            # (Deleted, lane thin6-core item 1: the "text": "bool" scalar flag's bool(); the core answers it
+            # MOJOLEARN_DTYPE_BOOL, read as Python's bool above)
     names = f.out_names
     # (Deleted, lane thin6-core item 1: the `containers` wrap by `_contain` and the "python_nested" tuple of tuples;
     # the core answers both nested, core/function_call.mojo `_contain_outputs`, read above by `_nested_output`)

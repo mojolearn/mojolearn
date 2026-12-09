@@ -15,9 +15,10 @@ independent units, run by TestSuite (each its own case).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I32
-from core.function_call import _nest_outputs
-from core.function_route import function_find, function_plan_at
+from core.member_abi import MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I32, MEMBER_BOOL
+from core.function_call import _nest_outputs, FunctionView
+from core.function_route import function_find, function_plan_at, function_sizes
+from core.member_schema_types import SchemaValue
 from core.result_store import (
     ResultArray, RESULT_NESTING, RESULT_NESTING_FORMS, RESULT_NESTING_COUNTS, RESULT_FORM_LIST, RESULT_FORM_TUPLE,
 )
@@ -160,6 +161,13 @@ def test_npde_tests_named() raises:
     except error:
         refused = "for its 11 names" in String(error)
     require(refused, "ten values for eleven names are not refused")
+
+
+def test_scalar_flag_is_bool() raises:
+    """linalg_fast.has_fused's `available` ("text": "bool"): sized as MOJOLEARN_DTYPE_BOOL (was each adapter's map)."""
+    var id = function_find(String("linalg_fast.has_fused"))
+    var sizes = function_sizes(id, List[String](), List[SchemaValue](), List[String](), List[FunctionView]())
+    require(sizes[1] == MEMBER_BOOL, "has_fused's flag is sized as dtype " + String(sizes[1]) + ", not BOOL")
 
 
 def test_index_base_none_stays() raises:
