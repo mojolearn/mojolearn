@@ -1891,6 +1891,17 @@ def function_lines(f, scope_names, scope, mode=None):
         by_key += ", {%s}" % ", ".join(forms)
     out.append("    static const detail::FunctionTable table(%s%s);  // found once per process" % (cstr(f["path"]),
                                                                                                 by_key))
+    if mode == "array" and not dst_params:
+        # thin-g1 audit: only a float32 / float64 / int32 / int64 array is the source's own array path (Python's, the
+        # Rust and Go runtimes'); any other array (a bool one) is ONE ARRAY node of a TREE, as it was before the lane
+        src = argname[filled[0]]
+        out.append("    if (%s.dtype() != MOJOLEARN_DTYPE_F32 && %s.dtype() != MOJOLEARN_DTYPE_F64 && "
+                   "%s.dtype() != MOJOLEARN_DTYPE_I32 && %s.dtype() != MOJOLEARN_DTYPE_I64) {" % ((src,) * 4))
+        # (the TREE overload is defined just below: declared here, at block scope, for this one call)
+        out.append("        %s %s(const Value &, %sconst Keywords &);" % (ret, name,
+                                                                       "const %s &, " % struct if struct else ""))
+        out.append("        return %s(Value::array_item(%s)%s, keywords);" % (name, src, ", params" if struct else ""))
+        out.append("    }")
     if mode == "tree":
         # ONE TREE of the value (held for the call: the pack borrows its node words), its arrays the items list
         out.append("    const Value tree_ = Value::tree_of(%s);" % tree_arg)

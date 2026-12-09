@@ -187,6 +187,25 @@ def _fn_text(outputs):
     return cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
 
 
+def test_tree_filled_digest_has_an_array_and_a_tree_overload():
+    # lane adapters-thin (K5) and the thin-g1 audit: a float / int array is the source array itself; any other array
+    # (a bool one) goes as ONE ARRAY node of a TREE through the Value overload; any value as ONE TREE plus its items
+    d = {"path": "digest_value", "name": "digest_value", "module": "", "doc": "D.",
+         "signature": [{"name": "value", "array": True}],
+         "arrays": [{"name": "value", "dtypes": ["F32"], "optional": True, "none_positional": True},
+                    {"name": "items", "dtypes": ["F32"], "list": True, "adapter_filled": "value"}],
+         "params": [{"name": "structure", "value": "str|None", "adapter_filled": "value", "tree_structure": True}],
+         "outputs": [{"name": "value", "kind": "data", "dtype": "F64", "shape": "[n]"}]}
+    top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
+    text = cpp.functions_hpp(manifest([], functions=[d]), top, {"mojolearn": top})
+    assert "digest_value(const Input &value, const Keywords &keywords = Keywords())" in text
+    assert "digest_value(const Value &value, const Keywords &keywords = Keywords())" in text
+    assert "value.dtype() != MOJOLEARN_DTYPE_I64) {" in text
+    assert "        return digest_value(Value::array_item(value), keywords);" in text
+    assert "    const Value tree_ = Value::tree_of(value);" in text
+    assert 'values.add("structure", tree_);' in text
+
+
 def test_round2_bool_outputs():
     text = _fn_text([{"name": "ok", "kind": "scalar", "dtype": "I64", "text": "bool"},
                      {"name": "n", "kind": "scalar", "dtype": "I64"}])
