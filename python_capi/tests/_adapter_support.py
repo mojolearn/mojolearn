@@ -27,7 +27,7 @@ except ImportError:  # a checkout without an install: the source package, its li
     INSTALLED = False
 
 #: the reason a child-process test skips in a checkout without an install
-NEEDS_INSTALL = "needs the installed package (pip install the wheel, or pip install -e python_capi)"
+NEEDS_INSTALL = "needs the installed package (pip install the wheel)"
 
 
 def adapter(name):
@@ -54,20 +54,24 @@ def csr_parts(graph):
 
 
 def same_csr(a, b):
-    """The same CSR graph: equal indptr and indices (as int64) and the same data bytes."""
+    """The same CSR graph: the same shape (when both carry one, as the old tests' _same_csr compared it), equal indptr
+    and indices (as int64) and the same data bytes."""
     import numpy as np
+    if hasattr(a, "shape") and hasattr(b, "shape") and tuple(a.shape) != tuple(b.shape):
+        return False
     pa, pb = csr_parts(a), csr_parts(b)
     return (same(np.asarray(pa[0]).astype(np.int64), np.asarray(pb[0]).astype(np.int64))
             and same(np.asarray(pa[1]).astype(np.int64), np.asarray(pb[1]).astype(np.int64))
             and same(pa[2], pb[2]))
 
 
-def child(code, tmp_path):
+def child(code, tmp_path, env=None):
     """Run `code` in a fresh interpreter that imports the INSTALLED package: no PYTHONPATH, the working directory an
-    empty temporary one (so no source tree is importable). Skips in a checkout without an install."""
+    empty temporary one (so no source tree is importable); `env`: extra environment variables. Skips in a checkout
+    without an install."""
     if not INSTALLED:
         pytest.skip(NEEDS_INSTALL)
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", **(env or {}))
     env.pop("PYTHONPATH", None)
     return subprocess.run([sys.executable, "-c", code], cwd=str(tmp_path), env=env, capture_output=True, text=True,
                           timeout=600)

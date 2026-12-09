@@ -38,12 +38,13 @@ def artifact(tmp_path_factory):
 def run_case(artifact, imports, body, tmp_path):
     # the child imports what a user imports (no PYTHONPATH, an empty working directory: _adapter_support.child)
     code = imports + f"""
-import sys, types
-program =mojolearn.import_model({str(artifact)!r}, numeric_mode='identical')
+import pathlib, sys, types
+assert pathlib.Path(mojolearn.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix)), mojolearn.__file__
+program = mojolearn.import_model({str(artifact)!r}, numeric_mode='identical')
 x = torch.arange(6, dtype=torch.float32).reshape(2, 3)
 expected = x + 2
 """ + body
-    result = child(code, tmp_path)
+    result = child(code, tmp_path, env={"MOJOLEARN_NUMERIC_MODE": "identical"})
     assert result.returncode == 0, result.stdout + result.stderr
 
 
