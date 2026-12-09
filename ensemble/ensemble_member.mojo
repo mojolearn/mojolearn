@@ -259,6 +259,7 @@ from core.member_families import (
 )
 from core.member_families import MEMBER_FAMILY_GBDT  # old-python-core r2 F13: RFE's y words per base
 from core.member_abi import MEMBER_IGNORES_Y
+from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2, seam_score_r2_weighted
 from core.member_notices import member_notices_take
 from core.host_finite_scan import host_all_finite_f32
 from ensemble.member_unit_classes import member_unit_recode_rows
@@ -5773,7 +5774,11 @@ def _rfe_mask(slot: _SlotPtr) -> Int:
     if slot[].kind == META_RFE_CLASSIFIER:
         mask |= MEMBER_CAN_CLASSIFIER
     var base = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0
-    mask |= base & (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE | MEMBER_CAN_SAMPLE_WEIGHT)
+    mask |= base & (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION | MEMBER_CAN_SAMPLE_WEIGHT)
+    # lane smoke-rest: RFE.score is estimator_.score on the kept columns; a base whose member has no SCORE of its own
+    # (LinearDiscriminantAnalysis: its schema composes accuracy in the core) is scored by its PREDICT and the core's
+    # accuracy / R^2 (`_rfe_score_composed`), so every RFE answers SCORE
+    mask |= MEMBER_CAN_SCORE
     if (base & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0:
         mask |= MEMBER_GIL_DOOR
     if len(slot[].words) == META_RFE_WORDS and slot[].words[META_RFE_SCOPE] != 0.0:
@@ -5924,6 +5929,47 @@ def _rfe_block(slot: _SlotPtr, call: _CallPtr, name: String) raises -> List[Floa
     return block^
 
 
+def _rfe_score_composed(slot: _SlotPtr, call: _CallPtr, block: List[Float32], n: Int, k: Int) raises -> Float64:
+    """RFE.score over a base with no member SCORE (lane smoke-rest): the base's PREDICT on the kept columns `block`
+    (n x k), then the core's accuracy (the classifier kind: y the caller's int32 codes, the door's labelled path) or
+    R^2 (the regressor kind: y float32), weighted when the call gives sample_weight, as the core scores the base
+    class itself (core/member_host_door.mojo `_score_composed`). One predict and one metric pass per call."""
+    var classifier = slot[].kind == META_RFE_CLASSIFIER
+    var y = call[].y
+    if not y.dense_host(MEMBER_I32 if classifier else MEMBER_F32) or y.rows != n:
+        raise Error("TypeError: an RFE member scores y as one dense host column of " + (
+            String("int32 class codes") if classifier else String("float32 targets")) + " of the call's rows")
+    var weighted = call[].weights.rows > 0
+    if weighted and not call[].weights.dense_host(MEMBER_F32):
+        raise Error("TypeError: an RFE member reads sample_weight as one dense host float32 column")
+    var plan = slot[].plans[0].copy()
+    var predict = member_call_of(plan, slot[].states[0])
+    predict.x = MemberMatrix(Int(block.unsafe_ptr()), n, k)
+    if classifier:
+        var codes = List[Int32](length=max(n, 1), fill=Int32(0))
+        predict.dst = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
+        _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+        var value: Float64
+        if weighted:
+            value = seam_score_accuracy_weighted(y.data, Int(codes.unsafe_ptr()), n, slot[].classes,
+                                                 call[].weights.data)
+        else:
+            value = seam_score_accuracy(y.data, Int(codes.unsafe_ptr()), n)
+        _ = len(codes)  # read by the metric above
+        return value
+    var pred = List[Float32](length=max(n, 1), fill=Float32(0.0))
+    predict.dst = MemberMatrix(Int(pred.unsafe_ptr()), n, 1, MEMBER_F32)
+    _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+    var r2: Float64
+    if weighted:
+        r2 = seam_score_r2_weighted(y.data, Int(pred.unsafe_ptr()), n, 1, call[].weights.data)
+    else:
+        r2 = seam_score_r2(y.data, Int(pred.unsafe_ptr()), n)
+    _ = len(pred)  # read by the metric above
+    _ = len(plan.params)  # the predict's call read the plan's words
+    return r2
+
+
 def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """RFE.predict / predict_proba / decision_function / score / transform: the kept columns of X, then the
     final estimator's own call on them (`self.estimator_.<op>(self.transform(X)[, y])`); transform writes
@@ -5944,11 +5990,17 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         member_unsupported(name, operation)
     if operation == MEMBER_OP_DECISION and (mask & MEMBER_CAN_DECISION) == 0:
         member_unsupported(name, operation)
-    if operation == MEMBER_OP_SCORE and (mask & MEMBER_CAN_SCORE) == 0:
-        member_unsupported(name, operation)
     var block = _rfe_block(slot, call, name)
     var n = call[].x.rows
     var k = len(slot[].rfe_columns)
+    if operation == MEMBER_OP_SCORE:
+        var base_mask = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0
+        if (base_mask & MEMBER_CAN_SCORE) == 0:
+            # lane smoke-rest (smoke 17b5d89640 identity.x-prep-score-edges-rfe-methods: "a RFE member has no score"):
+            # the base's score composed from its PREDICT, as the core scores that class (`_rfe_mask`). Once per call
+            call[].value = _rfe_score_composed(slot, call, block, n, k)
+            _ = len(block)  # read by the base's predict above
+            return
     if operation == MEMBER_OP_TRANSFORM:
         if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != n or call[].dst.cols != k:
             raise Error("TypeError: an RFE member writes transform as dense host float32 rows of its "
