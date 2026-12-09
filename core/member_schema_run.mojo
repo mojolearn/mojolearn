@@ -703,6 +703,9 @@ def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: 
             return -1
         return read.rows * read.cols
     if a.source != SCHEMA_ATTR_LIST and not state_list:
+        if a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) > 1:
+            # lane labels-2d: a multi-output fit's classes_ is scikit-learn's list, one item per output (its classes)
+            return len(record.labels)
         if (a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) > 0
                 and record.labels[0].is_text()):
             return record.labels[0].count()  # TEXT classes_ read item by item (lane P3-W1B)
@@ -746,6 +749,9 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
             + String(count) + " items, item " + String(item) + " was asked)")
     ref a = e.attributes[which]
     if a.source == SCHEMA_ATTR_LABELS:
+        if len(record.labels) > 1:
+            # lane labels-2d: output `item`'s classes of a multi-output fit (numeric: TEXT labels are one column)
+            return SchemaAttributeRead(record.labels[item].words.copy(), record.labels[item].dtype)
         return _text_read(record.labels[0].text_item(item))  # one TEXT class, NUL-ended (lane P3-W1B)
     if a.has_none_sentinel:
         # lane core-labels-out (NOT_IN_CORE row 9): entry `item` of an OPTIONAL integer list: Python's None (rows 0,
