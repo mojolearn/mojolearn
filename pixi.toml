@@ -1547,12 +1547,17 @@ python-build = "*"
 twine = "*"
 
 [feature.pkg.pypi-dependencies]
+# LIEF is a BUILD tool of the stage OWNED HOST MATH (tools/ops/host_math.py, lane host-math 2026-12-09, restored from
+# the old bindings/portable_math/stage.py): it renames the libm imports of every identical library and every bundled
+# Mojo runtime library to libMojolearnMath's. tools/ops/capi_build.sh, capi_split.py and capi_wheel.py pack run it
+# under this environment's Python (`pixi install --locked -e pkg`; tools/ops/host_math.py require finds it). Never a
+# runtime dependency, never bundled.
 lief = "==1.0.0"
 
 # The old package's Linux pack task (pack-linux-wheel, bindings/linux/pack_wheel.py) is gone (lane
-# old-python-release, 2026-12-08): the released wheels are written by tools/ops/capi_wheel.py, which needs no lief
-# and no setuptools. OWED with the next pixi.lock update (dependencies change the lock; a lane cannot regenerate it):
-# this feature's lief, python-build and twine pins, kept until then so `pixi install --locked` still matches.
+# old-python-release, 2026-12-08): the released wheels are written by tools/ops/capi_wheel.py, which needs no
+# setuptools. OWED with the next pixi.lock update (dependencies change the lock; a lane cannot regenerate it): this
+# feature's python-build and twine pins, kept until then so `pixi install --locked` still matches. lief stays (above).
 
 # NVIDIA's gbm-bench harness (bench/external/), which needs pandas and
 # LightGBM on top of what `bench` has. A SEPARATE feature, not additions to
