@@ -22,10 +22,13 @@ from core.native_archive_reader import (
     ARCHIVE_FOREST_LEFT, ARCHIVE_FOREST_LEAVES, ARCHIVE_FOREST_CLASSES, ARCHIVE_FOREST_FEATURES, ARCHIVE_FOREST_TREES,
     ARCHIVE_FOREST_OUTPUTS, ARCHIVE_FOREST_DEPTH_CAP, ARCHIVE_FOREST_MAX_DEPTH, ARCHIVE_FOREST_MAX_FEATURES,
 )
-from core.native_archive_writer import native_archive_forest_members, native_archive_iforest_members
+from core.native_archive_writer import native_archive_forest_members, native_archive_iforest_members, archive_add_named
 from core.native_archive_write import NativeArchiveMember, archive_string
-from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32
+from core.member_abi import (
+    MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_BLOCK_FEATURE_IMPORTANCES,
+)
 from core.member_schema_state import MemberSchemaRecord
+from core.archive_member_module import archive_params_text, archive_put_params
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_word, archive_word_int,
     archive_is_fast, archive_f64_at, archive_fitted, archive_c_refusal, archive_saved_text, archive_block_of,
@@ -36,6 +39,12 @@ from core.archive_member_common import (
 
 def _no_tables() -> List[List[String]]:
     return List[List[String]]()
+
+
+#: the forest member's out-of-bag blocks (ensemble/forest_member_run.mojo FM_BLOCK_OOB / FM_BLOCK_OOB_SCORE: the
+#: outputs rows x columns float64 and the score, one float64 word), named here as the member's ABI words
+comptime _FM_BLOCK_OOB = MEMBER_BLOCK_FAMILY + 5
+comptime _FM_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 6
 
 
 comptime _GROVES_SUFFIX: StaticString = "-parallel-groves-1"
@@ -74,7 +83,75 @@ def archive_save_forest(plan: MemberPlan, record: MemberSchemaRecord, state: Int
         meta.append(Int(archive_f64_at(scalars, 8, est)))
         meta.append(Int(archive_f64_at(scalars, 9, est)))
         meta.append(Int(archive_f64_at(scalars, 10, est)))
-    return native_archive_forest_members(admitted^, est, extra, groves, meta)
+    var file = native_archive_forest_members(admitted^, est, extra, groves, meta)
+    _add_fitted_rest(file, plan, record, state)
+    return file^
+
+
+# lane fix-trees-meta (smoke 2afcec3334: 205 tree lanes refused "the model file's save and load answer digest X, the
+# fitted state Y"; lanes with different settings loaded to ONE digest): the forest and GBDT files held the model arrays
+# only, so a loaded state had the class's default settings and no feature_importances_ / out-of-bag attributes, and
+# its member digest (core/member_digest.mojo: the fitted attributes and the settings) was another than the fitted
+# state's. The files now also hold the record's construct values (`params`, the module file's text:
+# core/archive_member_module.mojo `archive_params_text`) and the hashed fitted attributes the fit kept: the loaded
+# state answers what the saved one answered. A file without them (an older save) loads as before. Once per save or
+# load; nothing per row.
+
+def _held_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    """Block `block` of the fitted state as a host view, or an empty view when the member answers AttributeError (the
+    fit kept no such output: no importances, no out-of-bag outputs)."""
+    try:
+        return archive_block(plan, state, block, String(""))
+    except error:
+        if String(error).startswith("AttributeError:"):
+            return MemberMatrix()
+        raise error^
+
+
+def _add_fitted_rest(mut file: List[NativeArchiveMember], plan: MemberPlan, record: MemberSchemaRecord,
+                     state: Int) raises:
+    """The forest file's `params` and, when the fit kept them, `feature_importances` <f4 (d,), `oob` <f8 (rows, cols)
+    and `oob_score` <f8 (1,), each at its name's place."""
+    archive_add_named(file, archive_string(String("params"), archive_params_text(record, False)))
+    var imp = _held_view(plan, state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
+    if imp.given() and imp.rows * imp.cols > 0:
+        archive_add_named(file, archive_view_member(String("feature_importances"), imp, [imp.rows * imp.cols]))
+    var score = _held_view(plan, state, _FM_BLOCK_OOB_SCORE)
+    if score.given() and score.rows * score.cols == 1:
+        var oob = _held_view(plan, state, _FM_BLOCK_OOB)
+        if oob.given() and oob.rows * oob.cols > 0:
+            archive_add_named(file, archive_view_member(String("oob"), oob, [oob.rows, oob.cols]))
+        archive_add_named(file, archive_view_member(String("oob_score"), score, [1]))
+
+
+def _member_at(members: List[NativeArchiveDecoded], name: String) -> Int:
+    """The index of member `name` in the file, -1 when the file has none."""
+    for i in range(len(members)):  # small-loop(the file's members, once per lookup)
+        if members[i].name == name:
+            return i
+    return -1
+
+
+def _load_fitted_rest(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], classifier: Bool) raises:
+    """The members `_add_fitted_rest` wrote, put back: the construct values, then the importances and out-of-bag
+    blocks (before the SCALARS block, which completes the import); an attribute the file does not hold is refused
+    after the load in Python's words, as before (`ArchiveLoad.not_held`)."""
+    if _member_at(members, String("params")) >= 0:
+        archive_put_params(load, archive_saved_text(members, String("params")))
+    var imp = _member_at(members, String("feature_importances"))
+    if imp >= 0:
+        load.block(archive_block_of(MEMBER_BLOCK_FEATURE_IMPORTANCES, members[imp], 1, members[imp].layout.count))
+    else:
+        load.not_held(String("feature_importances_"))
+    var score = _member_at(members, String("oob_score"))
+    var oob = _member_at(members, String("oob"))
+    if score >= 0 and oob >= 0 and len(members[oob].layout.shape) == 2:
+        load.block(archive_block_of(_FM_BLOCK_OOB, members[oob], members[oob].layout.shape[0],
+                                    members[oob].layout.shape[1]))
+        load.block(archive_block_of(_FM_BLOCK_OOB_SCORE, members[score], 1, 1))
+    else:
+        load.not_held(String("oob_score_"))
+        load.not_held(String("oob_decision_function_") if classifier else String("oob_prediction_"))
 
 
 def archive_load_forest(members: List[NativeArchiveDecoded], tag: String) raises -> ArchiveLoad:
@@ -111,6 +188,7 @@ def archive_load_forest(members: List[NativeArchiveDecoded], tag: String) raises
     ref leaves = members[plan.blocks[ARCHIVE_FOREST_LEAVES]]
     var leaf_rows = leaves.layout.count // outputs if outputs > 0 else 0
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 4, leaves, leaf_rows, outputs))
+    _load_fitted_rest(load, members, classifier)  # lane fix-trees-meta: settings, importances, out-of-bag
     var scalars: List[Float64] = [Float64(features), Float64(trees), Float64(nodes), Float64(outputs),
                                   Float64(outputs) if classifier else 0.0]
     if extra:
@@ -131,12 +209,9 @@ def archive_load_forest(members: List[NativeArchiveDecoded], tag: String) raises
             raise Error("mojolearn: the model bytes hold a " + saved + " with no classes member")
         load.classes = outputs
         archive_load_classes(load, members[classes])
-    # (lane AUDIT-P3-S1) the forest file holds the five model arrays and meta only: the loaded Python model has no
-    # feature_importances_ and no out-of-bag attributes (bindings/host_archive_native_door.mojo:2082-2142 sets
-    # neither), so they are refused in its words after the load (each name the class's schema lists)
-    load.not_held(String("feature_importances_"))
-    load.not_held(String("oob_score_"))
-    load.not_held(String("oob_decision_function_") if classifier else String("oob_prediction_"))
+    # (lane AUDIT-P3-S1) an attribute the file does not hold (feature_importances_, the out-of-bag attributes) is
+    # refused in Python's words after the load (`_load_fitted_rest`, lane fix-trees-meta: a file that holds them
+    # restores them)
     load.fitted_shape(features, 1, outputs if classifier else 0)
     return load^
 

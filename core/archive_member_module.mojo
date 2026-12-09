@@ -32,7 +32,9 @@ THE FILE (one ZIP through the core's one writer `archive_zip_bytes`, members in 
                    n NONE (then its integer word: given or left out)
                    q NUMBERS (comma-separated float64 bits <TAB> comma-separated exact ints <TAB> integer word)
                    a ARRAY (cols <TAB> comma-separated float64 bits <TAB> comma-separated exact ints <TAB> integer word)
-                 any other kind is refused in words at the save
+                   d DICT (text keys joined by U+001F <TAB> float64 bits <TAB> exact ints <TAB> integer word)
+                 any other kind is refused in words at the save (the tree formats, which write the same text as their
+                 `params` member, leave it out instead: `archive_params_text`'s `strict`)
   import:  block_000 ... (each exported block's words, its dtype, shape [rows, cols]); blocks (int64: each block's
            NAME as the member's walk / the state_dict outputs give it, in import order); classes (a classifier);
            fitted_shape (int64 [features, outputs, classes] when the record keeps one)
@@ -57,7 +59,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_NAMED_ARRAYS,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_NAMED_ARRAYS,
 )
 from core.result_store import ResultArray
 from core.archive_member_common import (
@@ -162,8 +164,13 @@ def _plain(text: String) -> Bool:
     return text.find("\t") < 0 and text.find("\n") < 0
 
 
-def _params_text(record: MemberSchemaRecord) raises -> String:
-    """The record's construct values as the file's params text (module note)."""
+def archive_params_text(record: MemberSchemaRecord, strict: Bool) raises -> String:
+    """The record's construct values as the file's params text (module note). Shared (lane fix-trees-meta, smoke
+    2afcec3334: the trees' files held no settings, so a loaded forest or GBDT answered another member digest): the
+    tree formats write the same text as their `params` member (xtrees/archive_member_trees.mojo,
+    gbdt/archive_member_gbdt.mojo). `strict`: a value of a kind the text does not carry is refused in words (the
+    module file); False leaves it out (the tree formats, whose files held no settings before: a save never refused
+    for one). A DICT (GBDT's class_weights) is carried as `d`. Once per save."""
     var text = String(_HEADER) + "\n"
     for k in range(len(record.keys)):  # small-loop(the state's named values, once per save)
         var name = record.keys[k].copy()
@@ -188,7 +195,27 @@ def _params_text(record: MemberSchemaRecord) raises -> String:
         elif v.kind == SCHEMA_VALUE_ARRAY:
             line += ("a\t" + String(v.cols) + "\t" + _bits(v.numbers) + "\t" + _ints(v.exact) + "\t"
                 + String(Int(v.integer)))
+        elif v.kind == SCHEMA_VALUE_DICT:
+            # d DICT: the text keys joined by U+001F (empty: numeric keys, held in `numbers` as the value says) <TAB>
+            # the float64 bits <TAB> the exact ints <TAB> the integer word
+            var joined = String("")
+            var plain = True
+            for j in range(len(v.keys)):  # small-loop(a dict parameter's keys, once per save)
+                if j > 0:
+                    joined += chr(0x1F)
+                joined += v.keys[j]
+                if not _plain(v.keys[j]) or v.keys[j].find(chr(0x1F)) >= 0:
+                    plain = False
+            if not plain:
+                if strict:
+                    raise Error("ValueError: mojolearn " + record.name + ".save: parameter " + name + " holds a "
+                        + "dict key the file does not carry")
+                continue
+            line += ("d\t" + joined + "\t" + _bits(v.numbers) + "\t" + _ints(v.exact) + "\t"
+                + String(Int(v.integer)))
         else:
+            if not strict:
+                continue  # a tree format's file: a value of another kind is left out (docstring)
             raise Error("ValueError: mojolearn " + record.name + ".save: parameter " + name + " holds a value the "
                 + "module file does not carry")
         text += line + "\n"
@@ -220,8 +247,10 @@ def _bad_params(line: String) -> Error:
         + String(ARCHIVE_MODULE_FORMAT) + " does not write")
 
 
-def _put_params(mut load: ArchiveLoad, text: String) raises:
-    """The params text's values put back as the construction's named values (module note)."""
+def archive_put_params(mut load: ArchiveLoad, text: String) raises:
+    """The params text's values put back as the construction's named values (module note). Shared with the tree
+    formats (`archive_params_text`): a name the format's own load already put (a forest's inference_engine from its
+    tag, a GBDT's loss from its `loss` member) keeps that value and is not put twice. Once per load."""
     var lines = text.split("\n")
     for i in range(len(lines)):  # small-loop(the saved parameters, once per load)
         var line = String(lines[i])
@@ -233,6 +262,13 @@ def _put_params(mut load: ArchiveLoad, text: String) raises:
         var name = String(f[0])
         var kind = String(f[1])
         var value = String(f[2])
+        var already = False
+        for k in range(len(load.keys)):  # small-loop(the values the format's load put: a few)
+            if load.keys[k] == name:
+                already = True
+                break
+        if already:
+            continue
         if kind == "i":
             load.put(name, archive_value_int(atol(value)))
         elif kind == "f":
@@ -263,6 +299,18 @@ def _put_params(mut load: ArchiveLoad, text: String) raises:
             array.exact = _i64_list(String(f[4]))
             array.integer = Int64(atol(String(f[5])))
             load.put(name, array^)
+        elif kind == "d":
+            if len(f) < 6:
+                raise _bad_params(line)
+            var keys = List[String]()
+            if value.byte_length() > 0:
+                var items = value.split(chr(0x1F))
+                for j in range(len(items)):  # small-loop(the dict's keys)
+                    keys.append(String(items[j]))
+            var mapping = SchemaValue(SCHEMA_VALUE_DICT, _f64_list(String(f[3])), 0, keys^)
+            mapping.exact = _i64_list(String(f[4]))
+            mapping.integer = Int64(atol(String(f[5])))
+            load.put(name, mapping^)
         else:
             raise _bad_params(line)
 
@@ -334,7 +382,7 @@ def archive_save_module(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     var est = record.name.copy()
     if not archive_module_class(est):
         raise Error("AttributeError: '" + est + "' object has no attribute 'save'")
-    var params = _params_text(record)  # a value the file does not carry is refused before any block is read
+    var params = archive_params_text(record, True)  # a value the file does not carry is refused before any block is read
     if _delivers(est):
         return _save_deliver(plan, record, state, est, params)
     return _save_import(plan, record, state, est, params)
@@ -485,7 +533,7 @@ def _load_head(members: List[NativeArchiveDecoded], saved: String, how: String) 
             + String(ARCHIVE_MODULE_FORMAT) + " loads it by '" + how + "'")
     var load = ArchiveLoad(saved.copy())
     load.mode = archive_saved_mode(members)
-    _put_params(load, archive_saved_text(members, String("params")))
+    archive_put_params(load, archive_saved_text(members, String("params")))
     return load^
 
 

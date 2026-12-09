@@ -33,10 +33,11 @@ from core.native_archive_reader import (
     NativeArchivePlan, native_archive_public_gbdt_plan, native_archive_public_gbdt_meta,
     native_archive_public_gbdt_ctr, native_archive_public_gbdt_tail, ARCHIVE_GBDT_MODEL,
     ARCHIVE_GBDT_CATEGORY_MAP, ARCHIVE_GBDT_IMPORTANCES, ARCHIVE_GBDT_FEATURES, ARCHIVE_GBDT_SAVED_DIM,
-    ARCHIVE_GBDT_CLASSES, ARCHIVE_GBDT_BEST, ARCHIVE_GBDT_STOPPED,
+    ARCHIVE_GBDT_CLASSES, ARCHIVE_GBDT_BEST, ARCHIVE_GBDT_STOPPED, archive_f64,
 )
 from gbdt.native_archive_gbdt_text import native_archive_gbdt_dim  # lane split-seams-b (moved unchanged)
-from core.native_archive_writer import native_archive_gbdt_members, archive_f64_words
+from core.native_archive_writer import native_archive_gbdt_members, archive_f64_words, archive_add_named
+from core.archive_member_module import archive_params_text, archive_put_params
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_EXPORT_BYTES, MEMBER_BLOCK_SCALARS,
@@ -137,7 +138,24 @@ def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
         Int(archive_f64_at(scalars, 0, est)), Int(archive_f64_at(scalars, 1, est)), classes if classes > 0 else -1,
         Int(archive_f64_at(scalars, 4, est)), 1 if archive_f64_at(scalars, 5, est) != 0.0 else 0,
     ]
-    return native_archive_gbdt_members(admitted^, est, archive_is_fast(plan), meta, archive_f64_at(scalars, 3, est))
+    var file = native_archive_gbdt_members(admitted^, est, archive_is_fast(plan), meta, archive_f64_at(scalars, 3, est))
+    # lane fix-trees-meta (smoke 2afcec3334: 166 GBDT lanes refused "the model file's save and load answer digest X,
+    # the fitted state Y"): the file held no settings and no learning_rate_ / boosting_type_, so the loaded state
+    # answered another member digest (core/member_digest.mojo hashes both and the settings). Now `params` (the record's
+    # construct values, the module file's text: core/archive_member_module.mojo `archive_params_text`) and `fitted`
+    # <f8 [learning_rate_, boosting code] (SCALARS words 6 and 8); a file without them loads as before. Once per save
+    archive_add_named(file, archive_string(String("params"), archive_params_text(record, False)))
+    var fitted: List[Float64] = [archive_f64_at(scalars, 6, est), archive_f64_at(scalars, 8, est)]
+    archive_add_named(file, archive_f64_words(String("fitted"), fitted))
+    return file^
+
+
+def _member_at(members: List[NativeArchiveDecoded], name: String) -> Int:
+    """The index of member `name` in the file, -1 when the file has none."""
+    for i in range(len(members)):  # small-loop(the file's members, once per lookup)
+        if members[i].name == name:
+            return i
+    return -1
 
 
 def _text_words(member: NativeArchiveDecoded) raises -> ArchiveBlock:
@@ -174,6 +192,18 @@ def archive_load_gbdt(members: List[NativeArchiveDecoded], index: Int, saved: St
     load.mode = mode if mode >= 0 else 1
     if archive_schema_has(index, String("loss")):
         load.put(String("loss"), archive_value_text(plan.texts[0]))
+    # lane fix-trees-meta: the saved construct values (after the loss the file's own member gives) and the fitted
+    # learning rate and boosting code, when the file holds them (`archive_save_gbdt`)
+    var at_params = _member_at(members, String("params"))
+    if at_params >= 0:
+        archive_put_params(load, archive_saved_text(members, String("params")))
+    var learning_rate = 0.0
+    var boosting = 0.0
+    var at_fitted = _member_at(members, String("fitted"))
+    var held_rate = at_fitted >= 0 and members[at_fitted].layout.count == 2
+    if held_rate:
+        learning_rate = archive_f64(members[at_fitted], 0)
+        boosting = archive_f64(members[at_fitted], 1)
     var features = plan.ints[ARCHIVE_GBDT_FEATURES]
     var classes = plan.ints[ARCHIVE_GBDT_CLASSES]
     ref model = members[plan.blocks[ARCHIVE_GBDT_MODEL]]
@@ -187,14 +217,16 @@ def archive_load_gbdt(members: List[NativeArchiveDecoded], index: Int, saved: St
     if plan.blocks[ARCHIVE_GBDT_IMPORTANCES] >= 0:
         ref imp = members[plan.blocks[ARCHIVE_GBDT_IMPORTANCES]]
         load.block(archive_block_of(MEMBER_BLOCK_FEATURE_IMPORTANCES, imp, 1, imp.layout.count))
-    # the scalars last (MEMBER_IMPORT_DONE): learning_rate 0 (not in the file: refused below), boosting 0 (Plain)
+    # the scalars last (MEMBER_IMPORT_DONE): learning_rate and boosting from the file's `fitted` member, else 0 (not in
+    # the file: learning_rate_ refused below) and 0 (Plain)
     var scalars: List[Float64] = [
         Float64(features), Float64(dim), Float64(classes if classes > 0 else 0), plan.reals[0],
-        Float64(plan.ints[ARCHIVE_GBDT_BEST]), Float64(plan.ints[ARCHIVE_GBDT_STOPPED]), 0.0,
-        Float64(model.layout.count), 0.0,
+        Float64(plan.ints[ARCHIVE_GBDT_BEST]), Float64(plan.ints[ARCHIVE_GBDT_STOPPED]), learning_rate,
+        Float64(model.layout.count), boosting,
     ]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
-    load.not_held(String("learning_rate_"))
+    if not held_rate:
+        load.not_held(String("learning_rate_"))
     load.not_held(String("fit_loop_"))
     load.fitted_shape(features, dim, classes if classes > 0 else 0)
     return load^
