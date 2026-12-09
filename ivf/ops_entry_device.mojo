@@ -13,7 +13,7 @@ interpreter lock. Typed Mojo only, no Python import.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
-from core.ivf_entry_table import (
+from ivf.ivf_entry_table import (
     IVF_IMAGE_FULL, IVF_OP_BUILD, IVF_OP_BUILD_RESIDENT, IVF_OP_EXTEND, IVF_OP_INDEX_EXPORT,
     IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE, IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH, IvfEntryKey,
     ivf_ops_check_spans, ivf_ops_publish,

@@ -30,7 +30,7 @@ from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.seed_u64 import seed_of_word
-from core.ivf_entry_table import (
+from ivf.ivf_entry_table import (
     IvfIndexSpans, IvfIndexWords, ivf_build_call, ivf_build_resident_call, ivf_index_prepare_call,
     ivf_index_search_call, ivf_index_release_call, ivf_index_export_call, ivf_extend_call,
 )

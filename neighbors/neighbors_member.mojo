@@ -188,7 +188,7 @@ from neighbors.radius_vote import RnVoteRequest, nb_radius_classify_call, nb_rad
 from neighbors.neighbors_ivf_words import (
     NB_KIND_IVF, NB_QUERY_IVF_SEARCH, NB_QUERY_IVF_EXPORT, NB_IVF_BUILD, NB_IVF_FIT_WORDS, NB_IVF_SEARCH_WORDS,
 )
-from core.ivf_entry_table import IvfEntryKey, IvfIndexSpans, IvfIndexWords
+from ivf.ivf_entry_table import IvfEntryKey, IvfIndexSpans, IvfIndexWords
 from ivf.ivf_query_run import (
     IVF_NO_HANDLE, IvfBuildRequest, IvfSearchRequest, ivf_build_run, ivf_export_run, ivf_prepare_run,
     ivf_release_run, ivf_search_run,

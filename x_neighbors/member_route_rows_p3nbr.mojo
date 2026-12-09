@@ -30,7 +30,7 @@ from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from x_neighbors.native_descriptor_host import xn_native_v1 as xn_native_host_v1
 from x_neighbors.native_descriptor_device import xn_native_v1 as xn_native_device_v1
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
-from core.ivf_entry_table import IVF_OPERATION_COUNT
+from ivf.ivf_entry_table import IVF_OPERATION_COUNT
 from ivf.ops_entry_host_build import ivf_ops_host_v1
 from ivf.ops_entry_device import ivf_ops_device_v1
 from core.neighbors_entry_table_ann import ANN_OPERATION_COUNT

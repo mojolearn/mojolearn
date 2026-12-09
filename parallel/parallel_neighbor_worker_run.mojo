@@ -7,7 +7,7 @@ unpacks the Python values into these arguments, calls the neighbor family's
 compiled entries and packs the results; no Python object reaches this file.
 A few words per shard request: nothing to split across cores."""
 from std.math import isfinite
-from core.ivf_entry_table import IvfEntryKey, IvfIndexWords
+from ivf.ivf_entry_table import IvfEntryKey, IvfIndexWords
 from core.shared_slot import SharedSlot
 
 # A query-rows method, by its public name.
