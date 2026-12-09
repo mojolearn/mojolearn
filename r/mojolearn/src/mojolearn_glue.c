@@ -803,7 +803,7 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
 
 static SEXP ml_named_list(int n, const char **names); /* below, with the saved state */
 static SEXP ml_result_field(int64_t result, const char *name); /* below, with the RESULT fields */
-static SEXP ml_result_list(int64_t result); /* below, with the RESULT fields */
+static SEXP ml_result_list(int64_t result, int ints); /* below, with the RESULT fields */
 static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator); /* below, with the handle-valued attributes */
 
 /* ABI 9: the nested estimators of named values (R/model.R `.ml_values`' `handles`: a list of one entry per value,
@@ -1407,7 +1407,7 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         int64_t frc = mojolearn_result_form(result, form);
         if (frc != 0) ml_raise_core_freeing("result_form", frc, result);
         if (form[2] != 0) {
-            SEXP tree = PROTECT(ml_result_list(result));
+            SEXP tree = PROTECT(ml_result_list(result, 0));
             Rf_setAttrib(out, Rf_install("ml_tree"), tree);
             UNPROTECT(1);
         }
@@ -1475,6 +1475,7 @@ SEXP ml_method(SEXP estimator, SEXP method) {
  * MOJOLEARN_OP_PARTIAL_FIT (partial_fit: one more batch over the SAME state), plus MOJOLEARN_X_STEPS(t) for a rank-3 X
  * (R/model.R `.ml_x3`). */
 static SEXP ml_result_fields(int64_t result); /* below, with the RESULT fields */
+static SEXP ml_result_fields_as(int64_t result, int ints); /* below, with the RESULT fields */
 
 /* ABI 14 (lane adapters2, rows 5, 7): an output the core presents in a RESULT (CALL_FORM_RESULT: the TEXT labels of a
  * classifier fitted on text; ABI 15, lane adapters-thin K2: CALL_FORM_LIST, one array per output of a fit of several)
@@ -1690,7 +1691,13 @@ static SEXP ml_result_states(int64_t result, const char *name, int64_t n) {
  * values, int64 indices and counts: exact below 2^53) a double vector / matrix; rank 0 one number; rank above 2 the
  * row-major flat doubles with the attribute "ml_row_major_dims" (R/model.R `.ml_function_output` makes the R array).
  * A refusal frees the result first (ml_raise_core_freeing). Returned unprotected. */
-static SEXP ml_result_field(int64_t result, const char *name) {
+static SEXP ml_result_field_as(int64_t result, const char *name, int ints);
+static SEXP ml_result_field(int64_t result, const char *name) { return ml_result_field_as(result, name, 0); }
+
+/* `ints` 1 (a container attribute's items, thin-g2 audit): an int64 field of rank 0 .. 2 is an R integer, as every
+ * plain attribute read of an int64 is (ml_attribute_value) and as R's `.ml_contain` made a container's "int" items
+ * before (as.integer); 0 (a method's or a function's RESULT): an int64 field is a double, as before. */
+static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
     int64_t rank = 0, shape[MOJOLEARN_FUNCTION_RANK_MAX], rows = 0, cols = 0, dtype = 0;
     memset(shape, 0, sizeof shape);
     int64_t rc = mojolearn_result_shape(result, name, &rank, shape);
@@ -1756,8 +1763,8 @@ static SEXP ml_result_field(int64_t result, const char *name) {
     } else {
         void *dst = NULL;
         int64_t dst_dtype = 0;
-        obj = ml_result(rows, width, dtype == MOJOLEARN_DTYPE_I32 ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64,
-                        &dst_dtype, &dst);
+        int whole = dtype == MOJOLEARN_DTYPE_I32 || (ints && dtype == MOJOLEARN_DTYPE_I64);
+        obj = ml_result(rows, width, whole ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64, &dst_dtype, &dst);
         if (rank < 2) Rf_setAttrib(obj, R_DimSymbol, R_NilValue); /* a vector (or one number) */
         if (rows * width > 0) {
             rc = mojolearn_result_get(result, name, dst, rows * width * (int64_t)ml_elem(dst_dtype & 255), dst_dtype,
@@ -1789,7 +1796,7 @@ static const char *ml_result_name_at(int64_t result, int64_t index) {
  * read by name as attrs "ml_nesting", "ml_nesting_forms", "ml_nesting_counts" (R/model.R `.ml_result_read` builds the
  * value: VALUE the one field, FIELDS a named list nested by the dotted names, CSR the sparse record). Not freed here.
  * Returned unprotected. Once per call; the fields are few. */
-static SEXP ml_result_list(int64_t result) {
+static SEXP ml_result_list(int64_t result, int ints) {
     int64_t count = 0;
     int64_t rc = mojolearn_result_count(result, &count);
     if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
@@ -1805,7 +1812,7 @@ static SEXP ml_result_list(int64_t result) {
     for (int64_t k = 0; k < count; k++) {
         const char *name = ml_result_name_at(result, k);
         SET_STRING_ELT(names, (R_xlen_t)k, Rf_mkCharCE(name, CE_UTF8));
-        SET_VECTOR_ELT(out, (R_xlen_t)k, ml_result_field(result, name));
+        SET_VECTOR_ELT(out, (R_xlen_t)k, ml_result_field_as(result, name, ints));
     }
     Rf_setAttrib(out, R_NamesSymbol, names);
     SEXP fw = PROTECT(Rf_allocVector(INTSXP, 2));
@@ -1828,8 +1835,11 @@ static SEXP ml_result_list(int64_t result) {
 /* EVERY field of a result (ml_result_list), then the result freed: a method whose outputs are a RESULT
  * (get_feature_names_out's names, a splitter's train / test, radius_neighbors' rows, a fit's data-sized outputs, a list
  * answer, a container attribute). */
-static SEXP ml_result_fields(int64_t result) {
-    SEXP out = PROTECT(ml_result_list(result));
+static SEXP ml_result_fields(int64_t result) { return ml_result_fields_as(result, 0); }
+
+/* As ml_result_fields; `ints` 1 for a container attribute's RESULT (ml_result_field_as). */
+static SEXP ml_result_fields_as(int64_t result, int ints) {
+    SEXP out = PROTECT(ml_result_list(result, ints));
     /* ABI 11 (THE ONE LIST row 2; AUDIT-W2-GEN R3): the method's warnings ride on the list (attr "ml_notices"), as a
      * function call's do (R/model.R `.ml_warn_result` raises them); before, the RESULT was freed with them unread */
     ml_result_notices(out, result);
@@ -2244,7 +2254,7 @@ SEXP ml_attribute(SEXP state, SEXP name) {
          * (mojolearn_estimator_result): its fields and form (ml_result_fields), read by R/model.R `.ml_result_read` */
         int64_t result = 0;
         ML_CHECK("estimator_result", mojolearn_estimator_result(h->state, attribute, &result));
-        return ml_result_fields(result);
+        return ml_result_fields_as(result, 1);  /* (an int item an R integer, as `.ml_contain`'s as.integer was) */
     }
     if (kind == MOJOLEARN_PRESENT_LIST || kind == MOJOLEARN_PRESENT_OPTIONAL) {
         /* (an OPTIONAL one by item too: an item the core reads as MOJOLEARN_DTYPE_NONE is NULL, ml_attribute_value) */
@@ -2262,15 +2272,18 @@ SEXP ml_attribute(SEXP state, SEXP name) {
 }
 
 /* ABI 15 (lane adapters-thin K4; open decision 5, the rows of a flat read in R): a "container_rows" attribute read
- * FLAT (mojolearn_estimator_attribute, still served for a container attribute): a matrix when the read has more than
- * one row and column, else a vector (R/model.R `.ml_rows_container` makes its rows). */
+ * FLAT (mojolearn_estimator_attribute, still served for a container attribute) at the CORE'S RANK, as ml_attribute read
+ * it before (thin-g2 audit: the form still answers rank and extents with MOJOLEARN_PRESENT_RESULT; a guessed rank made a
+ * one-row matrix a vector, so its one row became items): a matrix at rank 2, else a vector (R/model.R
+ * `.ml_rows_container` makes its rows). Python's None is NULL. The same three core calls as before. */
 SEXP ml_attribute_flat(SEXP state, SEXP name) {
     ml_handle *h = ml_live(state);
     const char *attribute = ml_string(name, "attribute");
-    int64_t rows = 0, cols = 0, dtype = 0;
-    ML_CHECK("attribute", ml_attr_read(h, attribute, -1, NULL, 0, -1, &rows, &cols, &dtype));
-    int64_t extents[3] = {rows, cols, 0};
-    return ml_attribute_value(h, attribute, -1, rows > 1 && cols > 1 ? 2 : 1, extents);
+    int64_t form[6] = {0, 0, 0, 0, 0, 0};
+    ML_CHECK("attribute_form", mojolearn_estimator_attribute_form(h->estimator, h->state, attribute, form));
+    if (form[0] == MOJOLEARN_PRESENT_NONE) return R_NilValue;
+    int64_t extents[3] = {form[2], form[3], form[4]};
+    return ml_attribute_value(h, attribute, -1, form[1], extents);
 }
 
 /* lane wire-gen (ABI 13; manifest attribute "text" / "ragged_lengths"): a byte attribute's bytes AS STORED, as an R raw

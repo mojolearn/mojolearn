@@ -1594,7 +1594,7 @@ attribute <- function(model, name) {
     if (answer$form == "rows") {
       # lane adapters-thin (K4; open decision 5): a "container_rows" attribute read FLAT (the glue's
       # ml_attribute_flat), one R list per row of a matrix, else one list of the read, items in their stated types
-      values <- .ml_classed(.Call(C_ml_attribute_flat, .state(model), name))
+      values <- .ml_function_output(.ml_classed(.Call(C_ml_attribute_flat, .state(model), name)))
       return(.ml_rows_container(values, answer$item_types))
     }
     if (answer$form == "keyed") {
