@@ -375,7 +375,12 @@ def audit_shipped(shipped):
 # ---------------------------------------------------------------- the stage (LIEF: build time only)
 
 def _ensure_origin_elf(binary, lief):
-    """The library finds the helper beside it: `$ORIGIN` in its RUNPATH (or RPATH), added when absent."""
+    """The library finds the helper beside it: `$ORIGIN` appended to its RUNPATH or RPATH, or, when it has neither, a
+    new DT_RPATH (NOT a DT_RUNPATH): glibc ignores the loading program's DT_RPATH for the dependencies of a library that
+    has a DT_RUNPATH, and the R, Go, C++ and MATLAB adapters find the core's Mojo runtime libraries through exactly
+    that program DT_RPATH (--disable-new-dtags; r/mojolearn/src/Makevars.in), so a new DT_RUNPATH on a dev-tree core
+    would hide them (audit of lane host-math). capi_wheel.py pack later sets the shipped copy's search path to $ORIGIN
+    (patchelf), where every library sits beside it."""
     tags = lief.ELF.DynamicEntry.TAG
     for tag in (tags.RUNPATH, tags.RPATH):
         if binary.has(tag):
@@ -383,7 +388,7 @@ def _ensure_origin_elf(binary, lief):
             if "$ORIGIN" not in list(entry.paths):
                 entry.append("$ORIGIN")
             return
-    binary.add(lief.ELF.DynamicEntryRunPath(["$ORIGIN"]))
+    binary.add(lief.ELF.DynamicEntryRpath(["$ORIGIN"]))
 
 
 #: where this build host's glibc keeps libm.so.6 / libmvec.so.1 (Debian/Ubuntu multiarch first, then RHEL, then plain)
