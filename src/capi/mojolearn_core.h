@@ -2035,7 +2035,9 @@ int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *
 
 /* Field `name` of a result: *rows, *cols (0: a vector), *dtype; copied into dst (dst_bytes long; dst_dtype -1 as
  * stored, else the dtype wanted, or-ed with MOJOLEARN_LAYOUT_COLUMN_MAJOR) when dst != NULL; a buffer too short is
- * refused, nothing written. A field of rank above 2 answers its row-major flat view (rows = its first extent). ABI 10
+ * refused, nothing written. A field of rank above 2 answers its row-major flat view (rows = its first extent); read
+ * with MOJOLEARN_LAYOUT_COLUMN_MAJOR in dst_dtype it is written in COLUMN-MAJOR (Fortran) order, the first axis
+ * fastest (lane thin2-core: MATLAB's and Julia's N-d order; was refused). ABI 10
  * (decision (a)): a TEXT field (*dtype MOJOLEARN_DTYPE_TEXT; get_feature_names_out's names) is *rows NUL-ended UTF-8
  * values back to back and *cols its BYTE count: dst_bytes >= *cols, copied as stored (dst_dtype -1 or TEXT).
  * ABI 15 (lane parity-api): a ZERO-WIDTH field (rows x 0: MOJOLEARN_COLS_ZERO_WIDTH above) answers *rows its rows,

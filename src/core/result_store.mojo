@@ -56,6 +56,8 @@ from core.member_abi import (
     member_dtype_bytes,
 )
 from core.member_convert import member_convert
+from core.host_parallel import host_parallelize  # lane thin2-core (row 37): the column-major N-d read
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.entry_table import EntryRef, entry_ref_call
 
@@ -556,6 +558,64 @@ def result_field(result: FunctionResultPtr, name: String) raises -> Int:
     raise Error("KeyError: mojolearn core: the result has no field '" + name + "' (its fields: " + names + ")")
 
 
+def _result_copy_column_major_nd(field: ResultArray, dst: Int, dst_bytes: Int, wanted: Int) raises:
+    """A field of rank above 2 (stored row-major, C order) into `dst` in COLUMN-MAJOR order (lane thin2-core, row 37:
+    the order MATLAB and Julia hold an N-d array in), in dtype `wanted` (converted once into a row-major scratch first
+    when it differs). Element q of the dst is the element at the coordinates q unravels to with the first axis
+    fastest. One pass across the host's cores by element chunks; a buffer too small is refused before anything is
+    written."""
+    var item = result_item_bytes(wanted)
+    if item == 0:
+        raise Error("TypeError: mojolearn core: a result field is read as float32, float64, int32 or int64, not dtype "
+            + String(wanted))
+    var count = field.count()
+    if dst == 0 or dst_bytes < count * item:
+        raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' needs " + String(count * item)
+            + " bytes, the buffer holds " + String(dst_bytes))
+    if count == 0:
+        return
+    var scratch = List[UInt8]()
+    var src = Int(field.data.unsafe_ptr())
+    if wanted != field.dtype:
+        scratch = List[UInt8](length=count * item, fill=UInt8(0))
+        var cols = field.cols if field.cols > 0 else 1
+        member_convert(src, field.dtype, cols, Int(scratch.unsafe_ptr()), wanted, field.rows, cols, False)
+        src = Int(scratch.unsafe_ptr())
+    var rank = field.rank
+    var extents = List[Int](capacity=rank)
+    for a in range(rank):  # small-loop(the field's axes: at most 8)
+        extents.append(field.extent(a))
+    var strides = List[Int](length=rank, fill=1)  # the row-major stride of each axis, in elements
+    for a in range(rank - 2, -1, -1):  # small-loop(the field's axes)
+        strides[a] = strides[a + 1] * extents[a + 1]
+    var at_extents = Int(extents.unsafe_ptr())
+    var at_strides = Int(strides.unsafe_ptr())
+    var tasks = max(host_predict_task_count_work(count, count * item), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _part(task: Int) {imm src, imm dst, imm item, imm rank, imm at_extents, imm at_strides, imm count, imm chunk}:
+        var e = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_extents)
+        var s = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_strides)
+        for q in range(task * chunk, min(count, task * chunk + chunk)):  # native data loop (this task's elements)
+            var rest = q
+            var source = 0
+            for a in range(rank):  # small-loop(the field's axes: at most 8)
+                source += (rest % e[a]) * s[a]
+                rest //= e[a]
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + q * item),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + source * item),
+                          count=item)
+
+    if tasks <= 1:
+        _part(0)
+    else:
+        host_parallelize(_part, tasks)
+    _ = len(extents)  # read through their addresses by the tasks
+    _ = len(strides)
+    _ = len(scratch)
+    _ = len(field.data)
+
+
 def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) raises:
     """`field` into the caller's dense `dst` of `dst_bytes` bytes: `dst_dtype` -1 as stored (row-major), else
     MEMBER_F32 / _F64 / _I32 / _I64, or-ed with RESULT_LAYOUT_COLUMN_MAJOR for a column-major matrix. A buffer too
@@ -593,9 +653,10 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
         return
     var column_major = dst_dtype >= 0 and (dst_dtype & RESULT_LAYOUT_COLUMN_MAJOR) != 0 and field.rows > 1 and field.cols > 1
     if column_major and field.rank > 2:
-        # lane RECONCILE (ABI 9 ranks): a field of rank above 2 is read row-major (C order) only
-        raise Error("TypeError: mojolearn core C API: result field '" + field.name + "' has rank " + String(field.rank)
-            + "; it is read row-major")
+        # lane thin2-core (row 37; was MATLAB's mex copy loop and Julia's PermutedDimsArray): a field of rank above 2
+        # read COLUMN-MAJOR (Fortran order: the first axis fastest), written by the core in one pass
+        _result_copy_column_major_nd(field, dst, dst_bytes, wanted)
+        return
     var item = result_item_bytes(wanted)
     if item == 0:
         raise Error("TypeError: mojolearn core: a result field is read as float32, float64, int32 or int64, not dtype "

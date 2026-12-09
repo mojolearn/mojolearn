@@ -17,6 +17,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import MEMBER_I64, MemberMatrix
 from core.result_store import ResultArray, FunctionResult, RESULT_ANSWER_FIELDS, RESULT_FORM_LIST, RESULT_FORM_TUPLE
+from core.result_store import result_copy, RESULT_LAYOUT_COLUMN_MAJOR
 from core.member_result import member_result_pairs, member_result_list_into
 
 
@@ -148,6 +149,24 @@ def test_list_form_into_dsts_refuses_a_wrong_dst() raises:
     require(refused and Int(first[0]) == -1, "a dst of the wrong shape was not refused before any write")
     _ = len(first)
     _ = len(second)
+
+
+def test_rank3_field_reads_column_major() raises:
+    # row 37: a 2 x 3 x 2 int64 field holding 0 .. 11 in C order, read in Fortran order (the first axis fastest)
+    var values = List[Int]()
+    for k in range(12):  # small-loop(the test's elements)
+        values.append(k)
+    var field = _ints(String("cube"), values)
+    field.rank = 3
+    field.rows = 2
+    field.cols = 6
+    field.shape = [2, 3, 2]
+    var out = List[Int64](length=12, fill=Int64(-1))
+    result_copy(field, Int(out.unsafe_ptr()), 12 * 8, MEMBER_I64 | RESULT_LAYOUT_COLUMN_MAJOR)
+    # dst q = i0 + 2 (i1 + 3 i2) holds src (i0 3 + i1) 2 + i2
+    require(Int(out[0]) == 0 and Int(out[1]) == 6 and Int(out[2]) == 2 and Int(out[6]) == 1 and Int(out[11]) == 11,
+            "a rank-3 field was not written in column-major order")
+    _ = len(out)
 
 
 def main() raises:
