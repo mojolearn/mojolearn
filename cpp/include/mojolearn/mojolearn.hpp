@@ -278,6 +278,7 @@ inline std::int64_t element_size(std::int64_t dtype) noexcept {
     case MOJOLEARN_DTYPE_F32:
     case MOJOLEARN_DTYPE_I32:
     case MOJOLEARN_DTYPE_U32:
+    case MOJOLEARN_DTYPE_BOOL32:  // thin4-core D2: R's 4-byte logical (the core's MEMBER_BOOL32)
         return 4;
     case MOJOLEARN_DTYPE_F64:
     case MOJOLEARN_DTYPE_I64:

@@ -605,15 +605,17 @@ func newTensorOf(dt DType, extents []int) (Array, arrayView, error) {
 
 func elemSize(dt int64) int64 {
 	switch dt {
-	case int64(Float64), int64(Int64), int64(Complex64), int64(DatetimeNS):
+	case int64(Float64), int64(Int64), int64(Complex64), int64(DatetimeNS), C.MOJOLEARN_DTYPE_U64,
+		C.MOJOLEARN_DTYPE_ESTIMATOR:
 		return 8
 	case int64(Complex128):
 		return 16
-	case int64(Text), int64(Boolean), int64(Int8):
+	case int64(Text), int64(Boolean), int64(Int8), C.MOJOLEARN_DTYPE_BOOL:
 		return 1
-	case C.MOJOLEARN_DTYPE_F16, C.MOJOLEARN_DTYPE_BF16:
+	case C.MOJOLEARN_DTYPE_F16, C.MOJOLEARN_DTYPE_BF16, C.MOJOLEARN_DTYPE_I16, C.MOJOLEARN_DTYPE_U16:
 		return 2
 	}
+	// float32, int32, uint32 and the core's 4-byte logical MOJOLEARN_DTYPE_BOOL32 (thin4-core D2)
 	return 4
 }
 
