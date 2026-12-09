@@ -187,7 +187,7 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_NOTICES, member_unsupported, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
-    MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM,
+    MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM, MEMBER_NONE,
 )
 from xtrees.ops import tree_shape
 from xtrees.glue_calls import xt_forest_auxiliary, xt_apply
@@ -200,6 +200,9 @@ from ensemble.host_entry_table_calls import fh_vote, fh_groves_prepare, fh_grove
 from core.member_notices import member_notice_add, MEMBER_NOTICE_FOREST, MEMBER_NOTICE_WORDS
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
+from ensemble.forest_multi_output import (
+    MultiOutputShape, multi_output_admit, multi_output_argmax, multi_output_compact, multi_output_subset_hits,
+)
 from xtrees.trees_resident_counts import trees_resident_built, trees_resident_released
 from xtrees.trees_resident_lru import (
     TreesLruVictim, trees_lru_image, trees_lru_register, trees_lru_use, trees_lru_unpin, trees_lru_drop,
@@ -349,6 +352,12 @@ comptime FM_BLOCK_RTE_FOREST = MEMBER_BLOCK_FAMILY + 21
 #: imported, the old door's bindings/host_tree_native_door.mojo `host_tree_hash`), as ONE NUL-ended UTF-8 value
 #: (MEMBER_U8 1 x 65) in `model_sha`, built at the ask, by name only (never in the index walk).
 comptime FM_BLOCK_MODEL_SHA = MEMBER_BLOCK_FAMILY + 22
+#: THE MULTI-OUTPUT CLASSIFIER's per-output class counts (lane trees-multioutput): int64 1 x n_outputs, the schema's
+#: `n_classes_per_output_` (MEMBER_NONE for a one-output state, Python's None) and the predict_proba cut every adapter
+#: makes ("split_by_attribute"). In the index walk (last) of a multi-output state only, so a state copied by the walk
+#: (export then import) keeps its outputs; an import takes it (or `call.class_counts` at the completing import of a
+#: model file) before its completing checks.
+comptime FM_BLOCK_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 23
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -388,6 +397,10 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var nodes: Int
     var outputs: Int
     var classes: Int
+    #: THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): the fit's label outputs, each output's class count and
+    #: the leaf stride (ensemble/forest_multi_output.mojo); `mo.n_outputs` 0 for a one-output state (every
+    #: single-output fit and import leaves it so). `outputs` is then `n_outputs * stride`, the leaf values a node.
+    var mo: MultiOutputShape
     var offsets: List[Int32]
     var colid: List[Int32]
     var quesval: List[Float32]
@@ -491,6 +504,7 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.nodes = 0
         self.outputs = 0
         self.classes = 0
+        self.mo = MultiOutputShape()
         self.offsets = List[Int32]()
         self.colid = List[Int32]()
         self.quesval = List[Float32]()
@@ -540,6 +554,9 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
 # `node_col`, `tree_base`, `rte_width`, with its audit's `rte_embedding` / `rte_rows` (V7: the SharedSlot's version
 # argument, so a binary of the older slot layout never shares this store; one bump for the whole unreleased change)).
 # V7 / 7 (lane fix-slots, 2026-12-06): lanes M-TREES items 3 / 4 and audit M-TREES moved the layout from the recorded V5 / 6.
+# V10 / 10 (lane trees-multioutput, 2026-12-09): the slot gained `mo` (the multi-output classifier's shape); the four
+# store names (Forest, ExtraTrees, Tree and the hostent5 check's) moved together. RUN OWED: re-record the slot
+# layout (tools/ops/check_hand_numbers.py --record-slots).
 struct ForestMemberStore(Defaultable, Movable):
     var synchronization: List[Int64]
     var chunks: List[List[ForestMemberSlot]]
@@ -560,13 +577,13 @@ comptime _SlotPtr = MutPointer[ForestMemberSlot, MutUntrackedOrigin]
 def _slot_address[name: StaticString](index: Int) raises -> Int:
     # Under the store's lock. A chunk's buffer is allocated once and never
     # grows, so the address stays valid after the lock is released.
-    var store = SharedSlot[ForestMemberStore, name, 9].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 10].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ForestMemberSlot]()
 
 
 def fm_store_address[name: StaticString]() raises -> Int:
     """A stable nonzero address of the store (the publisher word)."""
-    return Int(SharedSlot[ForestMemberStore, name, 9].get_or_create_ptr())
+    return Int(SharedSlot[ForestMemberStore, name, 10].get_or_create_ptr())
 
 
 def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
@@ -583,7 +600,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: the forest member's out-of-bag word is 0 or 1")
     if words[FM_WORD_OOB] != 0.0 and words[1] != 0.0:
         raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no out-of-bag outputs")
-    var store = SharedSlot[ForestMemberStore, name, 9].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 10].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -651,7 +668,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
 def _lookup[name: StaticString](handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle. A released handle, a handle of
     another store or a made-up integer is refused: never a stale read."""
-    var store = SharedSlot[ForestMemberStore, name, 9].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 10].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -1205,6 +1222,53 @@ def _take_rows_i32(src: Int, index: Int, n: Int, dst: Int):
     host_parallelize(task, tasks)
 
 
+def _take_rows_i32_wide(src: Int, index: Int, n: Int, width: Int, dst: Int):
+    """Rows `index` of the int32 rows x `width` matrix at `src` (row-major) into `dst`, in row tasks (lane
+    trees-multioutput: a multi-output fold's codes)."""
+    var tasks = host_predict_task_count_work(n, n * width)
+    var chunk = host_predict_chunk(n, tasks)
+    var source = _I32P(unsafe_from_address=src)
+    var target = _I32P(unsafe_from_address=dst)
+    var ids = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=index)
+
+    def task(unit: Int) {imm source, imm target, imm ids, imm chunk, imm n, imm width}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+            var r = Int(ids[i])
+            for c in range(width):  # native data loop (one row's outputs)
+                target[i * width + c] = source[r * width + c]
+    host_parallelize(task, tasks)
+
+
+def _multi_output_fit_shape(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+                            class_weighted: Bool) raises -> MultiOutputShape:
+    """THE MULTI-OUTPUT CLASSIFIER's admission (lane trees-multioutput), once per fit of a y of several columns: the
+    kinds and settings that fit it (the RF layout's classifier: RandomForestClassifier, DecisionTreeClassifier with
+    splitter='best'), the rest refused in words naming what fits them; then the shape and its capacity refusals
+    (ensemble/forest_multi_output.mojo `multi_output_admit`)."""
+    var name = _public_name(slot, estimator)
+    if not slot[].classifier:
+        # the regression builder carries one float32 target a row through its histogram, partition and leaf kernels
+        raise Error("NotImplementedError: mojolearn: " + name + " fits one target column (y of shape (n_samples,)), "
+            + "not a y of shape (" + String(call[].y.rows) + ", " + String(call[].y.cols) + "); for several "
+            + "targets use MultiOutputRegressor(" + name + "(...)), one model per target")
+    if slot[].et:
+        # the ExtraTrees builder (extratrees/impl) scores a split by one output's class accumulators
+        raise Error("NotImplementedError: mojolearn: " + name + " fits one label column (y of shape (n_samples,)), "
+            + "not a y of shape (" + String(call[].y.rows) + ", " + String(call[].y.cols) + "); for several "
+            + "outputs use MultiOutputClassifier(" + name + "(...)), one model per output, or RandomForestClassifier "
+            + "/ DecisionTreeClassifier(splitter='best'), which fit them together")
+    if slot[].oob:
+        raise Error("NotImplementedError: mojolearn: the out-of-bag outputs of a multi-output " + name
+            + " are not served; fit with oob_score=False")
+    if class_weighted:
+        raise Error("NotImplementedError: mojolearn: class_weight with a multi-output y is not served by " + name
+            + "; pass sample_weight")
+    if (call[].flags & FM_FLAG_FIT_DST) != 0:
+        raise Error("NotImplementedError: mojolearn: a multi-output " + name + " writes no fit outputs to the "
+            + "caller's destinations")
+    return multi_output_admit(call[].y.cols, call[].class_counts, name)
+
+
 def _row_numbers(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
                  mut wide: List[Int64]) raises -> Int:
     """The address of the call's row index as int64 numbers (an int32 index
@@ -1226,17 +1290,20 @@ def _row_numbers(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: St
     return index
 
 
-def _fold_rows(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises -> _FoldRows:
+def _fold_rows(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+               host_only: Bool = False) raises -> _FoldRows:
     """THE FOLD ROWS of a fit (`_fit`): the row numbers and, under a
     resident scope with a pin on a route whose image keeps a device store,
     the store slot of the WHOLE X, put once per scope through the scope's
     cache of this family (bindings/arena_cache_run.mojo
     `arena_scope_store_put`; THE PIN RULE: `pin_kept` is written the moment
-    the cache took the reference, before anything after it can raise)."""
+    the cache took the reference, before anything after it can raise).
+    `host_only` (lane trees-multioutput: a multi-output fit): the rows are
+    gathered on the host, no store slot."""
     var fold = _FoldRows()
     fold.n = call[].row_index.rows
     fold.index = _row_numbers(call, estimator, fold.wide)
-    if call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0 and _slot_dev_rows(slot, call):
+    if not host_only and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0 and _slot_dev_rows(slot, call):
         fold.store_id = _scope_store_id(slot, call)
     return fold^
 
@@ -1466,8 +1533,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if (cw_balanced or cw_dict) and not slot[].classifier:
         raise Error("TypeError: a " + estimator + " regressor takes no class_weight")
     _dense(call[].x, MEMBER_F32, "X", estimator)
+    # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): a y of `y.cols` >= 2 label outputs (the core's codes rows x
+    # outputs and `call.class_counts`, lane labels-2d) on the RF layout grows one tree per draw over every output
+    # (ensemble/forest_multi_output.mojo). One compare (`y.cols != 1`) for every other fit; the shape is admitted once.
+    var mo = MultiOutputShape()
     if call[].y.cols != 1:
-        raise Error("ValueError: a " + estimator + " member fits one target column")
+        mo = _multi_output_fit_shape(slot, call, estimator, cw_balanced or cw_dict)
     # THE FOLD ROWS (lane vdf-scope-trees, MEMBER_CAN_ROW_INDEX): X, y and the
     # weights are the WHOLE base and `call.row_index` the fit's rows. Under a
     # resident scope with a pin, X goes ONCE into the image's device store
@@ -1485,7 +1556,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if x_f_order and call[].row_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes a column-major X only without a row index")
     if call[].row_index.rows > 0:
-        fold = _fold_rows(slot, call, estimator)
+        # a multi-output fold gathers its rows on the host (its fit takes no device store rows)
+        fold = _fold_rows(slot, call, estimator, mo.multi())
         rows = fold.n
     if call[].y.rows != base_rows:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples")
@@ -1498,7 +1570,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var classes = 0
     if slot[].classifier:
         _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
-        classes = call[].classes
+        # a multi-output fit's class word is the leaf stride (the largest count over the outputs, at least 2)
+        classes = mo.stride if mo.multi() else call[].classes
         if classes < 2 and not (slot[].et and (call[].flags & FM_FLAG_ONE_CLASS) != 0):
             raise Error("ValueError: y has fewer than 2 classes")
     else:
@@ -1539,6 +1612,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if fold.n > 0:
         if y_dev:
             y_addr = _scope_y_word(slot, call)
+        elif mo.multi():
+            # the fold's rows of every output's codes (rows x outputs, row-major)
+            y_fold = List[Int32](length=rows * mo.n_outputs, fill=0)
+            _take_rows_i32_wide(call[].y.data, fold.index, rows, mo.n_outputs, Int(y_fold.unsafe_ptr()))
+            y_addr = Int(y_fold.unsafe_ptr())
         elif slot[].classifier:
             y_fold = List[Int32](length=rows, fill=0)
             _take_rows_i32(call[].y.data, fold.index, rows, Int(y_fold.unsafe_ptr()))
@@ -1662,6 +1740,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var request = forest_request(config, key, rows, cols, classes, x_addr, y_addr, fit,
         weighted and slot[].classifier and slot[].et)
     request.y_codes = y_codes
+    request.outputs = mo.n_outputs  # XF_W_OUTPUTS: 0 for a one-output fit (lane trees-multioutput)
     var handle: Int
     if on_device:
         request.session = fold.store_id
@@ -1681,6 +1760,10 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     _ = len(w_fold)
     _ = len(fold.wide)
     _store_export(slot, key, handle, cols, classes, (call[].flags & FM_FLAG_EXPORT_VERIFY) != 0)
+    if mo.multi() and slot[].outputs != mo.planes():
+        raise Error("RuntimeError: mojolearn core: the multi-output forest exported " + String(slot[].outputs)
+            + " leaf values a node for " + String(mo.planes()) + " class planes")
+    slot[].mo = mo^  # one move per fit (the empty shape for a one-output fit)
     if importances and not to_caller:
         slot[].imp = imp^
     slot[].fit_loop = [Float64(loop_words[0]), Float64(loop_words[1])]
@@ -1825,13 +1908,50 @@ def _codes(slot: _SlotPtr, q: _Query, dst: Int, wide: Bool) raises:
     _ = len(votes)
 
 
+def _multi_predict(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntrackedOrigin], proba: Bool,
+                   estimator: String) raises:
+    """A multi-output classifier's predict / predict_proba (lane trees-multioutput): the forest's vote on the state's
+    route (rows x `n_outputs * stride`, each output's block averaged over the trees), then per row and output the
+    first-max class among that output's columns (int32 codes rows x n_outputs; int64 into a MEMBER_I64 dst), or each
+    output's probability columns side by side (rows x the counts' sum; float64 into a MEMBER_F64 dst). The fused-labels
+    route answers one output's argmax, so it is not taken; the vote's scratch is one allocation per call."""
+    var rows = q.x.rows
+    var votes = List[Float32](length=max(rows * slot[].outputs, 1), fill=Float32(0))
+    if proba:
+        var wide = call[].dst.dense_host(MEMBER_F64)
+        if not wide:
+            _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
+        if call[].dst.rows != rows or call[].dst.cols != slot[].mo.proba_cols():
+            raise Error("ValueError: the probability buffer holds every output's class probabilities, one row per "
+                + "row of X")
+        _vote(slot, q, Int(votes.unsafe_ptr()))
+        if wide:
+            multi_output_compact[True](Int(votes.unsafe_ptr()), call[].dst.data, rows, slot[].mo)
+        else:
+            multi_output_compact[False](Int(votes.unsafe_ptr()), call[].dst.data, rows, slot[].mo)
+    else:
+        var wide = call[].dst.dtype == MEMBER_I64
+        _dense(call[].dst, MEMBER_I64 if wide else MEMBER_I32, "the prediction buffer (class codes)", estimator)
+        if call[].dst.rows != rows or call[].dst.cols != slot[].mo.n_outputs:
+            raise Error("ValueError: the prediction buffer holds one class code per output, one row per row of X")
+        _vote(slot, q, Int(votes.unsafe_ptr()))
+        if wide:
+            multi_output_argmax[True](Int(votes.unsafe_ptr()), call[].dst.data, rows, slot[].mo)
+        else:
+            multi_output_argmax[False](Int(votes.unsafe_ptr()), call[].dst.data, rows, slot[].mo)
+    _ = len(votes)  # read through its address above
+
+
 def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], proba: Bool, estimator: String) raises:
     _require_fitted(slot, estimator)
     var q = _query_rows(slot, call, estimator)
     var x = q.x
     _width(slot, x, estimator)
     var rows = x.rows
-    if proba:
+    if slot[].mo.multi():
+        # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): one compare for every other predict
+        _multi_predict(slot, q, call, proba, estimator)
+    elif proba:
         if not slot[].classifier:
             if slot[].host_saved:
                 # a HostForest of a regressor file: origin/main bindings/host_tree_native_door.mojo:642's words
@@ -1867,6 +1987,31 @@ def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], p
     _ = len(q.wide)
 
 
+def _multi_score(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntrackedOrigin], rows: Int) raises:
+    """A multi-output classifier's score (lane trees-multioutput): y the codes rows x n_outputs (the core codes each
+    output's labels by that output's classes), under a row index the base's rows read through the same index; the
+    predicted codes (`_multi_predict`'s argmax) against them, a row counted when every output agrees."""
+    var n_out = slot[].mo.n_outputs
+    if call[].y.rows != call[].x.rows or call[].y.cols != n_out:
+        raise Error("ValueError: y holds " + String(call[].y.cols) + " label columns for a fit of "
+            + String(n_out) + " outputs (or another row count than X)")
+    var y_fold = List[Int32]()
+    var y_addr = call[].y.data
+    if call[].row_index.rows > 0:
+        y_fold = List[Int32](length=max(rows * n_out, 1), fill=0)
+        _take_rows_i32_wide(call[].y.data, q.index, rows, n_out, Int(y_fold.unsafe_ptr()))
+        y_addr = Int(y_fold.unsafe_ptr())
+    var votes = List[Float32](length=max(rows * slot[].outputs, 1), fill=Float32(0))
+    var codes = List[Int32](length=max(rows * n_out, 1), fill=0)
+    _vote(slot, q, Int(votes.unsafe_ptr()))
+    multi_output_argmax[False](Int(votes.unsafe_ptr()), Int(codes.unsafe_ptr()), rows, slot[].mo)
+    var hits = multi_output_subset_hits(Int(codes.unsafe_ptr()), y_addr, rows, n_out)
+    _ = len(votes)
+    _ = len(codes)
+    _ = len(y_fold)
+    call[].value = Float64(hits) / Float64(rows) if rows > 0 else 0.0
+
+
 def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
     """A classifier's accuracy (the estimator's `score`): matching codes /
     rows. A regressor's R^2 is not published: the caller predicts and runs
@@ -1882,6 +2027,13 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
     _width(slot, x, estimator)
     _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
     var rows = x.rows
+    if slot[].mo.multi():
+        # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): scikit-learn's multi-output accuracy, the share of
+        # rows whose every output is predicted (subset accuracy). One compare for every other score
+        _multi_score(slot, q, call, rows)
+        _ = len(q.x_fold)
+        _ = len(q.wide)
+        return
     if call[].y.rows != call[].x.rows or call[].y.cols != 1:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples")
     # Under a row index y is the base's column, read through the same rows.
@@ -1925,6 +2077,8 @@ def _block_count(slot: _SlotPtr) -> Int:
         count += 2
     if len(slot[].fit_loop_ms) >= 2:
         count += 1
+    if slot[].mo.multi():
+        count += 1  # FM_BLOCK_CLASSES_PER_OUTPUT, last (lane trees-multioutput)
     return count
 
 
@@ -1946,7 +2100,11 @@ def _block_of(slot: _SlotPtr, index: Int) raises -> Int:
         if at == 1:
             return FM_BLOCK_OOB_SCORE
         at -= 2
-    return FM_BLOCK_FIT_LOOP_MS
+    if len(slot[].fit_loop_ms) >= 2:
+        if at == 0:
+            return FM_BLOCK_FIT_LOOP_MS
+        at -= 1
+    return FM_BLOCK_CLASSES_PER_OUTPUT  # a multi-output state's last block (`_block_count`)
 
 
 def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
@@ -2043,6 +2201,16 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     elif block == FM_BLOCK_SNAPSHOT:
         _ensure_prepared(slot)
         call[].dst = MemberMatrix(Int(UnsafePointer(to=slot[].snapshot)), 1, 1, MEMBER_I64)
+    elif block == FM_BLOCK_CLASSES_PER_OUTPUT:
+        # `n_classes_per_output_` (lane trees-multioutput): each output's class count, int64 1 x n_outputs; Python's
+        # None (MEMBER_NONE) for a one-output classifier, whose predict_proba every adapter answers whole
+        if not slot[].classifier:
+            raise Error("AttributeError: '" + _public_name(slot, estimator)
+                + "' object has no attribute 'n_classes_per_output_'")
+        if slot[].mo.multi():
+            call[].dst = MemberMatrix(Int(slot[].mo.count_words.unsafe_ptr()), 1, slot[].mo.n_outputs, MEMBER_I64)
+        else:
+            call[].dst = MemberMatrix(0, 0, 0, MEMBER_NONE)
     else:
         raise Error("member ABI: a forest member has no fitted block " + String(block))
     call[].block = block
@@ -2090,6 +2258,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         if block == MEMBER_BLOCK_FAMILY:
             # Block 0 decides the import's form: borrowed words or the slot's own copies.
             _end_borrow(slot)
+            slot[].mo = MultiOutputShape()  # one output until FM_BLOCK_CLASSES_PER_OUTPUT (lane trees-multioutput)
             if borrow:
                 slot[].lent = True
                 slot[].lent_addrs = List[Int](length=5, fill=0)
@@ -2158,6 +2327,12 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             raise Error("member ABI: the forest fit-loop block is two host float64 words")
         var loop = _F64P(unsafe_from_address=call[].x.data)
         slot[].fit_loop_ms = [loop[0], loop[1]]
+    elif block == FM_BLOCK_CLASSES_PER_OUTPUT:
+        # lane trees-multioutput: a multi-output classifier's per-output class counts (the walk's last block)
+        if not call[].x.dense_host(MEMBER_I64) or call[].x.rows * call[].x.cols < 2:
+            raise Error("member ABI: the forest per-output class counts block is host int64 words, one per output "
+                + "(at least two)")
+        slot[].mo = multi_output_admit(call[].x.rows * call[].x.cols, call[].x.data, _public_name(slot, estimator))
     elif block != 0:
         raise Error("member ABI: a forest member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -2170,6 +2345,11 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     slot[].nodes = Int(slot[].scalars[2])
     slot[].outputs = Int(slot[].scalars[3])
     slot[].classes = Int(slot[].scalars[4])
+    if call[].class_counts != 0 and slot[].classifier and slot[].classes >= 2 and slot[].outputs > slot[].classes:
+        # a model file's multi-output classifier (lane trees-multioutput): the loader hands each output's class count
+        # (core/archive_member_common.mojo `ArchiveLoad.class_counts`); the outputs are the leaf width over the stride
+        slot[].mo = multi_output_admit(slot[].outputs // slot[].classes, call[].class_counts,
+                                       _public_name(slot, estimator))
     var nodes = slot[].nodes
     var last = -1
     var n_offsets = _model_count(slot, 0)
@@ -2180,7 +2360,14 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             or nodes < 1 or _model_count(slot, 1) != nodes or _model_count(slot, 2) != nodes
             or _model_count(slot, 3) != nodes or _model_count(slot, 4) != nodes * slot[].outputs or last != nodes):
         raise Error("forest model array shapes do not match metadata")
-    if slot[].classifier and slot[].classes != slot[].outputs:
+    if slot[].mo.multi():
+        # lane trees-multioutput: the leaf holds n_outputs x stride values, the class word is the stride
+        if not slot[].classifier or slot[].et or slot[].mo.stride != slot[].classes or (
+                slot[].mo.planes() != slot[].outputs):
+            raise Error("member ABI: a multi-output forest classifier's leaf width is its outputs times its class "
+                + "stride (" + String(slot[].mo.n_outputs) + " x " + String(slot[].mo.stride) + " != "
+                + String(slot[].outputs) + ")")
+    elif slot[].classifier and slot[].classes != slot[].outputs:
         raise Error("member ABI: a forest classifier's class count differs from its outputs")
     if len(slot[].imp) > 0 and len(slot[].imp) != slot[].features:
         raise Error("member ABI: the forest feature importances block holds one word per feature")
@@ -2570,6 +2757,15 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                         call[].out_dtype = MEMBER_F32
                         call[].dst.cols = known[].trees
                     return 0
+            if known[].mo.multi():
+                # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): predict int32 codes rows x n_outputs,
+                # predict_proba float32 rows x the counts' sum. One compare for every other state
+                call[].out_cols = known[].mo.proba_cols() if proba else known[].mo.n_outputs
+                if call[].flags == MEMBER_OP_PREDICT:
+                    call[].out_dtype = MEMBER_I32
+                elif proba:
+                    call[].out_dtype = MEMBER_F32
+                return 0
         else:
             if not call[].params or call[].param_count < 1:
                 raise Error("member ABI: a forest member answers OUTPUTS without a state from its parameter words")
@@ -2577,6 +2773,19 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             classifier = word == 0.0 or word == 2.0
             if call[].param_count > 1:
                 et_layout = _F64P(unsafe_from_address=call[].params)[1] != 0.0
+            if classifier and call[].y.cols > 1 and call[].class_counts != 0:
+                # THE 2-D y with no state (lane trees-multioutput, as the k-NN member answers it): every output's
+                # columns in turn for predict_proba, one code per output for predict
+                var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
+                var proba_cols = 0
+                for j in range(call[].y.cols):  # small-loop(the outputs' class counts)
+                    proba_cols += given[j]
+                call[].out_cols = proba_cols if proba else call[].y.cols
+                if call[].flags == MEMBER_OP_PREDICT:
+                    call[].out_dtype = MEMBER_I32
+                elif proba:
+                    call[].out_dtype = MEMBER_F32
+                return 0
         call[].out_cols = call[].classes if proba else 1
         # predict: int32 codes (classifier) or float32 values; predict_proba
         # (classifier only) float32. Another operation stays unsaid.

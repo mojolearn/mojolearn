@@ -79,11 +79,14 @@ struct MultiOutputShape(Copyable, Movable):
     var n_outputs: Int
     var counts: List[Int]
     var stride: Int
+    #: the counts as int64 words: the words `n_classes_per_output_` and the model's per-output block answer
+    var count_words: List[Int64]
 
     def __init__(out self):
         self.n_outputs = 0
         self.counts = List[Int]()
         self.stride = 0
+        self.count_words = List[Int64]()
 
     def multi(self) -> Bool:
         return self.n_outputs > 1
@@ -113,6 +116,7 @@ def multi_output_admit(n_outputs: Int, counts_addr: Int, estimator: String) rais
         if k < 1:
             raise Error("ValueError: a " + estimator + " member needs each output's class count")
         shape.counts.append(k)
+        shape.count_words.append(Int64(k))
         if k > shape.stride:
             shape.stride = k
     # A one-class output is kept (scikit-learn fits it; its leaf column is 1.0): the stride is at least 2 so the

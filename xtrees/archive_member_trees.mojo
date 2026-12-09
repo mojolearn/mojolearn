@@ -26,6 +26,7 @@ from core.native_archive_writer import native_archive_forest_members, native_arc
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import (
     MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_BLOCK_FEATURE_IMPORTANCES,
+    MEMBER_I64,
 )
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_module import archive_params_text_except, archive_put_params
@@ -33,8 +34,9 @@ from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_word, archive_word_int,
     archive_is_fast, archive_f64_at, archive_fitted, archive_c_refusal, archive_saved_text, archive_block_of,
     archive_block_f64, archive_mode_of_plan, archive_value_int, archive_value_float, archive_value_bool,
-    archive_value_text, archive_value_none, archive_classes_member, archive_load_classes,
+    archive_value_text, archive_value_none, archive_classes_member, archive_load_classes, archive_i64_vector,
 )
+from core.native_archive_reader import archive_i64
 
 
 def _no_tables() -> List[List[String]]:
@@ -48,6 +50,47 @@ comptime _FM_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 6
 
 
 comptime _GROVES_SUFFIX: StaticString = "-parallel-groves-1"
+
+#: the forest member's per-output class counts (ensemble/forest_member_run.mojo FM_BLOCK_CLASSES_PER_OUTPUT, lane
+#: trees-multioutput), named here as the member's ABI word as the out-of-bag blocks are
+comptime _FM_BLOCK_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 23
+
+
+def _multi_output_classes(mut admitted: List[NativeArchiveMember], record: MemberSchemaRecord,
+                          per_output: MemberMatrix) raises:
+    """A multi-output classifier's class table (lane trees-multioutput), the k-NN file's form
+    (neighbors/archive_member_neighbors.mojo): `class_counts` <i8 (outputs,), then `classes` <i8 (the counts' sum,),
+    each output's classes in turn: the record's integer labels of that output (lane labels-2d keeps one table per
+    output), or for a fit on class codes each output's declared codes 0 .. k-1 (the file is then marked `class_codes`
+    by core/archive_member_common.mojo `archive_mark_class_codes`). Real or str labels of several outputs are refused
+    in words (the loader restores several outputs' tables as int64 only). Once per save."""
+    var n_out = per_output.rows * per_output.cols
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=per_output.data)
+    var counts = List[Int](capacity=n_out)
+    var classes = List[Int]()
+    var codes_fit = len(record.labels) == 0
+    if not codes_fit and len(record.labels) != n_out:
+        raise Error("RuntimeError: mojolearn core: a multi-output classifier keeps " + String(len(record.labels))
+            + " class tables for " + String(n_out) + " outputs")
+    for o in range(n_out):  # small-loop(the outputs, once per save)
+        var k = Int(words[o])
+        counts.append(k)
+        if codes_fit:
+            for c in range(k):  # small-loop(one output's declared codes)
+                classes.append(c)
+            continue
+        ref kept = record.labels[o]
+        if kept.is_text() or kept.dtype != MEMBER_I64:
+            raise Error("ValueError: mojolearn: save stores a multi-output classifier's integer class labels; this "
+                + "model was fit on " + (String("str") if kept.is_text() else String("real")) + " labels")
+        if kept.count() != k:
+            raise Error("RuntimeError: mojolearn core: output " + String(o) + " keeps " + String(kept.count())
+                + " classes for a count of " + String(k))
+        var labels = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kept.address())
+        for c in range(k):  # small-loop(one output's classes, once per save)
+            classes.append(Int(labels[c]))
+    admitted.append(archive_i64_vector(String("class_counts"), counts))
+    admitted.append(archive_i64_vector(String("classes"), classes))
 
 
 # ---- RandomForest* / DecisionTree* / ExtraTrees* (bindings/archive_schema_native_door.mojo `_typed_save_forest`) ----
@@ -68,7 +111,14 @@ def archive_save_forest(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     var groves = archive_word(record, 9) != 0.0
     var admitted = List[NativeArchiveMember]()
     if est.endswith("Classifier"):
-        admitted.append(archive_classes_member(plan, record, state, String("classes")))
+        # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): its per-output class counts block (int64 1 x outputs;
+        # Python's None, no words, for one output) decides the class table's form: `class_counts` and every
+        # output's classes in turn, else the one table as before (a one-output file is unchanged)
+        var per_output = _held_view(plan, state, _FM_BLOCK_CLASSES_PER_OUTPUT)
+        if per_output.dtype == MEMBER_I64 and per_output.rows * per_output.cols >= 2:
+            _multi_output_classes(admitted, record, per_output)
+        else:
+            admitted.append(archive_classes_member(plan, record, state, String("classes")))
     admitted.append(archive_view_member(String("colid"), colid, [colid.rows * colid.cols]))
     admitted.append(archive_view_member(String("leaves"), leaves, [leaves.rows * leaves.cols]))
     admitted.append(archive_view_member(String("left_child"), left, [left.rows * left.cols]))
@@ -201,8 +251,17 @@ def archive_load_forest(members: List[NativeArchiveDecoded], tag: String) raises
     var leaf_rows = leaves.layout.count // outputs if outputs > 0 else 0
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 4, leaves, leaf_rows, outputs))
     _load_fitted_rest(load, members, classifier, saved, tag)  # lane fix-trees-meta: settings, importances, out-of-bag
-    var scalars: List[Float64] = [Float64(features), Float64(trees), Float64(nodes), Float64(outputs),
-                                  Float64(outputs) if classifier else 0.0]
+    # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): a file with `class_counts` holds each output's class count;
+    # the leaf width `outputs` is then n_outputs x the stride (the largest count, at least 2), the class word the
+    # stride. One name scan for every other forest file (which loads as before)
+    var counts = List[Int]()
+    var counts_at = _member_at(members, String("class_counts")) if classifier else -1
+    if counts_at >= 0:
+        counts = _multi_output_counts(members[counts_at], outputs, saved)
+    var class_word = Float64(outputs) if classifier else 0.0
+    if len(counts) > 0:
+        class_word = Float64(outputs // len(counts))
+    var scalars: List[Float64] = [Float64(features), Float64(trees), Float64(nodes), Float64(outputs), class_word]
     if extra:
         # the export's metadata words as an ExtraTrees fit writes them (meta 2 .. 4 the three fitted words)
         scalars.append(6.0)
@@ -219,13 +278,49 @@ def archive_load_forest(members: List[NativeArchiveDecoded], tag: String) raises
         var classes = plan.blocks[ARCHIVE_FOREST_CLASSES]
         if classes < 0:
             raise Error("mojolearn: the model bytes hold a " + saved + " with no classes member")
-        load.classes = outputs
         archive_load_classes(load, members[classes])
+        if len(counts) > 0:
+            # each output's classes in turn (int64, the multi-output save's only form), one table per output at the
+            # restore (core/archive_member_entry.mojo through `ArchiveLoad.class_counts`, which the completing import
+            # also reads as the member's `call.class_counts`)
+            var total = 0
+            for o in range(len(counts)):  # small-loop(the saved outputs)
+                total += counts[o]
+            if load.labels_count != total:
+                raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count) + " classes for "
+                    + "the " + String(total) + " the class counts name")
+            load.classes = 0
+            load.class_counts = counts^
+            load.fitted_shape(features, len(load.class_counts), 0)
+            return load^
+        load.classes = outputs
     # (lane AUDIT-P3-S1) an attribute the file does not hold (feature_importances_, the out-of-bag attributes) is
     # refused in Python's words after the load (`_load_fitted_rest`, lane fix-trees-meta: a file that holds them
     # restores them)
     load.fitted_shape(features, 1, outputs if classifier else 0)
     return load^
+
+
+def _multi_output_counts(member: NativeArchiveDecoded, outputs: Int, saved: String) raises -> List[Int]:
+    """A multi-output forest file's `class_counts` (lane trees-multioutput), checked against the leaf width
+    (UNTRUSTED bytes: refused in words, never read past): int64, at least two outputs, each count >= 1, and the leaf
+    width n_outputs x the stride (the largest count, at least 2). Once per load."""
+    var n_out = member.layout.count
+    if not (member.layout.kind == 0 and member.layout.dtype == "<i8") or n_out < 2:
+        raise Error("ValueError: mojolearn: the model bytes of a " + saved + " hold class_counts that are not two or "
+            + "more int64 counts")
+    var counts = List[Int](capacity=n_out)
+    var stride = 2
+    for o in range(n_out):  # small-loop(the saved outputs)
+        var k = archive_i64(member, o)
+        if k < 1:
+            raise Error("ValueError: mojolearn: the model bytes of a " + saved + " name a class count below 1")
+        counts.append(k)
+        stride = max(stride, k)
+    if n_out * stride != outputs:
+        raise Error("ValueError: mojolearn: the model bytes of a " + saved + " hold " + String(outputs)
+            + " leaf values a node for " + String(n_out) + " outputs of at most " + String(stride) + " classes")
+    return counts^
 
 
 # ---- IsolationForest (`mojolearn-iforest-2`; bindings/mojolearn/_iforest_impl.py, the save schema) ----
