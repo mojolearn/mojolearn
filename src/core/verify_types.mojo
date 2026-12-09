@@ -433,6 +433,10 @@ struct VerifyLane(Movable):
     # lane verify-in-core round 2 (the old optim-io-capability lane): the lane's expect_refusal is the CPU column's; a
     # GPU column (which serves what the CPU library refuses) reports NOT_ON_COLUMN. Written from "refusal_column": "cpu".
     var refusal_cpu_only: Bool
+    # lane doors-device (P1): the whole lane runs inside a caller-held resident scope of its thread, floor 0
+    # (core/resident_scope.mojo; core/verify_run.mojo `_lane_digest`). Written from "resident": true; such a lane is
+    # paired by same_as with its scope-less twin (the same digest with and without the scope)
+    var resident: Bool
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -500,6 +504,7 @@ struct VerifyLane(Movable):
         self.set_values = List[SchemaValue]()
         self.set_after_fit = False
         self.refusal_cpu_only = False
+        self.resident = False
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard

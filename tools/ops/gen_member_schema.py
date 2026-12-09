@@ -7148,7 +7148,11 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # fitted through that method on its own arrays (raw labels, a 2-D indicator, targets) instead of its
                # fixture, the fit output (else the fitted state) digested (core VerifyLane.fit_arrays / fit_dst_shape /
                # fit_dst_dtype, core/core_verify.mojo `_own_fit_digest`)
-               "fit_output"}
+               "fit_output",
+               # lane doors-device (P1): true runs the whole lane inside a caller-held resident scope opened on its
+               # thread with floor 0 (core VerifyLane.resident, core/resident_scope.mojo): its fit and call read their
+               # inputs from the scope's device copies; paired by same_as with the lane's scope-less twin
+               "resident"}
 VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
                     # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
@@ -7991,6 +7995,12 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "shards takes true (the core verify's batch-shard fixture is the lane's path)")
             else:
                 extra["shards"] = True
+        if "resident" in cv:
+            # lane doors-device (P1): the lane runs inside a caller-held resident scope (VerifyLane.resident)
+            if cv["resident"] is not True:
+                problem(where, "resident takes true (the lane runs inside a resident scope of its thread)")
+            else:
+                extra["resident"] = True
         if "fit_source" in cv:
             # lane core-asks: the fit reads a BatchSource of the fixture's rows (VerifyLane.source_batch)
             fs = cv["fit_source"]

@@ -354,6 +354,10 @@ def verify_lane_lines(v, name):
         # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture as the lane's path
         # (core/verify_types.mojo VerifyLane.shards, core/verify_batch_shards.mojo)
         lines.append("    lane.shards = True")
+    if v.get("resident"):
+        # lane doors-device (P1): the whole lane runs inside a caller-held resident scope of its thread, floor 0
+        # (core/verify_types.mojo VerifyLane.resident, core/verify_run.mojo `_lane_digest`)
+        lines.append("    lane.resident = True")
     if v.get("fit_source"):
         # lane core-asks: the fit reads a BatchSource of the fixture's rows (core/verify_types.mojo
         # VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`)

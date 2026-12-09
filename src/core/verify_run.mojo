@@ -136,6 +136,7 @@ from core.member_schema_types import SCHEMA_VALUE_DICT  # WIRING fix-neural W1: 
 from core.verify_batch_shards import batch_source_light_write
 # lane core-asks: a fit from a BatchSource of the lane fixture's rows (VerifyLane.source_batch)
 from core.verify_batch_shards import batch_source_rows_write
+from core.resident_scope import resident_open, resident_close  # lane doors-device (P1): a resident lane's scope
 from core.member_schema_types import SCHEMA_VALUE_BOOL
 from core.member_host_door import member_host_call
 from core.member_state_ops import member_state_outputs
@@ -3412,7 +3413,28 @@ def _needs_float64_here(lane: VerifyLane) -> Bool:
 
 
 def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
-    """`made`: an estimator lane's unfitted state made earlier (taken over and freed on every path), 0 none."""
+    """`made`: an estimator lane's unfitted state made earlier (taken over and freed on every path), 0 none. A
+    resident lane (lane doors-device, P1: VerifyLane.resident) runs whole inside a caller-held resident scope opened
+    on its thread with floor 0 (core/resident_scope.mojo), closed on every path: its fit and calls read their inputs
+    from the scope's device copies, and its digest must be its scope-less twin's (same_as)."""
+    if not lane.resident:
+        return _lane_digest_run(lane, tamper, made)
+    var scope = resident_open(0)
+    var digest = String("")
+    try:
+        digest = _lane_digest_run(lane, tamper, made)
+    except error:
+        try:
+            resident_close(scope)
+        except:
+            pass  # the lane's own refusal is the one reported
+        raise error^
+    resident_close(scope)
+    return digest^
+
+
+def _lane_digest_run(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
+    """`_lane_digest`'s body (the lane's run, a resident lane's inside its scope)."""
     if lane.expect_refusal.byte_length() > 0:
         return _refusal_digest(lane, tamper, made)
     if lane.kind == VERIFY_KIND_FUNCTION:
