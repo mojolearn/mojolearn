@@ -13,7 +13,9 @@ s.param_names = {'sampler', 'num_warmup', 'num_samples', 'num_chains', 'thinning
 s.param_types = {'estimator|None', 'int', 'int', 'int', 'int', 'None|str|int|float|bool|tuple|array|dict', 'str', 'bool', ...
     'bool', 'str|None'};
 s.readings = {'estimator', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'last_state'};
+s.attributes = {'last_state', 'draws_x_', 'draws_coef_', 'draws_intercept_', 'draws_sigma_', 'draws_mu_', 'draws_tau_', ...
+    'draws_theta_', 'draws_eta_', 'draws_theta_0_', 'draws_theta_1_', 'draws_theta_2_', 'draws_theta_3_', ...
+    'extra_diverging_', 'extra_accept_prob_', 'extra_potential_energy_', 'extra_num_steps_', 'extra_tree_depth_'};
 s.lists = {'last_state'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

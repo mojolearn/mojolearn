@@ -13,7 +13,8 @@ s.param_names = {'n_neighbors', 'radius', 'n_components', 'eigen_solver', 'tol',
 s.param_types = {'int|None', 'float|None', 'int', 'str', 'float', 'int|None', 'str', 'str', 'int|None', 'str', 'float', ...
     'dict|None', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'embedding_', 'dist_matrix_', 'n_connected_components_', 'n_features_in_'};
+s.attributes = {'embedding_', 'dist_matrix_', 'fit_X_', 'K_fit_rows_', 'K_fit_all_', 'eigenvalues_', 'Kc_', ...
+    'eigenvectors_scaled_', 'n_connected_components_', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'n_connected_components_'};

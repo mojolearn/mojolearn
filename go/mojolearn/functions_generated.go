@@ -12130,6 +12130,36 @@ func ModelSelectionGetScorerScoring(v Value) Option {
 	return With("scoring", v)
 }
 
+var fnModelSelectionScorerCall = &function{path: "model_selection.scorer_call"}
+
+// ModelSelectionScorerCall is model_selection.scorer_call: Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
+// Its arrays: x (F32); y (F32); sampleWeight (F32, nil: not given).
+// Its options: ModelSelectionScorerCallScoring, ModelSelectionScorerCallEstimator, ModelSelectionScorerCallDevice.
+// It returns the function's outputs by name: score (scalar).
+func ModelSelectionScorerCall(x Array, y Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnModelSelectionScorerCall.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
+}
+
+// ModelSelectionScorerCallScoring sets scoring (str|estimator: give a Value, such as Int, Float, Str, Dict or None): The scorer: a make_scorer specification (a state handle) or a scorer name from get_scorer_names. Required.
+func ModelSelectionScorerCallScoring(v Value) Option {
+	return With("scoring", v)
+}
+
+// ModelSelectionScorerCallEstimator sets estimator: The fitted estimator whose response is scored. Required.
+func ModelSelectionScorerCallEstimator(v Estimator) Option {
+	return With("estimator", Nested(v))
+}
+
+// ModelSelectionScorerCallDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ModelSelectionScorerCallDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// ModelSelectionScorerCallDeviceNone sets device to None.
+func ModelSelectionScorerCallDeviceNone() Option {
+	return With("device", None())
+}
+
 var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_validate", forms: []outputForm{{name: "estimator", family: "estimator_family"}, {name: "indices_train", by: "indices_train_ends", minus: 0, ends: 1}, {name: "indices_test", by: "indices_test_ends", minus: 0, ends: 1}}}
 
 // ModelSelectionCrossValidate is model_selection.cross_validate: Evaluate one or more scores by cross-validation, with fit and score times.

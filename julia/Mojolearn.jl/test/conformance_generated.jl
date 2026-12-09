@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 423197716306012223
+const CONFORMANCE_SCHEMA_HASH = 474201945836138707
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -3302,6 +3302,8 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "bindings/msel_common_door.mojo:896-900 (msel_get_scorer: an unknown name)", values = Pair{Symbol,Any}[Symbol("scoring") => "nope"], arrays = Pair{Symbol,Any}[],
       expect = Any[], refusal = "'nope' is not a valid scoring value. Use sklearn.metrics.get_scorer_names() to get valid options."),]),
+  (path = "model_selection.scorer_call", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: scorer_call() got an unexpected keyword argument 'bogus'", refusal = (param = "scoring", value = 1, stage = "", text = "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric"),
+   cases = Any[]),
   (path = "model_selection.cross_validate", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: cross_validate() got an unexpected keyword argument 'bogus'", refusal = (param = "estimator", value = 1, stage = "", text = "TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got 1"),
    cases = Any[
     (source = "Python: cross_validate(X=...) without its estimator", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 2.0, 3.0], 1, 4))],

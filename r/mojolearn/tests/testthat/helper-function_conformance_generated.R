@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "423197716306012223",
+  schema_hash = "474201945836138707",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -3307,6 +3307,10 @@ function_conformance <- list(
            arrays = list(),
            expect = list(),
            refusal = "'nope' is not a valid scoring value. Use sklearn.metrics.get_scorer_names() to get valid options."))),
+    list(path = "model_selection.scorer_call", skip = NULL, unknown_keyword = "TypeError: scorer_call() got an unexpected keyword argument 'bogus'", refusal = list(param = "scoring", value = 1L, text = "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric"),
+         required_arrays = 2L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
     list(path = "model_selection.cross_validate", skip = NULL, unknown_keyword = "TypeError: cross_validate() got an unexpected keyword argument 'bogus'", refusal = list(param = "estimator", value = 1L, text = "TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got 1"),
          required_arrays = 1L, owes_case = FALSE, twice = TRUE,
          cases = list(

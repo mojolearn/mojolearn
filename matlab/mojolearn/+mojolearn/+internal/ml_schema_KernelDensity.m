@@ -12,7 +12,7 @@ s.param_names = {'bandwidth', 'algorithm', 'kernel', 'metric', 'atol', 'rtol', '
     'numeric_mode', 'device'};
 s.param_types = {'float', 'str|None', 'str', 'str', 'float', 'float', 'bool', 'int', 'dict|None', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_samples_fit_', 'n_features_in_'};
+s.attributes = {'n_samples_fit_', '_fit_X', '_sample_weight', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

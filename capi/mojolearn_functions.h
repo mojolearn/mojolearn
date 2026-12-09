@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 549
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 423197716306012223LL
+#define MOJOLEARN_FUNCTION_COUNT 550
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 474201945836138707LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -4171,6 +4171,18 @@
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   value  scoring              scorer                 construct default null
  *   output scorer               scalar I64 
+ */
+
+#define MOJOLEARN_FN_MODEL_SELECTION_SCORER_CALL "model_selection.scorer_call"
+/* model_selection.scorer_call: Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          F32 [n] or [n,k]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  scoring              scorer                 construct default null
+ *   value  estimator            estimator              construct default null
+ *   value  device               device                 construct default null
+ *   output score                scalar F64 
  */
 
 #define MOJOLEARN_FN_MODEL_SELECTION_CROSS_VALIDATE "model_selection.cross_validate"

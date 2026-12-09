@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.verify_run import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_METRICSFN_LANE_COUNT = 188
+comptime VERIFY_METRICSFN_LANE_COUNT = 191
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -675,6 +675,26 @@ def _lane_75() raises -> VerifyLane:
 
 
 def _lane_76() raises -> VerifyLane:
+    var lane = VerifyLane(String("model_selection.scorer_call"), VERIFY_KIND_FUNCTION, String(""), False)
+    var make_0 = VerifyMake(String("Ridge"))
+    make_0.keys.append(String("alpha"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    make_0.fit = True
+    make_0.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("000080400000803f000000000000803f0000803f000000000000803f0000803f0000a0400000a0400000a0400000c0400000c0400000a0400000c0400000c040"))))
+    make_0.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(8)]), verify_hex_bytes(String("000040400000803f0000803f0000004000002041000030410000504100004041"))))
+    lane.makes.append(make_0^)
+    var make_1 = VerifyMake(String("make_scorer"))
+    make_1.keys.append(String("score_func"))
+    make_1.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("r2_score")))
+    lane.makes.append(make_1^)
+    lane.refs.append(VerifyRef(String("scoring"), False, _ints([1]), List[String]()))
+    lane.refs.append(VerifyRef(String("estimator"), False, _ints([0]), List[String]()))
+    lane.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("000080400000803f000000000000803f0000803f000000000000803f0000803f0000a0400000a0400000a0400000c0400000c0400000a0400000c0400000c040"))))
+    lane.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(8)]), verify_hex_bytes(String("000040400000803f0000803f0000004000002041000030410000504100004041"))))
+    return lane^
+
+
+def _lane_77() raises -> VerifyLane:
     var lane = VerifyLane(String("model_selection.cross_validate"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("Ridge"))
     make_0.keys.append(String("alpha"))
@@ -692,7 +712,7 @@ def _lane_76() raises -> VerifyLane:
     return lane^
 
 
-def _lane_77() raises -> VerifyLane:
+def _lane_78() raises -> VerifyLane:
     var lane = VerifyLane(String("model_selection.cross_val_predict"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("Ridge"))
     make_0.keys.append(String("alpha"))
@@ -706,7 +726,7 @@ def _lane_77() raises -> VerifyLane:
     return lane^
 
 
-def _lane_78() raises -> VerifyLane:
+def _lane_79() raises -> VerifyLane:
     var lane = VerifyLane(String("model_selection.validation_curve"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("Ridge"))
     make_0.keys.append(String("alpha"))
@@ -724,7 +744,7 @@ def _lane_78() raises -> VerifyLane:
     return lane^
 
 
-def _lane_79() raises -> VerifyLane:
+def _lane_80() raises -> VerifyLane:
     var lane = VerifyLane(String("model_selection.learning_curve"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("Ridge"))
     make_0.keys.append(String("alpha"))
@@ -740,7 +760,7 @@ def _lane_79() raises -> VerifyLane:
     return lane^
 
 
-def _lane_80() raises -> VerifyLane:
+def _lane_81() raises -> VerifyLane:
     var lane = VerifyLane(String("model_selection.permutation_test_score"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("Ridge"))
     make_0.keys.append(String("alpha"))
@@ -758,7 +778,7 @@ def _lane_80() raises -> VerifyLane:
     return lane^
 
 
-def _lane_81() raises -> VerifyLane:
+def _lane_82() raises -> VerifyLane:
     var lane = VerifyLane(String("cross_val_score"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("Ridge"))
     make_0.keys.append(String("alpha"))
@@ -772,35 +792,35 @@ def _lane_81() raises -> VerifyLane:
     return lane^
 
 
-def _lane_82() raises -> VerifyLane:
+def _lane_83() raises -> VerifyLane:
     var lane = VerifyLane(String("f_classif"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("X"), 1, _shape([Int64(4), Int64(1)]), verify_hex_bytes(String("000000000000f03f000000000000004000000000000008400000000000001040"))))
     lane.arrays.append(VerifyArray(String("y"), 5, _shape([Int64(4), Int64(8)]), verify_hex_bytes(String("6100610062006200"))))
     return lane^
 
 
-def _lane_83() raises -> VerifyLane:
+def _lane_84() raises -> VerifyLane:
     var lane = VerifyLane(String("chi2"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("X"), 1, _shape([Int64(3), Int64(1)]), verify_hex_bytes(String("000000000000f03f00000000000000000000000000000040"))))
     lane.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(3)]), verify_hex_bytes(String("000000000000000001000000000000000000000000000000"))))
     return lane^
 
 
-def _lane_84() raises -> VerifyLane:
+def _lane_85() raises -> VerifyLane:
     var lane = VerifyLane(String("f_regression"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("X"), 1, _shape([Int64(4), Int64(1)]), verify_hex_bytes(String("000000000000f03f000000000000f03f000000000000f03f000000000000f03f"))))
     lane.arrays.append(VerifyArray(String("y"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000f03f000000000000004000000000000008400000000000001040"))))
     return lane^
 
 
-def _lane_85() raises -> VerifyLane:
+def _lane_86() raises -> VerifyLane:
     var lane = VerifyLane(String("r_regression"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("X"), 1, _shape([Int64(3), Int64(1)]), verify_hex_bytes(String("000000000000004000000000000000400000000000000040"))))
     lane.arrays.append(VerifyArray(String("y"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000f03f00000000000000400000000000000840"))))
     return lane^
 
 
-def _lane_86() raises -> VerifyLane:
+def _lane_87() raises -> VerifyLane:
     var lane = VerifyLane(String("mutual_info_classif"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("random_state"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
@@ -809,7 +829,7 @@ def _lane_86() raises -> VerifyLane:
     return lane^
 
 
-def _lane_87() raises -> VerifyLane:
+def _lane_88() raises -> VerifyLane:
     var lane = VerifyLane(String("mutual_info_regression"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("random_state"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
@@ -818,13 +838,13 @@ def _lane_87() raises -> VerifyLane:
     return lane^
 
 
-def _lane_88() raises -> VerifyLane:
+def _lane_89() raises -> VerifyLane:
     var lane = VerifyLane(String("rankdata"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("a"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000000000000000004000000000000008400000000000000040"))))
     return lane^
 
 
-def _lane_89() raises -> VerifyLane:
+def _lane_90() raises -> VerifyLane:
     var lane = VerifyLane(String("rank_genes_groups"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("method"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("logreg")))
@@ -833,14 +853,14 @@ def _lane_89() raises -> VerifyLane:
     return lane^
 
 
-def _lane_90() raises -> VerifyLane:
+def _lane_91() raises -> VerifyLane:
     var lane = VerifyLane(String("mannwhitneyu"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("x"), 1, _shape([Int64(5)]), verify_hex_bytes(String("0000000000003340000000000000364000000000000030400000000000003d400000000000003840"))))
     lane.arrays.append(VerifyArray(String("y"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000003440000000000000264000000000000031400000000000002840"))))
     return lane^
 
 
-def _lane_91() raises -> VerifyLane:
+def _lane_92() raises -> VerifyLane:
     var lane = VerifyLane(String("ranksums"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("alternative"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("less")))
@@ -849,13 +869,13 @@ def _lane_91() raises -> VerifyLane:
     return lane^
 
 
-def _lane_92() raises -> VerifyLane:
+def _lane_93() raises -> VerifyLane:
     var lane = VerifyLane(String("wilcoxon"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("x"), 1, _shape([Int64(15)]), verify_hex_bytes(String("000000000000184000000000000020400000000000002c400000000000003040000000000000374000000000000038400000000000003c400000000000003d40000000000080444000000000000048c000000000008048400000000000004c400000000000004e400000000000c050c00000000000c05240"))))
     return lane^
 
 
-def _lane_93() raises -> VerifyLane:
+def _lane_94() raises -> VerifyLane:
     var lane = VerifyLane(String("ttest_ind"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("alternative"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("less")))
@@ -864,27 +884,27 @@ def _lane_93() raises -> VerifyLane:
     return lane^
 
 
-def _lane_94() raises -> VerifyLane:
+def _lane_95() raises -> VerifyLane:
     var lane = VerifyLane(String("ttest_rel"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("a"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000144000000000000018400000000000001c400000000000002240"))))
     lane.arrays.append(VerifyArray(String("b"), 1, _shape([Int64(4)]), verify_hex_bytes(String("00000000000010400000000000001a4000000000000014400000000000001c40"))))
     return lane^
 
 
-def _lane_95() raises -> VerifyLane:
+def _lane_96() raises -> VerifyLane:
     var lane = VerifyLane(String("ttest_1samp"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("a"), 1, _shape([Int64(5)]), verify_hex_bytes(String("66666666666614409a99999999991340666666666666164033333333333317400000000000001840"))))
     lane.arrays.append(VerifyArray(String("popmean"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000001440"))))
     return lane^
 
 
-def _lane_96() raises -> VerifyLane:
+def _lane_97() raises -> VerifyLane:
     var lane = VerifyLane(String("false_discovery_control"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("ps"), 1, _shape([Int64(4)]), verify_hex_bytes(String("7b14ae47e17a843f7b14ae47e17aa43fb81e85eb51b89e3f000000000000e03f"))))
     return lane^
 
 
-def _lane_97() raises -> VerifyLane:
+def _lane_98() raises -> VerifyLane:
     var lane = VerifyLane(String("multipletests"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("method"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("holm")))
@@ -892,7 +912,7 @@ def _lane_97() raises -> VerifyLane:
     return lane^
 
 
-def _lane_98() raises -> VerifyLane:
+def _lane_99() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.precision_score.micro"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.precision_score")
     lane.keys.append(String("average"))
@@ -902,7 +922,7 @@ def _lane_98() raises -> VerifyLane:
     return lane^
 
 
-def _lane_99() raises -> VerifyLane:
+def _lane_100() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.precision_score.weighted"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.precision_score")
     lane.keys.append(String("average"))
@@ -912,7 +932,7 @@ def _lane_99() raises -> VerifyLane:
     return lane^
 
 
-def _lane_100() raises -> VerifyLane:
+def _lane_101() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.precision_score.none"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.precision_score")
     lane.keys.append(String("average"))
@@ -922,7 +942,7 @@ def _lane_100() raises -> VerifyLane:
     return lane^
 
 
-def _lane_101() raises -> VerifyLane:
+def _lane_102() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.precision_score.binary"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.precision_score")
     lane.keys.append(String("average"))
@@ -932,7 +952,7 @@ def _lane_101() raises -> VerifyLane:
     return lane^
 
 
-def _lane_102() raises -> VerifyLane:
+def _lane_103() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.recall_score.micro"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.recall_score")
     lane.keys.append(String("average"))
@@ -942,7 +962,7 @@ def _lane_102() raises -> VerifyLane:
     return lane^
 
 
-def _lane_103() raises -> VerifyLane:
+def _lane_104() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.recall_score.weighted"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.recall_score")
     lane.keys.append(String("average"))
@@ -952,7 +972,7 @@ def _lane_103() raises -> VerifyLane:
     return lane^
 
 
-def _lane_104() raises -> VerifyLane:
+def _lane_105() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.recall_score.none"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.recall_score")
     lane.keys.append(String("average"))
@@ -962,7 +982,7 @@ def _lane_104() raises -> VerifyLane:
     return lane^
 
 
-def _lane_105() raises -> VerifyLane:
+def _lane_106() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.recall_score.binary"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.recall_score")
     lane.keys.append(String("average"))
@@ -972,7 +992,7 @@ def _lane_105() raises -> VerifyLane:
     return lane^
 
 
-def _lane_106() raises -> VerifyLane:
+def _lane_107() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.f1_score.micro"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.f1_score")
     lane.keys.append(String("average"))
@@ -982,7 +1002,7 @@ def _lane_106() raises -> VerifyLane:
     return lane^
 
 
-def _lane_107() raises -> VerifyLane:
+def _lane_108() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.f1_score.weighted"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.f1_score")
     lane.keys.append(String("average"))
@@ -992,7 +1012,7 @@ def _lane_107() raises -> VerifyLane:
     return lane^
 
 
-def _lane_108() raises -> VerifyLane:
+def _lane_109() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.f1_score.none"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.f1_score")
     lane.keys.append(String("average"))
@@ -1002,7 +1022,7 @@ def _lane_108() raises -> VerifyLane:
     return lane^
 
 
-def _lane_109() raises -> VerifyLane:
+def _lane_110() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.f1_score.binary"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.f1_score")
     lane.keys.append(String("average"))
@@ -1012,7 +1032,7 @@ def _lane_109() raises -> VerifyLane:
     return lane^
 
 
-def _lane_110() raises -> VerifyLane:
+def _lane_111() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.log_loss.sum"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.log_loss")
     lane.keys.append(String("normalize"))
@@ -1022,7 +1042,7 @@ def _lane_110() raises -> VerifyLane:
     return lane^
 
 
-def _lane_111() raises -> VerifyLane:
+def _lane_112() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.entropy.base2"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.entropy")
     lane.keys.append(String("base"))
@@ -1031,7 +1051,7 @@ def _lane_111() raises -> VerifyLane:
     return lane^
 
 
-def _lane_112() raises -> VerifyLane:
+def _lane_113() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-classification.v_measure.beta2"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.v_measure_score")
     lane.keys.append(String("beta"))
@@ -1041,7 +1061,7 @@ def _lane_112() raises -> VerifyLane:
     return lane^
 
 
-def _lane_113() raises -> VerifyLane:
+def _lane_114() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-homogeneity-completeness.beta0_5"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.homogeneity_completeness_v_measure")
     lane.keys.append(String("beta"))
@@ -1051,7 +1071,7 @@ def _lane_113() raises -> VerifyLane:
     return lane^
 
 
-def _lane_114() raises -> VerifyLane:
+def _lane_115() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.metrics-homogeneity-completeness.beta2"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.homogeneity_completeness_v_measure")
     lane.keys.append(String("beta"))
@@ -1061,7 +1081,7 @@ def _lane_114() raises -> VerifyLane:
     return lane^
 
 
-def _lane_115() raises -> VerifyLane:
+def _lane_116() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.cross-val"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("cross_val_score")
     var make_0 = VerifyMake(String("GradientBoostingRegressor"))
@@ -1078,7 +1098,50 @@ def _lane_115() raises -> VerifyLane:
     return lane^
 
 
-def _lane_116() raises -> VerifyLane:
+def _lane_117() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-msel-scorers"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("model_selection.scorer_call")
+    var make_0 = VerifyMake(String("Ridge"))
+    make_0.keys.append(String("alpha"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    make_0.fit = True
+    make_0.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("000080400000803f000000000000803f0000803f000000000000803f0000803f0000a0400000a0400000a0400000c0400000c0400000a0400000c0400000c040"))))
+    make_0.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(8)]), verify_hex_bytes(String("000040400000803f0000803f0000004000002041000030410000504100004041"))))
+    lane.makes.append(make_0^)
+    lane.keys.append(String("scoring"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("r2")))
+    lane.refs.append(VerifyRef(String("estimator"), False, _ints([0]), List[String]()))
+    lane.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("000080400000803f000000000000803f0000803f000000000000803f0000803f0000a0400000a0400000a0400000c0400000c0400000a0400000c0400000c040"))))
+    lane.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(8)]), verify_hex_bytes(String("000040400000803f0000803f0000004000002041000030410000504100004041"))))
+    return lane^
+
+
+def _lane_118() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-msel-scorers.pinball"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("model_selection.scorer_call")
+    var make_0 = VerifyMake(String("Ridge"))
+    make_0.keys.append(String("alpha"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    make_0.fit = True
+    make_0.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("000080400000803f000000000000803f0000803f000000000000803f0000803f0000a0400000a0400000a0400000c0400000c0400000a0400000c0400000c040"))))
+    make_0.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(8)]), verify_hex_bytes(String("000040400000803f0000803f0000004000002041000030410000504100004041"))))
+    lane.makes.append(make_0^)
+    var make_1 = VerifyMake(String("make_scorer"))
+    make_1.keys.append(String("score_func"))
+    make_1.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mean_pinball_loss")))
+    make_1.keys.append(String("alpha"))
+    make_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.3, String("")))
+    make_1.keys.append(String("greater_is_better"))
+    make_1.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    lane.makes.append(make_1^)
+    lane.refs.append(VerifyRef(String("scoring"), False, _ints([1]), List[String]()))
+    lane.refs.append(VerifyRef(String("estimator"), False, _ints([0]), List[String]()))
+    lane.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("000080400000803f000000000000803f0000803f000000000000803f0000803f0000a0400000a0400000a0400000c0400000c0400000a0400000c0400000c040"))))
+    lane.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(8)]), verify_hex_bytes(String("000040400000803f0000803f0000004000002041000030410000504100004041"))))
+    return lane^
+
+
+def _lane_119() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-metrics-classification-report.text"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.classification_report")
     lane.keys.append(String("digits"))
@@ -1088,7 +1151,7 @@ def _lane_116() raises -> VerifyLane:
     return lane^
 
 
-def _lane_117() raises -> VerifyLane:
+def _lane_120() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-metrics-classification-report.weighted"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.classification_report")
     lane.keys.append(String("output_dict"))
@@ -1099,7 +1162,7 @@ def _lane_117() raises -> VerifyLane:
     return lane^
 
 
-def _lane_118() raises -> VerifyLane:
+def _lane_121() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-f-regression"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("f_regression")
     lane.keys.append(String("center"))
@@ -1111,7 +1174,7 @@ def _lane_118() raises -> VerifyLane:
     return lane^
 
 
-def _lane_119() raises -> VerifyLane:
+def _lane_122() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-r-regression"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("r_regression")
     lane.keys.append(String("center"))
@@ -1121,7 +1184,7 @@ def _lane_119() raises -> VerifyLane:
     return lane^
 
 
-def _lane_120() raises -> VerifyLane:
+def _lane_123() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-mutual-info-regression"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mutual_info_regression")
     lane.keys.append(String("n_neighbors"))
@@ -1133,7 +1196,7 @@ def _lane_120() raises -> VerifyLane:
     return lane^
 
 
-def _lane_121() raises -> VerifyLane:
+def _lane_124() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-rank-genes-groups"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("rank_genes_groups")
     lane.keys.append(String("method"))
@@ -1145,7 +1208,7 @@ def _lane_121() raises -> VerifyLane:
     return lane^
 
 
-def _lane_122() raises -> VerifyLane:
+def _lane_125() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-rankdata"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("rankdata")
     lane.keys.append(String("method"))
@@ -1158,7 +1221,7 @@ def _lane_122() raises -> VerifyLane:
     return lane^
 
 
-def _lane_123() raises -> VerifyLane:
+def _lane_126() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-accuracy-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.accuracy_score")
     lane.keys.append(String("normalize"))
@@ -1169,7 +1232,7 @@ def _lane_123() raises -> VerifyLane:
     return lane^
 
 
-def _lane_124() raises -> VerifyLane:
+def _lane_127() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-balanced-accuracy-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.balanced_accuracy_score")
     lane.keys.append(String("adjusted"))
@@ -1180,7 +1243,7 @@ def _lane_124() raises -> VerifyLane:
     return lane^
 
 
-def _lane_125() raises -> VerifyLane:
+def _lane_128() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-class-likelihood-ratios"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.class_likelihood_ratios")
     lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(5)]), verify_hex_bytes(String("00000000000000000100000000000000000000000000000001000000000000000000000000000000"))))
@@ -1189,7 +1252,7 @@ def _lane_125() raises -> VerifyLane:
     return lane^
 
 
-def _lane_126() raises -> VerifyLane:
+def _lane_129() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-classification-report"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.classification_report")
     lane.keys.append(String("output_dict"))
@@ -1202,7 +1265,7 @@ def _lane_126() raises -> VerifyLane:
     return lane^
 
 
-def _lane_127() raises -> VerifyLane:
+def _lane_130() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-cohen-kappa-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.cohen_kappa_score")
     lane.keys.append(String("weights"))
@@ -1213,7 +1276,7 @@ def _lane_127() raises -> VerifyLane:
     return lane^
 
 
-def _lane_128() raises -> VerifyLane:
+def _lane_131() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-confusion-matrix"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.confusion_matrix")
     lane.keys.append(String("normalize"))
@@ -1224,7 +1287,7 @@ def _lane_128() raises -> VerifyLane:
     return lane^
 
 
-def _lane_129() raises -> VerifyLane:
+def _lane_132() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-multilabel-confusion-matrix"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.multilabel_confusion_matrix")
     lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(6)]), verify_hex_bytes(String("000000000000000001000000000000000200000000000000000000000000000001000000000000000200000000000000"))))
@@ -1234,7 +1297,7 @@ def _lane_129() raises -> VerifyLane:
     return lane^
 
 
-def _lane_130() raises -> VerifyLane:
+def _lane_133() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-f1-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.f1_score")
     lane.keys.append(String("average"))
@@ -1245,7 +1308,7 @@ def _lane_130() raises -> VerifyLane:
     return lane^
 
 
-def _lane_131() raises -> VerifyLane:
+def _lane_134() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-fbeta-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.fbeta_score")
     lane.keys.append(String("beta"))
@@ -1258,7 +1321,7 @@ def _lane_131() raises -> VerifyLane:
     return lane^
 
 
-def _lane_132() raises -> VerifyLane:
+def _lane_135() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-precision-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.precision_score")
     lane.keys.append(String("average"))
@@ -1269,7 +1332,7 @@ def _lane_132() raises -> VerifyLane:
     return lane^
 
 
-def _lane_133() raises -> VerifyLane:
+def _lane_136() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-recall-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.recall_score")
     lane.keys.append(String("average"))
@@ -1280,7 +1343,7 @@ def _lane_133() raises -> VerifyLane:
     return lane^
 
 
-def _lane_134() raises -> VerifyLane:
+def _lane_137() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-precision-recall-fscore-support"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.precision_recall_fscore_support")
     lane.keys.append(String("average"))
@@ -1291,7 +1354,7 @@ def _lane_134() raises -> VerifyLane:
     return lane^
 
 
-def _lane_135() raises -> VerifyLane:
+def _lane_138() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-jaccard-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.jaccard_score")
     lane.keys.append(String("average"))
@@ -1302,7 +1365,7 @@ def _lane_135() raises -> VerifyLane:
     return lane^
 
 
-def _lane_136() raises -> VerifyLane:
+def _lane_139() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-hamming-loss"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.hamming_loss")
     lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(4)]), verify_hex_bytes(String("0100000000000000020000000000000003000000000000000400000000000000"))))
@@ -1311,7 +1374,7 @@ def _lane_136() raises -> VerifyLane:
     return lane^
 
 
-def _lane_137() raises -> VerifyLane:
+def _lane_140() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-zero-one-loss"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.zero_one_loss")
     lane.keys.append(String("normalize"))
@@ -1322,7 +1385,7 @@ def _lane_137() raises -> VerifyLane:
     return lane^
 
 
-def _lane_138() raises -> VerifyLane:
+def _lane_141() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-matthews-corrcoef"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.matthews_corrcoef")
     lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(4)]), verify_hex_bytes(String("010000000000000001000000000000000100000000000000ffffffffffffffff"))))
@@ -1331,7 +1394,7 @@ def _lane_138() raises -> VerifyLane:
     return lane^
 
 
-def _lane_139() raises -> VerifyLane:
+def _lane_142() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-hinge-loss"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.hinge_loss")
     lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000010000000000000002000000000000000200000000000000"))))
@@ -1340,7 +1403,7 @@ def _lane_139() raises -> VerifyLane:
     return lane^
 
 
-def _lane_140() raises -> VerifyLane:
+def _lane_143() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-log-loss"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.log_loss")
     lane.keys.append(String("normalize"))
@@ -1351,7 +1414,7 @@ def _lane_140() raises -> VerifyLane:
     return lane^
 
 
-def _lane_141() raises -> VerifyLane:
+def _lane_144() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-brier-score-loss"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.brier_score_loss")
     lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000010000000000000002000000000000000200000000000000"))))
@@ -1360,7 +1423,7 @@ def _lane_141() raises -> VerifyLane:
     return lane^
 
 
-def _lane_142() raises -> VerifyLane:
+def _lane_145() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-d2-brier-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.d2_brier_score")
     lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000010000000000000002000000000000000200000000000000"))))
@@ -1369,7 +1432,7 @@ def _lane_142() raises -> VerifyLane:
     return lane^
 
 
-def _lane_143() raises -> VerifyLane:
+def _lane_146() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-d2-log-loss-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.d2_log_loss_score")
     lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000010000000000000002000000000000000200000000000000"))))
@@ -1378,7 +1441,7 @@ def _lane_143() raises -> VerifyLane:
     return lane^
 
 
-def _lane_144() raises -> VerifyLane:
+def _lane_147() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-top-k-accuracy-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.top_k_accuracy_score")
     lane.keys.append(String("k"))
@@ -1391,7 +1454,7 @@ def _lane_144() raises -> VerifyLane:
     return lane^
 
 
-def _lane_145() raises -> VerifyLane:
+def _lane_148() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-roc-auc-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.roc_auc_score")
     lane.keys.append(String("multi_class"))
@@ -1402,7 +1465,7 @@ def _lane_145() raises -> VerifyLane:
     return lane^
 
 
-def _lane_146() raises -> VerifyLane:
+def _lane_149() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-average-precision-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.average_precision_score")
     lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000010000000000000002000000000000000200000000000000"))))
@@ -1411,7 +1474,7 @@ def _lane_146() raises -> VerifyLane:
     return lane^
 
 
-def _lane_147() raises -> VerifyLane:
+def _lane_150() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-roc-curve"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.roc_curve")
     lane.keys.append(String("drop_intermediate"))
@@ -1422,7 +1485,7 @@ def _lane_147() raises -> VerifyLane:
     return lane^
 
 
-def _lane_148() raises -> VerifyLane:
+def _lane_151() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-precision-recall-curve"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.precision_recall_curve")
     lane.keys.append(String("drop_intermediate"))
@@ -1433,7 +1496,7 @@ def _lane_148() raises -> VerifyLane:
     return lane^
 
 
-def _lane_149() raises -> VerifyLane:
+def _lane_152() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-det-curve"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.det_curve")
     lane.keys.append(String("drop_intermediate"))
@@ -1444,7 +1507,7 @@ def _lane_149() raises -> VerifyLane:
     return lane^
 
 
-def _lane_150() raises -> VerifyLane:
+def _lane_153() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-dcg-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.dcg_score")
     lane.keys.append(String("k"))
@@ -1457,7 +1520,7 @@ def _lane_150() raises -> VerifyLane:
     return lane^
 
 
-def _lane_151() raises -> VerifyLane:
+def _lane_154() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-ndcg-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.ndcg_score")
     lane.keys.append(String("k"))
@@ -1470,7 +1533,7 @@ def _lane_151() raises -> VerifyLane:
     return lane^
 
 
-def _lane_152() raises -> VerifyLane:
+def _lane_155() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-coverage-error"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.coverage_error")
     lane.arrays.append(VerifyArray(String("y_true"), 0, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("0000803f000000000000000000000000000000000000803f"))))
@@ -1479,7 +1542,7 @@ def _lane_152() raises -> VerifyLane:
     return lane^
 
 
-def _lane_153() raises -> VerifyLane:
+def _lane_156() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-label-ranking-average-precision-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.label_ranking_average_precision_score")
     lane.arrays.append(VerifyArray(String("y_true"), 0, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("0000803f000000000000000000000000000000000000803f"))))
@@ -1488,7 +1551,7 @@ def _lane_153() raises -> VerifyLane:
     return lane^
 
 
-def _lane_154() raises -> VerifyLane:
+def _lane_157() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-label-ranking-loss"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.label_ranking_loss")
     lane.arrays.append(VerifyArray(String("y_true"), 0, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("0000803f000000000000000000000000000000000000803f"))))
@@ -1497,7 +1560,7 @@ def _lane_154() raises -> VerifyLane:
     return lane^
 
 
-def _lane_155() raises -> VerifyLane:
+def _lane_158() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-mean-squared-error"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.mean_squared_error")
     lane.keys.append(String("multioutput"))
@@ -1508,7 +1571,7 @@ def _lane_155() raises -> VerifyLane:
     return lane^
 
 
-def _lane_156() raises -> VerifyLane:
+def _lane_159() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-root-mean-squared-error"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.root_mean_squared_error")
     lane.keys.append(String("multioutput"))
@@ -1519,7 +1582,7 @@ def _lane_156() raises -> VerifyLane:
     return lane^
 
 
-def _lane_157() raises -> VerifyLane:
+def _lane_160() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-mean-absolute-error"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.mean_absolute_error")
     lane.keys.append(String("multioutput"))
@@ -1530,7 +1593,7 @@ def _lane_157() raises -> VerifyLane:
     return lane^
 
 
-def _lane_158() raises -> VerifyLane:
+def _lane_161() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-mean-absolute-percentage-error"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.mean_absolute_percentage_error")
     lane.arrays.append(VerifyArray(String("y_true"), 0, _shape([Int64(4)]), verify_hex_bytes(String("00004040000000bf000000400000e040"))))
@@ -1539,7 +1602,7 @@ def _lane_158() raises -> VerifyLane:
     return lane^
 
 
-def _lane_159() raises -> VerifyLane:
+def _lane_162() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-median-absolute-error"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.median_absolute_error")
     lane.keys.append(String("multioutput"))
@@ -1550,7 +1613,7 @@ def _lane_159() raises -> VerifyLane:
     return lane^
 
 
-def _lane_160() raises -> VerifyLane:
+def _lane_163() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-mean-squared-log-error"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.mean_squared_log_error")
     lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000840000000000000144000000000000004400000000000001c40"))))
@@ -1559,7 +1622,7 @@ def _lane_160() raises -> VerifyLane:
     return lane^
 
 
-def _lane_161() raises -> VerifyLane:
+def _lane_164() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-root-mean-squared-log-error"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.root_mean_squared_log_error")
     lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000840000000000000144000000000000004400000000000001c40"))))
@@ -1568,7 +1631,7 @@ def _lane_161() raises -> VerifyLane:
     return lane^
 
 
-def _lane_162() raises -> VerifyLane:
+def _lane_165() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-mean-pinball-loss"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.mean_pinball_loss")
     lane.keys.append(String("alpha"))
@@ -1581,7 +1644,7 @@ def _lane_162() raises -> VerifyLane:
     return lane^
 
 
-def _lane_163() raises -> VerifyLane:
+def _lane_166() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-mean-poisson-deviance"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.mean_poisson_deviance")
     lane.arrays.append(VerifyArray(String("y_true"), 0, _shape([Int64(4)]), verify_hex_bytes(String("00000040000000000000803f00008040"))))
@@ -1590,7 +1653,7 @@ def _lane_163() raises -> VerifyLane:
     return lane^
 
 
-def _lane_164() raises -> VerifyLane:
+def _lane_167() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-mean-gamma-deviance"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.mean_gamma_deviance")
     lane.arrays.append(VerifyArray(String("y_true"), 0, _shape([Int64(4)]), verify_hex_bytes(String("000000400000003f0000803f00008040"))))
@@ -1599,7 +1662,7 @@ def _lane_164() raises -> VerifyLane:
     return lane^
 
 
-def _lane_165() raises -> VerifyLane:
+def _lane_168() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-mean-tweedie-deviance"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.mean_tweedie_deviance")
     lane.keys.append(String("power"))
@@ -1610,7 +1673,7 @@ def _lane_165() raises -> VerifyLane:
     return lane^
 
 
-def _lane_166() raises -> VerifyLane:
+def _lane_169() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-d2-tweedie-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.d2_tweedie_score")
     lane.keys.append(String("power"))
@@ -1621,7 +1684,7 @@ def _lane_166() raises -> VerifyLane:
     return lane^
 
 
-def _lane_167() raises -> VerifyLane:
+def _lane_170() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-d2-absolute-error-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.d2_absolute_error_score")
     lane.keys.append(String("multioutput"))
@@ -1632,7 +1695,7 @@ def _lane_167() raises -> VerifyLane:
     return lane^
 
 
-def _lane_168() raises -> VerifyLane:
+def _lane_171() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-d2-pinball-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.d2_pinball_score")
     lane.keys.append(String("alpha"))
@@ -1645,7 +1708,7 @@ def _lane_168() raises -> VerifyLane:
     return lane^
 
 
-def _lane_169() raises -> VerifyLane:
+def _lane_172() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-explained-variance-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.explained_variance_score")
     lane.keys.append(String("multioutput"))
@@ -1658,7 +1721,7 @@ def _lane_169() raises -> VerifyLane:
     return lane^
 
 
-def _lane_170() raises -> VerifyLane:
+def _lane_173() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-r2-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.r2_score")
     lane.keys.append(String("multioutput"))
@@ -1671,7 +1734,7 @@ def _lane_170() raises -> VerifyLane:
     return lane^
 
 
-def _lane_171() raises -> VerifyLane:
+def _lane_174() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-adjusted-mutual-info-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.adjusted_mutual_info_score")
     lane.keys.append(String("average_method"))
@@ -1681,7 +1744,7 @@ def _lane_171() raises -> VerifyLane:
     return lane^
 
 
-def _lane_172() raises -> VerifyLane:
+def _lane_175() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-normalized-mutual-info-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.normalized_mutual_info_score")
     lane.keys.append(String("average_method"))
@@ -1691,7 +1754,7 @@ def _lane_172() raises -> VerifyLane:
     return lane^
 
 
-def _lane_173() raises -> VerifyLane:
+def _lane_176() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-v-measure-score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.v_measure_score")
     lane.keys.append(String("beta"))
@@ -1701,7 +1764,7 @@ def _lane_173() raises -> VerifyLane:
     return lane^
 
 
-def _lane_174() raises -> VerifyLane:
+def _lane_177() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-homogeneity-completeness-v-measure"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.homogeneity_completeness_v_measure")
     lane.keys.append(String("beta"))
@@ -1711,7 +1774,7 @@ def _lane_174() raises -> VerifyLane:
     return lane^
 
 
-def _lane_175() raises -> VerifyLane:
+def _lane_178() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-contingency-matrix"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.contingency_matrix")
     lane.keys.append(String("eps"))
@@ -1721,7 +1784,7 @@ def _lane_175() raises -> VerifyLane:
     return lane^
 
 
-def _lane_176() raises -> VerifyLane:
+def _lane_179() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-metrics-entropy"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.entropy")
     lane.keys.append(String("base"))
@@ -1730,7 +1793,7 @@ def _lane_176() raises -> VerifyLane:
     return lane^
 
 
-def _lane_177() raises -> VerifyLane:
+def _lane_180() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-msel-default-folds"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("model_selection.default_folds")
     lane.keys.append(String("n_splits"))
@@ -1741,7 +1804,7 @@ def _lane_177() raises -> VerifyLane:
     return lane^
 
 
-def _lane_178() raises -> VerifyLane:
+def _lane_181() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-msel-train-test-split"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("model_selection.train_test_split")
     lane.keys.append(String("test_size"))
@@ -1754,7 +1817,7 @@ def _lane_178() raises -> VerifyLane:
     return lane^
 
 
-def _lane_179() raises -> VerifyLane:
+def _lane_182() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-stats-rank"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mannwhitneyu")
     lane.keys.append(String("use_continuity"))
@@ -1768,7 +1831,7 @@ def _lane_179() raises -> VerifyLane:
     return lane^
 
 
-def _lane_180() raises -> VerifyLane:
+def _lane_183() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-stats-ttest"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("ttest_ind")
     lane.keys.append(String("trim"))
@@ -1782,7 +1845,7 @@ def _lane_180() raises -> VerifyLane:
     return lane^
 
 
-def _lane_181() raises -> VerifyLane:
+def _lane_184() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-stats-fdr"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("false_discovery_control")
     lane.keys.append(String("axis"))
@@ -1793,7 +1856,7 @@ def _lane_181() raises -> VerifyLane:
     return lane^
 
 
-def _lane_182() raises -> VerifyLane:
+def _lane_185() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-mi-discrete"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("mutual_info_classif")
     lane.keys.append(String("discrete_features"))
@@ -1805,7 +1868,7 @@ def _lane_182() raises -> VerifyLane:
     return lane^
 
 
-def _lane_183() raises -> VerifyLane:
+def _lane_186() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-score-edges"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("f_regression")
     lane.keys.append(String("force_finite"))
@@ -1815,7 +1878,7 @@ def _lane_183() raises -> VerifyLane:
     return lane^
 
 
-def _lane_184() raises -> VerifyLane:
+def _lane_187() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-metrics-classification"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.cohen_kappa_score")
     lane.keys.append(String("weights"))
@@ -1826,7 +1889,7 @@ def _lane_184() raises -> VerifyLane:
     return lane^
 
 
-def _lane_185() raises -> VerifyLane:
+def _lane_188() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-metrics-regression"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.r2_score")
     lane.keys.append(String("multioutput"))
@@ -1839,7 +1902,7 @@ def _lane_185() raises -> VerifyLane:
     return lane^
 
 
-def _lane_186() raises -> VerifyLane:
+def _lane_189() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-metrics-ranking"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.roc_auc_score")
     lane.keys.append(String("multi_class"))
@@ -1852,7 +1915,7 @@ def _lane_186() raises -> VerifyLane:
     return lane^
 
 
-def _lane_187() raises -> VerifyLane:
+def _lane_190() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-metrics-cluster"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("metrics.adjusted_mutual_info_score")
     lane.keys.append(String("average_method"))
@@ -2247,6 +2310,12 @@ def _lanes_2(at: Int) raises -> VerifyLane:
         return _lane_186()
     if at == 187:
         return _lane_187()
+    if at == 188:
+        return _lane_188()
+    if at == 189:
+        return _lane_189()
+    if at == 190:
+        return _lane_190()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the metricsfn table")
 
 
@@ -2256,9 +2325,9 @@ def verify_metricsfn_lane(at: Int) raises -> VerifyLane:
         return _lanes_0(at)
     if at >= 0 and at < 128:
         return _lanes_1(at)
-    if at >= 0 and at < 188:
+    if at >= 0 and at < 191:
         return _lanes_2(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 188 lanes of the metricsfn table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 191 lanes of the metricsfn table")
 
 
 def verify_metricsfn_answer(aa: Int, na: Int) raises:

@@ -13,7 +13,7 @@ s.param_names = {'categories', 'drop', 'sparse_output', 'dtype', 'handle_unknown
 s.param_types = {'str|array|list', 'str|array|list|None', 'bool', 'str|None', 'str', 'int|float|None', 'int|None', 'str', ...
     'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', ''};
-s.attributes = {'numeric_mode_', 'n_features_in_', 'categories_', 'drop_idx_'};
+s.attributes = {'numeric_mode_', 'n_features_in_', 'categories_', 'drop_idx_', 'infrequent_groups_', 'infrequent_flags_'};
 s.lists = {'categories_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

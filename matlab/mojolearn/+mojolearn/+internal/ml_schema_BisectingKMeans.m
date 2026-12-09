@@ -12,7 +12,7 @@ s.param_names = {'n_clusters', 'init', 'n_init', 'random_state', 'max_iter', 've
     'bisecting_strategy', 'numeric_mode', 'device'};
 s.param_types = {'int', 'str', 'int', 'int|None', 'int', 'int', 'float', 'bool', 'str', 'str', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'cluster_centers_', 'labels_', 'inertia_', 'tree_nodes_', 'n_features_in_'};
+s.attributes = {'cluster_centers_', 'labels_', 'inertia_', 'tree_nodes_', 'tree_centers_', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

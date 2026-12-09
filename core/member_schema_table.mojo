@@ -52,7 +52,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 423197716306012223
+comptime SCHEMA_HASH = 474201945836138707
 # The package version (capi/VERSION; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -34188,6 +34188,57 @@ def _estimator_4() -> SchemaEstimator:
     a0.list_dtypes.append(0)
     a0.list_dtypes.append(0)
     e.attributes.append(a0^)
+    var a1 = SchemaAttribute("draws_x_", 0, 64, 0, 1, 0)
+    a1.dtype_from_block = True
+    e.attributes.append(a1^)
+    var a2 = SchemaAttribute("draws_coef_", 0, 65, 0, 1, 0)
+    a2.dtype_from_block = True
+    e.attributes.append(a2^)
+    var a3 = SchemaAttribute("draws_intercept_", 0, 66, 0, 1, 0)
+    a3.dtype_from_block = True
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("draws_sigma_", 0, 67, 0, 1, 0)
+    a4.dtype_from_block = True
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("draws_mu_", 0, 68, 0, 1, 0)
+    a5.dtype_from_block = True
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("draws_tau_", 0, 69, 0, 1, 0)
+    a6.dtype_from_block = True
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("draws_theta_", 0, 70, 0, 1, 0)
+    a7.dtype_from_block = True
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("draws_eta_", 0, 71, 0, 1, 0)
+    a8.dtype_from_block = True
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("draws_theta_0_", 0, 72, 0, 1, 0)
+    a9.dtype_from_block = True
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("draws_theta_1_", 0, 73, 0, 1, 0)
+    a10.dtype_from_block = True
+    e.attributes.append(a10^)
+    var a11 = SchemaAttribute("draws_theta_2_", 0, 74, 0, 1, 0)
+    a11.dtype_from_block = True
+    e.attributes.append(a11^)
+    var a12 = SchemaAttribute("draws_theta_3_", 0, 75, 0, 1, 0)
+    a12.dtype_from_block = True
+    e.attributes.append(a12^)
+    var a13 = SchemaAttribute("extra_diverging_", 0, 76, 0, 1, 3)
+    a13.dtype_from_block = True
+    e.attributes.append(a13^)
+    var a14 = SchemaAttribute("extra_accept_prob_", 0, 77, 0, 1, 0)
+    a14.dtype_from_block = True
+    e.attributes.append(a14^)
+    var a15 = SchemaAttribute("extra_potential_energy_", 0, 78, 0, 1, 0)
+    a15.dtype_from_block = True
+    e.attributes.append(a15^)
+    var a16 = SchemaAttribute("extra_num_steps_", 0, 79, 0, 1, 3)
+    a16.dtype_from_block = True
+    e.attributes.append(a16^)
+    var a17 = SchemaAttribute("extra_tree_depth_", 0, 80, 0, 1, 3)
+    a17.dtype_from_block = True
+    e.attributes.append(a17^)
     return e^
 
 
@@ -35566,8 +35617,13 @@ def _estimator_14() -> SchemaEstimator:
     var a18 = SchemaAttribute("feature_columns_", 0, 76, 0, 1, 1)
     a18.as_dtype = 3
     e.attributes.append(a18^)
-    var a19 = SchemaAttribute("mod_mean_", 0, 79, 0, 2, 1)
+    var a19 = SchemaAttribute("categorical_levels_", 0, 77, 0, 1, 1)
     e.attributes.append(a19^)
+    var a20 = SchemaAttribute("categorical_level_counts_", 0, 78, 0, 1, 1)
+    a20.as_dtype = 3
+    e.attributes.append(a20^)
+    var a21 = SchemaAttribute("mod_mean_", 0, 79, 0, 2, 1)
+    e.attributes.append(a21^)
     return e^
 
 
@@ -38348,6 +38404,12 @@ def _estimator_27() -> SchemaEstimator:
     var a1 = SchemaAttribute("estimator_", 13, 0, 0, 0, 3)
     a1.text = String(SCHEMA_TEXT_SPLITCONFORMALCLASSIFIER_ATTR_ESTIMATOR__PENDING)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("quantiles_", 0, 72, 0, 1, 1)
+    e.attributes.append(a2^)
+    var a3 = SchemaAttribute("randomized_quantiles_", 0, 73, 0, 1, 1)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("k_reg_", 0, 74, 0, 1, 1)
+    e.attributes.append(a4^)
     return e^
 
 
@@ -39974,8 +40036,12 @@ def _estimator_35() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("precision_", 0, 66, 0, 2, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a3 = SchemaAttribute("covariance_eigenvalues_", 1, 67, 0, 1, 0)
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("precision_pinv_", 0, 68, 0, 2, 0)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -40138,8 +40204,12 @@ def _estimator_36() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("precision_", 0, 66, 0, 2, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a3 = SchemaAttribute("covariance_eigenvalues_", 1, 67, 0, 1, 0)
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("precision_pinv_", 0, 68, 0, 2, 0)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -40299,10 +40369,14 @@ def _estimator_37() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("precision_", 0, 66, 0, 2, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("shrinkage_", 2, 4, 1, 0, 1)
+    var a3 = SchemaAttribute("covariance_eigenvalues_", 1, 67, 0, 1, 0)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a4 = SchemaAttribute("precision_pinv_", 0, 68, 0, 2, 0)
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("shrinkage_", 2, 4, 1, 0, 1)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a6^)
     return e^
 
 
@@ -40442,10 +40516,14 @@ def _estimator_38() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("precision_", 0, 66, 0, 2, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("shrinkage_", 2, 4, 1, 0, 1)
+    var a3 = SchemaAttribute("covariance_eigenvalues_", 1, 67, 0, 1, 0)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a4 = SchemaAttribute("precision_pinv_", 0, 68, 0, 2, 0)
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("shrinkage_", 2, 4, 1, 0, 1)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a6^)
     return e^
 
 
@@ -41576,6 +41654,16 @@ def _estimator_42() -> SchemaEstimator:
     var a4 = SchemaAttribute("has_device_fold", 0, 86, 0, 0, 1)
     a4.as_dtype = -2
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_parameters", 0, 89, 0, 1, 0)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("_m", 0, 90, 0, 1, 0)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("_v", 0, 91, 0, 1, 0)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("_flags", 0, 92, 0, 1, 2)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("_lr", 0, 93, 0, 0, 1)
+    e.attributes.append(a9^)
     return e^
 
 
@@ -42170,6 +42258,16 @@ def _estimator_44() -> SchemaEstimator:
     var a3 = SchemaAttribute("retain_gradients", 2, 4, 3, 0, 1)
     a3.as_dtype = -2
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_parameters", 0, 89, 0, 1, 0)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_m", 0, 90, 0, 1, 0)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("_v", 0, 91, 0, 1, 0)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("_flags", 0, 92, 0, 1, 2)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("_lr", 0, 93, 0, 0, 1)
+    e.attributes.append(a8^)
     return e^
 
 
@@ -43333,12 +43431,28 @@ def _estimator_48() -> SchemaEstimator:
     m2.score = SCHEMA_SCORE_R2_WEIGHTED
     m2.sparse_rule = 0
     e.methods.append(m2^)
-    var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a0 = SchemaAttribute("_offsets", 0, 64, 0, 1, 2)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("init_score_", 2, 4, 4, 0, 1)
+    var a1 = SchemaAttribute("_colid", 0, 65, 0, 1, 2)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("tree_weights_", 0, 72, 0, 1, 1)
+    var a2 = SchemaAttribute("_quesval", 0, 66, 0, 1, 0)
     e.attributes.append(a2^)
+    var a3 = SchemaAttribute("_left_child", 0, 67, 0, 1, 2)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_leaves", 0, 68, 0, 1, 0)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_values", 0, 69, 0, 1, 0)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("_members", 0, 70, 0, 2, 1)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("_tree_coefs", 0, 71, 0, 1, 1)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("init_score_", 2, 4, 4, 0, 1)
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("tree_weights_", 0, 72, 0, 1, 1)
+    e.attributes.append(a10^)
     return e^
 
 
@@ -43785,19 +43899,35 @@ def _estimator_49() -> SchemaEstimator:
     m4.score = SCHEMA_SCORE_MEMBER_OR_ACCURACY
     m4.sparse_rule = 0
     e.methods.append(m4^)
-    var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a0 = SchemaAttribute("_offsets", 0, 64, 0, 1, 2)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
+    var a1 = SchemaAttribute("_colid", 0, 65, 0, 1, 2)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
+    var a2 = SchemaAttribute("_quesval", 0, 66, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("init_score_", 7, 4, 0, 1, 1)
-    a3.arg0 = 4
-    a3.arg1 = 1
-    a3.present_bits = 1
+    var a3 = SchemaAttribute("_left_child", 0, 67, 0, 1, 2)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("tree_weights_", 0, 72, 0, 1, 1)
+    var a4 = SchemaAttribute("_leaves", 0, 68, 0, 1, 0)
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_values", 0, 69, 0, 1, 0)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("_members", 0, 70, 0, 2, 1)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("_tree_coefs", 0, 71, 0, 1, 1)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
+    e.attributes.append(a10^)
+    var a11 = SchemaAttribute("init_score_", 7, 4, 0, 1, 1)
+    a11.arg0 = 4
+    a11.arg1 = 1
+    a11.present_bits = 1
+    e.attributes.append(a11^)
+    var a12 = SchemaAttribute("tree_weights_", 0, 72, 0, 1, 1)
+    e.attributes.append(a12^)
     return e^
 
 
@@ -44538,8 +44668,12 @@ def _estimator_52() -> SchemaEstimator:
     e.methods.append(m3^)
     var a0 = SchemaAttribute("n_samples_fit_", 3, 0, 3, 0, 3)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a1 = SchemaAttribute("_fit_X", 0, 68, 0, 2, 0)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("_sample_weight", 0, 69, 0, 1, 0)
+    e.attributes.append(a2^)
+    var a3 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a3^)
     return e^
 
 
@@ -45082,6 +45216,10 @@ def _estimator_54() -> SchemaEstimator:
     var a11 = SchemaAttribute("_max_components", 2, 4, 3, 0, 1)
     a11.as_dtype = 3
     e.attributes.append(a11^)
+    var a12 = SchemaAttribute("_coef", 0, 67, 0, 2, 0)
+    e.attributes.append(a12^)
+    var a13 = SchemaAttribute("_inter", 1, 68, 0, 1, 0)
+    e.attributes.append(a13^)
     return e^
 
 
@@ -45332,6 +45470,10 @@ def _estimator_55() -> SchemaEstimator:
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("numeric_mode_", 19, 0, 0, 0, 5)
     e.attributes.append(a7^)
+    var a8 = SchemaAttribute("_rot", 0, 74, 0, 2, 0)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("_logc", 1, 75, 0, 1, 0)
+    e.attributes.append(a9^)
     return e^
 
 
@@ -46769,11 +46911,15 @@ def _estimator_63() -> SchemaEstimator:
     a3.state_family = 35
     a3.state_fitted = 5
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("imputation_sequence_", 13, 0, 0, 0, 3)
-    a4.text = String(SCHEMA_TEXT_ITERATIVEIMPUTER_ATTR_IMPUTATION_SEQUENCE__PENDING)
+    var a4 = SchemaAttribute("_steps", 0, 84, 0, 1, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("numeric_mode_", 19, 0, 0, 0, 5)
+    var a5 = SchemaAttribute("_fit_words", 0, 85, 0, 1, 1)
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("imputation_sequence_", 13, 0, 0, 0, 3)
+    a6.text = String(SCHEMA_TEXT_ITERATIVEIMPUTER_ATTR_IMPUTATION_SEQUENCE__PENDING)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("numeric_mode_", 19, 0, 0, 0, 5)
+    e.attributes.append(a7^)
     return e^
 
 
@@ -46943,6 +47089,8 @@ def _estimator_64() -> SchemaEstimator:
     var a4 = SchemaAttribute("named_estimators_", 13, 0, 0, 1, 3)
     a4.text = String(SCHEMA_TEXT_VOTINGCLASSIFIER_ATTR_NAMED_ESTIMATORS__PENDING)
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_vote_form", 0, 87, 0, 1, 1)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -47072,6 +47220,8 @@ def _estimator_65() -> SchemaEstimator:
     var a2 = SchemaAttribute("named_estimators_", 13, 0, 0, 1, 3)
     a2.text = String(SCHEMA_TEXT_VOTINGREGRESSOR_ATTR_NAMED_ESTIMATORS__PENDING)
     e.attributes.append(a2^)
+    var a3 = SchemaAttribute("_vote_form", 0, 87, 0, 1, 1)
+    e.attributes.append(a3^)
     return e^
 
 
@@ -47269,6 +47419,8 @@ def _estimator_66() -> SchemaEstimator:
     a5.texts.append("predict_proba")
     a5.texts.append("decision_function")
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("_vote_form", 0, 87, 0, 1, 1)
+    e.attributes.append(a6^)
     return e^
 
 
@@ -47438,6 +47590,8 @@ def _estimator_67() -> SchemaEstimator:
     a4.texts.append("predict_proba")
     a4.texts.append("decision_function")
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_vote_form", 0, 87, 0, 1, 1)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -47683,6 +47837,8 @@ def _estimator_69() -> SchemaEstimator:
     var a2 = SchemaAttribute("calibrated_classifiers_", 13, 0, 0, 1, 3)
     a2.text = String(SCHEMA_TEXT_CALIBRATEDCLASSIFIERCV_ATTR_CALIBRATED_CLASSIFIERS__PENDING)
     e.attributes.append(a2^)
+    var a3 = SchemaAttribute("calibrators_", 0, 66, 0, 1, 1)
+    e.attributes.append(a3^)
     return e^
 
 
@@ -47855,6 +48011,8 @@ def _estimator_71() -> SchemaEstimator:
     var a2 = SchemaAttribute("estimators_", 13, 0, 0, 1, 3)
     a2.text = String(SCHEMA_TEXT_MULTIOUTPUTCLASSIFIER_ATTR_ESTIMATORS__PENDING)
     e.attributes.append(a2^)
+    var a3 = SchemaAttribute("n_classes_per_output_", 0, 84, 0, 1, 3)
+    e.attributes.append(a3^)
     return e^
 
 
@@ -49135,18 +49293,28 @@ def _estimator_76() -> SchemaEstimator:
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
-    var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a0 = SchemaAttribute("_offsets", 0, 64, 0, 1, 2)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
+    var a1 = SchemaAttribute("_colid", 0, 65, 0, 1, 2)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
-    a2.texts.append("sequential")
-    a2.texts.append("parallel_groves")
+    var a2 = SchemaAttribute("_quesval", 0, 66, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
+    var a3 = SchemaAttribute("_left_child", 0, 67, 0, 1, 2)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
+    var a4 = SchemaAttribute("_leaves", 0, 68, 0, 2, 0)
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
+    a7.texts.append("sequential")
+    a7.texts.append("parallel_groves")
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
+    e.attributes.append(a9^)
     return e^
 
 
@@ -49565,14 +49733,24 @@ def _estimator_77() -> SchemaEstimator:
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
-    var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a0 = SchemaAttribute("_offsets", 0, 64, 0, 1, 2)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
+    var a1 = SchemaAttribute("_colid", 0, 65, 0, 1, 2)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
-    a2.texts.append("sequential")
-    a2.texts.append("parallel_groves")
+    var a2 = SchemaAttribute("_quesval", 0, 66, 0, 1, 0)
     e.attributes.append(a2^)
+    var a3 = SchemaAttribute("_left_child", 0, 67, 0, 1, 2)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_leaves", 0, 68, 0, 2, 0)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
+    a7.texts.append("sequential")
+    a7.texts.append("parallel_groves")
+    e.attributes.append(a7^)
     return e^
 
 
@@ -50610,65 +50788,69 @@ def _estimator_82() -> SchemaEstimator:
     m2.params.append(m2_p1^)
     m2.shape_form = 2
     e.methods.append(m2^)
-    var a0 = SchemaAttribute("params_", 0, 66, 0, 2, 0)
+    var a0 = SchemaAttribute("y_", 0, 64, 0, 2, 0)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("x_", 0, 67, 0, 2, 0)
+    var a1 = SchemaAttribute("exog_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("x0_", 0, 68, 0, 2, 0)
+    var a2 = SchemaAttribute("params_", 0, 66, 0, 2, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("llf_", 12, 69, 0, 1, 0)
-    a3.as_dtype = 1
-    a3.arg1 = 2
+    var a3 = SchemaAttribute("x_", 0, 67, 0, 2, 0)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("n_iter_", 12, 70, 0, 1, 2)
-    a4.arg1 = 2
+    var a4 = SchemaAttribute("x0_", 0, 68, 0, 2, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("retcode_", 12, 70, 0, 1, 2)
-    a5.arg0 = 1
+    var a5 = SchemaAttribute("llf_", 12, 69, 0, 1, 0)
+    a5.as_dtype = 1
     a5.arg1 = 2
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("aic_", 12, 71, 0, 1, 1)
+    var a6 = SchemaAttribute("n_iter_", 12, 70, 0, 1, 2)
     a6.arg1 = 2
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("bic_", 12, 71, 0, 1, 1)
+    var a7 = SchemaAttribute("retcode_", 12, 70, 0, 1, 2)
     a7.arg0 = 1
     a7.arg1 = 2
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("n_exog_", 2, 4, 3, 0, 1)
-    a8.as_dtype = 3
+    var a8 = SchemaAttribute("aic_", 12, 71, 0, 1, 1)
+    a8.arg1 = 2
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("n_obs_", 2, 4, 2, 0, 1)
-    a9.as_dtype = 3
+    var a9 = SchemaAttribute("bic_", 12, 71, 0, 1, 1)
+    a9.arg0 = 1
+    a9.arg1 = 2
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("batch_size_", 2, 4, 1, 0, 1)
+    var a10 = SchemaAttribute("n_exog_", 2, 4, 3, 0, 1)
     a10.as_dtype = 3
     e.attributes.append(a10^)
-    var a11 = SchemaAttribute("complexity_", 2, 4, 4, 0, 1)
+    var a11 = SchemaAttribute("n_obs_", 2, 4, 2, 0, 1)
     a11.as_dtype = 3
     e.attributes.append(a11^)
-    var a12 = SchemaAttribute("fx_", 12, 69, 0, 1, 0)
-    a12.arg0 = 1
-    a12.arg1 = 2
+    var a12 = SchemaAttribute("batch_size_", 2, 4, 1, 0, 1)
+    a12.as_dtype = 3
     e.attributes.append(a12^)
-    var a13 = SchemaAttribute("mu_", 0, 72, 0, 1, 0)
+    var a13 = SchemaAttribute("complexity_", 2, 4, 4, 0, 1)
+    a13.as_dtype = 3
     e.attributes.append(a13^)
-    var a14 = SchemaAttribute("beta_", 0, 73, 0, 2, 0)
+    var a14 = SchemaAttribute("fx_", 12, 69, 0, 1, 0)
+    a14.arg0 = 1
+    a14.arg1 = 2
     e.attributes.append(a14^)
-    var a15 = SchemaAttribute("ar_", 0, 74, 0, 2, 0)
+    var a15 = SchemaAttribute("mu_", 0, 72, 0, 1, 0)
     e.attributes.append(a15^)
-    var a16 = SchemaAttribute("ma_", 0, 75, 0, 2, 0)
+    var a16 = SchemaAttribute("beta_", 0, 73, 0, 2, 0)
     e.attributes.append(a16^)
-    var a17 = SchemaAttribute("sar_", 0, 76, 0, 2, 0)
+    var a17 = SchemaAttribute("ar_", 0, 74, 0, 2, 0)
     e.attributes.append(a17^)
-    var a18 = SchemaAttribute("sma_", 0, 77, 0, 2, 0)
+    var a18 = SchemaAttribute("ma_", 0, 75, 0, 2, 0)
     e.attributes.append(a18^)
-    var a19 = SchemaAttribute("sigma2_", 0, 78, 0, 1, 0)
+    var a19 = SchemaAttribute("sar_", 0, 76, 0, 2, 0)
     e.attributes.append(a19^)
-    var a20 = SchemaAttribute("k_", 2, 79, 8, 0, 1)
-    a20.as_dtype = 3
+    var a20 = SchemaAttribute("sma_", 0, 77, 0, 2, 0)
     e.attributes.append(a20^)
-    var a21 = SchemaAttribute("input_copied_", 20, 0, 0, 0, 4)
+    var a21 = SchemaAttribute("sigma2_", 0, 78, 0, 1, 0)
     e.attributes.append(a21^)
+    var a22 = SchemaAttribute("k_", 2, 79, 8, 0, 1)
+    a22.as_dtype = 3
+    e.attributes.append(a22^)
+    var a23 = SchemaAttribute("input_copied_", 20, 0, 0, 0, 4)
+    e.attributes.append(a23^)
     return e^
 
 
@@ -50906,14 +51088,16 @@ def _estimator_83() -> SchemaEstimator:
     m2.shape_form = 2
     m2.defined_in = String("AutoTheta")
     e.methods.append(m2^)
-    var a0 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
+    var a0 = SchemaAttribute("y_", 0, 64, 0, 2, 0)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("model_", 16, 67, 0, 1, 5)
-    a1.texts.append("STM")
-    a1.texts.append("OTM")
-    a1.texts.append("DSTM")
-    a1.texts.append("DOTM")
+    var a1 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("model_", 16, 67, 0, 1, 5)
+    a2.texts.append("STM")
+    a2.texts.append("OTM")
+    a2.texts.append("DSTM")
+    a2.texts.append("DOTM")
+    e.attributes.append(a2^)
     return e^
 
 
@@ -51151,14 +51335,16 @@ def _estimator_84() -> SchemaEstimator:
     m2.defined_in = String("AutoTheta")
     m2.missing_y = String(SCHEMA_TEXT_THETA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
-    var a0 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
+    var a0 = SchemaAttribute("y_", 0, 64, 0, 2, 0)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("model_", 16, 67, 0, 1, 5)
-    a1.texts.append("STM")
-    a1.texts.append("OTM")
-    a1.texts.append("DSTM")
-    a1.texts.append("DOTM")
+    var a1 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("model_", 16, 67, 0, 1, 5)
+    a2.texts.append("STM")
+    a2.texts.append("OTM")
+    a2.texts.append("DSTM")
+    a2.texts.append("DOTM")
+    e.attributes.append(a2^)
     return e^
 
 
@@ -51396,14 +51582,16 @@ def _estimator_85() -> SchemaEstimator:
     m2.defined_in = String("AutoTheta")
     m2.missing_y = String(SCHEMA_TEXT_OPTIMIZEDTHETA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
-    var a0 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
+    var a0 = SchemaAttribute("y_", 0, 64, 0, 2, 0)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("model_", 16, 67, 0, 1, 5)
-    a1.texts.append("STM")
-    a1.texts.append("OTM")
-    a1.texts.append("DSTM")
-    a1.texts.append("DOTM")
+    var a1 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("model_", 16, 67, 0, 1, 5)
+    a2.texts.append("STM")
+    a2.texts.append("OTM")
+    a2.texts.append("DSTM")
+    a2.texts.append("DOTM")
+    e.attributes.append(a2^)
     return e^
 
 
@@ -51641,14 +51829,16 @@ def _estimator_86() -> SchemaEstimator:
     m2.defined_in = String("AutoTheta")
     m2.missing_y = String(SCHEMA_TEXT_DYNAMICTHETA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
-    var a0 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
+    var a0 = SchemaAttribute("y_", 0, 64, 0, 2, 0)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("model_", 16, 67, 0, 1, 5)
-    a1.texts.append("STM")
-    a1.texts.append("OTM")
-    a1.texts.append("DSTM")
-    a1.texts.append("DOTM")
+    var a1 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("model_", 16, 67, 0, 1, 5)
+    a2.texts.append("STM")
+    a2.texts.append("OTM")
+    a2.texts.append("DSTM")
+    a2.texts.append("DOTM")
+    e.attributes.append(a2^)
     return e^
 
 
@@ -51886,14 +52076,16 @@ def _estimator_87() -> SchemaEstimator:
     m2.defined_in = String("AutoTheta")
     m2.missing_y = String(SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
-    var a0 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
+    var a0 = SchemaAttribute("y_", 0, 64, 0, 2, 0)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("model_", 16, 67, 0, 1, 5)
-    a1.texts.append("STM")
-    a1.texts.append("OTM")
-    a1.texts.append("DSTM")
-    a1.texts.append("DOTM")
+    var a1 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("model_", 16, 67, 0, 1, 5)
+    a2.texts.append("STM")
+    a2.texts.append("OTM")
+    a2.texts.append("DSTM")
+    a2.texts.append("DOTM")
+    e.attributes.append(a2^)
     return e^
 
 
@@ -52125,10 +52317,12 @@ def _estimator_88() -> SchemaEstimator:
     m2.shape_form = 2
     m2.defined_in = String("ETS")
     e.methods.append(m2^)
-    var a0 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
+    var a0 = SchemaAttribute("y_", 0, 64, 0, 2, 0)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("seasonal_states_", 0, 66, 0, 2, 0)
+    var a1 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("seasonal_states_", 0, 66, 0, 2, 0)
+    e.attributes.append(a2^)
     return e^
 
 
@@ -52345,10 +52539,12 @@ def _estimator_89() -> SchemaEstimator:
     m2.defined_in = String("ETS")
     m2.missing_y = String(SCHEMA_TEXT_DAMPEDETS_FORECAST_MISSING_Y)
     e.methods.append(m2^)
-    var a0 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
+    var a0 = SchemaAttribute("y_", 0, 64, 0, 2, 0)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("seasonal_states_", 0, 66, 0, 2, 0)
+    var a1 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("seasonal_states_", 0, 66, 0, 2, 0)
+    e.attributes.append(a2^)
     return e^
 
 
@@ -53044,6 +53240,10 @@ def _estimator_93() -> SchemaEstimator:
     var a3 = SchemaAttribute("n_iter_", 0, 68, 0, 1, 3)
     a3.present_bits = 2
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("y_", 0, 64, 0, 2, 0)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("forecast_", 0, 69, 0, 2, 0)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -54450,8 +54650,10 @@ def _estimator_97() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("ic_", 0, 67, 0, 1, 1)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("models", 0, 68, 0, 2, 3)
+    var a3 = SchemaAttribute("models_state_", 0, 69, 0, 1, 0)
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("models", 0, 68, 0, 2, 3)
+    e.attributes.append(a4^)
     return e^
 
 
@@ -54895,14 +55097,16 @@ def _estimator_98() -> SchemaEstimator:
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("info_", 0, 64, 0, 2, 0)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("start_", 2, 4, 6, 0, 1)
-    a7.zero_at = 10
-    a7.text = String(SCHEMA_TEXT_PROPHETFORECASTER_ATTR_START__ZERO)
+    var a7 = SchemaAttribute("y_scale_", 6, 64, 0, 1, 0)
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("t_scale_", 2, 4, 7, 0, 1)
+    var a8 = SchemaAttribute("start_", 2, 4, 6, 0, 1)
     a8.zero_at = 10
-    a8.text = String(SCHEMA_TEXT_PROPHETFORECASTER_ATTR_T_SCALE__ZERO)
+    a8.text = String(SCHEMA_TEXT_PROPHETFORECASTER_ATTR_START__ZERO)
     e.attributes.append(a8^)
+    var a9 = SchemaAttribute("t_scale_", 2, 4, 7, 0, 1)
+    a9.zero_at = 10
+    a9.text = String(SCHEMA_TEXT_PROPHETFORECASTER_ATTR_T_SCALE__ZERO)
+    e.attributes.append(a9^)
     return e^
 
 
@@ -55411,24 +55615,34 @@ def _estimator_99() -> SchemaEstimator:
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
-    var a0 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
+    var a0 = SchemaAttribute("_offsets", 0, 64, 0, 1, 2)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
-    a1.texts.append("sequential")
-    a1.texts.append("parallel_groves")
+    var a1 = SchemaAttribute("_colid", 0, 65, 0, 1, 2)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a2 = SchemaAttribute("_quesval", 0, 66, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
+    var a3 = SchemaAttribute("_left_child", 0, 67, 0, 1, 2)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
+    var a4 = SchemaAttribute("_leaves", 0, 68, 0, 2, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
+    var a5 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
+    var a6 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
+    a6.texts.append("sequential")
+    a6.texts.append("parallel_groves")
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("oob_decision_function_", 0, 69, 0, 2, 1)
+    var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a7^)
+    var a8 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
+    e.attributes.append(a10^)
+    var a11 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
+    e.attributes.append(a11^)
+    var a12 = SchemaAttribute("oob_decision_function_", 0, 69, 0, 2, 1)
+    e.attributes.append(a12^)
     return e^
 
 
@@ -55920,20 +56134,30 @@ def _estimator_100() -> SchemaEstimator:
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
-    var a0 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
+    var a0 = SchemaAttribute("_offsets", 0, 64, 0, 1, 2)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
-    a1.texts.append("sequential")
-    a1.texts.append("parallel_groves")
+    var a1 = SchemaAttribute("_colid", 0, 65, 0, 1, 2)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a2 = SchemaAttribute("_quesval", 0, 66, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
+    var a3 = SchemaAttribute("_left_child", 0, 67, 0, 1, 2)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
+    var a4 = SchemaAttribute("_leaves", 0, 68, 0, 2, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("oob_prediction_", 0, 69, 0, 1, 1)
+    var a5 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
+    a6.texts.append("sequential")
+    a6.texts.append("parallel_groves")
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("oob_prediction_", 0, 69, 0, 1, 1)
+    e.attributes.append(a10^)
     return e^
 
 
@@ -61094,19 +61318,25 @@ def _estimator_113() -> SchemaEstimator:
     var a6 = SchemaAttribute("nb_", 2, 4, 4, 0, 1)
     a6.as_dtype = 3
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("optimizer_runs_", 0, 72, 0, 2, 1)
+    var a7 = SchemaAttribute("_y_train_mean", 2, 4, 8, 0, 1)
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a8 = SchemaAttribute("_y_train_std", 2, 4, 9, 0, 1)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("clamped_", 1, 78, 0, 1, 2)
+    var a9 = SchemaAttribute("alpha_used_", 2, 4, 11, 0, 1)
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("n_clamped_", 2, 79, 0, 0, 1)
-    a10.as_dtype = 3
+    var a10 = SchemaAttribute("optimizer_runs_", 0, 72, 0, 2, 1)
     e.attributes.append(a10^)
-    var a11 = SchemaAttribute("kernel_", 21, 86, 0, 0, 3)
+    var a11 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a11^)
-    var a12 = SchemaAttribute("input_copied_", 20, 0, 0, 0, 4)
+    var a12 = SchemaAttribute("clamped_", 1, 78, 0, 1, 2)
     e.attributes.append(a12^)
+    var a13 = SchemaAttribute("n_clamped_", 2, 79, 0, 0, 1)
+    a13.as_dtype = 3
+    e.attributes.append(a13^)
+    var a14 = SchemaAttribute("kernel_", 21, 86, 0, 0, 3)
+    e.attributes.append(a14^)
+    var a15 = SchemaAttribute("input_copied_", 20, 0, 0, 0, 4)
+    e.attributes.append(a15^)
     return e^
 
 
@@ -63091,6 +63321,38 @@ def _estimator_128() -> SchemaEstimator:
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a7^)
+    var a8 = SchemaAttribute("_raw_data", 0, 73, 0, 2, 0)
+    a8.when_at = 7
+    a8.when_in.append(1)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("condensed_parents_", 0, 64, 0, 1, 2)
+    a9.when_at = 7
+    a9.when_in.append(1)
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("condensed_lambdas_", 0, 66, 0, 1, 0)
+    a10.when_at = 7
+    a10.when_in.append(1)
+    e.attributes.append(a10^)
+    var a11 = SchemaAttribute("exemplars_", 0, 69, 0, 1, 2)
+    a11.when_at = 7
+    a11.when_in.append(1)
+    e.attributes.append(a11^)
+    var a12 = SchemaAttribute("deaths_", 0, 74, 0, 1, 0)
+    a12.when_at = 7
+    a12.when_in.append(1)
+    e.attributes.append(a12^)
+    var a13 = SchemaAttribute("selected_clusters_", 0, 75, 0, 1, 2)
+    a13.when_at = 7
+    a13.when_in.append(1)
+    e.attributes.append(a13^)
+    var a14 = SchemaAttribute("exemplar_label_offsets_", 0, 76, 0, 1, 2)
+    a14.when_at = 7
+    a14.when_in.append(1)
+    e.attributes.append(a14^)
+    var a15 = SchemaAttribute("index_into_children_", 0, 77, 0, 1, 2)
+    a15.when_at = 7
+    a15.when_in.append(1)
+    e.attributes.append(a15^)
     return e^
 
 
@@ -63396,22 +63658,24 @@ def _estimator_129() -> SchemaEstimator:
     var a1 = SchemaAttribute("children_", 0, 65, 0, 2, 2)
     a1.positions = True
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("distances_", 0, 67, 0, 1, 0)
+    var a2 = SchemaAttribute("_fit_X", 0, 66, 0, 2, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("n_clusters_", 2, 4, 0, 0, 1)
-    a3.as_dtype = 3
+    var a3 = SchemaAttribute("distances_", 0, 67, 0, 1, 0)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("n_boruvka_rounds_", 2, 4, 1, 0, 1)
+    var a4 = SchemaAttribute("n_clusters_", 2, 4, 0, 0, 1)
     a4.as_dtype = 3
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("n_connected_components_", 2, 4, 2, 0, 1)
+    var a5 = SchemaAttribute("n_boruvka_rounds_", 2, 4, 1, 0, 1)
     a5.as_dtype = 3
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("n_leaves_", 9, 64, 0, 0, 3)
-    a6.arg0 = 1
+    var a6 = SchemaAttribute("n_connected_components_", 2, 4, 2, 0, 1)
+    a6.as_dtype = 3
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a7 = SchemaAttribute("n_leaves_", 9, 64, 0, 0, 3)
+    a7.arg0 = 1
     e.attributes.append(a7^)
+    var a8 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a8^)
     return e^
 
 
@@ -63749,15 +64013,25 @@ def _estimator_130() -> SchemaEstimator:
     m4.shape_form = 1
     m4.sparse_rule = 0
     e.methods.append(m4^)
-    var a0 = SchemaAttribute("offset_", 2, 4, 0, 0, 1)
+    var a0 = SchemaAttribute("_offsets", 0, 64, 0, 1, 2)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("max_samples_", 2, 4, 1, 0, 1)
-    a1.as_dtype = 3
+    var a1 = SchemaAttribute("_feature", 0, 65, 0, 1, 2)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a2 = SchemaAttribute("_threshold", 0, 66, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("fit_loop_", 0, 70, 0, 1, 1)
+    var a3 = SchemaAttribute("_left", 0, 67, 0, 1, 2)
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_right", 0, 68, 0, 1, 2)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("offset_", 2, 4, 0, 0, 1)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("max_samples_", 2, 4, 1, 0, 1)
+    a6.as_dtype = 3
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("fit_loop_", 0, 70, 0, 1, 1)
+    e.attributes.append(a8^)
     return e^
 
 
@@ -64702,8 +64976,10 @@ def _estimator_134() -> SchemaEstimator:
     a9.arg0 = 1
     a9.arg1 = 2
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a10 = SchemaAttribute("_gamma", 2, 4, 2, 0, 1)
     e.attributes.append(a10^)
+    var a11 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a11^)
     return e^
 
 
@@ -65029,8 +65305,10 @@ def _estimator_135() -> SchemaEstimator:
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("n_iter_", 2, 68, 0, 0, 2)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a7 = SchemaAttribute("_gamma", 2, 4, 2, 0, 1)
     e.attributes.append(a7^)
+    var a8 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a8^)
     return e^
 
 
@@ -70831,6 +71109,8 @@ def _estimator_156() -> SchemaEstimator:
     e.methods.append(m4^)
     var a0 = SchemaAttribute("root", 0, 64, 0, 0, 5)
     e.attributes.append(a0^)
+    var a1 = SchemaAttribute("_content_sha256", 0, 88, 0, 0, 5)
+    e.attributes.append(a1^)
     return e^
 
 
@@ -71021,6 +71301,8 @@ def _estimator_158() -> SchemaEstimator:
     e.methods.append(m4^)
     var a0 = SchemaAttribute("path", 0, 64, 0, 0, 5)
     e.attributes.append(a0^)
+    var a1 = SchemaAttribute("_content_sha256", 0, 88, 0, 0, 5)
+    e.attributes.append(a1^)
     return e^
 
 
@@ -71318,20 +71600,22 @@ def _estimator_159() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("n_ranks", 0, 68, 0, 0, 3)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("bos_token_id", 0, 69, 0, 0, 3)
+    var a5 = SchemaAttribute("fingerprint_", 0, 76, 0, 0, 5)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("eos_token_id", 0, 70, 0, 0, 3)
+    var a6 = SchemaAttribute("bos_token_id", 0, 69, 0, 0, 3)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("unicode_version", 0, 71, 0, 0, 5)
+    var a7 = SchemaAttribute("eos_token_id", 0, 70, 0, 0, 3)
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("bos_ids", 0, 72, 0, 1, 3)
+    var a8 = SchemaAttribute("unicode_version", 0, 71, 0, 0, 5)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("eos_ids", 0, 73, 0, 1, 3)
+    var a9 = SchemaAttribute("bos_ids", 0, 72, 0, 1, 3)
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("added", 0, 74, 0, 0, 5)
+    var a10 = SchemaAttribute("eos_ids", 0, 73, 0, 1, 3)
     e.attributes.append(a10^)
-    var a11 = SchemaAttribute("device", 0, 75, 0, 0, 5)
+    var a11 = SchemaAttribute("added", 0, 74, 0, 0, 5)
     e.attributes.append(a11^)
+    var a12 = SchemaAttribute("device", 0, 75, 0, 0, 5)
+    e.attributes.append(a12^)
     return e^
 
 
@@ -72934,6 +73218,8 @@ def _estimator_172() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("manifest", 0, 76, 0, 0, 5)
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_content_sha256", 0, 77, 0, 0, 5)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -74295,25 +74581,27 @@ def _estimator_176() -> SchemaEstimator:
     e.methods.append(m3^)
     var a0 = SchemaAttribute("embedding_", 0, 65, 0, 2, 0)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("a_", 2, 66, 0, 0, 1)
+    var a1 = SchemaAttribute("_raw_data", 0, 64, 0, 2, 0)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("b_", 2, 66, 1, 0, 1)
+    var a2 = SchemaAttribute("a_", 2, 66, 0, 0, 1)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("_n_neighbors", 2, 66, 2, 0, 1)
-    a3.as_dtype = 3
+    var a3 = SchemaAttribute("b_", 2, 66, 1, 0, 1)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a4 = SchemaAttribute("_n_neighbors", 2, 66, 2, 0, 1)
+    a4.as_dtype = 3
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("input_copied_", 10, 0, 0, 0, 4)
+    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("graph_", 15, 69, 0, 1, 0)
-    a6.list_count = 3
-    a6.list_count_at = 0
-    a6.list_step = 1
-    a6.list_dtypes.append(3)
-    a6.list_dtypes.append(2)
-    a6.list_dtypes.append(0)
+    var a6 = SchemaAttribute("input_copied_", 10, 0, 0, 0, 4)
     e.attributes.append(a6^)
+    var a7 = SchemaAttribute("graph_", 15, 69, 0, 1, 0)
+    a7.list_count = 3
+    a7.list_count_at = 0
+    a7.list_step = 1
+    a7.list_dtypes.append(3)
+    a7.list_dtypes.append(2)
+    a7.list_dtypes.append(0)
+    e.attributes.append(a7^)
     return e^
 
 
@@ -76044,16 +76332,18 @@ def _estimator_186() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("log_det_chol_", 0, 68, 0, 1, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("n_iter_", 2, 4, 0, 0, 1)
-    a5.as_dtype = 3
+    var a5 = SchemaAttribute("log_constants_", 0, 69, 0, 1, 0)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("converged_", 2, 4, 1, 0, 1)
-    a6.as_dtype = -2
+    var a6 = SchemaAttribute("n_iter_", 2, 4, 0, 0, 1)
+    a6.as_dtype = 3
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("lower_bound_", 2, 4, 2, 0, 1)
+    var a7 = SchemaAttribute("converged_", 2, 4, 1, 0, 1)
+    a7.as_dtype = -2
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a8 = SchemaAttribute("lower_bound_", 2, 4, 2, 0, 1)
     e.attributes.append(a8^)
+    var a9 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a9^)
     return e^
 
 
@@ -77089,12 +77379,14 @@ def _estimator_189() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("var_", 0, 65, 0, 2, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("epsilon_", 2, 4, 2, 0, 1)
+    var a5 = SchemaAttribute("_const", 1, 66, 0, 1, 0)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a6 = SchemaAttribute("epsilon_", 2, 4, 2, 0, 1)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("numeric_mode_", 19, 0, 0, 0, 5)
+    var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a7^)
+    var a8 = SchemaAttribute("numeric_mode_", 19, 0, 0, 0, 5)
+    e.attributes.append(a8^)
     return e^
 
 
@@ -77410,10 +77702,14 @@ def _estimator_191() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("feature_log_prob_", 0, 70, 0, 2, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a5 = SchemaAttribute("_w", 0, 73, 0, 2, 0)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("numeric_mode_", 19, 0, 0, 0, 5)
+    var a6 = SchemaAttribute("_bias", 1, 74, 0, 1, 0)
     e.attributes.append(a6^)
+    var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("numeric_mode_", 19, 0, 0, 0, 5)
+    e.attributes.append(a8^)
     return e^
 
 
@@ -78158,12 +78454,14 @@ def _estimator_194() -> SchemaEstimator:
     e.methods.append(m3^)
     var a0 = SchemaAttribute("n_samples_fit_", 0, 73, 0, 0, 3)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a1 = SchemaAttribute("_fit_X", 0, 64, 0, 2, 0)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("used_query_tile_", 0, 68, 0, 0, 3)
+    var a2 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("n_candidate_distances_", 0, 69, 0, 0, 3)
+    var a3 = SchemaAttribute("used_query_tile_", 0, 68, 0, 0, 3)
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("n_candidate_distances_", 0, 69, 0, 0, 3)
+    e.attributes.append(a4^)
     return e^
 
 
@@ -78613,15 +78911,20 @@ def _estimator_195() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("n_samples_fit_", 0, 73, 0, 0, 3)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a2 = SchemaAttribute("_fit_X", 0, 64, 0, 2, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("used_query_tile_", 0, 68, 0, 0, 3)
+    var a3 = SchemaAttribute("_y", 0, 65, 0, 2, 0)
+    a3.dtype_from_block = True
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("n_candidate_distances_", 0, 69, 0, 0, 3)
+    var a4 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("outputs_2d_", 2, 86, 0, 0, 1)
-    a5.as_dtype = -2
+    var a5 = SchemaAttribute("used_query_tile_", 0, 68, 0, 0, 3)
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("n_candidate_distances_", 0, 69, 0, 0, 3)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("outputs_2d_", 2, 86, 0, 0, 1)
+    a7.as_dtype = -2
+    e.attributes.append(a7^)
     return e^
 
 
@@ -79061,15 +79364,20 @@ def _estimator_196() -> SchemaEstimator:
     e.methods.append(m5^)
     var a0 = SchemaAttribute("n_samples_fit_", 0, 73, 0, 0, 3)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a1 = SchemaAttribute("_fit_X", 0, 64, 0, 2, 0)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("used_query_tile_", 0, 68, 0, 0, 3)
+    var a2 = SchemaAttribute("_y", 0, 65, 0, 2, 0)
+    a2.dtype_from_block = True
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("n_candidate_distances_", 0, 69, 0, 0, 3)
+    var a3 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("outputs_2d_", 2, 86, 0, 0, 1)
-    a4.as_dtype = -2
+    var a4 = SchemaAttribute("used_query_tile_", 0, 68, 0, 0, 3)
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("n_candidate_distances_", 0, 69, 0, 0, 3)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("outputs_2d_", 2, 86, 0, 0, 1)
+    a6.as_dtype = -2
+    e.attributes.append(a6^)
     return e^
 
 
@@ -79298,8 +79606,10 @@ def _estimator_197() -> SchemaEstimator:
     e.methods.append(m1^)
     var a0 = SchemaAttribute("n_samples_fit_", 0, 73, 0, 0, 3)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a1 = SchemaAttribute("_fit_X", 0, 64, 0, 2, 0)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a2^)
     return e^
 
 
@@ -79712,27 +80022,32 @@ def _estimator_198() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("n_samples_fit_", 0, 73, 0, 0, 3)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a2 = SchemaAttribute("_fit_X", 0, 64, 0, 2, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("effective_metric_", 16, 74, 0, 0, 5)
-    a3.texts.append("euclidean")
-    a3.texts.append("l2")
-    a3.texts.append("cityblock")
-    a3.texts.append("l1")
-    a3.texts.append("manhattan")
-    a3.texts.append("taxicab")
-    a3.texts.append("chebyshev")
-    a3.texts.append("linf")
-    a3.texts.append("minkowski")
-    a3.spelling_of = "metric"
+    var a3 = SchemaAttribute("_y", 0, 65, 0, 2, 0)
+    a3.dtype_from_block = True
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("effective_metric_params_", 0, 84, 0, 1, 1)
+    var a4 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("outputs_2d_", 2, 86, 0, 0, 1)
-    a5.as_dtype = -2
+    var a5 = SchemaAttribute("effective_metric_", 16, 74, 0, 0, 5)
+    a5.texts.append("euclidean")
+    a5.texts.append("l2")
+    a5.texts.append("cityblock")
+    a5.texts.append("l1")
+    a5.texts.append("manhattan")
+    a5.texts.append("taxicab")
+    a5.texts.append("chebyshev")
+    a5.texts.append("linf")
+    a5.texts.append("minkowski")
+    a5.spelling_of = "metric"
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("outlier_label_", 11, 85, 0, 1, -1)
+    var a6 = SchemaAttribute("effective_metric_params_", 0, 84, 0, 1, 1)
     e.attributes.append(a6^)
+    var a7 = SchemaAttribute("outputs_2d_", 2, 86, 0, 0, 1)
+    a7.as_dtype = -2
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("outlier_label_", 11, 85, 0, 1, -1)
+    e.attributes.append(a8^)
     return e^
 
 
@@ -80103,25 +80418,30 @@ def _estimator_199() -> SchemaEstimator:
     e.methods.append(m4^)
     var a0 = SchemaAttribute("n_samples_fit_", 0, 73, 0, 0, 3)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a1 = SchemaAttribute("_fit_X", 0, 64, 0, 2, 0)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("effective_metric_", 16, 74, 0, 0, 5)
-    a2.texts.append("euclidean")
-    a2.texts.append("l2")
-    a2.texts.append("cityblock")
-    a2.texts.append("l1")
-    a2.texts.append("manhattan")
-    a2.texts.append("taxicab")
-    a2.texts.append("chebyshev")
-    a2.texts.append("linf")
-    a2.texts.append("minkowski")
-    a2.spelling_of = "metric"
+    var a2 = SchemaAttribute("_y", 0, 65, 0, 2, 0)
+    a2.dtype_from_block = True
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("effective_metric_params_", 0, 84, 0, 1, 1)
+    var a3 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("outputs_2d_", 2, 86, 0, 0, 1)
-    a4.as_dtype = -2
+    var a4 = SchemaAttribute("effective_metric_", 16, 74, 0, 0, 5)
+    a4.texts.append("euclidean")
+    a4.texts.append("l2")
+    a4.texts.append("cityblock")
+    a4.texts.append("l1")
+    a4.texts.append("manhattan")
+    a4.texts.append("taxicab")
+    a4.texts.append("chebyshev")
+    a4.texts.append("linf")
+    a4.texts.append("minkowski")
+    a4.spelling_of = "metric"
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("effective_metric_params_", 0, 84, 0, 1, 1)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("outputs_2d_", 2, 86, 0, 0, 1)
+    a6.as_dtype = -2
+    e.attributes.append(a6^)
     return e^
 
 
@@ -81037,134 +81357,136 @@ def _estimator_201() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("omega_", 0, 68, 0, 2, 1)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("omega_se_", 0, 69, 0, 2, 1)
+    var a5 = SchemaAttribute("phi_", 0, 92, 0, 1, 1)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("sigma_", 0, 70, 0, 1, 1)
+    var a6 = SchemaAttribute("omega_se_", 0, 69, 0, 2, 1)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("sigma_se_", 0, 71, 0, 1, 1)
+    var a7 = SchemaAttribute("sigma_", 0, 70, 0, 1, 1)
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("covariance_", 0, 72, 0, 2, 1)
+    var a8 = SchemaAttribute("sigma_se_", 0, 71, 0, 1, 1)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("correlation_", 0, 73, 0, 2, 1)
+    var a9 = SchemaAttribute("covariance_", 0, 72, 0, 2, 1)
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("covariance_eigenvalues_", 0, 74, 0, 1, 1)
+    var a10 = SchemaAttribute("correlation_", 0, 73, 0, 2, 1)
     e.attributes.append(a10^)
-    var a11 = SchemaAttribute("gradient_", 0, 75, 0, 1, 1)
+    var a11 = SchemaAttribute("covariance_eigenvalues_", 0, 74, 0, 1, 1)
     e.attributes.append(a11^)
-    var a12 = SchemaAttribute("eta_shrinkage_", 0, 76, 0, 1, 1)
+    var a12 = SchemaAttribute("gradient_", 0, 75, 0, 1, 1)
     e.attributes.append(a12^)
-    var a13 = SchemaAttribute("eta_shrinkage_vr_", 0, 77, 0, 1, 1)
+    var a13 = SchemaAttribute("eta_shrinkage_", 0, 76, 0, 1, 1)
     e.attributes.append(a13^)
-    var a14 = SchemaAttribute("ebv_shrinkage_", 0, 78, 0, 1, 1)
+    var a14 = SchemaAttribute("eta_shrinkage_vr_", 0, 77, 0, 1, 1)
     e.attributes.append(a14^)
-    var a15 = SchemaAttribute("ebv_shrinkage_vr_", 0, 79, 0, 1, 1)
+    var a15 = SchemaAttribute("ebv_shrinkage_", 0, 78, 0, 1, 1)
     e.attributes.append(a15^)
-    var a16 = SchemaAttribute("eta_", 0, 80, 0, 2, 0)
+    var a16 = SchemaAttribute("ebv_shrinkage_vr_", 0, 79, 0, 1, 1)
     e.attributes.append(a16^)
-    var a17 = SchemaAttribute("subject_ids_", 0, 81, 0, 1, 0)
+    var a17 = SchemaAttribute("eta_", 0, 80, 0, 2, 0)
     e.attributes.append(a17^)
-    var a18 = SchemaAttribute("pred_", 0, 82, 0, 1, 0)
+    var a18 = SchemaAttribute("subject_ids_", 0, 81, 0, 1, 0)
     e.attributes.append(a18^)
-    var a19 = SchemaAttribute("ipred_", 0, 83, 0, 1, 0)
+    var a19 = SchemaAttribute("pred_", 0, 82, 0, 1, 0)
     e.attributes.append(a19^)
-    var a20 = SchemaAttribute("iwres_", 0, 84, 0, 1, 0)
+    var a20 = SchemaAttribute("ipred_", 0, 83, 0, 1, 0)
     e.attributes.append(a20^)
-    var a21 = SchemaAttribute("cwres_", 0, 85, 0, 1, 0)
+    var a21 = SchemaAttribute("iwres_", 0, 84, 0, 1, 0)
     e.attributes.append(a21^)
-    var a22 = SchemaAttribute("covariance_lin_", 0, 86, 0, 2, 1)
-    a22.when_at = 2
-    a22.when_in.append(4)
+    var a22 = SchemaAttribute("cwres_", 0, 85, 0, 1, 0)
     e.attributes.append(a22^)
-    var a23 = SchemaAttribute("se_lin_", 0, 87, 0, 1, 1)
+    var a23 = SchemaAttribute("covariance_lin_", 0, 86, 0, 2, 1)
     a23.when_at = 2
     a23.when_in.append(4)
     e.attributes.append(a23^)
-    var a24 = SchemaAttribute("cond_mean_eta_", 0, 88, 0, 2, 0)
+    var a24 = SchemaAttribute("se_lin_", 0, 87, 0, 1, 1)
     a24.when_at = 2
     a24.when_in.append(4)
     e.attributes.append(a24^)
-    var a25 = SchemaAttribute("cond_var_eta_", 0, 89, 0, 2, 0)
+    var a25 = SchemaAttribute("cond_mean_eta_", 0, 88, 0, 2, 0)
     a25.when_at = 2
     a25.when_in.append(4)
     e.attributes.append(a25^)
-    var a26 = SchemaAttribute("history_", 0, 90, 0, 2, 1)
+    var a26 = SchemaAttribute("cond_var_eta_", 0, 89, 0, 2, 0)
     a26.when_at = 2
     a26.when_in.append(4)
     e.attributes.append(a26^)
-    var a27 = SchemaAttribute("covariance_message_", 16, 91, 0, 0, 5)
-    a27.texts.append("")
-    a27.texts.append("S MATRIX ALGORITHMICALLY SINGULAR. COVARIANCE STEP ABORTED")
-    a27.texts.append("R MATRIX NOT FINITE AT A PERTURBED ESTIMATE. COVARIANCE STEP ABORTED")
-    a27.texts.append("R MATRIX ALGORITHMICALLY NON-POSITIVE-SEMIDEFINITE. COVARIANCE STEP ABORTED")
-    a27.texts.append("FISHER INFORMATION MATRIX (STOCHASTIC APPROXIMATION) NOT POSITIVE DEFINITE. COVARIANCE STEP ABORTED")
+    var a27 = SchemaAttribute("history_", 0, 90, 0, 2, 1)
+    a27.when_at = 2
+    a27.when_in.append(4)
     e.attributes.append(a27^)
-    var a28 = SchemaAttribute("covariance_ok_", 2, 4, 0, 0, 1)
-    a28.as_dtype = -2
+    var a28 = SchemaAttribute("covariance_message_", 16, 91, 0, 0, 5)
+    a28.texts.append("")
+    a28.texts.append("S MATRIX ALGORITHMICALLY SINGULAR. COVARIANCE STEP ABORTED")
+    a28.texts.append("R MATRIX NOT FINITE AT A PERTURBED ESTIMATE. COVARIANCE STEP ABORTED")
+    a28.texts.append("R MATRIX ALGORITHMICALLY NON-POSITIVE-SEMIDEFINITE. COVARIANCE STEP ABORTED")
+    a28.texts.append("FISHER INFORMATION MATRIX (STOCHASTIC APPROXIMATION) NOT POSITIVE DEFINITE. COVARIANCE STEP ABORTED")
     e.attributes.append(a28^)
-    var a29 = SchemaAttribute("condition_number_", 2, 4, 1, 0, 1)
+    var a29 = SchemaAttribute("covariance_ok_", 2, 4, 0, 0, 1)
+    a29.as_dtype = -2
     e.attributes.append(a29^)
-    var a30 = SchemaAttribute("ofv_", 2, 4, 2, 0, 1)
+    var a30 = SchemaAttribute("condition_number_", 2, 4, 1, 0, 1)
     e.attributes.append(a30^)
-    var a31 = SchemaAttribute("loglik_", 2, 4, 3, 0, 1)
+    var a31 = SchemaAttribute("ofv_", 2, 4, 2, 0, 1)
     e.attributes.append(a31^)
-    var a32 = SchemaAttribute("aic_", 2, 4, 4, 0, 1)
+    var a32 = SchemaAttribute("loglik_", 2, 4, 3, 0, 1)
     e.attributes.append(a32^)
-    var a33 = SchemaAttribute("bic_", 2, 4, 5, 0, 1)
+    var a33 = SchemaAttribute("aic_", 2, 4, 4, 0, 1)
     e.attributes.append(a33^)
-    var a34 = SchemaAttribute("n_iter_", 2, 4, 6, 0, 1)
-    a34.as_dtype = 3
+    var a34 = SchemaAttribute("bic_", 2, 4, 5, 0, 1)
     e.attributes.append(a34^)
-    var a35 = SchemaAttribute("n_evaluations_", 2, 4, 7, 0, 1)
+    var a35 = SchemaAttribute("n_iter_", 2, 4, 6, 0, 1)
     a35.as_dtype = 3
     e.attributes.append(a35^)
-    var a36 = SchemaAttribute("converged_", 2, 4, 8, 0, 1)
-    a36.as_dtype = -2
+    var a36 = SchemaAttribute("n_evaluations_", 2, 4, 7, 0, 1)
+    a36.as_dtype = 3
     e.attributes.append(a36^)
-    var a37 = SchemaAttribute("n_subjects_", 2, 4, 9, 0, 1)
-    a37.as_dtype = 3
+    var a37 = SchemaAttribute("converged_", 2, 4, 8, 0, 1)
+    a37.as_dtype = -2
     e.attributes.append(a37^)
-    var a38 = SchemaAttribute("n_observations_", 2, 4, 10, 0, 1)
+    var a38 = SchemaAttribute("n_subjects_", 2, 4, 9, 0, 1)
     a38.as_dtype = 3
     e.attributes.append(a38^)
-    var a39 = SchemaAttribute("eps_shrinkage_", 2, 4, 11, 0, 1)
+    var a39 = SchemaAttribute("n_observations_", 2, 4, 10, 0, 1)
+    a39.as_dtype = 3
     e.attributes.append(a39^)
-    var a40 = SchemaAttribute("eps_shrinkage_vr_", 2, 4, 12, 0, 1)
+    var a40 = SchemaAttribute("eps_shrinkage_", 2, 4, 11, 0, 1)
     e.attributes.append(a40^)
-    var a41 = SchemaAttribute("loglik_is_", 2, 4, 13, 0, 1)
-    a41.when_at = 2
-    a41.when_in.append(4)
+    var a41 = SchemaAttribute("eps_shrinkage_vr_", 2, 4, 12, 0, 1)
     e.attributes.append(a41^)
-    var a42 = SchemaAttribute("loglik_lin_", 2, 4, 14, 0, 1)
+    var a42 = SchemaAttribute("loglik_is_", 2, 4, 13, 0, 1)
     a42.when_at = 2
     a42.when_in.append(4)
     e.attributes.append(a42^)
-    var a43 = SchemaAttribute("ofv_lin_", 2, 4, 15, 0, 1)
+    var a43 = SchemaAttribute("loglik_lin_", 2, 4, 14, 0, 1)
     a43.when_at = 2
     a43.when_in.append(4)
     e.attributes.append(a43^)
-    var a44 = SchemaAttribute("covariance_lin_ok_", 2, 4, 16, 0, 1)
-    a44.as_dtype = -2
+    var a44 = SchemaAttribute("ofv_lin_", 2, 4, 15, 0, 1)
     a44.when_at = 2
     a44.when_in.append(4)
     e.attributes.append(a44^)
-    var a45 = SchemaAttribute("nm_theta_", 0, 93, 0, 1, 1)
+    var a45 = SchemaAttribute("covariance_lin_ok_", 2, 4, 16, 0, 1)
+    a45.as_dtype = -2
+    a45.when_at = 2
+    a45.when_in.append(4)
     e.attributes.append(a45^)
-    var a46 = SchemaAttribute("nm_theta_se_", 0, 94, 0, 1, 1)
+    var a46 = SchemaAttribute("nm_theta_", 0, 93, 0, 1, 1)
     e.attributes.append(a46^)
-    var a47 = SchemaAttribute("nm_omega_", 0, 95, 0, 2, 1)
+    var a47 = SchemaAttribute("nm_theta_se_", 0, 94, 0, 1, 1)
     e.attributes.append(a47^)
-    var a48 = SchemaAttribute("nm_omega_se_", 0, 96, 0, 2, 1)
+    var a48 = SchemaAttribute("nm_omega_", 0, 95, 0, 2, 1)
     e.attributes.append(a48^)
-    var a49 = SchemaAttribute("nm_sigma_", 0, 97, 0, 2, 1)
+    var a49 = SchemaAttribute("nm_omega_se_", 0, 96, 0, 2, 1)
     e.attributes.append(a49^)
-    var a50 = SchemaAttribute("nm_sigma_se_", 0, 98, 0, 2, 1)
+    var a50 = SchemaAttribute("nm_sigma_", 0, 97, 0, 2, 1)
     e.attributes.append(a50^)
-    var a51 = SchemaAttribute("nm_parameter_names_", 0, 99, 0, 1, 5)
+    var a51 = SchemaAttribute("nm_sigma_se_", 0, 98, 0, 2, 1)
     e.attributes.append(a51^)
-    var a52 = SchemaAttribute("nm_bounds_message_", 0, 100, 0, 0, 5)
+    var a52 = SchemaAttribute("nm_parameter_names_", 0, 99, 0, 1, 5)
     e.attributes.append(a52^)
-    var a53 = SchemaAttribute("nmtran_spec_", 0, 102, 0, 0, 5)
+    var a53 = SchemaAttribute("nm_bounds_message_", 0, 100, 0, 0, 5)
     e.attributes.append(a53^)
+    var a54 = SchemaAttribute("nmtran_spec_", 0, 102, 0, 0, 5)
+    e.attributes.append(a54^)
     return e^
 
 
@@ -81858,12 +82180,17 @@ def _estimator_203() -> SchemaEstimator:
     var a1 = SchemaAttribute("d_inner", 2, 4, 1, 0, 1)
     a1.as_dtype = 3
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("dt_rank", 2, 4, 2, 0, 1)
-    a2.as_dtype = 3
+    var a2 = SchemaAttribute("weights_", 15, 64, 0, 2, 0)
+    a2.list_count = 10
+    a2.list_count_at = 0
+    a2.list_step = 1
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("weight_format", 10, 0, 0, 0, -1)
-    a3.text = String(SCHEMA_TEXT_MAMBA1BLOCK_ATTR_WEIGHT_FORMAT_CONSTANT)
+    var a3 = SchemaAttribute("dt_rank", 2, 4, 2, 0, 1)
+    a3.as_dtype = 3
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("weight_format", 10, 0, 0, 0, -1)
+    a4.text = String(SCHEMA_TEXT_MAMBA1BLOCK_ATTR_WEIGHT_FORMAT_CONSTANT)
+    e.attributes.append(a4^)
     return e^
 
 
@@ -82259,11 +82586,16 @@ def _estimator_204() -> SchemaEstimator:
     var a0 = SchemaAttribute("d_model", 2, 4, 0, 0, 1)
     a0.as_dtype = 3
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("h_last_", 0, 128, 0, 1, 0)
+    var a1 = SchemaAttribute("weights_", 15, 64, 0, 2, 0)
+    a1.list_count = 9
+    a1.list_count_at = 0
+    a1.list_step = 1
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("weight_format", 10, 0, 0, 0, -1)
-    a2.text = String(SCHEMA_TEXT_MAMBA2BLOCK_ATTR_WEIGHT_FORMAT_CONSTANT)
+    var a2 = SchemaAttribute("h_last_", 0, 128, 0, 1, 0)
     e.attributes.append(a2^)
+    var a3 = SchemaAttribute("weight_format", 10, 0, 0, 0, -1)
+    a3.text = String(SCHEMA_TEXT_MAMBA2BLOCK_ATTR_WEIGHT_FORMAT_CONSTANT)
+    e.attributes.append(a3^)
     return e^
 
 
@@ -82678,17 +83010,22 @@ def _estimator_205() -> SchemaEstimator:
     var a0 = SchemaAttribute("d_model", 2, 4, 0, 0, 1)
     a0.as_dtype = 3
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("h_last_", 0, 128, 0, 1, 0)
+    var a1 = SchemaAttribute("weights_", 15, 64, 0, 2, 0)
+    a1.list_count = 9
+    a1.list_count_at = 0
+    a1.list_step = 1
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("k_last_", 0, 129, 0, 1, 0)
+    var a2 = SchemaAttribute("h_last_", 0, 128, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("v_last_", 0, 130, 0, 1, 0)
+    var a3 = SchemaAttribute("k_last_", 0, 129, 0, 1, 0)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("theta_last_", 0, 131, 0, 1, 0)
+    var a4 = SchemaAttribute("v_last_", 0, 130, 0, 1, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("weight_format", 10, 0, 0, 0, -1)
-    a5.text = String(SCHEMA_TEXT_MAMBA3BLOCK_ATTR_WEIGHT_FORMAT_CONSTANT)
+    var a5 = SchemaAttribute("theta_last_", 0, 131, 0, 1, 0)
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("weight_format", 10, 0, 0, 0, -1)
+    a6.text = String(SCHEMA_TEXT_MAMBA3BLOCK_ATTR_WEIGHT_FORMAT_CONSTANT)
+    e.attributes.append(a6^)
     return e^
 
 
@@ -83415,9 +83752,14 @@ def _estimator_206() -> SchemaEstimator:
     var a2 = SchemaAttribute("head_dim_", 2, 4, 8, 0, 1)
     a2.as_dtype = 3
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("intermediate", 2, 4, 9, 0, 1)
-    a3.as_dtype = 3
+    var a3 = SchemaAttribute("weights_", 15, 64, 0, 2, 0)
+    a3.list_count = 20
+    a3.list_count_at = 0
+    a3.list_step = 1
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("intermediate", 2, 4, 9, 0, 1)
+    a4.as_dtype = 3
+    e.attributes.append(a4^)
     return e^
 
 
@@ -88978,6 +89320,10 @@ def _estimator_227() -> SchemaEstimator:
     m12.out_roles.append(0)
     m12.size_rule = -1
     e.methods.append(m12^)
+    var a0 = SchemaAttribute("counter_", 0, 71, 0, 0, 3)
+    e.attributes.append(a0^)
+    var a1 = SchemaAttribute("seed_", 0, 72, 0, 0, 3)
+    e.attributes.append(a1^)
     return e^
 
 
@@ -91823,43 +92169,45 @@ def _estimator_239() -> SchemaEstimator:
     a5.as_dtype = -2
     a5.none_negative = True
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
-    a6.as_dtype = -2
+    var a6 = SchemaAttribute("step_state_", 0, 78, 0, 1, 0)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("n_total", 0, 71, 0, 0, 3)
+    var a7 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
+    a7.as_dtype = -2
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("exp_avg", 0, 72, 0, 1, 0)
+    var a8 = SchemaAttribute("n_total", 0, 71, 0, 0, 3)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("exp_avg_sq", 0, 73, 0, 1, 0)
+    var a9 = SchemaAttribute("exp_avg", 0, 72, 0, 1, 0)
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("buf_initialized", 0, 75, 0, 1, 2)
+    var a10 = SchemaAttribute("exp_avg_sq", 0, 73, 0, 1, 0)
     e.attributes.append(a10^)
-    var a11 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    var a11 = SchemaAttribute("buf_initialized", 0, 75, 0, 1, 2)
     e.attributes.append(a11^)
-    var a12 = SchemaAttribute("momentum", 13, 0, 0, 0, -1)
-    a12.text = String(SCHEMA_TEXT_SGD_ATTR_MOMENTUM_PENDING)
+    var a12 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
     e.attributes.append(a12^)
-    var a13 = SchemaAttribute("dampening", 13, 0, 0, 0, -1)
-    a13.text = String(SCHEMA_TEXT_SGD_ATTR_DAMPENING_PENDING)
+    var a13 = SchemaAttribute("momentum", 13, 0, 0, 0, -1)
+    a13.text = String(SCHEMA_TEXT_SGD_ATTR_MOMENTUM_PENDING)
     e.attributes.append(a13^)
-    var a14 = SchemaAttribute("weight_decay", 13, 0, 0, 0, -1)
-    a14.text = String(SCHEMA_TEXT_SGD_ATTR_WEIGHT_DECAY_PENDING)
+    var a14 = SchemaAttribute("dampening", 13, 0, 0, 0, -1)
+    a14.text = String(SCHEMA_TEXT_SGD_ATTR_DAMPENING_PENDING)
     e.attributes.append(a14^)
-    var a15 = SchemaAttribute("nesterov", 13, 0, 0, 0, -1)
-    a15.text = String(SCHEMA_TEXT_SGD_ATTR_NESTEROV_PENDING)
+    var a15 = SchemaAttribute("weight_decay", 13, 0, 0, 0, -1)
+    a15.text = String(SCHEMA_TEXT_SGD_ATTR_WEIGHT_DECAY_PENDING)
     e.attributes.append(a15^)
-    var a16 = SchemaAttribute("maximize", 13, 0, 0, 0, -1)
-    a16.text = String(SCHEMA_TEXT_SGD_ATTR_MAXIMIZE_PENDING)
+    var a16 = SchemaAttribute("nesterov", 13, 0, 0, 0, -1)
+    a16.text = String(SCHEMA_TEXT_SGD_ATTR_NESTEROV_PENDING)
     e.attributes.append(a16^)
-    var a17 = SchemaAttribute("accumulation_steps", 13, 0, 0, 0, -1)
-    a17.text = String(SCHEMA_TEXT_SGD_ATTR_ACCUMULATION_STEPS_PENDING)
+    var a17 = SchemaAttribute("maximize", 13, 0, 0, 0, -1)
+    a17.text = String(SCHEMA_TEXT_SGD_ATTR_MAXIMIZE_PENDING)
     e.attributes.append(a17^)
-    var a18 = SchemaAttribute("numeric_mode", 13, 0, 0, 0, -1)
-    a18.text = String(SCHEMA_TEXT_SGD_ATTR_NUMERIC_MODE_PENDING)
+    var a18 = SchemaAttribute("accumulation_steps", 13, 0, 0, 0, -1)
+    a18.text = String(SCHEMA_TEXT_SGD_ATTR_ACCUMULATION_STEPS_PENDING)
     e.attributes.append(a18^)
-    var a19 = SchemaAttribute("device", 13, 0, 0, 0, -1)
-    a19.text = String(SCHEMA_TEXT_SGD_ATTR_DEVICE_PENDING)
+    var a19 = SchemaAttribute("numeric_mode", 13, 0, 0, 0, -1)
+    a19.text = String(SCHEMA_TEXT_SGD_ATTR_NUMERIC_MODE_PENDING)
     e.attributes.append(a19^)
+    var a20 = SchemaAttribute("device", 13, 0, 0, 0, -1)
+    a20.text = String(SCHEMA_TEXT_SGD_ATTR_DEVICE_PENDING)
+    e.attributes.append(a20^)
     return e^
 
 
@@ -92660,40 +93008,42 @@ def _estimator_240() -> SchemaEstimator:
     a5.as_dtype = -2
     a5.none_negative = True
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
-    a6.as_dtype = -2
+    var a6 = SchemaAttribute("step_state_", 0, 78, 0, 1, 0)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("n_total", 0, 71, 0, 0, 3)
+    var a7 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
+    a7.as_dtype = -2
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("exp_avg", 0, 72, 0, 1, 0)
+    var a8 = SchemaAttribute("n_total", 0, 71, 0, 0, 3)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("exp_avg_sq", 0, 73, 0, 1, 0)
+    var a9 = SchemaAttribute("exp_avg", 0, 72, 0, 1, 0)
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("buf_initialized", 0, 75, 0, 1, 2)
+    var a10 = SchemaAttribute("exp_avg_sq", 0, 73, 0, 1, 0)
     e.attributes.append(a10^)
-    var a11 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    var a11 = SchemaAttribute("buf_initialized", 0, 75, 0, 1, 2)
     e.attributes.append(a11^)
-    var a12 = SchemaAttribute("betas", 13, 0, 0, 0, -1)
-    a12.text = String(SCHEMA_TEXT_ADAM_ATTR_BETAS_PENDING)
+    var a12 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
     e.attributes.append(a12^)
-    var a13 = SchemaAttribute("eps", 13, 0, 0, 0, -1)
-    a13.text = String(SCHEMA_TEXT_ADAM_ATTR_EPS_PENDING)
+    var a13 = SchemaAttribute("betas", 13, 0, 0, 0, -1)
+    a13.text = String(SCHEMA_TEXT_ADAM_ATTR_BETAS_PENDING)
     e.attributes.append(a13^)
-    var a14 = SchemaAttribute("weight_decay", 13, 0, 0, 0, -1)
-    a14.text = String(SCHEMA_TEXT_ADAM_ATTR_WEIGHT_DECAY_PENDING)
+    var a14 = SchemaAttribute("eps", 13, 0, 0, 0, -1)
+    a14.text = String(SCHEMA_TEXT_ADAM_ATTR_EPS_PENDING)
     e.attributes.append(a14^)
-    var a15 = SchemaAttribute("maximize", 13, 0, 0, 0, -1)
-    a15.text = String(SCHEMA_TEXT_ADAM_ATTR_MAXIMIZE_PENDING)
+    var a15 = SchemaAttribute("weight_decay", 13, 0, 0, 0, -1)
+    a15.text = String(SCHEMA_TEXT_ADAM_ATTR_WEIGHT_DECAY_PENDING)
     e.attributes.append(a15^)
-    var a16 = SchemaAttribute("accumulation_steps", 13, 0, 0, 0, -1)
-    a16.text = String(SCHEMA_TEXT_ADAM_ATTR_ACCUMULATION_STEPS_PENDING)
+    var a16 = SchemaAttribute("maximize", 13, 0, 0, 0, -1)
+    a16.text = String(SCHEMA_TEXT_ADAM_ATTR_MAXIMIZE_PENDING)
     e.attributes.append(a16^)
-    var a17 = SchemaAttribute("numeric_mode", 13, 0, 0, 0, -1)
-    a17.text = String(SCHEMA_TEXT_ADAM_ATTR_NUMERIC_MODE_PENDING)
+    var a17 = SchemaAttribute("accumulation_steps", 13, 0, 0, 0, -1)
+    a17.text = String(SCHEMA_TEXT_ADAM_ATTR_ACCUMULATION_STEPS_PENDING)
     e.attributes.append(a17^)
-    var a18 = SchemaAttribute("device", 13, 0, 0, 0, -1)
-    a18.text = String(SCHEMA_TEXT_ADAM_ATTR_DEVICE_PENDING)
+    var a18 = SchemaAttribute("numeric_mode", 13, 0, 0, 0, -1)
+    a18.text = String(SCHEMA_TEXT_ADAM_ATTR_NUMERIC_MODE_PENDING)
     e.attributes.append(a18^)
+    var a19 = SchemaAttribute("device", 13, 0, 0, 0, -1)
+    a19.text = String(SCHEMA_TEXT_ADAM_ATTR_DEVICE_PENDING)
+    e.attributes.append(a19^)
     return e^
 
 
@@ -93494,40 +93844,42 @@ def _estimator_241() -> SchemaEstimator:
     a5.as_dtype = -2
     a5.none_negative = True
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
-    a6.as_dtype = -2
+    var a6 = SchemaAttribute("step_state_", 0, 78, 0, 1, 0)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("n_total", 0, 71, 0, 0, 3)
+    var a7 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
+    a7.as_dtype = -2
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("exp_avg", 0, 72, 0, 1, 0)
+    var a8 = SchemaAttribute("n_total", 0, 71, 0, 0, 3)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("exp_avg_sq", 0, 73, 0, 1, 0)
+    var a9 = SchemaAttribute("exp_avg", 0, 72, 0, 1, 0)
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("buf_initialized", 0, 75, 0, 1, 2)
+    var a10 = SchemaAttribute("exp_avg_sq", 0, 73, 0, 1, 0)
     e.attributes.append(a10^)
-    var a11 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    var a11 = SchemaAttribute("buf_initialized", 0, 75, 0, 1, 2)
     e.attributes.append(a11^)
-    var a12 = SchemaAttribute("betas", 13, 0, 0, 0, -1)
-    a12.text = String(SCHEMA_TEXT_ADAMW_ATTR_BETAS_PENDING)
+    var a12 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
     e.attributes.append(a12^)
-    var a13 = SchemaAttribute("eps", 13, 0, 0, 0, -1)
-    a13.text = String(SCHEMA_TEXT_ADAMW_ATTR_EPS_PENDING)
+    var a13 = SchemaAttribute("betas", 13, 0, 0, 0, -1)
+    a13.text = String(SCHEMA_TEXT_ADAMW_ATTR_BETAS_PENDING)
     e.attributes.append(a13^)
-    var a14 = SchemaAttribute("weight_decay", 13, 0, 0, 0, -1)
-    a14.text = String(SCHEMA_TEXT_ADAMW_ATTR_WEIGHT_DECAY_PENDING)
+    var a14 = SchemaAttribute("eps", 13, 0, 0, 0, -1)
+    a14.text = String(SCHEMA_TEXT_ADAMW_ATTR_EPS_PENDING)
     e.attributes.append(a14^)
-    var a15 = SchemaAttribute("maximize", 13, 0, 0, 0, -1)
-    a15.text = String(SCHEMA_TEXT_ADAMW_ATTR_MAXIMIZE_PENDING)
+    var a15 = SchemaAttribute("weight_decay", 13, 0, 0, 0, -1)
+    a15.text = String(SCHEMA_TEXT_ADAMW_ATTR_WEIGHT_DECAY_PENDING)
     e.attributes.append(a15^)
-    var a16 = SchemaAttribute("accumulation_steps", 13, 0, 0, 0, -1)
-    a16.text = String(SCHEMA_TEXT_ADAMW_ATTR_ACCUMULATION_STEPS_PENDING)
+    var a16 = SchemaAttribute("maximize", 13, 0, 0, 0, -1)
+    a16.text = String(SCHEMA_TEXT_ADAMW_ATTR_MAXIMIZE_PENDING)
     e.attributes.append(a16^)
-    var a17 = SchemaAttribute("numeric_mode", 13, 0, 0, 0, -1)
-    a17.text = String(SCHEMA_TEXT_ADAMW_ATTR_NUMERIC_MODE_PENDING)
+    var a17 = SchemaAttribute("accumulation_steps", 13, 0, 0, 0, -1)
+    a17.text = String(SCHEMA_TEXT_ADAMW_ATTR_ACCUMULATION_STEPS_PENDING)
     e.attributes.append(a17^)
-    var a18 = SchemaAttribute("device", 13, 0, 0, 0, -1)
-    a18.text = String(SCHEMA_TEXT_ADAMW_ATTR_DEVICE_PENDING)
+    var a18 = SchemaAttribute("numeric_mode", 13, 0, 0, 0, -1)
+    a18.text = String(SCHEMA_TEXT_ADAMW_ATTR_NUMERIC_MODE_PENDING)
     e.attributes.append(a18^)
+    var a19 = SchemaAttribute("device", 13, 0, 0, 0, -1)
+    a19.text = String(SCHEMA_TEXT_ADAMW_ATTR_DEVICE_PENDING)
+    e.attributes.append(a19^)
     return e^
 
 
@@ -93977,20 +94329,22 @@ def _estimator_242() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
-    a2.as_dtype = -2
+    var a2 = SchemaAttribute("step_state_", 0, 78, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("square_avg", 0, 73, 0, 1, 0)
+    var a3 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
+    a3.as_dtype = -2
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("state", 15, 72, 0, 1, 0)
-    a4.list_count = 3
-    a4.list_count_at = 0
-    a4.list_step = 1
+    var a4 = SchemaAttribute("square_avg", 0, 73, 0, 1, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    var a5 = SchemaAttribute("state", 15, 72, 0, 1, 0)
+    a5.list_count = 3
+    a5.list_count_at = 0
+    a5.list_step = 1
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("n_total", 0, 71, 0, 0, 3)
+    var a6 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
     e.attributes.append(a6^)
+    var a7 = SchemaAttribute("n_total", 0, 71, 0, 0, 3)
+    e.attributes.append(a7^)
     return e^
 
 
@@ -94429,18 +94783,20 @@ def _estimator_243() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
-    a2.as_dtype = -2
+    var a2 = SchemaAttribute("step_state_", 0, 78, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("sum", 0, 73, 0, 1, 0)
+    var a3 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
+    a3.as_dtype = -2
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("state", 15, 72, 0, 1, 0)
-    a4.list_count = 3
-    a4.list_count_at = 0
-    a4.list_step = 1
+    var a4 = SchemaAttribute("sum", 0, 73, 0, 1, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    var a5 = SchemaAttribute("state", 15, 72, 0, 1, 0)
+    a5.list_count = 3
+    a5.list_count_at = 0
+    a5.list_step = 1
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    e.attributes.append(a6^)
     return e^
 
 
@@ -94858,18 +95214,20 @@ def _estimator_244() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
-    a2.as_dtype = -2
+    var a2 = SchemaAttribute("step_state_", 0, 78, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("exp_avg", 0, 72, 0, 1, 0)
+    var a3 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
+    a3.as_dtype = -2
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("state", 15, 72, 0, 1, 0)
-    a4.list_count = 3
-    a4.list_count_at = 0
-    a4.list_step = 1
+    var a4 = SchemaAttribute("exp_avg", 0, 72, 0, 1, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    var a5 = SchemaAttribute("state", 15, 72, 0, 1, 0)
+    a5.list_count = 3
+    a5.list_count_at = 0
+    a5.list_step = 1
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    e.attributes.append(a6^)
     return e^
 
 
@@ -95276,14 +95634,16 @@ def _estimator_245() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
-    a2.as_dtype = -2
+    var a2 = SchemaAttribute("step_state_", 0, 78, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("state", 13, 0, 0, 1, -1)
-    a3.text = String(SCHEMA_TEXT_ADAFACTOR_ATTR_STATE_PENDING)
+    var a3 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
+    a3.as_dtype = -2
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    var a4 = SchemaAttribute("state", 13, 0, 0, 1, -1)
+    a4.text = String(SCHEMA_TEXT_ADAFACTOR_ATTR_STATE_PENDING)
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -95798,18 +96158,20 @@ def _estimator_246() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
-    a2.as_dtype = -2
+    var a2 = SchemaAttribute("step_state_", 0, 78, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("flags", 0, 77, 0, 0, 3)
+    var a3 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
+    a3.as_dtype = -2
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("state", 15, 72, 0, 1, 0)
-    a4.list_count = 2
-    a4.list_count_at = 0
-    a4.list_step = 1
+    var a4 = SchemaAttribute("flags", 0, 77, 0, 0, 3)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    var a5 = SchemaAttribute("state", 15, 72, 0, 1, 0)
+    a5.list_count = 2
+    a5.list_count_at = 0
+    a5.list_step = 1
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    e.attributes.append(a6^)
     return e^
 
 
@@ -96240,16 +96602,18 @@ def _estimator_247() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
-    a2.as_dtype = -2
+    var a2 = SchemaAttribute("step_state_", 0, 78, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("state", 15, 72, 0, 1, 0)
-    a3.list_count = 3
-    a3.list_count_at = 0
-    a3.list_step = 1
+    var a3 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
+    a3.as_dtype = -2
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    var a4 = SchemaAttribute("state", 15, 72, 0, 1, 0)
+    a4.list_count = 3
+    a4.list_count_at = 0
+    a4.list_step = 1
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -96704,16 +97068,18 @@ def _estimator_248() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
-    a2.as_dtype = -2
+    var a2 = SchemaAttribute("step_state_", 0, 78, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("state", 15, 72, 0, 1, 0)
-    a3.list_count = 3
-    a3.list_count_at = 0
-    a3.list_step = 1
+    var a3 = SchemaAttribute("resident_", 0, 70, 0, 0, 4)
+    a3.as_dtype = -2
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    var a4 = SchemaAttribute("state", 15, 72, 0, 1, 0)
+    a4.list_count = 3
+    a4.list_count_at = 0
+    a4.list_step = 1
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("lr_schedule", 0, 76, 0, 0, 13)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -97222,6 +97588,21 @@ def _estimator_249() -> SchemaEstimator:
     m13.out_when.append(-1)
     m13.size_rule = -1
     e.methods.append(m13^)
+    var a0 = SchemaAttribute("_scale", 2, 4, 1, 0, 1)
+    e.attributes.append(a0^)
+    var a1 = SchemaAttribute("_growth_factor", 2, 4, 2, 0, 1)
+    e.attributes.append(a1^)
+    var a2 = SchemaAttribute("_backoff_factor", 2, 4, 3, 0, 1)
+    e.attributes.append(a2^)
+    var a3 = SchemaAttribute("_growth_interval", 2, 4, 4, 0, 1)
+    a3.as_dtype = 3
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_growth_tracker", 2, 4, 5, 0, 1)
+    a4.as_dtype = 3
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_enabled", 2, 4, 6, 0, 1)
+    a5.as_dtype = -2
+    e.attributes.append(a5^)
     return e^
 
 
@@ -103814,6 +104195,10 @@ def _estimator_262() -> SchemaEstimator:
     e.attributes.append(a12^)
     var a13 = SchemaAttribute("grad_scaler_state_", 0, 73, 0, 1, 1)
     e.attributes.append(a13^)
+    var a14 = SchemaAttribute("layers_", 0, 71, 0, 2, 1)
+    e.attributes.append(a14^)
+    var a15 = SchemaAttribute("fit_form_", 0, 74, 0, 1, 1)
+    e.attributes.append(a15^)
     return e^
 
 
@@ -119437,6 +119822,29 @@ def _estimator_268() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("n_iter_", 0, 85, 0, 0, 3)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("_graph_code", 0, 94, 0, 1, 3)
+    e.attributes.append(a2^)
+    var a3 = SchemaAttribute("_graph_arg_offsets", 0, 95, 0, 1, 3)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_graph_args", 0, 96, 0, 1, 3)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_graph_int_offsets", 0, 97, 0, 1, 3)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("_graph_ints", 0, 98, 0, 1, 3)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("_graph_float_offsets", 0, 99, 0, 1, 3)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("_graph_floats", 0, 100, 0, 1, 0)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("_graph_outputs", 0, 101, 0, 1, 3)
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("_graph_signature", 0, 102, 0, 1, 3)
+    e.attributes.append(a10^)
+    var a11 = SchemaAttribute("_parameters", 15, 164, 0, 2, 0)
+    a11.list_count = 0
+    a11.list_count_at = 0
+    a11.list_step = 3
+    e.attributes.append(a11^)
     return e^
 
 
@@ -120900,6 +121308,29 @@ def _estimator_269() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("n_iter_", 0, 85, 0, 0, 3)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("_graph_code", 0, 94, 0, 1, 3)
+    e.attributes.append(a2^)
+    var a3 = SchemaAttribute("_graph_arg_offsets", 0, 95, 0, 1, 3)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_graph_args", 0, 96, 0, 1, 3)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_graph_int_offsets", 0, 97, 0, 1, 3)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("_graph_ints", 0, 98, 0, 1, 3)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("_graph_float_offsets", 0, 99, 0, 1, 3)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("_graph_floats", 0, 100, 0, 1, 0)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("_graph_outputs", 0, 101, 0, 1, 3)
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("_graph_signature", 0, 102, 0, 1, 3)
+    e.attributes.append(a10^)
+    var a11 = SchemaAttribute("_parameters", 15, 164, 0, 2, 0)
+    a11.list_count = 0
+    a11.list_count_at = 0
+    a11.list_step = 3
+    e.attributes.append(a11^)
     return e^
 
 
@@ -121416,6 +121847,45 @@ def _estimator_271() -> SchemaEstimator:
     m7.admit = True
     m7.size_rule = -1
     e.methods.append(m7^)
+    var a0 = SchemaAttribute("_graph_code", 0, 94, 0, 1, 3)
+    e.attributes.append(a0^)
+    var a1 = SchemaAttribute("_graph_arg_offsets", 0, 95, 0, 1, 3)
+    e.attributes.append(a1^)
+    var a2 = SchemaAttribute("_graph_args", 0, 96, 0, 1, 3)
+    e.attributes.append(a2^)
+    var a3 = SchemaAttribute("_graph_int_offsets", 0, 97, 0, 1, 3)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_graph_ints", 0, 98, 0, 1, 3)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_graph_float_offsets", 0, 99, 0, 1, 3)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("_graph_floats", 0, 100, 0, 1, 0)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("_graph_outputs", 0, 101, 0, 1, 3)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("_graph_signature", 0, 102, 0, 1, 3)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("_optimizer_ints", 0, 104, 0, 1, 3)
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("_optimizer_floats", 0, 105, 0, 1, 0)
+    e.attributes.append(a10^)
+    var a11 = SchemaAttribute("_train_counters", 0, 106, 0, 1, 3)
+    e.attributes.append(a11^)
+    var a12 = SchemaAttribute("_parameters", 15, 164, 0, 2, 0)
+    a12.list_count = 0
+    a12.list_count_at = 0
+    a12.list_step = 3
+    e.attributes.append(a12^)
+    var a13 = SchemaAttribute("_first_moments", 15, 165, 0, 2, 0)
+    a13.list_count = 0
+    a13.list_count_at = 0
+    a13.list_step = 3
+    e.attributes.append(a13^)
+    var a14 = SchemaAttribute("_second_moments", 15, 166, 0, 2, 0)
+    a14.list_count = 0
+    a14.list_count_at = 0
+    a14.list_step = 3
+    e.attributes.append(a14^)
     return e^
 
 
@@ -121807,6 +122277,45 @@ def _estimator_272() -> SchemaEstimator:
     m6.out_when.append(-1)
     m6.size_rule = -1
     e.methods.append(m6^)
+    var a0 = SchemaAttribute("_graph_code", 0, 94, 0, 1, 3)
+    e.attributes.append(a0^)
+    var a1 = SchemaAttribute("_graph_arg_offsets", 0, 95, 0, 1, 3)
+    e.attributes.append(a1^)
+    var a2 = SchemaAttribute("_graph_args", 0, 96, 0, 1, 3)
+    e.attributes.append(a2^)
+    var a3 = SchemaAttribute("_graph_int_offsets", 0, 97, 0, 1, 3)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_graph_ints", 0, 98, 0, 1, 3)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_graph_float_offsets", 0, 99, 0, 1, 3)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("_graph_floats", 0, 100, 0, 1, 0)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("_graph_outputs", 0, 101, 0, 1, 3)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("_graph_signature", 0, 102, 0, 1, 3)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("_optimizer_ints", 0, 104, 0, 1, 3)
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("_optimizer_floats", 0, 105, 0, 1, 0)
+    e.attributes.append(a10^)
+    var a11 = SchemaAttribute("_train_counters", 0, 106, 0, 1, 3)
+    e.attributes.append(a11^)
+    var a12 = SchemaAttribute("_parameters", 15, 164, 0, 2, 0)
+    a12.list_count = 0
+    a12.list_count_at = 0
+    a12.list_step = 3
+    e.attributes.append(a12^)
+    var a13 = SchemaAttribute("_first_moments", 15, 165, 0, 2, 0)
+    a13.list_count = 0
+    a13.list_count_at = 0
+    a13.list_step = 3
+    e.attributes.append(a13^)
+    var a14 = SchemaAttribute("_second_moments", 15, 166, 0, 2, 0)
+    a14.list_count = 0
+    a14.list_count_at = 0
+    a14.list_step = 3
+    e.attributes.append(a14^)
     return e^
 
 
@@ -122032,8 +122541,18 @@ def _estimator_275() -> SchemaEstimator:
     var a1 = SchemaAttribute("n_estimators_", 2, 68, 0, 0, 1)
     a1.as_dtype = 3
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
+    var a2 = SchemaAttribute("_offsets", 0, 73, 0, 1, 2)
     e.attributes.append(a2^)
+    var a3 = SchemaAttribute("_colid", 0, 74, 0, 1, 2)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_quesval", 0, 75, 0, 1, 0)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_left_child", 0, 76, 0, 1, 2)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("_leaves", 0, 77, 0, 2, 0)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
+    e.attributes.append(a7^)
     return e^
 
 
@@ -122399,6 +122918,8 @@ def _estimator_278() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("devices", 0, 72, 0, 1, 3)
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_index_sha256", 0, 78, 0, 0, 5)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -122661,17 +123182,23 @@ def _estimator_280() -> SchemaEstimator:
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("x_rotations_", 0, 71, 0, 2, 0)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("y_rotations_", 0, 72, 0, 2, 0)
+    var a7 = SchemaAttribute("_x_mean", 1, 64, 0, 1, 0)
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("x_scores_", 0, 73, 0, 2, 0)
+    var a8 = SchemaAttribute("_x_std", 1, 65, 0, 1, 0)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("y_scores_", 0, 74, 0, 2, 0)
+    var a9 = SchemaAttribute("_y_std", 1, 66, 0, 1, 0)
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("n_iter_", 0, 75, 0, 1, 0)
-    a10.as_dtype = 3
+    var a10 = SchemaAttribute("y_rotations_", 0, 72, 0, 2, 0)
     e.attributes.append(a10^)
-    var a11 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a11 = SchemaAttribute("x_scores_", 0, 73, 0, 2, 0)
     e.attributes.append(a11^)
+    var a12 = SchemaAttribute("y_scores_", 0, 74, 0, 2, 0)
+    e.attributes.append(a12^)
+    var a13 = SchemaAttribute("n_iter_", 0, 75, 0, 1, 0)
+    a13.as_dtype = 3
+    e.attributes.append(a13^)
+    var a14 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a14^)
     return e^
 
 
@@ -122902,13 +123429,19 @@ def _estimator_281() -> SchemaEstimator:
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("x_rotations_", 0, 71, 0, 2, 0)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("y_rotations_", 0, 72, 0, 2, 0)
+    var a7 = SchemaAttribute("_x_mean", 1, 64, 0, 1, 0)
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("n_iter_", 0, 75, 0, 1, 0)
-    a8.as_dtype = 3
+    var a8 = SchemaAttribute("_x_std", 1, 65, 0, 1, 0)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a9 = SchemaAttribute("_y_std", 1, 66, 0, 1, 0)
     e.attributes.append(a9^)
+    var a10 = SchemaAttribute("y_rotations_", 0, 72, 0, 2, 0)
+    e.attributes.append(a10^)
+    var a11 = SchemaAttribute("n_iter_", 0, 75, 0, 1, 0)
+    a11.as_dtype = 3
+    e.attributes.append(a11^)
+    var a12 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a12^)
     return e^
 
 
@@ -123121,13 +123654,19 @@ def _estimator_282() -> SchemaEstimator:
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("x_rotations_", 0, 71, 0, 2, 0)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("y_rotations_", 0, 72, 0, 2, 0)
+    var a7 = SchemaAttribute("_x_mean", 1, 64, 0, 1, 0)
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("n_iter_", 0, 75, 0, 1, 0)
-    a8.as_dtype = 3
+    var a8 = SchemaAttribute("_x_std", 1, 65, 0, 1, 0)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a9 = SchemaAttribute("_y_std", 1, 66, 0, 1, 0)
     e.attributes.append(a9^)
+    var a10 = SchemaAttribute("y_rotations_", 0, 72, 0, 2, 0)
+    e.attributes.append(a10^)
+    var a11 = SchemaAttribute("n_iter_", 0, 75, 0, 1, 0)
+    a11.as_dtype = 3
+    e.attributes.append(a11^)
+    var a12 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a12^)
     return e^
 
 
@@ -123858,6 +124397,8 @@ def _estimator_288() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("references_", 0, 65, 0, 1, 0)
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("quantiles_by_column_", 0, 64, 0, 1, 0)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -123973,6 +124514,14 @@ def _estimator_289() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("lambdas_", 0, 66, 0, 1, 0)
     e.attributes.append(a2^)
+    var a3 = SchemaAttribute("scaler_mean_", 0, 64, 0, 1, 0)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("scaler_scale_", 0, 65, 0, 1, 0)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("anchor_", 0, 67, 0, 1, 0)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("anchor_kind_", 0, 68, 0, 1, 0)
+    e.attributes.append(a6^)
     return e^
 
 
@@ -124134,6 +124683,12 @@ def _estimator_290() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("statistics_", 0, 64, 0, 1, 0)
     e.attributes.append(a2^)
+    var a3 = SchemaAttribute("fill_values_", 0, 65, 0, 1, 0)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("kept_features_", 0, 66, 0, 1, 0)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("indicator_features_", 0, 67, 0, 1, 0)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -124882,6 +125437,10 @@ def _estimator_293() -> SchemaEstimator:
     a2.list_count_at = 0
     a2.list_step = 2
     e.attributes.append(a2^)
+    var a3 = SchemaAttribute("infrequent_groups_", 0, 69, 0, 1, 0)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("infrequent_flags_", 0, 70, 0, 1, 0)
+    e.attributes.append(a4^)
     return e^
 
 
@@ -125122,6 +125681,10 @@ def _estimator_294() -> SchemaEstimator:
     a3.has_none_sentinel = True
     a3.none_sentinel = -1
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("infrequent_groups_", 0, 69, 0, 1, 0)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("infrequent_flags_", 0, 70, 0, 1, 0)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -127198,6 +127761,12 @@ def _estimator_306() -> SchemaEstimator:
     m11.out_roles.append(0)
     m11.size_rule = -1
     e.methods.append(m11^)
+    var a0 = SchemaAttribute("seed_", 0, 67, 0, 0, 3)
+    e.attributes.append(a0^)
+    var a1 = SchemaAttribute("stream_", 0, 68, 0, 0, 3)
+    e.attributes.append(a1^)
+    var a2 = SchemaAttribute("counter_", 0, 69, 0, 0, 3)
+    e.attributes.append(a2^)
     return e^
 
 
@@ -128787,6 +129356,8 @@ def _estimator_315() -> SchemaEstimator:
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("pvalues_", 0, 66, 0, 1, 0)
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_support_mask", 0, 65, 0, 1, 0)
+    e.attributes.append(a4^)
     return e^
 
 
@@ -138365,6 +138936,8 @@ def _estimator_337() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("data", 0, 64, 0, 2, 0)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("_coeffs", 0, 72, 0, 1, 0)
+    e.attributes.append(a2^)
     return e^
 
 
@@ -138679,22 +139252,32 @@ def _estimator_338() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("embedding_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("n_components_", 2, 4, 0, 0, 1)
-    a2.as_dtype = 3
+    var a2 = SchemaAttribute("_fit_X", 0, 70, 0, 2, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("n_iter_assign_", 2, 4, 1, 0, 1)
-    a3.as_dtype = 3
-    a3.when_at = 7
-    a3.when_in.append(0)
+    var a3 = SchemaAttribute("eigenvalues_", 0, 66, 0, 1, 0)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("affinity_matrix_", 0, 72, 0, 2, 0)
-    a4.when_at = 8
-    a4.when_in.append(1)
-    a4.when_in.append(2)
-    a4.when_in.append(3)
+    var a4 = SchemaAttribute("eigenvectors_", 0, 67, 0, 2, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a5 = SchemaAttribute("degrees_", 0, 68, 0, 1, 0)
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("centroids_", 0, 69, 0, 2, 0)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("n_components_", 2, 4, 0, 0, 1)
+    a7.as_dtype = 3
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("n_iter_assign_", 2, 4, 1, 0, 1)
+    a8.as_dtype = 3
+    a8.when_at = 7
+    a8.when_in.append(0)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("affinity_matrix_", 0, 72, 0, 2, 0)
+    a9.when_at = 8
+    a9.when_in.append(1)
+    a9.when_in.append(2)
+    a9.when_in.append(3)
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a10^)
     return e^
 
 
@@ -144780,30 +145363,34 @@ def _estimator_366() -> SchemaEstimator:
     e.attributes.append(a15^)
     var a16 = SchemaAttribute("log_likelihood_null_", 2, 4, 1, 0, 1)
     e.attributes.append(a16^)
-    var a17 = SchemaAttribute("AIC_partial_", 2, 4, 2, 0, 1)
+    var a17 = SchemaAttribute("_ll_answer", 2, 4, 0, 0, 1)
     e.attributes.append(a17^)
-    var a18 = SchemaAttribute("concordance_index_", 2, 4, 3, 0, 1)
+    var a18 = SchemaAttribute("_ll_null_answer", 2, 4, 1, 0, 1)
     e.attributes.append(a18^)
-    var a19 = SchemaAttribute("iterations_", 2, 4, 4, 0, 1)
-    a19.as_dtype = 3
+    var a19 = SchemaAttribute("AIC_partial_", 2, 4, 2, 0, 1)
     e.attributes.append(a19^)
-    var a20 = SchemaAttribute("converged_", 2, 4, 5, 0, 1)
-    a20.as_dtype = -2
+    var a20 = SchemaAttribute("concordance_index_", 2, 4, 3, 0, 1)
     e.attributes.append(a20^)
-    var a21 = SchemaAttribute("n_samples_", 2, 4, 6, 0, 1)
+    var a21 = SchemaAttribute("iterations_", 2, 4, 4, 0, 1)
     a21.as_dtype = 3
     e.attributes.append(a21^)
-    var a22 = SchemaAttribute("n_features_in_", 2, 4, 7, 0, 1)
-    a22.as_dtype = 3
+    var a22 = SchemaAttribute("converged_", 2, 4, 5, 0, 1)
+    a22.as_dtype = -2
     e.attributes.append(a22^)
-    var a23 = SchemaAttribute("n_events_", 2, 4, 8, 0, 1)
+    var a23 = SchemaAttribute("n_samples_", 2, 4, 6, 0, 1)
     a23.as_dtype = 3
     e.attributes.append(a23^)
-    var a24 = SchemaAttribute("alpha_", 2, 4, 9, 0, 1)
+    var a24 = SchemaAttribute("n_features_in_", 2, 4, 7, 0, 1)
+    a24.as_dtype = 3
     e.attributes.append(a24^)
-    var a25 = SchemaAttribute("robust_", 2, 4, 10, 0, 1)
-    a25.as_dtype = -2
+    var a25 = SchemaAttribute("n_events_", 2, 4, 8, 0, 1)
+    a25.as_dtype = 3
     e.attributes.append(a25^)
+    var a26 = SchemaAttribute("alpha_", 2, 4, 9, 0, 1)
+    e.attributes.append(a26^)
+    var a27 = SchemaAttribute("robust_", 2, 4, 10, 0, 1)
+    a27.as_dtype = -2
+    e.attributes.append(a27^)
     return e^
 
 
@@ -147631,9 +148218,19 @@ def _estimator_374() -> SchemaEstimator:
     e.methods.append(m3^)
     var a0 = SchemaAttribute("unique_times_", 0, 64, 0, 1, 0)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("n_features_in_", 2, 4, 0, 0, 1)
-    a1.as_dtype = 3
+    var a1 = SchemaAttribute("_offsets", 0, 65, 0, 1, 2)
     e.attributes.append(a1^)
+    var a2 = SchemaAttribute("_colid", 0, 66, 0, 1, 2)
+    e.attributes.append(a2^)
+    var a3 = SchemaAttribute("_quesval", 0, 67, 0, 1, 0)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_left", 0, 68, 0, 1, 2)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_curves", 0, 69, 0, 1, 0)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("n_features_in_", 2, 4, 0, 0, 1)
+    a6.as_dtype = 3
+    e.attributes.append(a6^)
     return e^
 
 
@@ -148051,24 +148648,34 @@ def _estimator_375() -> SchemaEstimator:
     m8.query = 80
     m8.size_rule = 1
     e.methods.append(m8^)
-    var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a0 = SchemaAttribute("_offsets", 0, 64, 0, 1, 2)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
+    var a1 = SchemaAttribute("_colid", 0, 65, 0, 1, 2)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
+    var a2 = SchemaAttribute("_quesval", 0, 66, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
+    var a3 = SchemaAttribute("_left_child", 0, 67, 0, 1, 2)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
-    a4.texts.append("sequential")
-    a4.texts.append("parallel_groves")
+    var a4 = SchemaAttribute("_leaves", 0, 68, 0, 2, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
+    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
+    var a6 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("oob_decision_function_", 0, 69, 0, 2, 1)
+    var a7 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
     e.attributes.append(a7^)
+    var a8 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
+    a9.texts.append("sequential")
+    a9.texts.append("parallel_groves")
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
+    e.attributes.append(a10^)
+    var a11 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
+    e.attributes.append(a11^)
+    var a12 = SchemaAttribute("oob_decision_function_", 0, 69, 0, 2, 1)
+    e.attributes.append(a12^)
     return e^
 
 
@@ -148488,20 +149095,30 @@ def _estimator_376() -> SchemaEstimator:
     m7.query = 80
     m7.size_rule = 1
     e.methods.append(m7^)
-    var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a0 = SchemaAttribute("_offsets", 0, 64, 0, 1, 2)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
+    var a1 = SchemaAttribute("_colid", 0, 65, 0, 1, 2)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
-    a2.texts.append("sequential")
-    a2.texts.append("parallel_groves")
+    var a2 = SchemaAttribute("_quesval", 0, 66, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
+    var a3 = SchemaAttribute("_left_child", 0, 67, 0, 1, 2)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
+    var a4 = SchemaAttribute("_leaves", 0, 68, 0, 2, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("oob_prediction_", 0, 69, 0, 1, 1)
+    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
+    a7.texts.append("sequential")
+    a7.texts.append("parallel_groves")
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("oob_prediction_", 0, 69, 0, 1, 1)
+    e.attributes.append(a10^)
     return e^
 
 
@@ -148803,10 +149420,24 @@ def _estimator_377() -> SchemaEstimator:
     var a2 = SchemaAttribute("n_output_features_", 2, 83, 0, 0, 1)
     a2.as_dtype = 3
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("forest_", 21, 85, 0, 0, 3)
-    a3.state_family = 15
-    a3.state_fitted = 6
+    var a3 = SchemaAttribute("_offsets", 0, 64, 0, 1, 2)
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("_colid", 0, 65, 0, 1, 2)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("_quesval", 0, 66, 0, 1, 0)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("_left_child", 0, 67, 0, 1, 2)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("_leaves", 0, 68, 0, 2, 0)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("_node_col", 0, 81, 0, 1, 2)
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("_tree_base", 0, 82, 0, 1, 2)
+    e.attributes.append(a9^)
+    var a10 = SchemaAttribute("forest_", 21, 85, 0, 0, 3)
+    a10.state_family = 15
+    a10.state_fitted = 6
+    e.attributes.append(a10^)
     return e^
 
 
@@ -149773,8 +150404,10 @@ def _estimator_382() -> SchemaEstimator:
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("tree_nodes_", 0, 67, 0, 2, 2)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a4 = SchemaAttribute("tree_centers_", 0, 66, 0, 2, 0)
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -150817,59 +151450,61 @@ def _estimator_386() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("mean_precision_", 0, 78, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("mean_prior_", 0, 81, 0, 1, 0)
+    var a3 = SchemaAttribute("log_constants_", 0, 80, 0, 1, 0)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("weight_concentration_prior_", 2, 4, 3, 0, 1)
+    var a4 = SchemaAttribute("mean_prior_", 0, 81, 0, 1, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("mean_precision_prior_", 2, 4, 4, 0, 1)
+    var a5 = SchemaAttribute("weight_concentration_prior_", 2, 4, 3, 0, 1)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("degrees_of_freedom_prior_", 2, 4, 5, 0, 1)
+    var a6 = SchemaAttribute("mean_precision_prior_", 2, 4, 4, 0, 1)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("covariances_", 0, 123, 0, 3, 0)
-    a7.rank_at = 2
-    a7.rank_by.append(3)
-    a7.rank_by.append(2)
-    a7.rank_by.append(2)
-    a7.rank_by.append(1)
+    var a7 = SchemaAttribute("degrees_of_freedom_prior_", 2, 4, 5, 0, 1)
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("precisions_cholesky_", 0, 124, 0, 3, 0)
+    var a8 = SchemaAttribute("covariances_", 0, 123, 0, 3, 0)
     a8.rank_at = 2
     a8.rank_by.append(3)
     a8.rank_by.append(2)
     a8.rank_by.append(2)
     a8.rank_by.append(1)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("weight_concentration_", 0, 127, 0, 2, 0)
-    a9.rank_at = 4
-    a9.rank_by.append(1)
+    var a9 = SchemaAttribute("precisions_cholesky_", 0, 124, 0, 3, 0)
+    a9.rank_at = 2
+    a9.rank_by.append(3)
     a9.rank_by.append(2)
+    a9.rank_by.append(2)
+    a9.rank_by.append(1)
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("degrees_of_freedom_", 0, 126, 0, 1, 0)
-    a10.rank_at = 2
+    var a10 = SchemaAttribute("weight_concentration_", 0, 127, 0, 2, 0)
+    a10.rank_at = 4
     a10.rank_by.append(1)
-    a10.rank_by.append(0)
-    a10.rank_by.append(1)
-    a10.rank_by.append(1)
+    a10.rank_by.append(2)
     e.attributes.append(a10^)
-    var a11 = SchemaAttribute("covariance_prior_", 0, 125, 0, 2, 0)
+    var a11 = SchemaAttribute("degrees_of_freedom_", 0, 126, 0, 1, 0)
     a11.rank_at = 2
-    a11.rank_by.append(2)
-    a11.rank_by.append(2)
     a11.rank_by.append(1)
     a11.rank_by.append(0)
+    a11.rank_by.append(1)
+    a11.rank_by.append(1)
     e.attributes.append(a11^)
-    var a12 = SchemaAttribute("lower_bound_", 2, 4, 0, 0, 1)
+    var a12 = SchemaAttribute("covariance_prior_", 0, 125, 0, 2, 0)
+    a12.rank_at = 2
+    a12.rank_by.append(2)
+    a12.rank_by.append(2)
+    a12.rank_by.append(1)
+    a12.rank_by.append(0)
     e.attributes.append(a12^)
-    var a13 = SchemaAttribute("n_iter_", 2, 4, 1, 0, 1)
-    a13.as_dtype = 3
+    var a13 = SchemaAttribute("lower_bound_", 2, 4, 0, 0, 1)
     e.attributes.append(a13^)
-    var a14 = SchemaAttribute("converged_", 2, 4, 2, 0, 1)
-    a14.as_dtype = -2
+    var a14 = SchemaAttribute("n_iter_", 2, 4, 1, 0, 1)
+    a14.as_dtype = 3
     e.attributes.append(a14^)
-    var a15 = SchemaAttribute("labels_", 0, 65, 0, 1, 2)
+    var a15 = SchemaAttribute("converged_", 2, 4, 2, 0, 1)
+    a15.as_dtype = -2
     e.attributes.append(a15^)
-    var a16 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a16 = SchemaAttribute("labels_", 0, 65, 0, 1, 2)
     e.attributes.append(a16^)
+    var a17 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a17^)
     return e^
 
 
@@ -155887,11 +156522,23 @@ def _estimator_404() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("dist_matrix_", 0, 64, 0, 2, 0)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("n_connected_components_", 2, 4, 3, 0, 1)
-    a2.as_dtype = 3
+    var a2 = SchemaAttribute("fit_X_", 0, 72, 0, 2, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a3 = SchemaAttribute("K_fit_rows_", 0, 65, 0, 1, 0)
     e.attributes.append(a3^)
+    var a4 = SchemaAttribute("K_fit_all_", 0, 66, 0, 0, 0)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("eigenvalues_", 0, 67, 0, 1, 0)
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("Kc_", 0, 70, 0, 2, 0)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("eigenvectors_scaled_", 0, 71, 0, 2, 0)
+    e.attributes.append(a7^)
+    var a8 = SchemaAttribute("n_connected_components_", 2, 4, 3, 0, 1)
+    a8.as_dtype = 3
+    e.attributes.append(a8^)
+    var a9 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a9^)
     return e^
 
 
@@ -156178,8 +156825,10 @@ def _estimator_405() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("reconstruction_error_", 2, 4, 3, 0, 1)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a2 = SchemaAttribute("fit_X_", 0, 65, 0, 2, 0)
     e.attributes.append(a2^)
+    var a3 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a3^)
     return e^
 
 
@@ -157839,8 +158488,10 @@ def _estimator_413() -> SchemaEstimator:
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("sigma_", 0, 75, 0, 2, 0)
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("X_scale_", 0, 76, 0, 1, 0)
+    var a8 = SchemaAttribute("posterior_factor_", 0, 74, 0, 2, 0)
     e.attributes.append(a8^)
+    var a9 = SchemaAttribute("X_scale_", 0, 76, 0, 1, 0)
+    e.attributes.append(a9^)
     return e^
 
 
@@ -160308,15 +160959,21 @@ def _estimator_425() -> SchemaEstimator:
     e.methods.append(m4^)
     var a0 = SchemaAttribute("negative_outlier_factor_", 0, 67, 0, 1, 0)
     e.attributes.append(a0^)
-    var a1 = SchemaAttribute("offset_", 2, 68, 0, 0, 1)
+    var a1 = SchemaAttribute("_fit_X", 0, 64, 0, 2, 0)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("n_neighbors_", 9, 65, 0, 0, 3)
-    a2.arg0 = 1
+    var a2 = SchemaAttribute("_distances_fit_X_", 0, 65, 0, 2, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("n_samples_fit_", 3, 0, 3, 0, 3)
+    var a3 = SchemaAttribute("_lrd", 0, 66, 0, 1, 0)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a4 = SchemaAttribute("offset_", 2, 68, 0, 0, 1)
     e.attributes.append(a4^)
+    var a5 = SchemaAttribute("n_neighbors_", 9, 65, 0, 0, 3)
+    a5.arg0 = 1
+    e.attributes.append(a5^)
+    var a6 = SchemaAttribute("n_samples_fit_", 3, 0, 3, 0, 3)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a7^)
     return e^
 
 
@@ -160570,13 +161227,15 @@ def _estimator_426() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("offset_", 2, 67, 1, 0, 1)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("n_iter_", 2, 67, 2, 0, 1)
-    a5.as_dtype = 3
+    var a5 = SchemaAttribute("_gamma", 2, 67, 0, 0, 1)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("fit_status_", 10, 0, 0, 0, 3)
+    var a6 = SchemaAttribute("n_iter_", 2, 67, 2, 0, 1)
+    a6.as_dtype = 3
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a7 = SchemaAttribute("fit_status_", 10, 0, 0, 0, 3)
     e.attributes.append(a7^)
+    var a8 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a8^)
     return e^
 
 
@@ -160842,8 +161501,14 @@ def _estimator_427() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("eigenvectors_", 0, 66, 0, 2, 0)
     e.attributes.append(a1^)
-    var a2 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a2 = SchemaAttribute("X_fit_", 0, 64, 0, 2, 0)
     e.attributes.append(a2^)
+    var a3 = SchemaAttribute("K_fit_rows_", 0, 67, 0, 1, 0)
+    e.attributes.append(a3^)
+    var a4 = SchemaAttribute("K_fit_all_", 0, 68, 0, 0, 0)
+    e.attributes.append(a4^)
+    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a5^)
     return e^
 
 
@@ -161747,6 +162412,12 @@ def _estimator_433() -> SchemaEstimator:
     e.methods.append(m3^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
+    var a1 = SchemaAttribute("_fit_X", 0, 64, 0, 2, 0)
+    e.attributes.append(a1^)
+    var a2 = SchemaAttribute("_valid_mask", 0, 65, 0, 1, 2)
+    e.attributes.append(a2^)
+    var a3 = SchemaAttribute("_missing_features", 0, 66, 0, 1, 2)
+    e.attributes.append(a3^)
     return e^
 
 
@@ -161923,11 +162594,15 @@ def _estimator_434() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("q_sqrt_", 0, 68, 0, 2, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("elbo_", 2, 69, 0, 0, 1)
+    var a3 = SchemaAttribute("alpha_", 0, 65, 0, 1, 0)
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("precision_", 10, 0, 0, 0, -1)
-    a4.text = String(SCHEMA_TEXT_SVGP_ATTR_PRECISION__CONSTANT)
+    var a4 = SchemaAttribute("C_", 0, 66, 0, 2, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a5 = SchemaAttribute("elbo_", 2, 69, 0, 0, 1)
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("precision_", 10, 0, 0, 0, -1)
+    a6.text = String(SCHEMA_TEXT_SVGP_ATTR_PRECISION__CONSTANT)
+    e.attributes.append(a6^)
+    var a7 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    e.attributes.append(a7^)
     return e^

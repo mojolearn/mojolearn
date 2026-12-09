@@ -11,8 +11,8 @@ s.model_file = false;
 s.param_names = {'alpha', 'force_alpha', 'binarize', 'fit_prior', 'class_prior', 'device'};
 s.param_types = {'float', 'bool', 'float|None', 'bool', 'list|None', 'str|None'};
 s.readings = {'', '', '', '', '', ''};
-s.attributes = {'classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', 'n_features_in_', ...
-    'numeric_mode_'};
+s.attributes = {'classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', '_w', '_bias', ...
+    'n_features_in_', 'numeric_mode_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

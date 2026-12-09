@@ -11,8 +11,9 @@ s.model_file = true;
 s.param_names = {'order', 'seasonal_order', 'trend', 'method', 'maxiter', 'verbose', 'output_type', 'numeric_mode', 'device'};
 s.param_types = {'tuple', 'tuple', 'str|None', 'str', 'int', 'bool', 'None', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', ''};
-s.attributes = {'params_', 'x_', 'x0_', 'llf_', 'n_iter_', 'retcode_', 'aic_', 'bic_', 'n_exog_', 'n_obs_', 'batch_size_', ...
-    'complexity_', 'fx_', 'mu_', 'beta_', 'ar_', 'ma_', 'sar_', 'sma_', 'sigma2_', 'k_', 'input_copied_'};
+s.attributes = {'y_', 'exog_', 'params_', 'x_', 'x0_', 'llf_', 'n_iter_', 'retcode_', 'aic_', 'bic_', 'n_exog_', 'n_obs_', ...
+    'batch_size_', 'complexity_', 'fx_', 'mu_', 'beta_', 'ar_', 'ma_', 'sar_', 'sma_', 'sigma2_', 'k_', ...
+    'input_copied_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'llf_', 'n_exog_', 'n_obs_', 'batch_size_', 'complexity_', 'k_'};

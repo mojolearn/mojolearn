@@ -23338,6 +23338,53 @@ pub mod model_selection {
 
     static F_GET_SCORER: FunctionCell = FunctionCell::formed(c"model_selection.get_scorer", &[], &[], &[OutputForm { name: "scorer", handle: true, handle_family: 57, given: "scoring", ..OutputForm::BASE }]);
 
+    /// Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
+    ///
+    /// Its outputs: `score` (scalar). Optional arguments through [`ScorerCall`].
+    pub fn scorer_call<'a>(scoring: impl Into<Value>, estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> ScorerCall<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"scoring", scoring.into());
+        call.value(c"estimator", estimator.into());
+        call.array(c"X", x.into());
+        call.array(c"y", y.into());
+        ScorerCall { call }
+    }
+
+    /// The call of [`scorer_call`]: its optional arguments, then [`ScorerCall::call`].
+    #[must_use]
+    pub struct ScorerCall<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ScorerCall<'a> {
+        /// the array `sample_weight` (F32).
+        pub fn sample_weight(mut self, sample_weight: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"sample_weight", sample_weight.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SCORER_CALL)
+        }
+    }
+
+    static F_SCORER_CALL: FunctionCell = FunctionCell::new(c"model_selection.scorer_call");
+
     /// Evaluate one or more scores by cross-validation, with fit and score times.
     ///
     /// Its outputs: `fit_time` (data), `score_time` (data), `test_score` (data), `train_score` (data), `estimator` (data), `estimator_family` (data), `indices_train` (data), `indices_train_ends` (data), `indices_test` (data), `indices_test_ends` (data). Optional arguments through [`CrossValidate`].

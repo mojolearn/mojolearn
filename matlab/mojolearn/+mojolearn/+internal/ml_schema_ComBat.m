@@ -15,11 +15,13 @@ s.param_types = {'int', 'int|list|tuple|None', 'int|list|tuple|None', 'bool', 'b
 s.readings = {'', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_', 'n_batches_', 'n_iter_', 'mean_only_', 'site_covariate_r2_', 'site_covariate_column_', ...
     'batches_', 'var_pooled_', 'grand_mean_', 'B_hat_', 'gamma_star_', 'delta_star_', 'gamma_hat_', 'delta_hat_', ...
-    'gamma_bar_', 't2_', 'a_prior_', 'b_prior_', 'feature_columns_', 'mod_mean_'};
+    'gamma_bar_', 't2_', 'a_prior_', 'b_prior_', 'feature_columns_', 'categorical_levels_', ...
+    'categorical_level_counts_', 'mod_mean_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.as_names = {'n_features_', 'n_batches_', 'n_iter_', 'mean_only_', 'site_covariate_column_', 'feature_columns_'};
-s.as_dtypes = [3, 3, 3, -2, 3, 3];
+s.as_names = {'n_features_', 'n_batches_', 'n_iter_', 'mean_only_', 'site_covariate_column_', 'feature_columns_', ...
+    'categorical_level_counts_'};
+s.as_dtypes = [3, 3, 3, -2, 3, 3, 3];
 s.compose_names = cell(1, 0);
 s.selves = cell(1, 0);
 s.text_names = cell(1, 0);

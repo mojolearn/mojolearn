@@ -24,6 +24,7 @@
 //   Worker.chained: no typed accessor for dtype BOOL: read it with Attribute
 //   Worker.retain_gradients: no typed accessor for dtype BOOL: read it with Attribute
 //   LinearDiscriminantAnalysis.numeric_mode_: no typed accessor for dtype text: read it with Attribute
+//   LinearDiscriminantAnalysis._coef: no accessor: its Go name Coef meets the attribute coef_; read it with Attribute
 //   QuadraticDiscriminantAnalysis.numeric_mode_: no typed accessor for dtype text: read it with Attribute
 //   BaggingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   BaggingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
@@ -90,6 +91,7 @@
 //   OptimizedTheta.model_: no typed accessor for dtype text: read it with Attribute
 //   DynamicTheta.model_: no typed accessor for dtype text: read it with Attribute
 //   DynamicOptimizedTheta.model_: no typed accessor for dtype text: read it with Attribute
+//   GARCH.forecast_: no accessor: its Go name Forecast meets the method forecast; read it with Attribute
 //   ProphetForecaster.add_seasonality: Go runtime: an output of form self has no call form in this runtime
 //   RandomForestClassifier.inference_engine_: no typed accessor for dtype text: read it with Attribute
 //   RandomForestRegressor.inference_engine_: no typed accessor for dtype text: read it with Attribute
@@ -152,11 +154,14 @@
 //   ParallelCausalLM.config: no typed accessor for dtype text: read it with Attribute
 //   Checkpoint.close: Go name Close meets the embedded *Model
 //   Checkpoint.root: no typed accessor for dtype text: read it with Attribute
+//   Checkpoint._content_sha256: no typed accessor for dtype text: read it with Attribute
 //   SafetensorsFile.close: Go name Close meets the embedded *Model
 //   SafetensorsFile.path: no typed accessor for dtype text: read it with Attribute
+//   SafetensorsFile._content_sha256: no typed accessor for dtype text: read it with Attribute
 //   Tokenizer.pattern: no typed accessor for dtype text: read it with Attribute
 //   Tokenizer.normalizer: no typed accessor for dtype text: read it with Attribute
 //   Tokenizer.source: no typed accessor for dtype text: read it with Attribute
+//   Tokenizer.fingerprint_: no typed accessor for dtype text: read it with Attribute
 //   Tokenizer.unicode_version: no typed accessor for dtype text: read it with Attribute
 //   Tokenizer.added: no typed accessor for dtype text: read it with Attribute
 //   Tokenizer.device: no typed accessor for dtype text: read it with Attribute
@@ -190,6 +195,7 @@
 //   TokenizedCorpus.vocabulary_path: no typed accessor for dtype text: read it with Attribute
 //   TokenizedCorpus.vocabulary: no typed accessor for dtype text: read it with Attribute
 //   TokenizedCorpus.manifest: no typed accessor for dtype text: read it with Attribute
+//   TokenizedCorpus._content_sha256: no typed accessor for dtype text: read it with Attribute
 //   TokenBatches.vocabulary: no typed accessor for dtype text: read it with Attribute
 //   TokenBatches.dir: no typed accessor for dtype text: read it with Attribute
 //   TokenBatches.manifest_sha256: no typed accessor for dtype text: read it with Attribute
@@ -318,6 +324,8 @@
 //   Adamax.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
 //   NAdam.resident_: no typed accessor for dtype BOOL: read it with Attribute
 //   NAdam.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
+//   GradScaler._scale: no accessor: its Go name Scale meets the method scale; read it with Attribute
+//   GradScaler._enabled: no typed accessor for dtype BOOL: read it with Attribute
 //   OneCycleLR.anneal_strategy: no typed accessor for dtype text: read it with Attribute
 //   OneCycleLR.three_phase: no typed accessor for dtype BOOL: read it with Attribute
 //   SCVI.save: Go name Save meets the embedded *Model
@@ -425,6 +433,7 @@
 //   Sequential.pixel_unshuffle: Go runtime: an output of form self has no call form in this runtime
 //   Sequential.compile: Go runtime: an output of form self has no call form in this runtime
 //   Sequential.add: Go runtime: an output of form self has no call form in this runtime
+//   Sequential.layers_: no accessor: its Go name Layers meets the method layers; read it with Attribute
 //   Session.close: Go name Close meets the embedded *Model
 //   Program.save: Go name Save meets the embedded *Model
 //   ImportedProgram.save: Go name Save meets the embedded *Model
@@ -438,6 +447,7 @@
 //   PartitionedProgram.save: Go name Save meets the embedded *Model
 //   PartitionedProgram.close: Go name Close meets the embedded *Model
 //   BatchSource.sealed: no typed accessor for dtype BOOL: read it with Attribute
+//   DistributedIVFIndex._index_sha256: no typed accessor for dtype text: read it with Attribute
 //   RobustScaler.numeric_mode_: no typed accessor for dtype text: read it with Attribute
 //   MaxAbsScaler.numeric_mode_: no typed accessor for dtype text: read it with Attribute
 //   Binarizer.numeric_mode_: no typed accessor for dtype text: read it with Attribute
@@ -522,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 423197716306012223
+const schemaHash int64 = 474201945836138707
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -1403,7 +1413,92 @@ func (e *MCMC) LastState() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "last_state")
 }
 
-var mCMCInfo = &estimatorInfo{name: "MCMC", fit: mCMCFitMethod, methods: []*methodInfo{mCMCFitMethod, mCMCGetSamplesMethod, mCMCGetExtraFieldsMethod, mCMCSummaryMethod}, attributes: []string{"last_state"}}
+// DrawsX returns the fitted attribute draws_x_: The kept draws of site 'x', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) DrawsX() (Array, error) {
+	return e.base().Attribute("draws_x_")
+}
+
+// DrawsCoef returns the fitted attribute draws_coef_: The kept draws of site 'coef', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) DrawsCoef() (Array, error) {
+	return e.base().Attribute("draws_coef_")
+}
+
+// DrawsIntercept returns the fitted attribute draws_intercept_: The kept draws of site 'intercept', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) DrawsIntercept() (Array, error) {
+	return e.base().Attribute("draws_intercept_")
+}
+
+// DrawsSigma returns the fitted attribute draws_sigma_: The kept draws of site 'sigma', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) DrawsSigma() (Array, error) {
+	return e.base().Attribute("draws_sigma_")
+}
+
+// DrawsMu returns the fitted attribute draws_mu_: The kept draws of site 'mu', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) DrawsMu() (Array, error) {
+	return e.base().Attribute("draws_mu_")
+}
+
+// DrawsTau returns the fitted attribute draws_tau_: The kept draws of site 'tau', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) DrawsTau() (Array, error) {
+	return e.base().Attribute("draws_tau_")
+}
+
+// DrawsTheta returns the fitted attribute draws_theta_: The kept draws of site 'theta', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) DrawsTheta() (Array, error) {
+	return e.base().Attribute("draws_theta_")
+}
+
+// DrawsEta returns the fitted attribute draws_eta_: The kept draws of site 'eta', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) DrawsEta() (Array, error) {
+	return e.base().Attribute("draws_eta_")
+}
+
+// DrawsTheta0 returns the fitted attribute draws_theta_0_: The kept draws of site 'theta_0', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) DrawsTheta0() (Array, error) {
+	return e.base().Attribute("draws_theta_0_")
+}
+
+// DrawsTheta1 returns the fitted attribute draws_theta_1_: The kept draws of site 'theta_1', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) DrawsTheta1() (Array, error) {
+	return e.base().Attribute("draws_theta_1_")
+}
+
+// DrawsTheta2 returns the fitted attribute draws_theta_2_: The kept draws of site 'theta_2', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) DrawsTheta2() (Array, error) {
+	return e.base().Attribute("draws_theta_2_")
+}
+
+// DrawsTheta3 returns the fitted attribute draws_theta_3_: The kept draws of site 'theta_3', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) DrawsTheta3() (Array, error) {
+	return e.base().Attribute("draws_theta_3_")
+}
+
+// ExtraDiverging returns the fitted attribute extra_diverging_: 1 for each divergent transition, chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) ExtraDiverging() (Array, error) {
+	return e.base().Attribute("extra_diverging_")
+}
+
+// ExtraAcceptProb returns the fitted attribute extra_accept_prob_: Each transition's mean acceptance probability, when run asked for it. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) ExtraAcceptProb() (Array, error) {
+	return e.base().Attribute("extra_accept_prob_")
+}
+
+// ExtraPotentialEnergy returns the fitted attribute extra_potential_energy_: Each transition's potential energy, when run asked for it. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) ExtraPotentialEnergy() (Array, error) {
+	return e.base().Attribute("extra_potential_energy_")
+}
+
+// ExtraNumSteps returns the fitted attribute extra_num_steps_: Each transition's leapfrog steps, when run asked for it. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) ExtraNumSteps() (Array, error) {
+	return e.base().Attribute("extra_num_steps_")
+}
+
+// ExtraTreeDepth returns the fitted attribute extra_tree_depth_: Each transition's NUTS tree depth, when run asked for it. Its dtype is the fit's own (float64, int64 or text).
+func (e *MCMC) ExtraTreeDepth() (Array, error) {
+	return e.base().Attribute("extra_tree_depth_")
+}
+
+var mCMCInfo = &estimatorInfo{name: "MCMC", fit: mCMCFitMethod, methods: []*methodInfo{mCMCFitMethod, mCMCGetSamplesMethod, mCMCGetExtraFieldsMethod, mCMCSummaryMethod}, attributes: []string{"last_state", "draws_x_", "draws_coef_", "draws_intercept_", "draws_sigma_", "draws_mu_", "draws_tau_", "draws_theta_", "draws_eta_", "draws_theta_0_", "draws_theta_1_", "draws_theta_2_", "draws_theta_3_", "extra_diverging_", "extra_accept_prob_", "extra_potential_energy_", "extra_num_steps_", "extra_tree_depth_"}}
 
 // MultivariateNormalModel is A multivariate normal target: x ~ MultivariateNormal(loc, covariance_matrix) (a specification: pass it as a sampler's model).
 //
@@ -2538,12 +2633,22 @@ func (e *ComBat) FeatureColumns() ([]int64, error) {
 	return attributeVector[int64](e.base(), "feature_columns_")
 }
 
+// CategoricalLevels returns the fitted attribute categorical_levels_: The levels of each categorical covariate seen at fit, flat.
+func (e *ComBat) CategoricalLevels() ([]float64, error) {
+	return attributeVector[float64](e.base(), "categorical_levels_")
+}
+
+// CategoricalLevelCounts returns the fitted attribute categorical_level_counts_: How many levels each categorical covariate has.
+func (e *ComBat) CategoricalLevelCounts() ([]int64, error) {
+	return attributeVector[int64](e.base(), "categorical_level_counts_")
+}
+
 // ModMean returns the fitted attribute mod_mean_: The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows).
 func (e *ComBat) ModMean() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "mod_mean_")
 }
 
-var comBatInfo = &estimatorInfo{name: "ComBat", fit: comBatFitMethod, methods: []*methodInfo{comBatFitMethod, comBatFitTransformMethod, comBatTransformMethod}, attributes: []string{"n_features_", "n_batches_", "n_iter_", "mean_only_", "site_covariate_r2_", "site_covariate_column_", "batches_", "var_pooled_", "grand_mean_", "B_hat_", "gamma_star_", "delta_star_", "gamma_hat_", "delta_hat_", "gamma_bar_", "t2_", "a_prior_", "b_prior_", "feature_columns_", "mod_mean_"}}
+var comBatInfo = &estimatorInfo{name: "ComBat", fit: comBatFitMethod, methods: []*methodInfo{comBatFitMethod, comBatFitTransformMethod, comBatTransformMethod}, attributes: []string{"n_features_", "n_batches_", "n_iter_", "mean_only_", "site_covariate_r2_", "site_covariate_column_", "batches_", "var_pooled_", "grand_mean_", "B_hat_", "gamma_star_", "delta_star_", "gamma_hat_", "delta_hat_", "gamma_bar_", "t2_", "a_prior_", "b_prior_", "feature_columns_", "categorical_levels_", "categorical_level_counts_", "mod_mean_"}}
 
 // LogisticRegressionPropensityModel is Propensity model: the probability of treatment given covariates, from a logistic regression whose predicted probabilities are clipped to clip_bounds (causalml's LogisticRegressionPropensityModel with C fixed).
 //
@@ -4670,7 +4775,22 @@ func (e *SplitConformalClassifier) ConformityScores() (*Tensor[float64], error) 
 	return attributeTensor[float64](e.base(), "conformity_scores_")
 }
 
-var splitConformalClassifierInfo = &estimatorInfo{name: "SplitConformalClassifier", fit: splitConformalClassifierFitMethod, methods: []*methodInfo{splitConformalClassifierFitMethod, splitConformalClassifierConformalizeMethod, splitConformalClassifierPredictSetMethod, splitConformalClassifierPredictMethod}, attributes: []string{"conformity_scores_", "estimator_"}}
+// Quantiles returns the fitted attribute quantiles_: The conformalized score quantile of each confidence level.
+func (e *SplitConformalClassifier) Quantiles() ([]float64, error) {
+	return attributeVector[float64](e.base(), "quantiles_")
+}
+
+// RandomizedQuantiles returns the fitted attribute randomized_quantiles_: The randomized-score quantile of each confidence level (empty when not randomized).
+func (e *SplitConformalClassifier) RandomizedQuantiles() ([]float64, error) {
+	return attributeVector[float64](e.base(), "randomized_quantiles_")
+}
+
+// KReg returns the fitted attribute k_reg_: The regularization rank of each confidence level (RAPS; empty otherwise).
+func (e *SplitConformalClassifier) KReg() ([]float64, error) {
+	return attributeVector[float64](e.base(), "k_reg_")
+}
+
+var splitConformalClassifierInfo = &estimatorInfo{name: "SplitConformalClassifier", fit: splitConformalClassifierFitMethod, methods: []*methodInfo{splitConformalClassifierFitMethod, splitConformalClassifierConformalizeMethod, splitConformalClassifierPredictSetMethod, splitConformalClassifierPredictMethod}, attributes: []string{"conformity_scores_", "estimator_", "quantiles_", "randomized_quantiles_", "k_reg_"}}
 
 // CrossConformalRegressor is Cross-conformal prediction intervals (CV+, jackknife+, minmax, base) over a regressor (MAPIE's class).
 //
@@ -6063,12 +6183,22 @@ func (e *EmpiricalCovariance) Precision() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "precision_")
 }
 
+// CovarianceEigenvalues returns the fitted attribute covariance_eigenvalues_: The eigenvalues of covariance_, which score's log-determinant uses.
+func (e *EmpiricalCovariance) CovarianceEigenvalues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "covariance_eigenvalues_")
+}
+
+// PrecisionPinv returns the fitted attribute precision_pinv_: The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.
+func (e *EmpiricalCovariance) PrecisionPinv() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "precision_pinv_")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
 func (e *EmpiricalCovariance) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var empiricalCovarianceInfo = &estimatorInfo{name: "EmpiricalCovariance", fit: empiricalCovarianceFitMethod, methods: []*methodInfo{empiricalCovarianceFitMethod, empiricalCovarianceScoreMethod, empiricalCovarianceMahalanobisMethod, empiricalCovarianceErrorNormMethod, empiricalCovarianceGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "n_features_in_"}}
+var empiricalCovarianceInfo = &estimatorInfo{name: "EmpiricalCovariance", fit: empiricalCovarianceFitMethod, methods: []*methodInfo{empiricalCovarianceFitMethod, empiricalCovarianceScoreMethod, empiricalCovarianceMahalanobisMethod, empiricalCovarianceErrorNormMethod, empiricalCovarianceGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "covariance_eigenvalues_", "precision_pinv_", "n_features_in_"}}
 
 // ShrunkCovariance is Covariance estimator with shrinkage towards a scaled identity.
 //
@@ -6216,12 +6346,22 @@ func (e *ShrunkCovariance) Precision() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "precision_")
 }
 
+// CovarianceEigenvalues returns the fitted attribute covariance_eigenvalues_: The eigenvalues of covariance_, which score's log-determinant uses.
+func (e *ShrunkCovariance) CovarianceEigenvalues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "covariance_eigenvalues_")
+}
+
+// PrecisionPinv returns the fitted attribute precision_pinv_: The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.
+func (e *ShrunkCovariance) PrecisionPinv() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "precision_pinv_")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
 func (e *ShrunkCovariance) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var shrunkCovarianceInfo = &estimatorInfo{name: "ShrunkCovariance", fit: shrunkCovarianceFitMethod, methods: []*methodInfo{shrunkCovarianceFitMethod, shrunkCovarianceScoreMethod, shrunkCovarianceMahalanobisMethod, shrunkCovarianceErrorNormMethod, shrunkCovarianceGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "n_features_in_"}}
+var shrunkCovarianceInfo = &estimatorInfo{name: "ShrunkCovariance", fit: shrunkCovarianceFitMethod, methods: []*methodInfo{shrunkCovarianceFitMethod, shrunkCovarianceScoreMethod, shrunkCovarianceMahalanobisMethod, shrunkCovarianceErrorNormMethod, shrunkCovarianceGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "covariance_eigenvalues_", "precision_pinv_", "n_features_in_"}}
 
 // LedoitWolf is Ledoit-Wolf shrinkage covariance estimator.
 //
@@ -6369,6 +6509,16 @@ func (e *LedoitWolf) Precision() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "precision_")
 }
 
+// CovarianceEigenvalues returns the fitted attribute covariance_eigenvalues_: The eigenvalues of covariance_, which score's log-determinant uses.
+func (e *LedoitWolf) CovarianceEigenvalues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "covariance_eigenvalues_")
+}
+
+// PrecisionPinv returns the fitted attribute precision_pinv_: The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.
+func (e *LedoitWolf) PrecisionPinv() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "precision_pinv_")
+}
+
 // Shrinkage returns the fitted attribute shrinkage_: The Ledoit-Wolf shrinkage coefficient in [0, 1].
 func (e *LedoitWolf) Shrinkage() (float64, error) {
 	return attributeScalar[float64](e.base(), "shrinkage_")
@@ -6379,7 +6529,7 @@ func (e *LedoitWolf) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var ledoitWolfInfo = &estimatorInfo{name: "LedoitWolf", fit: ledoitWolfFitMethod, methods: []*methodInfo{ledoitWolfFitMethod, ledoitWolfScoreMethod, ledoitWolfMahalanobisMethod, ledoitWolfErrorNormMethod, ledoitWolfGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "shrinkage_", "n_features_in_"}}
+var ledoitWolfInfo = &estimatorInfo{name: "LedoitWolf", fit: ledoitWolfFitMethod, methods: []*methodInfo{ledoitWolfFitMethod, ledoitWolfScoreMethod, ledoitWolfMahalanobisMethod, ledoitWolfErrorNormMethod, ledoitWolfGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "covariance_eigenvalues_", "precision_pinv_", "shrinkage_", "n_features_in_"}}
 
 // OAS is Oracle Approximating Shrinkage covariance estimator.
 //
@@ -6522,6 +6672,16 @@ func (e *OAS) Precision() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "precision_")
 }
 
+// CovarianceEigenvalues returns the fitted attribute covariance_eigenvalues_: The eigenvalues of covariance_, which score's log-determinant uses.
+func (e *OAS) CovarianceEigenvalues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "covariance_eigenvalues_")
+}
+
+// PrecisionPinv returns the fitted attribute precision_pinv_: The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.
+func (e *OAS) PrecisionPinv() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "precision_pinv_")
+}
+
 // Shrinkage returns the fitted attribute shrinkage_: The OAS shrinkage coefficient in [0, 1].
 func (e *OAS) Shrinkage() (float64, error) {
 	return attributeScalar[float64](e.base(), "shrinkage_")
@@ -6532,7 +6692,7 @@ func (e *OAS) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var oASInfo = &estimatorInfo{name: "OAS", fit: oASFitMethod, methods: []*methodInfo{oASFitMethod, oASScoreMethod, oASMahalanobisMethod, oASErrorNormMethod, oASGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "shrinkage_", "n_features_in_"}}
+var oASInfo = &estimatorInfo{name: "OAS", fit: oASFitMethod, methods: []*methodInfo{oASFitMethod, oASScoreMethod, oASMahalanobisMethod, oASErrorNormMethod, oASGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "covariance_eigenvalues_", "precision_pinv_", "shrinkage_", "n_features_in_"}}
 
 // BatchFeed is Own int32 batches arranged as (steps, shards, batch, length + 1); calling the feed returns an owned batch for one absolute step and shard.
 //
@@ -7103,7 +7263,32 @@ func (e *ParallelByteLanguageModelTrainer) Devices() ([]int64, error) {
 	return attributeVector[int64](e.base(), "devices")
 }
 
-var parallelByteLanguageModelTrainerInfo = &estimatorInfo{name: "ParallelByteLanguageModelTrainer", fit: nil, methods: []*methodInfo{parallelByteLanguageModelTrainerTrainStepMethod, parallelByteLanguageModelTrainerTrainStepFromMethod, parallelByteLanguageModelTrainerStateDictMethod, parallelByteLanguageModelTrainerExportRawMethod, parallelByteLanguageModelTrainerSetLrMethod, parallelByteLanguageModelTrainerExportGradientsMethod, parallelByteLanguageModelTrainerShardGradientMethod, parallelByteLanguageModelTrainerApplyGradientMethod, parallelByteLanguageModelTrainerFoldResetMethod, parallelByteLanguageModelTrainerShardGradientFoldMethod, parallelByteLanguageModelTrainerFoldAddMethod, parallelByteLanguageModelTrainerFoldExportMethod, parallelByteLanguageModelTrainerOptimizerOwnershipMethod, parallelByteLanguageModelTrainerModelOwnershipMethod, parallelByteLanguageModelTrainerCheckpointMethod}, attributes: []string{"step_", "logical_shards", "pool_optimizer", "devices", "has_device_fold"}}
+// Parameters returns the fitted attribute _parameters: The flat model parameters, float32 (state_dict's parameters at rank 0).
+func (e *ParallelByteLanguageModelTrainer) Parameters() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_parameters")
+}
+
+// M returns the fitted attribute _m: The optimizer's first moment, float32 (state_dict's m at rank 0).
+func (e *ParallelByteLanguageModelTrainer) M() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_m")
+}
+
+// V returns the fitted attribute _v: The optimizer's second moment, float32 (state_dict's v at rank 0).
+func (e *ParallelByteLanguageModelTrainer) V() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_v")
+}
+
+// Flags returns the fitted attribute _flags: The per-tensor flags, int32 (state_dict's flags at rank 0).
+func (e *ParallelByteLanguageModelTrainer) Flags() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_flags")
+}
+
+// Lr returns the fitted attribute _lr: The float32 learning rate the next step uses (after set_lr).
+func (e *ParallelByteLanguageModelTrainer) Lr() (float64, error) {
+	return attributeScalar[float64](e.base(), "_lr")
+}
+
+var parallelByteLanguageModelTrainerInfo = &estimatorInfo{name: "ParallelByteLanguageModelTrainer", fit: nil, methods: []*methodInfo{parallelByteLanguageModelTrainerTrainStepMethod, parallelByteLanguageModelTrainerTrainStepFromMethod, parallelByteLanguageModelTrainerStateDictMethod, parallelByteLanguageModelTrainerExportRawMethod, parallelByteLanguageModelTrainerSetLrMethod, parallelByteLanguageModelTrainerExportGradientsMethod, parallelByteLanguageModelTrainerShardGradientMethod, parallelByteLanguageModelTrainerApplyGradientMethod, parallelByteLanguageModelTrainerFoldResetMethod, parallelByteLanguageModelTrainerShardGradientFoldMethod, parallelByteLanguageModelTrainerFoldAddMethod, parallelByteLanguageModelTrainerFoldExportMethod, parallelByteLanguageModelTrainerOptimizerOwnershipMethod, parallelByteLanguageModelTrainerModelOwnershipMethod, parallelByteLanguageModelTrainerCheckpointMethod}, attributes: []string{"step_", "logical_shards", "pool_optimizer", "devices", "has_device_fold", "_parameters", "_m", "_v", "_flags", "_lr"}}
 
 // Worker is One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes).
 //
@@ -7294,7 +7479,32 @@ func (e *Worker) Shards() ([]int64, error) {
 	return attributeVector[int64](e.base(), "shards")
 }
 
-var workerInfo = &estimatorInfo{name: "Worker", fit: nil, methods: []*methodInfo{workerRunMethod, workerDrainEventsMethod}, attributes: []string{"name", "shards", "chained", "retain_gradients"}}
+// Parameters returns the fitted attribute _parameters: The flat model parameters of the worker's trainer, float32.
+func (e *Worker) Parameters() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_parameters")
+}
+
+// M returns the fitted attribute _m: The optimizer's first moment of the worker's trainer, float32.
+func (e *Worker) M() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_m")
+}
+
+// V returns the fitted attribute _v: The optimizer's second moment of the worker's trainer, float32.
+func (e *Worker) V() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_v")
+}
+
+// Flags returns the fitted attribute _flags: The per-tensor flags of the worker's trainer, int32.
+func (e *Worker) Flags() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_flags")
+}
+
+// Lr returns the fitted attribute _lr: The float32 learning rate the worker's trainer uses next.
+func (e *Worker) Lr() (float64, error) {
+	return attributeScalar[float64](e.base(), "_lr")
+}
+
+var workerInfo = &estimatorInfo{name: "Worker", fit: nil, methods: []*methodInfo{workerRunMethod, workerDrainEventsMethod}, attributes: []string{"name", "shards", "chained", "retain_gradients", "_parameters", "_m", "_v", "_flags", "_lr"}}
 
 // CSP is Common spatial patterns: spatial filters (combinations of EEG / MEG channels) whose signals' power best separates the classes of the epochs.
 //
@@ -8009,6 +8219,46 @@ func (e *DARTRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(dARTRegressorScoreMethod, x, y, opts)
 }
 
+// Offsets returns the fitted attribute _offsets: The members' tree offsets (int32).
+func (e *DARTRegressor) Offsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *DARTRegressor) Colid() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *DARTRegressor) Quesval() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_quesval")
+}
+
+// LeftChild returns the fitted attribute _left_child: Each node's left child (int32).
+func (e *DARTRegressor) LeftChild() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_left_child")
+}
+
+// Leaves returns the fitted attribute _leaves: The members' leaves (float32).
+func (e *DARTRegressor) Leaves() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_leaves")
+}
+
+// Values returns the fitted attribute _values: The members' leaf values (float32).
+func (e *DARTRegressor) Values() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_values")
+}
+
+// Members returns the fitted attribute _members: Each member's arena starts and counts, features, trees and outputs (float64).
+func (e *DARTRegressor) Members() (*Matrix[float64], error) {
+	return attributeAs[float64](e.base(), "_members")
+}
+
+// TreeCoefs returns the fitted attribute _tree_coefs: Each tree's coefficient (float64).
+func (e *DARTRegressor) TreeCoefs() ([]float64, error) {
+	return attributeVector[float64](e.base(), "_tree_coefs")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
 func (e *DARTRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -8024,7 +8274,7 @@ func (e *DARTRegressor) TreeWeights() ([]float64, error) {
 	return attributeItems[float64](e.base(), "tree_weights_")
 }
 
-var dARTRegressorInfo = &estimatorInfo{name: "DARTRegressor", fit: dARTRegressorFitMethod, methods: []*methodInfo{dARTRegressorFitMethod, dARTRegressorPredictMethod, dARTRegressorScoreMethod}, attributes: []string{"n_features_in_", "init_score_", "tree_weights_"}}
+var dARTRegressorInfo = &estimatorInfo{name: "DARTRegressor", fit: dARTRegressorFitMethod, methods: []*methodInfo{dARTRegressorFitMethod, dARTRegressorPredictMethod, dARTRegressorScoreMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_values", "_members", "_tree_coefs", "n_features_in_", "init_score_", "tree_weights_"}}
 
 // DARTClassifier is Gradient boosting with DART dropout, classification.
 //
@@ -8261,6 +8511,46 @@ func (e *DARTClassifier) Score(x, y Array, opts ...CallOption) (float64, error) 
 	return e.base().score(dARTClassifierScoreMethod, x, y, opts)
 }
 
+// Offsets returns the fitted attribute _offsets: The members' tree offsets (int32).
+func (e *DARTClassifier) Offsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *DARTClassifier) Colid() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *DARTClassifier) Quesval() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_quesval")
+}
+
+// LeftChild returns the fitted attribute _left_child: Each node's left child (int32).
+func (e *DARTClassifier) LeftChild() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_left_child")
+}
+
+// Leaves returns the fitted attribute _leaves: The members' leaves (float32).
+func (e *DARTClassifier) Leaves() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_leaves")
+}
+
+// Values returns the fitted attribute _values: The members' leaf values (float32).
+func (e *DARTClassifier) Values() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_values")
+}
+
+// Members returns the fitted attribute _members: Each member's arena starts and counts, features, trees and outputs (float64).
+func (e *DARTClassifier) Members() (*Matrix[float64], error) {
+	return attributeAs[float64](e.base(), "_members")
+}
+
+// TreeCoefs returns the fitted attribute _tree_coefs: Each tree's coefficient (float64).
+func (e *DARTClassifier) TreeCoefs() ([]float64, error) {
+	return attributeVector[float64](e.base(), "_tree_coefs")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
 func (e *DARTClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -8286,7 +8576,7 @@ func (e *DARTClassifier) TreeWeights() ([]float64, error) {
 	return attributeItems[float64](e.base(), "tree_weights_")
 }
 
-var dARTClassifierInfo = &estimatorInfo{name: "DARTClassifier", fit: dARTClassifierFitMethod, methods: []*methodInfo{dARTClassifierFitMethod, dARTClassifierPredictMethod, dARTClassifierPredictProbaMethod, dARTClassifierDecisionFunctionMethod, dARTClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "init_score_", "tree_weights_"}}
+var dARTClassifierInfo = &estimatorInfo{name: "DARTClassifier", fit: dARTClassifierFitMethod, methods: []*methodInfo{dARTClassifierFitMethod, dARTClassifierPredictMethod, dARTClassifierPredictProbaMethod, dARTClassifierDecisionFunctionMethod, dARTClassifierScoreMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_values", "_members", "_tree_coefs", "n_features_in_", "n_classes_", "classes_", "init_score_", "tree_weights_"}}
 
 // PCA is Principal component analysis.
 //
@@ -8922,12 +9212,22 @@ func (e *KernelDensity) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_samples_fit_")
 }
 
+// FitX returns the fitted attribute _fit_X: The training rows the density is built on.
+func (e *KernelDensity) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_fit_X")
+}
+
+// SampleWeight returns the fitted attribute _sample_weight: The training weights (empty when fit had none).
+func (e *KernelDensity) SampleWeight() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_sample_weight")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
 func (e *KernelDensity) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var kernelDensityInfo = &estimatorInfo{name: "KernelDensity", fit: kernelDensityFitMethod, methods: []*methodInfo{kernelDensityFitMethod, kernelDensityScoreSamplesMethod, kernelDensityScoreMethod, kernelDensitySampleMethod}, attributes: []string{"n_samples_fit_", "n_features_in_"}}
+var kernelDensityInfo = &estimatorInfo{name: "KernelDensity", fit: kernelDensityFitMethod, methods: []*methodInfo{kernelDensityFitMethod, kernelDensityScoreSamplesMethod, kernelDensityScoreMethod, kernelDensitySampleMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "_sample_weight", "n_features_in_"}}
 
 // DBSCAN is Density-based clustering (DBSCAN).
 //
@@ -9369,7 +9669,12 @@ func (e *LinearDiscriminantAnalysis) MaxComponents() (int64, error) {
 	return attributeScalar[int64](e.base(), "_max_components")
 }
 
-var linearDiscriminantAnalysisInfo = &estimatorInfo{name: "LinearDiscriminantAnalysis", fit: linearDiscriminantAnalysisFitMethod, methods: []*methodInfo{linearDiscriminantAnalysisFitMethod, linearDiscriminantAnalysisPredictMethod, linearDiscriminantAnalysisPredictProbaMethod, linearDiscriminantAnalysisPredictLogProbaMethod, linearDiscriminantAnalysisPredictJointLogProbaMethod, linearDiscriminantAnalysisDecisionFunctionMethod, linearDiscriminantAnalysisTransformMethod, linearDiscriminantAnalysisFitTransformMethod, linearDiscriminantAnalysisScoreMethod, linearDiscriminantAnalysisGetFeatureNamesOutMethod}, attributes: []string{"classes_", "coef_", "intercept_", "means_", "priors_", "xbar_", "scalings_", "explained_variance_ratio_", "covariance_", "n_features_in_", "numeric_mode_", "_max_components"}}
+// Inter returns the fitted attribute _inter: The per-class decision intercepts predict uses.
+func (e *LinearDiscriminantAnalysis) Inter() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_inter")
+}
+
+var linearDiscriminantAnalysisInfo = &estimatorInfo{name: "LinearDiscriminantAnalysis", fit: linearDiscriminantAnalysisFitMethod, methods: []*methodInfo{linearDiscriminantAnalysisFitMethod, linearDiscriminantAnalysisPredictMethod, linearDiscriminantAnalysisPredictProbaMethod, linearDiscriminantAnalysisPredictLogProbaMethod, linearDiscriminantAnalysisPredictJointLogProbaMethod, linearDiscriminantAnalysisDecisionFunctionMethod, linearDiscriminantAnalysisTransformMethod, linearDiscriminantAnalysisFitTransformMethod, linearDiscriminantAnalysisScoreMethod, linearDiscriminantAnalysisGetFeatureNamesOutMethod}, attributes: []string{"classes_", "coef_", "intercept_", "means_", "priors_", "xbar_", "scalings_", "explained_variance_ratio_", "covariance_", "n_features_in_", "numeric_mode_", "_max_components", "_coef", "_inter"}}
 
 // QuadraticDiscriminantAnalysis is Quadratic discriminant analysis classifier.
 //
@@ -9563,7 +9868,17 @@ func (e *QuadraticDiscriminantAnalysis) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var quadraticDiscriminantAnalysisInfo = &estimatorInfo{name: "QuadraticDiscriminantAnalysis", fit: quadraticDiscriminantAnalysisFitMethod, methods: []*methodInfo{quadraticDiscriminantAnalysisFitMethod, quadraticDiscriminantAnalysisPredictMethod, quadraticDiscriminantAnalysisPredictProbaMethod, quadraticDiscriminantAnalysisPredictLogProbaMethod, quadraticDiscriminantAnalysisPredictJointLogProbaMethod, quadraticDiscriminantAnalysisDecisionFunctionMethod, quadraticDiscriminantAnalysisScoreMethod}, attributes: []string{"classes_", "means_", "priors_", "rotations_", "scalings_", "covariance_", "n_features_in_", "numeric_mode_"}}
+// Rot returns the fitted attribute _rot: The per-class whitening rotations predict uses.
+func (e *QuadraticDiscriminantAnalysis) Rot() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_rot")
+}
+
+// Logc returns the fitted attribute _logc: The per-class log normalising constants predict uses.
+func (e *QuadraticDiscriminantAnalysis) Logc() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_logc")
+}
+
+var quadraticDiscriminantAnalysisInfo = &estimatorInfo{name: "QuadraticDiscriminantAnalysis", fit: quadraticDiscriminantAnalysisFitMethod, methods: []*methodInfo{quadraticDiscriminantAnalysisFitMethod, quadraticDiscriminantAnalysisPredictMethod, quadraticDiscriminantAnalysisPredictProbaMethod, quadraticDiscriminantAnalysisPredictLogProbaMethod, quadraticDiscriminantAnalysisPredictJointLogProbaMethod, quadraticDiscriminantAnalysisDecisionFunctionMethod, quadraticDiscriminantAnalysisScoreMethod}, attributes: []string{"classes_", "means_", "priors_", "rotations_", "scalings_", "covariance_", "n_features_in_", "numeric_mode_", "_rot", "_logc"}}
 
 // BaggingClassifier is A bagging ensemble of classifiers.
 //
@@ -11179,7 +11494,17 @@ func (e *IterativeImputer) InitialImputer() ([]Estimator, error) {
 	return e.base().TypedEstimators("initial_imputer_")
 }
 
-var iterativeImputerInfo = &estimatorInfo{name: "IterativeImputer", fit: iterativeImputerFitMethod, methods: []*methodInfo{iterativeImputerFitMethod, iterativeImputerTransformMethod, iterativeImputerGetFeatureNamesOutMethod, iterativeImputerFitTransformMethod}, attributes: []string{"n_features_in_", "n_iter_", "n_features_with_missing_", "initial_imputer_", "imputation_sequence_", "numeric_mode_"}}
+// Steps returns the fitted attribute _steps: The fitted imputation steps of the built-in estimator: per step its feature, coefficients and intercept, and with sample_posterior its neighbours and posterior words.
+func (e *IterativeImputer) Steps() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_steps")
+}
+
+// FitWords returns the fitted attribute _fit_words: The fitted column lists, bounds and the supplied estimator's step records, each list led by its count.
+func (e *IterativeImputer) FitWords() ([]float64, error) {
+	return attributeVector[float64](e.base(), "_fit_words")
+}
+
+var iterativeImputerInfo = &estimatorInfo{name: "IterativeImputer", fit: iterativeImputerFitMethod, methods: []*methodInfo{iterativeImputerFitMethod, iterativeImputerTransformMethod, iterativeImputerGetFeatureNamesOutMethod, iterativeImputerFitTransformMethod}, attributes: []string{"n_features_in_", "n_iter_", "n_features_with_missing_", "initial_imputer_", "_steps", "_fit_words", "imputation_sequence_", "numeric_mode_"}}
 
 // VotingClassifier is Combine classifiers by a weighted majority vote or averaged probabilities.
 //
@@ -11385,7 +11710,12 @@ func (e *VotingClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var votingClassifierInfo = &estimatorInfo{name: "VotingClassifier", fit: votingClassifierFitMethod, methods: []*methodInfo{votingClassifierFitMethod, votingClassifierPredictMethod, votingClassifierPredictProbaMethod, votingClassifierScoreMethod, votingClassifierTransformMethod, votingClassifierFitTransformMethod, votingClassifierGetFeatureNamesOutMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "estimators_", "named_estimators_"}}
+// VoteForm returns the fitted attribute _vote_form: The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights.
+func (e *VotingClassifier) VoteForm() ([]float64, error) {
+	return attributeVector[float64](e.base(), "_vote_form")
+}
+
+var votingClassifierInfo = &estimatorInfo{name: "VotingClassifier", fit: votingClassifierFitMethod, methods: []*methodInfo{votingClassifierFitMethod, votingClassifierPredictMethod, votingClassifierPredictProbaMethod, votingClassifierScoreMethod, votingClassifierTransformMethod, votingClassifierFitTransformMethod, votingClassifierGetFeatureNamesOutMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "estimators_", "named_estimators_", "_vote_form"}}
 
 // VotingRegressor is Average the predictions of several regressors.
 //
@@ -11564,7 +11894,12 @@ func (e *VotingRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var votingRegressorInfo = &estimatorInfo{name: "VotingRegressor", fit: votingRegressorFitMethod, methods: []*methodInfo{votingRegressorFitMethod, votingRegressorPredictMethod, votingRegressorScoreMethod, votingRegressorTransformMethod, votingRegressorFitTransformMethod, votingRegressorGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "estimators_", "named_estimators_"}}
+// VoteForm returns the fitted attribute _vote_form: The members' weights: 0, the weight count, then the weights.
+func (e *VotingRegressor) VoteForm() ([]float64, error) {
+	return attributeVector[float64](e.base(), "_vote_form")
+}
+
+var votingRegressorInfo = &estimatorInfo{name: "VotingRegressor", fit: votingRegressorFitMethod, methods: []*methodInfo{votingRegressorFitMethod, votingRegressorPredictMethod, votingRegressorScoreMethod, votingRegressorTransformMethod, votingRegressorFitTransformMethod, votingRegressorGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "estimators_", "named_estimators_", "_vote_form"}}
 
 // StackingClassifier is Stack classifiers and train a final classifier on their cross-validated outputs.
 //
@@ -11770,7 +12105,12 @@ func (e *StackingClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var stackingClassifierInfo = &estimatorInfo{name: "StackingClassifier", fit: stackingClassifierFitMethod, methods: []*methodInfo{stackingClassifierFitMethod, stackingClassifierPredictMethod, stackingClassifierPredictProbaMethod, stackingClassifierScoreMethod, stackingClassifierTransformMethod, stackingClassifierGetFeatureNamesOutMethod, stackingClassifierFitTransformMethod}, attributes: []string{"classes_", "n_features_in_", "estimators_", "named_estimators_", "final_estimator_", "stack_method_"}}
+// VoteForm returns the fitted attribute _vote_form: 1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
+func (e *StackingClassifier) VoteForm() ([]float64, error) {
+	return attributeVector[float64](e.base(), "_vote_form")
+}
+
+var stackingClassifierInfo = &estimatorInfo{name: "StackingClassifier", fit: stackingClassifierFitMethod, methods: []*methodInfo{stackingClassifierFitMethod, stackingClassifierPredictMethod, stackingClassifierPredictProbaMethod, stackingClassifierScoreMethod, stackingClassifierTransformMethod, stackingClassifierGetFeatureNamesOutMethod, stackingClassifierFitTransformMethod}, attributes: []string{"classes_", "n_features_in_", "estimators_", "named_estimators_", "final_estimator_", "stack_method_", "_vote_form"}}
 
 // StackingRegressor is Stack regressors and train a final regressor on their cross-validated outputs.
 //
@@ -11959,7 +12299,12 @@ func (e *StackingRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var stackingRegressorInfo = &estimatorInfo{name: "StackingRegressor", fit: stackingRegressorFitMethod, methods: []*methodInfo{stackingRegressorFitMethod, stackingRegressorPredictMethod, stackingRegressorScoreMethod, stackingRegressorTransformMethod, stackingRegressorGetFeatureNamesOutMethod, stackingRegressorFitTransformMethod}, attributes: []string{"n_features_in_", "estimators_", "named_estimators_", "final_estimator_", "stack_method_"}}
+// VoteForm returns the fitted attribute _vote_form: 1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
+func (e *StackingRegressor) VoteForm() ([]float64, error) {
+	return attributeVector[float64](e.base(), "_vote_form")
+}
+
+var stackingRegressorInfo = &estimatorInfo{name: "StackingRegressor", fit: stackingRegressorFitMethod, methods: []*methodInfo{stackingRegressorFitMethod, stackingRegressorPredictMethod, stackingRegressorScoreMethod, stackingRegressorTransformMethod, stackingRegressorGetFeatureNamesOutMethod, stackingRegressorFitTransformMethod}, attributes: []string{"n_features_in_", "estimators_", "named_estimators_", "final_estimator_", "stack_method_", "_vote_form"}}
 
 // OneVsRestClassifier is Multiclass classification with one binary classifier per class.
 //
@@ -12258,7 +12603,12 @@ func (e *CalibratedClassifierCV) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var calibratedClassifierCVInfo = &estimatorInfo{name: "CalibratedClassifierCV", fit: calibratedClassifierCVFitMethod, methods: []*methodInfo{calibratedClassifierCVFitMethod, calibratedClassifierCVPredictMethod, calibratedClassifierCVPredictProbaMethod, calibratedClassifierCVScoreMethod}, attributes: []string{"classes_", "n_features_in_", "calibrated_classifiers_"}}
+// Calibrators returns the fitted attribute calibrators_: Every kept pair's calibrator words, flat.
+func (e *CalibratedClassifierCV) Calibrators() ([]float64, error) {
+	return attributeVector[float64](e.base(), "calibrators_")
+}
+
+var calibratedClassifierCVInfo = &estimatorInfo{name: "CalibratedClassifierCV", fit: calibratedClassifierCVFitMethod, methods: []*methodInfo{calibratedClassifierCVFitMethod, calibratedClassifierCVPredictMethod, calibratedClassifierCVPredictProbaMethod, calibratedClassifierCVScoreMethod}, attributes: []string{"classes_", "n_features_in_", "calibrated_classifiers_", "calibrators_"}}
 
 // MultiOutputRegressor is Fit one regressor per target column.
 //
@@ -12519,7 +12869,12 @@ func (e *MultiOutputClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var multiOutputClassifierInfo = &estimatorInfo{name: "MultiOutputClassifier", fit: multiOutputClassifierFitMethod, methods: []*methodInfo{multiOutputClassifierFitMethod, multiOutputClassifierPredictMethod, multiOutputClassifierPredictProbaMethod, multiOutputClassifierScoreMethod}, attributes: []string{"n_features_in_", "classes_", "estimators_"}}
+// NClassesPerOutput returns the fitted attribute n_classes_per_output_: The number of classes of each output column.
+func (e *MultiOutputClassifier) NClassesPerOutput() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_classes_per_output_")
+}
+
+var multiOutputClassifierInfo = &estimatorInfo{name: "MultiOutputClassifier", fit: multiOutputClassifierFitMethod, methods: []*methodInfo{multiOutputClassifierFitMethod, multiOutputClassifierPredictMethod, multiOutputClassifierPredictProbaMethod, multiOutputClassifierScoreMethod}, attributes: []string{"n_features_in_", "classes_", "estimators_", "n_classes_per_output_"}}
 
 // TreeExplainer is Exact SHAP values for mojolearn tree models.
 //
@@ -13496,6 +13851,31 @@ func (e *ExtraTreesClassifier) PredictWithLeaves(x Array, opts ...CallOption) (r
 	return
 }
 
+// Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
+func (e *ExtraTreesClassifier) Offsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *ExtraTreesClassifier) Colid() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *ExtraTreesClassifier) Quesval() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_quesval")
+}
+
+// LeftChild returns the fitted attribute _left_child: Each node's left child (int32; a leaf has none).
+func (e *ExtraTreesClassifier) LeftChild() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_left_child")
+}
+
+// Leaves returns the fitted attribute _leaves: Each node's leaf values, nodes x outputs (float32).
+func (e *ExtraTreesClassifier) Leaves() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_leaves")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
 func (e *ExtraTreesClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -13516,7 +13896,7 @@ func (e *ExtraTreesClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
 
-var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_"}}
+var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_"}}
 
 // ExtraTreesRegressor is Extra-trees regressor with scikit-learn's defaults.
 //
@@ -13770,6 +14150,31 @@ func (e *ExtraTreesRegressor) PredictWithLeaves(x Array, opts ...CallOption) (r0
 	return
 }
 
+// Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
+func (e *ExtraTreesRegressor) Offsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *ExtraTreesRegressor) Colid() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *ExtraTreesRegressor) Quesval() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_quesval")
+}
+
+// LeftChild returns the fitted attribute _left_child: Each node's left child (int32; a leaf has none).
+func (e *ExtraTreesRegressor) LeftChild() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_left_child")
+}
+
+// Leaves returns the fitted attribute _leaves: Each node's leaf values, nodes x outputs (float32).
+func (e *ExtraTreesRegressor) Leaves() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_leaves")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
 func (e *ExtraTreesRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -13780,7 +14185,7 @@ func (e *ExtraTreesRegressor) FitLoop() ([]any, error) {
 	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
-var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"n_features_in_", "fit_loop_", "inference_engine_"}}
+var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_"}}
 
 // RealSHT is Forward scalar spherical harmonic transform of real fields, as torch-harmonics' RealSHT.
 //
@@ -14492,6 +14897,16 @@ func ARIMAPredictExog(m *Matrix[float64]) CallOption {
 	return Keyword("exog", MatrixValue(m))
 }
 
+// Y returns the fitted attribute y_: The fitted series, one row per series.
+func (e *ARIMA) Y() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_")
+}
+
+// Exog returns the fitted attribute exog_: The fitted exogenous regressors (empty when fit had none).
+func (e *ARIMA) Exog() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "exog_")
+}
+
 // Params returns the fitted attribute params_: Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2.
 func (e *ARIMA) Params() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "params_")
@@ -14602,7 +15017,7 @@ func (e *ARIMA) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-var aRIMAInfo = &estimatorInfo{name: "ARIMA", fit: aRIMAFitMethod, methods: []*methodInfo{aRIMAFitMethod, aRIMAForecastMethod, aRIMAPredictMethod}, attributes: []string{"params_", "x_", "x0_", "llf_", "n_iter_", "retcode_", "aic_", "bic_", "n_exog_", "n_obs_", "batch_size_", "complexity_", "fx_", "mu_", "beta_", "ar_", "ma_", "sar_", "sma_", "sigma2_", "k_", "input_copied_"}}
+var aRIMAInfo = &estimatorInfo{name: "ARIMA", fit: aRIMAFitMethod, methods: []*methodInfo{aRIMAFitMethod, aRIMAForecastMethod, aRIMAPredictMethod}, attributes: []string{"y_", "exog_", "params_", "x_", "x0_", "llf_", "n_iter_", "retcode_", "aic_", "bic_", "n_exog_", "n_obs_", "batch_size_", "complexity_", "fx_", "mu_", "beta_", "ar_", "ma_", "sar_", "sma_", "sigma2_", "k_", "input_copied_"}}
 
 // AutoTheta is Automatic theta model selection.
 //
@@ -14762,12 +15177,17 @@ func AutoThetaForecastFitted(v bool) CallOption {
 	return Keyword("fitted", Bool(v))
 }
 
+// Y returns the fitted attribute y_: The fitted series, one row per series.
+func (e *AutoTheta) Y() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_")
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
 func (e *AutoTheta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
 }
 
-var autoThetaInfo = &estimatorInfo{name: "AutoTheta", fit: autoThetaFitMethod, methods: []*methodInfo{autoThetaFitMethod, autoThetaPredictMethod, autoThetaForecastMethod}, attributes: []string{"info_", "model_"}}
+var autoThetaInfo = &estimatorInfo{name: "AutoTheta", fit: autoThetaFitMethod, methods: []*methodInfo{autoThetaFitMethod, autoThetaPredictMethod, autoThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // Theta is The standard theta model (STM).
 //
@@ -14927,12 +15347,17 @@ func ThetaForecastFitted(v bool) CallOption {
 	return Keyword("fitted", Bool(v))
 }
 
+// Y returns the fitted attribute y_: The fitted series, one row per series.
+func (e *Theta) Y() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_")
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
 func (e *Theta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
 }
 
-var thetaInfo = &estimatorInfo{name: "Theta", fit: thetaFitMethod, methods: []*methodInfo{thetaFitMethod, thetaPredictMethod, thetaForecastMethod}, attributes: []string{"info_", "model_"}}
+var thetaInfo = &estimatorInfo{name: "Theta", fit: thetaFitMethod, methods: []*methodInfo{thetaFitMethod, thetaPredictMethod, thetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // OptimizedTheta is The optimized theta model (OTM).
 //
@@ -15092,12 +15517,17 @@ func OptimizedThetaForecastFitted(v bool) CallOption {
 	return Keyword("fitted", Bool(v))
 }
 
+// Y returns the fitted attribute y_: The fitted series, one row per series.
+func (e *OptimizedTheta) Y() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_")
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
 func (e *OptimizedTheta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
 }
 
-var optimizedThetaInfo = &estimatorInfo{name: "OptimizedTheta", fit: optimizedThetaFitMethod, methods: []*methodInfo{optimizedThetaFitMethod, optimizedThetaPredictMethod, optimizedThetaForecastMethod}, attributes: []string{"info_", "model_"}}
+var optimizedThetaInfo = &estimatorInfo{name: "OptimizedTheta", fit: optimizedThetaFitMethod, methods: []*methodInfo{optimizedThetaFitMethod, optimizedThetaPredictMethod, optimizedThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // DynamicTheta is The dynamic standard theta model (DSTM).
 //
@@ -15257,12 +15687,17 @@ func DynamicThetaForecastFitted(v bool) CallOption {
 	return Keyword("fitted", Bool(v))
 }
 
+// Y returns the fitted attribute y_: The fitted series, one row per series.
+func (e *DynamicTheta) Y() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_")
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
 func (e *DynamicTheta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
 }
 
-var dynamicThetaInfo = &estimatorInfo{name: "DynamicTheta", fit: dynamicThetaFitMethod, methods: []*methodInfo{dynamicThetaFitMethod, dynamicThetaPredictMethod, dynamicThetaForecastMethod}, attributes: []string{"info_", "model_"}}
+var dynamicThetaInfo = &estimatorInfo{name: "DynamicTheta", fit: dynamicThetaFitMethod, methods: []*methodInfo{dynamicThetaFitMethod, dynamicThetaPredictMethod, dynamicThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // DynamicOptimizedTheta is The dynamic optimized theta model (DOTM).
 //
@@ -15422,12 +15857,17 @@ func DynamicOptimizedThetaForecastFitted(v bool) CallOption {
 	return Keyword("fitted", Bool(v))
 }
 
+// Y returns the fitted attribute y_: The fitted series, one row per series.
+func (e *DynamicOptimizedTheta) Y() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_")
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
 func (e *DynamicOptimizedTheta) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
 }
 
-var dynamicOptimizedThetaInfo = &estimatorInfo{name: "DynamicOptimizedTheta", fit: dynamicOptimizedThetaFitMethod, methods: []*methodInfo{dynamicOptimizedThetaFitMethod, dynamicOptimizedThetaPredictMethod, dynamicOptimizedThetaForecastMethod}, attributes: []string{"info_", "model_"}}
+var dynamicOptimizedThetaInfo = &estimatorInfo{name: "DynamicOptimizedTheta", fit: dynamicOptimizedThetaFitMethod, methods: []*methodInfo{dynamicOptimizedThetaFitMethod, dynamicOptimizedThetaPredictMethod, dynamicOptimizedThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // ETS is Exponential smoothing (ETS) with a fixed model.
 //
@@ -15592,6 +16032,11 @@ func ETSForecastFitted(v bool) CallOption {
 	return Keyword("fitted", Bool(v))
 }
 
+// Y returns the fitted attribute y_: The fitted series, one row per series.
+func (e *ETS) Y() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_")
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary.
 func (e *ETS) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
@@ -15602,7 +16047,7 @@ func (e *ETS) SeasonalStates() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "seasonal_states_")
 }
 
-var eTSInfo = &estimatorInfo{name: "ETS", fit: eTSFitMethod, methods: []*methodInfo{eTSFitMethod, eTSPredictMethod, eTSForecastMethod}, attributes: []string{"info_", "seasonal_states_"}}
+var eTSInfo = &estimatorInfo{name: "ETS", fit: eTSFitMethod, methods: []*methodInfo{eTSFitMethod, eTSPredictMethod, eTSForecastMethod}, attributes: []string{"y_", "info_", "seasonal_states_"}}
 
 // DampedETS is Holt's damped additive trend model, ETS(A,Ad,N).
 //
@@ -15752,6 +16197,11 @@ func DampedETSForecastFitted(v bool) CallOption {
 	return Keyword("fitted", Bool(v))
 }
 
+// Y returns the fitted attribute y_: The fitted series, one row per series.
+func (e *DampedETS) Y() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_")
+}
+
 // Info returns the fitted attribute info_: Per-series fit summary.
 func (e *DampedETS) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
@@ -15762,7 +16212,7 @@ func (e *DampedETS) SeasonalStates() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "seasonal_states_")
 }
 
-var dampedETSInfo = &estimatorInfo{name: "DampedETS", fit: dampedETSFitMethod, methods: []*methodInfo{dampedETSFitMethod, dampedETSPredictMethod, dampedETSForecastMethod}, attributes: []string{"info_", "seasonal_states_"}}
+var dampedETSInfo = &estimatorInfo{name: "DampedETS", fit: dampedETSFitMethod, methods: []*methodInfo{dampedETSFitMethod, dampedETSPredictMethod, dampedETSForecastMethod}, attributes: []string{"y_", "info_", "seasonal_states_"}}
 
 // CrostonClassic is Croston's method for intermittent demand.
 //
@@ -16297,7 +16747,12 @@ func (e *GARCH) NIter() ([]int64, error) {
 	return attributeVector[int64](e.base(), "n_iter_")
 }
 
-var gARCHInfo = &estimatorInfo{name: "GARCH", fit: gARCHFitMethod, methods: []*methodInfo{gARCHFitMethod, gARCHForecastMethod, gARCHSimulateMethod}, attributes: []string{"params_", "conditional_volatility_", "loglikelihood_", "n_iter_"}}
+// Y returns the fitted attribute y_: The fitted series, one row per series.
+func (e *GARCH) Y() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "y_")
+}
+
+var gARCHInfo = &estimatorInfo{name: "GARCH", fit: gARCHFitMethod, methods: []*methodInfo{gARCHFitMethod, gARCHForecastMethod, gARCHSimulateMethod}, attributes: []string{"params_", "conditional_volatility_", "loglikelihood_", "n_iter_", "y_", "forecast_"}}
 
 // VAR is Vector autoregression estimated by OLS.
 //
@@ -17210,12 +17665,17 @@ func (e *AutoARIMA) Ic() ([]float64, error) {
 	return attributeVector[float64](e.base(), "ic_")
 }
 
+// ModelsState returns the fitted attribute models_state_: The fitted models' series and parameters, model by model, flat.
+func (e *AutoARIMA) ModelsState() ([]float32, error) {
+	return attributeVector[float32](e.base(), "models_state_")
+}
+
 // Models returns the fitted attribute models: Distinct chosen models, one row (p, d, q, P, D, Q, s, k) each, in the order they were tried.
 func (e *AutoARIMA) Models() (*Matrix[int64], error) {
 	return attributeAs[int64](e.base(), "models")
 }
 
-var autoARIMAInfo = &estimatorInfo{name: "AutoARIMA", fit: autoARIMAFitMethod, methods: []*methodInfo{autoARIMASearchMethod, autoARIMAFitMethod, autoARIMAPredictMethod, autoARIMAForecastMethod}, attributes: []string{"d_", "order_", "ic_", "models"}}
+var autoARIMAInfo = &estimatorInfo{name: "AutoARIMA", fit: autoARIMAFitMethod, methods: []*methodInfo{autoARIMASearchMethod, autoARIMAFitMethod, autoARIMAPredictMethod, autoARIMAForecastMethod}, attributes: []string{"d_", "order_", "ic_", "models_state_", "models"}}
 
 // ProphetForecaster is Prophet-style additive or multiplicative forecaster with linear growth.
 //
@@ -17402,6 +17862,11 @@ func (e *ProphetForecaster) Info() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "info_")
 }
 
+// YScale returns the fitted attribute y_scale_: The scale each series' y was divided by at fit.
+func (e *ProphetForecaster) YScale() ([]float32, error) {
+	return attributeVector[float32](e.base(), "y_scale_")
+}
+
 // Start returns the fitted attribute start_: First time of the history, in days.
 func (e *ProphetForecaster) Start() (float64, error) {
 	return attributeScalar[float64](e.base(), "start_")
@@ -17412,7 +17877,7 @@ func (e *ProphetForecaster) TScale() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_scale_")
 }
 
-var prophetForecasterInfo = &estimatorInfo{name: "ProphetForecaster", fit: prophetForecasterFitMethod, methods: []*methodInfo{prophetForecasterFitMethod, prophetForecasterPredictMethod}, attributes: []string{"seasonalities", "changepoints_t_", "params_", "objective_", "n_iter_", "trend_", "info_", "start_", "t_scale_"}}
+var prophetForecasterInfo = &estimatorInfo{name: "ProphetForecaster", fit: prophetForecasterFitMethod, methods: []*methodInfo{prophetForecasterFitMethod, prophetForecasterPredictMethod}, attributes: []string{"seasonalities", "changepoints_t_", "params_", "objective_", "n_iter_", "trend_", "info_", "y_scale_", "start_", "t_scale_"}}
 
 // RandomForestClassifier is Random forest classifier with cuML's defaults.
 //
@@ -17703,6 +18168,31 @@ func (e *RandomForestClassifier) PredictWithLeaves(x Array, opts ...CallOption) 
 	return
 }
 
+// Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
+func (e *RandomForestClassifier) Offsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *RandomForestClassifier) Colid() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *RandomForestClassifier) Quesval() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_quesval")
+}
+
+// LeftChild returns the fitted attribute _left_child: Each node's left child (int32; a leaf has none).
+func (e *RandomForestClassifier) LeftChild() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_left_child")
+}
+
+// Leaves returns the fitted attribute _leaves: Each node's leaf values, nodes x outputs (float32).
+func (e *RandomForestClassifier) Leaves() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_leaves")
+}
+
 // FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
 func (e *RandomForestClassifier) FitLoop() ([]any, error) {
 	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
@@ -17738,7 +18228,7 @@ func (e *RandomForestClassifier) OobDecisionFunction() (*Matrix[float64], error)
 	return attributeAs[float64](e.base(), "oob_decision_function_")
 }
 
-var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "oob_score_", "oob_decision_function_"}}
+var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "oob_score_", "oob_decision_function_"}}
 
 // RandomForestRegressor is Random forest regressor with cuML's defaults.
 //
@@ -18017,6 +18507,31 @@ func (e *RandomForestRegressor) PredictWithLeaves(x Array, opts ...CallOption) (
 	return
 }
 
+// Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
+func (e *RandomForestRegressor) Offsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *RandomForestRegressor) Colid() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *RandomForestRegressor) Quesval() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_quesval")
+}
+
+// LeftChild returns the fitted attribute _left_child: Each node's left child (int32; a leaf has none).
+func (e *RandomForestRegressor) LeftChild() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_left_child")
+}
+
+// Leaves returns the fitted attribute _leaves: Each node's leaf values, nodes x outputs (float32).
+func (e *RandomForestRegressor) Leaves() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_leaves")
+}
+
 // FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
 func (e *RandomForestRegressor) FitLoop() ([]any, error) {
 	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
@@ -18042,7 +18557,7 @@ func (e *RandomForestRegressor) OobPrediction() ([]float64, error) {
 	return attributeVector[float64](e.base(), "oob_prediction_")
 }
 
-var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
+var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
 
 // GradientBoosting is Gradient-boosted decision trees with CatBoost's GPU defaults.
 //
@@ -21644,6 +22159,21 @@ func (e *GaussianProcessRegressor) Nb() (int64, error) {
 	return attributeScalar[int64](e.base(), "nb_")
 }
 
+// YTrainMean returns the fitted attribute _y_train_mean: The training target mean predict adds back (0 unless normalize_y).
+func (e *GaussianProcessRegressor) YTrainMean() (float64, error) {
+	return attributeScalar[float64](e.base(), "_y_train_mean")
+}
+
+// YTrainStd returns the fitted attribute _y_train_std: The training target scale predict applies (1 unless normalize_y).
+func (e *GaussianProcessRegressor) YTrainStd() (float64, error) {
+	return attributeScalar[float64](e.base(), "_y_train_std")
+}
+
+// AlphaUsed returns the fitted attribute alpha_used_: The value added to the kernel diagonal that the fit used.
+func (e *GaussianProcessRegressor) AlphaUsed() (float64, error) {
+	return attributeScalar[float64](e.base(), "alpha_used_")
+}
+
 // OptimizerRuns returns the fitted attribute optimizer_runs_: One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run. One tuple per row, its items int / int / int / float (int64 / float64).
 func (e *GaussianProcessRegressor) OptimizerRuns() ([][]any, error) {
 	return attributeTupleRows(e.base(), "optimizer_runs_", []string{"int", "int", "int", "float"}, 4)
@@ -21674,7 +22204,7 @@ func (e *GaussianProcessRegressor) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-var gaussianProcessRegressorInfo = &estimatorInfo{name: "GaussianProcessRegressor", fit: gaussianProcessRegressorFitMethod, methods: []*methodInfo{gaussianProcessRegressorFitMethod, gaussianProcessRegressorPredictMethod, gaussianProcessRegressorPredictStdMethod, gaussianProcessRegressorPredictCovMethod, gaussianProcessRegressorSampleYMethod, gaussianProcessRegressorLogMarginalLikelihoodMethod, gaussianProcessRegressorScoreMethod}, attributes: []string{"X_train_", "y_train_", "L_", "alpha_", "log_marginal_likelihood_value_", "info_", "nb_", "optimizer_runs_", "n_features_in_", "clamped_", "n_clamped_", "kernel_", "input_copied_"}}
+var gaussianProcessRegressorInfo = &estimatorInfo{name: "GaussianProcessRegressor", fit: gaussianProcessRegressorFitMethod, methods: []*methodInfo{gaussianProcessRegressorFitMethod, gaussianProcessRegressorPredictMethod, gaussianProcessRegressorPredictStdMethod, gaussianProcessRegressorPredictCovMethod, gaussianProcessRegressorSampleYMethod, gaussianProcessRegressorLogMarginalLikelihoodMethod, gaussianProcessRegressorScoreMethod}, attributes: []string{"X_train_", "y_train_", "L_", "alpha_", "log_marginal_likelihood_value_", "info_", "nb_", "_y_train_mean", "_y_train_std", "alpha_used_", "optimizer_runs_", "n_features_in_", "clamped_", "n_clamped_", "kernel_", "input_copied_"}}
 
 // GaussianProcessClassifier is Gaussian process classification by the Laplace approximation.
 //
@@ -23475,7 +24005,47 @@ func (e *HDBSCAN) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var hDBSCANInfo = &estimatorInfo{name: "HDBSCAN", fit: hDBSCANFitMethod, methods: []*methodInfo{hDBSCANFitMethod, hDBSCANFitPredictMethod, hDBSCANApproximatePredictMethod, hDBSCANMembershipVectorMethod, hDBSCANAllPointsMembershipVectorsMethod}, attributes: []string{"labels_", "core_distances_", "probabilities_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_"}}
+// RawData returns the fitted attribute _raw_data: The training rows (prediction_data=True).
+func (e *HDBSCAN) RawData() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_raw_data")
+}
+
+// CondensedParents returns the fitted attribute condensed_parents_: The condensed tree's parent of each edge (prediction_data=True).
+func (e *HDBSCAN) CondensedParents() ([]int32, error) {
+	return attributeVector[int32](e.base(), "condensed_parents_")
+}
+
+// CondensedLambdas returns the fitted attribute condensed_lambdas_: The condensed tree's lambda of each edge (prediction_data=True).
+func (e *HDBSCAN) CondensedLambdas() ([]float32, error) {
+	return attributeVector[float32](e.base(), "condensed_lambdas_")
+}
+
+// Exemplars returns the fitted attribute exemplars_: The exemplar rows of the selected clusters (prediction_data=True).
+func (e *HDBSCAN) Exemplars() ([]int32, error) {
+	return attributeVector[int32](e.base(), "exemplars_")
+}
+
+// Deaths returns the fitted attribute deaths_: Each cluster's death lambda (prediction_data=True).
+func (e *HDBSCAN) Deaths() ([]float32, error) {
+	return attributeVector[float32](e.base(), "deaths_")
+}
+
+// SelectedClusters returns the fitted attribute selected_clusters_: The selected clusters (prediction_data=True).
+func (e *HDBSCAN) SelectedClusters() ([]int32, error) {
+	return attributeVector[int32](e.base(), "selected_clusters_")
+}
+
+// ExemplarLabelOffsets returns the fitted attribute exemplar_label_offsets_: Where each cluster's exemplars start in exemplars_ (prediction_data=True).
+func (e *HDBSCAN) ExemplarLabelOffsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "exemplar_label_offsets_")
+}
+
+// IndexIntoChildren returns the fitted attribute index_into_children_: Each tree node's index into the condensed tree's children (prediction_data=True).
+func (e *HDBSCAN) IndexIntoChildren() ([]int32, error) {
+	return attributeVector[int32](e.base(), "index_into_children_")
+}
+
+var hDBSCANInfo = &estimatorInfo{name: "HDBSCAN", fit: hDBSCANFitMethod, methods: []*methodInfo{hDBSCANFitMethod, hDBSCANFitPredictMethod, hDBSCANApproximatePredictMethod, hDBSCANMembershipVectorMethod, hDBSCANAllPointsMembershipVectorsMethod}, attributes: []string{"labels_", "core_distances_", "probabilities_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_"}}
 
 // AgglomerativeClustering is Hierarchical clustering by merging the closest pairs of clusters.
 //
@@ -23639,6 +24209,11 @@ func (e *AgglomerativeClustering) Children() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "children_")
 }
 
+// FitX returns the fitted attribute _fit_X: The reference rows predict compares against (empty when none are kept).
+func (e *AgglomerativeClustering) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_fit_X")
+}
+
 // Distances returns the fitted attribute distances_: Merge distances (with `distance_threshold` or `compute_distances`).
 func (e *AgglomerativeClustering) Distances() ([]float32, error) {
 	return attributeVector[float32](e.base(), "distances_")
@@ -23669,7 +24244,7 @@ func (e *AgglomerativeClustering) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var agglomerativeClusteringInfo = &estimatorInfo{name: "AgglomerativeClustering", fit: agglomerativeClusteringFitMethod, methods: []*methodInfo{agglomerativeClusteringFitMethod, agglomerativeClusteringFitPredictMethod, agglomerativeClusteringPredictMethod}, attributes: []string{"labels_", "children_", "distances_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_"}}
+var agglomerativeClusteringInfo = &estimatorInfo{name: "AgglomerativeClustering", fit: agglomerativeClusteringFitMethod, methods: []*methodInfo{agglomerativeClusteringFitMethod, agglomerativeClusteringFitPredictMethod, agglomerativeClusteringPredictMethod}, attributes: []string{"labels_", "children_", "_fit_X", "distances_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_"}}
 
 // IsolationForest is Isolation Forest anomaly detector with scikit-learn's interface.
 //
@@ -23865,6 +24440,31 @@ func (e *IsolationForest) FitPredict(x Array, opts ...CallOption) (*Matrix[int32
 	return out.(*Matrix[int32]), nil
 }
 
+// Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
+func (e *IsolationForest) Offsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_offsets")
+}
+
+// Feature returns the fitted attribute _feature: Each node's split feature (int32; negative marks a leaf).
+func (e *IsolationForest) Feature() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_feature")
+}
+
+// Threshold returns the fitted attribute _threshold: Each node's split threshold, or a leaf's path length (float32).
+func (e *IsolationForest) Threshold() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_threshold")
+}
+
+// Left returns the fitted attribute _left: Each node's left child (int32, tree-local).
+func (e *IsolationForest) Left() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_left")
+}
+
+// Right returns the fitted attribute _right: Each node's right child (int32, tree-local).
+func (e *IsolationForest) Right() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_right")
+}
+
 // Offset returns the fitted attribute offset_: Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores.
 func (e *IsolationForest) Offset() (float64, error) {
 	return attributeScalar[float64](e.base(), "offset_")
@@ -23885,7 +24485,7 @@ func (e *IsolationForest) FitLoop() ([]any, error) {
 	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
-var isolationForestInfo = &estimatorInfo{name: "IsolationForest", fit: isolationForestFitMethod, methods: []*methodInfo{isolationForestFitMethod, isolationForestScoreSamplesMethod, isolationForestDecisionFunctionMethod, isolationForestPredictMethod, isolationForestFitPredictMethod}, attributes: []string{"offset_", "max_samples_", "n_features_in_", "fit_loop_"}}
+var isolationForestInfo = &estimatorInfo{name: "IsolationForest", fit: isolationForestFitMethod, methods: []*methodInfo{isolationForestFitMethod, isolationForestScoreSamplesMethod, isolationForestDecisionFunctionMethod, isolationForestPredictMethod, isolationForestFitPredictMethod}, attributes: []string{"_offsets", "_feature", "_threshold", "_left", "_right", "offset_", "max_samples_", "n_features_in_", "fit_loop_"}}
 
 // Nystroem is Approximate a kernel map with the Nystroem method.
 //
@@ -24646,12 +25246,17 @@ func (e *SVC) ProbB() ([]float64, error) {
 	return attributeVector[float64](e.base(), "probB_")
 }
 
+// Gamma returns the fitted attribute _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
+func (e *SVC) Gamma() (float64, error) {
+	return attributeScalar[float64](e.base(), "_gamma")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
 func (e *SVC) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var sVCInfo = &estimatorInfo{name: "SVC", fit: sVCFitMethod, methods: []*methodInfo{sVCFitMethod, sVCDecisionFunctionMethod, sVCPredictMethod, sVCPredictProbaMethod, sVCPredictLogProbaMethod, sVCScoreMethod}, attributes: []string{"classes_", "support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "probA_", "probB_", "n_features_in_"}}
+var sVCInfo = &estimatorInfo{name: "SVC", fit: sVCFitMethod, methods: []*methodInfo{sVCFitMethod, sVCDecisionFunctionMethod, sVCPredictMethod, sVCPredictProbaMethod, sVCPredictLogProbaMethod, sVCScoreMethod}, attributes: []string{"classes_", "support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "probA_", "probB_", "_gamma", "n_features_in_"}}
 
 // SVR is Epsilon-support vector regression.
 //
@@ -24841,12 +25446,17 @@ func (e *SVR) NIter() (int32, error) {
 	return attributeScalar[int32](e.base(), "n_iter_")
 }
 
+// Gamma returns the fitted attribute _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
+func (e *SVR) Gamma() (float64, error) {
+	return attributeScalar[float64](e.base(), "_gamma")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
 func (e *SVR) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var sVRInfo = &estimatorInfo{name: "SVR", fit: sVRFitMethod, methods: []*methodInfo{sVRFitMethod, sVRPredictMethod, sVRScoreMethod}, attributes: []string{"support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "n_features_in_"}}
+var sVRInfo = &estimatorInfo{name: "SVR", fit: sVRFitMethod, methods: []*methodInfo{sVRFitMethod, sVRPredictMethod, sVRScoreMethod}, attributes: []string{"support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "_gamma", "n_features_in_"}}
 
 // KMeans is K-means clustering.
 //
@@ -28212,7 +28822,7 @@ func CheckpointReadBf16(v string) CallOption {
 	return Keyword("bf16", Str(v))
 }
 
-var checkpointInfo = &estimatorInfo{name: "Checkpoint", fit: nil, methods: []*methodInfo{checkpointNamesMethod, checkpointInfoMethod, checkpointContainsMethod, checkpointReadMethod}, attributes: []string{"root"}}
+var checkpointInfo = &estimatorInfo{name: "Checkpoint", fit: nil, methods: []*methodInfo{checkpointNamesMethod, checkpointInfoMethod, checkpointContainsMethod, checkpointReadMethod}, attributes: []string{"root", "_content_sha256"}}
 
 // SafetensorsFile is One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.
 //
@@ -28334,7 +28944,7 @@ func SafetensorsFileReadBf16(v string) CallOption {
 	return Keyword("bf16", Str(v))
 }
 
-var safetensorsFileInfo = &estimatorInfo{name: "SafetensorsFile", fit: nil, methods: []*methodInfo{safetensorsFileNamesMethod, safetensorsFileInfoMethod, safetensorsFileContainsMethod, safetensorsFileReadMethod}, attributes: []string{"path"}}
+var safetensorsFileInfo = &estimatorInfo{name: "SafetensorsFile", fit: nil, methods: []*methodInfo{safetensorsFileNamesMethod, safetensorsFileInfoMethod, safetensorsFileContainsMethod, safetensorsFileReadMethod}, attributes: []string{"path", "_content_sha256"}}
 
 // Tokenizer is A Hugging Face byte-level BPE tokenizer (GPT-2, Llama 3 and Qwen 2 pre-tokenization, added special tokens, optional NFC normalization, BOS/EOS templates): encode, decode, pretokenize.
 //
@@ -28577,7 +29187,7 @@ func (e *Tokenizer) EosIds() ([]int64, error) {
 	return attributeVector[int64](e.base(), "eos_ids")
 }
 
-var tokenizerInfo = &estimatorInfo{name: "Tokenizer", fit: nil, methods: []*methodInfo{tokenizerEncodeMethod, tokenizerEncodeBytesMethod, tokenizerDecodeMethod, tokenizerDecodeBytesMethod, tokenizerPretokenizeMethod}, attributes: []string{"pattern", "normalizer", "source", "n_vocab", "n_ranks", "bos_token_id", "eos_token_id", "unicode_version", "bos_ids", "eos_ids", "added", "device"}}
+var tokenizerInfo = &estimatorInfo{name: "Tokenizer", fit: nil, methods: []*methodInfo{tokenizerEncodeMethod, tokenizerEncodeBytesMethod, tokenizerDecodeMethod, tokenizerDecodeBytesMethod, tokenizerPretokenizeMethod}, attributes: []string{"pattern", "normalizer", "source", "n_vocab", "n_ranks", "fingerprint_", "bos_token_id", "eos_token_id", "unicode_version", "bos_ids", "eos_ids", "added", "device"}}
 
 // HFConfig is A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from.
 //
@@ -29657,7 +30267,7 @@ func (e *TokenizedCorpus) NVocab() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_vocab")
 }
 
-var tokenizedCorpusInfo = &estimatorInfo{name: "TokenizedCorpus", fit: nil, methods: []*methodInfo{tokenizedCorpusTokenizerMethod, tokenizedCorpusBatchesMethod}, attributes: []string{"n_vocab", "tokens_dir", "vocabulary_path", "vocabulary", "manifest"}}
+var tokenizedCorpusInfo = &estimatorInfo{name: "TokenizedCorpus", fit: nil, methods: []*methodInfo{tokenizedCorpusTokenizerMethod, tokenizedCorpusBatchesMethod}, attributes: []string{"n_vocab", "tokens_dir", "vocabulary_path", "vocabulary", "manifest", "_content_sha256"}}
 
 // TokenBatches is Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi).
 //
@@ -30467,6 +31077,11 @@ func (e *UMAP) Embedding() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "embedding_")
 }
 
+// RawData returns the fitted attribute _raw_data: The training rows transform embeds new rows against (umap-learn's private _raw_data).
+func (e *UMAP) RawData() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_raw_data")
+}
+
 // A returns the fitted attribute a_: Curve parameter a the layout used (given, or derived from min_dist and spread).
 func (e *UMAP) A() (float64, error) {
 	return attributeScalar[float64](e.base(), "a_")
@@ -30497,7 +31112,7 @@ func (e *UMAP) Graph() ([]float32, error) {
 	return attributeVector[float32](e.base(), "graph_")
 }
 
-var uMAPInfo = &estimatorInfo{name: "UMAP", fit: uMAPFitMethod, methods: []*methodInfo{uMAPFitMethod, uMAPFitTransformMethod, uMAPTransformMethod, uMAPGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "a_", "b_", "_n_neighbors", "n_features_in_", "input_copied_", "graph_"}}
+var uMAPInfo = &estimatorInfo{name: "UMAP", fit: uMAPFitMethod, methods: []*methodInfo{uMAPFitMethod, uMAPFitTransformMethod, uMAPTransformMethod, uMAPGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "_raw_data", "a_", "b_", "_n_neighbors", "n_features_in_", "input_copied_", "graph_"}}
 
 // GEE is Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
 //
@@ -31950,6 +32565,11 @@ func (e *GaussianMixture) LogDetChol() ([]float32, error) {
 	return attributeVector[float32](e.base(), "log_det_chol_")
 }
 
+// LogConstants returns the fitted attribute log_constants_: Each component's log-probability constant (the option route only).
+func (e *GaussianMixture) LogConstants() ([]float32, error) {
+	return attributeVector[float32](e.base(), "log_constants_")
+}
+
 // NIter returns the fitted attribute n_iter_: Number of EM iterations run.
 func (e *GaussianMixture) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
@@ -31965,7 +32585,7 @@ func (e *GaussianMixture) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var gaussianMixtureInfo = &estimatorInfo{name: "GaussianMixture", fit: gaussianMixtureFitMethod, methods: []*methodInfo{gaussianMixtureFitMethod, gaussianMixtureFitPredictMethod, gaussianMixturePredictMethod, gaussianMixturePredictProbaMethod, gaussianMixtureScoreSamplesMethod, gaussianMixtureScoreMethod, gaussianMixtureBicMethod, gaussianMixtureAicMethod, gaussianMixtureSampleMethod}, attributes: []string{"weights_", "means_", "covariances_", "precisions_cholesky_", "log_det_chol_", "n_iter_", "converged_", "lower_bound_", "n_features_in_"}}
+var gaussianMixtureInfo = &estimatorInfo{name: "GaussianMixture", fit: gaussianMixtureFitMethod, methods: []*methodInfo{gaussianMixtureFitMethod, gaussianMixtureFitPredictMethod, gaussianMixturePredictMethod, gaussianMixturePredictProbaMethod, gaussianMixtureScoreSamplesMethod, gaussianMixtureScoreMethod, gaussianMixtureBicMethod, gaussianMixtureAicMethod, gaussianMixtureSampleMethod}, attributes: []string{"weights_", "means_", "covariances_", "precisions_cholesky_", "log_det_chol_", "log_constants_", "n_iter_", "converged_", "lower_bound_", "n_features_in_"}}
 
 // MLPRegressor is Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`.
 //
@@ -32687,6 +33307,11 @@ func (e *GaussianNB) Var() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "var_")
 }
 
+// Const returns the fitted attribute _const: The per-class log normalising constant of the joint likelihood.
+func (e *GaussianNB) Const() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_const")
+}
+
 // Epsilon returns the fitted attribute epsilon_: Value added to the variances.
 func (e *GaussianNB) Epsilon() (float64, error) {
 	return attributeScalar[float64](e.base(), "epsilon_")
@@ -32697,7 +33322,7 @@ func (e *GaussianNB) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var gaussianNBInfo = &estimatorInfo{name: "GaussianNB", fit: gaussianNBFitMethod, methods: []*methodInfo{gaussianNBFitMethod, gaussianNBPartialFitMethod, gaussianNBPredictMethod, gaussianNBPredictProbaMethod, gaussianNBPredictLogProbaMethod, gaussianNBPredictJointLogProbaMethod, gaussianNBScoreMethod}, attributes: []string{"classes_", "class_count_", "class_prior_", "theta_", "var_", "epsilon_", "n_features_in_", "numeric_mode_"}}
+var gaussianNBInfo = &estimatorInfo{name: "GaussianNB", fit: gaussianNBFitMethod, methods: []*methodInfo{gaussianNBFitMethod, gaussianNBPartialFitMethod, gaussianNBPredictMethod, gaussianNBPredictProbaMethod, gaussianNBPredictLogProbaMethod, gaussianNBPredictJointLogProbaMethod, gaussianNBScoreMethod}, attributes: []string{"classes_", "class_count_", "class_prior_", "theta_", "var_", "_const", "epsilon_", "n_features_in_", "numeric_mode_"}}
 
 // MultinomialNB is Naive Bayes classifier for multinomial (count) features.
 //
@@ -33044,12 +33669,22 @@ func (e *BernoulliNB) FeatureLogProb() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "feature_log_prob_")
 }
 
+// W returns the fitted attribute _w: The per-class linear weights of the joint log likelihood.
+func (e *BernoulliNB) W() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_w")
+}
+
+// Bias returns the fitted attribute _bias: The per-class bias of the joint log likelihood.
+func (e *BernoulliNB) Bias() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_bias")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
 func (e *BernoulliNB) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var bernoulliNBInfo = &estimatorInfo{name: "BernoulliNB", fit: bernoulliNBFitMethod, methods: []*methodInfo{bernoulliNBFitMethod, bernoulliNBPartialFitMethod, bernoulliNBPredictMethod, bernoulliNBPredictProbaMethod, bernoulliNBPredictLogProbaMethod, bernoulliNBPredictJointLogProbaMethod, bernoulliNBScoreMethod}, attributes: []string{"classes_", "class_count_", "class_log_prior_", "feature_count_", "feature_log_prob_", "n_features_in_", "numeric_mode_"}}
+var bernoulliNBInfo = &estimatorInfo{name: "BernoulliNB", fit: bernoulliNBFitMethod, methods: []*methodInfo{bernoulliNBFitMethod, bernoulliNBPartialFitMethod, bernoulliNBPredictMethod, bernoulliNBPredictProbaMethod, bernoulliNBPredictLogProbaMethod, bernoulliNBPredictJointLogProbaMethod, bernoulliNBScoreMethod}, attributes: []string{"classes_", "class_count_", "class_log_prior_", "feature_count_", "feature_log_prob_", "_w", "_bias", "n_features_in_", "numeric_mode_"}}
 
 // ComplementNB is Complement naive Bayes classifier, suited to imbalanced text data.
 //
@@ -33619,6 +34254,11 @@ func (e *NearestNeighbors) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_samples_fit_")
 }
 
+// FitX returns the fitted attribute _fit_X: The fitted rows (scikit-learn's private _fit_X).
+func (e *NearestNeighbors) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_fit_X")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
 func (e *NearestNeighbors) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -33634,7 +34274,7 @@ func (e *NearestNeighbors) NCandidateDistances() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_candidate_distances_")
 }
 
-var nearestNeighborsInfo = &estimatorInfo{name: "NearestNeighbors", fit: nearestNeighborsFitMethod, methods: []*methodInfo{nearestNeighborsFitMethod, nearestNeighborsKneighborsMethod, nearestNeighborsRadiusNeighborsMethod, nearestNeighborsRadiusNeighborsGraphMethod}, attributes: []string{"n_samples_fit_", "n_features_in_", "used_query_tile_", "n_candidate_distances_"}}
+var nearestNeighborsInfo = &estimatorInfo{name: "NearestNeighbors", fit: nearestNeighborsFitMethod, methods: []*methodInfo{nearestNeighborsFitMethod, nearestNeighborsKneighborsMethod, nearestNeighborsRadiusNeighborsMethod, nearestNeighborsRadiusNeighborsGraphMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "n_features_in_", "used_query_tile_", "n_candidate_distances_"}}
 
 // KNeighborsClassifier is Classifier that votes among the k nearest training points.
 //
@@ -33882,6 +34522,16 @@ func (e *KNeighborsClassifier) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_samples_fit_")
 }
 
+// FitX returns the fitted attribute _fit_X: The fitted rows (scikit-learn's private _fit_X).
+func (e *KNeighborsClassifier) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_fit_X")
+}
+
+// Y returns the fitted attribute _y: The fitted targets, one row per output (class codes for a classifier). Its dtype is the fit's own (float64, int64 or text).
+func (e *KNeighborsClassifier) Y() (Array, error) {
+	return e.base().Attribute("_y")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
 func (e *KNeighborsClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -33897,7 +34547,7 @@ func (e *KNeighborsClassifier) NCandidateDistances() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_candidate_distances_")
 }
 
-var kNeighborsClassifierInfo = &estimatorInfo{name: "KNeighborsClassifier", fit: kNeighborsClassifierFitMethod, methods: []*methodInfo{kNeighborsClassifierFitMethod, kNeighborsClassifierPredictMethod, kNeighborsClassifierPredictProbaMethod, kNeighborsClassifierScoreMethod, kNeighborsClassifierKneighborsMethod, kNeighborsClassifierRadiusNeighborsMethod, kNeighborsClassifierRadiusNeighborsGraphMethod}, attributes: []string{"classes_", "n_samples_fit_", "n_features_in_", "used_query_tile_", "n_candidate_distances_", "outputs_2d_"}}
+var kNeighborsClassifierInfo = &estimatorInfo{name: "KNeighborsClassifier", fit: kNeighborsClassifierFitMethod, methods: []*methodInfo{kNeighborsClassifierFitMethod, kNeighborsClassifierPredictMethod, kNeighborsClassifierPredictProbaMethod, kNeighborsClassifierScoreMethod, kNeighborsClassifierKneighborsMethod, kNeighborsClassifierRadiusNeighborsMethod, kNeighborsClassifierRadiusNeighborsGraphMethod}, attributes: []string{"classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "used_query_tile_", "n_candidate_distances_", "outputs_2d_"}}
 
 // KNeighborsRegressor is Regressor that averages the targets of the k nearest training points.
 //
@@ -34133,6 +34783,16 @@ func (e *KNeighborsRegressor) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_samples_fit_")
 }
 
+// FitX returns the fitted attribute _fit_X: The fitted rows (scikit-learn's private _fit_X).
+func (e *KNeighborsRegressor) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_fit_X")
+}
+
+// Y returns the fitted attribute _y: The fitted targets, one row per output (class codes for a classifier). Its dtype is the fit's own (float64, int64 or text).
+func (e *KNeighborsRegressor) Y() (Array, error) {
+	return e.base().Attribute("_y")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
 func (e *KNeighborsRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -34148,7 +34808,7 @@ func (e *KNeighborsRegressor) NCandidateDistances() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_candidate_distances_")
 }
 
-var kNeighborsRegressorInfo = &estimatorInfo{name: "KNeighborsRegressor", fit: kNeighborsRegressorFitMethod, methods: []*methodInfo{kNeighborsRegressorFitMethod, kNeighborsRegressorPredictMethod, kNeighborsRegressorScoreMethod, kNeighborsRegressorKneighborsMethod, kNeighborsRegressorRadiusNeighborsMethod, kNeighborsRegressorRadiusNeighborsGraphMethod}, attributes: []string{"n_samples_fit_", "n_features_in_", "used_query_tile_", "n_candidate_distances_", "outputs_2d_"}}
+var kNeighborsRegressorInfo = &estimatorInfo{name: "KNeighborsRegressor", fit: kNeighborsRegressorFitMethod, methods: []*methodInfo{kNeighborsRegressorFitMethod, kNeighborsRegressorPredictMethod, kNeighborsRegressorScoreMethod, kNeighborsRegressorKneighborsMethod, kNeighborsRegressorRadiusNeighborsMethod, kNeighborsRegressorRadiusNeighborsGraphMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "_y", "n_features_in_", "used_query_tile_", "n_candidate_distances_", "outputs_2d_"}}
 
 // RadiusNeighbors is Find every fitted point within a radius of each query.
 //
@@ -34277,12 +34937,17 @@ func (e *RadiusNeighbors) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_samples_fit_")
 }
 
+// FitX returns the fitted attribute _fit_X: The fitted rows (scikit-learn's private _fit_X).
+func (e *RadiusNeighbors) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_fit_X")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
 func (e *RadiusNeighbors) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var radiusNeighborsInfo = &estimatorInfo{name: "RadiusNeighbors", fit: radiusNeighborsFitMethod, methods: []*methodInfo{radiusNeighborsFitMethod, radiusNeighborsRadiusNeighborsMethod}, attributes: []string{"n_samples_fit_", "n_features_in_"}}
+var radiusNeighborsInfo = &estimatorInfo{name: "RadiusNeighbors", fit: radiusNeighborsFitMethod, methods: []*methodInfo{radiusNeighborsFitMethod, radiusNeighborsRadiusNeighborsMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "n_features_in_"}}
 
 // RadiusNeighborsClassifier is Classifier that votes among the training points within a radius.
 //
@@ -34487,6 +35152,16 @@ func (e *RadiusNeighborsClassifier) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_samples_fit_")
 }
 
+// FitX returns the fitted attribute _fit_X: The fitted rows (scikit-learn's private _fit_X).
+func (e *RadiusNeighborsClassifier) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_fit_X")
+}
+
+// Y returns the fitted attribute _y: The fitted targets, one row per output (class codes for a classifier). Its dtype is the fit's own (float64, int64 or text).
+func (e *RadiusNeighborsClassifier) Y() (Array, error) {
+	return e.base().Attribute("_y")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
 func (e *RadiusNeighborsClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -34502,7 +35177,7 @@ func (e *RadiusNeighborsClassifier) OutlierLabel() (Array, error) {
 	return e.base().Attribute("outlier_label_")
 }
 
-var radiusNeighborsClassifierInfo = &estimatorInfo{name: "RadiusNeighborsClassifier", fit: radiusNeighborsClassifierFitMethod, methods: []*methodInfo{radiusNeighborsClassifierFitMethod, radiusNeighborsClassifierPredictMethod, radiusNeighborsClassifierPredictProbaMethod, radiusNeighborsClassifierScoreMethod, radiusNeighborsClassifierRadiusNeighborsMethod, radiusNeighborsClassifierRadiusNeighborsGraphMethod}, attributes: []string{"classes_", "n_samples_fit_", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_", "outlier_label_"}}
+var radiusNeighborsClassifierInfo = &estimatorInfo{name: "RadiusNeighborsClassifier", fit: radiusNeighborsClassifierFitMethod, methods: []*methodInfo{radiusNeighborsClassifierFitMethod, radiusNeighborsClassifierPredictMethod, radiusNeighborsClassifierPredictProbaMethod, radiusNeighborsClassifierScoreMethod, radiusNeighborsClassifierRadiusNeighborsMethod, radiusNeighborsClassifierRadiusNeighborsGraphMethod}, attributes: []string{"classes_", "n_samples_fit_", "_fit_X", "_y", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_", "outlier_label_"}}
 
 // RadiusNeighborsRegressor is Regressor that averages the targets of the training points within a radius.
 //
@@ -34690,6 +35365,16 @@ func (e *RadiusNeighborsRegressor) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_samples_fit_")
 }
 
+// FitX returns the fitted attribute _fit_X: The fitted rows (scikit-learn's private _fit_X).
+func (e *RadiusNeighborsRegressor) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_fit_X")
+}
+
+// Y returns the fitted attribute _y: The fitted targets, one row per output (class codes for a classifier). Its dtype is the fit's own (float64, int64 or text).
+func (e *RadiusNeighborsRegressor) Y() (Array, error) {
+	return e.base().Attribute("_y")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
 func (e *RadiusNeighborsRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -34700,7 +35385,7 @@ func (e *RadiusNeighborsRegressor) EffectiveMetricParams() (map[string]float64, 
 	return dictAttribute(e.base(), "effective_metric_params_", []string{"p"})
 }
 
-var radiusNeighborsRegressorInfo = &estimatorInfo{name: "RadiusNeighborsRegressor", fit: radiusNeighborsRegressorFitMethod, methods: []*methodInfo{radiusNeighborsRegressorFitMethod, radiusNeighborsRegressorPredictMethod, radiusNeighborsRegressorScoreMethod, radiusNeighborsRegressorRadiusNeighborsMethod, radiusNeighborsRegressorRadiusNeighborsGraphMethod}, attributes: []string{"n_samples_fit_", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_"}}
+var radiusNeighborsRegressorInfo = &estimatorInfo{name: "RadiusNeighborsRegressor", fit: radiusNeighborsRegressorFitMethod, methods: []*methodInfo{radiusNeighborsRegressorFitMethod, radiusNeighborsRegressorPredictMethod, radiusNeighborsRegressorScoreMethod, radiusNeighborsRegressorRadiusNeighborsMethod, radiusNeighborsRegressorRadiusNeighborsGraphMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "_y", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_"}}
 
 // IVFIndex is Approximate nearest-neighbor index with inverted lists (IVF-Flat).
 //
@@ -35537,6 +36222,11 @@ func (e *NonlinearMixedEffects) Omega() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "omega_")
 }
 
+// Phi returns the fitted attribute phi_: The fitted outer parameters of the estimation (Python's _nlme_phi).
+func (e *NonlinearMixedEffects) Phi() ([]float64, error) {
+	return attributeVector[float64](e.base(), "phi_")
+}
+
 // OmegaSe returns the fitted attribute omega_se_: Standard errors of OMEGA (NaN off its parameters).
 func (e *NonlinearMixedEffects) OmegaSe() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "omega_se_")
@@ -35747,7 +36437,7 @@ func (e *NonlinearMixedEffects) NmSigmaSe() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "nm_sigma_se_")
 }
 
-var nonlinearMixedEffectsInfo = &estimatorInfo{name: "NonlinearMixedEffects", fit: nonlinearMixedEffectsFitMethod, methods: []*methodInfo{nonlinearMixedEffectsFitMethod, nonlinearMixedEffectsPredictMethod, nonlinearMixedEffectsSimulateMethod, nonlinearMixedEffectsToNmtranMethod}, attributes: []string{"theta_", "theta_se_", "covariate_theta_", "covariate_theta_se_", "omega_", "omega_se_", "sigma_", "sigma_se_", "covariance_", "correlation_", "covariance_eigenvalues_", "gradient_", "eta_shrinkage_", "eta_shrinkage_vr_", "ebv_shrinkage_", "ebv_shrinkage_vr_", "eta_", "subject_ids_", "pred_", "ipred_", "iwres_", "cwres_", "covariance_lin_", "se_lin_", "cond_mean_eta_", "cond_var_eta_", "history_", "covariance_message_", "covariance_ok_", "condition_number_", "ofv_", "loglik_", "aic_", "bic_", "n_iter_", "n_evaluations_", "converged_", "n_subjects_", "n_observations_", "eps_shrinkage_", "eps_shrinkage_vr_", "loglik_is_", "loglik_lin_", "ofv_lin_", "covariance_lin_ok_", "nm_theta_", "nm_theta_se_", "nm_omega_", "nm_omega_se_", "nm_sigma_", "nm_sigma_se_", "nm_parameter_names_", "nm_bounds_message_", "nmtran_spec_"}}
+var nonlinearMixedEffectsInfo = &estimatorInfo{name: "NonlinearMixedEffects", fit: nonlinearMixedEffectsFitMethod, methods: []*methodInfo{nonlinearMixedEffectsFitMethod, nonlinearMixedEffectsPredictMethod, nonlinearMixedEffectsSimulateMethod, nonlinearMixedEffectsToNmtranMethod}, attributes: []string{"theta_", "theta_se_", "covariate_theta_", "covariate_theta_se_", "omega_", "phi_", "omega_se_", "sigma_", "sigma_se_", "covariance_", "correlation_", "covariance_eigenvalues_", "gradient_", "eta_shrinkage_", "eta_shrinkage_vr_", "ebv_shrinkage_", "ebv_shrinkage_vr_", "eta_", "subject_ids_", "pred_", "ipred_", "iwres_", "cwres_", "covariance_lin_", "se_lin_", "cond_mean_eta_", "cond_var_eta_", "history_", "covariance_message_", "covariance_ok_", "condition_number_", "ofv_", "loglik_", "aic_", "bic_", "n_iter_", "n_evaluations_", "converged_", "n_subjects_", "n_observations_", "eps_shrinkage_", "eps_shrinkage_vr_", "loglik_is_", "loglik_lin_", "ofv_lin_", "covariance_lin_ok_", "nm_theta_", "nm_theta_se_", "nm_omega_", "nm_omega_se_", "nm_sigma_", "nm_sigma_se_", "nm_parameter_names_", "nm_bounds_message_", "nmtran_spec_"}}
 
 // Mamba1Block is One Mamba-1 block: RMSNorm, selective-scan mixer and residual, on (B, L, d_model) float32 with an explicit state.
 //
@@ -35915,12 +36605,17 @@ func (e *Mamba1Block) DInner() (int64, error) {
 	return attributeScalar[int64](e.base(), "d_inner")
 }
 
+// Weights returns the fitted attribute weights_: The block's weights in state_dict order, one array per item.
+func (e *Mamba1Block) Weights() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "weights_")
+}
+
 // DtRank returns the fitted attribute dt_rank: ceil(d_model / 16).
 func (e *Mamba1Block) DtRank() (int64, error) {
 	return attributeScalar[int64](e.base(), "dt_rank")
 }
 
-var mamba1BlockInfo = &estimatorInfo{name: "Mamba1Block", fit: nil, methods: []*methodInfo{mamba1BlockForwardMethod, mamba1BlockStepMethod, mamba1BlockBackwardMethod, mamba1BlockStateDictMethod, mamba1BlockParametersMethod, mamba1BlockNamedParametersMethod, mamba1BlockAllocateStateMethod, mamba1BlockDecodeSessionMethod}, attributes: []string{"d_model", "d_inner", "dt_rank", "weight_format"}}
+var mamba1BlockInfo = &estimatorInfo{name: "Mamba1Block", fit: nil, methods: []*methodInfo{mamba1BlockForwardMethod, mamba1BlockStepMethod, mamba1BlockBackwardMethod, mamba1BlockStateDictMethod, mamba1BlockParametersMethod, mamba1BlockNamedParametersMethod, mamba1BlockAllocateStateMethod, mamba1BlockDecodeSessionMethod}, attributes: []string{"d_model", "d_inner", "weights_", "dt_rank", "weight_format"}}
 
 // Mamba2Block is One Mamba-2 (SSD) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
 //
@@ -36088,12 +36783,17 @@ func (e *Mamba2Block) DModel() (int64, error) {
 	return attributeScalar[int64](e.base(), "d_model")
 }
 
+// Weights returns the fitted attribute weights_: The block's weights in state_dict order, one array per item.
+func (e *Mamba2Block) Weights() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "weights_")
+}
+
 // HLast returns the fitted attribute h_last_: The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state.
 func (e *Mamba2Block) HLast() ([]float32, error) {
 	return attributeVector[float32](e.base(), "h_last_")
 }
 
-var mamba2BlockInfo = &estimatorInfo{name: "Mamba2Block", fit: nil, methods: []*methodInfo{mamba2BlockForwardMethod, mamba2BlockStepMethod, mamba2BlockBackwardMethod, mamba2BlockStateDictMethod, mamba2BlockParametersMethod, mamba2BlockNamedParametersMethod, mamba2BlockAllocateStateMethod, mamba2BlockDecodeSessionMethod}, attributes: []string{"d_model", "h_last_", "weight_format"}}
+var mamba2BlockInfo = &estimatorInfo{name: "Mamba2Block", fit: nil, methods: []*methodInfo{mamba2BlockForwardMethod, mamba2BlockStepMethod, mamba2BlockBackwardMethod, mamba2BlockStateDictMethod, mamba2BlockParametersMethod, mamba2BlockNamedParametersMethod, mamba2BlockAllocateStateMethod, mamba2BlockDecodeSessionMethod}, attributes: []string{"d_model", "weights_", "h_last_", "weight_format"}}
 
 // Mamba3Block is One Mamba-3 (SISO) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
 //
@@ -36263,6 +36963,11 @@ func (e *Mamba3Block) DModel() (int64, error) {
 	return attributeScalar[int64](e.base(), "d_model")
 }
 
+// Weights returns the fitted attribute weights_: The block's weights in state_dict order, one array per item.
+func (e *Mamba3Block) Weights() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "weights_")
+}
+
 // HLast returns the fitted attribute h_last_: Report: (B, H, 64, 128).
 func (e *Mamba3Block) HLast() ([]float32, error) {
 	return attributeVector[float32](e.base(), "h_last_")
@@ -36283,7 +36988,7 @@ func (e *Mamba3Block) ThetaLast() ([]float32, error) {
 	return attributeVector[float32](e.base(), "theta_last_")
 }
 
-var mamba3BlockInfo = &estimatorInfo{name: "Mamba3Block", fit: nil, methods: []*methodInfo{mamba3BlockForwardMethod, mamba3BlockStepMethod, mamba3BlockBackwardMethod, mamba3BlockStateDictMethod, mamba3BlockParametersMethod, mamba3BlockNamedParametersMethod, mamba3BlockAllocateStateMethod, mamba3BlockDecodeSessionMethod, mamba3BlockSessionInfoMethod}, attributes: []string{"d_model", "h_last_", "k_last_", "v_last_", "theta_last_", "weight_format"}}
+var mamba3BlockInfo = &estimatorInfo{name: "Mamba3Block", fit: nil, methods: []*methodInfo{mamba3BlockForwardMethod, mamba3BlockStepMethod, mamba3BlockBackwardMethod, mamba3BlockStateDictMethod, mamba3BlockParametersMethod, mamba3BlockNamedParametersMethod, mamba3BlockAllocateStateMethod, mamba3BlockDecodeSessionMethod, mamba3BlockSessionInfoMethod}, attributes: []string{"d_model", "weights_", "h_last_", "k_last_", "v_last_", "theta_last_", "weight_format"}}
 
 // TransformerBlock is One Llama-shaped transformer decoder block, float32, with an explicit KV cache.
 //
@@ -36571,12 +37276,17 @@ func (e *TransformerBlock) HeadDim() (int64, error) {
 	return attributeScalar[int64](e.base(), "head_dim_")
 }
 
+// Weights returns the fitted attribute weights_: The block's weights in state_dict order, one array per item (empty for an unused optional weight).
+func (e *TransformerBlock) Weights() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "weights_")
+}
+
 // Intermediate returns the fitted attribute intermediate: MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated).
 func (e *TransformerBlock) Intermediate() (int64, error) {
 	return attributeScalar[int64](e.base(), "intermediate")
 }
 
-var transformerBlockInfo = &estimatorInfo{name: "TransformerBlock", fit: nil, methods: []*methodInfo{transformerBlockForwardMethod, transformerBlockStepMethod, transformerBlockBackwardMethod, transformerBlockStateDictMethod, transformerBlockParametersMethod, transformerBlockNamedParametersMethod, transformerBlockAllocateStateMethod, transformerBlockDecodeSessionMethod}, attributes: []string{"d_model", "n_kv_heads_", "head_dim_", "intermediate"}}
+var transformerBlockInfo = &estimatorInfo{name: "TransformerBlock", fit: nil, methods: []*methodInfo{transformerBlockForwardMethod, transformerBlockStepMethod, transformerBlockBackwardMethod, transformerBlockStateDictMethod, transformerBlockParametersMethod, transformerBlockNamedParametersMethod, transformerBlockAllocateStateMethod, transformerBlockDecodeSessionMethod}, attributes: []string{"d_model", "n_kv_heads_", "head_dim_", "weights_", "intermediate"}}
 
 // Mamba1DecodeSession is Token-by-token decoding on one Mamba1Block and one Mamba1State.
 //
@@ -40545,7 +41255,17 @@ func (e *Generator) NextStream(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(generatorNextStreamMethod, nil, nil, opts)
 }
 
-var generatorInfo = &estimatorInfo{name: "Generator", fit: nil, methods: []*methodInfo{generatorUniformMethod, generatorNormalMethod, generatorKaimingUniformMethod, generatorXavierUniformMethod, generatorKaimingNormalMethod, generatorXavierNormalMethod, generatorDropoutMethod, generatorDropoutBackwardMethod, generatorDropoutTensorMethod, generatorDropoutBackwardTensorMethod, generatorStateDictMethod, generatorLoadStateDictMethod, generatorNextStreamMethod}, attributes: []string{}}
+// Counter returns the fitted attribute counter_: The next stream a draw with stream=None uses.
+func (e *Generator) Counter() (int64, error) {
+	return attributeScalar[int64](e.base(), "counter_")
+}
+
+// Seed returns the fitted attribute seed_: The seed in use, as its 64 bits.
+func (e *Generator) Seed() (int64, error) {
+	return attributeScalar[int64](e.base(), "seed_")
+}
+
+var generatorInfo = &estimatorInfo{name: "Generator", fit: nil, methods: []*methodInfo{generatorUniformMethod, generatorNormalMethod, generatorKaimingUniformMethod, generatorXavierUniformMethod, generatorKaimingNormalMethod, generatorXavierNormalMethod, generatorDropoutMethod, generatorDropoutBackwardMethod, generatorDropoutTensorMethod, generatorDropoutBackwardTensorMethod, generatorStateDictMethod, generatorLoadStateDictMethod, generatorNextStreamMethod}, attributes: []string{"counter_", "seed_"}}
 
 // GCNConv is Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b.
 //
@@ -42644,6 +43364,11 @@ func (e *SGD) ClipCoef() (float64, error) {
 	return attributeScalar[float64](e.base(), "clip_coef_")
 }
 
+// StepState returns the fitted attribute step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+func (e *SGD) StepState() ([]float32, error) {
+	return attributeVector[float32](e.base(), "step_state_")
+}
+
 // NTotal returns the fitted attribute n_total: Floats in the parameter registry.
 func (e *SGD) NTotal() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_total")
@@ -42704,7 +43429,7 @@ func (e *SGD) Device() (any, error) {
 	return e.base().Param("device")
 }
 
-var sGDInfo = &estimatorInfo{name: "SGD", fit: nil, methods: []*methodInfo{sGDBindParamsMethod, sGDStepMethod, sGDStepAccumulatedMethod, sGDZeroGradMethod, sGDStateDictMethod, sGDLoadStateDictMethod, sGDParamsResidentAvailableMethod, sGDParamsToDeviceMethod, sGDParamsToHostMethod, sGDGradsToDeviceMethod, sGDGradsToHostMethod, sGDStepDeviceMethod, sGDSetLrMethod, sGDSetLrScheduleMethod, sGDSetTMethod, sGDSetExpAvgMethod, sGDSetExpAvgSqMethod, sGDParamDeviceMethod, sGDStepAllReduceMethod, sGDJoinMethod, sGDLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "momentum", "dampening", "weight_decay", "nesterov", "maximize", "accumulation_steps", "numeric_mode", "device"}}
+var sGDInfo = &estimatorInfo{name: "SGD", fit: nil, methods: []*methodInfo{sGDBindParamsMethod, sGDStepMethod, sGDStepAccumulatedMethod, sGDZeroGradMethod, sGDStateDictMethod, sGDLoadStateDictMethod, sGDParamsResidentAvailableMethod, sGDParamsToDeviceMethod, sGDParamsToHostMethod, sGDGradsToDeviceMethod, sGDGradsToHostMethod, sGDStepDeviceMethod, sGDSetLrMethod, sGDSetLrScheduleMethod, sGDSetTMethod, sGDSetExpAvgMethod, sGDSetExpAvgSqMethod, sGDParamDeviceMethod, sGDStepAllReduceMethod, sGDJoinMethod, sGDLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "step_state_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "momentum", "dampening", "weight_decay", "nesterov", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // Adam is Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
 //
@@ -43233,6 +43958,11 @@ func (e *Adam) ClipCoef() (float64, error) {
 	return attributeScalar[float64](e.base(), "clip_coef_")
 }
 
+// StepState returns the fitted attribute step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+func (e *Adam) StepState() ([]float32, error) {
+	return attributeVector[float32](e.base(), "step_state_")
+}
+
 // NTotal returns the fitted attribute n_total: Floats in the registry.
 func (e *Adam) NTotal() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_total")
@@ -43288,7 +44018,7 @@ func (e *Adam) Device() (any, error) {
 	return e.base().Param("device")
 }
 
-var adamInfo = &estimatorInfo{name: "Adam", fit: nil, methods: []*methodInfo{adamBindParamsMethod, adamStepMethod, adamStepAccumulatedMethod, adamZeroGradMethod, adamStateDictMethod, adamLoadStateDictMethod, adamParamsResidentAvailableMethod, adamParamsToDeviceMethod, adamParamsToHostMethod, adamGradsToDeviceMethod, adamGradsToHostMethod, adamStepDeviceMethod, adamSetLrMethod, adamSetLrScheduleMethod, adamSetTMethod, adamSetExpAvgMethod, adamSetExpAvgSqMethod, adamParamDeviceMethod, adamStepAllReduceMethod, adamJoinMethod, adamLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
+var adamInfo = &estimatorInfo{name: "Adam", fit: nil, methods: []*methodInfo{adamBindParamsMethod, adamStepMethod, adamStepAccumulatedMethod, adamZeroGradMethod, adamStateDictMethod, adamLoadStateDictMethod, adamParamsResidentAvailableMethod, adamParamsToDeviceMethod, adamParamsToHostMethod, adamGradsToDeviceMethod, adamGradsToHostMethod, adamStepDeviceMethod, adamSetLrMethod, adamSetLrScheduleMethod, adamSetTMethod, adamSetExpAvgMethod, adamSetExpAvgSqMethod, adamParamDeviceMethod, adamStepAllReduceMethod, adamJoinMethod, adamLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "step_state_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // AdamW is AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
 //
@@ -43817,6 +44547,11 @@ func (e *AdamW) ClipCoef() (float64, error) {
 	return attributeScalar[float64](e.base(), "clip_coef_")
 }
 
+// StepState returns the fitted attribute step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+func (e *AdamW) StepState() ([]float32, error) {
+	return attributeVector[float32](e.base(), "step_state_")
+}
+
 // NTotal returns the fitted attribute n_total: Floats in the registry.
 func (e *AdamW) NTotal() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_total")
@@ -43872,7 +44607,7 @@ func (e *AdamW) Device() (any, error) {
 	return e.base().Param("device")
 }
 
-var adamWInfo = &estimatorInfo{name: "AdamW", fit: nil, methods: []*methodInfo{adamWBindParamsMethod, adamWStepMethod, adamWStepAccumulatedMethod, adamWZeroGradMethod, adamWStateDictMethod, adamWLoadStateDictMethod, adamWParamsResidentAvailableMethod, adamWParamsToDeviceMethod, adamWParamsToHostMethod, adamWGradsToDeviceMethod, adamWGradsToHostMethod, adamWStepDeviceMethod, adamWSetLrMethod, adamWSetLrScheduleMethod, adamWSetTMethod, adamWSetExpAvgMethod, adamWSetExpAvgSqMethod, adamWParamDeviceMethod, adamWStepAllReduceMethod, adamWJoinMethod, adamWLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
+var adamWInfo = &estimatorInfo{name: "AdamW", fit: nil, methods: []*methodInfo{adamWBindParamsMethod, adamWStepMethod, adamWStepAccumulatedMethod, adamWZeroGradMethod, adamWStateDictMethod, adamWLoadStateDictMethod, adamWParamsResidentAvailableMethod, adamWParamsToDeviceMethod, adamWParamsToHostMethod, adamWGradsToDeviceMethod, adamWGradsToHostMethod, adamWStepDeviceMethod, adamWSetLrMethod, adamWSetLrScheduleMethod, adamWSetTMethod, adamWSetExpAvgMethod, adamWSetExpAvgSqMethod, adamWParamDeviceMethod, adamWStepAllReduceMethod, adamWJoinMethod, adamWLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "step_state_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "lr_schedule", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // RMSprop is RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
 //
@@ -44175,6 +44910,11 @@ func (e *RMSprop) Lr() (float64, error) {
 	return attributeScalar[float64](e.base(), "lr")
 }
 
+// StepState returns the fitted attribute step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+func (e *RMSprop) StepState() ([]float32, error) {
+	return attributeVector[float32](e.base(), "step_state_")
+}
+
 // SquareAvg returns the fitted attribute square_avg: Running average of squared gradients.
 func (e *RMSprop) SquareAvg() ([]float32, error) {
 	return attributeVector[float32](e.base(), "square_avg")
@@ -44190,7 +44930,7 @@ func (e *RMSprop) NTotal() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_total")
 }
 
-var rMSpropInfo = &estimatorInfo{name: "RMSprop", fit: nil, methods: []*methodInfo{rMSpropBindParamsMethod, rMSpropStepMethod, rMSpropStateDictMethod, rMSpropLoadStateDictMethod, rMSpropSetLrMethod, rMSpropSetLrScheduleMethod, rMSpropSetTMethod, rMSpropSetStateMethod, rMSpropStepAllReduceMethod, rMSpropJoinMethod, rMSpropLeaveMethod}, attributes: []string{"t", "lr", "resident_", "square_avg", "state", "lr_schedule", "n_total"}}
+var rMSpropInfo = &estimatorInfo{name: "RMSprop", fit: nil, methods: []*methodInfo{rMSpropBindParamsMethod, rMSpropStepMethod, rMSpropStateDictMethod, rMSpropLoadStateDictMethod, rMSpropSetLrMethod, rMSpropSetLrScheduleMethod, rMSpropSetTMethod, rMSpropSetStateMethod, rMSpropStepAllReduceMethod, rMSpropJoinMethod, rMSpropLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "square_avg", "state", "lr_schedule", "n_total"}}
 
 // Adagrad is Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.
 //
@@ -44488,6 +45228,11 @@ func (e *Adagrad) Lr() (float64, error) {
 	return attributeScalar[float64](e.base(), "lr")
 }
 
+// StepState returns the fitted attribute step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+func (e *Adagrad) StepState() ([]float32, error) {
+	return attributeVector[float32](e.base(), "step_state_")
+}
+
 // Sum returns the fitted attribute sum: Accumulated squared gradients.
 func (e *Adagrad) Sum() ([]float32, error) {
 	return attributeVector[float32](e.base(), "sum")
@@ -44498,7 +45243,7 @@ func (e *Adagrad) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var adagradInfo = &estimatorInfo{name: "Adagrad", fit: nil, methods: []*methodInfo{adagradBindParamsMethod, adagradStepMethod, adagradStateDictMethod, adagradLoadStateDictMethod, adagradSetLrMethod, adagradSetLrScheduleMethod, adagradSetTMethod, adagradSetStateMethod, adagradStepAllReduceMethod, adagradJoinMethod, adagradLeaveMethod}, attributes: []string{"t", "lr", "resident_", "sum", "state", "lr_schedule"}}
+var adagradInfo = &estimatorInfo{name: "Adagrad", fit: nil, methods: []*methodInfo{adagradBindParamsMethod, adagradStepMethod, adagradStateDictMethod, adagradLoadStateDictMethod, adagradSetLrMethod, adagradSetLrScheduleMethod, adagradSetTMethod, adagradSetStateMethod, adagradStepAllReduceMethod, adagradJoinMethod, adagradLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "sum", "state", "lr_schedule"}}
 
 // Lion is Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
 //
@@ -44786,6 +45531,11 @@ func (e *Lion) Lr() (float64, error) {
 	return attributeScalar[float64](e.base(), "lr")
 }
 
+// StepState returns the fitted attribute step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+func (e *Lion) StepState() ([]float32, error) {
+	return attributeVector[float32](e.base(), "step_state_")
+}
+
 // ExpAvg returns the fitted attribute exp_avg: Momentum buffer.
 func (e *Lion) ExpAvg() ([]float32, error) {
 	return attributeVector[float32](e.base(), "exp_avg")
@@ -44796,7 +45546,7 @@ func (e *Lion) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var lionInfo = &estimatorInfo{name: "Lion", fit: nil, methods: []*methodInfo{lionBindParamsMethod, lionStepMethod, lionStateDictMethod, lionLoadStateDictMethod, lionSetLrMethod, lionSetLrScheduleMethod, lionSetTMethod, lionSetStateMethod, lionStepAllReduceMethod, lionJoinMethod, lionLeaveMethod}, attributes: []string{"t", "lr", "resident_", "exp_avg", "state", "lr_schedule"}}
+var lionInfo = &estimatorInfo{name: "Lion", fit: nil, methods: []*methodInfo{lionBindParamsMethod, lionStepMethod, lionStateDictMethod, lionLoadStateDictMethod, lionSetLrMethod, lionSetLrScheduleMethod, lionSetTMethod, lionSetStateMethod, lionStepAllReduceMethod, lionJoinMethod, lionLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "exp_avg", "state", "lr_schedule"}}
 
 // Adafactor is Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
 //
@@ -45078,12 +45828,17 @@ func (e *Adafactor) Lr() (float64, error) {
 	return attributeScalar[float64](e.base(), "lr")
 }
 
+// StepState returns the fitted attribute step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+func (e *Adafactor) StepState() ([]float32, error) {
+	return attributeVector[float32](e.base(), "step_state_")
+}
+
 // State returns the fitted attribute state: Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector.
 func (e *Adafactor) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var adafactorInfo = &estimatorInfo{name: "Adafactor", fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorSetLrMethod, adafactorSetLrScheduleMethod, adafactorSetTMethod, adafactorStateDictMethod, adafactorStateItemsMethod, adafactorStepAllReduceMethod, adafactorJoinMethod, adafactorLeaveMethod}, attributes: []string{"t", "lr", "resident_", "state", "lr_schedule"}}
+var adafactorInfo = &estimatorInfo{name: "Adafactor", fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorSetLrMethod, adafactorSetLrScheduleMethod, adafactorSetTMethod, adafactorStateDictMethod, adafactorStateItemsMethod, adafactorStepAllReduceMethod, adafactorJoinMethod, adafactorLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state", "lr_schedule"}}
 
 // LAMB is LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
 //
@@ -45420,6 +46175,11 @@ func (e *LAMB) Lr() (float64, error) {
 	return attributeScalar[float64](e.base(), "lr")
 }
 
+// StepState returns the fitted attribute step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+func (e *LAMB) StepState() ([]float32, error) {
+	return attributeVector[float32](e.base(), "step_state_")
+}
+
 // Flags returns the fitted attribute flags: bit0 trust_clip, bit1 always_adapt, bit2 grad_averaging, bit3 bias_correction, bit4 the global gradient-norm clip.
 func (e *LAMB) Flags() (int64, error) {
 	return attributeScalar[int64](e.base(), "flags")
@@ -45430,7 +46190,7 @@ func (e *LAMB) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var lAMBInfo = &estimatorInfo{name: "LAMB", fit: nil, methods: []*methodInfo{lAMBBindParamsMethod, lAMBStepMethod, lAMBStateDictMethod, lAMBLoadStateDictMethod, lAMBSetLrMethod, lAMBSetLrScheduleMethod, lAMBSetTMethod, lAMBSetFlagsMethod, lAMBSetStateMethod, lAMBStepAllReduceMethod, lAMBJoinMethod, lAMBLeaveMethod}, attributes: []string{"t", "lr", "resident_", "flags", "state", "lr_schedule"}}
+var lAMBInfo = &estimatorInfo{name: "LAMB", fit: nil, methods: []*methodInfo{lAMBBindParamsMethod, lAMBStepMethod, lAMBStateDictMethod, lAMBLoadStateDictMethod, lAMBSetLrMethod, lAMBSetLrScheduleMethod, lAMBSetTMethod, lAMBSetFlagsMethod, lAMBSetStateMethod, lAMBStepAllReduceMethod, lAMBJoinMethod, lAMBLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "flags", "state", "lr_schedule"}}
 
 // Adamax is Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
 //
@@ -45723,12 +46483,17 @@ func (e *Adamax) Lr() (float64, error) {
 	return attributeScalar[float64](e.base(), "lr")
 }
 
+// StepState returns the fitted attribute step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+func (e *Adamax) StepState() ([]float32, error) {
+	return attributeVector[float32](e.base(), "step_state_")
+}
+
 // State returns the fitted attribute state: The state buffers.
 func (e *Adamax) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var adamaxInfo = &estimatorInfo{name: "Adamax", fit: nil, methods: []*methodInfo{adamaxBindParamsMethod, adamaxStepMethod, adamaxStateDictMethod, adamaxLoadStateDictMethod, adamaxSetLrMethod, adamaxSetLrScheduleMethod, adamaxSetTMethod, adamaxSetStateMethod, adamaxStepAllReduceMethod, adamaxJoinMethod, adamaxLeaveMethod}, attributes: []string{"t", "lr", "resident_", "state", "lr_schedule"}}
+var adamaxInfo = &estimatorInfo{name: "Adamax", fit: nil, methods: []*methodInfo{adamaxBindParamsMethod, adamaxStepMethod, adamaxStateDictMethod, adamaxLoadStateDictMethod, adamaxSetLrMethod, adamaxSetLrScheduleMethod, adamaxSetTMethod, adamaxSetStateMethod, adamaxStepAllReduceMethod, adamaxJoinMethod, adamaxLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state", "lr_schedule"}}
 
 // NAdam is NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
 //
@@ -46031,12 +46796,17 @@ func (e *NAdam) Lr() (float64, error) {
 	return attributeScalar[float64](e.base(), "lr")
 }
 
+// StepState returns the fitted attribute step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+func (e *NAdam) StepState() ([]float32, error) {
+	return attributeVector[float32](e.base(), "step_state_")
+}
+
 // State returns the fitted attribute state: The state buffers.
 func (e *NAdam) State() ([]float32, error) {
 	return attributeVector[float32](e.base(), "state")
 }
 
-var nAdamInfo = &estimatorInfo{name: "NAdam", fit: nil, methods: []*methodInfo{nAdamBindParamsMethod, nAdamStepMethod, nAdamStateDictMethod, nAdamLoadStateDictMethod, nAdamSetLrMethod, nAdamSetLrScheduleMethod, nAdamSetTMethod, nAdamSetStateMethod, nAdamStepAllReduceMethod, nAdamJoinMethod, nAdamLeaveMethod}, attributes: []string{"t", "lr", "resident_", "state", "lr_schedule"}}
+var nAdamInfo = &estimatorInfo{name: "NAdam", fit: nil, methods: []*methodInfo{nAdamBindParamsMethod, nAdamStepMethod, nAdamStateDictMethod, nAdamLoadStateDictMethod, nAdamSetLrMethod, nAdamSetLrScheduleMethod, nAdamSetTMethod, nAdamSetStateMethod, nAdamStepAllReduceMethod, nAdamJoinMethod, nAdamLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state", "lr_schedule"}}
 
 // GradScaler is Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale.
 //
@@ -46388,7 +47158,27 @@ func GradScalerLoadStateDictState(v Value) CallOption {
 	return Keyword("state", v)
 }
 
-var gradScalerInfo = &estimatorInfo{name: "GradScaler", fit: nil, methods: []*methodInfo{gradScalerScaleMethod, gradScalerUnscaleMethod, gradScalerStepMethod, gradScalerUpdateMethod, gradScalerGetScaleMethod, gradScalerGetGrowthFactorMethod, gradScalerGetBackoffFactorMethod, gradScalerGetGrowthIntervalMethod, gradScalerIsEnabledMethod, gradScalerSetGrowthFactorMethod, gradScalerSetBackoffFactorMethod, gradScalerSetGrowthIntervalMethod, gradScalerStateDictMethod, gradScalerLoadStateDictMethod}, attributes: []string{}}
+// GrowthFactor returns the fitted attribute _growth_factor: The current growth factor.
+func (e *GradScaler) GrowthFactor() (float64, error) {
+	return attributeScalar[float64](e.base(), "_growth_factor")
+}
+
+// BackoffFactor returns the fitted attribute _backoff_factor: The current backoff factor.
+func (e *GradScaler) BackoffFactor() (float64, error) {
+	return attributeScalar[float64](e.base(), "_backoff_factor")
+}
+
+// GrowthInterval returns the fitted attribute _growth_interval: The current growth interval.
+func (e *GradScaler) GrowthInterval() (int64, error) {
+	return attributeScalar[int64](e.base(), "_growth_interval")
+}
+
+// GrowthTracker returns the fitted attribute _growth_tracker: Consecutive steps without an inf or NaN gradient.
+func (e *GradScaler) GrowthTracker() (int64, error) {
+	return attributeScalar[int64](e.base(), "_growth_tracker")
+}
+
+var gradScalerInfo = &estimatorInfo{name: "GradScaler", fit: nil, methods: []*methodInfo{gradScalerScaleMethod, gradScalerUnscaleMethod, gradScalerStepMethod, gradScalerUpdateMethod, gradScalerGetScaleMethod, gradScalerGetGrowthFactorMethod, gradScalerGetBackoffFactorMethod, gradScalerGetGrowthIntervalMethod, gradScalerIsEnabledMethod, gradScalerSetGrowthFactorMethod, gradScalerSetBackoffFactorMethod, gradScalerSetGrowthIntervalMethod, gradScalerStateDictMethod, gradScalerLoadStateDictMethod}, attributes: []string{"_scale", "_growth_factor", "_backoff_factor", "_growth_interval", "_growth_tracker", "_enabled"}}
 
 // ParamGroup is One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides.
 //
@@ -48874,7 +49664,12 @@ func (e *Sequential) GradScalerState() ([]float64, error) {
 	return attributeVector[float64](e.base(), "grad_scaler_state_")
 }
 
-var sequentialInfo = &estimatorInfo{name: "Sequential", fit: sequentialFitMethod, methods: []*methodInfo{sequentialResidualBlockMethod, sequentialParallelMethod, sequentialGatedMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialLayersMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialEvaluateMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialToMethod, sequentialSaveCheckpointMethod, sequentialExportMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_"}}
+// FitForm returns the fitted attribute fit_form_: The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions.
+func (e *Sequential) FitForm() ([]float64, error) {
+	return attributeVector[float64](e.base(), "fit_form_")
+}
+
+var sequentialInfo = &estimatorInfo{name: "Sequential", fit: sequentialFitMethod, methods: []*methodInfo{sequentialResidualBlockMethod, sequentialParallelMethod, sequentialGatedMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialLayersMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialEvaluateMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialToMethod, sequentialSaveCheckpointMethod, sequentialExportMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_"}}
 
 // Session is Device tensors and the native operations that combine them: every operation takes tensor ids and returns the id of a new tensor; nothing is copied back to the host until numpy, scalar or grad.
 //
@@ -57398,7 +58193,57 @@ func (e *Program) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-var programInfo = &estimatorInfo{name: "Program", fit: programFitMethod, methods: []*methodInfo{programRunMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programFreeMethod, programDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_"}}
+// GraphCode returns the fitted attribute _graph_code: The operation code of each node of the captured graph.
+func (e *Program) GraphCode() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_code")
+}
+
+// GraphArgOffsets returns the fitted attribute _graph_arg_offsets: The offsets of each node's arguments in the argument list.
+func (e *Program) GraphArgOffsets() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_arg_offsets")
+}
+
+// GraphArgs returns the fitted attribute _graph_args: The argument references of the graph's nodes.
+func (e *Program) GraphArgs() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_args")
+}
+
+// GraphIntOffsets returns the fitted attribute _graph_int_offsets: The offsets of each node's integer attributes.
+func (e *Program) GraphIntOffsets() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_int_offsets")
+}
+
+// GraphInts returns the fitted attribute _graph_ints: The integer attributes of the graph's nodes.
+func (e *Program) GraphInts() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_ints")
+}
+
+// GraphFloatOffsets returns the fitted attribute _graph_float_offsets: The offsets of each node's float attributes.
+func (e *Program) GraphFloatOffsets() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_float_offsets")
+}
+
+// GraphFloats returns the fitted attribute _graph_floats: The float attributes of the graph's nodes.
+func (e *Program) GraphFloats() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_graph_floats")
+}
+
+// GraphOutputs returns the fitted attribute _graph_outputs: The value references of the graph's outputs.
+func (e *Program) GraphOutputs() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_outputs")
+}
+
+// GraphSignature returns the fitted attribute _graph_signature: The input, parameter and output descriptors of the graph.
+func (e *Program) GraphSignature() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_signature")
+}
+
+// Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order.
+func (e *Program) Parameters() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_parameters")
+}
+
+var programInfo = &estimatorInfo{name: "Program", fit: programFitMethod, methods: []*methodInfo{programRunMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programFreeMethod, programDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
 
 // ImportedProgram is A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
 //
@@ -58137,7 +58982,57 @@ func (e *ImportedProgram) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", fit: importedProgramFitMethod, methods: []*methodInfo{importedProgramRunMethod, importedProgramRunTorchMethod, importedProgramFreeMethod, importedProgramIoMethod, importedProgramInspectMethod, importedProgramProfileMethod, importedProgramRunIfMethod, importedProgramRunDynamicMethod, importedProgramVjpIfMethod, importedProgramVjpWhileMethod, importedProgramWhileLoopMethod, importedProgramDecodeMethod, importedProgramFitMethod, importedProgramFitIfMethod, importedProgramPartitionMethod, importedProgramDistributeMethod, importedProgramSaveControlMethod, importedProgramSaveTrainingMethod, importedProgramDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_"}}
+// GraphCode returns the fitted attribute _graph_code: The operation code of each node of the captured graph.
+func (e *ImportedProgram) GraphCode() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_code")
+}
+
+// GraphArgOffsets returns the fitted attribute _graph_arg_offsets: The offsets of each node's arguments in the argument list.
+func (e *ImportedProgram) GraphArgOffsets() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_arg_offsets")
+}
+
+// GraphArgs returns the fitted attribute _graph_args: The argument references of the graph's nodes.
+func (e *ImportedProgram) GraphArgs() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_args")
+}
+
+// GraphIntOffsets returns the fitted attribute _graph_int_offsets: The offsets of each node's integer attributes.
+func (e *ImportedProgram) GraphIntOffsets() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_int_offsets")
+}
+
+// GraphInts returns the fitted attribute _graph_ints: The integer attributes of the graph's nodes.
+func (e *ImportedProgram) GraphInts() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_ints")
+}
+
+// GraphFloatOffsets returns the fitted attribute _graph_float_offsets: The offsets of each node's float attributes.
+func (e *ImportedProgram) GraphFloatOffsets() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_float_offsets")
+}
+
+// GraphFloats returns the fitted attribute _graph_floats: The float attributes of the graph's nodes.
+func (e *ImportedProgram) GraphFloats() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_graph_floats")
+}
+
+// GraphOutputs returns the fitted attribute _graph_outputs: The value references of the graph's outputs.
+func (e *ImportedProgram) GraphOutputs() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_outputs")
+}
+
+// GraphSignature returns the fitted attribute _graph_signature: The input, parameter and output descriptors of the graph.
+func (e *ImportedProgram) GraphSignature() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_signature")
+}
+
+// Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order.
+func (e *ImportedProgram) Parameters() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_parameters")
+}
+
+var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", fit: importedProgramFitMethod, methods: []*methodInfo{importedProgramRunMethod, importedProgramRunTorchMethod, importedProgramFreeMethod, importedProgramIoMethod, importedProgramInspectMethod, importedProgramProfileMethod, importedProgramRunIfMethod, importedProgramRunDynamicMethod, importedProgramVjpIfMethod, importedProgramVjpWhileMethod, importedProgramWhileLoopMethod, importedProgramDecodeMethod, importedProgramFitMethod, importedProgramFitIfMethod, importedProgramPartitionMethod, importedProgramDistributeMethod, importedProgramSaveControlMethod, importedProgramSaveTrainingMethod, importedProgramDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
 
 // GraphIR is The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
 //
@@ -58400,7 +59295,82 @@ func (e *DistributedProgram) Residency(opts ...CallOption) (*AdmitResult, error)
 	return e.base().callAdmit(distributedProgramResidencyMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "int"}, {kind: "data"}, {kind: "data"}, {kind: "int"}, {kind: "data"}}, opts)
 }
 
-var distributedProgramInfo = &estimatorInfo{name: "DistributedProgram", fit: distributedProgramFitMethod, methods: []*methodInfo{distributedProgramFitMethod, distributedProgramRunMethod, distributedProgramStateMethod, distributedProgramJoinMethod, distributedProgramLeaveMethod, distributedProgramResidencyMethod}, attributes: []string{}}
+// GraphCode returns the fitted attribute _graph_code: The operation code of each node of the captured graph.
+func (e *DistributedProgram) GraphCode() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_code")
+}
+
+// GraphArgOffsets returns the fitted attribute _graph_arg_offsets: The offsets of each node's arguments in the argument list.
+func (e *DistributedProgram) GraphArgOffsets() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_arg_offsets")
+}
+
+// GraphArgs returns the fitted attribute _graph_args: The argument references of the graph's nodes.
+func (e *DistributedProgram) GraphArgs() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_args")
+}
+
+// GraphIntOffsets returns the fitted attribute _graph_int_offsets: The offsets of each node's integer attributes.
+func (e *DistributedProgram) GraphIntOffsets() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_int_offsets")
+}
+
+// GraphInts returns the fitted attribute _graph_ints: The integer attributes of the graph's nodes.
+func (e *DistributedProgram) GraphInts() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_ints")
+}
+
+// GraphFloatOffsets returns the fitted attribute _graph_float_offsets: The offsets of each node's float attributes.
+func (e *DistributedProgram) GraphFloatOffsets() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_float_offsets")
+}
+
+// GraphFloats returns the fitted attribute _graph_floats: The float attributes of the graph's nodes.
+func (e *DistributedProgram) GraphFloats() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_graph_floats")
+}
+
+// GraphOutputs returns the fitted attribute _graph_outputs: The value references of the graph's outputs.
+func (e *DistributedProgram) GraphOutputs() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_outputs")
+}
+
+// GraphSignature returns the fitted attribute _graph_signature: The input, parameter and output descriptors of the graph.
+func (e *DistributedProgram) GraphSignature() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_signature")
+}
+
+// OptimizerInts returns the fitted attribute _optimizer_ints: The optimizer's integer settings.
+func (e *DistributedProgram) OptimizerInts() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_optimizer_ints")
+}
+
+// OptimizerFloats returns the fitted attribute _optimizer_floats: The optimizer's float settings.
+func (e *DistributedProgram) OptimizerFloats() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_optimizer_floats")
+}
+
+// TrainCounters returns the fitted attribute _train_counters: The epoch, step, seed, logical shard count and next batch row.
+func (e *DistributedProgram) TrainCounters() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_train_counters")
+}
+
+// Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order.
+func (e *DistributedProgram) Parameters() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_parameters")
+}
+
+// FirstMoments returns the fitted attribute _first_moments: The optimizer's first moment of each parameter.
+func (e *DistributedProgram) FirstMoments() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_first_moments")
+}
+
+// SecondMoments returns the fitted attribute _second_moments: The optimizer's second moment of each parameter.
+func (e *DistributedProgram) SecondMoments() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_second_moments")
+}
+
+var distributedProgramInfo = &estimatorInfo{name: "DistributedProgram", fit: distributedProgramFitMethod, methods: []*methodInfo{distributedProgramFitMethod, distributedProgramRunMethod, distributedProgramStateMethod, distributedProgramJoinMethod, distributedProgramLeaveMethod, distributedProgramResidencyMethod}, attributes: []string{"_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_optimizer_ints", "_optimizer_floats", "_train_counters", "_parameters", "_first_moments", "_second_moments"}}
 
 // PartitionedProgram is A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned.
 //
@@ -58529,7 +59499,82 @@ func (e *PartitionedProgram) Profile(opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
-var partitionedProgramInfo = &estimatorInfo{name: "PartitionedProgram", fit: partitionedProgramFitMethod, methods: []*methodInfo{partitionedProgramFitMethod, partitionedProgramRunMethod, partitionedProgramStateMethod, partitionedProgramResidencyMethod, partitionedProgramProfileMethod}, attributes: []string{}}
+// GraphCode returns the fitted attribute _graph_code: The operation code of each node of the partitioned graph.
+func (e *PartitionedProgram) GraphCode() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_code")
+}
+
+// GraphArgOffsets returns the fitted attribute _graph_arg_offsets: The offsets of each node's arguments in the argument list.
+func (e *PartitionedProgram) GraphArgOffsets() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_arg_offsets")
+}
+
+// GraphArgs returns the fitted attribute _graph_args: The argument references of the graph's nodes.
+func (e *PartitionedProgram) GraphArgs() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_args")
+}
+
+// GraphIntOffsets returns the fitted attribute _graph_int_offsets: The offsets of each node's integer attributes.
+func (e *PartitionedProgram) GraphIntOffsets() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_int_offsets")
+}
+
+// GraphInts returns the fitted attribute _graph_ints: The integer attributes of the graph's nodes.
+func (e *PartitionedProgram) GraphInts() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_ints")
+}
+
+// GraphFloatOffsets returns the fitted attribute _graph_float_offsets: The offsets of each node's float attributes.
+func (e *PartitionedProgram) GraphFloatOffsets() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_float_offsets")
+}
+
+// GraphFloats returns the fitted attribute _graph_floats: The float attributes of the graph's nodes.
+func (e *PartitionedProgram) GraphFloats() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_graph_floats")
+}
+
+// GraphOutputs returns the fitted attribute _graph_outputs: The value references of the graph's outputs.
+func (e *PartitionedProgram) GraphOutputs() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_outputs")
+}
+
+// GraphSignature returns the fitted attribute _graph_signature: The input, parameter and output descriptors of the graph.
+func (e *PartitionedProgram) GraphSignature() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_graph_signature")
+}
+
+// OptimizerInts returns the fitted attribute _optimizer_ints: The optimizer's integer settings.
+func (e *PartitionedProgram) OptimizerInts() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_optimizer_ints")
+}
+
+// OptimizerFloats returns the fitted attribute _optimizer_floats: The optimizer's float settings.
+func (e *PartitionedProgram) OptimizerFloats() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_optimizer_floats")
+}
+
+// TrainCounters returns the fitted attribute _train_counters: The epoch, step, seed, stage count, tensor shard count and microbatch count.
+func (e *PartitionedProgram) TrainCounters() ([]int64, error) {
+	return attributeVector[int64](e.base(), "_train_counters")
+}
+
+// Parameters returns the fitted attribute _parameters: The values of the program's parameters, in plan order.
+func (e *PartitionedProgram) Parameters() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_parameters")
+}
+
+// FirstMoments returns the fitted attribute _first_moments: The optimizer's first moment of each parameter.
+func (e *PartitionedProgram) FirstMoments() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_first_moments")
+}
+
+// SecondMoments returns the fitted attribute _second_moments: The optimizer's second moment of each parameter.
+func (e *PartitionedProgram) SecondMoments() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_second_moments")
+}
+
+var partitionedProgramInfo = &estimatorInfo{name: "PartitionedProgram", fit: partitionedProgramFitMethod, methods: []*methodInfo{partitionedProgramFitMethod, partitionedProgramRunMethod, partitionedProgramStateMethod, partitionedProgramResidencyMethod, partitionedProgramProfileMethod}, attributes: []string{"_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_optimizer_ints", "_optimizer_floats", "_train_counters", "_parameters", "_first_moments", "_second_moments"}}
 
 // BatchSource is Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit.
 //
@@ -58807,12 +59852,37 @@ func (e *ParallelForestPredictor) NEstimators() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_estimators_")
 }
 
+// Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
+func (e *ParallelForestPredictor) Offsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *ParallelForestPredictor) Colid() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *ParallelForestPredictor) Quesval() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_quesval")
+}
+
+// LeftChild returns the fitted attribute _left_child: Each node's left child (int32; a leaf has none).
+func (e *ParallelForestPredictor) LeftChild() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_left_child")
+}
+
+// Leaves returns the fitted attribute _leaves: Each node's leaf values, nodes x outputs (float32).
+func (e *ParallelForestPredictor) Leaves() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_leaves")
+}
+
 // Classes returns the fitted attribute classes_: Class labels (classifiers only). Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *ParallelForestPredictor) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
 
-var parallelForestPredictorInfo = &estimatorInfo{name: "ParallelForestPredictor", fit: nil, methods: []*methodInfo{parallelForestPredictorPredictMethod, parallelForestPredictorPredictProbaMethod}, attributes: []string{"n_features_in_", "n_estimators_", "classes_"}}
+var parallelForestPredictorInfo = &estimatorInfo{name: "ParallelForestPredictor", fit: nil, methods: []*methodInfo{parallelForestPredictorPredictMethod, parallelForestPredictorPredictProbaMethod}, attributes: []string{"n_features_in_", "n_estimators_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "classes_"}}
 
 // ParallelQueries is Answer neighbor and density queries of one fitted neighbors or KernelDensity estimator with the query rows spread across GPUs; the answers are the estimator's own.
 //
@@ -59134,7 +60204,7 @@ func (e *DistributedIVFIndex) Devices() ([]int64, error) {
 	return attributeVector[int64](e.base(), "devices")
 }
 
-var distributedIVFIndexInfo = &estimatorInfo{name: "DistributedIVFIndex", fit: nil, methods: []*methodInfo{distributedIVFIndexSearchMethod}, attributes: []string{"n_candidates_", "n_features_in_", "n_neighbors", "metric_code_", "devices"}}
+var distributedIVFIndexInfo = &estimatorInfo{name: "DistributedIVFIndex", fit: nil, methods: []*methodInfo{distributedIVFIndexSearchMethod}, attributes: []string{"n_candidates_", "n_features_in_", "n_neighbors", "metric_code_", "devices", "_index_sha256"}}
 
 // PLSRegression is Partial least squares regression.
 //
@@ -59351,6 +60421,21 @@ func (e *PLSRegression) XRotations() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "x_rotations_")
 }
 
+// XMean returns the fitted attribute _x_mean: The column means of the training X (scikit-learn's private _x_mean).
+func (e *PLSRegression) XMean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_x_mean")
+}
+
+// XStd returns the fitted attribute _x_std: The column scales of the training X (scikit-learn's private _x_std).
+func (e *PLSRegression) XStd() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_x_std")
+}
+
+// YStd returns the fitted attribute _y_std: The column scales of the training Y (scikit-learn's private _y_std).
+func (e *PLSRegression) YStd() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_y_std")
+}
+
 // YRotations returns the fitted attribute y_rotations_: The projection matrix of Y.
 func (e *PLSRegression) YRotations() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "y_rotations_")
@@ -59376,7 +60461,7 @@ func (e *PLSRegression) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var pLSRegressionInfo = &estimatorInfo{name: "PLSRegression", fit: pLSRegressionFitMethod, methods: []*methodInfo{pLSRegressionFitMethod, pLSRegressionPredictMethod, pLSRegressionTransformMethod, pLSRegressionInverseTransformMethod, pLSRegressionScoreMethod, pLSRegressionFitTransformMethod, pLSRegressionGetFeatureNamesOutMethod}, attributes: []string{"coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "x_scores_", "y_scores_", "n_iter_", "n_features_in_"}}
+var pLSRegressionInfo = &estimatorInfo{name: "PLSRegression", fit: pLSRegressionFitMethod, methods: []*methodInfo{pLSRegressionFitMethod, pLSRegressionPredictMethod, pLSRegressionTransformMethod, pLSRegressionInverseTransformMethod, pLSRegressionScoreMethod, pLSRegressionFitTransformMethod, pLSRegressionGetFeatureNamesOutMethod}, attributes: []string{"coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "_x_mean", "_x_std", "_y_std", "y_rotations_", "x_scores_", "y_scores_", "n_iter_", "n_features_in_"}}
 
 // PLSCanonical is Partial least squares in canonical form.
 //
@@ -59598,6 +60683,21 @@ func (e *PLSCanonical) XRotations() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "x_rotations_")
 }
 
+// XMean returns the fitted attribute _x_mean: The column means of the training X (scikit-learn's private _x_mean).
+func (e *PLSCanonical) XMean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_x_mean")
+}
+
+// XStd returns the fitted attribute _x_std: The column scales of the training X (scikit-learn's private _x_std).
+func (e *PLSCanonical) XStd() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_x_std")
+}
+
+// YStd returns the fitted attribute _y_std: The column scales of the training Y (scikit-learn's private _y_std).
+func (e *PLSCanonical) YStd() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_y_std")
+}
+
 // YRotations returns the fitted attribute y_rotations_: The projection matrix of Y.
 func (e *PLSCanonical) YRotations() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "y_rotations_")
@@ -59613,7 +60713,7 @@ func (e *PLSCanonical) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var pLSCanonicalInfo = &estimatorInfo{name: "PLSCanonical", fit: pLSCanonicalFitMethod, methods: []*methodInfo{pLSCanonicalFitMethod, pLSCanonicalPredictMethod, pLSCanonicalTransformMethod, pLSCanonicalInverseTransformMethod, pLSCanonicalScoreMethod, pLSCanonicalFitTransformMethod, pLSCanonicalGetFeatureNamesOutMethod}, attributes: []string{"coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "n_iter_", "n_features_in_"}}
+var pLSCanonicalInfo = &estimatorInfo{name: "PLSCanonical", fit: pLSCanonicalFitMethod, methods: []*methodInfo{pLSCanonicalFitMethod, pLSCanonicalPredictMethod, pLSCanonicalTransformMethod, pLSCanonicalInverseTransformMethod, pLSCanonicalScoreMethod, pLSCanonicalFitTransformMethod, pLSCanonicalGetFeatureNamesOutMethod}, attributes: []string{"coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "_x_mean", "_x_std", "_y_std", "y_rotations_", "n_iter_", "n_features_in_"}}
 
 // CCA is Canonical correlation analysis.
 //
@@ -59830,6 +60930,21 @@ func (e *CCA) XRotations() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "x_rotations_")
 }
 
+// XMean returns the fitted attribute _x_mean: The column means of the training X (scikit-learn's private _x_mean).
+func (e *CCA) XMean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_x_mean")
+}
+
+// XStd returns the fitted attribute _x_std: The column scales of the training X (scikit-learn's private _x_std).
+func (e *CCA) XStd() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_x_std")
+}
+
+// YStd returns the fitted attribute _y_std: The column scales of the training Y (scikit-learn's private _y_std).
+func (e *CCA) YStd() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_y_std")
+}
+
 // YRotations returns the fitted attribute y_rotations_: The projection matrix of Y.
 func (e *CCA) YRotations() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "y_rotations_")
@@ -59845,7 +60960,7 @@ func (e *CCA) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var cCAInfo = &estimatorInfo{name: "CCA", fit: cCAFitMethod, methods: []*methodInfo{cCAFitMethod, cCAPredictMethod, cCATransformMethod, cCAInverseTransformMethod, cCAScoreMethod, cCAFitTransformMethod, cCAGetFeatureNamesOutMethod}, attributes: []string{"coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_", "n_iter_", "n_features_in_"}}
+var cCAInfo = &estimatorInfo{name: "CCA", fit: cCAFitMethod, methods: []*methodInfo{cCAFitMethod, cCAPredictMethod, cCATransformMethod, cCAInverseTransformMethod, cCAScoreMethod, cCAFitTransformMethod, cCAGetFeatureNamesOutMethod}, attributes: []string{"coef_", "intercept_", "x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "_x_mean", "_x_std", "_y_std", "y_rotations_", "n_iter_", "n_features_in_"}}
 
 // RobustScaler is Scale features by the median and the interquantile range.
 //
@@ -60686,7 +61801,12 @@ func (e *QuantileTransformer) References() ([]float32, error) {
 	return attributeVector[float32](e.base(), "references_")
 }
 
-var quantileTransformerInfo = &estimatorInfo{name: "QuantileTransformer", fit: quantileTransformerFitMethod, methods: []*methodInfo{quantileTransformerFitMethod, quantileTransformerTransformMethod, quantileTransformerFitTransformMethod, quantileTransformerInverseTransformMethod, quantileTransformerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "n_quantiles_", "quantiles_", "references_"}}
+// QuantilesByColumn returns the fitted attribute quantiles_by_column_: The quantiles transform reads, column by column, flat.
+func (e *QuantileTransformer) QuantilesByColumn() ([]float32, error) {
+	return attributeVector[float32](e.base(), "quantiles_by_column_")
+}
+
+var quantileTransformerInfo = &estimatorInfo{name: "QuantileTransformer", fit: quantileTransformerFitMethod, methods: []*methodInfo{quantileTransformerFitMethod, quantileTransformerTransformMethod, quantileTransformerFitTransformMethod, quantileTransformerInverseTransformMethod, quantileTransformerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "n_quantiles_", "quantiles_", "references_", "quantiles_by_column_"}}
 
 // PowerTransformer is Apply a power transform per feature to make the data more Gaussian.
 //
@@ -60822,7 +61942,27 @@ func (e *PowerTransformer) Lambdas() ([]float32, error) {
 	return attributeVector[float32](e.base(), "lambdas_")
 }
 
-var powerTransformerInfo = &estimatorInfo{name: "PowerTransformer", fit: powerTransformerFitMethod, methods: []*methodInfo{powerTransformerFitMethod, powerTransformerTransformMethod, powerTransformerFitTransformMethod, powerTransformerInverseTransformMethod, powerTransformerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "lambdas_"}}
+// ScalerMean returns the fitted attribute scaler_mean_: Mean of each transformed column (standardize=True; empty otherwise).
+func (e *PowerTransformer) ScalerMean() ([]float32, error) {
+	return attributeVector[float32](e.base(), "scaler_mean_")
+}
+
+// ScalerScale returns the fitted attribute scaler_scale_: Standard deviation of each transformed column (standardize=True; empty otherwise).
+func (e *PowerTransformer) ScalerScale() ([]float32, error) {
+	return attributeVector[float32](e.base(), "scaler_scale_")
+}
+
+// Anchor returns the fitted attribute anchor_: Per-column anchor of the power transform.
+func (e *PowerTransformer) Anchor() ([]float32, error) {
+	return attributeVector[float32](e.base(), "anchor_")
+}
+
+// AnchorKind returns the fitted attribute anchor_kind_: Per-column anchor kind of the power transform.
+func (e *PowerTransformer) AnchorKind() ([]float32, error) {
+	return attributeVector[float32](e.base(), "anchor_kind_")
+}
+
+var powerTransformerInfo = &estimatorInfo{name: "PowerTransformer", fit: powerTransformerFitMethod, methods: []*methodInfo{powerTransformerFitMethod, powerTransformerTransformMethod, powerTransformerFitTransformMethod, powerTransformerInverseTransformMethod, powerTransformerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "lambdas_", "scaler_mean_", "scaler_scale_", "anchor_", "anchor_kind_"}}
 
 // SimpleImputer is Replace missing values with a per-column statistic.
 //
@@ -60972,7 +62112,22 @@ func (e *SimpleImputer) Statistics() ([]float32, error) {
 	return attributeVector[float32](e.base(), "statistics_")
 }
 
-var simpleImputerInfo = &estimatorInfo{name: "SimpleImputer", fit: simpleImputerFitMethod, methods: []*methodInfo{simpleImputerFitMethod, simpleImputerTransformMethod, simpleImputerFitTransformMethod, simpleImputerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "statistics_"}}
+// FillValues returns the fitted attribute fill_values_: The value transform writes into each column's missing entries.
+func (e *SimpleImputer) FillValues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "fill_values_")
+}
+
+// KeptFeatures returns the fitted attribute kept_features_: The columns transform keeps.
+func (e *SimpleImputer) KeptFeatures() ([]float32, error) {
+	return attributeVector[float32](e.base(), "kept_features_")
+}
+
+// IndicatorFeatures returns the fitted attribute indicator_features_: The columns with a missing-indicator output (add_indicator=True).
+func (e *SimpleImputer) IndicatorFeatures() ([]float32, error) {
+	return attributeVector[float32](e.base(), "indicator_features_")
+}
+
+var simpleImputerInfo = &estimatorInfo{name: "SimpleImputer", fit: simpleImputerFitMethod, methods: []*methodInfo{simpleImputerFitMethod, simpleImputerTransformMethod, simpleImputerFitTransformMethod, simpleImputerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "statistics_", "fill_values_", "kept_features_", "indicator_features_"}}
 
 // KBinsDiscretizer is Bin continuous features into intervals.
 //
@@ -61474,7 +62629,17 @@ func (e *OrdinalEncoder) Categories() ([]float32, error) {
 	return attributeVector[float32](e.base(), "categories_")
 }
 
-var ordinalEncoderInfo = &estimatorInfo{name: "OrdinalEncoder", fit: ordinalEncoderFitMethod, methods: []*methodInfo{ordinalEncoderFitMethod, ordinalEncoderTransformMethod, ordinalEncoderFitTransformMethod, ordinalEncoderInverseTransformMethod, ordinalEncoderGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "categories_"}}
+// InfrequentGroups returns the fitted attribute infrequent_groups_: The infrequent grouping of each column's categories, flat.
+func (e *OrdinalEncoder) InfrequentGroups() ([]float32, error) {
+	return attributeVector[float32](e.base(), "infrequent_groups_")
+}
+
+// InfrequentFlags returns the fitted attribute infrequent_flags_: Whether each column holds an infrequent category.
+func (e *OrdinalEncoder) InfrequentFlags() ([]float32, error) {
+	return attributeVector[float32](e.base(), "infrequent_flags_")
+}
+
+var ordinalEncoderInfo = &estimatorInfo{name: "OrdinalEncoder", fit: ordinalEncoderFitMethod, methods: []*methodInfo{ordinalEncoderFitMethod, ordinalEncoderTransformMethod, ordinalEncoderFitTransformMethod, ordinalEncoderInverseTransformMethod, ordinalEncoderGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "categories_", "infrequent_groups_", "infrequent_flags_"}}
 
 // OneHotEncoder is Encode numeric categorical features as one-hot columns.
 //
@@ -61650,7 +62815,17 @@ func (e *OneHotEncoder) DropIdx() ([]*int64, error) {
 	return e.base().OptionalItems("drop_idx_")
 }
 
-var oneHotEncoderInfo = &estimatorInfo{name: "OneHotEncoder", fit: oneHotEncoderFitMethod, methods: []*methodInfo{oneHotEncoderFitMethod, oneHotEncoderTransformMethod, oneHotEncoderFitTransformMethod, oneHotEncoderInverseTransformMethod, oneHotEncoderGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "categories_", "drop_idx_"}}
+// InfrequentGroups returns the fitted attribute infrequent_groups_: The infrequent grouping of each column's categories, flat.
+func (e *OneHotEncoder) InfrequentGroups() ([]float32, error) {
+	return attributeVector[float32](e.base(), "infrequent_groups_")
+}
+
+// InfrequentFlags returns the fitted attribute infrequent_flags_: Whether each column holds an infrequent category.
+func (e *OneHotEncoder) InfrequentFlags() ([]float32, error) {
+	return attributeVector[float32](e.base(), "infrequent_flags_")
+}
+
+var oneHotEncoderInfo = &estimatorInfo{name: "OneHotEncoder", fit: oneHotEncoderFitMethod, methods: []*methodInfo{oneHotEncoderFitMethod, oneHotEncoderTransformMethod, oneHotEncoderFitTransformMethod, oneHotEncoderInverseTransformMethod, oneHotEncoderGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "categories_", "drop_idx_", "infrequent_groups_", "infrequent_flags_"}}
 
 // TargetEncoder is Encode numeric categorical features by the target mean of each category.
 //
@@ -63415,7 +64590,22 @@ func RandomStreamLoadStateDictState(v Value) CallOption {
 	return Keyword("state", v)
 }
 
-var randomStreamInfo = &estimatorInfo{name: "RandomStream", fit: nil, methods: []*methodInfo{randomStreamRandomMethod, randomStreamUniformMethod, randomStreamNormalMethod, randomStreamStandardNormalMethod, randomStreamExponentialMethod, randomStreamStandardExponentialMethod, randomStreamGammaMethod, randomStreamStandardGammaMethod, randomStreamIntegersMethod, randomStreamPermutationMethod, randomStreamStateDictMethod, randomStreamLoadStateDictMethod}, attributes: []string{}}
+// Seed returns the fitted attribute seed_: The seed in use, as its 64 bits.
+func (e *RandomStream) Seed() (int64, error) {
+	return attributeScalar[int64](e.base(), "seed_")
+}
+
+// Stream returns the fitted attribute stream_: The stream index in use.
+func (e *RandomStream) Stream() (int64, error) {
+	return attributeScalar[int64](e.base(), "stream_")
+}
+
+// Counter returns the fitted attribute counter_: The draws made so far (the next draw's position).
+func (e *RandomStream) Counter() (int64, error) {
+	return attributeScalar[int64](e.base(), "counter_")
+}
+
+var randomStreamInfo = &estimatorInfo{name: "RandomStream", fit: nil, methods: []*methodInfo{randomStreamRandomMethod, randomStreamUniformMethod, randomStreamNormalMethod, randomStreamStandardNormalMethod, randomStreamExponentialMethod, randomStreamStandardExponentialMethod, randomStreamGammaMethod, randomStreamStandardGammaMethod, randomStreamIntegersMethod, randomStreamPermutationMethod, randomStreamStateDictMethod, randomStreamLoadStateDictMethod}, attributes: []string{"seed_", "stream_", "counter_"}}
 
 // Sobol is Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol.
 //
@@ -64336,7 +65526,12 @@ func (e *SelectKBest) Pvalues() ([]float32, error) {
 	return attributeVector[float32](e.base(), "pvalues_")
 }
 
-var selectKBestInfo = &estimatorInfo{name: "SelectKBest", fit: selectKBestFitMethod, methods: []*methodInfo{selectKBestFitMethod, selectKBestTransformMethod, selectKBestFitTransformMethod, selectKBestGetSupportMethod, selectKBestGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "numeric_mode_", "scores_", "pvalues_"}}
+// SupportMask returns the fitted attribute _support_mask: The kept columns as 1 (kept) / 0 (dropped), one per input column.
+func (e *SelectKBest) SupportMask() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_support_mask")
+}
+
+var selectKBestInfo = &estimatorInfo{name: "SelectKBest", fit: selectKBestFitMethod, methods: []*methodInfo{selectKBestFitMethod, selectKBestTransformMethod, selectKBestFitTransformMethod, selectKBestGetSupportMethod, selectKBestGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "numeric_mode_", "scores_", "pvalues_", "_support_mask"}}
 
 // CategoricalHMM is Hidden Markov model with categorical (discrete) emissions.
 //
@@ -69833,7 +71028,12 @@ func (e *WaveletPacket) Data() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "data")
 }
 
-var waveletPacketInfo = &estimatorInfo{name: "WaveletPacket", fit: waveletPacketConstructFitMethod, methods: []*methodInfo{waveletPacketGetLevelMethod, waveletPacketGetitemMethod, waveletPacketReconstructMethod}, attributes: []string{"maxlevel", "data"}}
+// Coeffs returns the fitted attribute _coeffs: Every node's coefficients of levels 1 to maxlevel, level by level in natural order (float32).
+func (e *WaveletPacket) Coeffs() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_coeffs")
+}
+
+var waveletPacketInfo = &estimatorInfo{name: "WaveletPacket", fit: waveletPacketConstructFitMethod, methods: []*methodInfo{waveletPacketGetLevelMethod, waveletPacketGetitemMethod, waveletPacketReconstructMethod}, attributes: []string{"maxlevel", "data", "_coeffs"}}
 
 // SpectralClustering is Spectral clustering on a graph affinity.
 //
@@ -70047,6 +71247,31 @@ func (e *SpectralClustering) Embedding() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "embedding_")
 }
 
+// FitX returns the fitted attribute _fit_X: The training rows predict embeds new rows against.
+func (e *SpectralClustering) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_fit_X")
+}
+
+// Eigenvalues returns the fitted attribute eigenvalues_: The eigenvalues of the spectral embedding.
+func (e *SpectralClustering) Eigenvalues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "eigenvalues_")
+}
+
+// Eigenvectors returns the fitted attribute eigenvectors_: The eigenvectors of the spectral embedding.
+func (e *SpectralClustering) Eigenvectors() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "eigenvectors_")
+}
+
+// Degrees returns the fitted attribute degrees_: The degree of each training row in the affinity graph.
+func (e *SpectralClustering) Degrees() ([]float32, error) {
+	return attributeVector[float32](e.base(), "degrees_")
+}
+
+// Centroids returns the fitted attribute centroids_: The cluster centers in the embedding.
+func (e *SpectralClustering) Centroids() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "centroids_")
+}
+
 // NComponents returns the fitted attribute n_components_: Number of eigenvectors used.
 func (e *SpectralClustering) NComponents() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_components_")
@@ -70067,7 +71292,7 @@ func (e *SpectralClustering) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var spectralClusteringInfo = &estimatorInfo{name: "SpectralClustering", fit: spectralClusteringFitMethod, methods: []*methodInfo{spectralClusteringFitMethod, spectralClusteringFitPredictMethod, spectralClusteringPredictMethod}, attributes: []string{"labels_", "embedding_", "n_components_", "n_iter_assign_", "affinity_matrix_", "n_features_in_"}}
+var spectralClusteringInfo = &estimatorInfo{name: "SpectralClustering", fit: spectralClusteringFitMethod, methods: []*methodInfo{spectralClusteringFitMethod, spectralClusteringFitPredictMethod, spectralClusteringPredictMethod}, attributes: []string{"labels_", "embedding_", "_fit_X", "eigenvalues_", "eigenvectors_", "degrees_", "centroids_", "n_components_", "n_iter_assign_", "affinity_matrix_", "n_features_in_"}}
 
 // SpectralEmbedding is Spectral embedding for non-linear dimensionality reduction.
 //
@@ -73626,6 +74851,16 @@ func (e *CoxPHFitter) LogLikelihoodNull() (float64, error) {
 	return attributeScalar[float64](e.base(), "log_likelihood_null_")
 }
 
+// LlAnswer returns the fitted attribute _ll_answer: The fit's log partial likelihood, as log_likelihood_ratio_test reads it.
+func (e *CoxPHFitter) LlAnswer() (float64, error) {
+	return attributeScalar[float64](e.base(), "_ll_answer")
+}
+
+// LlNullAnswer returns the fitted attribute _ll_null_answer: The null model's log partial likelihood, as log_likelihood_ratio_test reads it.
+func (e *CoxPHFitter) LlNullAnswer() (float64, error) {
+	return attributeScalar[float64](e.base(), "_ll_null_answer")
+}
+
 // AICPartial returns the fitted attribute AIC_partial_: -2 log_likelihood_ + 2 n_features.
 func (e *CoxPHFitter) AICPartial() (float64, error) {
 	return attributeScalar[float64](e.base(), "AIC_partial_")
@@ -73661,7 +74896,7 @@ func (e *CoxPHFitter) Alpha() (float64, error) {
 	return attributeScalar[float64](e.base(), "alpha_")
 }
 
-var coxPHFitterInfo = &estimatorInfo{name: "CoxPHFitter", fit: coxPHFitterFitMethod, methods: []*methodInfo{coxPHFitterFitMethod, coxPHFitterPredictPartialHazardMethod, coxPHFitterPredictLogPartialHazardMethod, coxPHFitterPredictCumulativeHazardMethod, coxPHFitterPredictSurvivalFunctionMethod, coxPHFitterPredictMedianMethod, coxPHFitterPredictPercentileMethod, coxPHFitterPredictExpectationMethod, coxPHFitterLogLikelihoodRatioTestMethod}, attributes: []string{"params_", "hazard_ratios_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "baseline_timeline_", "baseline_hazard_", "baseline_cumulative_hazard_", "baseline_survival_", "timeline_", "strata_", "norm_mean_", "norm_std_", "score_", "log_likelihood_", "log_likelihood_null_", "AIC_partial_", "concordance_index_", "iterations_", "converged_", "n_samples_", "n_features_in_", "n_events_", "alpha_", "robust_"}}
+var coxPHFitterInfo = &estimatorInfo{name: "CoxPHFitter", fit: coxPHFitterFitMethod, methods: []*methodInfo{coxPHFitterFitMethod, coxPHFitterPredictPartialHazardMethod, coxPHFitterPredictLogPartialHazardMethod, coxPHFitterPredictCumulativeHazardMethod, coxPHFitterPredictSurvivalFunctionMethod, coxPHFitterPredictMedianMethod, coxPHFitterPredictPercentileMethod, coxPHFitterPredictExpectationMethod, coxPHFitterLogLikelihoodRatioTestMethod}, attributes: []string{"params_", "hazard_ratios_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "baseline_timeline_", "baseline_hazard_", "baseline_cumulative_hazard_", "baseline_survival_", "timeline_", "strata_", "norm_mean_", "norm_std_", "score_", "log_likelihood_", "log_likelihood_null_", "_ll_answer", "_ll_null_answer", "AIC_partial_", "concordance_index_", "iterations_", "converged_", "n_samples_", "n_features_in_", "n_events_", "alpha_", "robust_"}}
 
 // AalenJohansenFitter is Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter).
 //
@@ -75559,12 +76794,37 @@ func (e *RandomSurvivalForest) UniqueTimes() ([]float32, error) {
 	return attributeVector[float32](e.base(), "unique_times_")
 }
 
+// Offsets returns the fitted attribute _offsets: Each tree's first node (int32).
+func (e *RandomSurvivalForest) Offsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *RandomSurvivalForest) Colid() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *RandomSurvivalForest) Quesval() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_quesval")
+}
+
+// Left returns the fitted attribute _left: Each node's left child (int32).
+func (e *RandomSurvivalForest) Left() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_left")
+}
+
+// Curves returns the fitted attribute _curves: The leaves' curves over unique_times_ (float32).
+func (e *RandomSurvivalForest) Curves() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_curves")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen during fit.
 func (e *RandomSurvivalForest) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", fit: randomSurvivalForestFitMethod, methods: []*methodInfo{randomSurvivalForestFitMethod, randomSurvivalForestPredictMethod, randomSurvivalForestPredictCumulativeHazardFunctionMethod, randomSurvivalForestPredictSurvivalFunctionMethod}, attributes: []string{"unique_times_", "n_features_in_"}}
+var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", fit: randomSurvivalForestFitMethod, methods: []*methodInfo{randomSurvivalForestFitMethod, randomSurvivalForestPredictMethod, randomSurvivalForestPredictCumulativeHazardFunctionMethod, randomSurvivalForestPredictSurvivalFunctionMethod}, attributes: []string{"unique_times_", "_offsets", "_colid", "_quesval", "_left", "_curves", "n_features_in_"}}
 
 // DecisionTreeClassifier is A single classification tree (CART).
 //
@@ -75805,6 +77065,31 @@ func (e *DecisionTreeClassifier) PredictWithLeaves(x Array, opts ...CallOption) 
 	return
 }
 
+// Offsets returns the fitted attribute _offsets: The tree's first node and its end (2 values, int32).
+func (e *DecisionTreeClassifier) Offsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *DecisionTreeClassifier) Colid() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *DecisionTreeClassifier) Quesval() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_quesval")
+}
+
+// LeftChild returns the fitted attribute _left_child: Each node's left child (int32; a leaf has none).
+func (e *DecisionTreeClassifier) LeftChild() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_left_child")
+}
+
+// Leaves returns the fitted attribute _leaves: Each node's leaf values, nodes x outputs (float32).
+func (e *DecisionTreeClassifier) Leaves() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_leaves")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
 func (e *DecisionTreeClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -75840,7 +77125,7 @@ func (e *DecisionTreeClassifier) OobDecisionFunction() (*Matrix[float64], error)
 	return attributeAs[float64](e.base(), "oob_decision_function_")
 }
 
-var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_decision_function_"}}
+var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "n_classes_", "classes_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_decision_function_"}}
 
 // DecisionTreeRegressor is A single regression tree (CART).
 //
@@ -76074,6 +77359,31 @@ func (e *DecisionTreeRegressor) PredictWithLeaves(x Array, opts ...CallOption) (
 	return
 }
 
+// Offsets returns the fitted attribute _offsets: The tree's first node and its end (2 values, int32).
+func (e *DecisionTreeRegressor) Offsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *DecisionTreeRegressor) Colid() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *DecisionTreeRegressor) Quesval() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_quesval")
+}
+
+// LeftChild returns the fitted attribute _left_child: Each node's left child (int32; a leaf has none).
+func (e *DecisionTreeRegressor) LeftChild() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_left_child")
+}
+
+// Leaves returns the fitted attribute _leaves: Each node's leaf values, nodes x outputs (float32).
+func (e *DecisionTreeRegressor) Leaves() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_leaves")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
 func (e *DecisionTreeRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -76099,7 +77409,7 @@ func (e *DecisionTreeRegressor) OobPrediction() ([]float64, error) {
 	return attributeVector[float64](e.base(), "oob_prediction_")
 }
 
-var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", fit: decisionTreeRegressorFitMethod, methods: []*methodInfo{decisionTreeRegressorFitMethod, decisionTreeRegressorPredictMethod, decisionTreeRegressorScoreMethod, decisionTreeRegressorApplyMethod, decisionTreeRegressorStagedPredictMethod, decisionTreeRegressorPredictWithLeavesMethod}, attributes: []string{"n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_prediction_"}}
+var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", fit: decisionTreeRegressorFitMethod, methods: []*methodInfo{decisionTreeRegressorFitMethod, decisionTreeRegressorPredictMethod, decisionTreeRegressorScoreMethod, decisionTreeRegressorApplyMethod, decisionTreeRegressorStagedPredictMethod, decisionTreeRegressorPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_prediction_"}}
 
 // RandomTreesEmbedding is An unsupervised embedding by totally random trees.
 //
@@ -76306,12 +77616,47 @@ func (e *RandomTreesEmbedding) NOutputFeatures() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_output_features_")
 }
 
+// Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
+func (e *RandomTreesEmbedding) Offsets() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *RandomTreesEmbedding) Colid() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *RandomTreesEmbedding) Quesval() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_quesval")
+}
+
+// LeftChild returns the fitted attribute _left_child: Each node's left child (int32; a leaf has none).
+func (e *RandomTreesEmbedding) LeftChild() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_left_child")
+}
+
+// Leaves returns the fitted attribute _leaves: Each node's leaf values, nodes x outputs (float32).
+func (e *RandomTreesEmbedding) Leaves() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_leaves")
+}
+
+// NodeCol returns the fitted attribute _node_col: Each node's output column in the embedding (int32).
+func (e *RandomTreesEmbedding) NodeCol() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_node_col")
+}
+
+// TreeBase returns the fitted attribute _tree_base: Each tree's first node (int32: the first trees offsets).
+func (e *RandomTreesEmbedding) TreeBase() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_tree_base")
+}
+
 // Forest returns the fitted attribute forest_: The fitted forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *RandomTreesEmbedding) Forest() ([]Estimator, error) {
 	return e.base().TypedEstimators("forest_")
 }
 
-var randomTreesEmbeddingInfo = &estimatorInfo{name: "RandomTreesEmbedding", fit: randomTreesEmbeddingFitMethod, methods: []*methodInfo{randomTreesEmbeddingFitMethod, randomTreesEmbeddingTransformMethod, randomTreesEmbeddingFitTransformMethod, randomTreesEmbeddingApplyMethod, randomTreesEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_trees_", "n_output_features_", "forest_"}}
+var randomTreesEmbeddingInfo = &estimatorInfo{name: "RandomTreesEmbedding", fit: randomTreesEmbeddingFitMethod, methods: []*methodInfo{randomTreesEmbeddingFitMethod, randomTreesEmbeddingTransformMethod, randomTreesEmbeddingFitTransformMethod, randomTreesEmbeddingApplyMethod, randomTreesEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_trees_", "n_output_features_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_node_col", "_tree_base", "forest_"}}
 
 // HostForest is A saved random forest or extra-trees model that predicts on the CPU.
 //
@@ -77120,12 +78465,17 @@ func (e *BisectingKMeans) TreeNodes() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "tree_nodes_")
 }
 
+// TreeCenters returns the fitted attribute tree_centers_: The center of every node of the bisecting tree, in tree_nodes_ order.
+func (e *BisectingKMeans) TreeCenters() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "tree_centers_")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
 func (e *BisectingKMeans) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var bisectingKMeansInfo = &estimatorInfo{name: "BisectingKMeans", fit: bisectingKMeansFitMethod, methods: []*methodInfo{bisectingKMeansFitMethod, bisectingKMeansFitPredictMethod, bisectingKMeansFitTransformMethod, bisectingKMeansPredictMethod, bisectingKMeansTransformMethod, bisectingKMeansScoreMethod, bisectingKMeansGetFeatureNamesOutMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "tree_nodes_", "n_features_in_"}}
+var bisectingKMeansInfo = &estimatorInfo{name: "BisectingKMeans", fit: bisectingKMeansFitMethod, methods: []*methodInfo{bisectingKMeansFitMethod, bisectingKMeansFitPredictMethod, bisectingKMeansFitTransformMethod, bisectingKMeansPredictMethod, bisectingKMeansTransformMethod, bisectingKMeansScoreMethod, bisectingKMeansGetFeatureNamesOutMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "tree_nodes_", "tree_centers_", "n_features_in_"}}
 
 // MeanShift is Mean shift clustering with a flat kernel.
 //
@@ -77920,6 +79270,11 @@ func (e *BayesianGaussianMixture) MeanPrecision() ([]float32, error) {
 	return attributeVector[float32](e.base(), "mean_precision_")
 }
 
+// LogConstants returns the fitted attribute log_constants_: Each component's log-probability constant.
+func (e *BayesianGaussianMixture) LogConstants() ([]float32, error) {
+	return attributeVector[float32](e.base(), "log_constants_")
+}
+
 // MeanPrior returns the fitted attribute mean_prior_: Prior on the means (the mean of X when None was given).
 func (e *BayesianGaussianMixture) MeanPrior() ([]float32, error) {
 	return attributeVector[float32](e.base(), "mean_prior_")
@@ -77985,7 +79340,7 @@ func (e *BayesianGaussianMixture) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var bayesianGaussianMixtureInfo = &estimatorInfo{name: "BayesianGaussianMixture", fit: bayesianGaussianMixtureFitMethod, methods: []*methodInfo{bayesianGaussianMixtureFitMethod, bayesianGaussianMixtureFitPredictMethod, bayesianGaussianMixturePredictMethod, bayesianGaussianMixturePredictProbaMethod, bayesianGaussianMixtureScoreSamplesMethod, bayesianGaussianMixtureScoreMethod}, attributes: []string{"weights_", "means_", "mean_precision_", "mean_prior_", "weight_concentration_prior_", "mean_precision_prior_", "degrees_of_freedom_prior_", "covariances_", "precisions_cholesky_", "weight_concentration_", "degrees_of_freedom_", "covariance_prior_", "lower_bound_", "n_iter_", "converged_", "labels_", "n_features_in_"}}
+var bayesianGaussianMixtureInfo = &estimatorInfo{name: "BayesianGaussianMixture", fit: bayesianGaussianMixtureFitMethod, methods: []*methodInfo{bayesianGaussianMixtureFitMethod, bayesianGaussianMixtureFitPredictMethod, bayesianGaussianMixturePredictMethod, bayesianGaussianMixturePredictProbaMethod, bayesianGaussianMixtureScoreSamplesMethod, bayesianGaussianMixtureScoreMethod}, attributes: []string{"weights_", "means_", "mean_precision_", "log_constants_", "mean_prior_", "weight_concentration_prior_", "mean_precision_prior_", "degrees_of_freedom_prior_", "covariances_", "precisions_cholesky_", "weight_concentration_", "degrees_of_freedom_", "covariance_prior_", "lower_bound_", "n_iter_", "converged_", "labels_", "n_features_in_"}}
 
 // Harmony is Harmony batch integration of a cell embedding.
 //
@@ -82043,6 +83398,36 @@ func (e *Isomap) DistMatrix() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "dist_matrix_")
 }
 
+// FitX returns the fitted attribute fit_X_: The training rows transform searches for neighbors.
+func (e *Isomap) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "fit_X_")
+}
+
+// KFitRows returns the fitted attribute K_fit_rows_: Column means of the training kernel (the kernel centerer's).
+func (e *Isomap) KFitRows() ([]float32, error) {
+	return attributeVector[float32](e.base(), "K_fit_rows_")
+}
+
+// KFitAll returns the fitted attribute K_fit_all_: Mean of the training kernel.
+func (e *Isomap) KFitAll() (float32, error) {
+	return attributeScalar[float32](e.base(), "K_fit_all_")
+}
+
+// Eigenvalues returns the fitted attribute eigenvalues_: Eigenvalues of the centered kernel.
+func (e *Isomap) Eigenvalues() ([]float32, error) {
+	return attributeVector[float32](e.base(), "eigenvalues_")
+}
+
+// Kc returns the fitted attribute Kc_: The centered training kernel.
+func (e *Isomap) Kc() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "Kc_")
+}
+
+// EigenvectorsScaled returns the fitted attribute eigenvectors_scaled_: Eigenvectors divided by the square roots of their eigenvalues.
+func (e *Isomap) EigenvectorsScaled() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "eigenvectors_scaled_")
+}
+
 // NConnectedComponents returns the fitted attribute n_connected_components_: Connected components of the neighborhood graph.
 func (e *Isomap) NConnectedComponents() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_connected_components_")
@@ -82053,7 +83438,7 @@ func (e *Isomap) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var isomapInfo = &estimatorInfo{name: "Isomap", fit: isomapFitMethod, methods: []*methodInfo{isomapFitMethod, isomapFitTransformMethod, isomapTransformMethod, isomapReconstructionErrorMethod, isomapGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "dist_matrix_", "n_connected_components_", "n_features_in_"}}
+var isomapInfo = &estimatorInfo{name: "Isomap", fit: isomapFitMethod, methods: []*methodInfo{isomapFitMethod, isomapFitTransformMethod, isomapTransformMethod, isomapReconstructionErrorMethod, isomapGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "dist_matrix_", "fit_X_", "K_fit_rows_", "K_fit_all_", "eigenvalues_", "Kc_", "eigenvectors_scaled_", "n_connected_components_", "n_features_in_"}}
 
 // LocallyLinearEmbedding is Locally linear embedding.
 //
@@ -82243,12 +83628,17 @@ func (e *LocallyLinearEmbedding) ReconstructionError() (float64, error) {
 	return attributeScalar[float64](e.base(), "reconstruction_error_")
 }
 
+// FitX returns the fitted attribute fit_X_: The training rows transform reconstructs new rows from.
+func (e *LocallyLinearEmbedding) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "fit_X_")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
 func (e *LocallyLinearEmbedding) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var locallyLinearEmbeddingInfo = &estimatorInfo{name: "LocallyLinearEmbedding", fit: locallyLinearEmbeddingFitMethod, methods: []*methodInfo{locallyLinearEmbeddingFitMethod, locallyLinearEmbeddingFitTransformMethod, locallyLinearEmbeddingTransformMethod, locallyLinearEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "reconstruction_error_", "n_features_in_"}}
+var locallyLinearEmbeddingInfo = &estimatorInfo{name: "LocallyLinearEmbedding", fit: locallyLinearEmbeddingFitMethod, methods: []*methodInfo{locallyLinearEmbeddingFitMethod, locallyLinearEmbeddingFitTransformMethod, locallyLinearEmbeddingTransformMethod, locallyLinearEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "reconstruction_error_", "fit_X_", "n_features_in_"}}
 
 // MDS is Multidimensional scaling by SMACOF.
 //
@@ -83559,12 +84949,17 @@ func (e *BayesianRidge) Sigma() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "sigma_")
 }
 
+// PosteriorFactor returns the fitted attribute posterior_factor_: The posterior's eigen-factor: the eigenvectors of X^T X (one per column), then their eigenvalues as the last row.
+func (e *BayesianRidge) PosteriorFactor() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "posterior_factor_")
+}
+
 // XScale returns the fitted attribute X_scale_: Feature scales (ones).
 func (e *BayesianRidge) XScale() ([]float32, error) {
 	return attributeVector[float32](e.base(), "X_scale_")
 }
 
-var bayesianRidgeInfo = &estimatorInfo{name: "BayesianRidge", fit: bayesianRidgeFitMethod, methods: []*methodInfo{bayesianRidgeFitMethod, bayesianRidgePredictMethod, bayesianRidgePredictStdMethod, bayesianRidgeScoreMethod}, attributes: []string{"coef_", "intercept_", "alpha_", "lambda_", "n_iter_", "n_features_in_", "X_offset_", "sigma_", "X_scale_"}}
+var bayesianRidgeInfo = &estimatorInfo{name: "BayesianRidge", fit: bayesianRidgeFitMethod, methods: []*methodInfo{bayesianRidgeFitMethod, bayesianRidgePredictMethod, bayesianRidgePredictStdMethod, bayesianRidgeScoreMethod}, attributes: []string{"coef_", "intercept_", "alpha_", "lambda_", "n_iter_", "n_features_in_", "X_offset_", "sigma_", "posterior_factor_", "X_scale_"}}
 
 // ARDRegression is Bayesian ARD regression.
 //
@@ -85766,6 +87161,21 @@ func (e *LocalOutlierFactor) NegativeOutlierFactor() ([]float32, error) {
 	return attributeVector[float32](e.base(), "negative_outlier_factor_")
 }
 
+// FitX returns the fitted attribute _fit_X: The training rows (scikit-learn's private _fit_X).
+func (e *LocalOutlierFactor) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_fit_X")
+}
+
+// DistancesFitX returns the fitted attribute _distances_fit_X_: Distances of each training row to its neighbors (scikit-learn's private _distances_fit_X_).
+func (e *LocalOutlierFactor) DistancesFitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_distances_fit_X_")
+}
+
+// Lrd returns the fitted attribute _lrd: Local reachability density of each training row (scikit-learn's private _lrd).
+func (e *LocalOutlierFactor) Lrd() ([]float32, error) {
+	return attributeVector[float32](e.base(), "_lrd")
+}
+
 // Offset returns the fitted attribute offset_: Offset subtracted from score_samples to give decision_function.
 func (e *LocalOutlierFactor) Offset() (float64, error) {
 	return attributeScalar[float64](e.base(), "offset_")
@@ -85786,7 +87196,7 @@ func (e *LocalOutlierFactor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var localOutlierFactorInfo = &estimatorInfo{name: "LocalOutlierFactor", fit: localOutlierFactorFitMethod, methods: []*methodInfo{localOutlierFactorFitMethod, localOutlierFactorFitPredictMethod, localOutlierFactorPredictMethod, localOutlierFactorDecisionFunctionMethod, localOutlierFactorScoreSamplesMethod}, attributes: []string{"negative_outlier_factor_", "offset_", "n_neighbors_", "n_samples_fit_", "n_features_in_"}}
+var localOutlierFactorInfo = &estimatorInfo{name: "LocalOutlierFactor", fit: localOutlierFactorFitMethod, methods: []*methodInfo{localOutlierFactorFitMethod, localOutlierFactorFitPredictMethod, localOutlierFactorPredictMethod, localOutlierFactorDecisionFunctionMethod, localOutlierFactorScoreSamplesMethod}, attributes: []string{"negative_outlier_factor_", "_fit_X", "_distances_fit_X_", "_lrd", "offset_", "n_neighbors_", "n_samples_fit_", "n_features_in_"}}
 
 // OneClassSVM is Unsupervised outlier detection with a one-class support vector machine.
 //
@@ -85966,6 +87376,11 @@ func (e *OneClassSVM) Offset() (float64, error) {
 	return attributeScalar[float64](e.base(), "offset_")
 }
 
+// Gamma returns the fitted attribute _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
+func (e *OneClassSVM) Gamma() (float64, error) {
+	return attributeScalar[float64](e.base(), "_gamma")
+}
+
 // NIter returns the fitted attribute n_iter_: Number of iterations of the solve.
 func (e *OneClassSVM) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
@@ -85981,7 +87396,7 @@ func (e *OneClassSVM) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var oneClassSVMInfo = &estimatorInfo{name: "OneClassSVM", fit: oneClassSVMFitMethod, methods: []*methodInfo{oneClassSVMFitMethod, oneClassSVMFitPredictMethod, oneClassSVMPredictMethod, oneClassSVMDecisionFunctionMethod, oneClassSVMScoreSamplesMethod}, attributes: []string{"support_", "support_vectors_", "dual_coef_", "intercept_", "offset_", "n_iter_", "fit_status_", "n_features_in_"}}
+var oneClassSVMInfo = &estimatorInfo{name: "OneClassSVM", fit: oneClassSVMFitMethod, methods: []*methodInfo{oneClassSVMFitMethod, oneClassSVMFitPredictMethod, oneClassSVMPredictMethod, oneClassSVMDecisionFunctionMethod, oneClassSVMScoreSamplesMethod}, attributes: []string{"support_", "support_vectors_", "dual_coef_", "intercept_", "offset_", "_gamma", "n_iter_", "fit_status_", "n_features_in_"}}
 
 // KernelPCA is Kernel principal component analysis.
 //
@@ -86196,12 +87611,27 @@ func (e *KernelPCA) Eigenvectors() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "eigenvectors_")
 }
 
+// XFit returns the fitted attribute X_fit_: The training rows transform computes the kernel against.
+func (e *KernelPCA) XFit() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "X_fit_")
+}
+
+// KFitRows returns the fitted attribute K_fit_rows_: Column means of the training kernel (the kernel centerer's).
+func (e *KernelPCA) KFitRows() ([]float32, error) {
+	return attributeVector[float32](e.base(), "K_fit_rows_")
+}
+
+// KFitAll returns the fitted attribute K_fit_all_: Mean of the training kernel.
+func (e *KernelPCA) KFitAll() (float32, error) {
+	return attributeScalar[float32](e.base(), "K_fit_all_")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
 func (e *KernelPCA) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var kernelPCAInfo = &estimatorInfo{name: "KernelPCA", fit: kernelPCAFitMethod, methods: []*methodInfo{kernelPCAFitMethod, kernelPCAFitTransformMethod, kernelPCATransformMethod, kernelPCAGetFeatureNamesOutMethod}, attributes: []string{"eigenvalues_", "eigenvectors_", "n_features_in_"}}
+var kernelPCAInfo = &estimatorInfo{name: "KernelPCA", fit: kernelPCAFitMethod, methods: []*methodInfo{kernelPCAFitMethod, kernelPCAFitTransformMethod, kernelPCATransformMethod, kernelPCAGetFeatureNamesOutMethod}, attributes: []string{"eigenvalues_", "eigenvectors_", "X_fit_", "K_fit_rows_", "K_fit_all_", "n_features_in_"}}
 
 // PolynomialCountSketch is Polynomial kernel approximation by Tensor Sketch.
 //
@@ -87084,7 +88514,22 @@ func (e *KNNImputer) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var kNNImputerInfo = &estimatorInfo{name: "KNNImputer", fit: kNNImputerFitMethod, methods: []*methodInfo{kNNImputerFitMethod, kNNImputerFitTransformMethod, kNNImputerTransformMethod, kNNImputerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_"}}
+// FitX returns the fitted attribute _fit_X: The training rows (scikit-learn's private _fit_X).
+func (e *KNNImputer) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_fit_X")
+}
+
+// ValidMask returns the fitted attribute _valid_mask: 1 for each column with at least one value at fit (scikit-learn's private _valid_mask).
+func (e *KNNImputer) ValidMask() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_valid_mask")
+}
+
+// MissingFeatures returns the fitted attribute _missing_features: The columns that had a missing value at fit.
+func (e *KNNImputer) MissingFeatures() ([]int32, error) {
+	return attributeVector[int32](e.base(), "_missing_features")
+}
+
+var kNNImputerInfo = &estimatorInfo{name: "KNNImputer", fit: kNNImputerFitMethod, methods: []*methodInfo{kNNImputerFitMethod, kNNImputerFitTransformMethod, kNNImputerTransformMethod, kNNImputerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "_fit_X", "_valid_mask", "_missing_features"}}
 
 // SVGP is Sparse variational Gaussian process regression with inducing points.
 //
@@ -87257,6 +88702,16 @@ func (e *SVGP) QSqrt() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "q_sqrt_")
 }
 
+// Alpha returns the fitted attribute alpha_: The predictive mean weights over the inducing points.
+func (e *SVGP) Alpha() ([]float32, error) {
+	return attributeVector[float32](e.base(), "alpha_")
+}
+
+// C returns the fitted attribute C_: The predictive covariance factor over the inducing points.
+func (e *SVGP) C() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "C_")
+}
+
 // Elbo returns the fitted attribute elbo_: Evidence lower bound at the end of the fit.
 func (e *SVGP) Elbo() (float64, error) {
 	return attributeScalar[float64](e.base(), "elbo_")
@@ -87267,7 +88722,7 @@ func (e *SVGP) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var sVGPInfo = &estimatorInfo{name: "SVGP", fit: sVGPFitMethod, methods: []*methodInfo{sVGPFitMethod, sVGPPredictMethod, sVGPPredictFMethod, sVGPPredictYMethod, sVGPScoreMethod}, attributes: []string{"Z_", "q_mu_", "q_sqrt_", "elbo_", "precision_", "n_features_in_"}}
+var sVGPInfo = &estimatorInfo{name: "SVGP", fit: sVGPFitMethod, methods: []*methodInfo{sVGPFitMethod, sVGPPredictMethod, sVGPPredictFMethod, sVGPPredictYMethod, sVGPScoreMethod}, attributes: []string{"Z_", "q_mu_", "q_sqrt_", "alpha_", "C_", "elbo_", "precision_", "n_features_in_"}}
 
 // NewParallelByteLanguageModelTrainerFromCheckpoint is Python's ParallelByteLanguageModelTrainer.from_checkpoint(...): Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint.
 func NewParallelByteLanguageModelTrainerFromCheckpoint(checkpoint string, opts ...Option) (*ParallelByteLanguageModelTrainer, error) {

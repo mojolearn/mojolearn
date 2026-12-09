@@ -104,7 +104,7 @@ end InverseRealVectorSHT
 
 /-- Batched ARIMA and seasonal ARIMA fitted by maximum likelihood.
 
-Make it with `ARIMA.new`. Methods: `fit`, `forecast`, `predict`. Fitted attributes: `params_`, `x_`, `x0_`, `llf_`, `nIter_`, `retcode_`, `aic_`, `bic_`, `nExog_`, `nObs_`, `batchSize_`, `complexity_`, `fx_`, `mu_`, `beta_`, `ar_`, `ma_`, `sar_`, `sma_`, `sigma2_`, `k_`, `inputCopied_`. -/
+Make it with `ARIMA.new`. Methods: `fit`, `forecast`, `predict`. Fitted attributes: `y_`, `exog_`, `params_`, `x_`, `x0_`, `llf_`, `nIter_`, `retcode_`, `aic_`, `bic_`, `nExog_`, `nObs_`, `batchSize_`, `complexity_`, `fx_`, `mu_`, `beta_`, `ar_`, `ma_`, `sar_`, `sma_`, `sigma2_`, `k_`, `inputCopied_`. -/
 structure ARIMA where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -156,6 +156,12 @@ def forecast (m : ARIMA) (exog : Option NDArray := Option.none) (steps : Arg := 
 def predict (m : ARIMA) (exog : Option NDArray := Option.none) (start : Arg := .unset) («end» : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let exog ← Runtime.exogFrom exog (Runtime.seriesOf <$> Runtime.attr m.model "params_" 0)
   Runtime.call m.model 294 "predict" Option.none Option.none Option.none (Runtime.given #[("exog", Runtime.opt exog), ("start", start), ("end", «end»)] kwargs)
+
+/-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
+def y_ (m : ARIMA) : IO Value := Runtime.attr m.model "y_" 0
+
+/-- The fitted exogenous regressors (empty when fit had none). (Python's `exog_`, shape [r,e].) -/
+def exog_ (m : ARIMA) : IO Value := Runtime.attr m.model "exog_" 0
 
 /-- Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2. (Python's `params_`, shape [s,p].) -/
 def params_ (m : ARIMA) : IO Value := Runtime.attr m.model "params_" 0
@@ -264,7 +270,7 @@ end ARIMA
 
 /-- Automatic theta model selection.
 
-Make it with `AutoTheta.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `info_`, `model_`. -/
+Make it with `AutoTheta.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `y_`, `info_`, `model_`. -/
 structure AutoTheta where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -312,6 +318,9 @@ def predict (m : AutoTheta) (h : Arg := .unset) (level : Arg := .unset) (kwargs 
 def forecast (m : AutoTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 297 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
+/-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
+def y_ (m : AutoTheta) : IO Value := Runtime.attr m.model "y_" 0
+
 /-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). (Python's `info_`, shape [s,8].) -/
 def info_ (m : AutoTheta) : IO Value := Runtime.attr m.model "info_" 0
 
@@ -353,7 +362,7 @@ end AutoTheta
 
 /-- The standard theta model (STM).
 
-Make it with `Theta.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `info_`, `model_`. -/
+Make it with `Theta.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `y_`, `info_`, `model_`. -/
 structure Theta where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -401,6 +410,9 @@ def predict (m : Theta) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kw
 def forecast (m : Theta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 300 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
+/-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
+def y_ (m : Theta) : IO Value := Runtime.attr m.model "y_" 0
+
 /-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). (Python's `info_`, shape [s,8].) -/
 def info_ (m : Theta) : IO Value := Runtime.attr m.model "info_" 0
 
@@ -442,7 +454,7 @@ end Theta
 
 /-- The optimized theta model (OTM).
 
-Make it with `OptimizedTheta.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `info_`, `model_`. -/
+Make it with `OptimizedTheta.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `y_`, `info_`, `model_`. -/
 structure OptimizedTheta where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -490,6 +502,9 @@ def predict (m : OptimizedTheta) (h : Arg := .unset) (level : Arg := .unset) (kw
 def forecast (m : OptimizedTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 303 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
+/-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
+def y_ (m : OptimizedTheta) : IO Value := Runtime.attr m.model "y_" 0
+
 /-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). (Python's `info_`, shape [s,8].) -/
 def info_ (m : OptimizedTheta) : IO Value := Runtime.attr m.model "info_" 0
 
@@ -531,7 +546,7 @@ end OptimizedTheta
 
 /-- The dynamic standard theta model (DSTM).
 
-Make it with `DynamicTheta.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `info_`, `model_`. -/
+Make it with `DynamicTheta.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `y_`, `info_`, `model_`. -/
 structure DynamicTheta where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -579,6 +594,9 @@ def predict (m : DynamicTheta) (h : Arg := .unset) (level : Arg := .unset) (kwar
 def forecast (m : DynamicTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 306 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
+/-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
+def y_ (m : DynamicTheta) : IO Value := Runtime.attr m.model "y_" 0
+
 /-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). (Python's `info_`, shape [s,8].) -/
 def info_ (m : DynamicTheta) : IO Value := Runtime.attr m.model "info_" 0
 
@@ -620,7 +638,7 @@ end DynamicTheta
 
 /-- The dynamic optimized theta model (DOTM).
 
-Make it with `DynamicOptimizedTheta.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `info_`, `model_`. -/
+Make it with `DynamicOptimizedTheta.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `y_`, `info_`, `model_`. -/
 structure DynamicOptimizedTheta where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -668,6 +686,9 @@ def predict (m : DynamicOptimizedTheta) (h : Arg := .unset) (level : Arg := .uns
 def forecast (m : DynamicOptimizedTheta) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 309 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
+/-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
+def y_ (m : DynamicOptimizedTheta) : IO Value := Runtime.attr m.model "y_" 0
+
 /-- Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM"). (Python's `info_`, shape [s,8].) -/
 def info_ (m : DynamicOptimizedTheta) : IO Value := Runtime.attr m.model "info_" 0
 
@@ -709,7 +730,7 @@ end DynamicOptimizedTheta
 
 /-- Exponential smoothing (ETS) with a fixed model.
 
-Make it with `ETS.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `info_`, `seasonalStates_`. -/
+Make it with `ETS.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `y_`, `info_`, `seasonalStates_`. -/
 structure ETS where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -759,6 +780,9 @@ def predict (m : ETS) (h : Arg := .unset) (level : Arg := .unset) (kwargs : Kwar
 def forecast (m : ETS) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 312 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
 
+/-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
+def y_ (m : ETS) : IO Value := Runtime.attr m.model "y_" 0
+
 /-- Per-series fit summary. (Python's `info_`, shape [s,10].) -/
 def info_ (m : ETS) : IO Value := Runtime.attr m.model "info_" 0
 
@@ -800,7 +824,7 @@ end ETS
 
 /-- Holt's damped additive trend model, ETS(A,Ad,N).
 
-Make it with `DampedETS.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `info_`, `seasonalStates_`. -/
+Make it with `DampedETS.new`. Methods: `fit`, `predict`, `forecast`. Fitted attributes: `y_`, `info_`, `seasonalStates_`. -/
 structure DampedETS where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -845,6 +869,9 @@ def predict (m : DampedETS) (h : Arg := .unset) (level : Arg := .unset) (kwargs 
 /-- Python's `DampedETS.forecast`: the core runs it and returns its output. -/
 def forecast (m : DampedETS) (y : NDArray) (h : Arg := .unset) (level : Arg := .unset) (fitted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 315 "forecast" Option.none (Option.some y) Option.none (Runtime.given #[("h", h), ("level", level), ("fitted", fitted)] kwargs)
+
+/-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
+def y_ (m : DampedETS) : IO Value := Runtime.attr m.model "y_" 0
 
 /-- Per-series fit summary. (Python's `info_`, shape [s,10].) -/
 def info_ (m : DampedETS) : IO Value := Runtime.attr m.model "info_" 0
@@ -1109,7 +1136,7 @@ end CrostonSBA
 
 /-- GARCH(p, o, q) conditional volatility model with normal or Student's t errors.
 
-Make it with `GARCH.new`. Methods: `fit`, `forecast`, `simulate`. Fitted attributes: `params_`, `conditionalVolatility_`, `loglikelihood_`, `nIter_`. -/
+Make it with `GARCH.new`. Methods: `fit`, `forecast`, `simulate`. Fitted attributes: `params_`, `conditionalVolatility_`, `loglikelihood_`, `nIter_`, `y_`, `forecast_`. -/
 structure GARCH where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1168,6 +1195,12 @@ def loglikelihood_ (m : GARCH) : IO Value := Runtime.attr m.model "loglikelihood
 
 /-- Nelder-Mead iterations used per series. (Python's `n_iter_`, shape [s].) -/
 def nIter_ (m : GARCH) : IO Value := Runtime.attr m.model "n_iter_" 0
+
+/-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/
+def y_ (m : GARCH) : IO Value := Runtime.attr m.model "y_" 0
+
+/-- The variance forecast the fit stored, series by horizon. (Python's `forecast_`, shape [s,h].) -/
+def forecast_ (m : GARCH) : IO Value := Runtime.attr m.model "forecast_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : GARCH) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1545,7 +1578,7 @@ end ExponentialSmoothing
 
 /-- Automatic ARIMA order selection for a batch of series.
 
-Make it with `AutoARIMA.new`. Methods: `search`, `fit`, `predict`, `forecast`. Fitted attributes: `d_`, `order_`, `ic_`, `models`. -/
+Make it with `AutoARIMA.new`. Methods: `search`, `fit`, `predict`, `forecast`. Fitted attributes: `d_`, `order_`, `ic_`, `modelsState_`, `models`. -/
 structure AutoARIMA where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1594,6 +1627,9 @@ def order_ (m : AutoARIMA) : IO Value := Runtime.attr m.model "order_" 0
 /-- Information criterion of the chosen order. Set by search. (Python's `ic_`, shape [s].) -/
 def ic_ (m : AutoARIMA) : IO Value := Runtime.attr m.model "ic_" 0
 
+/-- The fitted models' series and parameters, model by model, flat. (Python's `models_state_`, shape [m].) -/
+def modelsState_ (m : AutoARIMA) : IO Value := Runtime.attr m.model "models_state_" 0
+
 /-- Distinct chosen models, one row (p, d, q, P, D, Q, s, k) each, in the order they were tried. (Python's `models`, shape [m,c].) -/
 def models (m : AutoARIMA) : IO Value := Runtime.attr m.model "models" 0
 
@@ -1632,7 +1668,7 @@ end AutoARIMA
 
 /-- Prophet-style additive or multiplicative forecaster with linear growth.
 
-Make it with `ProphetForecaster.new`. Methods: `fit`, `predict`. Fitted attributes: `seasonalities`, `changepointsT_`, `params_`, `objective_`, `nIter_`, `trend_`, `info_`, `start_`, `tScale_`. -/
+Make it with `ProphetForecaster.new`. Methods: `fit`, `predict`. Fitted attributes: `seasonalities`, `changepointsT_`, `params_`, `objective_`, `nIter_`, `trend_`, `info_`, `yScale_`, `start_`, `tScale_`. -/
 structure ProphetForecaster where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1709,6 +1745,9 @@ def trend_ (m : ProphetForecaster) : IO Value := Runtime.attr m.model "trend_" 0
 /-- Fit diagnostics per series: y scale, objective, iterations and 0. (Python's `info_`, shape [s,4].) -/
 def info_ (m : ProphetForecaster) : IO Value := Runtime.attr m.model "info_" 0
 
+/-- The scale each series' y was divided by at fit. (Python's `y_scale_`, shape [s].) -/
+def yScale_ (m : ProphetForecaster) : IO Value := Runtime.attr m.model "y_scale_" 0
+
 /-- First time of the history, in days. (Python's `start_`, shape scalar.) -/
 def start_ (m : ProphetForecaster) : IO Value := Runtime.attr m.model "start_" 0
 
@@ -1750,7 +1789,7 @@ end ProphetForecaster
 
 /-- Random forest classifier with cuML's defaults.
 
-Make it with `RandomForestClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `nClasses_`, `classes_`, `oobScore_`, `oobDecisionFunction_`. -/
+Make it with `RandomForestClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `nClasses_`, `classes_`, `oobScore_`, `oobDecisionFunction_`. -/
 structure RandomForestClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1850,6 +1889,21 @@ def stagedPredict (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs :=
 def predictWithLeaves (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 350 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
 
+/-- Each tree's first node (trees + 1 values, int32). (Python's `_offsets`, shape [t].) -/
+def _offsets (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "_offsets" 0
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "_colid" 0
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "_quesval" 0
+
+/-- Each node's left child (int32; a leaf has none). (Python's `_left_child`, shape [m].) -/
+def _leftChild (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "_left_child" 0
+
+/-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
+def _leaves (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "_leaves" 0
+
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
 def fitLoop_ (m : RandomForestClassifier) : IO Value := do
   return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
@@ -1916,7 +1970,7 @@ end RandomForestClassifier
 
 /-- Random forest regressor with cuML's defaults.
 
-Make it with `RandomForestRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `oobScore_`, `oobPrediction_`. -/
+Make it with `RandomForestRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `oobScore_`, `oobPrediction_`. -/
 structure RandomForestRegressor where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2009,6 +2063,21 @@ def stagedPredict (m : RandomForestRegressor) (X : NDArray) (kwargs : Kwargs := 
 /-- Python's `RandomForestRegressor.predict_with_leaves`: the core runs it and returns its output. -/
 def predictWithLeaves (m : RandomForestRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 356 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
+
+/-- Each tree's first node (trees + 1 values, int32). (Python's `_offsets`, shape [t].) -/
+def _offsets (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "_offsets" 0
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "_colid" 0
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "_quesval" 0
+
+/-- Each node's left child (int32; a leaf has none). (Python's `_left_child`, shape [m].) -/
+def _leftChild (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "_left_child" 0
+
+/-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
+def _leaves (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "_leaves" 0
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
 def fitLoop_ (m : RandomForestRegressor) : IO Value := do
@@ -3694,7 +3763,7 @@ end OrdinaryKriging3D
 
 /-- Exact Gaussian process regression on the GPU.
 
-Make it with `GaussianProcessRegressor.new`. Methods: `fit`, `predict`, `predictStd`, `predictCov`, `sampleY`, `logMarginalLikelihood`, `score`. Fitted attributes: `XTrain_`, `yTrain_`, `L_`, `alpha_`, `logMarginalLikelihoodValue_`, `info_`, `nb_`, `optimizerRuns_`, `nFeaturesIn_`, `clamped_`, `nClamped_`, `kernel_`, `inputCopied_`. -/
+Make it with `GaussianProcessRegressor.new`. Methods: `fit`, `predict`, `predictStd`, `predictCov`, `sampleY`, `logMarginalLikelihood`, `score`. Fitted attributes: `XTrain_`, `yTrain_`, `L_`, `alpha_`, `logMarginalLikelihoodValue_`, `info_`, `nb_`, `_yTrainMean`, `_yTrainStd`, `alphaUsed_`, `optimizerRuns_`, `nFeaturesIn_`, `clamped_`, `nClamped_`, `kernel_`, `inputCopied_`. -/
 structure GaussianProcessRegressor where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3782,6 +3851,15 @@ def info_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "inf
 
 /-- The Cholesky panel width used. (Python's `nb_`, shape scalar.) -/
 def nb_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "nb_" 0
+
+/-- The training target mean predict adds back (0 unless normalize_y). (Python's `_y_train_mean`, shape scalar.) -/
+def _yTrainMean (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "_y_train_mean" 0
+
+/-- The training target scale predict applies (1 unless normalize_y). (Python's `_y_train_std`, shape scalar.) -/
+def _yTrainStd (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "_y_train_std" 0
+
+/-- The value added to the kernel diagonal that the fit used. (Python's `alpha_used_`, shape scalar.) -/
+def alphaUsed_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "alpha_used_" 0
 
 /-- One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run. (Python's `optimizer_runs_`, shape [r,4].) -/
 def optimizerRuns_ (m : GaussianProcessRegressor) : IO Value := do

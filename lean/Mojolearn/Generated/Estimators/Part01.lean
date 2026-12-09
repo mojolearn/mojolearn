@@ -159,7 +159,7 @@ end Coordinator
 
 /-- Byte LM training over several GPUs, or in less GPU memory than one model: every schedule runs the same identical model kernels and sums the logical shards' gradients in a fixed left fold, so the logical shard count and order, not the number of physical devices, decide the result. 'replica' (default) keeps a resident replica on every device; 'model_pool' gives each device decoder layers to own; 'offload' keeps one decoder layer resident at a time on one device. No GPU is opened until the first step or export.
 
-Make it with `ParallelByteLanguageModelTrainer.new`. Methods: `trainStep`, `trainStepFrom`, `stateDict`, `exportRaw`, `setLr`, `exportGradients`, `shardGradient`, `applyGradient`, `foldReset`, `shardGradientFold`, `foldAdd`, `foldExport`, `optimizerOwnership`, `modelOwnership`, `checkpoint`, `close`. Fitted attributes: `step_`, `logicalShards`, `poolOptimizer`, `devices`, `hasDeviceFold`. -/
+Make it with `ParallelByteLanguageModelTrainer.new`. Methods: `trainStep`, `trainStepFrom`, `stateDict`, `exportRaw`, `setLr`, `exportGradients`, `shardGradient`, `applyGradient`, `foldReset`, `shardGradientFold`, `foldAdd`, `foldExport`, `optimizerOwnership`, `modelOwnership`, `checkpoint`, `close`. Fitted attributes: `step_`, `logicalShards`, `poolOptimizer`, `devices`, `hasDeviceFold`, `_parameters`, `_m`, `_v`, `_flags`, `_lr`. -/
 structure ParallelByteLanguageModelTrainer where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -268,6 +268,21 @@ def devices (m : ParallelByteLanguageModelTrainer) : IO Value := Runtime.attr m.
 /-- True when the trainer folds on the device (opens the session, as Python's property). (Python's `has_device_fold`, shape scalar.) -/
 def hasDeviceFold (m : ParallelByteLanguageModelTrainer) : IO Value := Runtime.attr m.model "has_device_fold" 0
 
+/-- The flat model parameters, float32 (state_dict's parameters at rank 0). (Python's `_parameters`, shape [n].) -/
+def _parameters (m : ParallelByteLanguageModelTrainer) : IO Value := Runtime.attr m.model "_parameters" 0
+
+/-- The optimizer's first moment, float32 (state_dict's m at rank 0). (Python's `_m`, shape [n].) -/
+def _m (m : ParallelByteLanguageModelTrainer) : IO Value := Runtime.attr m.model "_m" 0
+
+/-- The optimizer's second moment, float32 (state_dict's v at rank 0). (Python's `_v`, shape [n].) -/
+def _v (m : ParallelByteLanguageModelTrainer) : IO Value := Runtime.attr m.model "_v" 0
+
+/-- The per-tensor flags, int32 (state_dict's flags at rank 0). (Python's `_flags`, shape [t].) -/
+def _flags (m : ParallelByteLanguageModelTrainer) : IO Value := Runtime.attr m.model "_flags" 0
+
+/-- The float32 learning rate the next step uses (after set_lr). (Python's `_lr`, shape scalar.) -/
+def _lr (m : ParallelByteLanguageModelTrainer) : IO Value := Runtime.attr m.model "_lr" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : ParallelByteLanguageModelTrainer) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -303,7 +318,7 @@ end ParallelByteLanguageModelTrainer
 
 /-- One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes).
 
-Make it with `Worker.new`. Methods: `run`, `drainEvents`. Fitted attributes: `name`, `shards`, `chained`, `retainGradients`. -/
+Make it with `Worker.new`. Methods: `run`, `drainEvents`. Fitted attributes: `name`, `shards`, `chained`, `retainGradients`, `_parameters`, `_m`, `_v`, `_flags`, `_lr`. -/
 structure Worker where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -378,6 +393,21 @@ def chained (m : Worker) : IO Value := Runtime.attr m.model "chained" 0
 
 /-- The retain_gradients setting the worker was made with. (Python's `retain_gradients`, shape scalar.) -/
 def retainGradients (m : Worker) : IO Value := Runtime.attr m.model "retain_gradients" 0
+
+/-- The flat model parameters of the worker's trainer, float32. (Python's `_parameters`, shape [n].) -/
+def _parameters (m : Worker) : IO Value := Runtime.attr m.model "_parameters" 0
+
+/-- The optimizer's first moment of the worker's trainer, float32. (Python's `_m`, shape [n].) -/
+def _m (m : Worker) : IO Value := Runtime.attr m.model "_m" 0
+
+/-- The optimizer's second moment of the worker's trainer, float32. (Python's `_v`, shape [n].) -/
+def _v (m : Worker) : IO Value := Runtime.attr m.model "_v" 0
+
+/-- The per-tensor flags of the worker's trainer, int32. (Python's `_flags`, shape [t].) -/
+def _flags (m : Worker) : IO Value := Runtime.attr m.model "_flags" 0
+
+/-- The float32 learning rate the worker's trainer uses next. (Python's `_lr`, shape scalar.) -/
+def _lr (m : Worker) : IO Value := Runtime.attr m.model "_lr" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : Worker) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -721,7 +751,7 @@ end Xdawn
 
 /-- Gradient boosting with DART dropout, squared-error loss.
 
-Make it with `DARTRegressor.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `nFeaturesIn_`, `initScore_`, `treeWeights_`. -/
+Make it with `DARTRegressor.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_values`, `_members`, `_treeCoefs`, `nFeaturesIn_`, `initScore_`, `treeWeights_`. -/
 structure DARTRegressor where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -799,6 +829,30 @@ def predict (m : DARTRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Valu
 def score (m : DARTRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 147 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
+/-- The members' tree offsets (int32). (Python's `_offsets`, shape [w].) -/
+def _offsets (m : DARTRegressor) : IO Value := Runtime.attr m.model "_offsets" 0
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : DARTRegressor) : IO Value := Runtime.attr m.model "_colid" 0
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : DARTRegressor) : IO Value := Runtime.attr m.model "_quesval" 0
+
+/-- Each node's left child (int32). (Python's `_left_child`, shape [m].) -/
+def _leftChild (m : DARTRegressor) : IO Value := Runtime.attr m.model "_left_child" 0
+
+/-- The members' leaves (float32). (Python's `_leaves`, shape [l].) -/
+def _leaves (m : DARTRegressor) : IO Value := Runtime.attr m.model "_leaves" 0
+
+/-- The members' leaf values (float32). (Python's `_values`, shape [v].) -/
+def _values (m : DARTRegressor) : IO Value := Runtime.attr m.model "_values" 0
+
+/-- Each member's arena starts and counts, features, trees and outputs (float64). (Python's `_members`, shape [r,u].) -/
+def _members (m : DARTRegressor) : IO Value := Runtime.attr m.model "_members" 0
+
+/-- Each tree's coefficient (float64). (Python's `_tree_coefs`, shape [t].) -/
+def _treeCoefs (m : DARTRegressor) : IO Value := Runtime.attr m.model "_tree_coefs" 0
+
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : DARTRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
@@ -844,7 +898,7 @@ end DARTRegressor
 
 /-- Gradient boosting with DART dropout, classification.
 
-Make it with `DARTClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `decisionFunction`, `score`. Fitted attributes: `nFeaturesIn_`, `nClasses_`, `classes_`, `initScore_`, `treeWeights_`. -/
+Make it with `DARTClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `decisionFunction`, `score`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_values`, `_members`, `_treeCoefs`, `nFeaturesIn_`, `nClasses_`, `classes_`, `initScore_`, `treeWeights_`. -/
 structure DARTClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -929,6 +983,30 @@ def decisionFunction (m : DARTClassifier) (X : NDArray) (kwargs : Kwargs := #[])
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : DARTClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 152 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+
+/-- The members' tree offsets (int32). (Python's `_offsets`, shape [w].) -/
+def _offsets (m : DARTClassifier) : IO Value := Runtime.attr m.model "_offsets" 0
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : DARTClassifier) : IO Value := Runtime.attr m.model "_colid" 0
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : DARTClassifier) : IO Value := Runtime.attr m.model "_quesval" 0
+
+/-- Each node's left child (int32). (Python's `_left_child`, shape [m].) -/
+def _leftChild (m : DARTClassifier) : IO Value := Runtime.attr m.model "_left_child" 0
+
+/-- The members' leaves (float32). (Python's `_leaves`, shape [l].) -/
+def _leaves (m : DARTClassifier) : IO Value := Runtime.attr m.model "_leaves" 0
+
+/-- The members' leaf values (float32). (Python's `_values`, shape [v].) -/
+def _values (m : DARTClassifier) : IO Value := Runtime.attr m.model "_values" 0
+
+/-- Each member's arena starts and counts, features, trees and outputs (float64). (Python's `_members`, shape [r,u].) -/
+def _members (m : DARTClassifier) : IO Value := Runtime.attr m.model "_members" 0
+
+/-- Each tree's coefficient (float64). (Python's `_tree_coefs`, shape [t].) -/
+def _treeCoefs (m : DARTClassifier) : IO Value := Runtime.attr m.model "_tree_coefs" 0
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : DARTClassifier) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -1234,7 +1312,7 @@ end TruncatedSVD
 
 /-- Kernel density estimation.
 
-Make it with `KernelDensity.new`. Methods: `fit`, `scoreSamples`, `score`, `sample`. Fitted attributes: `nSamplesFit_`, `nFeaturesIn_`. -/
+Make it with `KernelDensity.new`. Methods: `fit`, `scoreSamples`, `score`, `sample`. Fitted attributes: `nSamplesFit_`, `_fitX`, `_sampleWeight`, `nFeaturesIn_`. -/
 structure KernelDensity where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1294,6 +1372,12 @@ def sample (m : KernelDensity) (nSamples : Arg := .unset) (randomState : Arg := 
 
 /-- Number of training rows. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : KernelDensity) : IO Value := Runtime.attr m.model "n_samples_fit_" 0
+
+/-- The training rows the density is built on. (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : KernelDensity) : IO Value := Runtime.attr m.model "_fit_X" 0
+
+/-- The training weights (empty when fit had none). (Python's `_sample_weight`, shape [n].) -/
+def _sampleWeight (m : KernelDensity) : IO Value := Runtime.attr m.model "_sample_weight" 0
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : KernelDensity) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -1448,7 +1532,7 @@ end DBSCAN
 
 /-- Linear discriminant analysis classifier and supervised dimensionality reduction.
 
-Make it with `LinearDiscriminantAnalysis.new`. Methods: `fit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `decisionFunction`, `transform`, `fitTransform`, `score`, `getFeatureNamesOut`. Fitted attributes: `classes_`, `coef_`, `intercept_`, `means_`, `priors_`, `xbar_`, `scalings_`, `explainedVarianceRatio_`, `covariance_`, `nFeaturesIn_`, `numericMode_`, `_maxComponents`. -/
+Make it with `LinearDiscriminantAnalysis.new`. Methods: `fit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `decisionFunction`, `transform`, `fitTransform`, `score`, `getFeatureNamesOut`. Fitted attributes: `classes_`, `coef_`, `intercept_`, `means_`, `priors_`, `xbar_`, `scalings_`, `explainedVarianceRatio_`, `covariance_`, `nFeaturesIn_`, `numericMode_`, `_maxComponents`, `_coef`, `_inter`. -/
 structure LinearDiscriminantAnalysis where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1560,6 +1644,12 @@ def numericMode_ (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attr m.m
 /-- Number of output columns of transform (scikit-learn's private _max_components). (Python's `_max_components`, shape scalar.) -/
 def _maxComponents (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attr m.model "_max_components" 0
 
+/-- The per-class decision weights predict uses (scikit-learn's private form). (Python's `_coef`, shape [k,d].) -/
+def _coef (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attr m.model "_coef" 0
+
+/-- The per-class decision intercepts predict uses. (Python's `_inter`, shape [k].) -/
+def _inter (m : LinearDiscriminantAnalysis) : IO Value := Runtime.attr m.model "_inter" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : LinearDiscriminantAnalysis) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -1595,7 +1685,7 @@ end LinearDiscriminantAnalysis
 
 /-- Quadratic discriminant analysis classifier.
 
-Make it with `QuadraticDiscriminantAnalysis.new`. Methods: `fit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `decisionFunction`, `score`. Fitted attributes: `classes_`, `means_`, `priors_`, `rotations_`, `scalings_`, `covariance_`, `nFeaturesIn_`, `numericMode_`. -/
+Make it with `QuadraticDiscriminantAnalysis.new`. Methods: `fit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `decisionFunction`, `score`. Fitted attributes: `classes_`, `means_`, `priors_`, `rotations_`, `scalings_`, `covariance_`, `nFeaturesIn_`, `numericMode_`, `_rot`, `_logc`. -/
 structure QuadraticDiscriminantAnalysis where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1682,6 +1772,12 @@ def nFeaturesIn_ (m : QuadraticDiscriminantAnalysis) : IO Value := Runtime.attr 
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : QuadraticDiscriminantAnalysis) : IO Value := Runtime.attr m.model "numeric_mode_" 0
+
+/-- The per-class whitening rotations predict uses. (Python's `_rot`, shape [k,e].) -/
+def _rot (m : QuadraticDiscriminantAnalysis) : IO Value := Runtime.attr m.model "_rot" 0
+
+/-- The per-class log normalising constants predict uses. (Python's `_logc`, shape [k].) -/
+def _logc (m : QuadraticDiscriminantAnalysis) : IO Value := Runtime.attr m.model "_logc" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : QuadraticDiscriminantAnalysis) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2591,7 +2687,7 @@ end RFE
 
 /-- Impute missing values by modeling each feature from the others, round by round.
 
-Make it with `IterativeImputer.new`. Methods: `fit`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `nFeaturesIn_`, `nIter_`, `nFeaturesWithMissing_`, `initialImputer_`, `imputationSequence_`, `numericMode_`. -/
+Make it with `IterativeImputer.new`. Methods: `fit`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `nFeaturesIn_`, `nIter_`, `nFeaturesWithMissing_`, `initialImputer_`, `_steps`, `_fitWords`, `imputationSequence_`, `numericMode_`. -/
 structure IterativeImputer where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2673,6 +2769,12 @@ def nFeaturesWithMissing_ (m : IterativeImputer) : IO Value := Runtime.attr m.mo
 /-- Imputer used for the initial fill. (Python's `initial_imputer_`, shape scalar.) -/
 def initialImputer_ (m : IterativeImputer) : IO Value := Runtime.attr m.model "initial_imputer_" 0
 
+/-- The fitted imputation steps of the built-in estimator: per step its feature, coefficients and intercept, and with sample_posterior its neighbours and posterior words. (Python's `_steps`, shape [k].) -/
+def _steps (m : IterativeImputer) : IO Value := Runtime.attr m.model "_steps" 0
+
+/-- The fitted column lists, bounds and the supplied estimator's step records, each list led by its count. (Python's `_fit_words`, shape [k].) -/
+def _fitWords (m : IterativeImputer) : IO Value := Runtime.attr m.model "_fit_words" 0
+
 /-- The fitted steps in the order they are applied. (Python's `imputation_sequence_`, shape scalar.) -/
 def imputationSequence_ (m : IterativeImputer) : IO Value := Runtime.attr m.model "imputation_sequence_" 1
 
@@ -2714,7 +2816,7 @@ end IterativeImputer
 
 /-- Combine classifiers by a weighted majority vote or averaged probabilities.
 
-Make it with `VotingClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `classes_`, `nClasses_`, `nFeaturesIn_`, `estimators_`, `namedEstimators_`. -/
+Make it with `VotingClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `classes_`, `nClasses_`, `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `_voteForm`. -/
 structure VotingClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2793,6 +2895,9 @@ def estimators_ (m : VotingClassifier) : IO Value := Runtime.attr m.model "estim
 /-- The fitted clones by name. (Python's `named_estimators_`, shape [m].) -/
 def namedEstimators_ (m : VotingClassifier) : IO Value := Runtime.attr m.model "named_estimators_" 1
 
+/-- The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights. (Python's `_vote_form`, shape [w].) -/
+def _voteForm (m : VotingClassifier) : IO Value := Runtime.attr m.model "_vote_form" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : VotingClassifier) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -2834,7 +2939,7 @@ end VotingClassifier
 
 /-- Average the predictions of several regressors.
 
-Make it with `VotingRegressor.new`. Methods: `fit`, `predict`, `score`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `estimators_`, `namedEstimators_`. -/
+Make it with `VotingRegressor.new`. Methods: `fit`, `predict`, `score`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `_voteForm`. -/
 structure VotingRegressor where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2899,6 +3004,9 @@ def estimators_ (m : VotingRegressor) : IO Value := Runtime.attr m.model "estima
 /-- The fitted clones by name. (Python's `named_estimators_`, shape [m].) -/
 def namedEstimators_ (m : VotingRegressor) : IO Value := Runtime.attr m.model "named_estimators_" 1
 
+/-- The members' weights: 0, the weight count, then the weights. (Python's `_vote_form`, shape [w].) -/
+def _voteForm (m : VotingRegressor) : IO Value := Runtime.attr m.model "_vote_form" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : VotingRegressor) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -2940,7 +3048,7 @@ end VotingRegressor
 
 /-- Stack classifiers and train a final classifier on their cross-validated outputs.
 
-Make it with `StackingClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `classes_`, `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `finalEstimator_`, `stackMethod_`. -/
+Make it with `StackingClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `classes_`, `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `finalEstimator_`, `stackMethod_`, `_voteForm`. -/
 structure StackingClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3024,6 +3132,9 @@ def finalEstimator_ (m : StackingClassifier) : IO Value := Runtime.attr m.model 
 /-- The method stacked for each member. (Python's `stack_method_`, shape [m].) -/
 def stackMethod_ (m : StackingClassifier) : IO Value := Runtime.attr m.model "stack_method_" 0
 
+/-- 1 when passthrough is on (else 0), then the weight count and weights (none for a stack). (Python's `_vote_form`, shape [w].) -/
+def _voteForm (m : StackingClassifier) : IO Value := Runtime.attr m.model "_vote_form" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : StackingClassifier) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -3065,7 +3176,7 @@ end StackingClassifier
 
 /-- Stack regressors and train a final regressor on their cross-validated outputs.
 
-Make it with `StackingRegressor.new`. Methods: `fit`, `predict`, `score`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `finalEstimator_`, `stackMethod_`. -/
+Make it with `StackingRegressor.new`. Methods: `fit`, `predict`, `score`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `finalEstimator_`, `stackMethod_`, `_voteForm`. -/
 structure StackingRegressor where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3139,6 +3250,9 @@ def finalEstimator_ (m : StackingRegressor) : IO Value := Runtime.attr m.model "
 
 /-- The method stacked for each member. (Python's `stack_method_`, shape [m].) -/
 def stackMethod_ (m : StackingRegressor) : IO Value := Runtime.attr m.model "stack_method_" 0
+
+/-- 1 when passthrough is on (else 0), then the weight count and weights (none for a stack). (Python's `_vote_form`, shape [w].) -/
+def _voteForm (m : StackingRegressor) : IO Value := Runtime.attr m.model "_vote_form" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : StackingRegressor) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -3277,7 +3391,7 @@ end OneVsRestClassifier
 
 /-- Calibrate a classifier's probabilities with cross-validation.
 
-Make it with `CalibratedClassifierCV.new`. Methods: `fit`, `predict`, `predictProba`, `score`. Fitted attributes: `classes_`, `nFeaturesIn_`, `calibratedClassifiers_`. -/
+Make it with `CalibratedClassifierCV.new`. Methods: `fit`, `predict`, `predictProba`, `score`. Fitted attributes: `classes_`, `nFeaturesIn_`, `calibratedClassifiers_`, `calibrators_`. -/
 structure CalibratedClassifierCV where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3335,6 +3449,9 @@ def nFeaturesIn_ (m : CalibratedClassifierCV) : IO Value := Runtime.attr m.model
 
 /-- One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False. (Python's `calibrated_classifiers_`, shape [m].) -/
 def calibratedClassifiers_ (m : CalibratedClassifierCV) : IO Value := Runtime.attr m.model "calibrated_classifiers_" 1
+
+/-- Every kept pair's calibrator words, flat. (Python's `calibrators_`, shape [w].) -/
+def calibrators_ (m : CalibratedClassifierCV) : IO Value := Runtime.attr m.model "calibrators_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : CalibratedClassifierCV) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -3464,7 +3581,7 @@ end MultiOutputRegressor
 
 /-- Fit one classifier per label column.
 
-Make it with `MultiOutputClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`. Fitted attributes: `nFeaturesIn_`, `classes_`, `estimators_`. -/
+Make it with `MultiOutputClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`. Fitted attributes: `nFeaturesIn_`, `classes_`, `estimators_`, `nClassesPerOutput_`. -/
 structure MultiOutputClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3516,6 +3633,9 @@ def classes_ (m : MultiOutputClassifier) : IO Value := Runtime.attr m.model "cla
 
 /-- One fitted clone per column of y. (Python's `estimators_`, shape [m].) -/
 def estimators_ (m : MultiOutputClassifier) : IO Value := Runtime.attr m.model "estimators_" 1
+
+/-- The number of classes of each output column. (Python's `n_classes_per_output_`, shape [t].) -/
+def nClassesPerOutput_ (m : MultiOutputClassifier) : IO Value := Runtime.attr m.model "n_classes_per_output_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : MultiOutputClassifier) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -3926,7 +4046,7 @@ end ImportedTreeModel
 
 /-- Extra-trees classifier with scikit-learn's defaults.
 
-Make it with `ExtraTreesClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `nClasses_`, `classes_`. -/
+Make it with `ExtraTreesClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `nClasses_`, `classes_`. -/
 structure ExtraTreesClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -4018,6 +4138,21 @@ def stagedPredict (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs := #
 def predictWithLeaves (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 281 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
 
+/-- Each tree's first node (trees + 1 values, int32). (Python's `_offsets`, shape [t].) -/
+def _offsets (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "_offsets" 0
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "_colid" 0
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "_quesval" 0
+
+/-- Each node's left child (int32; a leaf has none). (Python's `_left_child`, shape [m].) -/
+def _leftChild (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "_left_child" 0
+
+/-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
+def _leaves (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "_leaves" 0
+
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
@@ -4076,7 +4211,7 @@ end ExtraTreesClassifier
 
 /-- Extra-trees regressor with scikit-learn's defaults.
 
-Make it with `ExtraTreesRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`. -/
+Make it with `ExtraTreesRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`. -/
 structure ExtraTreesRegressor where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -4161,6 +4296,21 @@ def stagedPredict (m : ExtraTreesRegressor) (X : NDArray) (kwargs : Kwargs := #[
 /-- Python's `ExtraTreesRegressor.predict_with_leaves`: the core runs it and returns its output. -/
 def predictWithLeaves (m : ExtraTreesRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 287 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
+
+/-- Each tree's first node (trees + 1 values, int32). (Python's `_offsets`, shape [t].) -/
+def _offsets (m : ExtraTreesRegressor) : IO Value := Runtime.attr m.model "_offsets" 0
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : ExtraTreesRegressor) : IO Value := Runtime.attr m.model "_colid" 0
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : ExtraTreesRegressor) : IO Value := Runtime.attr m.model "_quesval" 0
+
+/-- Each node's left child (int32; a leaf has none). (Python's `_left_child`, shape [m].) -/
+def _leftChild (m : ExtraTreesRegressor) : IO Value := Runtime.attr m.model "_left_child" 0
+
+/-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
+def _leaves (m : ExtraTreesRegressor) : IO Value := Runtime.attr m.model "_leaves" 0
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ExtraTreesRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0

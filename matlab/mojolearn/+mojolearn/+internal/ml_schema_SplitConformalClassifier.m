@@ -12,7 +12,7 @@ s.param_names = {'estimator', 'confidence_level', 'conformity_score', 'prefit', 
     'lambda_reg', 'device'};
 s.param_types = {'estimator|None', 'float|list', 'str', 'bool', 'int|None', 'int', 'int|None', 'int|None', 'float', 'str|None'};
 s.readings = {'estimator', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'conformity_scores_', 'estimator_'};
+s.attributes = {'conformity_scores_', 'estimator_', 'quantiles_', 'randomized_quantiles_', 'k_reg_'};
 s.lists = cell(1, 0);
 s.states = {'estimator_'};
 s.as_names = cell(1, 0);

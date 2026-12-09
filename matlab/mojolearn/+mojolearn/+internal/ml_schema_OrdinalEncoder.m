@@ -12,7 +12,7 @@ s.param_names = {'categories', 'dtype', 'handle_unknown', 'unknown_value', 'enco
     'max_categories', 'device'};
 s.param_types = {'str|array|list', 'str|None', 'str', 'float|None', 'float', 'int|float|None', 'int|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', ''};
-s.attributes = {'numeric_mode_', 'n_features_in_', 'categories_'};
+s.attributes = {'numeric_mode_', 'n_features_in_', 'categories_', 'infrequent_groups_', 'infrequent_flags_'};
 s.lists = {'categories_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

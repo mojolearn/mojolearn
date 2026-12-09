@@ -42,7 +42,7 @@ from core.member_schema_run import schema_method_find
 from core.member_schema_types import SchemaValue
 from core.member_host_door import member_host_call_result
 from core.result_store import ResultArray
-from core.member_route_rows_meta import meta_route_entries
+from ensemble.member_route_rows_meta import meta_route_entries
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef
@@ -50,11 +50,11 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from metrics.host.r2_entry_host import metrics_r2_host_v1
 from metrics.r2_entry_device import metrics_r2_device_v1
-from core.msel_scorer_spec import (
+from model_selection.msel_scorer_spec import (
     MselScorerSpec, msel_scorer_spec_of_handle, msel_named_scorer, msel_scorer_spec_resolve,
     MSEL_SCORER_PARAM_UNSHOWN,
 )
-from core.msel_scorer_run import (
+from model_selection.msel_scorer_run import (
     MselScorer, msel_scorer_code, msel_scorer_row, msel_scorer_value, msel_scorer_weighted, msel_scorer_cluster,
     msel_scorer_positive, msel_scorer_ap, msel_scorer_float_proba, SCORER_POSITIVE_ABSENT,
 )

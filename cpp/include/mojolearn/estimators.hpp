@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 423197716306012223LL;
+inline constexpr std::int64_t schema_hash = 474201945836138707LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -711,6 +711,74 @@ public:
 
     /// last_state: After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params).
     std::vector<Matrix<double>> last_state() { return list_attribute("last_state"); }
+
+    /// draws_x_: The kept draws of site 'x', chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry draws_x_() { return stored_attribute("draws_x_"); }
+
+    /// draws_coef_: The kept draws of site 'coef', chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry draws_coef_() { return stored_attribute("draws_coef_"); }
+
+    /// draws_intercept_: The kept draws of site 'intercept', chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry draws_intercept_() { return stored_attribute("draws_intercept_"); }
+
+    /// draws_sigma_: The kept draws of site 'sigma', chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry draws_sigma_() { return stored_attribute("draws_sigma_"); }
+
+    /// draws_mu_: The kept draws of site 'mu', chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry draws_mu_() { return stored_attribute("draws_mu_"); }
+
+    /// draws_tau_: The kept draws of site 'tau', chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry draws_tau_() { return stored_attribute("draws_tau_"); }
+
+    /// draws_theta_: The kept draws of site 'theta', chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry draws_theta_() { return stored_attribute("draws_theta_"); }
+
+    /// draws_eta_: The kept draws of site 'eta', chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry draws_eta_() { return stored_attribute("draws_eta_"); }
+
+    /// draws_theta_0_: The kept draws of site 'theta_0', chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry draws_theta_0_() { return stored_attribute("draws_theta_0_"); }
+
+    /// draws_theta_1_: The kept draws of site 'theta_1', chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry draws_theta_1_() { return stored_attribute("draws_theta_1_"); }
+
+    /// draws_theta_2_: The kept draws of site 'theta_2', chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry draws_theta_2_() { return stored_attribute("draws_theta_2_"); }
+
+    /// draws_theta_3_: The kept draws of site 'theta_3', chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry draws_theta_3_() { return stored_attribute("draws_theta_3_"); }
+
+    /// extra_diverging_: 1 for each divergent transition, chain-major, flat.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry extra_diverging_() { return stored_attribute("extra_diverging_"); }
+
+    /// extra_accept_prob_: Each transition's mean acceptance probability, when run asked for it.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry extra_accept_prob_() { return stored_attribute("extra_accept_prob_"); }
+
+    /// extra_potential_energy_: Each transition's potential energy, when run asked for it.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry extra_potential_energy_() { return stored_attribute("extra_potential_energy_"); }
+
+    /// extra_num_steps_: Each transition's leapfrog steps, when run asked for it.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry extra_num_steps_() { return stored_attribute("extra_num_steps_"); }
+
+    /// extra_tree_depth_: Each transition's NUTS tree depth, when run asked for it.
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry extra_tree_depth_() { return stored_attribute("extra_tree_depth_"); }
 };
 
 /// A multivariate normal target: x ~ MultivariateNormal(loc, covariance_matrix) (a specification: pass it as a sampler's model).
@@ -1431,6 +1499,14 @@ public:
     /// feature_columns_: Positions of the harmonized feature columns in the table.
     template <class T = std::int64_t>
     Matrix<T> feature_columns_() { return attribute<T>("feature_columns_"); }
+
+    /// categorical_levels_: The levels of each categorical covariate seen at fit, flat.
+    template <class T = double>
+    Matrix<T> categorical_levels_() { return attribute<T>("categorical_levels_"); }
+
+    /// categorical_level_counts_: How many levels each categorical covariate has.
+    template <class T = std::int64_t>
+    Matrix<T> categorical_level_counts_() { return attribute<T>("categorical_level_counts_"); }
 
     /// mod_mean_: The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows).
     template <class T = double>
@@ -2744,6 +2820,18 @@ public:
     /// conformity_scores_: The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level.
     /// In its run-time shape ([k] | [p,k] by the model's settings), as float64.
     AnyArray conformity_scores_() { return shaped_attribute("conformity_scores_"); }
+
+    /// quantiles_: The conformalized score quantile of each confidence level.
+    template <class T = double>
+    Matrix<T> quantiles_() { return attribute<T>("quantiles_"); }
+
+    /// randomized_quantiles_: The randomized-score quantile of each confidence level (empty when not randomized).
+    template <class T = double>
+    Matrix<T> randomized_quantiles_() { return attribute<T>("randomized_quantiles_"); }
+
+    /// k_reg_: The regularization rank of each confidence level (RAPS; empty otherwise).
+    template <class T = double>
+    Matrix<T> k_reg_() { return attribute<T>("k_reg_"); }
 };
 
 /// Cross-conformal prediction intervals (CV+, jackknife+, minmax, base) over a regressor (MAPIE's class).
@@ -3445,6 +3533,14 @@ public:
     template <class T = float>
     Matrix<T> precision_() { return attribute<T>("precision_"); }
 
+    /// covariance_eigenvalues_: The eigenvalues of covariance_, which score's log-determinant uses.
+    template <class T = float>
+    Matrix<T> covariance_eigenvalues_() { return attribute<T>("covariance_eigenvalues_"); }
+
+    /// precision_pinv_: The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.
+    template <class T = float>
+    Matrix<T> precision_pinv_() { return attribute<T>("precision_pinv_"); }
+
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 };
@@ -3542,6 +3638,14 @@ public:
     /// precision_: The pseudo-inverse of covariance_ (None when store_precision is False).
     template <class T = float>
     Matrix<T> precision_() { return attribute<T>("precision_"); }
+
+    /// covariance_eigenvalues_: The eigenvalues of covariance_, which score's log-determinant uses.
+    template <class T = float>
+    Matrix<T> covariance_eigenvalues_() { return attribute<T>("covariance_eigenvalues_"); }
+
+    /// precision_pinv_: The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.
+    template <class T = float>
+    Matrix<T> precision_pinv_() { return attribute<T>("precision_pinv_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -3641,6 +3745,14 @@ public:
     template <class T = float>
     Matrix<T> precision_() { return attribute<T>("precision_"); }
 
+    /// covariance_eigenvalues_: The eigenvalues of covariance_, which score's log-determinant uses.
+    template <class T = float>
+    Matrix<T> covariance_eigenvalues_() { return attribute<T>("covariance_eigenvalues_"); }
+
+    /// precision_pinv_: The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.
+    template <class T = float>
+    Matrix<T> precision_pinv_() { return attribute<T>("precision_pinv_"); }
+
     /// shrinkage_: The Ledoit-Wolf shrinkage coefficient in [0, 1].
     double shrinkage_() { return scalar_attribute("shrinkage_"); }
 
@@ -3738,6 +3850,14 @@ public:
     /// precision_: The pseudo-inverse of covariance_ (None when store_precision is False).
     template <class T = float>
     Matrix<T> precision_() { return attribute<T>("precision_"); }
+
+    /// covariance_eigenvalues_: The eigenvalues of covariance_, which score's log-determinant uses.
+    template <class T = float>
+    Matrix<T> covariance_eigenvalues_() { return attribute<T>("covariance_eigenvalues_"); }
+
+    /// precision_pinv_: The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.
+    template <class T = float>
+    Matrix<T> precision_pinv_() { return attribute<T>("precision_pinv_"); }
 
     /// shrinkage_: The OAS shrinkage coefficient in [0, 1].
     double shrinkage_() { return scalar_attribute("shrinkage_"); }
@@ -4100,6 +4220,25 @@ public:
 
     /// has_device_fold: True when the trainer folds on the device (opens the session, as Python's property).
     bool has_device_fold() { return flag_attribute("has_device_fold"); }
+
+    /// _parameters: The flat model parameters, float32 (state_dict's parameters at rank 0).
+    template <class T = float>
+    Matrix<T> _parameters() { return attribute<T>("_parameters"); }
+
+    /// _m: The optimizer's first moment, float32 (state_dict's m at rank 0).
+    template <class T = float>
+    Matrix<T> _m() { return attribute<T>("_m"); }
+
+    /// _v: The optimizer's second moment, float32 (state_dict's v at rank 0).
+    template <class T = float>
+    Matrix<T> _v() { return attribute<T>("_v"); }
+
+    /// _flags: The per-tensor flags, int32 (state_dict's flags at rank 0).
+    template <class T = std::int32_t>
+    Matrix<T> _flags() { return attribute<T>("_flags"); }
+
+    /// _lr: The float32 learning rate the next step uses (after set_lr).
+    double _lr() { return scalar_attribute("_lr"); }
 };
 
 /// One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes).
@@ -4214,6 +4353,25 @@ public:
 
     /// retain_gradients: The retain_gradients setting the worker was made with.
     bool retain_gradients() { return flag_attribute("retain_gradients"); }
+
+    /// _parameters: The flat model parameters of the worker's trainer, float32.
+    template <class T = float>
+    Matrix<T> _parameters() { return attribute<T>("_parameters"); }
+
+    /// _m: The optimizer's first moment of the worker's trainer, float32.
+    template <class T = float>
+    Matrix<T> _m() { return attribute<T>("_m"); }
+
+    /// _v: The optimizer's second moment of the worker's trainer, float32.
+    template <class T = float>
+    Matrix<T> _v() { return attribute<T>("_v"); }
+
+    /// _flags: The per-tensor flags of the worker's trainer, int32.
+    template <class T = std::int32_t>
+    Matrix<T> _flags() { return attribute<T>("_flags"); }
+
+    /// _lr: The float32 learning rate the worker's trainer uses next.
+    double _lr() { return scalar_attribute("_lr"); }
 };
 
 /// Common spatial patterns: spatial filters (combinations of EEG / MEG channels) whose signals' power best separates the classes of the epochs.
@@ -4669,6 +4827,38 @@ public:
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// _offsets: The members' tree offsets (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _offsets() { return attribute<T>("_offsets"); }
+
+    /// _colid: Each node's split feature (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _colid() { return attribute<T>("_colid"); }
+
+    /// _quesval: Each node's split threshold (float32).
+    template <class T = float>
+    Matrix<T> _quesval() { return attribute<T>("_quesval"); }
+
+    /// _left_child: Each node's left child (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _left_child() { return attribute<T>("_left_child"); }
+
+    /// _leaves: The members' leaves (float32).
+    template <class T = float>
+    Matrix<T> _leaves() { return attribute<T>("_leaves"); }
+
+    /// _values: The members' leaf values (float32).
+    template <class T = float>
+    Matrix<T> _values() { return attribute<T>("_values"); }
+
+    /// _members: Each member's arena starts and counts, features, trees and outputs (float64).
+    template <class T = double>
+    Matrix<T> _members() { return attribute<T>("_members"); }
+
+    /// _tree_coefs: Each tree's coefficient (float64).
+    template <class T = double>
+    Matrix<T> _tree_coefs() { return attribute<T>("_tree_coefs"); }
+
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
@@ -4827,6 +5017,38 @@ public:
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
+
+    /// _offsets: The members' tree offsets (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _offsets() { return attribute<T>("_offsets"); }
+
+    /// _colid: Each node's split feature (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _colid() { return attribute<T>("_colid"); }
+
+    /// _quesval: Each node's split threshold (float32).
+    template <class T = float>
+    Matrix<T> _quesval() { return attribute<T>("_quesval"); }
+
+    /// _left_child: Each node's left child (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _left_child() { return attribute<T>("_left_child"); }
+
+    /// _leaves: The members' leaves (float32).
+    template <class T = float>
+    Matrix<T> _leaves() { return attribute<T>("_leaves"); }
+
+    /// _values: The members' leaf values (float32).
+    template <class T = float>
+    Matrix<T> _values() { return attribute<T>("_values"); }
+
+    /// _members: Each member's arena starts and counts, features, trees and outputs (float64).
+    template <class T = double>
+    Matrix<T> _members() { return attribute<T>("_members"); }
+
+    /// _tree_coefs: Each tree's coefficient (float64).
+    template <class T = double>
+    Matrix<T> _tree_coefs() { return attribute<T>("_tree_coefs"); }
 
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -5196,6 +5418,14 @@ public:
     /// n_samples_fit_: Number of training rows.
     std::int64_t n_samples_fit_() { return integer_attribute("n_samples_fit_"); }
 
+    /// _fit_X: The training rows the density is built on.
+    template <class T = float>
+    Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }
+
+    /// _sample_weight: The training weights (empty when fit had none).
+    template <class T = float>
+    Matrix<T> _sample_weight() { return attribute<T>("_sample_weight"); }
+
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 };
@@ -5490,6 +5720,14 @@ public:
 
     /// _max_components: Number of output columns of transform (scikit-learn's private _max_components).
     std::int64_t _max_components() { return integer_attribute("_max_components"); }
+
+    /// _coef: The per-class decision weights predict uses (scikit-learn's private form).
+    template <class T = float>
+    Matrix<T> _coef() { return attribute<T>("_coef"); }
+
+    /// _inter: The per-class decision intercepts predict uses.
+    template <class T = float>
+    Matrix<T> _inter() { return attribute<T>("_inter"); }
 };
 
 /// Quadratic discriminant analysis classifier.
@@ -5641,6 +5879,14 @@ public:
 
     /// numeric_mode_: The numeric mode used by the fit.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
+
+    /// _rot: The per-class whitening rotations predict uses.
+    template <class T = float>
+    Matrix<T> _rot() { return attribute<T>("_rot"); }
+
+    /// _logc: The per-class log normalising constants predict uses.
+    template <class T = float>
+    Matrix<T> _logc() { return attribute<T>("_logc"); }
 };
 
 /// A bagging ensemble of classifiers.
@@ -6598,6 +6844,14 @@ public:
     /// New models the caller owns (one, or one per item), each of its own class as the core keeps it.
     std::vector<Estimator> initial_imputer_() { return estimators_attribute("initial_imputer_"); }
 
+    /// _steps: The fitted imputation steps of the built-in estimator: per step its feature, coefficients and intercept, and with sample_posterior its neighbours and posterior words.
+    template <class T = float>
+    Matrix<T> _steps() { return attribute<T>("_steps"); }
+
+    /// _fit_words: The fitted column lists, bounds and the supplied estimator's step records, each list led by its count.
+    template <class T = double>
+    Matrix<T> _fit_words() { return attribute<T>("_fit_words"); }
+
     /// numeric_mode_: Numeric mode the estimator was fitted in.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 };
@@ -6722,6 +6976,10 @@ public:
 
     /// n_features_in_: Number of features seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// _vote_form: The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights.
+    template <class T = double>
+    Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }
 };
 
 /// Average the predictions of several regressors.
@@ -6817,6 +7075,10 @@ public:
 
     /// n_features_in_: Number of features seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// _vote_form: The members' weights: 0, the weight count, then the weights.
+    template <class T = double>
+    Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }
 };
 
 /// Stack classifiers and train a final classifier on their cross-validated outputs.
@@ -6942,6 +7204,10 @@ public:
 
     /// stack_method_: The method stacked for each member.
     std::vector<std::string> stack_method_() { return texts_attribute("stack_method_"); }
+
+    /// _vote_form: 1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
+    template <class T = double>
+    Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }
 };
 
 /// Stack regressors and train a final regressor on their cross-validated outputs.
@@ -7046,6 +7312,10 @@ public:
 
     /// stack_method_: The method stacked for each member.
     std::vector<std::string> stack_method_() { return texts_attribute("stack_method_"); }
+
+    /// _vote_form: 1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
+    template <class T = double>
+    Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }
 };
 
 /// Multiclass classification with one binary classifier per class.
@@ -7228,6 +7498,10 @@ public:
 
     /// n_features_in_: Number of features seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// calibrators_: Every kept pair's calibrator words, flat.
+    template <class T = double>
+    Matrix<T> calibrators_() { return attribute<T>("calibrators_"); }
 };
 
 /// Fit one regressor per target column.
@@ -7372,6 +7646,10 @@ public:
 
     /// n_features_in_: Number of features seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// n_classes_per_output_: The number of classes of each output column.
+    template <class T = std::int64_t>
+    Matrix<T> n_classes_per_output_() { return attribute<T>("n_classes_per_output_"); }
 };
 
 /// Exact SHAP values for mojolearn tree models.
@@ -7838,6 +8116,26 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 78, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// _offsets: Each tree's first node (trees + 1 values, int32).
+    template <class T = std::int32_t>
+    Matrix<T> _offsets() { return attribute<T>("_offsets"); }
+
+    /// _colid: Each node's split feature (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _colid() { return attribute<T>("_colid"); }
+
+    /// _quesval: Each node's split threshold (float32).
+    template <class T = float>
+    Matrix<T> _quesval() { return attribute<T>("_quesval"); }
+
+    /// _left_child: Each node's left child (int32; a leaf has none).
+    template <class T = std::int32_t>
+    Matrix<T> _left_child() { return attribute<T>("_left_child"); }
+
+    /// _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = float>
+    Matrix<T> _leaves() { return attribute<T>("_leaves"); }
+
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
@@ -7995,6 +8293,26 @@ public:
     Outputs predict_with_leaves(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 78, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
+
+    /// _offsets: Each tree's first node (trees + 1 values, int32).
+    template <class T = std::int32_t>
+    Matrix<T> _offsets() { return attribute<T>("_offsets"); }
+
+    /// _colid: Each node's split feature (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _colid() { return attribute<T>("_colid"); }
+
+    /// _quesval: Each node's split threshold (float32).
+    template <class T = float>
+    Matrix<T> _quesval() { return attribute<T>("_quesval"); }
+
+    /// _left_child: Each node's left child (int32; a leaf has none).
+    template <class T = std::int32_t>
+    Matrix<T> _left_child() { return attribute<T>("_left_child"); }
+
+    /// _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = float>
+    Matrix<T> _leaves() { return attribute<T>("_leaves"); }
 
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -8421,6 +8739,14 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_EXOG | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"exog", &exog}, {"start", &start}, {"end", &end}, {"exog", &exog_}});
     }
 
+    /// y_: The fitted series, one row per series.
+    template <class T = float>
+    Matrix<T> y_() { return attribute<T>("y_"); }
+
+    /// exog_: The fitted exogenous regressors (empty when fit had none).
+    template <class T = float>
+    Matrix<T> exog_() { return attribute<T>("exog_"); }
+
     /// params_: Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2.
     template <class T = float>
     Matrix<T> params_() { return attribute<T>("params_"); }
@@ -8574,6 +8900,10 @@ public:
 
     // LEFT: AutoTheta.forecast: cpp_template: forecast's positional argument X_future has no C++ form
 
+    /// y_: The fitted series, one row per series.
+    template <class T = float>
+    Matrix<T> y_() { return attribute<T>("y_"); }
+
     /// info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     template <class T = float>
     Matrix<T> info_() { return attribute<T>("info_"); }
@@ -8651,6 +8981,10 @@ public:
     }
 
     // LEFT: Theta.forecast: cpp_template: forecast's positional argument X_future has no C++ form
+
+    /// y_: The fitted series, one row per series.
+    template <class T = float>
+    Matrix<T> y_() { return attribute<T>("y_"); }
 
     /// info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     template <class T = float>
@@ -8730,6 +9064,10 @@ public:
 
     // LEFT: OptimizedTheta.forecast: cpp_template: forecast's positional argument X_future has no C++ form
 
+    /// y_: The fitted series, one row per series.
+    template <class T = float>
+    Matrix<T> y_() { return attribute<T>("y_"); }
+
     /// info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     template <class T = float>
     Matrix<T> info_() { return attribute<T>("info_"); }
@@ -8808,6 +9146,10 @@ public:
 
     // LEFT: DynamicTheta.forecast: cpp_template: forecast's positional argument X_future has no C++ form
 
+    /// y_: The fitted series, one row per series.
+    template <class T = float>
+    Matrix<T> y_() { return attribute<T>("y_"); }
+
     /// info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     template <class T = float>
     Matrix<T> info_() { return attribute<T>("info_"); }
@@ -8885,6 +9227,10 @@ public:
     }
 
     // LEFT: DynamicOptimizedTheta.forecast: cpp_template: forecast's positional argument X_future has no C++ form
+
+    /// y_: The fitted series, one row per series.
+    template <class T = float>
+    Matrix<T> y_() { return attribute<T>("y_"); }
 
     /// info_: Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     template <class T = float>
@@ -8967,6 +9313,10 @@ public:
 
     // LEFT: ETS.forecast: cpp_template: forecast's positional argument X_future has no C++ form
 
+    /// y_: The fitted series, one row per series.
+    template <class T = float>
+    Matrix<T> y_() { return attribute<T>("y_"); }
+
     /// info_: Per-series fit summary.
     template <class T = float>
     Matrix<T> info_() { return attribute<T>("info_"); }
@@ -9042,6 +9392,10 @@ public:
     }
 
     // LEFT: DampedETS.forecast: cpp_template: forecast's positional argument X_future has no C++ form
+
+    /// y_: The fitted series, one row per series.
+    template <class T = float>
+    Matrix<T> y_() { return attribute<T>("y_"); }
 
     /// info_: Per-series fit summary.
     template <class T = float>
@@ -9313,6 +9667,14 @@ public:
     /// n_iter_: Nelder-Mead iterations used per series.
     template <class T = std::int64_t>
     Matrix<T> n_iter_() { return attribute<T>("n_iter_"); }
+
+    /// y_: The fitted series, one row per series.
+    template <class T = float>
+    Matrix<T> y_() { return attribute<T>("y_"); }
+
+    /// forecast_: The variance forecast the fit stored, series by horizon.
+    template <class T = float>
+    Matrix<T> forecast_() { return attribute<T>("forecast_"); }
 };
 
 /// Vector autoregression estimated by OLS.
@@ -9739,6 +10101,10 @@ public:
     template <class T = double>
     Matrix<T> ic_() { return attribute<T>("ic_"); }
 
+    /// models_state_: The fitted models' series and parameters, model by model, flat.
+    template <class T = float>
+    Matrix<T> models_state_() { return attribute<T>("models_state_"); }
+
     /// models: Distinct chosen models, one row (p, d, q, P, D, Q, s, k) each, in the order they were tried.
     template <class T = std::int64_t>
     Matrix<T> models() { return attribute<T>("models"); }
@@ -9913,6 +10279,26 @@ public:
     Outputs predict_with_leaves(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 78, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
+
+    /// _offsets: Each tree's first node (trees + 1 values, int32).
+    template <class T = std::int32_t>
+    Matrix<T> _offsets() { return attribute<T>("_offsets"); }
+
+    /// _colid: Each node's split feature (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _colid() { return attribute<T>("_colid"); }
+
+    /// _quesval: Each node's split threshold (float32).
+    template <class T = float>
+    Matrix<T> _quesval() { return attribute<T>("_quesval"); }
+
+    /// _left_child: Each node's left child (int32; a leaf has none).
+    template <class T = std::int32_t>
+    Matrix<T> _left_child() { return attribute<T>("_left_child"); }
+
+    /// _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = float>
+    Matrix<T> _leaves() { return attribute<T>("_leaves"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
     /// Python's tuple.
@@ -10095,6 +10481,26 @@ public:
     Outputs predict_with_leaves(const Input &X, const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 78, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
+
+    /// _offsets: Each tree's first node (trees + 1 values, int32).
+    template <class T = std::int32_t>
+    Matrix<T> _offsets() { return attribute<T>("_offsets"); }
+
+    /// _colid: Each node's split feature (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _colid() { return attribute<T>("_colid"); }
+
+    /// _quesval: Each node's split threshold (float32).
+    template <class T = float>
+    Matrix<T> _quesval() { return attribute<T>("_quesval"); }
+
+    /// _left_child: Each node's left child (int32; a leaf has none).
+    template <class T = std::int32_t>
+    Matrix<T> _left_child() { return attribute<T>("_left_child"); }
+
+    /// _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = float>
+    Matrix<T> _leaves() { return attribute<T>("_leaves"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
     /// Python's tuple.
@@ -12051,6 +12457,15 @@ public:
     /// nb_: The Cholesky panel width used.
     std::int64_t nb_() { return integer_attribute("nb_"); }
 
+    /// _y_train_mean: The training target mean predict adds back (0 unless normalize_y).
+    double _y_train_mean() { return scalar_attribute("_y_train_mean"); }
+
+    /// _y_train_std: The training target scale predict applies (1 unless normalize_y).
+    double _y_train_std() { return scalar_attribute("_y_train_std"); }
+
+    /// alpha_used_: The value added to the kernel diagonal that the fit used.
+    double alpha_used_() { return scalar_attribute("alpha_used_"); }
+
     /// optimizer_runs_: One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run.
     /// Python's tuple, one per row.
     std::vector<std::tuple<std::int64_t, std::int64_t, std::int64_t, double>> optimizer_runs_() { return tuple_rows_attribute<std::int64_t, std::int64_t, std::int64_t, double>("optimizer_runs_"); }
@@ -13187,6 +13602,38 @@ public:
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// _raw_data: The training rows (prediction_data=True).
+    template <class T = float>
+    Matrix<T> _raw_data() { return attribute<T>("_raw_data"); }
+
+    /// condensed_parents_: The condensed tree's parent of each edge (prediction_data=True).
+    template <class T = std::int32_t>
+    Matrix<T> condensed_parents_() { return attribute<T>("condensed_parents_"); }
+
+    /// condensed_lambdas_: The condensed tree's lambda of each edge (prediction_data=True).
+    template <class T = float>
+    Matrix<T> condensed_lambdas_() { return attribute<T>("condensed_lambdas_"); }
+
+    /// exemplars_: The exemplar rows of the selected clusters (prediction_data=True).
+    template <class T = std::int32_t>
+    Matrix<T> exemplars_() { return attribute<T>("exemplars_"); }
+
+    /// deaths_: Each cluster's death lambda (prediction_data=True).
+    template <class T = float>
+    Matrix<T> deaths_() { return attribute<T>("deaths_"); }
+
+    /// selected_clusters_: The selected clusters (prediction_data=True).
+    template <class T = std::int32_t>
+    Matrix<T> selected_clusters_() { return attribute<T>("selected_clusters_"); }
+
+    /// exemplar_label_offsets_: Where each cluster's exemplars start in exemplars_ (prediction_data=True).
+    template <class T = std::int32_t>
+    Matrix<T> exemplar_label_offsets_() { return attribute<T>("exemplar_label_offsets_"); }
+
+    /// index_into_children_: Each tree node's index into the condensed tree's children (prediction_data=True).
+    template <class T = std::int32_t>
+    Matrix<T> index_into_children_() { return attribute<T>("index_into_children_"); }
 };
 
 /// Hierarchical clustering by merging the closest pairs of clusters.
@@ -13278,6 +13725,10 @@ public:
     /// children_: The merges, one per row.
     template <class T = std::int32_t>
     Matrix<T> children_() { return attribute<T>("children_"); }
+
+    /// _fit_X: The reference rows predict compares against (empty when none are kept).
+    template <class T = float>
+    Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }
 
     /// distances_: Merge distances (with `distance_threshold` or `compute_distances`).
     template <class T = float>
@@ -13409,6 +13860,26 @@ public:
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
+
+    /// _offsets: Each tree's first node (trees + 1 values, int32).
+    template <class T = std::int32_t>
+    Matrix<T> _offsets() { return attribute<T>("_offsets"); }
+
+    /// _feature: Each node's split feature (int32; negative marks a leaf).
+    template <class T = std::int32_t>
+    Matrix<T> _feature() { return attribute<T>("_feature"); }
+
+    /// _threshold: Each node's split threshold, or a leaf's path length (float32).
+    template <class T = float>
+    Matrix<T> _threshold() { return attribute<T>("_threshold"); }
+
+    /// _left: Each node's left child (int32, tree-local).
+    template <class T = std::int32_t>
+    Matrix<T> _left() { return attribute<T>("_left"); }
+
+    /// _right: Each node's right child (int32, tree-local).
+    template <class T = std::int32_t>
+    Matrix<T> _right() { return attribute<T>("_right"); }
 
     /// offset_: Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores.
     double offset_() { return scalar_attribute("offset_"); }
@@ -13882,6 +14353,9 @@ public:
     template <class T = double>
     Matrix<T> probB_() { return attribute<T>("probB_"); }
 
+    /// _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
+    double _gamma() { return scalar_attribute("_gamma"); }
+
     /// n_features_in_: Number of features seen during fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 };
@@ -14001,6 +14475,9 @@ public:
 
     /// n_iter_: Inner SMO iterations.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
+
+    /// _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
+    double _gamma() { return scalar_attribute("_gamma"); }
 
     /// n_features_in_: Number of features seen during fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -15876,6 +16353,9 @@ public:
 
     /// root: The directory the checkpoint's files are in.
     std::string root() { return text_attribute("root"); }
+
+    /// _content_sha256: SHA-256 hex digest of the checkpoint's content: the SHA-256 of the concatenated hex SHA-256 of each shard file, in shard order.
+    std::string _content_sha256() { return text_attribute("_content_sha256"); }
 };
 
 /// One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.
@@ -15947,6 +16427,9 @@ public:
 
     /// path: The file's path.
     std::string path() { return text_attribute("path"); }
+
+    /// _content_sha256: SHA-256 hex digest of the file's bytes (header and data).
+    std::string _content_sha256() { return text_attribute("_content_sha256"); }
 };
 
 /// A Hugging Face byte-level BPE tokenizer (GPT-2, Llama 3 and Qwen 2 pre-tokenization, added special tokens, optional NFC normalization, BOS/EOS templates): encode, decode, pretokenize.
@@ -16070,6 +16553,9 @@ public:
 
     /// n_ranks: The ranks.
     std::int64_t n_ranks() { return integer_attribute("n_ranks"); }
+
+    /// fingerprint_: The tokenizer's fingerprint (its rank table's identity).
+    std::string fingerprint_() { return text_attribute("fingerprint_"); }
 
     /// bos_token_id: The BOS id, or None.
     std::int64_t bos_token_id() { return integer_attribute("bos_token_id"); }
@@ -16872,6 +17358,9 @@ public:
         const Matrix<std::uint8_t> b = bytes_attribute("manifest");
         return std::string(reinterpret_cast<const char *>(b.data()), b.size());
     }
+
+    /// _content_sha256: SHA-256 hex digest of the token file (tokens.i32) the manifest pins.
+    std::string _content_sha256() { return text_attribute("_content_sha256"); }
 };
 
 /// Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi).
@@ -17378,6 +17867,10 @@ public:
     /// embedding_: The embedding of the training rows.
     template <class T = float>
     Matrix<T> embedding_() { return attribute<T>("embedding_"); }
+
+    /// _raw_data: The training rows transform embeds new rows against (umap-learn's private _raw_data).
+    template <class T = float>
+    Matrix<T> _raw_data() { return attribute<T>("_raw_data"); }
 
     /// a_: Curve parameter a the layout used (given, or derived from min_dist and spread).
     double a_() { return scalar_attribute("a_"); }
@@ -18286,6 +18779,10 @@ public:
     template <class T = float>
     Matrix<T> log_det_chol_() { return attribute<T>("log_det_chol_"); }
 
+    /// log_constants_: Each component's log-probability constant (the option route only).
+    template <class T = float>
+    Matrix<T> log_constants_() { return attribute<T>("log_constants_"); }
+
     /// n_iter_: Number of EM iterations run.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
@@ -18797,6 +19294,10 @@ public:
     template <class T = float>
     Matrix<T> var_() { return attribute<T>("var_"); }
 
+    /// _const: The per-class log normalising constant of the joint likelihood.
+    template <class T = float>
+    Matrix<T> _const() { return attribute<T>("_const"); }
+
     /// epsilon_: Value added to the variances.
     double epsilon_() { return scalar_attribute("epsilon_"); }
 
@@ -19078,6 +19579,14 @@ public:
     /// feature_log_prob_: Smoothed log probability that each feature is 1 given the class.
     template <class T = float>
     Matrix<T> feature_log_prob_() { return attribute<T>("feature_log_prob_"); }
+
+    /// _w: The per-class linear weights of the joint log likelihood.
+    template <class T = float>
+    Matrix<T> _w() { return attribute<T>("_w"); }
+
+    /// _bias: The per-class bias of the joint log likelihood.
+    template <class T = float>
+    Matrix<T> _bias() { return attribute<T>("_bias"); }
 
     /// n_features_in_: Number of columns seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -19456,6 +19965,10 @@ public:
     /// n_samples_fit_: Number of fitted samples.
     std::int64_t n_samples_fit_() { return integer_attribute("n_samples_fit_"); }
 
+    /// _fit_X: The fitted rows (scikit-learn's private _fit_X).
+    template <class T = float>
+    Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }
+
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
@@ -19586,6 +20099,14 @@ public:
     /// n_samples_fit_: Number of training samples.
     std::int64_t n_samples_fit_() { return integer_attribute("n_samples_fit_"); }
 
+    /// _fit_X: The fitted rows (scikit-learn's private _fit_X).
+    template <class T = float>
+    Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }
+
+    /// _y: The fitted targets, one row per output (class codes for a classifier).
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry _y() { return stored_attribute("_y"); }
+
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
@@ -19701,6 +20222,14 @@ public:
     /// n_samples_fit_: Number of training samples.
     std::int64_t n_samples_fit_() { return integer_attribute("n_samples_fit_"); }
 
+    /// _fit_X: The fitted rows (scikit-learn's private _fit_X).
+    template <class T = float>
+    Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }
+
+    /// _y: The fitted targets, one row per output (class codes for a classifier).
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry _y() { return stored_attribute("_y"); }
+
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
@@ -19773,6 +20302,10 @@ public:
 
     /// n_samples_fit_: Number of fitted samples.
     std::int64_t n_samples_fit_() { return integer_attribute("n_samples_fit_"); }
+
+    /// _fit_X: The fitted rows (scikit-learn's private _fit_X).
+    template <class T = float>
+    Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }
 
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -19898,6 +20431,14 @@ public:
     /// n_samples_fit_: Number of training samples.
     std::int64_t n_samples_fit_() { return integer_attribute("n_samples_fit_"); }
 
+    /// _fit_X: The fitted rows (scikit-learn's private _fit_X).
+    template <class T = float>
+    Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }
+
+    /// _y: The fitted targets, one row per output (class codes for a classifier).
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry _y() { return stored_attribute("_y"); }
+
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
@@ -20014,6 +20555,14 @@ public:
 
     /// n_samples_fit_: Number of training samples.
     std::int64_t n_samples_fit_() { return integer_attribute("n_samples_fit_"); }
+
+    /// _fit_X: The fitted rows (scikit-learn's private _fit_X).
+    template <class T = float>
+    Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }
+
+    /// _y: The fitted targets, one row per output (class codes for a classifier).
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry _y() { return stored_attribute("_y"); }
 
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -20357,6 +20906,10 @@ public:
     template <class T = double>
     Matrix<T> omega_() { return attribute<T>("omega_"); }
 
+    /// phi_: The fitted outer parameters of the estimation (Python's _nlme_phi).
+    template <class T = double>
+    Matrix<T> phi_() { return attribute<T>("phi_"); }
+
     /// omega_se_: Standard errors of OMEGA (NaN off its parameters).
     template <class T = double>
     Matrix<T> omega_se_() { return attribute<T>("omega_se_"); }
@@ -20630,6 +21183,9 @@ public:
     /// d_inner: 2 * d_model.
     std::int64_t d_inner() { return integer_attribute("d_inner"); }
 
+    /// weights_: The block's weights in state_dict order, one array per item.
+    std::vector<Matrix<double>> weights_() { return list_attribute("weights_"); }
+
     /// dt_rank: ceil(d_model / 16).
     std::int64_t dt_rank() { return integer_attribute("dt_rank"); }
 
@@ -20729,6 +21285,9 @@ public:
 
     /// d_model: Model dimension, read from block_norm.weight.
     std::int64_t d_model() { return integer_attribute("d_model"); }
+
+    /// weights_: The block's weights in state_dict order, one array per item.
+    std::vector<Matrix<double>> weights_() { return list_attribute("weights_"); }
 
     /// h_last_: The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state.
     template <class T = float>
@@ -20832,6 +21391,9 @@ public:
 
     /// d_model: Model dimension, read from block_norm.weight.
     std::int64_t d_model() { return integer_attribute("d_model"); }
+
+    /// weights_: The block's weights in state_dict order, one array per item.
+    std::vector<Matrix<double>> weights_() { return list_attribute("weights_"); }
 
     /// h_last_: Report: (B, H, 64, 128).
     template <class T = float>
@@ -21002,6 +21564,9 @@ public:
 
     /// head_dim_: Head dimension in use.
     std::int64_t head_dim_() { return integer_attribute("head_dim_"); }
+
+    /// weights_: The block's weights in state_dict order, one array per item (empty for an unused optional weight).
+    std::vector<Matrix<double>> weights_() { return list_attribute("weights_"); }
 
     /// intermediate: MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated).
     std::int64_t intermediate() { return integer_attribute("intermediate"); }
@@ -23433,6 +23998,12 @@ public:
     Outputs next_stream(const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 10, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
+
+    /// counter_: The next stream a draw with stream=None uses.
+    std::int64_t counter_() { return integer_attribute("counter_"); }
+
+    /// seed_: The seed in use, as its 64 bits.
+    std::int64_t seed_() { return integer_attribute("seed_"); }
 };
 
 /// Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b.
@@ -24665,6 +25236,10 @@ public:
     /// packed_: Whether the last step packed the tensors into one flat buffer; None before a step.
     bool packed_() { return flag_attribute("packed_"); }
 
+    /// step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+    template <class T = float>
+    Matrix<T> step_state_() { return attribute<T>("step_state_"); }
+
     /// resident_: True once the optimizer state lives on the device.
     bool resident_() { return flag_attribute("resident_"); }
 
@@ -24978,6 +25553,10 @@ public:
     /// packed_: Whether the last step packed the tensors.
     bool packed_() { return flag_attribute("packed_"); }
 
+    /// step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+    template <class T = float>
+    Matrix<T> step_state_() { return attribute<T>("step_state_"); }
+
     /// resident_: True once the state lives on the device.
     bool resident_() { return flag_attribute("resident_"); }
 
@@ -25287,6 +25866,10 @@ public:
     /// packed_: Whether the last step packed the tensors.
     bool packed_() { return flag_attribute("packed_"); }
 
+    /// step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+    template <class T = float>
+    Matrix<T> step_state_() { return attribute<T>("step_state_"); }
+
     /// resident_: True once the state lives on the device.
     bool resident_() { return flag_attribute("resident_"); }
 
@@ -25493,6 +26076,10 @@ public:
     /// lr: The learning rate read at every step.
     double lr() { return scalar_attribute("lr"); }
 
+    /// step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+    template <class T = float>
+    Matrix<T> step_state_() { return attribute<T>("step_state_"); }
+
     /// resident_: Whether the state is resident on the device.
     bool resident_() { return flag_attribute("resident_"); }
 
@@ -25663,6 +26250,10 @@ public:
     /// lr: The learning rate.
     double lr() { return scalar_attribute("lr"); }
 
+    /// step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+    template <class T = float>
+    Matrix<T> step_state_() { return attribute<T>("step_state_"); }
+
     /// resident_: Whether the state is resident on the device.
     bool resident_() { return flag_attribute("resident_"); }
 
@@ -25823,6 +26414,10 @@ public:
 
     /// lr: The learning rate.
     double lr() { return scalar_attribute("lr"); }
+
+    /// step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+    template <class T = float>
+    Matrix<T> step_state_() { return attribute<T>("step_state_"); }
 
     /// resident_: Whether the state is resident on the device.
     bool resident_() { return flag_attribute("resident_"); }
@@ -25987,6 +26582,10 @@ public:
 
     /// lr: The learning rate.
     double lr() { return scalar_attribute("lr"); }
+
+    /// step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+    template <class T = float>
+    Matrix<T> step_state_() { return attribute<T>("step_state_"); }
 
     /// resident_: Whether the state is resident on the device.
     bool resident_() { return flag_attribute("resident_"); }
@@ -26171,6 +26770,10 @@ public:
     /// lr: The learning rate.
     double lr() { return scalar_attribute("lr"); }
 
+    /// step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+    template <class T = float>
+    Matrix<T> step_state_() { return attribute<T>("step_state_"); }
+
     /// resident_: Whether the state is resident on the device.
     bool resident_() { return flag_attribute("resident_"); }
 
@@ -26333,6 +26936,10 @@ public:
 
     /// lr: The learning rate.
     double lr() { return scalar_attribute("lr"); }
+
+    /// step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+    template <class T = float>
+    Matrix<T> step_state_() { return attribute<T>("step_state_"); }
 
     /// resident_: Whether the state is resident on the device.
     bool resident_() { return flag_attribute("resident_"); }
@@ -26499,6 +27106,10 @@ public:
 
     /// lr: The learning rate.
     double lr() { return scalar_attribute("lr"); }
+
+    /// step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
+    template <class T = float>
+    Matrix<T> step_state_() { return attribute<T>("step_state_"); }
 
     /// resident_: Whether the state is resident on the device.
     bool resident_() { return flag_attribute("resident_"); }
@@ -26668,6 +27279,24 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
+
+    /// _scale: The current scale (get_scale()).
+    double _scale() { return scalar_attribute("_scale"); }
+
+    /// _growth_factor: The current growth factor.
+    double _growth_factor() { return scalar_attribute("_growth_factor"); }
+
+    /// _backoff_factor: The current backoff factor.
+    double _backoff_factor() { return scalar_attribute("_backoff_factor"); }
+
+    /// _growth_interval: The current growth interval.
+    std::int64_t _growth_interval() { return integer_attribute("_growth_interval"); }
+
+    /// _growth_tracker: Consecutive steps without an inf or NaN gradient.
+    std::int64_t _growth_tracker() { return integer_attribute("_growth_tracker"); }
+
+    /// _enabled: Whether the scaler is enabled.
+    bool _enabled() { return flag_attribute("_enabled"); }
 };
 
 /// One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides.
@@ -27878,6 +28507,14 @@ public:
     /// grad_scaler_state_: With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker.
     template <class T = double>
     Matrix<T> grad_scaler_state_() { return attribute<T>("grad_scaler_state_"); }
+
+    /// layers_: The layers in order, ten float64 words each: the kind code, two integer arguments, the float argument and six argument words.
+    template <class T = double>
+    Matrix<T> layers_() { return attribute<T>("layers_"); }
+
+    /// fit_form_: The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions.
+    template <class T = double>
+    Matrix<T> fit_form_() { return attribute<T>("fit_form_"); }
 };
 
 /// Device tensors and the native operations that combine them: every operation takes tensor ids and returns the id of a new tensor; nothing is copied back to the host until numpy, scalar or grad.
@@ -29829,6 +30466,45 @@ public:
 
     /// n_iter_: The epochs the last fit ran.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
+
+    /// _graph_code: The operation code of each node of the captured graph.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_code() { return attribute<T>("_graph_code"); }
+
+    /// _graph_arg_offsets: The offsets of each node's arguments in the argument list.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_arg_offsets() { return attribute<T>("_graph_arg_offsets"); }
+
+    /// _graph_args: The argument references of the graph's nodes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_args() { return attribute<T>("_graph_args"); }
+
+    /// _graph_int_offsets: The offsets of each node's integer attributes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_int_offsets() { return attribute<T>("_graph_int_offsets"); }
+
+    /// _graph_ints: The integer attributes of the graph's nodes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_ints() { return attribute<T>("_graph_ints"); }
+
+    /// _graph_float_offsets: The offsets of each node's float attributes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_float_offsets() { return attribute<T>("_graph_float_offsets"); }
+
+    /// _graph_floats: The float attributes of the graph's nodes.
+    template <class T = float>
+    Matrix<T> _graph_floats() { return attribute<T>("_graph_floats"); }
+
+    /// _graph_outputs: The value references of the graph's outputs.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_outputs() { return attribute<T>("_graph_outputs"); }
+
+    /// _graph_signature: The input, parameter and output descriptors of the graph.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_signature() { return attribute<T>("_graph_signature"); }
+
+    /// _parameters: The values of the program's parameters, in parameter order.
+    std::vector<Matrix<double>> _parameters() { return list_attribute("_parameters"); }
 };
 
 /// A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
@@ -30037,6 +30713,45 @@ public:
 
     /// n_iter_: The epochs the last fit ran.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
+
+    /// _graph_code: The operation code of each node of the captured graph.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_code() { return attribute<T>("_graph_code"); }
+
+    /// _graph_arg_offsets: The offsets of each node's arguments in the argument list.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_arg_offsets() { return attribute<T>("_graph_arg_offsets"); }
+
+    /// _graph_args: The argument references of the graph's nodes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_args() { return attribute<T>("_graph_args"); }
+
+    /// _graph_int_offsets: The offsets of each node's integer attributes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_int_offsets() { return attribute<T>("_graph_int_offsets"); }
+
+    /// _graph_ints: The integer attributes of the graph's nodes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_ints() { return attribute<T>("_graph_ints"); }
+
+    /// _graph_float_offsets: The offsets of each node's float attributes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_float_offsets() { return attribute<T>("_graph_float_offsets"); }
+
+    /// _graph_floats: The float attributes of the graph's nodes.
+    template <class T = float>
+    Matrix<T> _graph_floats() { return attribute<T>("_graph_floats"); }
+
+    /// _graph_outputs: The value references of the graph's outputs.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_outputs() { return attribute<T>("_graph_outputs"); }
+
+    /// _graph_signature: The input, parameter and output descriptors of the graph.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_signature() { return attribute<T>("_graph_signature"); }
+
+    /// _parameters: The values of the program's parameters, in parameter order.
+    std::vector<Matrix<double>> _parameters() { return list_attribute("_parameters"); }
 };
 
 /// The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
@@ -30198,6 +30913,63 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
+
+    /// _graph_code: The operation code of each node of the captured graph.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_code() { return attribute<T>("_graph_code"); }
+
+    /// _graph_arg_offsets: The offsets of each node's arguments in the argument list.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_arg_offsets() { return attribute<T>("_graph_arg_offsets"); }
+
+    /// _graph_args: The argument references of the graph's nodes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_args() { return attribute<T>("_graph_args"); }
+
+    /// _graph_int_offsets: The offsets of each node's integer attributes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_int_offsets() { return attribute<T>("_graph_int_offsets"); }
+
+    /// _graph_ints: The integer attributes of the graph's nodes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_ints() { return attribute<T>("_graph_ints"); }
+
+    /// _graph_float_offsets: The offsets of each node's float attributes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_float_offsets() { return attribute<T>("_graph_float_offsets"); }
+
+    /// _graph_floats: The float attributes of the graph's nodes.
+    template <class T = float>
+    Matrix<T> _graph_floats() { return attribute<T>("_graph_floats"); }
+
+    /// _graph_outputs: The value references of the graph's outputs.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_outputs() { return attribute<T>("_graph_outputs"); }
+
+    /// _graph_signature: The input, parameter and output descriptors of the graph.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_signature() { return attribute<T>("_graph_signature"); }
+
+    /// _optimizer_ints: The optimizer's integer settings.
+    template <class T = std::int64_t>
+    Matrix<T> _optimizer_ints() { return attribute<T>("_optimizer_ints"); }
+
+    /// _optimizer_floats: The optimizer's float settings.
+    template <class T = float>
+    Matrix<T> _optimizer_floats() { return attribute<T>("_optimizer_floats"); }
+
+    /// _train_counters: The epoch, step, seed, logical shard count and next batch row.
+    template <class T = std::int64_t>
+    Matrix<T> _train_counters() { return attribute<T>("_train_counters"); }
+
+    /// _parameters: The values of the program's parameters, in parameter order.
+    std::vector<Matrix<double>> _parameters() { return list_attribute("_parameters"); }
+
+    /// _first_moments: The optimizer's first moment of each parameter.
+    std::vector<Matrix<double>> _first_moments() { return list_attribute("_first_moments"); }
+
+    /// _second_moments: The optimizer's second moment of each parameter.
+    std::vector<Matrix<double>> _second_moments() { return list_attribute("_second_moments"); }
 };
 
 /// A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned.
@@ -30278,6 +31050,63 @@ public:
         std::vector<Input> arrays_;
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
+
+    /// _graph_code: The operation code of each node of the partitioned graph.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_code() { return attribute<T>("_graph_code"); }
+
+    /// _graph_arg_offsets: The offsets of each node's arguments in the argument list.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_arg_offsets() { return attribute<T>("_graph_arg_offsets"); }
+
+    /// _graph_args: The argument references of the graph's nodes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_args() { return attribute<T>("_graph_args"); }
+
+    /// _graph_int_offsets: The offsets of each node's integer attributes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_int_offsets() { return attribute<T>("_graph_int_offsets"); }
+
+    /// _graph_ints: The integer attributes of the graph's nodes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_ints() { return attribute<T>("_graph_ints"); }
+
+    /// _graph_float_offsets: The offsets of each node's float attributes.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_float_offsets() { return attribute<T>("_graph_float_offsets"); }
+
+    /// _graph_floats: The float attributes of the graph's nodes.
+    template <class T = float>
+    Matrix<T> _graph_floats() { return attribute<T>("_graph_floats"); }
+
+    /// _graph_outputs: The value references of the graph's outputs.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_outputs() { return attribute<T>("_graph_outputs"); }
+
+    /// _graph_signature: The input, parameter and output descriptors of the graph.
+    template <class T = std::int64_t>
+    Matrix<T> _graph_signature() { return attribute<T>("_graph_signature"); }
+
+    /// _optimizer_ints: The optimizer's integer settings.
+    template <class T = std::int64_t>
+    Matrix<T> _optimizer_ints() { return attribute<T>("_optimizer_ints"); }
+
+    /// _optimizer_floats: The optimizer's float settings.
+    template <class T = float>
+    Matrix<T> _optimizer_floats() { return attribute<T>("_optimizer_floats"); }
+
+    /// _train_counters: The epoch, step, seed, stage count, tensor shard count and microbatch count.
+    template <class T = std::int64_t>
+    Matrix<T> _train_counters() { return attribute<T>("_train_counters"); }
+
+    /// _parameters: The values of the program's parameters, in plan order.
+    std::vector<Matrix<double>> _parameters() { return list_attribute("_parameters"); }
+
+    /// _first_moments: The optimizer's first moment of each parameter.
+    std::vector<Matrix<double>> _first_moments() { return list_attribute("_first_moments"); }
+
+    /// _second_moments: The optimizer's second moment of each parameter.
+    std::vector<Matrix<double>> _second_moments() { return list_attribute("_second_moments"); }
 };
 
 /// Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit.
@@ -30474,6 +31303,26 @@ public:
     /// n_estimators_: Number of trees.
     std::int64_t n_estimators_() { return integer_attribute("n_estimators_"); }
 
+    /// _offsets: Each tree's first node (trees + 1 values, int32).
+    template <class T = std::int32_t>
+    Matrix<T> _offsets() { return attribute<T>("_offsets"); }
+
+    /// _colid: Each node's split feature (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _colid() { return attribute<T>("_colid"); }
+
+    /// _quesval: Each node's split threshold (float32).
+    template <class T = float>
+    Matrix<T> _quesval() { return attribute<T>("_quesval"); }
+
+    /// _left_child: Each node's left child (int32; a leaf has none).
+    template <class T = std::int32_t>
+    Matrix<T> _left_child() { return attribute<T>("_left_child"); }
+
+    /// _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = float>
+    Matrix<T> _leaves() { return attribute<T>("_leaves"); }
+
     /// classes_: Class labels (classifiers only).
     template <class T = double>
     Matrix<T> classes_() { return attribute<T>("classes_"); }
@@ -30666,6 +31515,9 @@ public:
     /// devices: The device indices the stored rows are split over.
     template <class T = std::int64_t>
     Matrix<T> devices() { return attribute<T>("devices"); }
+
+    /// _index_sha256: SHA-256 hex digest of the source index's arrays (centers, list offsets, stored ids, norms, list data): identifies the index the searches answer from.
+    std::string _index_sha256() { return text_attribute("_index_sha256"); }
 };
 
 /// Partial least squares regression.
@@ -30779,6 +31631,18 @@ public:
     /// x_rotations_: The projection matrix of X.
     template <class T = float>
     Matrix<T> x_rotations_() { return attribute<T>("x_rotations_"); }
+
+    /// _x_mean: The column means of the training X (scikit-learn's private _x_mean).
+    template <class T = float>
+    Matrix<T> _x_mean() { return attribute<T>("_x_mean"); }
+
+    /// _x_std: The column scales of the training X (scikit-learn's private _x_std).
+    template <class T = float>
+    Matrix<T> _x_std() { return attribute<T>("_x_std"); }
+
+    /// _y_std: The column scales of the training Y (scikit-learn's private _y_std).
+    template <class T = float>
+    Matrix<T> _y_std() { return attribute<T>("_y_std"); }
 
     /// y_rotations_: The projection matrix of Y.
     template <class T = float>
@@ -30920,6 +31784,18 @@ public:
     template <class T = float>
     Matrix<T> x_rotations_() { return attribute<T>("x_rotations_"); }
 
+    /// _x_mean: The column means of the training X (scikit-learn's private _x_mean).
+    template <class T = float>
+    Matrix<T> _x_mean() { return attribute<T>("_x_mean"); }
+
+    /// _x_std: The column scales of the training X (scikit-learn's private _x_std).
+    template <class T = float>
+    Matrix<T> _x_std() { return attribute<T>("_x_std"); }
+
+    /// _y_std: The column scales of the training Y (scikit-learn's private _y_std).
+    template <class T = float>
+    Matrix<T> _y_std() { return attribute<T>("_y_std"); }
+
     /// y_rotations_: The projection matrix of Y.
     template <class T = float>
     Matrix<T> y_rotations_() { return attribute<T>("y_rotations_"); }
@@ -31048,6 +31924,18 @@ public:
     /// x_rotations_: The projection matrix of X.
     template <class T = float>
     Matrix<T> x_rotations_() { return attribute<T>("x_rotations_"); }
+
+    /// _x_mean: The column means of the training X (scikit-learn's private _x_mean).
+    template <class T = float>
+    Matrix<T> _x_mean() { return attribute<T>("_x_mean"); }
+
+    /// _x_std: The column scales of the training X (scikit-learn's private _x_std).
+    template <class T = float>
+    Matrix<T> _x_std() { return attribute<T>("_x_std"); }
+
+    /// _y_std: The column scales of the training Y (scikit-learn's private _y_std).
+    template <class T = float>
+    Matrix<T> _y_std() { return attribute<T>("_y_std"); }
 
     /// y_rotations_: The projection matrix of Y.
     template <class T = float>
@@ -31594,6 +32482,10 @@ public:
     /// references_: Quantile levels in ``[0, 1]``.
     template <class T = float>
     Matrix<T> references_() { return attribute<T>("references_"); }
+
+    /// quantiles_by_column_: The quantiles transform reads, column by column, flat.
+    template <class T = float>
+    Matrix<T> quantiles_by_column_() { return attribute<T>("quantiles_by_column_"); }
 };
 
 /// Apply a power transform per feature to make the data more Gaussian.
@@ -31688,6 +32580,22 @@ public:
     /// lambdas_: Fitted lambda of each column.
     template <class T = float>
     Matrix<T> lambdas_() { return attribute<T>("lambdas_"); }
+
+    /// scaler_mean_: Mean of each transformed column (standardize=True; empty otherwise).
+    template <class T = float>
+    Matrix<T> scaler_mean_() { return attribute<T>("scaler_mean_"); }
+
+    /// scaler_scale_: Standard deviation of each transformed column (standardize=True; empty otherwise).
+    template <class T = float>
+    Matrix<T> scaler_scale_() { return attribute<T>("scaler_scale_"); }
+
+    /// anchor_: Per-column anchor of the power transform.
+    template <class T = float>
+    Matrix<T> anchor_() { return attribute<T>("anchor_"); }
+
+    /// anchor_kind_: Per-column anchor kind of the power transform.
+    template <class T = float>
+    Matrix<T> anchor_kind_() { return attribute<T>("anchor_kind_"); }
 };
 
 /// Replace missing values with a per-column statistic.
@@ -31781,6 +32689,18 @@ public:
     /// statistics_: Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``).
     template <class T = float>
     Matrix<T> statistics_() { return attribute<T>("statistics_"); }
+
+    /// fill_values_: The value transform writes into each column's missing entries.
+    template <class T = float>
+    Matrix<T> fill_values_() { return attribute<T>("fill_values_"); }
+
+    /// kept_features_: The columns transform keeps.
+    template <class T = float>
+    Matrix<T> kept_features_() { return attribute<T>("kept_features_"); }
+
+    /// indicator_features_: The columns with a missing-indicator output (add_indicator=True).
+    template <class T = float>
+    Matrix<T> indicator_features_() { return attribute<T>("indicator_features_"); }
 };
 
 /// Bin continuous features into intervals.
@@ -32096,6 +33016,14 @@ public:
 
     /// categories_: Sorted categories of each column, float32, NaN last when present.
     std::vector<Matrix<double>> categories_() { return list_attribute("categories_"); }
+
+    /// infrequent_groups_: The infrequent grouping of each column's categories, flat.
+    template <class T = float>
+    Matrix<T> infrequent_groups_() { return attribute<T>("infrequent_groups_"); }
+
+    /// infrequent_flags_: Whether each column holds an infrequent category.
+    template <class T = float>
+    Matrix<T> infrequent_flags_() { return attribute<T>("infrequent_flags_"); }
 };
 
 /// Encode numeric categorical features as one-hot columns.
@@ -32208,6 +33136,14 @@ public:
     /// drop_idx_: Index into ``categories_[j]`` of the dropped category of each column (None for no drop).
     /// Each entry Python holds as None is std::nullopt; an attribute that is None is std::nullopt.
     std::optional<std::vector<std::optional<std::int64_t>>> drop_idx_() { return optional_attribute("drop_idx_"); }
+
+    /// infrequent_groups_: The infrequent grouping of each column's categories, flat.
+    template <class T = float>
+    Matrix<T> infrequent_groups_() { return attribute<T>("infrequent_groups_"); }
+
+    /// infrequent_flags_: Whether each column holds an infrequent category.
+    template <class T = float>
+    Matrix<T> infrequent_flags_() { return attribute<T>("infrequent_flags_"); }
 };
 
 /// Encode numeric categorical features by the target mean of each category.
@@ -33428,6 +34364,15 @@ public:
     Outputs load_state_dict(const Value &state = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 11, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"state", &state}});
     }
+
+    /// seed_: The seed in use, as its 64 bits.
+    std::int64_t seed_() { return integer_attribute("seed_"); }
+
+    /// stream_: The stream index in use.
+    std::int64_t stream_() { return integer_attribute("stream_"); }
+
+    /// counter_: The draws made so far (the next draw's position).
+    std::int64_t counter_() { return integer_attribute("counter_"); }
 };
 
 /// Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol.
@@ -34075,6 +35020,10 @@ public:
     /// pvalues_: p-value of each column, when ``score_func`` returns them.
     template <class T = float>
     Matrix<T> pvalues_() { return attribute<T>("pvalues_"); }
+
+    /// _support_mask: The kept columns as 1 (kept) / 0 (dropped), one per input column.
+    template <class T = float>
+    Matrix<T> _support_mask() { return attribute<T>("_support_mask"); }
 };
 
 /// Hidden Markov model with categorical (discrete) emissions.
@@ -36921,6 +37870,10 @@ public:
     /// data: The data (after reconstruct(update=True): the reconstruction).
     template <class T = float>
     Matrix<T> data() { return attribute<T>("data"); }
+
+    /// _coeffs: Every node's coefficients of levels 1 to maxlevel, level by level in natural order (float32).
+    template <class T = float>
+    Matrix<T> _coeffs() { return attribute<T>("_coeffs"); }
 };
 
 /// Spectral clustering on a graph affinity.
@@ -37030,6 +37983,26 @@ public:
     /// embedding_: The spectral embedding of the training rows.
     template <class T = float>
     Matrix<T> embedding_() { return attribute<T>("embedding_"); }
+
+    /// _fit_X: The training rows predict embeds new rows against.
+    template <class T = float>
+    Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }
+
+    /// eigenvalues_: The eigenvalues of the spectral embedding.
+    template <class T = float>
+    Matrix<T> eigenvalues_() { return attribute<T>("eigenvalues_"); }
+
+    /// eigenvectors_: The eigenvectors of the spectral embedding.
+    template <class T = float>
+    Matrix<T> eigenvectors_() { return attribute<T>("eigenvectors_"); }
+
+    /// degrees_: The degree of each training row in the affinity graph.
+    template <class T = float>
+    Matrix<T> degrees_() { return attribute<T>("degrees_"); }
+
+    /// centroids_: The cluster centers in the embedding.
+    template <class T = float>
+    Matrix<T> centroids_() { return attribute<T>("centroids_"); }
 
     /// n_components_: Number of eigenvectors used.
     std::int64_t n_components_() { return integer_attribute("n_components_"); }
@@ -39007,6 +39980,12 @@ public:
     /// log_likelihood_null_: Log partial likelihood with every coefficient zero.
     double log_likelihood_null_() { return scalar_attribute("log_likelihood_null_"); }
 
+    /// _ll_answer: The fit's log partial likelihood, as log_likelihood_ratio_test reads it.
+    double _ll_answer() { return scalar_attribute("_ll_answer"); }
+
+    /// _ll_null_answer: The null model's log partial likelihood, as log_likelihood_ratio_test reads it.
+    double _ll_null_answer() { return scalar_attribute("_ll_null_answer"); }
+
     /// AIC_partial_: -2 log_likelihood_ + 2 n_features.
     double AIC_partial_() { return scalar_attribute("AIC_partial_"); }
 
@@ -40112,6 +41091,26 @@ public:
     template <class T = float>
     Matrix<T> unique_times_() { return attribute<T>("unique_times_"); }
 
+    /// _offsets: Each tree's first node (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _offsets() { return attribute<T>("_offsets"); }
+
+    /// _colid: Each node's split feature (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _colid() { return attribute<T>("_colid"); }
+
+    /// _quesval: Each node's split threshold (float32).
+    template <class T = float>
+    Matrix<T> _quesval() { return attribute<T>("_quesval"); }
+
+    /// _left: Each node's left child (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _left() { return attribute<T>("_left"); }
+
+    /// _curves: The leaves' curves over unique_times_ (float32).
+    template <class T = float>
+    Matrix<T> _curves() { return attribute<T>("_curves"); }
+
     /// n_features_in_: The number of features seen during fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 };
@@ -40267,6 +41266,26 @@ public:
     double get_n_leaves(const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SCALAR, 80, MOJOLEARN_ROLE_VALUES, 0}, Input(), Input(), Input(), keywords);
     }
+
+    /// _offsets: The tree's first node and its end (2 values, int32).
+    template <class T = std::int32_t>
+    Matrix<T> _offsets() { return attribute<T>("_offsets"); }
+
+    /// _colid: Each node's split feature (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _colid() { return attribute<T>("_colid"); }
+
+    /// _quesval: Each node's split threshold (float32).
+    template <class T = float>
+    Matrix<T> _quesval() { return attribute<T>("_quesval"); }
+
+    /// _left_child: Each node's left child (int32; a leaf has none).
+    template <class T = std::int32_t>
+    Matrix<T> _left_child() { return attribute<T>("_left_child"); }
+
+    /// _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = float>
+    Matrix<T> _leaves() { return attribute<T>("_leaves"); }
 
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -40432,6 +41451,26 @@ public:
         return call_scalar(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SCALAR, 80, MOJOLEARN_ROLE_VALUES, 0}, Input(), Input(), Input(), keywords);
     }
 
+    /// _offsets: The tree's first node and its end (2 values, int32).
+    template <class T = std::int32_t>
+    Matrix<T> _offsets() { return attribute<T>("_offsets"); }
+
+    /// _colid: Each node's split feature (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _colid() { return attribute<T>("_colid"); }
+
+    /// _quesval: Each node's split threshold (float32).
+    template <class T = float>
+    Matrix<T> _quesval() { return attribute<T>("_quesval"); }
+
+    /// _left_child: Each node's left child (int32; a leaf has none).
+    template <class T = std::int32_t>
+    Matrix<T> _left_child() { return attribute<T>("_left_child"); }
+
+    /// _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = float>
+    Matrix<T> _leaves() { return attribute<T>("_leaves"); }
+
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
@@ -40574,6 +41613,34 @@ public:
 
     /// n_output_features_: Width of the embedding: the total number of leaves.
     std::int64_t n_output_features_() { return integer_attribute("n_output_features_"); }
+
+    /// _offsets: Each tree's first node (trees + 1 values, int32).
+    template <class T = std::int32_t>
+    Matrix<T> _offsets() { return attribute<T>("_offsets"); }
+
+    /// _colid: Each node's split feature (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _colid() { return attribute<T>("_colid"); }
+
+    /// _quesval: Each node's split threshold (float32).
+    template <class T = float>
+    Matrix<T> _quesval() { return attribute<T>("_quesval"); }
+
+    /// _left_child: Each node's left child (int32; a leaf has none).
+    template <class T = std::int32_t>
+    Matrix<T> _left_child() { return attribute<T>("_left_child"); }
+
+    /// _leaves: Each node's leaf values, nodes x outputs (float32).
+    template <class T = float>
+    Matrix<T> _leaves() { return attribute<T>("_leaves"); }
+
+    /// _node_col: Each node's output column in the embedding (int32).
+    template <class T = std::int32_t>
+    Matrix<T> _node_col() { return attribute<T>("_node_col"); }
+
+    /// _tree_base: Each tree's first node (int32: the first trees offsets).
+    template <class T = std::int32_t>
+    Matrix<T> _tree_base() { return attribute<T>("_tree_base"); }
 
     /// forest_: The fitted forest.
     /// New models the caller owns (one, or one per item), each of its own class as the core keeps it.
@@ -41099,6 +42166,10 @@ public:
     template <class T = std::int32_t>
     Matrix<T> tree_nodes_() { return attribute<T>("tree_nodes_"); }
 
+    /// tree_centers_: The center of every node of the bisecting tree, in tree_nodes_ order.
+    template <class T = float>
+    Matrix<T> tree_centers_() { return attribute<T>("tree_centers_"); }
+
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 };
@@ -41589,6 +42660,10 @@ public:
     /// mean_precision_: Precision of each component's mean.
     template <class T = float>
     Matrix<T> mean_precision_() { return attribute<T>("mean_precision_"); }
+
+    /// log_constants_: Each component's log-probability constant.
+    template <class T = float>
+    Matrix<T> log_constants_() { return attribute<T>("log_constants_"); }
 
     /// mean_prior_: Prior on the means (the mean of X when None was given).
     template <class T = float>
@@ -44049,6 +45124,29 @@ public:
     template <class T = float>
     Matrix<T> dist_matrix_() { return attribute<T>("dist_matrix_"); }
 
+    /// fit_X_: The training rows transform searches for neighbors.
+    template <class T = float>
+    Matrix<T> fit_X_() { return attribute<T>("fit_X_"); }
+
+    /// K_fit_rows_: Column means of the training kernel (the kernel centerer's).
+    template <class T = float>
+    Matrix<T> K_fit_rows_() { return attribute<T>("K_fit_rows_"); }
+
+    /// K_fit_all_: Mean of the training kernel.
+    double K_fit_all_() { return scalar_attribute("K_fit_all_"); }
+
+    /// eigenvalues_: Eigenvalues of the centered kernel.
+    template <class T = float>
+    Matrix<T> eigenvalues_() { return attribute<T>("eigenvalues_"); }
+
+    /// Kc_: The centered training kernel.
+    template <class T = float>
+    Matrix<T> Kc_() { return attribute<T>("Kc_"); }
+
+    /// eigenvectors_scaled_: Eigenvectors divided by the square roots of their eigenvalues.
+    template <class T = float>
+    Matrix<T> eigenvectors_scaled_() { return attribute<T>("eigenvectors_scaled_"); }
+
     /// n_connected_components_: Connected components of the neighborhood graph.
     std::int64_t n_connected_components_() { return integer_attribute("n_connected_components_"); }
 
@@ -44165,6 +45263,10 @@ public:
 
     /// reconstruction_error_: Reconstruction error of the embedding.
     double reconstruction_error_() { return scalar_attribute("reconstruction_error_"); }
+
+    /// fit_X_: The training rows transform reconstructs new rows from.
+    template <class T = float>
+    Matrix<T> fit_X_() { return attribute<T>("fit_X_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -44982,6 +46084,10 @@ public:
     /// sigma_: Posterior covariance of the weights.
     template <class T = float>
     Matrix<T> sigma_() { return attribute<T>("sigma_"); }
+
+    /// posterior_factor_: The posterior's eigen-factor: the eigenvectors of X^T X (one per column), then their eigenvalues as the last row.
+    template <class T = float>
+    Matrix<T> posterior_factor_() { return attribute<T>("posterior_factor_"); }
 
     /// X_scale_: Feature scales (ones).
     template <class T = float>
@@ -46430,6 +47536,18 @@ public:
     template <class T = float>
     Matrix<T> negative_outlier_factor_() { return attribute<T>("negative_outlier_factor_"); }
 
+    /// _fit_X: The training rows (scikit-learn's private _fit_X).
+    template <class T = float>
+    Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }
+
+    /// _distances_fit_X_: Distances of each training row to its neighbors (scikit-learn's private _distances_fit_X_).
+    template <class T = float>
+    Matrix<T> _distances_fit_X_() { return attribute<T>("_distances_fit_X_"); }
+
+    /// _lrd: Local reachability density of each training row (scikit-learn's private _lrd).
+    template <class T = float>
+    Matrix<T> _lrd() { return attribute<T>("_lrd"); }
+
     /// offset_: Offset subtracted from score_samples to give decision_function.
     double offset_() { return scalar_attribute("offset_"); }
 
@@ -46571,6 +47689,9 @@ public:
     /// offset_: Offset (rho) subtracted from the raw scores to give decision_function.
     double offset_() { return scalar_attribute("offset_"); }
 
+    /// _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
+    double _gamma() { return scalar_attribute("_gamma"); }
+
     /// n_iter_: Number of iterations of the solve.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
@@ -46700,6 +47821,17 @@ public:
     /// eigenvectors_: Eigenvectors of the centered kernel matrix.
     template <class T = float>
     Matrix<T> eigenvectors_() { return attribute<T>("eigenvectors_"); }
+
+    /// X_fit_: The training rows transform computes the kernel against.
+    template <class T = float>
+    Matrix<T> X_fit_() { return attribute<T>("X_fit_"); }
+
+    /// K_fit_rows_: Column means of the training kernel (the kernel centerer's).
+    template <class T = float>
+    Matrix<T> K_fit_rows_() { return attribute<T>("K_fit_rows_"); }
+
+    /// K_fit_all_: Mean of the training kernel.
+    double K_fit_all_() { return scalar_attribute("K_fit_all_"); }
 
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -47298,6 +48430,18 @@ public:
 
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// _fit_X: The training rows (scikit-learn's private _fit_X).
+    template <class T = float>
+    Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }
+
+    /// _valid_mask: 1 for each column with at least one value at fit (scikit-learn's private _valid_mask).
+    template <class T = std::int32_t>
+    Matrix<T> _valid_mask() { return attribute<T>("_valid_mask"); }
+
+    /// _missing_features: The columns that had a missing value at fit.
+    template <class T = std::int32_t>
+    Matrix<T> _missing_features() { return attribute<T>("_missing_features"); }
 };
 
 /// Sparse variational Gaussian process regression with inducing points.
@@ -47402,6 +48546,14 @@ public:
     /// q_sqrt_: Cholesky factor of the variational covariance.
     template <class T = float>
     Matrix<T> q_sqrt_() { return attribute<T>("q_sqrt_"); }
+
+    /// alpha_: The predictive mean weights over the inducing points.
+    template <class T = float>
+    Matrix<T> alpha_() { return attribute<T>("alpha_"); }
+
+    /// C_: The predictive covariance factor over the inducing points.
+    template <class T = float>
+    Matrix<T> C_() { return attribute<T>("C_"); }
 
     /// elbo_: Evidence lower bound at the end of the fit.
     double elbo_() { return scalar_attribute("elbo_"); }

@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.verify_run import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_NNMODELS_LANE_COUNT = 72
+comptime VERIFY_NNMODELS_LANE_COUNT = 84
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -476,6 +476,230 @@ def _lane_33() raises -> VerifyLane:
 
 
 def _lane_34() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.nn-ep-rnn-state.LSTMRegressor.model-file"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("LSTMRegressor")
+    lane.keys.append(String("hidden_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_35() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.nn-ep-rnn-state.LSTMClassifier.model-file"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("LSTMClassifier")
+    lane.keys.append(String("hidden_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_36() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.nn-ep-rnn-state.GRURegressor.model-file"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("GRURegressor")
+    lane.keys.append(String("hidden_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_37() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.nn-ep-rnn-state.GRUClassifier.model-file"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("GRUClassifier")
+    lane.keys.append(String("hidden_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_38() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.nn-ep-rnn-state.RNNRegressor.model-file"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RNNRegressor")
+    lane.keys.append(String("hidden_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_39() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.nn-ep-rnn-state.RNNClassifier.model-file"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RNNClassifier")
+    lane.keys.append(String("hidden_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_40() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.sequence-rnn-step-widths.h8"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("LSTMRegressor")
+    lane.keys.append(String("hidden_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    var call_0 = VerifyCall(String("step"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(1), Int64(1)]), verify_hex_bytes(String("0000cebe0000203f"))))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("step"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(1), Int64(1)]), verify_hex_bytes(String("000000000000403f"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    var call_2 = VerifyCall(String("step"))
+    call_2.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(1), Int64(1)]), verify_hex_bytes(String("00c000bf0000483f"))))
+    call_2.digest = True
+    lane.calls.append(call_2^)
+    lane.digest_call = 0
+    return lane^
+
+
+def _lane_41() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.sequence-rnn-step-widths.h64"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("LSTMRegressor")
+    lane.keys.append(String("hidden_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    var call_0 = VerifyCall(String("step"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(1), Int64(1)]), verify_hex_bytes(String("0000cebe0000203f"))))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("step"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(1), Int64(1)]), verify_hex_bytes(String("000000000000403f"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    var call_2 = VerifyCall(String("step"))
+    call_2.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(1), Int64(1)]), verify_hex_bytes(String("00c000bf0000483f"))))
+    call_2.digest = True
+    lane.calls.append(call_2^)
+    lane.digest_call = 0
+    return lane^
+
+
+def _lane_42() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.sequence-rnn-step-widths.h65"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("LSTMRegressor")
+    lane.keys.append(String("hidden_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(65), String("")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    var call_0 = VerifyCall(String("step"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(1), Int64(1)]), verify_hex_bytes(String("0000cebe0000203f"))))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("step"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(1), Int64(1)]), verify_hex_bytes(String("000000000000403f"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    var call_2 = VerifyCall(String("step"))
+    call_2.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(1), Int64(1)]), verify_hex_bytes(String("00c000bf0000483f"))))
+    call_2.digest = True
+    lane.calls.append(call_2^)
+    lane.digest_call = 0
+    return lane^
+
+
+def _lane_43() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.sequence-rnn-step-widths.h300"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("LSTMRegressor")
+    lane.keys.append(String("hidden_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(300), String("")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    var call_0 = VerifyCall(String("step"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(1), Int64(1)]), verify_hex_bytes(String("0000cebe0000203f"))))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("step"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(1), Int64(1)]), verify_hex_bytes(String("000000000000403f"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    var call_2 = VerifyCall(String("step"))
+    call_2.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(1), Int64(1)]), verify_hex_bytes(String("00c000bf0000483f"))))
+    call_2.digest = True
+    lane.calls.append(call_2^)
+    lane.digest_call = 0
+    return lane^
+
+
+def _lane_44() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.composed.gru-stream-resume"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("GRURegressor")
+    lane.keys.append(String("hidden_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("output"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sequence")))
+    lane.keys.append(String("learning_rate"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    lane.keys.append(String("batch_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.source_batch = 2
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_45() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.composed.gru-stream-cw-val-resume"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("GRUClassifier")
+    lane.keys.append(String("hidden_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("output"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sequence")))
+    lane.keys.append(String("learning_rate"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
+    lane.keys.append(String("batch_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.keys.append(String("class_weight"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("balanced")))
+    lane.keys.append(String("max_epochs"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.source_batch = 2
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_46() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-theta-forecast"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -490,7 +714,7 @@ def _lane_34() raises -> VerifyLane:
     return lane^
 
 
-def _lane_35() raises -> VerifyLane:
+def _lane_47() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-theta-forecast.dotm"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -507,7 +731,7 @@ def _lane_35() raises -> VerifyLane:
     return lane^
 
 
-def _lane_36() raises -> VerifyLane:
+def _lane_48() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-theta-forecast.theta"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -522,7 +746,7 @@ def _lane_36() raises -> VerifyLane:
     return lane^
 
 
-def _lane_37() raises -> VerifyLane:
+def _lane_49() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.public-theta-variants-forecast"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -539,7 +763,7 @@ def _lane_37() raises -> VerifyLane:
     return lane^
 
 
-def _lane_38() raises -> VerifyLane:
+def _lane_50() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.public-theta-variants-forecast.optimized"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -556,7 +780,7 @@ def _lane_38() raises -> VerifyLane:
     return lane^
 
 
-def _lane_39() raises -> VerifyLane:
+def _lane_51() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-ets-forecast"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -569,7 +793,7 @@ def _lane_39() raises -> VerifyLane:
     return lane^
 
 
-def _lane_40() raises -> VerifyLane:
+def _lane_52() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-ets-forecast.aan"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -586,7 +810,7 @@ def _lane_40() raises -> VerifyLane:
     return lane^
 
 
-def _lane_41() raises -> VerifyLane:
+def _lane_53() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-ets-forecast.aaa"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -605,7 +829,7 @@ def _lane_41() raises -> VerifyLane:
     return lane^
 
 
-def _lane_42() raises -> VerifyLane:
+def _lane_54() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-cnn-trainer"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -634,7 +858,7 @@ def _lane_42() raises -> VerifyLane:
     return lane^
 
 
-def _lane_43() raises -> VerifyLane:
+def _lane_55() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-cnn-trainer-options"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -663,7 +887,7 @@ def _lane_43() raises -> VerifyLane:
     return lane^
 
 
-def _lane_44() raises -> VerifyLane:
+def _lane_56() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-cnn-trainer-options.adamw"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -694,7 +918,7 @@ def _lane_44() raises -> VerifyLane:
     return lane^
 
 
-def _lane_45() raises -> VerifyLane:
+def _lane_57() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-cnn-trainer-options.nesterov"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -725,7 +949,7 @@ def _lane_45() raises -> VerifyLane:
     return lane^
 
 
-def _lane_46() raises -> VerifyLane:
+def _lane_58() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-cnn-trainer-options.dampening"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -756,7 +980,7 @@ def _lane_46() raises -> VerifyLane:
     return lane^
 
 
-def _lane_47() raises -> VerifyLane:
+def _lane_59() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-lstm"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -777,7 +1001,7 @@ def _lane_47() raises -> VerifyLane:
     return lane^
 
 
-def _lane_48() raises -> VerifyLane:
+def _lane_60() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-lstm.classifier"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -800,7 +1024,7 @@ def _lane_48() raises -> VerifyLane:
     return lane^
 
 
-def _lane_49() raises -> VerifyLane:
+def _lane_61() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-gru"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -825,7 +1049,7 @@ def _lane_49() raises -> VerifyLane:
     return lane^
 
 
-def _lane_50() raises -> VerifyLane:
+def _lane_62() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-gru.classifier"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -846,7 +1070,7 @@ def _lane_50() raises -> VerifyLane:
     return lane^
 
 
-def _lane_51() raises -> VerifyLane:
+def _lane_63() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-rnn"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -867,7 +1091,7 @@ def _lane_51() raises -> VerifyLane:
     return lane^
 
 
-def _lane_52() raises -> VerifyLane:
+def _lane_64() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-rnn.classifier"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -890,7 +1114,7 @@ def _lane_52() raises -> VerifyLane:
     return lane^
 
 
-def _lane_53() raises -> VerifyLane:
+def _lane_65() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-lion.lstm"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -911,7 +1135,7 @@ def _lane_53() raises -> VerifyLane:
     return lane^
 
 
-def _lane_54() raises -> VerifyLane:
+def _lane_66() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-adamax.gru"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -932,7 +1156,7 @@ def _lane_54() raises -> VerifyLane:
     return lane^
 
 
-def _lane_55() raises -> VerifyLane:
+def _lane_67() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-nadam.rnn"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -953,7 +1177,7 @@ def _lane_55() raises -> VerifyLane:
     return lane^
 
 
-def _lane_56() raises -> VerifyLane:
+def _lane_68() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-lr-schedulers.lstm"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -976,7 +1200,7 @@ def _lane_56() raises -> VerifyLane:
     return lane^
 
 
-def _lane_57() raises -> VerifyLane:
+def _lane_69() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-mlp"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -999,7 +1223,7 @@ def _lane_57() raises -> VerifyLane:
     return lane^
 
 
-def _lane_58() raises -> VerifyLane:
+def _lane_70() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-mlp.classifier"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -1022,7 +1246,7 @@ def _lane_58() raises -> VerifyLane:
     return lane^
 
 
-def _lane_59() raises -> VerifyLane:
+def _lane_71() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-mlp.logistic"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -1044,7 +1268,7 @@ def _lane_59() raises -> VerifyLane:
     return lane^
 
 
-def _lane_60() raises -> VerifyLane:
+def _lane_72() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-theta"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -1055,7 +1279,7 @@ def _lane_60() raises -> VerifyLane:
     return lane^
 
 
-def _lane_61() raises -> VerifyLane:
+def _lane_73() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-theta.dotm"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -1068,7 +1292,7 @@ def _lane_61() raises -> VerifyLane:
     return lane^
 
 
-def _lane_62() raises -> VerifyLane:
+def _lane_74() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-ets"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -1083,7 +1307,7 @@ def _lane_62() raises -> VerifyLane:
     return lane^
 
 
-def _lane_63() raises -> VerifyLane:
+def _lane_75() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-ets.mam-damped"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -1098,7 +1322,7 @@ def _lane_63() raises -> VerifyLane:
     return lane^
 
 
-def _lane_64() raises -> VerifyLane:
+def _lane_76() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-ets.ana-fourier"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -1113,7 +1337,7 @@ def _lane_64() raises -> VerifyLane:
     return lane^
 
 
-def _lane_65() raises -> VerifyLane:
+def _lane_77() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-ets.mnm"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -1128,7 +1352,7 @@ def _lane_65() raises -> VerifyLane:
     return lane^
 
 
-def _lane_66() raises -> VerifyLane:
+def _lane_78() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-ets.damped-multiplicative"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -1139,7 +1363,7 @@ def _lane_66() raises -> VerifyLane:
     return lane^
 
 
-def _lane_67() raises -> VerifyLane:
+def _lane_79() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-ets.aan"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -1152,7 +1376,7 @@ def _lane_67() raises -> VerifyLane:
     return lane^
 
 
-def _lane_68() raises -> VerifyLane:
+def _lane_80() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-ets.ann"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -1165,7 +1389,7 @@ def _lane_68() raises -> VerifyLane:
     return lane^
 
 
-def _lane_69() raises -> VerifyLane:
+def _lane_81() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-rnn-weighted-steps"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -1186,7 +1410,7 @@ def _lane_69() raises -> VerifyLane:
     return lane^
 
 
-def _lane_70() raises -> VerifyLane:
+def _lane_82() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-rnn-bidi-options"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -1211,7 +1435,7 @@ def _lane_70() raises -> VerifyLane:
     return lane^
 
 
-def _lane_71() raises -> VerifyLane:
+def _lane_83() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ARIMA.seasonal_ma"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 5
     lane.fit_form = 0
@@ -1375,6 +1599,30 @@ def _lanes_1(at: Int) raises -> VerifyLane:
         return _lane_70()
     if at == 71:
         return _lane_71()
+    if at == 72:
+        return _lane_72()
+    if at == 73:
+        return _lane_73()
+    if at == 74:
+        return _lane_74()
+    if at == 75:
+        return _lane_75()
+    if at == 76:
+        return _lane_76()
+    if at == 77:
+        return _lane_77()
+    if at == 78:
+        return _lane_78()
+    if at == 79:
+        return _lane_79()
+    if at == 80:
+        return _lane_80()
+    if at == 81:
+        return _lane_81()
+    if at == 82:
+        return _lane_82()
+    if at == 83:
+        return _lane_83()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the nnmodels table")
 
 
@@ -1382,9 +1630,9 @@ def verify_nnmodels_lane(at: Int) raises -> VerifyLane:
     """Lane `at` of this table with its inputs (its reference is the front's), built fresh (its own lists)."""
     if at >= 0 and at < 64:
         return _lanes_0(at)
-    if at >= 0 and at < 72:
+    if at >= 0 and at < 84:
         return _lanes_1(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 72 lanes of the nnmodels table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 84 lanes of the nnmodels table")
 
 
 def verify_nnmodels_answer(aa: Int, na: Int) raises:

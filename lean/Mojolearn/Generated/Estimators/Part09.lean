@@ -1960,7 +1960,7 @@ end LatentDirichletAllocation
 
 /-- Isomap embedding: kernel PCA on geodesic distances.
 
-Make it with `Isomap.new`. Methods: `fit`, `fitTransform`, `transform`, `reconstructionError`, `getFeatureNamesOut`. Fitted attributes: `embedding_`, `distMatrix_`, `nConnectedComponents_`, `nFeaturesIn_`. -/
+Make it with `Isomap.new`. Methods: `fit`, `fitTransform`, `transform`, `reconstructionError`, `getFeatureNamesOut`. Fitted attributes: `embedding_`, `distMatrix_`, `fitX_`, `KFitRows_`, `KFitAll_`, `eigenvalues_`, `Kc_`, `eigenvectorsScaled_`, `nConnectedComponents_`, `nFeaturesIn_`. -/
 structure Isomap where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2034,6 +2034,24 @@ def embedding_ (m : Isomap) : IO Value := Runtime.attr m.model "embedding_" 0
 /-- Geodesic distances between the training rows. (Python's `dist_matrix_`, shape [n,n].) -/
 def distMatrix_ (m : Isomap) : IO Value := Runtime.attr m.model "dist_matrix_" 0
 
+/-- The training rows transform searches for neighbors. (Python's `fit_X_`, shape [n,d].) -/
+def fitX_ (m : Isomap) : IO Value := Runtime.attr m.model "fit_X_" 0
+
+/-- Column means of the training kernel (the kernel centerer's). (Python's `K_fit_rows_`, shape [n].) -/
+def KFitRows_ (m : Isomap) : IO Value := Runtime.attr m.model "K_fit_rows_" 0
+
+/-- Mean of the training kernel. (Python's `K_fit_all_`, shape scalar.) -/
+def KFitAll_ (m : Isomap) : IO Value := Runtime.attr m.model "K_fit_all_" 0
+
+/-- Eigenvalues of the centered kernel. (Python's `eigenvalues_`, shape [c].) -/
+def eigenvalues_ (m : Isomap) : IO Value := Runtime.attr m.model "eigenvalues_" 0
+
+/-- The centered training kernel. (Python's `Kc_`, shape [n,n].) -/
+def Kc_ (m : Isomap) : IO Value := Runtime.attr m.model "Kc_" 0
+
+/-- Eigenvectors divided by the square roots of their eigenvalues. (Python's `eigenvectors_scaled_`, shape [n,c].) -/
+def eigenvectorsScaled_ (m : Isomap) : IO Value := Runtime.attr m.model "eigenvectors_scaled_" 0
+
 /-- Connected components of the neighborhood graph. (Python's `n_connected_components_`, shape scalar.) -/
 def nConnectedComponents_ (m : Isomap) : IO Value := Runtime.attr m.model "n_connected_components_" 0
 
@@ -2075,7 +2093,7 @@ end Isomap
 
 /-- Locally linear embedding.
 
-Make it with `LocallyLinearEmbedding.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `embedding_`, `reconstructionError_`, `nFeaturesIn_`. -/
+Make it with `LocallyLinearEmbedding.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `embedding_`, `reconstructionError_`, `fitX_`, `nFeaturesIn_`. -/
 structure LocallyLinearEmbedding where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2144,6 +2162,9 @@ def embedding_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attr m.model "
 
 /-- Reconstruction error of the embedding. (Python's `reconstruction_error_`, shape scalar.) -/
 def reconstructionError_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attr m.model "reconstruction_error_" 0
+
+/-- The training rows transform reconstructs new rows from. (Python's `fit_X_`, shape [n,d].) -/
+def fitX_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attr m.model "fit_X_" 0
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -2876,7 +2897,7 @@ end HuberRegressor
 
 /-- Bayesian ridge regression.
 
-Make it with `BayesianRidge.new`. Methods: `fit`, `predict`, `predictStd`, `score`. Fitted attributes: `coef_`, `intercept_`, `alpha_`, `lambda_`, `nIter_`, `nFeaturesIn_`, `XOffset_`, `sigma_`, `XScale_`. -/
+Make it with `BayesianRidge.new`. Methods: `fit`, `predict`, `predictStd`, `score`. Fitted attributes: `coef_`, `intercept_`, `alpha_`, `lambda_`, `nIter_`, `nFeaturesIn_`, `XOffset_`, `sigma_`, `posteriorFactor_`, `XScale_`. -/
 structure BayesianRidge where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2963,6 +2984,9 @@ def XOffset_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "X_offset_" 
 
 /-- Posterior covariance of the weights. (Python's `sigma_`, shape [d,d].) -/
 def sigma_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "sigma_" 0
+
+/-- The posterior's eigen-factor: the eigenvectors of X^T X (one per column), then their eigenvalues as the last row. (Python's `posterior_factor_`, shape [e,d].) -/
+def posteriorFactor_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "posterior_factor_" 0
 
 /-- Feature scales (ones). (Python's `X_scale_`, shape [d].) -/
 def XScale_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "X_scale_" 0
@@ -4241,7 +4265,7 @@ end NearestCentroid
 
 /-- Unsupervised outlier detection by local density (LOF).
 
-Make it with `LocalOutlierFactor.new`. Methods: `fit`, `fitPredict`, `predict`, `decisionFunction`, `scoreSamples`. Fitted attributes: `negativeOutlierFactor_`, `offset_`, `nNeighbors_`, `nSamplesFit_`, `nFeaturesIn_`. -/
+Make it with `LocalOutlierFactor.new`. Methods: `fit`, `fitPredict`, `predict`, `decisionFunction`, `scoreSamples`. Fitted attributes: `negativeOutlierFactor_`, `_fitX`, `_distancesFitX_`, `_lrd`, `offset_`, `nNeighbors_`, `nSamplesFit_`, `nFeaturesIn_`. -/
 structure LocalOutlierFactor where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -4304,6 +4328,15 @@ def scoreSamples (m : LocalOutlierFactor) (X : NDArray) (kwargs : Kwargs := #[])
 /-- Opposite of the local outlier factor of each training row (higher is more normal). (Python's `negative_outlier_factor_`, shape [n].) -/
 def negativeOutlierFactor_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "negative_outlier_factor_" 0
 
+/-- The training rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "_fit_X" 0
+
+/-- Distances of each training row to its neighbors (scikit-learn's private _distances_fit_X_). (Python's `_distances_fit_X_`, shape [n,k].) -/
+def _distancesFitX_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "_distances_fit_X_" 0
+
+/-- Local reachability density of each training row (scikit-learn's private _lrd). (Python's `_lrd`, shape [n].) -/
+def _lrd (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "_lrd" 0
+
 /-- Offset subtracted from score_samples to give decision_function. (Python's `offset_`, shape scalar.) -/
 def offset_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "offset_" 0
 
@@ -4351,7 +4384,7 @@ end LocalOutlierFactor
 
 /-- Unsupervised outlier detection with a one-class support vector machine.
 
-Make it with `OneClassSVM.new`. Methods: `fit`, `fitPredict`, `predict`, `decisionFunction`, `scoreSamples`. Fitted attributes: `support_`, `supportVectors_`, `dualCoef_`, `intercept_`, `offset_`, `nIter_`, `fitStatus_`, `nFeaturesIn_`. -/
+Make it with `OneClassSVM.new`. Methods: `fit`, `fitPredict`, `predict`, `decisionFunction`, `scoreSamples`. Fitted attributes: `support_`, `supportVectors_`, `dualCoef_`, `intercept_`, `offset_`, `_gamma`, `nIter_`, `fitStatus_`, `nFeaturesIn_`. -/
 structure OneClassSVM where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -4428,6 +4461,9 @@ def intercept_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "intercept_"
 /-- Offset (rho) subtracted from the raw scores to give decision_function. (Python's `offset_`, shape scalar.) -/
 def offset_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "offset_" 0
 
+/-- The kernel coefficient the fit used (gamma='scale' and 'auto' resolved). (Python's `_gamma`, shape scalar.) -/
+def _gamma (m : OneClassSVM) : IO Value := Runtime.attr m.model "_gamma" 0
+
 /-- Number of iterations of the solve. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "n_iter_" 0
 
@@ -4472,7 +4508,7 @@ end OneClassSVM
 
 /-- Kernel principal component analysis.
 
-Make it with `KernelPCA.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `eigenvalues_`, `eigenvectors_`, `nFeaturesIn_`. -/
+Make it with `KernelPCA.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `eigenvalues_`, `eigenvectors_`, `XFit_`, `KFitRows_`, `KFitAll_`, `nFeaturesIn_`. -/
 structure KernelPCA where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -4547,6 +4583,15 @@ def eigenvalues_ (m : KernelPCA) : IO Value := Runtime.attr m.model "eigenvalues
 
 /-- Eigenvectors of the centered kernel matrix. (Python's `eigenvectors_`, shape [n,c].) -/
 def eigenvectors_ (m : KernelPCA) : IO Value := Runtime.attr m.model "eigenvectors_" 0
+
+/-- The training rows transform computes the kernel against. (Python's `X_fit_`, shape [n,d].) -/
+def XFit_ (m : KernelPCA) : IO Value := Runtime.attr m.model "X_fit_" 0
+
+/-- Column means of the training kernel (the kernel centerer's). (Python's `K_fit_rows_`, shape [n].) -/
+def KFitRows_ (m : KernelPCA) : IO Value := Runtime.attr m.model "K_fit_rows_" 0
+
+/-- Mean of the training kernel. (Python's `K_fit_all_`, shape scalar.) -/
+def KFitAll_ (m : KernelPCA) : IO Value := Runtime.attr m.model "K_fit_all_" 0
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : KernelPCA) : IO Value := Runtime.attr m.model "n_features_in_" 0

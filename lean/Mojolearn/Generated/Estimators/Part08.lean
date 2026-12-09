@@ -1517,7 +1517,7 @@ end KaplanMeierFitter
 
 /-- Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline.
 
-Make it with `CoxPHFitter.new`. Methods: `fit`, `predictPartialHazard`, `predictLogPartialHazard`, `predictCumulativeHazard`, `predictSurvivalFunction`, `predictMedian`, `predictPercentile`, `predictExpectation`, `logLikelihoodRatioTest`. Fitted attributes: `params_`, `hazardRatios_`, `standardErrors_`, `varianceMatrix_`, `confidenceIntervals_`, `summary`, `baselineTimeline_`, `baselineHazard_`, `baselineCumulativeHazard_`, `baselineSurvival_`, `timeline_`, `strata_`, `normMean_`, `normStd_`, `score_`, `logLikelihood_`, `logLikelihoodNull_`, `AICPartial_`, `concordanceIndex_`, `iterations_`, `converged_`, `nSamples_`, `nFeaturesIn_`, `nEvents_`, `alpha_`, `robust_`. -/
+Make it with `CoxPHFitter.new`. Methods: `fit`, `predictPartialHazard`, `predictLogPartialHazard`, `predictCumulativeHazard`, `predictSurvivalFunction`, `predictMedian`, `predictPercentile`, `predictExpectation`, `logLikelihoodRatioTest`. Fitted attributes: `params_`, `hazardRatios_`, `standardErrors_`, `varianceMatrix_`, `confidenceIntervals_`, `summary`, `baselineTimeline_`, `baselineHazard_`, `baselineCumulativeHazard_`, `baselineSurvival_`, `timeline_`, `strata_`, `normMean_`, `normStd_`, `score_`, `logLikelihood_`, `logLikelihoodNull_`, `_llAnswer`, `_llNullAnswer`, `AICPartial_`, `concordanceIndex_`, `iterations_`, `converged_`, `nSamples_`, `nFeaturesIn_`, `nEvents_`, `alpha_`, `robust_`. -/
 structure CoxPHFitter where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1643,6 +1643,12 @@ def logLikelihood_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "log_lik
 
 /-- Log partial likelihood with every coefficient zero. (Python's `log_likelihood_null_`, shape scalar.) -/
 def logLikelihoodNull_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "log_likelihood_null_" 0
+
+/-- The fit's log partial likelihood, as log_likelihood_ratio_test reads it. (Python's `_ll_answer`, shape scalar.) -/
+def _llAnswer (m : CoxPHFitter) : IO Value := Runtime.attr m.model "_ll_answer" 0
+
+/-- The null model's log partial likelihood, as log_likelihood_ratio_test reads it. (Python's `_ll_null_answer`, shape scalar.) -/
+def _llNullAnswer (m : CoxPHFitter) : IO Value := Runtime.attr m.model "_ll_null_answer" 0
 
 /-- -2 log_likelihood_ + 2 n_features. (Python's `AIC_partial_`, shape scalar.) -/
 def AICPartial_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "AIC_partial_" 0
@@ -2647,7 +2653,7 @@ end LogLogisticAFTFitter
 
 /-- A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest).
 
-Make it with `RandomSurvivalForest.new`. Methods: `fit`, `predict`, `predictCumulativeHazardFunction`, `predictSurvivalFunction`. Fitted attributes: `uniqueTimes_`, `nFeaturesIn_`. -/
+Make it with `RandomSurvivalForest.new`. Methods: `fit`, `predict`, `predictCumulativeHazardFunction`, `predictSurvivalFunction`. Fitted attributes: `uniqueTimes_`, `_offsets`, `_colid`, `_quesval`, `_left`, `_curves`, `nFeaturesIn_`. -/
 structure RandomSurvivalForest where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2710,6 +2716,21 @@ def predictSurvivalFunction (m : RandomSurvivalForest) (X : NDArray) (returnArra
 /-- The distinct event times of the training data, ascending. (Python's `unique_times_`, shape [t].) -/
 def uniqueTimes_ (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "unique_times_" 0
 
+/-- Each tree's first node (int32). (Python's `_offsets`, shape [k].) -/
+def _offsets (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "_offsets" 0
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "_colid" 0
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "_quesval" 0
+
+/-- Each node's left child (int32). (Python's `_left`, shape [m].) -/
+def _left (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "_left" 0
+
+/-- The leaves' curves over unique_times_ (float32). (Python's `_curves`, shape [c].) -/
+def _curves (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "_curves" 0
+
 /-- The number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
@@ -2748,7 +2769,7 @@ end RandomSurvivalForest
 
 /-- A single classification tree (CART).
 
-Make it with `DecisionTreeClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `nFeaturesIn_`, `nClasses_`, `classes_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`, `oobScore_`, `oobDecisionFunction_`. -/
+Make it with `DecisionTreeClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `nClasses_`, `classes_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`, `oobScore_`, `oobDecisionFunction_`. -/
 structure DecisionTreeClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2830,6 +2851,21 @@ def stagedPredict (m : DecisionTreeClassifier) (X : NDArray) (kwargs : Kwargs :=
 def predictWithLeaves (m : DecisionTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1725 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
 
+/-- The tree's first node and its end (2 values, int32). (Python's `_offsets`, shape [t].) -/
+def _offsets (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "_offsets" 0
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "_colid" 0
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "_quesval" 0
+
+/-- Each node's left child (int32; a leaf has none). (Python's `_left_child`, shape [m].) -/
+def _leftChild (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "_left_child" 0
+
+/-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
+def _leaves (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "_leaves" 0
+
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
@@ -2896,7 +2932,7 @@ end DecisionTreeClassifier
 
 /-- A single regression tree (CART).
 
-Make it with `DecisionTreeRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`, `oobScore_`, `oobPrediction_`. -/
+Make it with `DecisionTreeRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`, `oobScore_`, `oobPrediction_`. -/
 structure DecisionTreeRegressor where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2972,6 +3008,21 @@ def stagedPredict (m : DecisionTreeRegressor) (X : NDArray) (kwargs : Kwargs := 
 def predictWithLeaves (m : DecisionTreeRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1731 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
 
+/-- The tree's first node and its end (2 values, int32). (Python's `_offsets`, shape [t].) -/
+def _offsets (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "_offsets" 0
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "_colid" 0
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "_quesval" 0
+
+/-- Each node's left child (int32; a leaf has none). (Python's `_left_child`, shape [m].) -/
+def _leftChild (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "_left_child" 0
+
+/-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
+def _leaves (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "_leaves" 0
+
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
@@ -3032,7 +3083,7 @@ end DecisionTreeRegressor
 
 /-- An unsupervised embedding by totally random trees.
 
-Make it with `RandomTreesEmbedding.new`. Methods: `fit`, `transform`, `fitTransform`, `apply`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `nTrees_`, `nOutputFeatures_`, `forest_`. -/
+Make it with `RandomTreesEmbedding.new`. Methods: `fit`, `transform`, `fitTransform`, `apply`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `nTrees_`, `nOutputFeatures_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nodeCol`, `_treeBase`, `forest_`. -/
 structure RandomTreesEmbedding where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3108,6 +3159,27 @@ def nTrees_ (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "n_tre
 
 /-- Width of the embedding: the total number of leaves. (Python's `n_output_features_`, shape scalar.) -/
 def nOutputFeatures_ (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "n_output_features_" 0
+
+/-- Each tree's first node (trees + 1 values, int32). (Python's `_offsets`, shape [t].) -/
+def _offsets (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_offsets" 0
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_colid" 0
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_quesval" 0
+
+/-- Each node's left child (int32; a leaf has none). (Python's `_left_child`, shape [m].) -/
+def _leftChild (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_left_child" 0
+
+/-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
+def _leaves (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_leaves" 0
+
+/-- Each node's output column in the embedding (int32). (Python's `_node_col`, shape [m].) -/
+def _nodeCol (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_node_col" 0
+
+/-- Each tree's first node (int32: the first trees offsets). (Python's `_tree_base`, shape [t].) -/
+def _treeBase (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_tree_base" 0
 
 /-- The fitted forest. (Python's `forest_`, shape scalar.) -/
 def forest_ (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "forest_" 0
@@ -3504,7 +3576,7 @@ end MiniBatchKMeans
 
 /-- Bisecting k-means clustering.
 
-Make it with `BisectingKMeans.new`. Methods: `fit`, `fitPredict`, `fitTransform`, `predict`, `transform`, `score`, `getFeatureNamesOut`. Fitted attributes: `clusterCenters_`, `labels_`, `inertia_`, `treeNodes_`, `nFeaturesIn_`. -/
+Make it with `BisectingKMeans.new`. Methods: `fit`, `fitPredict`, `fitTransform`, `predict`, `transform`, `score`, `getFeatureNamesOut`. Fitted attributes: `clusterCenters_`, `labels_`, `inertia_`, `treeNodes_`, `treeCenters_`, `nFeaturesIn_`. -/
 structure BisectingKMeans where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3587,6 +3659,9 @@ def inertia_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "inertia_"
 
 /-- The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label. (Python's `tree_nodes_`, shape [m,3].) -/
 def treeNodes_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "tree_nodes_" 0
+
+/-- The center of every node of the bisecting tree, in tree_nodes_ order. (Python's `tree_centers_`, shape [m,d].) -/
+def treeCenters_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "tree_centers_" 0
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -3950,7 +4025,7 @@ end AffinityPropagation
 
 /-- Variational Bayesian estimation of a Gaussian mixture.
 
-Make it with `BayesianGaussianMixture.new`. Methods: `fit`, `fitPredict`, `predict`, `predictProba`, `scoreSamples`, `score`. Fitted attributes: `weights_`, `means_`, `meanPrecision_`, `meanPrior_`, `weightConcentrationPrior_`, `meanPrecisionPrior_`, `degreesOfFreedomPrior_`, `covariances_`, `precisionsCholesky_`, `weightConcentration_`, `degreesOfFreedom_`, `covariancePrior_`, `lowerBound_`, `nIter_`, `converged_`, `labels_`, `nFeaturesIn_`. -/
+Make it with `BayesianGaussianMixture.new`. Methods: `fit`, `fitPredict`, `predict`, `predictProba`, `scoreSamples`, `score`. Fitted attributes: `weights_`, `means_`, `meanPrecision_`, `logConstants_`, `meanPrior_`, `weightConcentrationPrior_`, `meanPrecisionPrior_`, `degreesOfFreedomPrior_`, `covariances_`, `precisionsCholesky_`, `weightConcentration_`, `degreesOfFreedom_`, `covariancePrior_`, `lowerBound_`, `nIter_`, `converged_`, `labels_`, `nFeaturesIn_`. -/
 structure BayesianGaussianMixture where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -4040,6 +4115,9 @@ def means_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "mea
 
 /-- Precision of each component's mean. (Python's `mean_precision_`, shape [k].) -/
 def meanPrecision_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "mean_precision_" 0
+
+/-- Each component's log-probability constant. (Python's `log_constants_`, shape [k].) -/
+def logConstants_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "log_constants_" 0
 
 /-- Prior on the means (the mean of X when None was given). (Python's `mean_prior_`, shape [d].) -/
 def meanPrior_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "mean_prior_" 0

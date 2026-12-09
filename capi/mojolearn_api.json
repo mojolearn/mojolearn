@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 423197716306012223,
+  "schema_hash": 474201945836138707,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -2196,6 +2196,142 @@
             "step_size",
             "inverse_mass_matrix"
           ]
+        },
+        {
+          "name": "draws_x_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept draws of site 'x', chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "draws_coef_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept draws of site 'coef', chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "draws_intercept_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept draws of site 'intercept', chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "draws_sigma_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept draws of site 'sigma', chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "draws_mu_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept draws of site 'mu', chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "draws_tau_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept draws of site 'tau', chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "draws_theta_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept draws of site 'theta', chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "draws_eta_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept draws of site 'eta', chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "draws_theta_0_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept draws of site 'theta_0', chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "draws_theta_1_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept draws of site 'theta_1', chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "draws_theta_2_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept draws of site 'theta_2', chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "draws_theta_3_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept draws of site 'theta_3', chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "extra_diverging_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "1 for each divergent transition, chain-major, flat.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "extra_accept_prob_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each transition's mean acceptance probability, when run asked for it.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "extra_potential_energy_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each transition's potential energy, when run asked for it.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "extra_num_steps_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "Each transition's leapfrog steps, when run asked for it.",
+          "dtype_from_block": true
+        },
+        {
+          "name": "extra_tree_depth_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "Each transition's NUTS tree depth, when run asked for it.",
+          "dtype_from_block": true
         }
       ],
       "modules": [
@@ -3558,6 +3694,21 @@
           "rank": 1,
           "dtype": "F64",
           "doc": "Positions of the harmonized feature columns in the table.",
+          "as": "I64"
+        },
+        {
+          "name": "categorical_levels_",
+          "shape": "[l]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "The levels of each categorical covariate seen at fit, flat."
+        },
+        {
+          "name": "categorical_level_counts_",
+          "shape": "[c]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "How many levels each categorical covariate has.",
           "as": "I64"
         },
         {
@@ -7843,6 +7994,27 @@
           "dtype": "I64",
           "doc": "The fitted classifier.",
           "result": true
+        },
+        {
+          "name": "quantiles_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "The conformalized score quantile of each confidence level."
+        },
+        {
+          "name": "randomized_quantiles_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "The randomized-score quantile of each confidence level (empty when not randomized)."
+        },
+        {
+          "name": "k_reg_",
+          "shape": "[q]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "The regularization rank of each confidence level (RAPS; empty otherwise)."
         }
       ],
       "modules": [
@@ -10318,6 +10490,20 @@
           "doc": "The pseudo-inverse of covariance_ (None when store_precision is False)."
         },
         {
+          "name": "covariance_eigenvalues_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The eigenvalues of covariance_, which score's log-determinant uses."
+        },
+        {
+          "name": "precision_pinv_",
+          "shape": "[d,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use."
+        },
+        {
           "name": "n_features_in_",
           "shape": "scalar",
           "rank": 0,
@@ -10561,6 +10747,20 @@
           "rank": 2,
           "dtype": "F32",
           "doc": "The pseudo-inverse of covariance_ (None when store_precision is False)."
+        },
+        {
+          "name": "covariance_eigenvalues_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The eigenvalues of covariance_, which score's log-determinant uses."
+        },
+        {
+          "name": "precision_pinv_",
+          "shape": "[d,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use."
         },
         {
           "name": "n_features_in_",
@@ -10808,6 +11008,20 @@
           "doc": "The pseudo-inverse of covariance_ (None when store_precision is False)."
         },
         {
+          "name": "covariance_eigenvalues_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The eigenvalues of covariance_, which score's log-determinant uses."
+        },
+        {
+          "name": "precision_pinv_",
+          "shape": "[d,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use."
+        },
+        {
           "name": "shrinkage_",
           "shape": "scalar",
           "rank": 0,
@@ -11050,6 +11264,20 @@
           "rank": 2,
           "dtype": "F32",
           "doc": "The pseudo-inverse of covariance_ (None when store_precision is False)."
+        },
+        {
+          "name": "covariance_eigenvalues_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The eigenvalues of covariance_, which score's log-determinant uses."
+        },
+        {
+          "name": "precision_pinv_",
+          "shape": "[d,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use."
         },
         {
           "name": "shrinkage_",
@@ -12402,6 +12630,41 @@
           "dtype": "F64",
           "doc": "True when the trainer folds on the device (opens the session, as Python's property).",
           "as": "BOOL"
+        },
+        {
+          "name": "_parameters",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The flat model parameters, float32 (state_dict's parameters at rank 0)."
+        },
+        {
+          "name": "_m",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The optimizer's first moment, float32 (state_dict's m at rank 0)."
+        },
+        {
+          "name": "_v",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The optimizer's second moment, float32 (state_dict's v at rank 0)."
+        },
+        {
+          "name": "_flags",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "The per-tensor flags, int32 (state_dict's flags at rank 0)."
+        },
+        {
+          "name": "_lr",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The float32 learning rate the next step uses (after set_lr)."
         }
       ],
       "modules": [
@@ -12864,6 +13127,41 @@
           "dtype": "F64",
           "doc": "The retain_gradients setting the worker was made with.",
           "as": "BOOL"
+        },
+        {
+          "name": "_parameters",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The flat model parameters of the worker's trainer, float32."
+        },
+        {
+          "name": "_m",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The optimizer's first moment of the worker's trainer, float32."
+        },
+        {
+          "name": "_v",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The optimizer's second moment of the worker's trainer, float32."
+        },
+        {
+          "name": "_flags",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "The per-tensor flags of the worker's trainer, int32."
+        },
+        {
+          "name": "_lr",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The float32 learning rate the worker's trainer uses next."
         }
       ],
       "modules": [
@@ -13967,6 +14265,62 @@
       ],
       "attributes": [
         {
+          "name": "_offsets",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "The members' tree offsets (int32)."
+        },
+        {
+          "name": "_colid",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's split feature (int32)."
+        },
+        {
+          "name": "_quesval",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each node's split threshold (float32)."
+        },
+        {
+          "name": "_left_child",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's left child (int32)."
+        },
+        {
+          "name": "_leaves",
+          "shape": "[l]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The members' leaves (float32)."
+        },
+        {
+          "name": "_values",
+          "shape": "[v]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The members' leaf values (float32)."
+        },
+        {
+          "name": "_members",
+          "shape": "[r,u]",
+          "rank": 2,
+          "dtype": "F64",
+          "doc": "Each member's arena starts and counts, features, trees and outputs (float64)."
+        },
+        {
+          "name": "_tree_coefs",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "Each tree's coefficient (float64)."
+        },
+        {
           "name": "n_features_in_",
           "shape": "scalar",
           "rank": 0,
@@ -14357,6 +14711,62 @@
         }
       ],
       "attributes": [
+        {
+          "name": "_offsets",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "The members' tree offsets (int32)."
+        },
+        {
+          "name": "_colid",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's split feature (int32)."
+        },
+        {
+          "name": "_quesval",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each node's split threshold (float32)."
+        },
+        {
+          "name": "_left_child",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's left child (int32)."
+        },
+        {
+          "name": "_leaves",
+          "shape": "[l]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The members' leaves (float32)."
+        },
+        {
+          "name": "_values",
+          "shape": "[v]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The members' leaf values (float32)."
+        },
+        {
+          "name": "_members",
+          "shape": "[r,u]",
+          "rank": 2,
+          "dtype": "F64",
+          "doc": "Each member's arena starts and counts, features, trees and outputs (float64)."
+        },
+        {
+          "name": "_tree_coefs",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "Each tree's coefficient (float64)."
+        },
         {
           "name": "n_features_in_",
           "shape": "scalar",
@@ -15355,6 +15765,20 @@
           "doc": "Number of training rows."
         },
         {
+          "name": "_fit_X",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The training rows the density is built on."
+        },
+        {
+          "name": "_sample_weight",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The training weights (empty when fit had none)."
+        },
+        {
           "name": "n_features_in_",
           "shape": "scalar",
           "rank": 0,
@@ -16094,6 +16518,20 @@
           "dtype": "F64",
           "doc": "Number of output columns of transform (scikit-learn's private _max_components).",
           "as": "I64"
+        },
+        {
+          "name": "_coef",
+          "shape": "[k,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The per-class decision weights predict uses (scikit-learn's private form)."
+        },
+        {
+          "name": "_inter",
+          "shape": "[k]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The per-class decision intercepts predict uses."
         }
       ],
       "modules": [
@@ -16445,6 +16883,20 @@
           "rank": 0,
           "dtype": "text",
           "doc": "The numeric mode used by the fit."
+        },
+        {
+          "name": "_rot",
+          "shape": "[k,e]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The per-class whitening rotations predict uses."
+        },
+        {
+          "name": "_logc",
+          "shape": "[k]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The per-class log normalising constants predict uses."
         }
       ],
       "fixture": "counts",
@@ -19253,6 +19705,20 @@
           "state_family": "PREP"
         },
         {
+          "name": "_steps",
+          "shape": "[k]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The fitted imputation steps of the built-in estimator: per step its feature, coefficients and intercept, and with sample_posterior its neighbours and posterior words."
+        },
+        {
+          "name": "_fit_words",
+          "shape": "[k]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "The fitted column lists, bounds and the supplied estimator's step records, each list led by its count."
+        },
+        {
           "name": "imputation_sequence_",
           "shape": "scalar",
           "rank": 0,
@@ -19654,6 +20120,13 @@
           "dtype": "I64",
           "doc": "The fitted clones by name.",
           "result": true
+        },
+        {
+          "name": "_vote_form",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights."
         }
       ],
       "modules": [
@@ -19980,6 +20453,13 @@
           "dtype": "I64",
           "doc": "The fitted clones by name.",
           "result": true
+        },
+        {
+          "name": "_vote_form",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "The members' weights: 0, the weight count, then the weights."
         }
       ],
       "modules": [
@@ -20389,6 +20869,13 @@
           "rank": 1,
           "dtype": "text",
           "doc": "The method stacked for each member."
+        },
+        {
+          "name": "_vote_form",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "1 when passthrough is on (else 0), then the weight count and weights (none for a stack)."
         }
       ],
       "modules": [
@@ -20753,6 +21240,13 @@
           "rank": 1,
           "dtype": "text",
           "doc": "The method stacked for each member."
+        },
+        {
+          "name": "_vote_form",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "1 when passthrough is on (else 0), then the weight count and weights (none for a stack)."
         }
       ],
       "modules": [
@@ -21227,6 +21721,13 @@
           "dtype": "I64",
           "doc": "One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False.",
           "result": true
+        },
+        {
+          "name": "calibrators_",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "Every kept pair's calibrator words, flat."
         }
       ],
       "modules": [
@@ -21657,6 +22158,13 @@
           "dtype": "I64",
           "doc": "One fitted clone per column of y.",
           "result": true
+        },
+        {
+          "name": "n_classes_per_output_",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The number of classes of each output column."
         }
       ],
       "sklearn_tags": {
@@ -23090,6 +23598,41 @@
       ],
       "attributes": [
         {
+          "name": "_offsets",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each tree's first node (trees + 1 values, int32)."
+        },
+        {
+          "name": "_colid",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's split feature (int32)."
+        },
+        {
+          "name": "_quesval",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each node's split threshold (float32)."
+        },
+        {
+          "name": "_left_child",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's left child (int32; a leaf has none)."
+        },
+        {
+          "name": "_leaves",
+          "shape": "[m,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "Each node's leaf values, nodes x outputs (float32)."
+        },
+        {
           "name": "n_features_in_",
           "shape": "scalar",
           "rank": 0,
@@ -23560,6 +24103,41 @@
         }
       ],
       "attributes": [
+        {
+          "name": "_offsets",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each tree's first node (trees + 1 values, int32)."
+        },
+        {
+          "name": "_colid",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's split feature (int32)."
+        },
+        {
+          "name": "_quesval",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each node's split threshold (float32)."
+        },
+        {
+          "name": "_left_child",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's left child (int32; a leaf has none)."
+        },
+        {
+          "name": "_leaves",
+          "shape": "[m,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "Each node's leaf values, nodes x outputs (float32)."
+        },
         {
           "name": "n_features_in_",
           "shape": "scalar",
@@ -24634,6 +25212,20 @@
       ],
       "attributes": [
         {
+          "name": "y_",
+          "shape": "[s,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted series, one row per series."
+        },
+        {
+          "name": "exog_",
+          "shape": "[r,e]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted exogenous regressors (empty when fit had none)."
+        },
+        {
           "name": "params_",
           "shape": "[s,p]",
           "rank": 2,
@@ -25049,6 +25641,13 @@
       ],
       "attributes": [
         {
+          "name": "y_",
+          "shape": "[s,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted series, one row per series."
+        },
+        {
           "name": "info_",
           "shape": "[s,8]",
           "rank": 2,
@@ -25317,6 +25916,13 @@
         }
       ],
       "attributes": [
+        {
+          "name": "y_",
+          "shape": "[s,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted series, one row per series."
+        },
         {
           "name": "info_",
           "shape": "[s,8]",
@@ -25587,6 +26193,13 @@
       ],
       "attributes": [
         {
+          "name": "y_",
+          "shape": "[s,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted series, one row per series."
+        },
+        {
           "name": "info_",
           "shape": "[s,8]",
           "rank": 2,
@@ -25855,6 +26468,13 @@
         }
       ],
       "attributes": [
+        {
+          "name": "y_",
+          "shape": "[s,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted series, one row per series."
+        },
         {
           "name": "info_",
           "shape": "[s,8]",
@@ -26125,6 +26745,13 @@
       ],
       "attributes": [
         {
+          "name": "y_",
+          "shape": "[s,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted series, one row per series."
+        },
+        {
           "name": "info_",
           "shape": "[s,8]",
           "rank": 2,
@@ -26392,6 +27019,13 @@
       ],
       "attributes": [
         {
+          "name": "y_",
+          "shape": "[s,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted series, one row per series."
+        },
+        {
           "name": "info_",
           "shape": "[s,10]",
           "rank": 2,
@@ -26642,6 +27276,13 @@
         }
       ],
       "attributes": [
+        {
+          "name": "y_",
+          "shape": "[s,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted series, one row per series."
+        },
         {
           "name": "info_",
           "shape": "[s,10]",
@@ -27554,6 +28195,20 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "Nelder-Mead iterations used per series."
+        },
+        {
+          "name": "y_",
+          "shape": "[s,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted series, one row per series."
+        },
+        {
+          "name": "forecast_",
+          "shape": "[s,h]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The variance forecast the fit stored, series by horizon."
         }
       ],
       "fixture": "series",
@@ -28862,6 +29517,13 @@
           "doc": "Information criterion of the chosen order. Set by search."
         },
         {
+          "name": "models_state_",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The fitted models' series and parameters, model by model, flat."
+        },
+        {
           "name": "models",
           "shape": "[m,c]",
           "rank": 2,
@@ -29233,6 +29895,13 @@
           "rank": 2,
           "dtype": "F32",
           "doc": "Fit diagnostics per series: y scale, objective, iterations and 0."
+        },
+        {
+          "name": "y_scale_",
+          "shape": "[s]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The scale each series' y was divided by at fit."
         },
         {
           "name": "start_",
@@ -29756,6 +30425,41 @@
         }
       ],
       "attributes": [
+        {
+          "name": "_offsets",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each tree's first node (trees + 1 values, int32)."
+        },
+        {
+          "name": "_colid",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's split feature (int32)."
+        },
+        {
+          "name": "_quesval",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each node's split threshold (float32)."
+        },
+        {
+          "name": "_left_child",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's left child (int32; a leaf has none)."
+        },
+        {
+          "name": "_leaves",
+          "shape": "[m,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "Each node's leaf values, nodes x outputs (float32)."
+        },
         {
           "name": "fit_loop_",
           "shape": "[2]",
@@ -30294,6 +30998,41 @@
         }
       ],
       "attributes": [
+        {
+          "name": "_offsets",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each tree's first node (trees + 1 values, int32)."
+        },
+        {
+          "name": "_colid",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's split feature (int32)."
+        },
+        {
+          "name": "_quesval",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each node's split threshold (float32)."
+        },
+        {
+          "name": "_left_child",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's left child (int32; a leaf has none)."
+        },
+        {
+          "name": "_leaves",
+          "shape": "[m,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "Each node's leaf values, nodes x outputs (float32)."
+        },
         {
           "name": "fit_loop_",
           "shape": "[2]",
@@ -35867,6 +36606,27 @@
           "as": "I64"
         },
         {
+          "name": "_y_train_mean",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The training target mean predict adds back (0 unless normalize_y)."
+        },
+        {
+          "name": "_y_train_std",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The training target scale predict applies (1 unless normalize_y)."
+        },
+        {
+          "name": "alpha_used_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The value added to the kernel diagonal that the fit used."
+        },
+        {
           "name": "optimizer_runs_",
           "shape": "[r,4]",
           "rank": 2,
@@ -38480,6 +39240,62 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Number of features seen during `fit`."
+        },
+        {
+          "name": "_raw_data",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The training rows (prediction_data=True)."
+        },
+        {
+          "name": "condensed_parents_",
+          "shape": "[e]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "The condensed tree's parent of each edge (prediction_data=True)."
+        },
+        {
+          "name": "condensed_lambdas_",
+          "shape": "[e]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The condensed tree's lambda of each edge (prediction_data=True)."
+        },
+        {
+          "name": "exemplars_",
+          "shape": "[x]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "The exemplar rows of the selected clusters (prediction_data=True)."
+        },
+        {
+          "name": "deaths_",
+          "shape": "[c]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each cluster's death lambda (prediction_data=True)."
+        },
+        {
+          "name": "selected_clusters_",
+          "shape": "[s]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "The selected clusters (prediction_data=True)."
+        },
+        {
+          "name": "exemplar_label_offsets_",
+          "shape": "[o]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Where each cluster's exemplars start in exemplars_ (prediction_data=True)."
+        },
+        {
+          "name": "index_into_children_",
+          "shape": "[e]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each tree node's index into the condensed tree's children (prediction_data=True)."
         }
       ],
       "modules": [
@@ -38731,6 +39547,13 @@
           "dtype": "I32",
           "doc": "The merges, one per row.",
           "positions": true
+        },
+        {
+          "name": "_fit_X",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The reference rows predict compares against (empty when none are kept)."
         },
         {
           "name": "distances_",
@@ -39045,6 +39868,41 @@
         }
       ],
       "attributes": [
+        {
+          "name": "_offsets",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each tree's first node (trees + 1 values, int32)."
+        },
+        {
+          "name": "_feature",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's split feature (int32; negative marks a leaf)."
+        },
+        {
+          "name": "_threshold",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each node's split threshold, or a leaf's path length (float32)."
+        },
+        {
+          "name": "_left",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's left child (int32, tree-local)."
+        },
+        {
+          "name": "_right",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's right child (int32, tree-local)."
+        },
         {
           "name": "offset_",
           "shape": "scalar",
@@ -40295,6 +41153,13 @@
           "doc": "Platt sigmoid offset per class pair, when probability=True."
         },
         {
+          "name": "_gamma",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The kernel coefficient the fit used (gamma='scale' and 'auto' resolved)."
+        },
+        {
           "name": "n_features_in_",
           "shape": "scalar",
           "rank": 0,
@@ -40614,6 +41479,13 @@
           "rank": 0,
           "dtype": "I32",
           "doc": "Inner SMO iterations."
+        },
+        {
+          "name": "_gamma",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The kernel coefficient the fit used (gamma='scale' and 'auto' resolved)."
         },
         {
           "name": "n_features_in_",
@@ -48318,6 +49190,13 @@
           "rank": 0,
           "dtype": "text",
           "doc": "The directory the checkpoint's files are in."
+        },
+        {
+          "name": "_content_sha256",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "text",
+          "doc": "SHA-256 hex digest of the checkpoint's content: the SHA-256 of the concatenated hex SHA-256 of each shard file, in shard order."
         }
       ],
       "modules": [
@@ -48578,6 +49457,13 @@
           "rank": 0,
           "dtype": "text",
           "doc": "The file's path."
+        },
+        {
+          "name": "_content_sha256",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "text",
+          "doc": "SHA-256 hex digest of the file's bytes (header and data)."
         }
       ],
       "modules": [
@@ -49041,6 +49927,13 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "The ranks."
+        },
+        {
+          "name": "fingerprint_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "text",
+          "doc": "The tokenizer's fingerprint (its rank table's identity)."
         },
         {
           "name": "bos_token_id",
@@ -51670,6 +52563,13 @@
           "dtype": "text",
           "doc": "The parsed token manifest.",
           "text": "json"
+        },
+        {
+          "name": "_content_sha256",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "text",
+          "doc": "SHA-256 hex digest of the token file (tokens.i32) the manifest pins."
         }
       ],
       "modules": [
@@ -53085,6 +53985,13 @@
           "rank": 2,
           "dtype": "F32",
           "doc": "The embedding of the training rows."
+        },
+        {
+          "name": "_raw_data",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The training rows transform embeds new rows against (umap-learn's private _raw_data)."
         },
         {
           "name": "a_",
@@ -55368,6 +56275,13 @@
           "doc": "Log-determinant of each precision Cholesky factor."
         },
         {
+          "name": "log_constants_",
+          "shape": "[k]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each component's log-probability constant (the option route only)."
+        },
+        {
           "name": "n_iter_",
           "shape": "scalar",
           "rank": 0,
@@ -56739,6 +57653,13 @@
           "doc": "Smoothed variance of each feature per class."
         },
         {
+          "name": "_const",
+          "shape": "[k]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The per-class log normalising constant of the joint likelihood."
+        },
+        {
           "name": "epsilon_",
           "shape": "scalar",
           "rank": 0,
@@ -57478,6 +58399,20 @@
           "rank": 2,
           "dtype": "F32",
           "doc": "Smoothed log probability that each feature is 1 given the class."
+        },
+        {
+          "name": "_w",
+          "shape": "[k,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The per-class linear weights of the joint log likelihood."
+        },
+        {
+          "name": "_bias",
+          "shape": "[k]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The per-class bias of the joint log likelihood."
         },
         {
           "name": "n_features_in_",
@@ -58669,6 +59604,13 @@
           "doc": "Number of fitted samples."
         },
         {
+          "name": "_fit_X",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted rows (scikit-learn's private _fit_X)."
+        },
+        {
           "name": "n_features_in_",
           "shape": "scalar",
           "rank": 0,
@@ -59225,6 +60167,21 @@
           "doc": "Number of training samples."
         },
         {
+          "name": "_fit_X",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted rows (scikit-learn's private _fit_X)."
+        },
+        {
+          "name": "_y",
+          "shape": "[o,n]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted targets, one row per output (class codes for a classifier).",
+          "dtype_from_block": true
+        },
+        {
           "name": "n_features_in_",
           "shape": "scalar",
           "rank": 0,
@@ -59754,6 +60711,21 @@
           "doc": "Number of training samples."
         },
         {
+          "name": "_fit_X",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted rows (scikit-learn's private _fit_X)."
+        },
+        {
+          "name": "_y",
+          "shape": "[o,n]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted targets, one row per output (class codes for a classifier).",
+          "dtype_from_block": true
+        },
+        {
           "name": "n_features_in_",
           "shape": "scalar",
           "rank": 0,
@@ -59987,6 +60959,13 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Number of fitted samples."
+        },
+        {
+          "name": "_fit_X",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted rows (scikit-learn's private _fit_X)."
         },
         {
           "name": "n_features_in_",
@@ -60444,6 +61423,21 @@
           "doc": "Number of training samples."
         },
         {
+          "name": "_fit_X",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted rows (scikit-learn's private _fit_X)."
+        },
+        {
+          "name": "_y",
+          "shape": "[o,n]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted targets, one row per output (class codes for a classifier).",
+          "dtype_from_block": true
+        },
+        {
           "name": "n_features_in_",
           "shape": "scalar",
           "rank": 0,
@@ -60890,6 +61884,21 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Number of training samples."
+        },
+        {
+          "name": "_fit_X",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted rows (scikit-learn's private _fit_X)."
+        },
+        {
+          "name": "_y",
+          "shape": "[o,n]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The fitted targets, one row per output (class codes for a classifier).",
+          "dtype_from_block": true
         },
         {
           "name": "n_features_in_",
@@ -61996,6 +63005,13 @@
           "rank": 2,
           "dtype": "F64",
           "doc": "Final OMEGA."
+        },
+        {
+          "name": "phi_",
+          "shape": "[k]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "The fitted outer parameters of the estimation (Python's _nlme_phi)."
         },
         {
           "name": "omega_se_",
@@ -63530,6 +64546,14 @@
           "as": "I64"
         },
         {
+          "name": "weights_",
+          "shape": "[r,c]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The block's weights in state_dict order, one array per item.",
+          "list": true
+        },
+        {
           "name": "dt_rank",
           "shape": "scalar",
           "rank": 0,
@@ -64272,6 +65296,14 @@
           "dtype": "F64",
           "doc": "Model dimension, read from block_norm.weight.",
           "as": "I64"
+        },
+        {
+          "name": "weights_",
+          "shape": "[r,c]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The block's weights in state_dict order, one array per item.",
+          "list": true
         },
         {
           "name": "h_last_",
@@ -65070,6 +66102,14 @@
           "dtype": "F64",
           "doc": "Model dimension, read from block_norm.weight.",
           "as": "I64"
+        },
+        {
+          "name": "weights_",
+          "shape": "[r,c]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The block's weights in state_dict order, one array per item.",
+          "list": true
         },
         {
           "name": "h_last_",
@@ -66277,6 +67317,14 @@
           "dtype": "F64",
           "doc": "Head dimension in use.",
           "as": "I64"
+        },
+        {
+          "name": "weights_",
+          "shape": "[r,c]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The block's weights in state_dict order, one array per item (empty for an unused optional weight).",
+          "list": true
         },
         {
           "name": "intermediate",
@@ -75789,7 +76837,22 @@
           ]
         }
       ],
-      "attributes": [],
+      "attributes": [
+        {
+          "name": "counter_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "I64",
+          "doc": "The next stream a draw with stream=None uses."
+        },
+        {
+          "name": "seed_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "I64",
+          "doc": "The seed in use, as its 64 bits."
+        }
+      ],
       "modules": [
         "training"
       ],
@@ -80143,6 +81206,13 @@
           "none_negative": true
         },
         {
+          "name": "step_state_",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."
+        },
+        {
           "name": "resident_",
           "shape": "scalar",
           "rank": 0,
@@ -81562,6 +82632,13 @@
           "none_negative": true
         },
         {
+          "name": "step_state_",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."
+        },
+        {
           "name": "resident_",
           "shape": "scalar",
           "rank": 0,
@@ -82973,6 +84050,13 @@
           "none_negative": true
         },
         {
+          "name": "step_state_",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."
+        },
+        {
           "name": "resident_",
           "shape": "scalar",
           "rank": 0,
@@ -83752,6 +84836,13 @@
           "doc": "The learning rate read at every step."
         },
         {
+          "name": "step_state_",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."
+        },
+        {
           "name": "resident_",
           "shape": "scalar",
           "rank": 0,
@@ -84459,6 +85550,13 @@
           "doc": "The learning rate."
         },
         {
+          "name": "step_state_",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."
+        },
+        {
           "name": "resident_",
           "shape": "scalar",
           "rank": 0,
@@ -85147,6 +86245,13 @@
           "doc": "The learning rate."
         },
         {
+          "name": "step_state_",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."
+        },
+        {
           "name": "resident_",
           "shape": "scalar",
           "rank": 0,
@@ -85791,6 +86896,13 @@
           "rank": 0,
           "dtype": "F64",
           "doc": "The learning rate."
+        },
+        {
+          "name": "step_state_",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."
         },
         {
           "name": "resident_",
@@ -86568,6 +87680,13 @@
           "doc": "The learning rate."
         },
         {
+          "name": "step_state_",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."
+        },
+        {
           "name": "resident_",
           "shape": "scalar",
           "rank": 0,
@@ -87262,6 +88381,13 @@
           "rank": 0,
           "dtype": "F64",
           "doc": "The learning rate."
+        },
+        {
+          "name": "step_state_",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."
         },
         {
           "name": "resident_",
@@ -87967,6 +89093,13 @@
           "rank": 0,
           "dtype": "F64",
           "doc": "The learning rate."
+        },
+        {
+          "name": "step_state_",
+          "shape": "[w]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."
         },
         {
           "name": "resident_",
@@ -88742,7 +89875,53 @@
           "arrays_named": true
         }
       ],
-      "attributes": [],
+      "attributes": [
+        {
+          "name": "_scale",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The current scale (get_scale())."
+        },
+        {
+          "name": "_growth_factor",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The current growth factor."
+        },
+        {
+          "name": "_backoff_factor",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The current backoff factor."
+        },
+        {
+          "name": "_growth_interval",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The current growth interval.",
+          "as": "I64"
+        },
+        {
+          "name": "_growth_tracker",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "Consecutive steps without an inf or NaN gradient.",
+          "as": "I64"
+        },
+        {
+          "name": "_enabled",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "Whether the scaler is enabled.",
+          "as": "BOOL"
+        }
+      ],
       "modules": [
         "nn"
       ],
@@ -100153,6 +101332,20 @@
           "rank": 1,
           "dtype": "F64",
           "doc": "With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker."
+        },
+        {
+          "name": "layers_",
+          "shape": "[l,10]",
+          "rank": 2,
+          "dtype": "F64",
+          "doc": "The layers in order, ten float64 words each: the kind code, two integer arguments, the float argument and six argument words."
+        },
+        {
+          "name": "fit_form_",
+          "shape": "[k]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions."
         }
       ],
       "modules": [],
@@ -118468,6 +119661,77 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "The epochs the last fit ran."
+        },
+        {
+          "name": "_graph_code",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The operation code of each node of the captured graph."
+        },
+        {
+          "name": "_graph_arg_offsets",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The offsets of each node's arguments in the argument list."
+        },
+        {
+          "name": "_graph_args",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The argument references of the graph's nodes."
+        },
+        {
+          "name": "_graph_int_offsets",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The offsets of each node's integer attributes."
+        },
+        {
+          "name": "_graph_ints",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The integer attributes of the graph's nodes."
+        },
+        {
+          "name": "_graph_float_offsets",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The offsets of each node's float attributes."
+        },
+        {
+          "name": "_graph_floats",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The float attributes of the graph's nodes."
+        },
+        {
+          "name": "_graph_outputs",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The value references of the graph's outputs."
+        },
+        {
+          "name": "_graph_signature",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The input, parameter and output descriptors of the graph."
+        },
+        {
+          "name": "_parameters",
+          "shape": "[a,b]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The values of the program's parameters, in parameter order.",
+          "list": true
         }
       ],
       "modules": [
@@ -120313,6 +121577,77 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "The epochs the last fit ran."
+        },
+        {
+          "name": "_graph_code",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The operation code of each node of the captured graph."
+        },
+        {
+          "name": "_graph_arg_offsets",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The offsets of each node's arguments in the argument list."
+        },
+        {
+          "name": "_graph_args",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The argument references of the graph's nodes."
+        },
+        {
+          "name": "_graph_int_offsets",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The offsets of each node's integer attributes."
+        },
+        {
+          "name": "_graph_ints",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The integer attributes of the graph's nodes."
+        },
+        {
+          "name": "_graph_float_offsets",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The offsets of each node's float attributes."
+        },
+        {
+          "name": "_graph_floats",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The float attributes of the graph's nodes."
+        },
+        {
+          "name": "_graph_outputs",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The value references of the graph's outputs."
+        },
+        {
+          "name": "_graph_signature",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The input, parameter and output descriptors of the graph."
+        },
+        {
+          "name": "_parameters",
+          "shape": "[a,b]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The values of the program's parameters, in parameter order.",
+          "list": true
         }
       ],
       "modules": [],
@@ -120952,7 +122287,116 @@
           "outputs": []
         }
       ],
-      "attributes": [],
+      "attributes": [
+        {
+          "name": "_graph_code",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The operation code of each node of the captured graph."
+        },
+        {
+          "name": "_graph_arg_offsets",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The offsets of each node's arguments in the argument list."
+        },
+        {
+          "name": "_graph_args",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The argument references of the graph's nodes."
+        },
+        {
+          "name": "_graph_int_offsets",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The offsets of each node's integer attributes."
+        },
+        {
+          "name": "_graph_ints",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The integer attributes of the graph's nodes."
+        },
+        {
+          "name": "_graph_float_offsets",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The offsets of each node's float attributes."
+        },
+        {
+          "name": "_graph_floats",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The float attributes of the graph's nodes."
+        },
+        {
+          "name": "_graph_outputs",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The value references of the graph's outputs."
+        },
+        {
+          "name": "_graph_signature",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The input, parameter and output descriptors of the graph."
+        },
+        {
+          "name": "_optimizer_ints",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The optimizer's integer settings."
+        },
+        {
+          "name": "_optimizer_floats",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The optimizer's float settings."
+        },
+        {
+          "name": "_train_counters",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The epoch, step, seed, logical shard count and next batch row."
+        },
+        {
+          "name": "_parameters",
+          "shape": "[a,b]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The values of the program's parameters, in parameter order.",
+          "list": true
+        },
+        {
+          "name": "_first_moments",
+          "shape": "[a,b]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The optimizer's first moment of each parameter.",
+          "list": true
+        },
+        {
+          "name": "_second_moments",
+          "shape": "[a,b]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The optimizer's second moment of each parameter.",
+          "list": true
+        }
+      ],
       "modules": [],
       "model_file": false,
       "model_format": null,
@@ -121398,7 +122842,116 @@
           }
         }
       ],
-      "attributes": [],
+      "attributes": [
+        {
+          "name": "_graph_code",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The operation code of each node of the partitioned graph."
+        },
+        {
+          "name": "_graph_arg_offsets",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The offsets of each node's arguments in the argument list."
+        },
+        {
+          "name": "_graph_args",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The argument references of the graph's nodes."
+        },
+        {
+          "name": "_graph_int_offsets",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The offsets of each node's integer attributes."
+        },
+        {
+          "name": "_graph_ints",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The integer attributes of the graph's nodes."
+        },
+        {
+          "name": "_graph_float_offsets",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The offsets of each node's float attributes."
+        },
+        {
+          "name": "_graph_floats",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The float attributes of the graph's nodes."
+        },
+        {
+          "name": "_graph_outputs",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The value references of the graph's outputs."
+        },
+        {
+          "name": "_graph_signature",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The input, parameter and output descriptors of the graph."
+        },
+        {
+          "name": "_optimizer_ints",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The optimizer's integer settings."
+        },
+        {
+          "name": "_optimizer_floats",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The optimizer's float settings."
+        },
+        {
+          "name": "_train_counters",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The epoch, step, seed, stage count, tensor shard count and microbatch count."
+        },
+        {
+          "name": "_parameters",
+          "shape": "[a,b]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The values of the program's parameters, in plan order.",
+          "list": true
+        },
+        {
+          "name": "_first_moments",
+          "shape": "[a,b]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The optimizer's first moment of each parameter.",
+          "list": true
+        },
+        {
+          "name": "_second_moments",
+          "shape": "[a,b]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The optimizer's second moment of each parameter.",
+          "list": true
+        }
+      ],
       "modules": [],
       "model_file": false,
       "model_format": null,
@@ -121773,6 +123326,41 @@
           "dtype": "F64",
           "doc": "Number of trees.",
           "as": "I64"
+        },
+        {
+          "name": "_offsets",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each tree's first node (trees + 1 values, int32)."
+        },
+        {
+          "name": "_colid",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's split feature (int32)."
+        },
+        {
+          "name": "_quesval",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each node's split threshold (float32)."
+        },
+        {
+          "name": "_left_child",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's left child (int32; a leaf has none)."
+        },
+        {
+          "name": "_leaves",
+          "shape": "[m,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "Each node's leaf values, nodes x outputs (float32)."
         },
         {
           "name": "classes_",
@@ -122266,6 +123854,13 @@
           "rank": 1,
           "dtype": "I64",
           "doc": "The device indices the stored rows are split over."
+        },
+        {
+          "name": "_index_sha256",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "text",
+          "doc": "SHA-256 hex digest of the source index's arrays (centers, list offsets, stored ids, norms, list data): identifies the index the searches answer from."
         }
       ],
       "modules": [
@@ -122822,6 +124417,27 @@
           "doc": "The projection matrix of X."
         },
         {
+          "name": "_x_mean",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The column means of the training X (scikit-learn's private _x_mean)."
+        },
+        {
+          "name": "_x_std",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The column scales of the training X (scikit-learn's private _x_std)."
+        },
+        {
+          "name": "_y_std",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The column scales of the training Y (scikit-learn's private _y_std)."
+        },
+        {
           "name": "y_rotations_",
           "shape": "[t,c]",
           "rank": 2,
@@ -123350,6 +124966,27 @@
           "doc": "The projection matrix of X."
         },
         {
+          "name": "_x_mean",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The column means of the training X (scikit-learn's private _x_mean)."
+        },
+        {
+          "name": "_x_std",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The column scales of the training X (scikit-learn's private _x_std)."
+        },
+        {
+          "name": "_y_std",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The column scales of the training Y (scikit-learn's private _y_std)."
+        },
+        {
           "name": "y_rotations_",
           "shape": "[t,c]",
           "rank": 2,
@@ -123849,6 +125486,27 @@
           "rank": 2,
           "dtype": "F32",
           "doc": "The projection matrix of X."
+        },
+        {
+          "name": "_x_mean",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The column means of the training X (scikit-learn's private _x_mean)."
+        },
+        {
+          "name": "_x_std",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The column scales of the training X (scikit-learn's private _x_std)."
+        },
+        {
+          "name": "_y_std",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The column scales of the training Y (scikit-learn's private _y_std)."
         },
         {
           "name": "y_rotations_",
@@ -125230,6 +126888,13 @@
           "rank": 1,
           "dtype": "F32",
           "doc": "Quantile levels in ``[0, 1]``."
+        },
+        {
+          "name": "quantiles_by_column_",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The quantiles transform reads, column by column, flat."
         }
       ],
       "sklearn_tags": {
@@ -125457,6 +127122,34 @@
           "rank": 1,
           "dtype": "F32",
           "doc": "Fitted lambda of each column."
+        },
+        {
+          "name": "scaler_mean_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Mean of each transformed column (standardize=True; empty otherwise)."
+        },
+        {
+          "name": "scaler_scale_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Standard deviation of each transformed column (standardize=True; empty otherwise)."
+        },
+        {
+          "name": "anchor_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Per-column anchor of the power transform."
+        },
+        {
+          "name": "anchor_kind_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Per-column anchor kind of the power transform."
         }
       ],
       "sklearn_tags": {
@@ -125687,6 +127380,27 @@
           "rank": 1,
           "dtype": "F32",
           "doc": "Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``)."
+        },
+        {
+          "name": "fill_values_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The value transform writes into each column's missing entries."
+        },
+        {
+          "name": "kept_features_",
+          "shape": "[k]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The columns transform keeps."
+        },
+        {
+          "name": "indicator_features_",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The columns with a missing-indicator output (add_indicator=True)."
         }
       ],
       "sklearn_tags": {
@@ -126526,6 +128240,20 @@
           "dtype": "F32",
           "doc": "Sorted categories of each column, float32, NaN last when present.",
           "list": true
+        },
+        {
+          "name": "infrequent_groups_",
+          "shape": "[g]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The infrequent grouping of each column's categories, flat."
+        },
+        {
+          "name": "infrequent_flags_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Whether each column holds an infrequent category."
         }
       ],
       "sklearn_tags": {
@@ -126810,6 +128538,20 @@
           "dtype": "I64",
           "doc": "Index into ``categories_[j]`` of the dropped category of each column (None for no drop).",
           "none_sentinel": -1
+        },
+        {
+          "name": "infrequent_groups_",
+          "shape": "[g]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The infrequent grouping of each column's categories, flat."
+        },
+        {
+          "name": "infrequent_flags_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Whether each column holds an infrequent category."
         }
       ],
       "sklearn_tags": {
@@ -130160,7 +131902,29 @@
           ]
         }
       ],
-      "attributes": [],
+      "attributes": [
+        {
+          "name": "seed_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "I64",
+          "doc": "The seed in use, as its 64 bits."
+        },
+        {
+          "name": "stream_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "I64",
+          "doc": "The stream index in use."
+        },
+        {
+          "name": "counter_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "I64",
+          "doc": "The draws made so far (the next draw's position)."
+        }
+      ],
       "modules": [
         "randstreams"
       ],
@@ -132625,6 +134389,13 @@
           "rank": 1,
           "dtype": "F32",
           "doc": "p-value of each column, when ``score_func`` returns them."
+        },
+        {
+          "name": "_support_mask",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The kept columns as 1 (kept) / 0 (dropped), one per input column."
         }
       ],
       "fixture": "class_y",
@@ -142714,6 +144485,13 @@
           "rank": 2,
           "dtype": "F32",
           "doc": "The data (after reconstruct(update=True): the reconstruction)."
+        },
+        {
+          "name": "_coeffs",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Every node's coefficients of levels 1 to maxlevel, level by level in natural order (float32)."
         }
       ],
       "modules": [
@@ -142979,6 +144757,41 @@
           "rank": 2,
           "dtype": "F32",
           "doc": "The spectral embedding of the training rows."
+        },
+        {
+          "name": "_fit_X",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The training rows predict embeds new rows against."
+        },
+        {
+          "name": "eigenvalues_",
+          "shape": "[c]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The eigenvalues of the spectral embedding."
+        },
+        {
+          "name": "eigenvectors_",
+          "shape": "[n,c]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The eigenvectors of the spectral embedding."
+        },
+        {
+          "name": "degrees_",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The degree of each training row in the affinity graph."
+        },
+        {
+          "name": "centroids_",
+          "shape": "[k,c]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The cluster centers in the embedding."
         },
         {
           "name": "n_components_",
@@ -149298,6 +151111,20 @@
           "doc": "Log partial likelihood with every coefficient zero."
         },
         {
+          "name": "_ll_answer",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The fit's log partial likelihood, as log_likelihood_ratio_test reads it."
+        },
+        {
+          "name": "_ll_null_answer",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The null model's log partial likelihood, as log_likelihood_ratio_test reads it."
+        },
+        {
           "name": "AIC_partial_",
           "shape": "scalar",
           "rank": 0,
@@ -152766,6 +154593,41 @@
           "doc": "The distinct event times of the training data, ascending."
         },
         {
+          "name": "_offsets",
+          "shape": "[k]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each tree's first node (int32)."
+        },
+        {
+          "name": "_colid",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's split feature (int32)."
+        },
+        {
+          "name": "_quesval",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each node's split threshold (float32)."
+        },
+        {
+          "name": "_left",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's left child (int32)."
+        },
+        {
+          "name": "_curves",
+          "shape": "[c]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The leaves' curves over unique_times_ (float32)."
+        },
+        {
           "name": "n_features_in_",
           "shape": "scalar",
           "rank": 0,
@@ -153233,6 +155095,41 @@
         }
       ],
       "attributes": [
+        {
+          "name": "_offsets",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "The tree's first node and its end (2 values, int32)."
+        },
+        {
+          "name": "_colid",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's split feature (int32)."
+        },
+        {
+          "name": "_quesval",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each node's split threshold (float32)."
+        },
+        {
+          "name": "_left_child",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's left child (int32; a leaf has none)."
+        },
+        {
+          "name": "_leaves",
+          "shape": "[m,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "Each node's leaf values, nodes x outputs (float32)."
+        },
         {
           "name": "n_features_in_",
           "shape": "scalar",
@@ -153721,6 +155618,41 @@
       ],
       "attributes": [
         {
+          "name": "_offsets",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "The tree's first node and its end (2 values, int32)."
+        },
+        {
+          "name": "_colid",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's split feature (int32)."
+        },
+        {
+          "name": "_quesval",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each node's split threshold (float32)."
+        },
+        {
+          "name": "_left_child",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's left child (int32; a leaf has none)."
+        },
+        {
+          "name": "_leaves",
+          "shape": "[m,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "Each node's leaf values, nodes x outputs (float32)."
+        },
+        {
           "name": "n_features_in_",
           "shape": "scalar",
           "rank": 0,
@@ -154099,6 +156031,55 @@
           "dtype": "F64",
           "doc": "Width of the embedding: the total number of leaves.",
           "as": "I64"
+        },
+        {
+          "name": "_offsets",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each tree's first node (trees + 1 values, int32)."
+        },
+        {
+          "name": "_colid",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's split feature (int32)."
+        },
+        {
+          "name": "_quesval",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each node's split threshold (float32)."
+        },
+        {
+          "name": "_left_child",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's left child (int32; a leaf has none)."
+        },
+        {
+          "name": "_leaves",
+          "shape": "[m,o]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "Each node's leaf values, nodes x outputs (float32)."
+        },
+        {
+          "name": "_node_col",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each node's output column in the embedding (int32)."
+        },
+        {
+          "name": "_tree_base",
+          "shape": "[t]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "Each tree's first node (int32: the first trees offsets)."
         },
         {
           "name": "forest_",
@@ -155509,6 +157490,13 @@
           "doc": "The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label."
         },
         {
+          "name": "tree_centers_",
+          "shape": "[m,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The center of every node of the bisecting tree, in tree_nodes_ order."
+        },
+        {
           "name": "n_features_in_",
           "shape": "scalar",
           "rank": 0,
@@ -156619,6 +158607,13 @@
           "rank": 1,
           "dtype": "F32",
           "doc": "Precision of each component's mean."
+        },
+        {
+          "name": "log_constants_",
+          "shape": "[k]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Each component's log-probability constant."
         },
         {
           "name": "mean_prior_",
@@ -163116,6 +165111,48 @@
           "doc": "Geodesic distances between the training rows."
         },
         {
+          "name": "fit_X_",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The training rows transform searches for neighbors."
+        },
+        {
+          "name": "K_fit_rows_",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Column means of the training kernel (the kernel centerer's)."
+        },
+        {
+          "name": "K_fit_all_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F32",
+          "doc": "Mean of the training kernel."
+        },
+        {
+          "name": "eigenvalues_",
+          "shape": "[c]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Eigenvalues of the centered kernel."
+        },
+        {
+          "name": "Kc_",
+          "shape": "[n,n]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The centered training kernel."
+        },
+        {
+          "name": "eigenvectors_scaled_",
+          "shape": "[n,c]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "Eigenvectors divided by the square roots of their eigenvalues."
+        },
+        {
           "name": "n_connected_components_",
           "shape": "scalar",
           "rank": 0,
@@ -163445,6 +165482,13 @@
           "rank": 0,
           "dtype": "F64",
           "doc": "Reconstruction error of the embedding."
+        },
+        {
+          "name": "fit_X_",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The training rows transform reconstructs new rows from."
         },
         {
           "name": "n_features_in_",
@@ -165644,6 +167688,13 @@
           "rank": 2,
           "dtype": "F32",
           "doc": "Posterior covariance of the weights."
+        },
+        {
+          "name": "posterior_factor_",
+          "shape": "[e,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The posterior's eigen-factor: the eigenvectors of X^T X (one per column), then their eigenvalues as the last row."
         },
         {
           "name": "X_scale_",
@@ -169263,6 +171314,27 @@
           "doc": "Opposite of the local outlier factor of each training row (higher is more normal)."
         },
         {
+          "name": "_fit_X",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The training rows (scikit-learn's private _fit_X)."
+        },
+        {
+          "name": "_distances_fit_X_",
+          "shape": "[n,k]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "Distances of each training row to its neighbors (scikit-learn's private _distances_fit_X_)."
+        },
+        {
+          "name": "_lrd",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Local reachability density of each training row (scikit-learn's private _lrd)."
+        },
+        {
           "name": "offset_",
           "shape": "scalar",
           "rank": 0,
@@ -169630,6 +171702,13 @@
           "doc": "Offset (rho) subtracted from the raw scores to give decision_function."
         },
         {
+          "name": "_gamma",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The kernel coefficient the fit used (gamma='scale' and 'auto' resolved)."
+        },
+        {
           "name": "n_iter_",
           "shape": "scalar",
           "rank": 0,
@@ -169985,6 +172064,27 @@
           "rank": 2,
           "dtype": "F32",
           "doc": "Eigenvectors of the centered kernel matrix."
+        },
+        {
+          "name": "X_fit_",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The training rows transform computes the kernel against."
+        },
+        {
+          "name": "K_fit_rows_",
+          "shape": "[n]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Column means of the training kernel (the kernel centerer's)."
+        },
+        {
+          "name": "K_fit_all_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F32",
+          "doc": "Mean of the training kernel."
         },
         {
           "name": "n_features_in_",
@@ -171542,6 +173642,27 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Number of features seen at `fit`."
+        },
+        {
+          "name": "_fit_X",
+          "shape": "[n,d]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The training rows (scikit-learn's private _fit_X)."
+        },
+        {
+          "name": "_valid_mask",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "1 for each column with at least one value at fit (scikit-learn's private _valid_mask)."
+        },
+        {
+          "name": "_missing_features",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "I32",
+          "doc": "The columns that had a missing value at fit."
         }
       ],
       "sklearn_tags": {
@@ -171860,6 +173981,20 @@
           "rank": 2,
           "dtype": "F32",
           "doc": "Cholesky factor of the variational covariance."
+        },
+        {
+          "name": "alpha_",
+          "shape": "[m]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "The predictive mean weights over the inducing points."
+        },
+        {
+          "name": "C_",
+          "shape": "[m,m]",
+          "rank": 2,
+          "dtype": "F32",
+          "doc": "The predictive covariance factor over the inducing points."
         },
         {
           "name": "elbo_",
@@ -222379,6 +224514,161 @@
       ],
       "takes_estimator": false,
       "result_object": true,
+      "entry_result": false,
+      "fixture": null
+    },
+    {
+      "name": "scorer_call",
+      "module": "model_selection",
+      "path": "model_selection.scorer_call",
+      "doc": "Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "scoring",
+          "array": false,
+          "keyword_only": false
+        },
+        {
+          "name": "estimator",
+          "array": false,
+          "keyword_only": false
+        },
+        {
+          "name": "X",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "y",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "sample_weight",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "device",
+          "array": false,
+          "keyword_only": true
+        }
+      ],
+      "params": [
+        {
+          "name": "scoring",
+          "value": "str|estimator",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The scorer: a make_scorer specification (a state handle) or a scorer name from get_scorer_names.",
+          "required": true,
+          "reading": "scorer"
+        },
+        {
+          "name": "estimator",
+          "value": "estimator",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The fitted estimator whose response is scored.",
+          "required": true,
+          "reading": "estimator",
+          "fitted": "clone"
+        },
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Where the computation runs: None uses this library's column.",
+          "choices": [
+            "gpu",
+            "cpu"
+          ]
+        }
+      ],
+      "arrays": [
+        {
+          "name": "X",
+          "role": "x",
+          "dtypes": [
+            "F32"
+          ],
+          "cast": "F32",
+          "cast_from": [
+            "F64",
+            "I32",
+            "I64"
+          ],
+          "shape": "[n,d]",
+          "rank": 2,
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        },
+        {
+          "name": "y",
+          "role": "y",
+          "dtypes": [
+            "F32"
+          ],
+          "cast": "F32",
+          "cast_from": [
+            "F64",
+            "I32",
+            "I64"
+          ],
+          "shape": "[n] or [n,k]",
+          "rank": [
+            1,
+            2
+          ],
+          "optional": false,
+          "inplace": false,
+          "order": "C"
+        },
+        {
+          "name": "sample_weight",
+          "role": "weights",
+          "dtypes": [
+            "F32"
+          ],
+          "cast": "F32",
+          "cast_from": [
+            "F64",
+            "I32",
+            "I64"
+          ],
+          "shape": "[n]",
+          "rank": 1,
+          "optional": true,
+          "inplace": false,
+          "order": "C"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "score",
+          "kind": "scalar",
+          "dtype": "F64",
+          "shape": null,
+          "rank": 0,
+          "conditional": false
+        }
+      ],
+      "takes_estimator": true,
+      "result_object": false,
       "entry_result": false,
       "fixture": null
     },

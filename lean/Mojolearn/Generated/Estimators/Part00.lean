@@ -460,7 +460,7 @@ end CagraIndex
 
 /-- Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC).
 
-Make it with `MCMC.new`. Methods: `run`, `getSamples`, `getExtraFields`, `summary`. Fitted attributes: `lastState`. -/
+Make it with `MCMC.new`. Methods: `run`, `getSamples`, `getExtraFields`, `summary`. Fitted attributes: `lastState`, `drawsX_`, `drawsCoef_`, `drawsIntercept_`, `drawsSigma_`, `drawsMu_`, `drawsTau_`, `drawsTheta_`, `drawsEta_`, `drawsTheta0_`, `drawsTheta1_`, `drawsTheta2_`, `drawsTheta3_`, `extraDiverging_`, `extraAcceptProb_`, `extraPotentialEnergy_`, `extraNumSteps_`, `extraTreeDepth_`. -/
 structure MCMC where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -519,6 +519,57 @@ def summary (m : MCMC) (varNames : Arg := .unset) (kwargs : Kwargs := #[]) : IO 
 /-- After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params). (Python's `last_state`, shape [c,d].) -/
 def lastState (m : MCMC) : IO Value := do
   return Runtime.contain "named" #[] false (← Runtime.attr m.model "last_state" 0)
+
+/-- The kept draws of site 'x', chain-major, flat. (Python's `draws_x_`, shape [q].) -/
+def drawsX_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_x_" 0
+
+/-- The kept draws of site 'coef', chain-major, flat. (Python's `draws_coef_`, shape [q].) -/
+def drawsCoef_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_coef_" 0
+
+/-- The kept draws of site 'intercept', chain-major, flat. (Python's `draws_intercept_`, shape [q].) -/
+def drawsIntercept_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_intercept_" 0
+
+/-- The kept draws of site 'sigma', chain-major, flat. (Python's `draws_sigma_`, shape [q].) -/
+def drawsSigma_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_sigma_" 0
+
+/-- The kept draws of site 'mu', chain-major, flat. (Python's `draws_mu_`, shape [q].) -/
+def drawsMu_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_mu_" 0
+
+/-- The kept draws of site 'tau', chain-major, flat. (Python's `draws_tau_`, shape [q].) -/
+def drawsTau_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_tau_" 0
+
+/-- The kept draws of site 'theta', chain-major, flat. (Python's `draws_theta_`, shape [q].) -/
+def drawsTheta_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_theta_" 0
+
+/-- The kept draws of site 'eta', chain-major, flat. (Python's `draws_eta_`, shape [q].) -/
+def drawsEta_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_eta_" 0
+
+/-- The kept draws of site 'theta_0', chain-major, flat. (Python's `draws_theta_0_`, shape [q].) -/
+def drawsTheta0_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_theta_0_" 0
+
+/-- The kept draws of site 'theta_1', chain-major, flat. (Python's `draws_theta_1_`, shape [q].) -/
+def drawsTheta1_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_theta_1_" 0
+
+/-- The kept draws of site 'theta_2', chain-major, flat. (Python's `draws_theta_2_`, shape [q].) -/
+def drawsTheta2_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_theta_2_" 0
+
+/-- The kept draws of site 'theta_3', chain-major, flat. (Python's `draws_theta_3_`, shape [q].) -/
+def drawsTheta3_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_theta_3_" 0
+
+/-- 1 for each divergent transition, chain-major, flat. (Python's `extra_diverging_`, shape [q].) -/
+def extraDiverging_ (m : MCMC) : IO Value := Runtime.attr m.model "extra_diverging_" 0
+
+/-- Each transition's mean acceptance probability, when run asked for it. (Python's `extra_accept_prob_`, shape [q].) -/
+def extraAcceptProb_ (m : MCMC) : IO Value := Runtime.attr m.model "extra_accept_prob_" 0
+
+/-- Each transition's potential energy, when run asked for it. (Python's `extra_potential_energy_`, shape [q].) -/
+def extraPotentialEnergy_ (m : MCMC) : IO Value := Runtime.attr m.model "extra_potential_energy_" 0
+
+/-- Each transition's leapfrog steps, when run asked for it. (Python's `extra_num_steps_`, shape [q].) -/
+def extraNumSteps_ (m : MCMC) : IO Value := Runtime.attr m.model "extra_num_steps_" 0
+
+/-- Each transition's NUTS tree depth, when run asked for it. (Python's `extra_tree_depth_`, shape [q].) -/
+def extraTreeDepth_ (m : MCMC) : IO Value := Runtime.attr m.model "extra_tree_depth_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : MCMC) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1241,7 +1292,7 @@ end CoxTimeVaryingFitter
 
 /-- ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones.
 
-Make it with `ComBat.new`. Methods: `fit`, `fitTransform`, `transform`. Fitted attributes: `nFeatures_`, `nBatches_`, `nIter_`, `meanOnly_`, `siteCovariateR2_`, `siteCovariateColumn_`, `batches_`, `varPooled_`, `grandMean_`, `BHat_`, `gammaStar_`, `deltaStar_`, `gammaHat_`, `deltaHat_`, `gammaBar_`, `t2_`, `aPrior_`, `bPrior_`, `featureColumns_`, `modMean_`. -/
+Make it with `ComBat.new`. Methods: `fit`, `fitTransform`, `transform`. Fitted attributes: `nFeatures_`, `nBatches_`, `nIter_`, `meanOnly_`, `siteCovariateR2_`, `siteCovariateColumn_`, `batches_`, `varPooled_`, `grandMean_`, `BHat_`, `gammaStar_`, `deltaStar_`, `gammaHat_`, `deltaHat_`, `gammaBar_`, `t2_`, `aPrior_`, `bPrior_`, `featureColumns_`, `categoricalLevels_`, `categoricalLevelCounts_`, `modMean_`. -/
 structure ComBat where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1347,6 +1398,12 @@ def bPrior_ (m : ComBat) : IO Value := Runtime.attr m.model "b_prior_" 0
 
 /-- Positions of the harmonized feature columns in the table. (Python's `feature_columns_`, shape [d].) -/
 def featureColumns_ (m : ComBat) : IO Value := Runtime.attr m.model "feature_columns_" 0
+
+/-- The levels of each categorical covariate seen at fit, flat. (Python's `categorical_levels_`, shape [l].) -/
+def categoricalLevels_ (m : ComBat) : IO Value := Runtime.attr m.model "categorical_levels_" 0
+
+/-- How many levels each categorical covariate has. (Python's `categorical_level_counts_`, shape [c].) -/
+def categoricalLevelCounts_ (m : ComBat) : IO Value := Runtime.attr m.model "categorical_level_counts_" 0
 
 /-- The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows). (Python's `mod_mean_`, shape [n,d].) -/
 def modMean_ (m : ComBat) : IO Value := Runtime.attr m.model "mod_mean_" 0
@@ -2643,7 +2700,7 @@ end SplitConformalRegressor
 
 /-- Prediction sets from a classifier and a held-out conformalization set (MAPIE's class).
 
-Make it with `SplitConformalClassifier.new`. Methods: `fit`, `conformalize`, `predictSet`, `predict`. Fitted attributes: `conformityScores_`, `estimator_`. -/
+Make it with `SplitConformalClassifier.new`. Methods: `fit`, `conformalize`, `predictSet`, `predict`. Fitted attributes: `conformityScores_`, `estimator_`, `quantiles_`, `randomizedQuantiles_`, `kReg_`. -/
 structure SplitConformalClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2704,6 +2761,15 @@ def conformityScores_ (m : SplitConformalClassifier) : IO Value := Runtime.attr 
 
 /-- The fitted classifier. (Python's `estimator_`, shape scalar.) -/
 def estimator_ (m : SplitConformalClassifier) : IO Value := Runtime.attr m.model "estimator_" 1
+
+/-- The conformalized score quantile of each confidence level. (Python's `quantiles_`, shape [q].) -/
+def quantiles_ (m : SplitConformalClassifier) : IO Value := Runtime.attr m.model "quantiles_" 0
+
+/-- The randomized-score quantile of each confidence level (empty when not randomized). (Python's `randomized_quantiles_`, shape [q].) -/
+def randomizedQuantiles_ (m : SplitConformalClassifier) : IO Value := Runtime.attr m.model "randomized_quantiles_" 0
+
+/-- The regularization rank of each confidence level (RAPS; empty otherwise). (Python's `k_reg_`, shape [q].) -/
+def kReg_ (m : SplitConformalClassifier) : IO Value := Runtime.attr m.model "k_reg_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : SplitConformalClassifier) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -3376,7 +3442,7 @@ end FrankCopula
 
 /-- Maximum likelihood covariance estimator.
 
-Make it with `EmpiricalCovariance.new`. Methods: `fit`, `score`, `mahalanobis`, `errorNorm`, `getPrecision`. Fitted attributes: `location_`, `covariance_`, `precision_`, `nFeaturesIn_`. -/
+Make it with `EmpiricalCovariance.new`. Methods: `fit`, `score`, `mahalanobis`, `errorNorm`, `getPrecision`. Fitted attributes: `location_`, `covariance_`, `precision_`, `covarianceEigenvalues_`, `precisionPinv_`, `nFeaturesIn_`. -/
 structure EmpiricalCovariance where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3433,6 +3499,12 @@ def covariance_ (m : EmpiricalCovariance) : IO Value := Runtime.attr m.model "co
 /-- The pseudo-inverse of covariance_ (None when store_precision is False). (Python's `precision_`, shape [d,d].) -/
 def precision_ (m : EmpiricalCovariance) : IO Value := Runtime.attr m.model "precision_" 0
 
+/-- The eigenvalues of covariance_, which score's log-determinant uses. (Python's `covariance_eigenvalues_`, shape [d].) -/
+def covarianceEigenvalues_ (m : EmpiricalCovariance) : IO Value := Runtime.attr m.model "covariance_eigenvalues_" 0
+
+/-- The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use. (Python's `precision_pinv_`, shape [d,d].) -/
+def precisionPinv_ (m : EmpiricalCovariance) : IO Value := Runtime.attr m.model "precision_pinv_" 0
+
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : EmpiricalCovariance) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
@@ -3471,7 +3543,7 @@ end EmpiricalCovariance
 
 /-- Covariance estimator with shrinkage towards a scaled identity.
 
-Make it with `ShrunkCovariance.new`. Methods: `fit`, `score`, `mahalanobis`, `errorNorm`, `getPrecision`. Fitted attributes: `location_`, `covariance_`, `precision_`, `nFeaturesIn_`. -/
+Make it with `ShrunkCovariance.new`. Methods: `fit`, `score`, `mahalanobis`, `errorNorm`, `getPrecision`. Fitted attributes: `location_`, `covariance_`, `precision_`, `covarianceEigenvalues_`, `precisionPinv_`, `nFeaturesIn_`. -/
 structure ShrunkCovariance where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3530,6 +3602,12 @@ def covariance_ (m : ShrunkCovariance) : IO Value := Runtime.attr m.model "covar
 /-- The pseudo-inverse of covariance_ (None when store_precision is False). (Python's `precision_`, shape [d,d].) -/
 def precision_ (m : ShrunkCovariance) : IO Value := Runtime.attr m.model "precision_" 0
 
+/-- The eigenvalues of covariance_, which score's log-determinant uses. (Python's `covariance_eigenvalues_`, shape [d].) -/
+def covarianceEigenvalues_ (m : ShrunkCovariance) : IO Value := Runtime.attr m.model "covariance_eigenvalues_" 0
+
+/-- The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use. (Python's `precision_pinv_`, shape [d,d].) -/
+def precisionPinv_ (m : ShrunkCovariance) : IO Value := Runtime.attr m.model "precision_pinv_" 0
+
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ShrunkCovariance) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
@@ -3568,7 +3646,7 @@ end ShrunkCovariance
 
 /-- Ledoit-Wolf shrinkage covariance estimator.
 
-Make it with `LedoitWolf.new`. Methods: `fit`, `score`, `mahalanobis`, `errorNorm`, `getPrecision`. Fitted attributes: `location_`, `covariance_`, `precision_`, `shrinkage_`, `nFeaturesIn_`. -/
+Make it with `LedoitWolf.new`. Methods: `fit`, `score`, `mahalanobis`, `errorNorm`, `getPrecision`. Fitted attributes: `location_`, `covariance_`, `precision_`, `covarianceEigenvalues_`, `precisionPinv_`, `shrinkage_`, `nFeaturesIn_`. -/
 structure LedoitWolf where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3627,6 +3705,12 @@ def covariance_ (m : LedoitWolf) : IO Value := Runtime.attr m.model "covariance_
 /-- The pseudo-inverse of covariance_ (None when store_precision is False). (Python's `precision_`, shape [d,d].) -/
 def precision_ (m : LedoitWolf) : IO Value := Runtime.attr m.model "precision_" 0
 
+/-- The eigenvalues of covariance_, which score's log-determinant uses. (Python's `covariance_eigenvalues_`, shape [d].) -/
+def covarianceEigenvalues_ (m : LedoitWolf) : IO Value := Runtime.attr m.model "covariance_eigenvalues_" 0
+
+/-- The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use. (Python's `precision_pinv_`, shape [d,d].) -/
+def precisionPinv_ (m : LedoitWolf) : IO Value := Runtime.attr m.model "precision_pinv_" 0
+
 /-- The Ledoit-Wolf shrinkage coefficient in [0, 1]. (Python's `shrinkage_`, shape scalar.) -/
 def shrinkage_ (m : LedoitWolf) : IO Value := Runtime.attr m.model "shrinkage_" 0
 
@@ -3668,7 +3752,7 @@ end LedoitWolf
 
 /-- Oracle Approximating Shrinkage covariance estimator.
 
-Make it with `OAS.new`. Methods: `fit`, `score`, `mahalanobis`, `errorNorm`, `getPrecision`. Fitted attributes: `location_`, `covariance_`, `precision_`, `shrinkage_`, `nFeaturesIn_`. -/
+Make it with `OAS.new`. Methods: `fit`, `score`, `mahalanobis`, `errorNorm`, `getPrecision`. Fitted attributes: `location_`, `covariance_`, `precision_`, `covarianceEigenvalues_`, `precisionPinv_`, `shrinkage_`, `nFeaturesIn_`. -/
 structure OAS where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3724,6 +3808,12 @@ def covariance_ (m : OAS) : IO Value := Runtime.attr m.model "covariance_" 0
 
 /-- The pseudo-inverse of covariance_ (None when store_precision is False). (Python's `precision_`, shape [d,d].) -/
 def precision_ (m : OAS) : IO Value := Runtime.attr m.model "precision_" 0
+
+/-- The eigenvalues of covariance_, which score's log-determinant uses. (Python's `covariance_eigenvalues_`, shape [d].) -/
+def covarianceEigenvalues_ (m : OAS) : IO Value := Runtime.attr m.model "covariance_eigenvalues_" 0
+
+/-- The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use. (Python's `precision_pinv_`, shape [d,d].) -/
+def precisionPinv_ (m : OAS) : IO Value := Runtime.attr m.model "precision_pinv_" 0
 
 /-- The OAS shrinkage coefficient in [0, 1]. (Python's `shrinkage_`, shape scalar.) -/
 def shrinkage_ (m : OAS) : IO Value := Runtime.attr m.model "shrinkage_" 0

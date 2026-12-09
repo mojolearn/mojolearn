@@ -15,7 +15,8 @@ s.param_names = {'n_estimators', 'learning_rate', 'num_leaves', 'max_depth', 'mi
 s.param_types = {'int', 'float', 'int', 'int|None', 'int', 'float', 'int', 'float', 'int', 'float', 'bool', 'bool', 'int|None', ...
     'int|None', 'float', 'float', 'float', 'float', 'int', 'int|None', 'int|None', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_features_in_', 'init_score_', 'tree_weights_'};
+s.attributes = {'_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_values', '_members', '_tree_coefs', ...
+    'n_features_in_', 'init_score_', 'tree_weights_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

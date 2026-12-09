@@ -13,7 +13,7 @@ s.param_names = {'n_estimators', 'max_depth', 'min_samples_split', 'min_samples_
 s.param_types = {'int', 'int|None', 'int', 'int', 'str|int|float|None', 'bool', 'int|float|None', 'int|None', 'int', 'int|None', ...
     'float', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'unique_times_', 'n_features_in_'};
+s.attributes = {'unique_times_', '_offsets', '_colid', '_quesval', '_left', '_curves', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'n_features_in_'};

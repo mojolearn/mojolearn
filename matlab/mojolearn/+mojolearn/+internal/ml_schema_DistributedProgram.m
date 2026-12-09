@@ -11,8 +11,10 @@ s.model_file = false;
 s.param_names = cell(1, 0);
 s.param_types = cell(1, 0);
 s.readings = cell(1, 0);
-s.attributes = cell(1, 0);
-s.lists = cell(1, 0);
+s.attributes = {'_graph_code', '_graph_arg_offsets', '_graph_args', '_graph_int_offsets', '_graph_ints', ...
+    '_graph_float_offsets', '_graph_floats', '_graph_outputs', '_graph_signature', '_optimizer_ints', ...
+    '_optimizer_floats', '_train_counters', '_parameters', '_first_moments', '_second_moments'};
+s.lists = {'_parameters', '_first_moments', '_second_moments'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);

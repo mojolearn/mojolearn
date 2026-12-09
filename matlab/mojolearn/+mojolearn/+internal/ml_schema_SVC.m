@@ -15,7 +15,7 @@ s.param_types = {'float', 'str', 'int', 'str|float', 'float', 'float', 'float', 
     'str|dict|None', 'str', 'bool', 'bool', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'classes_', 'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'coef_', 'n_support_', 'n_iter_', ...
-    'probA_', 'probB_', 'n_features_in_'};
+    'probA_', 'probB_', '_gamma', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

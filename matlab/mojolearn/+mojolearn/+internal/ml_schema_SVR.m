@@ -13,7 +13,8 @@ s.param_names = {'kernel', 'degree', 'gamma', 'coef0', 'tol', 'C', 'epsilon', 'c
 s.param_types = {'str', 'int', 'str|float', 'float', 'float', 'float', 'float', 'float', 'bool', 'int', 'int', 'None', ...
     'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'coef_', 'n_support_', 'n_iter_', 'n_features_in_'};
+s.attributes = {'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'coef_', 'n_support_', 'n_iter_', '_gamma', ...
+    'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

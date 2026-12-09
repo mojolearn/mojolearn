@@ -13,7 +13,8 @@ s.param_names = {'estimators', 'final_estimator', 'cv', 'stack_method', 'n_jobs'
 s.param_types = {'estimator_list', 'estimator|None', 'int|estimator|None', 'str', 'int|None', 'bool', 'int', 'str|None', ...
     'str|None'};
 s.readings = {'estimator_list', 'estimator', 'cv', '', '', '', '', '', ''};
-s.attributes = {'classes_', 'n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_'};
+s.attributes = {'classes_', 'n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_', ...
+    '_vote_form'};
 s.lists = cell(1, 0);
 s.states = {'estimators_', 'named_estimators_', 'final_estimator_'};
 s.as_names = cell(1, 0);

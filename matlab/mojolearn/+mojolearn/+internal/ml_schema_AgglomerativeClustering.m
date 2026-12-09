@@ -12,7 +12,7 @@ s.param_names = {'n_clusters', 'metric', 'connectivity', 'linkage', 'c', 'memory
     'compute_distances', 'prediction_data'};
 s.param_types = {'int|None', 'str', 'str|array|None', 'str', 'int', 'str|None', 'str|bool', 'float|None', 'bool', 'bool'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'labels_', 'children_', 'distances_', 'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_', ...
+s.attributes = {'labels_', 'children_', '_fit_X', 'distances_', 'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_', ...
     'n_leaves_', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);

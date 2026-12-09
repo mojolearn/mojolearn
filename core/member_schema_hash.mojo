@@ -4,6 +4,6 @@
 that must not import the table."""
 
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 423197716306012223
+comptime SCHEMA_HASH = 474201945836138707
 # The package version (capi/VERSION).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"

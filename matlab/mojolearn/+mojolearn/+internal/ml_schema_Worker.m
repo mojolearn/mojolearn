@@ -15,7 +15,7 @@ s.param_types = {'estimator|None', 'list', 'estimator', 'tuple|str', 'str|None',
     'int|float', 'bool', 'estimator|None', 'None', 'str|None', 'str|None', 'list', 'list|tuple|str|None', 'bool', ...
     'str'};
 s.readings = {'estimator', '', 'estimator', '', '', '', 'estimator', '', '', '', 'estimator', '', '', '', '', '', '', ''};
-s.attributes = {'name', 'shards', 'chained', 'retain_gradients'};
+s.attributes = {'name', 'shards', 'chained', 'retain_gradients', '_parameters', '_m', '_v', '_flags', '_lr'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'chained', 'retain_gradients'};

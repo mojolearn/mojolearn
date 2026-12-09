@@ -13,7 +13,7 @@ s.param_names = {'params', 'lr', 'bias_correction', 'betas', 'eps', 'weight_deca
 s.param_types = {'array|list', 'float', 'bool', 'tuple', 'float', 'float', 'bool', 'float|None', 'bool', 'bool', 'str|None', ...
     'str|None'};
 s.readings = {'held_arrays', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'t', 'lr', 'resident_', 'flags', 'state', 'lr_schedule'};
+s.attributes = {'t', 'lr', 'step_state_', 'resident_', 'flags', 'state', 'lr_schedule'};
 s.lists = {'state'};
 s.states = cell(1, 0);
 s.as_names = {'resident_'};

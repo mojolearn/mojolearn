@@ -13,8 +13,8 @@ s.param_names = {'n_components', 'covariance_type', 'tol', 'reg_covar', 'max_ite
 s.param_types = {'int', 'str', 'float', 'float', 'int', 'str', 'int', 'int', 'bool', 'array|None', 'array|None', 'array|None', ...
     'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'weights_', 'means_', 'covariances_', 'precisions_cholesky_', 'log_det_chol_', 'n_iter_', 'converged_', ...
-    'lower_bound_', 'n_features_in_'};
+s.attributes = {'weights_', 'means_', 'covariances_', 'precisions_cholesky_', 'log_det_chol_', 'log_constants_', 'n_iter_', ...
+    'converged_', 'lower_bound_', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'n_iter_', 'converged_'};

@@ -14,8 +14,8 @@ s.param_names = {'weights', 'n_heads', 'n_kv_heads', 'head_dim', 'window', 'rope
 s.param_types = {'dict', 'int', 'int|None', 'int|None', 'int', 'float', 'dict|None', 'int|None', 'int', 'bool', 'bool', 'str', ...
     'float', 'bool', 'str', 'bool', 'bool', 'float|None', 'str|dict|None', 'str|None', 'str|None'};
 s.readings = {'named_arrays', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'d_model', 'n_kv_heads_', 'head_dim_', 'intermediate'};
-s.lists = cell(1, 0);
+s.attributes = {'d_model', 'n_kv_heads_', 'head_dim_', 'weights_', 'intermediate'};
+s.lists = {'weights_'};
 s.states = cell(1, 0);
 s.as_names = {'d_model', 'n_kv_heads_', 'head_dim_', 'intermediate'};
 s.as_dtypes = [3, 3, 3, 3];

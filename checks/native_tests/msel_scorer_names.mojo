@@ -13,7 +13,7 @@ stored list. Host code, no device, a few dozen strings: one test, nothing to spl
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.msel_scorer_spec import msel_scorer_names, msel_scorer_known
+from model_selection.msel_scorer_spec import msel_scorer_names, msel_scorer_known
 
 
 def _pinned() -> List[String]:

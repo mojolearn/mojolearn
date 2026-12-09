@@ -535,7 +535,7 @@ end PhenoGraph
 
 /-- Hierarchical density-based clustering (HDBSCAN).
 
-Make it with `HDBSCAN.new`. Methods: `fit`, `fitPredict`, `approximatePredict`, `membershipVector`, `allPointsMembershipVectors`. Fitted attributes: `labels_`, `coreDistances_`, `probabilities_`, `nClusters_`, `nOutliers_`, `nBoruvkaRounds_`, `nCondensedClusters_`, `nFeaturesIn_`. -/
+Make it with `HDBSCAN.new`. Methods: `fit`, `fitPredict`, `approximatePredict`, `membershipVector`, `allPointsMembershipVectors`. Fitted attributes: `labels_`, `coreDistances_`, `probabilities_`, `nClusters_`, `nOutliers_`, `nBoruvkaRounds_`, `nCondensedClusters_`, `nFeaturesIn_`, `_rawData`, `condensedParents_`, `condensedLambdas_`, `exemplars_`, `deaths_`, `selectedClusters_`, `exemplarLabelOffsets_`, `indexIntoChildren_`. -/
 structure HDBSCAN where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -621,6 +621,30 @@ def nCondensedClusters_ (m : HDBSCAN) : IO Value := Runtime.attr m.model "n_cond
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : HDBSCAN) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
+/-- The training rows (prediction_data=True). (Python's `_raw_data`, shape [n,d].) -/
+def _rawData (m : HDBSCAN) : IO Value := Runtime.attr m.model "_raw_data" 0
+
+/-- The condensed tree's parent of each edge (prediction_data=True). (Python's `condensed_parents_`, shape [e].) -/
+def condensedParents_ (m : HDBSCAN) : IO Value := Runtime.attr m.model "condensed_parents_" 0
+
+/-- The condensed tree's lambda of each edge (prediction_data=True). (Python's `condensed_lambdas_`, shape [e].) -/
+def condensedLambdas_ (m : HDBSCAN) : IO Value := Runtime.attr m.model "condensed_lambdas_" 0
+
+/-- The exemplar rows of the selected clusters (prediction_data=True). (Python's `exemplars_`, shape [x].) -/
+def exemplars_ (m : HDBSCAN) : IO Value := Runtime.attr m.model "exemplars_" 0
+
+/-- Each cluster's death lambda (prediction_data=True). (Python's `deaths_`, shape [c].) -/
+def deaths_ (m : HDBSCAN) : IO Value := Runtime.attr m.model "deaths_" 0
+
+/-- The selected clusters (prediction_data=True). (Python's `selected_clusters_`, shape [s].) -/
+def selectedClusters_ (m : HDBSCAN) : IO Value := Runtime.attr m.model "selected_clusters_" 0
+
+/-- Where each cluster's exemplars start in exemplars_ (prediction_data=True). (Python's `exemplar_label_offsets_`, shape [o].) -/
+def exemplarLabelOffsets_ (m : HDBSCAN) : IO Value := Runtime.attr m.model "exemplar_label_offsets_" 0
+
+/-- Each tree node's index into the condensed tree's children (prediction_data=True). (Python's `index_into_children_`, shape [e].) -/
+def indexIntoChildren_ (m : HDBSCAN) : IO Value := Runtime.attr m.model "index_into_children_" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : HDBSCAN) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -662,7 +686,7 @@ end HDBSCAN
 
 /-- Hierarchical clustering by merging the closest pairs of clusters.
 
-Make it with `AgglomerativeClustering.new`. Methods: `fit`, `fitPredict`, `predict`. Fitted attributes: `labels_`, `children_`, `distances_`, `nClusters_`, `nBoruvkaRounds_`, `nConnectedComponents_`, `nLeaves_`, `nFeaturesIn_`. -/
+Make it with `AgglomerativeClustering.new`. Methods: `fit`, `fitPredict`, `predict`. Fitted attributes: `labels_`, `children_`, `_fitX`, `distances_`, `nClusters_`, `nBoruvkaRounds_`, `nConnectedComponents_`, `nLeaves_`, `nFeaturesIn_`. -/
 structure AgglomerativeClustering where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -719,6 +743,9 @@ def labels_ (m : AgglomerativeClustering) : IO Value := Runtime.attr m.model "la
 
 /-- The merges, one per row. (Python's `children_`, shape [m,2].) -/
 def children_ (m : AgglomerativeClustering) : IO Value := Runtime.attr m.model "children_" 0
+
+/-- The reference rows predict compares against (empty when none are kept). (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : AgglomerativeClustering) : IO Value := Runtime.attr m.model "_fit_X" 0
 
 /-- Merge distances (with `distance_threshold` or `compute_distances`). (Python's `distances_`, shape [m].) -/
 def distances_ (m : AgglomerativeClustering) : IO Value := Runtime.attr m.model "distances_" 0
@@ -779,7 +806,7 @@ end AgglomerativeClustering
 
 /-- Isolation Forest anomaly detector with scikit-learn's interface.
 
-Make it with `IsolationForest.new`. Methods: `fit`, `scoreSamples`, `decisionFunction`, `predict`, `fitPredict`. Fitted attributes: `offset_`, `maxSamples_`, `nFeaturesIn_`, `fitLoop_`. -/
+Make it with `IsolationForest.new`. Methods: `fit`, `scoreSamples`, `decisionFunction`, `predict`, `fitPredict`. Fitted attributes: `_offsets`, `_feature`, `_threshold`, `_left`, `_right`, `offset_`, `maxSamples_`, `nFeaturesIn_`, `fitLoop_`. -/
 structure IsolationForest where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -844,6 +871,21 @@ def predict (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Va
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
 def fitPredict (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 429 "fit_predict" (Option.some X) Option.none Option.none kwargs
+
+/-- Each tree's first node (trees + 1 values, int32). (Python's `_offsets`, shape [t].) -/
+def _offsets (m : IsolationForest) : IO Value := Runtime.attr m.model "_offsets" 0
+
+/-- Each node's split feature (int32; negative marks a leaf). (Python's `_feature`, shape [m].) -/
+def _feature (m : IsolationForest) : IO Value := Runtime.attr m.model "_feature" 0
+
+/-- Each node's split threshold, or a leaf's path length (float32). (Python's `_threshold`, shape [m].) -/
+def _threshold (m : IsolationForest) : IO Value := Runtime.attr m.model "_threshold" 0
+
+/-- Each node's left child (int32, tree-local). (Python's `_left`, shape [m].) -/
+def _left (m : IsolationForest) : IO Value := Runtime.attr m.model "_left" 0
+
+/-- Each node's right child (int32, tree-local). (Python's `_right`, shape [m].) -/
+def _right (m : IsolationForest) : IO Value := Runtime.attr m.model "_right" 0
 
 /-- Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores. (Python's `offset_`, shape scalar.) -/
 def offset_ (m : IsolationForest) : IO Value := Runtime.attr m.model "offset_" 0
@@ -1213,7 +1255,7 @@ end KernelRidge
 
 /-- C-support vector classification.
 
-Make it with `SVC.new`. Methods: `fit`, `decisionFunction`, `predict`, `predictProba`, `predictLogProba`, `score`. Fitted attributes: `classes_`, `support_`, `supportVectors_`, `dualCoef_`, `intercept_`, `coef_`, `nSupport_`, `nIter_`, `probA_`, `probB_`, `nFeaturesIn_`. -/
+Make it with `SVC.new`. Methods: `fit`, `decisionFunction`, `predict`, `predictProba`, `predictLogProba`, `score`. Fitted attributes: `classes_`, `support_`, `supportVectors_`, `dualCoef_`, `intercept_`, `coef_`, `nSupport_`, `nIter_`, `probA_`, `probB_`, `_gamma`, `nFeaturesIn_`. -/
 structure SVC where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1321,6 +1363,9 @@ def probA_ (m : SVC) : IO Value := Runtime.attr m.model "probA_" 0
 /-- Platt sigmoid offset per class pair, when probability=True. (Python's `probB_`, shape [m].) -/
 def probB_ (m : SVC) : IO Value := Runtime.attr m.model "probB_" 0
 
+/-- The kernel coefficient the fit used (gamma='scale' and 'auto' resolved). (Python's `_gamma`, shape scalar.) -/
+def _gamma (m : SVC) : IO Value := Runtime.attr m.model "_gamma" 0
+
 /-- Number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : SVC) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
@@ -1365,7 +1410,7 @@ end SVC
 
 /-- Epsilon-support vector regression.
 
-Make it with `SVR.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `support_`, `supportVectors_`, `dualCoef_`, `intercept_`, `coef_`, `nSupport_`, `nIter_`, `nFeaturesIn_`. -/
+Make it with `SVR.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `support_`, `supportVectors_`, `dualCoef_`, `intercept_`, `coef_`, `nSupport_`, `nIter_`, `_gamma`, `nFeaturesIn_`. -/
 structure SVR where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1443,6 +1488,9 @@ def nSupport_ (m : SVR) : IO Value := Runtime.attr m.model "n_support_" 0
 
 /-- Inner SMO iterations. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : SVR) : IO Value := Runtime.attr m.model "n_iter_" 0
+
+/-- The kernel coefficient the fit used (gamma='scale' and 'auto' resolved). (Python's `_gamma`, shape scalar.) -/
+def _gamma (m : SVR) : IO Value := Runtime.attr m.model "_gamma" 0
 
 /-- Number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : SVR) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -3117,7 +3165,7 @@ end GenerationStream
 
 /-- A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close().
 
-Make it with `Checkpoint.new`. Methods: `names`, `info`, `contains`, `read`, `close`. Fitted attributes: `root`. -/
+Make it with `Checkpoint.new`. Methods: `names`, `info`, `contains`, `read`, `close`. Fitted attributes: `root`, `_contentSha256`. -/
 structure Checkpoint where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3166,6 +3214,9 @@ def close (m : Checkpoint) (kwargs : Kwargs := #[]) : IO Value := do
 /-- The directory the checkpoint's files are in. (Python's `root`, shape scalar.) -/
 def root (m : Checkpoint) : IO Value := Runtime.attr m.model "root" 0
 
+/-- SHA-256 hex digest of the checkpoint's content: the SHA-256 of the concatenated hex SHA-256 of each shard file, in shard order. (Python's `_content_sha256`, shape scalar.) -/
+def _contentSha256 (m : Checkpoint) : IO Value := Runtime.attr m.model "_content_sha256" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : Checkpoint) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -3201,7 +3252,7 @@ end Checkpoint
 
 /-- One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.
 
-Make it with `SafetensorsFile.new`. Methods: `names`, `info`, `contains`, `read`, `close`. Fitted attributes: `path`. -/
+Make it with `SafetensorsFile.new`. Methods: `names`, `info`, `contains`, `read`, `close`. Fitted attributes: `path`, `_contentSha256`. -/
 structure SafetensorsFile where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3246,6 +3297,9 @@ def close (m : SafetensorsFile) (kwargs : Kwargs := #[]) : IO Value := do
 /-- The file's path. (Python's `path`, shape scalar.) -/
 def path (m : SafetensorsFile) : IO Value := Runtime.attr m.model "path" 0
 
+/-- SHA-256 hex digest of the file's bytes (header and data). (Python's `_content_sha256`, shape scalar.) -/
+def _contentSha256 (m : SafetensorsFile) : IO Value := Runtime.attr m.model "_content_sha256" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : SafetensorsFile) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -3281,7 +3335,7 @@ end SafetensorsFile
 
 /-- A Hugging Face byte-level BPE tokenizer (GPT-2, Llama 3 and Qwen 2 pre-tokenization, added special tokens, optional NFC normalization, BOS/EOS templates): encode, decode, pretokenize.
 
-Make it with `Tokenizer.new`. Methods: `encode`, `encodeBytes`, `decode`, `decodeBytes`, `pretokenize`. Fitted attributes: `pattern`, `normalizer`, `source`, `nVocab`, `nRanks`, `bosTokenId`, `eosTokenId`, `unicodeVersion`, `bosIds`, `eosIds`, `added`, `device`. -/
+Make it with `Tokenizer.new`. Methods: `encode`, `encodeBytes`, `decode`, `decodeBytes`, `pretokenize`. Fitted attributes: `pattern`, `normalizer`, `source`, `nVocab`, `nRanks`, `fingerprint_`, `bosTokenId`, `eosTokenId`, `unicodeVersion`, `bosIds`, `eosIds`, `added`, `device`. -/
 structure Tokenizer where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3355,6 +3409,9 @@ def nVocab (m : Tokenizer) : IO Value := Runtime.attr m.model "n_vocab" 0
 
 /-- The ranks. (Python's `n_ranks`, shape scalar.) -/
 def nRanks (m : Tokenizer) : IO Value := Runtime.attr m.model "n_ranks" 0
+
+/-- The tokenizer's fingerprint (its rank table's identity). (Python's `fingerprint_`, shape scalar.) -/
+def fingerprint_ (m : Tokenizer) : IO Value := Runtime.attr m.model "fingerprint_" 0
 
 /-- The BOS id, or None. (Python's `bos_token_id`, shape scalar.) -/
 def bosTokenId (m : Tokenizer) : IO Value := Runtime.attr m.model "bos_token_id" 0
@@ -4123,7 +4180,7 @@ end TrainedBpeVocabulary
 
 /-- A prepared corpus: cached token ids and the vocabulary they use.
 
-Make it with `TokenizedCorpus.new`. Methods: `tokenizer`, `batches`. Fitted attributes: `nVocab`, `tokensDir`, `vocabularyPath`, `vocabulary`, `manifest`. -/
+Make it with `TokenizedCorpus.new`. Methods: `tokenizer`, `batches`. Fitted attributes: `nVocab`, `tokensDir`, `vocabularyPath`, `vocabulary`, `manifest`, `_contentSha256`. -/
 structure TokenizedCorpus where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -4169,6 +4226,9 @@ def vocabulary (m : TokenizedCorpus) : IO Value := Runtime.attr m.model "vocabul
 
 /-- The parsed token manifest. (Python's `manifest`, shape scalar.) -/
 def manifest (m : TokenizedCorpus) : IO Value := Runtime.attr m.model "manifest" 0
+
+/-- SHA-256 hex digest of the token file (tokens.i32) the manifest pins. (Python's `_content_sha256`, shape scalar.) -/
+def _contentSha256 (m : TokenizedCorpus) : IO Value := Runtime.attr m.model "_content_sha256" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : TokenizedCorpus) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=

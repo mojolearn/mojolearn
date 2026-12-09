@@ -133,7 +133,7 @@ end Scrublet
 
 /-- A seeded counter-based random stream with NumPy Generator methods.
 
-Make it with `RandomStream.new`. Methods: `random`, `uniform`, `normal`, `standardNormal`, `exponential`, `standardExponential`, `gamma`, `standardGamma`, `integers`, `permutation`, `stateDict`, `loadStateDict`. -/
+Make it with `RandomStream.new`. Methods: `random`, `uniform`, `normal`, `standardNormal`, `exponential`, `standardExponential`, `gamma`, `standardGamma`, `integers`, `permutation`, `stateDict`, `loadStateDict`. Fitted attributes: `seed_`, `stream_`, `counter_`. -/
 structure RandomStream where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -206,6 +206,15 @@ def stateDict (m : RandomStream) (kwargs : Kwargs := #[]) : IO Value :=
 /-- Python's `RandomStream.load_state_dict`: the core runs it and returns its output. -/
 def loadStateDict (m : RandomStream) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1499 "load_state_dict" Option.none Option.none Option.none (Runtime.given #[("state", state)] kwargs)
+
+/-- The seed in use, as its 64 bits. (Python's `seed_`, shape scalar.) -/
+def seed_ (m : RandomStream) : IO Value := Runtime.attr m.model "seed_" 0
+
+/-- The stream index in use. (Python's `stream_`, shape scalar.) -/
+def stream_ (m : RandomStream) : IO Value := Runtime.attr m.model "stream_" 0
+
+/-- The draws made so far (the next draw's position). (Python's `counter_`, shape scalar.) -/
+def counter_ (m : RandomStream) : IO Value := Runtime.attr m.model "counter_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : RandomStream) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -828,7 +837,7 @@ end VarianceThreshold
 
 /-- Select the features with the ``k`` highest scores.
 
-Make it with `SelectKBest.new`. Methods: `fit`, `transform`, `fitTransform`, `getSupport`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `numericMode_`, `scores_`, `pvalues_`. -/
+Make it with `SelectKBest.new`. Methods: `fit`, `transform`, `fitTransform`, `getSupport`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `numericMode_`, `scores_`, `pvalues_`, `_supportMask`. -/
 structure SelectKBest where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -885,6 +894,9 @@ def scores_ (m : SelectKBest) : IO Value := Runtime.attr m.model "scores_" 0
 
 /-- p-value of each column, when ``score_func`` returns them. (Python's `pvalues_`, shape [d].) -/
 def pvalues_ (m : SelectKBest) : IO Value := Runtime.attr m.model "pvalues_" 0
+
+/-- The kept columns as 1 (kept) / 0 (dropped), one per input column. (Python's `_support_mask`, shape [d].) -/
+def _supportMask (m : SelectKBest) : IO Value := Runtime.attr m.model "_support_mask" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : SelectKBest) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -3461,7 +3473,7 @@ end Pelt
 
 /-- Wavelet packet decomposition tree, as pywt.WaveletPacket.
 
-Make it with `WaveletPacket.new` from its data. Methods: `getLevel`, `get`, `reconstruct`. Fitted attributes: `maxlevel`, `data`. -/
+Make it with `WaveletPacket.new` from its data. Methods: `getLevel`, `get`, `reconstruct`. Fitted attributes: `maxlevel`, `data`, `_coeffs`. -/
 structure WaveletPacket where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3509,6 +3521,9 @@ def maxlevel (m : WaveletPacket) : IO Value := Runtime.attr m.model "maxlevel" 0
 /-- The data (after reconstruct(update=True): the reconstruction). (Python's `data`, shape [n,d].) -/
 def data (m : WaveletPacket) : IO Value := Runtime.attr m.model "data" 0
 
+/-- Every node's coefficients of levels 1 to maxlevel, level by level in natural order (float32). (Python's `_coeffs`, shape [m].) -/
+def _coeffs (m : WaveletPacket) : IO Value := Runtime.attr m.model "_coeffs" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : WaveletPacket) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -3544,7 +3559,7 @@ end WaveletPacket
 
 /-- Spectral clustering on a graph affinity.
 
-Make it with `SpectralClustering.new`. Methods: `fit`, `fitPredict`, `predict`. Fitted attributes: `labels_`, `embedding_`, `nComponents_`, `nIterAssign_`, `affinityMatrix_`, `nFeaturesIn_`. -/
+Make it with `SpectralClustering.new`. Methods: `fit`, `fitPredict`, `predict`. Fitted attributes: `labels_`, `embedding_`, `_fitX`, `eigenvalues_`, `eigenvectors_`, `degrees_`, `centroids_`, `nComponents_`, `nIterAssign_`, `affinityMatrix_`, `nFeaturesIn_`. -/
 structure SpectralClustering where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3613,6 +3628,21 @@ def labels_ (m : SpectralClustering) : IO Value := Runtime.attr m.model "labels_
 
 /-- The spectral embedding of the training rows. (Python's `embedding_`, shape [n,c].) -/
 def embedding_ (m : SpectralClustering) : IO Value := Runtime.attr m.model "embedding_" 0
+
+/-- The training rows predict embeds new rows against. (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : SpectralClustering) : IO Value := Runtime.attr m.model "_fit_X" 0
+
+/-- The eigenvalues of the spectral embedding. (Python's `eigenvalues_`, shape [c].) -/
+def eigenvalues_ (m : SpectralClustering) : IO Value := Runtime.attr m.model "eigenvalues_" 0
+
+/-- The eigenvectors of the spectral embedding. (Python's `eigenvectors_`, shape [n,c].) -/
+def eigenvectors_ (m : SpectralClustering) : IO Value := Runtime.attr m.model "eigenvectors_" 0
+
+/-- The degree of each training row in the affinity graph. (Python's `degrees_`, shape [n].) -/
+def degrees_ (m : SpectralClustering) : IO Value := Runtime.attr m.model "degrees_" 0
+
+/-- The cluster centers in the embedding. (Python's `centroids_`, shape [k,c].) -/
+def centroids_ (m : SpectralClustering) : IO Value := Runtime.attr m.model "centroids_" 0
 
 /-- Number of eigenvectors used. (Python's `n_components_`, shape scalar.) -/
 def nComponents_ (m : SpectralClustering) : IO Value := Runtime.attr m.model "n_components_" 0

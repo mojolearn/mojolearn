@@ -11,8 +11,9 @@ s.model_file = false;
 s.param_names = cell(1, 0);
 s.param_types = cell(1, 0);
 s.readings = cell(1, 0);
-s.attributes = {'loss_curve_', 'n_iter_'};
-s.lists = cell(1, 0);
+s.attributes = {'loss_curve_', 'n_iter_', '_graph_code', '_graph_arg_offsets', '_graph_args', '_graph_int_offsets', ...
+    '_graph_ints', '_graph_float_offsets', '_graph_floats', '_graph_outputs', '_graph_signature', '_parameters'};
+s.lists = {'_parameters'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);

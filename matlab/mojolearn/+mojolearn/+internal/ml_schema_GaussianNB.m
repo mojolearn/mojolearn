@@ -11,7 +11,8 @@ s.model_file = false;
 s.param_names = {'priors', 'var_smoothing', 'numeric_mode', 'device'};
 s.param_types = {'list|None', 'float', 'str|None', 'str|None'};
 s.readings = {'', '', '', ''};
-s.attributes = {'classes_', 'class_count_', 'class_prior_', 'theta_', 'var_', 'epsilon_', 'n_features_in_', 'numeric_mode_'};
+s.attributes = {'classes_', 'class_count_', 'class_prior_', 'theta_', 'var_', '_const', 'epsilon_', 'n_features_in_', ...
+    'numeric_mode_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

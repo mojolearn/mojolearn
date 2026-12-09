@@ -11,8 +11,8 @@ s.model_file = false;
 s.param_names = {'n_components', 'scale', 'max_iter', 'tol', 'copy', 'numeric_mode', 'device'};
 s.param_types = {'int', 'bool', 'int', 'float', 'bool', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'x_weights_', 'y_weights_', 'x_loadings_', 'y_loadings_', 'x_rotations_', ...
-    'y_rotations_', 'x_scores_', 'y_scores_', 'n_iter_', 'n_features_in_'};
+s.attributes = {'coef_', 'intercept_', 'x_weights_', 'y_weights_', 'x_loadings_', 'y_loadings_', 'x_rotations_', '_x_mean', ...
+    '_x_std', '_y_std', 'y_rotations_', 'x_scores_', 'y_scores_', 'n_iter_', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};

@@ -11,7 +11,8 @@ s.model_file = false;
 s.param_names = {'store_precision', 'assume_centered', 'block_size', 'numeric_mode', 'device'};
 s.param_types = {'bool', 'bool', 'int', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', ''};
-s.attributes = {'location_', 'covariance_', 'precision_', 'shrinkage_', 'n_features_in_'};
+s.attributes = {'location_', 'covariance_', 'precision_', 'covariance_eigenvalues_', 'precision_pinv_', 'shrinkage_', ...
+    'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

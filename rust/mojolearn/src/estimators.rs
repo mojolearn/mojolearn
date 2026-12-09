@@ -209,7 +209,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 423197716306012223;
+pub const SCHEMA_HASH: i64 = 474201945836138707;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -1438,6 +1438,91 @@ impl MCMC {
     /// After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params) (`[c,d]`, F32).
     pub fn last_state(&self) -> Result<Vec<Matrix<f64>>> {
         self.inner.attribute_list(c"last_state")
+    }
+
+    /// The kept draws of site 'x', chain-major, flat (`[q]`, F32).
+    pub fn draws_x_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"draws_x_")
+    }
+
+    /// The kept draws of site 'coef', chain-major, flat (`[q]`, F32).
+    pub fn draws_coef_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"draws_coef_")
+    }
+
+    /// The kept draws of site 'intercept', chain-major, flat (`[q]`, F32).
+    pub fn draws_intercept_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"draws_intercept_")
+    }
+
+    /// The kept draws of site 'sigma', chain-major, flat (`[q]`, F32).
+    pub fn draws_sigma_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"draws_sigma_")
+    }
+
+    /// The kept draws of site 'mu', chain-major, flat (`[q]`, F32).
+    pub fn draws_mu_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"draws_mu_")
+    }
+
+    /// The kept draws of site 'tau', chain-major, flat (`[q]`, F32).
+    pub fn draws_tau_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"draws_tau_")
+    }
+
+    /// The kept draws of site 'theta', chain-major, flat (`[q]`, F32).
+    pub fn draws_theta_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"draws_theta_")
+    }
+
+    /// The kept draws of site 'eta', chain-major, flat (`[q]`, F32).
+    pub fn draws_eta_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"draws_eta_")
+    }
+
+    /// The kept draws of site 'theta_0', chain-major, flat (`[q]`, F32).
+    pub fn draws_theta_0_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"draws_theta_0_")
+    }
+
+    /// The kept draws of site 'theta_1', chain-major, flat (`[q]`, F32).
+    pub fn draws_theta_1_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"draws_theta_1_")
+    }
+
+    /// The kept draws of site 'theta_2', chain-major, flat (`[q]`, F32).
+    pub fn draws_theta_2_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"draws_theta_2_")
+    }
+
+    /// The kept draws of site 'theta_3', chain-major, flat (`[q]`, F32).
+    pub fn draws_theta_3_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"draws_theta_3_")
+    }
+
+    /// 1 for each divergent transition, chain-major, flat (`[q]`, I64).
+    pub fn extra_diverging_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"extra_diverging_")
+    }
+
+    /// Each transition's mean acceptance probability, when run asked for it (`[q]`, F32).
+    pub fn extra_accept_prob_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"extra_accept_prob_")
+    }
+
+    /// Each transition's potential energy, when run asked for it (`[q]`, F32).
+    pub fn extra_potential_energy_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"extra_potential_energy_")
+    }
+
+    /// Each transition's leapfrog steps, when run asked for it (`[q]`, I64).
+    pub fn extra_num_steps_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"extra_num_steps_")
+    }
+
+    /// Each transition's NUTS tree depth, when run asked for it (`[q]`, I64).
+    pub fn extra_tree_depth_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"extra_tree_depth_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -3362,6 +3447,16 @@ impl ComBat {
     /// Positions of the harmonized feature columns in the table (`[d]`, I64).
     pub fn feature_columns_(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"feature_columns_")
+    }
+
+    /// The levels of each categorical covariate seen at fit, flat (`[l]`, F64).
+    pub fn categorical_levels_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"categorical_levels_")
+    }
+
+    /// How many levels each categorical covariate has (`[c]`, I64).
+    pub fn categorical_level_counts_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"categorical_level_counts_")
     }
 
     /// The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows) (`[n,d]`, F64).
@@ -6672,6 +6767,21 @@ impl SplitConformalClassifier {
         self.inner.attr_array(c"conformity_scores_")
     }
 
+    /// The conformalized score quantile of each confidence level (`[q]`, F64).
+    pub fn quantiles_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"quantiles_")
+    }
+
+    /// The randomized-score quantile of each confidence level (empty when not randomized) (`[q]`, F64).
+    pub fn randomized_quantiles_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"randomized_quantiles_")
+    }
+
+    /// The regularization rank of each confidence level (RAPS; empty otherwise) (`[q]`, F64).
+    pub fn k_reg_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"k_reg_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -8653,6 +8763,16 @@ impl EmpiricalCovariance {
         self.inner.attribute_matrix(c"precision_")
     }
 
+    /// The eigenvalues of covariance_, which score's log-determinant uses (`[d]`, F32).
+    pub fn covariance_eigenvalues_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"covariance_eigenvalues_")
+    }
+
+    /// The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use (`[d,d]`, F32).
+    pub fn precision_pinv_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"precision_pinv_")
+    }
+
     /// Number of features seen during `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -8883,6 +9003,16 @@ impl ShrunkCovariance {
     /// The pseudo-inverse of covariance_ (None when store_precision is False) (`[d,d]`, F32).
     pub fn precision_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"precision_")
+    }
+
+    /// The eigenvalues of covariance_, which score's log-determinant uses (`[d]`, F32).
+    pub fn covariance_eigenvalues_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"covariance_eigenvalues_")
+    }
+
+    /// The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use (`[d,d]`, F32).
+    pub fn precision_pinv_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"precision_pinv_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -9117,6 +9247,16 @@ impl LedoitWolf {
         self.inner.attribute_matrix(c"precision_")
     }
 
+    /// The eigenvalues of covariance_, which score's log-determinant uses (`[d]`, F32).
+    pub fn covariance_eigenvalues_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"covariance_eigenvalues_")
+    }
+
+    /// The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use (`[d,d]`, F32).
+    pub fn precision_pinv_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"precision_pinv_")
+    }
+
     /// The Ledoit-Wolf shrinkage coefficient in [0, 1] (`scalar`, F64).
     pub fn shrinkage_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"shrinkage_")
@@ -9346,6 +9486,16 @@ impl OAS {
     /// The pseudo-inverse of covariance_ (None when store_precision is False) (`[d,d]`, F32).
     pub fn precision_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"precision_")
+    }
+
+    /// The eigenvalues of covariance_, which score's log-determinant uses (`[d]`, F32).
+    pub fn covariance_eigenvalues_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"covariance_eigenvalues_")
+    }
+
+    /// The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use (`[d,d]`, F32).
+    pub fn precision_pinv_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"precision_pinv_")
     }
 
     /// The OAS shrinkage coefficient in [0, 1] (`scalar`, F64).
@@ -10194,6 +10344,31 @@ impl ParallelByteLanguageModelTrainer {
         self.inner.attribute_bool(c"has_device_fold")
     }
 
+    /// The flat model parameters, float32 (state_dict's parameters at rank 0) (`[n]`, F32).
+    pub fn _parameters(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_parameters")
+    }
+
+    /// The optimizer's first moment, float32 (state_dict's m at rank 0) (`[n]`, F32).
+    pub fn _m(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_m")
+    }
+
+    /// The optimizer's second moment, float32 (state_dict's v at rank 0) (`[n]`, F32).
+    pub fn _v(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_v")
+    }
+
+    /// The per-tensor flags, int32 (state_dict's flags at rank 0) (`[t]`, I32).
+    pub fn _flags(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_flags")
+    }
+
+    /// The float32 learning rate the next step uses (after set_lr) (`scalar`, F64).
+    pub fn _lr(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"_lr")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -10462,6 +10637,31 @@ impl Worker {
     /// The retain_gradients setting the worker was made with (`scalar`, BOOL).
     pub fn retain_gradients(&self) -> Result<bool> {
         self.inner.attribute_bool(c"retain_gradients")
+    }
+
+    /// The flat model parameters of the worker's trainer, float32 (`[n]`, F32).
+    pub fn _parameters(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_parameters")
+    }
+
+    /// The optimizer's first moment of the worker's trainer, float32 (`[n]`, F32).
+    pub fn _m(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_m")
+    }
+
+    /// The optimizer's second moment of the worker's trainer, float32 (`[n]`, F32).
+    pub fn _v(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_v")
+    }
+
+    /// The per-tensor flags of the worker's trainer, int32 (`[t]`, I32).
+    pub fn _flags(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_flags")
+    }
+
+    /// The float32 learning rate the worker's trainer uses next (`scalar`, F64).
+    pub fn _lr(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"_lr")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -11497,6 +11697,46 @@ impl DARTRegressor {
         self.inner.call_scalar(M_DARTREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// The members' tree offsets (int32) (`[w]`, I32).
+    pub fn _offsets(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_offsets")
+    }
+
+    /// Each node's split feature (int32) (`[m]`, I32).
+    pub fn _colid(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_colid")
+    }
+
+    /// Each node's split threshold (float32) (`[m]`, F32).
+    pub fn _quesval(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_quesval")
+    }
+
+    /// Each node's left child (int32) (`[m]`, I32).
+    pub fn _left_child(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_left_child")
+    }
+
+    /// The members' leaves (float32) (`[l]`, F32).
+    pub fn _leaves(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_leaves")
+    }
+
+    /// The members' leaf values (float32) (`[v]`, F32).
+    pub fn _values(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_values")
+    }
+
+    /// Each member's arena starts and counts, features, trees and outputs (float64) (`[r,u]`, F64).
+    pub fn _members(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"_members")
+    }
+
+    /// Each tree's coefficient (float64) (`[t]`, F64).
+    pub fn _tree_coefs(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"_tree_coefs")
+    }
+
     /// Number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -11836,6 +12076,46 @@ impl DARTClassifier {
     /// With [`Options`]: the sample weights.
     pub fn score_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<f64> {
         self.inner.call_scalar(M_DARTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// The members' tree offsets (int32) (`[w]`, I32).
+    pub fn _offsets(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_offsets")
+    }
+
+    /// Each node's split feature (int32) (`[m]`, I32).
+    pub fn _colid(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_colid")
+    }
+
+    /// Each node's split threshold (float32) (`[m]`, F32).
+    pub fn _quesval(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_quesval")
+    }
+
+    /// Each node's left child (int32) (`[m]`, I32).
+    pub fn _left_child(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_left_child")
+    }
+
+    /// The members' leaves (float32) (`[l]`, F32).
+    pub fn _leaves(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_leaves")
+    }
+
+    /// The members' leaf values (float32) (`[v]`, F32).
+    pub fn _values(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_values")
+    }
+
+    /// Each member's arena starts and counts, features, trees and outputs (float64) (`[r,u]`, F64).
+    pub fn _members(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"_members")
+    }
+
+    /// Each tree's coefficient (float64) (`[t]`, F64).
+    pub fn _tree_coefs(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"_tree_coefs")
     }
 
     /// Number of features seen in `fit` (`scalar`, I64).
@@ -12718,6 +12998,16 @@ impl KernelDensity {
         self.inner.attribute_i64(c"n_samples_fit_")
     }
 
+    /// The training rows the density is built on (`[n,d]`, F32).
+    pub fn _fit_x(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_fit_X")
+    }
+
+    /// The training weights (empty when fit had none) (`[n]`, F32).
+    pub fn _sample_weight(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_sample_weight")
+    }
+
     /// Number of features seen at `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -13360,6 +13650,16 @@ impl LinearDiscriminantAnalysis {
         self.inner.attribute_i64(c"_max_components")
     }
 
+    /// The per-class decision weights predict uses (scikit-learn's private form) (`[k,d]`, F32).
+    pub fn _coef(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_coef")
+    }
+
+    /// The per-class decision intercepts predict uses (`[k]`, F32).
+    pub fn _inter(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_inter")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -13651,6 +13951,16 @@ impl QuadraticDiscriminantAnalysis {
     /// The numeric mode used by the fit (`scalar`, text).
     pub fn numeric_mode_(&self) -> Result<Vec<String>> {
         self.inner.attribute_text(c"numeric_mode_")
+    }
+
+    /// The per-class whitening rotations predict uses (`[k,e]`, F32).
+    pub fn _rot(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_rot")
+    }
+
+    /// The per-class log normalising constants predict uses (`[k]`, F32).
+    pub fn _logc(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_logc")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -16050,6 +16360,16 @@ impl IterativeImputer {
         self.inner.attr_estimators(c"initial_imputer_")
     }
 
+    /// The fitted imputation steps of the built-in estimator: per step its feature, coefficients and intercept, and with sample_posterior its neighbours and posterior words (`[k]`, F32).
+    pub fn _steps(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_steps")
+    }
+
+    /// The fitted column lists, bounds and the supplied estimator's step records, each list led by its count (`[k]`, F64).
+    pub fn _fit_words(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"_fit_words")
+    }
+
     /// Numeric mode the estimator was fitted in (`scalar`, text).
     pub fn numeric_mode_(&self) -> Result<Vec<String>> {
         self.inner.attribute_text(c"numeric_mode_")
@@ -16330,6 +16650,11 @@ impl VotingClassifier {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights (`[w]`, F64).
+    pub fn _vote_form(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"_vote_form")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -16595,6 +16920,11 @@ impl VotingRegressor {
     /// Number of features seen in fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The members' weights: 0, the weight count, then the weights (`[w]`, F64).
+    pub fn _vote_form(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"_vote_form")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -16899,6 +17229,11 @@ impl StackingClassifier {
         self.inner.attribute_text(c"stack_method_")
     }
 
+    /// 1 when passthrough is on (else 0), then the weight count and weights (none for a stack) (`[w]`, F64).
+    pub fn _vote_form(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"_vote_form")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -17181,6 +17516,11 @@ impl StackingRegressor {
     /// The method stacked for each member (`[m]`, text).
     pub fn stack_method_(&self) -> Result<Vec<String>> {
         self.inner.attribute_text(c"stack_method_")
+    }
+
+    /// 1 when passthrough is on (else 0), then the weight count and weights (none for a stack) (`[w]`, F64).
+    pub fn _vote_form(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"_vote_form")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -17659,6 +17999,11 @@ impl CalibratedClassifierCV {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// Every kept pair's calibrator words, flat (`[w]`, F64).
+    pub fn calibrators_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"calibrators_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -18114,6 +18459,11 @@ impl MultiOutputClassifier {
     /// Number of features seen in fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The number of classes of each output column (`[t]`, I64).
+    pub fn n_classes_per_output_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_classes_per_output_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -19372,6 +19722,31 @@ impl ExtraTreesClassifier {
         self.inner.call_result(M_EXTRATREESCLASSIFIER__PREDICT_WITH_LEAVES.get()?, x.into(), None, None)
     }
 
+    /// Each tree's first node (trees + 1 values, int32) (`[t]`, I32).
+    pub fn _offsets(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_offsets")
+    }
+
+    /// Each node's split feature (int32) (`[m]`, I32).
+    pub fn _colid(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_colid")
+    }
+
+    /// Each node's split threshold (float32) (`[m]`, F32).
+    pub fn _quesval(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_quesval")
+    }
+
+    /// Each node's left child (int32; a leaf has none) (`[m]`, I32).
+    pub fn _left_child(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_left_child")
+    }
+
+    /// Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32).
+    pub fn _leaves(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_leaves")
+    }
+
     /// Number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -19743,6 +20118,31 @@ impl ExtraTreesRegressor {
     /// `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`.
     pub fn predict_with_leaves<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_EXTRATREESREGRESSOR__PREDICT_WITH_LEAVES.get()?, x.into(), None, None)
+    }
+
+    /// Each tree's first node (trees + 1 values, int32) (`[t]`, I32).
+    pub fn _offsets(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_offsets")
+    }
+
+    /// Each node's split feature (int32) (`[m]`, I32).
+    pub fn _colid(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_colid")
+    }
+
+    /// Each node's split threshold (float32) (`[m]`, F32).
+    pub fn _quesval(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_quesval")
+    }
+
+    /// Each node's left child (int32; a leaf has none) (`[m]`, I32).
+    pub fn _left_child(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_left_child")
+    }
+
+    /// Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32).
+    pub fn _leaves(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_leaves")
     }
 
     /// Number of features seen in `fit` (`scalar`, I64).
@@ -20903,6 +21303,16 @@ impl ARIMA {
         self.inner.call_result(M_ARIMA__PREDICT.get()?, View::none(), None, Some(options))
     }
 
+    /// The fitted series, one row per series (`[s,o]`, F32).
+    pub fn y_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"y_")
+    }
+
+    /// The fitted exogenous regressors (empty when fit had none) (`[r,e]`, F32).
+    pub fn exog_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"exog_")
+    }
+
     /// Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2 (`[s,p]`, F32).
     pub fn params_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"params_")
@@ -21258,6 +21668,11 @@ impl AutoTheta {
         self.inner.fit_result(M_AUTOTHETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
     }
 
+    /// The fitted series, one row per series (`[s,o]`, F32).
+    pub fn y_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"y_")
+    }
+
     /// Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (`[s,8]`, F32).
     pub fn info_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"info_")
@@ -21490,6 +21905,11 @@ impl Theta {
     /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
     pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
         self.inner.fit_result(M_THETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
+
+    /// The fitted series, one row per series (`[s,o]`, F32).
+    pub fn y_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"y_")
     }
 
     /// Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (`[s,8]`, F32).
@@ -21726,6 +22146,11 @@ impl OptimizedTheta {
         self.inner.fit_result(M_OPTIMIZEDTHETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
     }
 
+    /// The fitted series, one row per series (`[s,o]`, F32).
+    pub fn y_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"y_")
+    }
+
     /// Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (`[s,8]`, F32).
     pub fn info_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"info_")
@@ -21960,6 +22385,11 @@ impl DynamicTheta {
         self.inner.fit_result(M_DYNAMICTHETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
     }
 
+    /// The fitted series, one row per series (`[s,o]`, F32).
+    pub fn y_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"y_")
+    }
+
     /// Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (`[s,8]`, F32).
     pub fn info_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"info_")
@@ -22192,6 +22622,11 @@ impl DynamicOptimizedTheta {
     /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
     pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
         self.inner.fit_result(M_DYNAMICOPTIMIZEDTHETA__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
+
+    /// The fitted series, one row per series (`[s,o]`, F32).
+    pub fn y_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"y_")
     }
 
     /// Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (`[s,8]`, F32).
@@ -22434,6 +22869,11 @@ impl ETS {
         self.inner.fit_result(M_ETS__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
     }
 
+    /// The fitted series, one row per series (`[s,o]`, F32).
+    pub fn y_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"y_")
+    }
+
     /// Per-series fit summary (`[s,10]`, F32).
     pub fn info_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"info_")
@@ -22660,6 +23100,11 @@ impl DampedETS {
     /// - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError.
     pub fn forecast_with<'a>(&mut self, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
         self.inner.fit_result(M_DAMPEDETS__FORECAST.get()?, View::none(), Some(y.into()), Some(options))
+    }
+
+    /// The fitted series, one row per series (`[s,o]`, F32).
+    pub fn y_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"y_")
     }
 
     /// Per-series fit summary (`[s,10]`, F32).
@@ -23499,6 +23944,16 @@ impl GARCH {
     /// Nelder-Mead iterations used per series (`[s]`, I64).
     pub fn n_iter_(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"n_iter_")
+    }
+
+    /// The fitted series, one row per series (`[s,o]`, F32).
+    pub fn y_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"y_")
+    }
+
+    /// The variance forecast the fit stored, series by horizon (`[s,h]`, F32).
+    pub fn forecast_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"forecast_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -24610,6 +25065,11 @@ impl AutoARIMA {
         self.inner.attribute_matrix(c"ic_")
     }
 
+    /// The fitted models' series and parameters, model by model, flat (`[m]`, F32).
+    pub fn models_state_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"models_state_")
+    }
+
     /// Distinct chosen models, one row (p, d, q, P, D, Q, s, k) each, in the order they were tried (`[m,c]`, I64).
     pub fn models(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"models")
@@ -24971,6 +25431,31 @@ impl RandomForestClassifier {
     /// `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`.
     pub fn predict_with_leaves<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMFORESTCLASSIFIER__PREDICT_WITH_LEAVES.get()?, x.into(), None, None)
+    }
+
+    /// Each tree's first node (trees + 1 values, int32) (`[t]`, I32).
+    pub fn _offsets(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_offsets")
+    }
+
+    /// Each node's split feature (int32) (`[m]`, I32).
+    pub fn _colid(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_colid")
+    }
+
+    /// Each node's split threshold (float32) (`[m]`, F32).
+    pub fn _quesval(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_quesval")
+    }
+
+    /// Each node's left child (int32; a leaf has none) (`[m]`, I32).
+    pub fn _left_child(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_left_child")
+    }
+
+    /// Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32).
+    pub fn _leaves(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_leaves")
     }
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
@@ -25380,6 +25865,31 @@ impl RandomForestRegressor {
     /// `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`.
     pub fn predict_with_leaves<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMFORESTREGRESSOR__PREDICT_WITH_LEAVES.get()?, x.into(), None, None)
+    }
+
+    /// Each tree's first node (trees + 1 values, int32) (`[t]`, I32).
+    pub fn _offsets(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_offsets")
+    }
+
+    /// Each node's split feature (int32) (`[m]`, I32).
+    pub fn _colid(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_colid")
+    }
+
+    /// Each node's split threshold (float32) (`[m]`, F32).
+    pub fn _quesval(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_quesval")
+    }
+
+    /// Each node's left child (int32; a leaf has none) (`[m]`, I32).
+    pub fn _left_child(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_left_child")
+    }
+
+    /// Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32).
+    pub fn _leaves(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_leaves")
     }
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
@@ -29837,6 +30347,21 @@ impl GaussianProcessRegressor {
         self.inner.attribute_i64(c"nb_")
     }
 
+    /// The training target mean predict adds back (0 unless normalize_y) (`scalar`, F64).
+    pub fn _y_train_mean(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"_y_train_mean")
+    }
+
+    /// The training target scale predict applies (1 unless normalize_y) (`scalar`, F64).
+    pub fn _y_train_std(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"_y_train_std")
+    }
+
+    /// The value added to the kernel diagonal that the fit used (`scalar`, F64).
+    pub fn alpha_used_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"alpha_used_")
+    }
+
     /// One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run (`[r,4]`, F64).
     ///
     /// Python's tuple, one per row.
@@ -32852,6 +33377,46 @@ impl HDBSCAN {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// The training rows (prediction_data=True) (`[n,d]`, F32).
+    pub fn _raw_data(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_raw_data")
+    }
+
+    /// The condensed tree's parent of each edge (prediction_data=True) (`[e]`, I32).
+    pub fn condensed_parents_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"condensed_parents_")
+    }
+
+    /// The condensed tree's lambda of each edge (prediction_data=True) (`[e]`, F32).
+    pub fn condensed_lambdas_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"condensed_lambdas_")
+    }
+
+    /// The exemplar rows of the selected clusters (prediction_data=True) (`[x]`, I32).
+    pub fn exemplars_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"exemplars_")
+    }
+
+    /// Each cluster's death lambda (prediction_data=True) (`[c]`, F32).
+    pub fn deaths_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"deaths_")
+    }
+
+    /// The selected clusters (prediction_data=True) (`[s]`, I32).
+    pub fn selected_clusters_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"selected_clusters_")
+    }
+
+    /// Where each cluster's exemplars start in exemplars_ (prediction_data=True) (`[o]`, I32).
+    pub fn exemplar_label_offsets_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"exemplar_label_offsets_")
+    }
+
+    /// Each tree node's index into the condensed tree's children (prediction_data=True) (`[e]`, I32).
+    pub fn index_into_children_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"index_into_children_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -33098,6 +33663,11 @@ impl AgglomerativeClustering {
     /// The merges, one per row (`[m,2]`, I32).
     pub fn children_(&self) -> Result<Matrix<i32>> {
         self.inner.attribute_matrix(c"children_")
+    }
+
+    /// The reference rows predict compares against (empty when none are kept) (`[n,d]`, F32).
+    pub fn _fit_x(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_fit_X")
     }
 
     /// Merge distances (with `distance_threshold` or `compute_distances`) (`[m]`, F32).
@@ -33404,6 +33974,31 @@ impl IsolationForest {
     /// `fit_predict` of the Python class: `X` -> `I32[n]`.
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
         self.inner.fit_rows(M_ISOLATIONFOREST__FIT_PREDICT.get()?, x.into(), None, None)
+    }
+
+    /// Each tree's first node (trees + 1 values, int32) (`[t]`, I32).
+    pub fn _offsets(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_offsets")
+    }
+
+    /// Each node's split feature (int32; negative marks a leaf) (`[m]`, I32).
+    pub fn _feature(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_feature")
+    }
+
+    /// Each node's split threshold, or a leaf's path length (float32) (`[m]`, F32).
+    pub fn _threshold(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_threshold")
+    }
+
+    /// Each node's left child (int32, tree-local) (`[m]`, I32).
+    pub fn _left(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_left")
+    }
+
+    /// Each node's right child (int32, tree-local) (`[m]`, I32).
+    pub fn _right(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_right")
     }
 
     /// Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores (`scalar`, F64).
@@ -34550,6 +35145,11 @@ impl SVC {
         self.inner.attribute_matrix(c"probB_")
     }
 
+    /// The kernel coefficient the fit used (gamma='scale' and 'auto' resolved) (`scalar`, F64).
+    pub fn _gamma(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"_gamma")
+    }
+
     /// Number of features seen during fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -34847,6 +35447,11 @@ impl SVR {
     /// Inner SMO iterations (`scalar`, I32).
     pub fn n_iter_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_iter_")
+    }
+
+    /// The kernel coefficient the fit used (gamma='scale' and 'auto' resolved) (`scalar`, F64).
+    pub fn _gamma(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"_gamma")
     }
 
     /// Number of features seen during fit (`scalar`, I64).
@@ -38983,6 +39588,11 @@ impl Checkpoint {
         self.inner.attribute_text(c"root")
     }
 
+    /// SHA-256 hex digest of the checkpoint's content: the SHA-256 of the concatenated hex SHA-256 of each shard file, in shard order (`scalar`, text).
+    pub fn _content_sha256(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"_content_sha256")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -39159,6 +39769,11 @@ impl SafetensorsFile {
     /// The file's path (`scalar`, text).
     pub fn path(&self) -> Result<Vec<String>> {
         self.inner.attribute_text(c"path")
+    }
+
+    /// SHA-256 hex digest of the file's bytes (header and data) (`scalar`, text).
+    pub fn _content_sha256(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"_content_sha256")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -39417,6 +40032,11 @@ impl Tokenizer {
     /// The ranks (`scalar`, I64).
     pub fn n_ranks(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_ranks")
+    }
+
+    /// The tokenizer's fingerprint (its rank table's identity) (`scalar`, text).
+    pub fn fingerprint_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"fingerprint_")
     }
 
     /// The BOS id, or None (`scalar`, I64).
@@ -41354,6 +41974,11 @@ impl TokenizedCorpus {
         String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
     }
 
+    /// SHA-256 hex digest of the token file (tokens.i32) the manifest pins (`scalar`, text).
+    pub fn _content_sha256(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"_content_sha256")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -42531,6 +43156,11 @@ impl UMAP {
     /// The embedding of the training rows (`[n,c]`, F32).
     pub fn embedding_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"embedding_")
+    }
+
+    /// The training rows transform embeds new rows against (umap-learn's private _raw_data) (`[n,d]`, F32).
+    pub fn _raw_data(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_raw_data")
     }
 
     /// Curve parameter a the layout used (given, or derived from min_dist and spread) (`scalar`, F64).
@@ -44826,6 +45456,11 @@ impl GaussianMixture {
         self.inner.attribute_matrix(c"log_det_chol_")
     }
 
+    /// Each component's log-probability constant (the option route only) (`[k]`, F32).
+    pub fn log_constants_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"log_constants_")
+    }
+
     /// Number of EM iterations run (`scalar`, I64).
     pub fn n_iter_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_iter_")
@@ -45922,6 +46557,11 @@ impl GaussianNB {
         self.inner.attribute_matrix(c"var_")
     }
 
+    /// The per-class log normalising constant of the joint likelihood (`[k]`, F32).
+    pub fn _const(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_const")
+    }
+
     /// Value added to the variances (`scalar`, F64).
     pub fn epsilon_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"epsilon_")
@@ -46491,6 +47131,16 @@ impl BernoulliNB {
     /// Smoothed log probability that each feature is 1 given the class (`[k,d]`, F32).
     pub fn feature_log_prob_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"feature_log_prob_")
+    }
+
+    /// The per-class linear weights of the joint log likelihood (`[k,d]`, F32).
+    pub fn _w(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_w")
+    }
+
+    /// The per-class bias of the joint log likelihood (`[k]`, F32).
+    pub fn _bias(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_bias")
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -47330,6 +47980,11 @@ impl NearestNeighbors {
         self.inner.attribute_i64(c"n_samples_fit_")
     }
 
+    /// The fitted rows (scikit-learn's private _fit_X) (`[n,d]`, F32).
+    pub fn _fit_x(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_fit_X")
+    }
+
     /// Number of features seen at `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -47657,6 +48312,16 @@ impl KNeighborsClassifier {
         self.inner.attribute_i64(c"n_samples_fit_")
     }
 
+    /// The fitted rows (scikit-learn's private _fit_X) (`[n,d]`, F32).
+    pub fn _fit_x(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_fit_X")
+    }
+
+    /// The fitted targets, one row per output (class codes for a classifier) (`[o,n]`, F32).
+    pub fn _y(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"_y")
+    }
+
     /// Number of features seen at `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -47977,6 +48642,16 @@ impl KNeighborsRegressor {
         self.inner.attribute_i64(c"n_samples_fit_")
     }
 
+    /// The fitted rows (scikit-learn's private _fit_X) (`[n,d]`, F32).
+    pub fn _fit_x(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_fit_X")
+    }
+
+    /// The fitted targets, one row per output (class codes for a classifier) (`[o,n]`, F32).
+    pub fn _y(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"_y")
+    }
+
     /// Number of features seen at `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -48205,6 +48880,11 @@ impl RadiusNeighbors {
     /// Number of fitted samples (`scalar`, I64).
     pub fn n_samples_fit_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_samples_fit_")
+    }
+
+    /// The fitted rows (scikit-learn's private _fit_X) (`[n,d]`, F32).
+    pub fn _fit_x(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_fit_X")
     }
 
     /// Number of features seen at `fit` (`scalar`, I64).
@@ -48512,6 +49192,16 @@ impl RadiusNeighborsClassifier {
         self.inner.attribute_i64(c"n_samples_fit_")
     }
 
+    /// The fitted rows (scikit-learn's private _fit_X) (`[n,d]`, F32).
+    pub fn _fit_x(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_fit_X")
+    }
+
+    /// The fitted targets, one row per output (class codes for a classifier) (`[o,n]`, F32).
+    pub fn _y(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"_y")
+    }
+
     /// Number of features seen at `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -48798,6 +49488,16 @@ impl RadiusNeighborsRegressor {
     /// Number of training samples (`scalar`, I64).
     pub fn n_samples_fit_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_samples_fit_")
+    }
+
+    /// The fitted rows (scikit-learn's private _fit_X) (`[n,d]`, F32).
+    pub fn _fit_x(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_fit_X")
+    }
+
+    /// The fitted targets, one row per output (class codes for a classifier) (`[o,n]`, F32).
+    pub fn _y(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"_y")
     }
 
     /// Number of features seen at `fit` (`scalar`, I64).
@@ -49599,6 +50299,11 @@ impl NonlinearMixedEffects {
     /// Final OMEGA (`[q,q]`, F64).
     pub fn omega_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"omega_")
+    }
+
+    /// The fitted outer parameters of the estimation (Python's _nlme_phi) (`[k]`, F64).
+    pub fn phi_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"phi_")
     }
 
     /// Standard errors of OMEGA (NaN off its parameters) (`[q,q]`, F64).
@@ -55192,6 +55897,16 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__NEXT_STREAM.get()?, View::none(), None, None)
     }
 
+    /// The next stream a draw with stream=None uses (`scalar`, I64).
+    pub fn counter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"counter_")
+    }
+
+    /// The seed in use, as its 64 bits (`scalar`, I64).
+    pub fn seed_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"seed_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -57921,6 +58636,11 @@ impl<'p> SGD<'p> {
         self.inner.attribute_bool(c"packed_")
     }
 
+    /// The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32).
+    pub fn step_state_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"step_state_")
+    }
+
     /// True once the optimizer state lives on the device (`scalar`, BOOL).
     pub fn resident_(&self) -> Result<bool> {
         self.inner.attribute_bool(c"resident_")
@@ -58459,6 +59179,11 @@ impl<'p> Adam<'p> {
         self.inner.attribute_bool(c"packed_")
     }
 
+    /// The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32).
+    pub fn step_state_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"step_state_")
+    }
+
     /// True once the state lives on the device (`scalar`, BOOL).
     pub fn resident_(&self) -> Result<bool> {
         self.inner.attribute_bool(c"resident_")
@@ -58990,6 +59715,11 @@ impl<'p> AdamW<'p> {
         self.inner.attribute_bool(c"packed_")
     }
 
+    /// The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32).
+    pub fn step_state_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"step_state_")
+    }
+
     /// True once the state lives on the device (`scalar`, BOOL).
     pub fn resident_(&self) -> Result<bool> {
         self.inner.attribute_bool(c"resident_")
@@ -59386,6 +60116,11 @@ impl<'p> RMSprop<'p> {
         self.inner.attribute_f64(c"lr")
     }
 
+    /// The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32).
+    pub fn step_state_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"step_state_")
+    }
+
     /// Whether the state is resident on the device (`scalar`, BOOL).
     pub fn resident_(&self) -> Result<bool> {
         self.inner.attribute_bool(c"resident_")
@@ -59722,6 +60457,11 @@ impl<'p> Adagrad<'p> {
         self.inner.attribute_f64(c"lr")
     }
 
+    /// The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32).
+    pub fn step_state_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"step_state_")
+    }
+
     /// Whether the state is resident on the device (`scalar`, BOOL).
     pub fn resident_(&self) -> Result<bool> {
         self.inner.attribute_bool(c"resident_")
@@ -60039,6 +60779,11 @@ impl<'p> Lion<'p> {
     /// The learning rate (`scalar`, F64).
     pub fn lr(&self) -> Result<f64> {
         self.inner.attribute_f64(c"lr")
+    }
+
+    /// The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32).
+    pub fn step_state_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"step_state_")
     }
 
     /// Whether the state is resident on the device (`scalar`, BOOL).
@@ -60367,6 +61112,11 @@ impl<'p> Adafactor<'p> {
     /// The learning rate (`scalar`, F64).
     pub fn lr(&self) -> Result<f64> {
         self.inner.attribute_f64(c"lr")
+    }
+
+    /// The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32).
+    pub fn step_state_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"step_state_")
     }
 
     /// Whether the state is resident on the device (`scalar`, BOOL).
@@ -60729,6 +61479,11 @@ impl<'p> LAMB<'p> {
         self.inner.attribute_f64(c"lr")
     }
 
+    /// The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32).
+    pub fn step_state_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"step_state_")
+    }
+
     /// Whether the state is resident on the device (`scalar`, BOOL).
     pub fn resident_(&self) -> Result<bool> {
         self.inner.attribute_bool(c"resident_")
@@ -61052,6 +61807,11 @@ impl<'p> Adamax<'p> {
     /// The learning rate (`scalar`, F64).
     pub fn lr(&self) -> Result<f64> {
         self.inner.attribute_f64(c"lr")
+    }
+
+    /// The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32).
+    pub fn step_state_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"step_state_")
     }
 
     /// Whether the state is resident on the device (`scalar`, BOOL).
@@ -61386,6 +62146,11 @@ impl<'p> NAdam<'p> {
         self.inner.attribute_f64(c"lr")
     }
 
+    /// The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32).
+    pub fn step_state_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"step_state_")
+    }
+
     /// Whether the state is resident on the device (`scalar`, BOOL).
     pub fn resident_(&self) -> Result<bool> {
         self.inner.attribute_bool(c"resident_")
@@ -61715,6 +62480,36 @@ impl GradScaler {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_GRADSCALER__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// The current scale (get_scale()) (`scalar`, F64).
+    pub fn _scale(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"_scale")
+    }
+
+    /// The current growth factor (`scalar`, F64).
+    pub fn _growth_factor(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"_growth_factor")
+    }
+
+    /// The current backoff factor (`scalar`, F64).
+    pub fn _backoff_factor(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"_backoff_factor")
+    }
+
+    /// The current growth interval (`scalar`, I64).
+    pub fn _growth_interval(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"_growth_interval")
+    }
+
+    /// Consecutive steps without an inf or NaN gradient (`scalar`, I64).
+    pub fn _growth_tracker(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"_growth_tracker")
+    }
+
+    /// Whether the scaler is enabled (`scalar`, BOOL).
+    pub fn _enabled(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"_enabled")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -64390,6 +65185,16 @@ impl Sequential {
     /// With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker (`[5]`, F64).
     pub fn grad_scaler_state_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"grad_scaler_state_")
+    }
+
+    /// The layers in order, ten float64 words each: the kind code, two integer arguments, the float argument and six argument words (`[l,10]`, F64).
+    pub fn layers_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"layers_")
+    }
+
+    /// The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions (`[k]`, F64).
+    pub fn fit_form_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_form_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -67073,6 +67878,56 @@ impl Program {
         self.inner.attribute_i64(c"n_iter_")
     }
 
+    /// The operation code of each node of the captured graph (`[n]`, I64).
+    pub fn _graph_code(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_code")
+    }
+
+    /// The offsets of each node's arguments in the argument list (`[n]`, I64).
+    pub fn _graph_arg_offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_arg_offsets")
+    }
+
+    /// The argument references of the graph's nodes (`[n]`, I64).
+    pub fn _graph_args(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_args")
+    }
+
+    /// The offsets of each node's integer attributes (`[n]`, I64).
+    pub fn _graph_int_offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_int_offsets")
+    }
+
+    /// The integer attributes of the graph's nodes (`[n]`, I64).
+    pub fn _graph_ints(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_ints")
+    }
+
+    /// The offsets of each node's float attributes (`[n]`, I64).
+    pub fn _graph_float_offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_float_offsets")
+    }
+
+    /// The float attributes of the graph's nodes (`[n]`, F32).
+    pub fn _graph_floats(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_graph_floats")
+    }
+
+    /// The value references of the graph's outputs (`[n]`, I64).
+    pub fn _graph_outputs(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_outputs")
+    }
+
+    /// The input, parameter and output descriptors of the graph (`[n]`, I64).
+    pub fn _graph_signature(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_signature")
+    }
+
+    /// The values of the program's parameters, in parameter order (`[a,b]`, F32).
+    pub fn _parameters(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"_parameters")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -67397,6 +68252,56 @@ impl ImportedProgram {
     /// The epochs the last fit ran (`scalar`, I64).
     pub fn n_iter_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_iter_")
+    }
+
+    /// The operation code of each node of the captured graph (`[n]`, I64).
+    pub fn _graph_code(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_code")
+    }
+
+    /// The offsets of each node's arguments in the argument list (`[n]`, I64).
+    pub fn _graph_arg_offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_arg_offsets")
+    }
+
+    /// The argument references of the graph's nodes (`[n]`, I64).
+    pub fn _graph_args(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_args")
+    }
+
+    /// The offsets of each node's integer attributes (`[n]`, I64).
+    pub fn _graph_int_offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_int_offsets")
+    }
+
+    /// The integer attributes of the graph's nodes (`[n]`, I64).
+    pub fn _graph_ints(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_ints")
+    }
+
+    /// The offsets of each node's float attributes (`[n]`, I64).
+    pub fn _graph_float_offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_float_offsets")
+    }
+
+    /// The float attributes of the graph's nodes (`[n]`, F32).
+    pub fn _graph_floats(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_graph_floats")
+    }
+
+    /// The value references of the graph's outputs (`[n]`, I64).
+    pub fn _graph_outputs(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_outputs")
+    }
+
+    /// The input, parameter and output descriptors of the graph (`[n]`, I64).
+    pub fn _graph_signature(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_signature")
+    }
+
+    /// The values of the program's parameters, in parameter order (`[a,b]`, F32).
+    pub fn _parameters(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"_parameters")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -67769,6 +68674,81 @@ impl DistributedProgram {
 
     // LEFT: DistributedProgram.close: DistributedProgram: method close gives the Rust name close, which is taken (the naming rule refuses a collision)
 
+    /// The operation code of each node of the captured graph (`[n]`, I64).
+    pub fn _graph_code(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_code")
+    }
+
+    /// The offsets of each node's arguments in the argument list (`[n]`, I64).
+    pub fn _graph_arg_offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_arg_offsets")
+    }
+
+    /// The argument references of the graph's nodes (`[n]`, I64).
+    pub fn _graph_args(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_args")
+    }
+
+    /// The offsets of each node's integer attributes (`[n]`, I64).
+    pub fn _graph_int_offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_int_offsets")
+    }
+
+    /// The integer attributes of the graph's nodes (`[n]`, I64).
+    pub fn _graph_ints(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_ints")
+    }
+
+    /// The offsets of each node's float attributes (`[n]`, I64).
+    pub fn _graph_float_offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_float_offsets")
+    }
+
+    /// The float attributes of the graph's nodes (`[n]`, F32).
+    pub fn _graph_floats(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_graph_floats")
+    }
+
+    /// The value references of the graph's outputs (`[n]`, I64).
+    pub fn _graph_outputs(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_outputs")
+    }
+
+    /// The input, parameter and output descriptors of the graph (`[n]`, I64).
+    pub fn _graph_signature(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_signature")
+    }
+
+    /// The optimizer's integer settings (`[n]`, I64).
+    pub fn _optimizer_ints(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_optimizer_ints")
+    }
+
+    /// The optimizer's float settings (`[n]`, F32).
+    pub fn _optimizer_floats(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_optimizer_floats")
+    }
+
+    /// The epoch, step, seed, logical shard count and next batch row (`[n]`, I64).
+    pub fn _train_counters(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_train_counters")
+    }
+
+    /// The values of the program's parameters, in parameter order (`[a,b]`, F32).
+    pub fn _parameters(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"_parameters")
+    }
+
+    /// The optimizer's first moment of each parameter (`[a,b]`, F32).
+    pub fn _first_moments(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"_first_moments")
+    }
+
+    /// The optimizer's second moment of each parameter (`[a,b]`, F32).
+    pub fn _second_moments(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"_second_moments")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -67948,6 +68928,81 @@ impl PartitionedProgram {
     pub fn profile(&self, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         Ok(self.inner.call_admit(M_PARTITIONEDPROGRAM__PROFILE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// The operation code of each node of the partitioned graph (`[n]`, I64).
+    pub fn _graph_code(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_code")
+    }
+
+    /// The offsets of each node's arguments in the argument list (`[n]`, I64).
+    pub fn _graph_arg_offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_arg_offsets")
+    }
+
+    /// The argument references of the graph's nodes (`[n]`, I64).
+    pub fn _graph_args(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_args")
+    }
+
+    /// The offsets of each node's integer attributes (`[n]`, I64).
+    pub fn _graph_int_offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_int_offsets")
+    }
+
+    /// The integer attributes of the graph's nodes (`[n]`, I64).
+    pub fn _graph_ints(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_ints")
+    }
+
+    /// The offsets of each node's float attributes (`[n]`, I64).
+    pub fn _graph_float_offsets(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_float_offsets")
+    }
+
+    /// The float attributes of the graph's nodes (`[n]`, F32).
+    pub fn _graph_floats(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_graph_floats")
+    }
+
+    /// The value references of the graph's outputs (`[n]`, I64).
+    pub fn _graph_outputs(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_outputs")
+    }
+
+    /// The input, parameter and output descriptors of the graph (`[n]`, I64).
+    pub fn _graph_signature(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_graph_signature")
+    }
+
+    /// The optimizer's integer settings (`[n]`, I64).
+    pub fn _optimizer_ints(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_optimizer_ints")
+    }
+
+    /// The optimizer's float settings (`[n]`, F32).
+    pub fn _optimizer_floats(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_optimizer_floats")
+    }
+
+    /// The epoch, step, seed, stage count, tensor shard count and microbatch count (`[n]`, I64).
+    pub fn _train_counters(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"_train_counters")
+    }
+
+    /// The values of the program's parameters, in plan order (`[a,b]`, F32).
+    pub fn _parameters(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"_parameters")
+    }
+
+    /// The optimizer's first moment of each parameter (`[a,b]`, F32).
+    pub fn _first_moments(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"_first_moments")
+    }
+
+    /// The optimizer's second moment of each parameter (`[a,b]`, F32).
+    pub fn _second_moments(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"_second_moments")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -68491,6 +69546,31 @@ impl ParallelForestPredictor {
         self.inner.attribute_i64(c"n_estimators_")
     }
 
+    /// Each tree's first node (trees + 1 values, int32) (`[t]`, I32).
+    pub fn _offsets(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_offsets")
+    }
+
+    /// Each node's split feature (int32) (`[m]`, I32).
+    pub fn _colid(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_colid")
+    }
+
+    /// Each node's split threshold (float32) (`[m]`, F32).
+    pub fn _quesval(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_quesval")
+    }
+
+    /// Each node's left child (int32; a leaf has none) (`[m]`, I32).
+    pub fn _left_child(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_left_child")
+    }
+
+    /// Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32).
+    pub fn _leaves(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_leaves")
+    }
+
     /// Class labels (classifiers only) (`[c]`, labels).
     pub fn classes_(&self) -> Result<Labels> {
         self.inner.attribute_labels(c"classes_")
@@ -69032,6 +70112,11 @@ impl DistributedIVFIndex {
 
     // LEFT: DistributedIVFIndex.devices: DistributedIVFIndex: attribute devices gives the Rust name devices, which is taken (the naming rule refuses a collision)
 
+    /// SHA-256 hex digest of the source index's arrays (centers, list offsets, stored ids, norms, list data): identifies the index the searches answer from (`scalar`, text).
+    pub fn _index_sha256(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"_index_sha256")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -69331,6 +70416,21 @@ impl PLSRegression {
     /// The projection matrix of X (`[d,c]`, F32).
     pub fn x_rotations_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"x_rotations_")
+    }
+
+    /// The column means of the training X (scikit-learn's private _x_mean) (`[d]`, F32).
+    pub fn _x_mean(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_x_mean")
+    }
+
+    /// The column scales of the training X (scikit-learn's private _x_std) (`[d]`, F32).
+    pub fn _x_std(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_x_std")
+    }
+
+    /// The column scales of the training Y (scikit-learn's private _y_std) (`[t]`, F32).
+    pub fn _y_std(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_y_std")
     }
 
     /// The projection matrix of Y (`[t,c]`, F32).
@@ -69658,6 +70758,21 @@ impl PLSCanonical {
         self.inner.attribute_matrix(c"x_rotations_")
     }
 
+    /// The column means of the training X (scikit-learn's private _x_mean) (`[d]`, F32).
+    pub fn _x_mean(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_x_mean")
+    }
+
+    /// The column scales of the training X (scikit-learn's private _x_std) (`[d]`, F32).
+    pub fn _x_std(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_x_std")
+    }
+
+    /// The column scales of the training Y (scikit-learn's private _y_std) (`[t]`, F32).
+    pub fn _y_std(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_y_std")
+    }
+
     /// The projection matrix of Y (`[t,c]`, F32).
     pub fn y_rotations_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"y_rotations_")
@@ -69965,6 +71080,21 @@ impl CCA {
     /// The projection matrix of X (`[d,c]`, F32).
     pub fn x_rotations_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"x_rotations_")
+    }
+
+    /// The column means of the training X (scikit-learn's private _x_mean) (`[d]`, F32).
+    pub fn _x_mean(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_x_mean")
+    }
+
+    /// The column scales of the training X (scikit-learn's private _x_std) (`[d]`, F32).
+    pub fn _x_std(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_x_std")
+    }
+
+    /// The column scales of the training Y (scikit-learn's private _y_std) (`[t]`, F32).
+    pub fn _y_std(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_y_std")
     }
 
     /// The projection matrix of Y (`[t,c]`, F32).
@@ -71267,6 +72397,11 @@ impl QuantileTransformer {
         self.inner.attribute_matrix(c"references_")
     }
 
+    /// The quantiles transform reads, column by column, flat (`[m]`, F32).
+    pub fn quantiles_by_column_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"quantiles_by_column_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -71481,6 +72616,26 @@ impl PowerTransformer {
     /// Fitted lambda of each column (`[d]`, F32).
     pub fn lambdas_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"lambdas_")
+    }
+
+    /// Mean of each transformed column (standardize=True; empty otherwise) (`[d]`, F32).
+    pub fn scaler_mean_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"scaler_mean_")
+    }
+
+    /// Standard deviation of each transformed column (standardize=True; empty otherwise) (`[d]`, F32).
+    pub fn scaler_scale_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"scaler_scale_")
+    }
+
+    /// Per-column anchor of the power transform (`[d]`, F32).
+    pub fn anchor_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"anchor_")
+    }
+
+    /// Per-column anchor kind of the power transform (`[d]`, F32).
+    pub fn anchor_kind_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"anchor_kind_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -71700,6 +72855,21 @@ impl SimpleImputer {
     /// Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``) (`[d]`, F32).
     pub fn statistics_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"statistics_")
+    }
+
+    /// The value transform writes into each column's missing entries (`[d]`, F32).
+    pub fn fill_values_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"fill_values_")
+    }
+
+    /// The columns transform keeps (`[k]`, F32).
+    pub fn kept_features_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"kept_features_")
+    }
+
+    /// The columns with a missing-indicator output (add_indicator=True) (`[m]`, F32).
+    pub fn indicator_features_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"indicator_features_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -72451,6 +73621,16 @@ impl OrdinalEncoder {
         self.inner.attribute_list(c"categories_")
     }
 
+    /// The infrequent grouping of each column's categories, flat (`[g]`, F32).
+    pub fn infrequent_groups_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"infrequent_groups_")
+    }
+
+    /// Whether each column holds an infrequent category (`[d]`, F32).
+    pub fn infrequent_flags_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"infrequent_flags_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -72702,6 +73882,16 @@ impl OneHotEncoder {
     /// An entry Python holds as None is None; an attribute that is None is None.
     pub fn drop_idx_(&self) -> Result<Option<Vec<Option<i64>>>> {
         self.inner.attribute_optional(c"drop_idx_")
+    }
+
+    /// The infrequent grouping of each column's categories, flat (`[g]`, F32).
+    pub fn infrequent_groups_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"infrequent_groups_")
+    }
+
+    /// Whether each column holds an infrequent category (`[d]`, F32).
+    pub fn infrequent_flags_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"infrequent_flags_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -75427,6 +76617,21 @@ impl RandomStream {
         self.inner.call_result(M_RANDOMSTREAM__LOAD_STATE_DICT.get()?, View::none(), None, Some(options))
     }
 
+    /// The seed in use, as its 64 bits (`scalar`, I64).
+    pub fn seed_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"seed_")
+    }
+
+    /// The stream index in use (`scalar`, I64).
+    pub fn stream_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"stream_")
+    }
+
+    /// The draws made so far (the next draw's position) (`scalar`, I64).
+    pub fn counter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"counter_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -76863,6 +78068,11 @@ impl SelectKBest {
     /// p-value of each column, when ``score_func`` returns them (`[d]`, F32).
     pub fn pvalues_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"pvalues_")
+    }
+
+    /// The kept columns as 1 (kept) / 0 (dropped), one per input column (`[d]`, F32).
+    pub fn _support_mask(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_support_mask")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -83783,6 +84993,11 @@ impl WaveletPacket {
         self.inner.attribute_matrix(c"data")
     }
 
+    /// Every node's coefficients of levels 1 to maxlevel, level by level in natural order (float32) (`[m]`, F32).
+    pub fn _coeffs(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_coeffs")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -84044,6 +85259,31 @@ impl SpectralClustering {
     /// The spectral embedding of the training rows (`[n,c]`, F32).
     pub fn embedding_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"embedding_")
+    }
+
+    /// The training rows predict embeds new rows against (`[n,d]`, F32).
+    pub fn _fit_x(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_fit_X")
+    }
+
+    /// The eigenvalues of the spectral embedding (`[c]`, F32).
+    pub fn eigenvalues_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"eigenvalues_")
+    }
+
+    /// The eigenvectors of the spectral embedding (`[n,c]`, F32).
+    pub fn eigenvectors_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"eigenvectors_")
+    }
+
+    /// The degree of each training row in the affinity graph (`[n]`, F32).
+    pub fn degrees_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"degrees_")
+    }
+
+    /// The cluster centers in the embedding (`[k,c]`, F32).
+    pub fn centroids_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"centroids_")
     }
 
     /// Number of eigenvectors used (`scalar`, I64).
@@ -89627,6 +90867,16 @@ impl CoxPHFitter {
         self.inner.attribute_f64(c"log_likelihood_null_")
     }
 
+    /// The fit's log partial likelihood, as log_likelihood_ratio_test reads it (`scalar`, F64).
+    pub fn _ll_answer(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"_ll_answer")
+    }
+
+    /// The null model's log partial likelihood, as log_likelihood_ratio_test reads it (`scalar`, F64).
+    pub fn _ll_null_answer(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"_ll_null_answer")
+    }
+
     /// -2 log_likelihood_ + 2 n_features (`scalar`, F64).
     pub fn aic_partial_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"AIC_partial_")
@@ -92137,6 +93387,31 @@ impl RandomSurvivalForest {
         self.inner.attribute_matrix(c"unique_times_")
     }
 
+    /// Each tree's first node (int32) (`[k]`, I32).
+    pub fn _offsets(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_offsets")
+    }
+
+    /// Each node's split feature (int32) (`[m]`, I32).
+    pub fn _colid(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_colid")
+    }
+
+    /// Each node's split threshold (float32) (`[m]`, F32).
+    pub fn _quesval(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_quesval")
+    }
+
+    /// Each node's left child (int32) (`[m]`, I32).
+    pub fn _left(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_left")
+    }
+
+    /// The leaves' curves over unique_times_ (float32) (`[c]`, F32).
+    pub fn _curves(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_curves")
+    }
+
     /// The number of features seen during fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -92465,6 +93740,31 @@ impl DecisionTreeClassifier {
     /// `get_n_leaves` of the Python class: no input -> one number.
     pub fn get_n_leaves(&self) -> Result<f64> {
         self.inner.call_scalar(M_DECISIONTREECLASSIFIER__GET_N_LEAVES.get()?, View::none(), None, None)
+    }
+
+    /// The tree's first node and its end (2 values, int32) (`[t]`, I32).
+    pub fn _offsets(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_offsets")
+    }
+
+    /// Each node's split feature (int32) (`[m]`, I32).
+    pub fn _colid(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_colid")
+    }
+
+    /// Each node's split threshold (float32) (`[m]`, F32).
+    pub fn _quesval(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_quesval")
+    }
+
+    /// Each node's left child (int32; a leaf has none) (`[m]`, I32).
+    pub fn _left_child(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_left_child")
+    }
+
+    /// Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32).
+    pub fn _leaves(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_leaves")
     }
 
     /// Number of features seen in `fit` (`scalar`, I64).
@@ -92843,6 +94143,31 @@ impl DecisionTreeRegressor {
         self.inner.call_scalar(M_DECISIONTREEREGRESSOR__GET_N_LEAVES.get()?, View::none(), None, None)
     }
 
+    /// The tree's first node and its end (2 values, int32) (`[t]`, I32).
+    pub fn _offsets(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_offsets")
+    }
+
+    /// Each node's split feature (int32) (`[m]`, I32).
+    pub fn _colid(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_colid")
+    }
+
+    /// Each node's split threshold (float32) (`[m]`, F32).
+    pub fn _quesval(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_quesval")
+    }
+
+    /// Each node's left child (int32; a leaf has none) (`[m]`, I32).
+    pub fn _left_child(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_left_child")
+    }
+
+    /// Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32).
+    pub fn _leaves(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_leaves")
+    }
+
     /// Number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -93167,6 +94492,41 @@ impl RandomTreesEmbedding {
     /// Width of the embedding: the total number of leaves (`scalar`, I64).
     pub fn n_output_features_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_output_features_")
+    }
+
+    /// Each tree's first node (trees + 1 values, int32) (`[t]`, I32).
+    pub fn _offsets(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_offsets")
+    }
+
+    /// Each node's split feature (int32) (`[m]`, I32).
+    pub fn _colid(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_colid")
+    }
+
+    /// Each node's split threshold (float32) (`[m]`, F32).
+    pub fn _quesval(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_quesval")
+    }
+
+    /// Each node's left child (int32; a leaf has none) (`[m]`, I32).
+    pub fn _left_child(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_left_child")
+    }
+
+    /// Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32).
+    pub fn _leaves(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_leaves")
+    }
+
+    /// Each node's output column in the embedding (int32) (`[m]`, I32).
+    pub fn _node_col(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_node_col")
+    }
+
+    /// Each tree's first node (int32: the first trees offsets) (`[t]`, I32).
+    pub fn _tree_base(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_tree_base")
     }
 
     /// The fitted forest (`scalar`, I64).
@@ -94368,6 +95728,11 @@ impl BisectingKMeans {
         self.inner.attribute_matrix(c"tree_nodes_")
     }
 
+    /// The center of every node of the bisecting tree, in tree_nodes_ order (`[m,d]`, F32).
+    pub fn tree_centers_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"tree_centers_")
+    }
+
     /// Number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -95455,6 +96820,11 @@ impl BayesianGaussianMixture {
     /// Precision of each component's mean (`[k]`, F32).
     pub fn mean_precision_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"mean_precision_")
+    }
+
+    /// Each component's log-probability constant (`[k]`, F32).
+    pub fn log_constants_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"log_constants_")
     }
 
     /// Prior on the means (the mean of X when None was given) (`[d]`, F32).
@@ -100770,6 +102140,36 @@ impl Isomap {
         self.inner.attribute_matrix(c"dist_matrix_")
     }
 
+    /// The training rows transform searches for neighbors (`[n,d]`, F32).
+    pub fn fit_x_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"fit_X_")
+    }
+
+    /// Column means of the training kernel (the kernel centerer's) (`[n]`, F32).
+    pub fn k_fit_rows_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"K_fit_rows_")
+    }
+
+    /// Mean of the training kernel (`scalar`, F32).
+    pub fn k_fit_all_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"K_fit_all_")
+    }
+
+    /// Eigenvalues of the centered kernel (`[c]`, F32).
+    pub fn eigenvalues_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"eigenvalues_")
+    }
+
+    /// The centered training kernel (`[n,n]`, F32).
+    pub fn kc_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"Kc_")
+    }
+
+    /// Eigenvectors divided by the square roots of their eigenvalues (`[n,c]`, F32).
+    pub fn eigenvectors_scaled_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"eigenvectors_scaled_")
+    }
+
     /// Connected components of the neighborhood graph (`scalar`, I64).
     pub fn n_connected_components_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_connected_components_")
@@ -101034,6 +102434,11 @@ impl LocallyLinearEmbedding {
     /// Reconstruction error of the embedding (`scalar`, F64).
     pub fn reconstruction_error_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"reconstruction_error_")
+    }
+
+    /// The training rows transform reconstructs new rows from (`[n,d]`, F32).
+    pub fn fit_x_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"fit_X_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -103049,6 +104454,11 @@ impl BayesianRidge {
     /// Posterior covariance of the weights (`[d,d]`, F32).
     pub fn sigma_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"sigma_")
+    }
+
+    /// The posterior's eigen-factor: the eigenvectors of X^T X (one per column), then their eigenvalues as the last row (`[e,d]`, F32).
+    pub fn posterior_factor_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"posterior_factor_")
     }
 
     /// Feature scales (ones) (`[d]`, F32).
@@ -106310,6 +107720,21 @@ impl LocalOutlierFactor {
         self.inner.attribute_matrix(c"negative_outlier_factor_")
     }
 
+    /// The training rows (scikit-learn's private _fit_X) (`[n,d]`, F32).
+    pub fn _fit_x(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_fit_X")
+    }
+
+    /// Distances of each training row to its neighbors (scikit-learn's private _distances_fit_X_) (`[n,k]`, F32).
+    pub fn _distances_fit_x_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_distances_fit_X_")
+    }
+
+    /// Local reachability density of each training row (scikit-learn's private _lrd) (`[n]`, F32).
+    pub fn _lrd(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_lrd")
+    }
+
     /// Offset subtracted from score_samples to give decision_function (`scalar`, F64).
     pub fn offset_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"offset_")
@@ -106622,6 +108047,11 @@ impl OneClassSVM {
         self.inner.attribute_f64(c"offset_")
     }
 
+    /// The kernel coefficient the fit used (gamma='scale' and 'auto' resolved) (`scalar`, F64).
+    pub fn _gamma(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"_gamma")
+    }
+
     /// Number of iterations of the solve (`scalar`, I64).
     pub fn n_iter_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_iter_")
@@ -106909,6 +108339,21 @@ impl KernelPCA {
     /// Eigenvectors of the centered kernel matrix (`[n,c]`, F32).
     pub fn eigenvectors_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"eigenvectors_")
+    }
+
+    /// The training rows transform computes the kernel against (`[n,d]`, F32).
+    pub fn x_fit_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"X_fit_")
+    }
+
+    /// Column means of the training kernel (the kernel centerer's) (`[n]`, F32).
+    pub fn k_fit_rows_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"K_fit_rows_")
+    }
+
+    /// Mean of the training kernel (`scalar`, F32).
+    pub fn k_fit_all_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"K_fit_all_")
     }
 
     /// Number of features seen at `fit` (`scalar`, I64).
@@ -108263,6 +109708,21 @@ impl KNNImputer {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// The training rows (scikit-learn's private _fit_X) (`[n,d]`, F32).
+    pub fn _fit_x(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"_fit_X")
+    }
+
+    /// 1 for each column with at least one value at fit (scikit-learn's private _valid_mask) (`[d]`, I32).
+    pub fn _valid_mask(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_valid_mask")
+    }
+
+    /// The columns that had a missing value at fit (`[m]`, I32).
+    pub fn _missing_features(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"_missing_features")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -108502,6 +109962,16 @@ impl SVGP {
     /// Cholesky factor of the variational covariance (`[m,m]`, F32).
     pub fn q_sqrt_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"q_sqrt_")
+    }
+
+    /// The predictive mean weights over the inducing points (`[m]`, F32).
+    pub fn alpha_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"alpha_")
+    }
+
+    /// The predictive covariance factor over the inducing points (`[m,m]`, F32).
+    pub fn c_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"C_")
     }
 
     /// Evidence lower bound at the end of the fit (`scalar`, F64).

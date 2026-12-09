@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 423197716306012223LL
+#define MOJOLEARN_SCHEMA_HASH 474201945836138707LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -193,6 +193,23 @@
  *   summary            MOJOLEARN_OP_PREDICT query 3 (, *, var_names=null) -> (x__mean F64member, x__sd F64member, x__mcse_mean F64member, x__mcse_sd F64member, x__ess_bulk F64member, x__ess_tail F64member, x__r_hat F64member, coef__mean F64member, coef__sd F64member, coef__mcse_mean F64member, coef__mcse_sd F64member, coef__ess_bulk F64member, coef__ess_tail F64member, coef__r_hat F64member, intercept__mean F64member, intercept__sd F64member, intercept__mcse_mean F64member, intercept__mcse_sd F64member, intercept__ess_bulk F64member, intercept__ess_tail F64member, intercept__r_hat F64member, sigma__mean F64member, sigma__sd F64member, sigma__mcse_mean F64member, sigma__mcse_sd F64member, sigma__ess_bulk F64member, sigma__ess_tail F64member, sigma__r_hat F64member, mu__mean F64member, mu__sd F64member, mu__mcse_mean F64member, mu__mcse_sd F64member, mu__ess_bulk F64member, mu__ess_tail F64member, mu__r_hat F64member, tau__mean F64member, tau__sd F64member, tau__mcse_mean F64member, tau__mcse_sd F64member, tau__ess_bulk F64member, tau__ess_tail F64member, tau__r_hat F64member, theta__mean F64member, theta__sd F64member, theta__mcse_mean F64member, theta__mcse_sd F64member, theta__ess_bulk F64member, theta__ess_tail F64member, theta__r_hat F64member, eta__mean F64member, eta__sd F64member, eta__mcse_mean F64member, eta__mcse_sd F64member, eta__ess_bulk F64member, eta__ess_tail F64member, eta__r_hat F64member, theta_0__mean F64member, theta_0__sd F64member, theta_0__mcse_mean F64member, theta_0__mcse_sd F64member, theta_0__ess_bulk F64member, theta_0__ess_tail F64member, theta_0__r_hat F64member, theta_1__mean F64member, theta_1__sd F64member, theta_1__mcse_mean F64member, theta_1__mcse_sd F64member, theta_1__ess_bulk F64member, theta_1__ess_tail F64member, theta_1__r_hat F64member, theta_2__mean F64member, theta_2__sd F64member, theta_2__mcse_mean F64member, theta_2__mcse_sd F64member, theta_2__ess_bulk F64member, theta_2__ess_tail F64member, theta_2__r_hat F64member, theta_3__mean F64member, theta_3__sd F64member, theta_3__mcse_mean F64member, theta_3__mcse_sd F64member, theta_3__ess_bulk F64member, theta_3__ess_tail F64member, theta_3__r_hat F64member)
  * MCMC attributes:
  *   last_state             MOJOLEARN_BLOCK_FAMILY+20 [c,d] F32
+ *   draws_x_               MOJOLEARN_BLOCK_FAMILY [q] F32
+ *   draws_coef_            MOJOLEARN_BLOCK_FAMILY+1 [q] F32
+ *   draws_intercept_       MOJOLEARN_BLOCK_FAMILY+2 [q] F32
+ *   draws_sigma_           MOJOLEARN_BLOCK_FAMILY+3 [q] F32
+ *   draws_mu_              MOJOLEARN_BLOCK_FAMILY+4 [q] F32
+ *   draws_tau_             MOJOLEARN_BLOCK_FAMILY+5 [q] F32
+ *   draws_theta_           MOJOLEARN_BLOCK_FAMILY+6 [q] F32
+ *   draws_eta_             MOJOLEARN_BLOCK_FAMILY+7 [q] F32
+ *   draws_theta_0_         MOJOLEARN_BLOCK_FAMILY+8 [q] F32
+ *   draws_theta_1_         MOJOLEARN_BLOCK_FAMILY+9 [q] F32
+ *   draws_theta_2_         MOJOLEARN_BLOCK_FAMILY+10 [q] F32
+ *   draws_theta_3_         MOJOLEARN_BLOCK_FAMILY+11 [q] F32
+ *   extra_diverging_       MOJOLEARN_BLOCK_FAMILY+12 [q] I64
+ *   extra_accept_prob_     MOJOLEARN_BLOCK_FAMILY+13 [q] F32
+ *   extra_potential_energy_ MOJOLEARN_BLOCK_FAMILY+14 [q] F32
+ *   extra_num_steps_       MOJOLEARN_BLOCK_FAMILY+15 [q] I64
+ *   extra_tree_depth_      MOJOLEARN_BLOCK_FAMILY+16 [q] I64
  */
 
 #define MOJOLEARN_EST_MULTIVARIATENORMALMODEL "MultivariateNormalModel"
@@ -411,6 +428,8 @@
  *   a_prior_               MOJOLEARN_BLOCK_FAMILY+10 [b] F64
  *   b_prior_               MOJOLEARN_BLOCK_FAMILY+11 [b] F64
  *   feature_columns_       MOJOLEARN_BLOCK_FAMILY+12 [d] F64
+ *   categorical_levels_    MOJOLEARN_BLOCK_FAMILY+13 [l] F64
+ *   categorical_level_counts_ MOJOLEARN_BLOCK_FAMILY+14 [c] F64
  *   mod_mean_              MOJOLEARN_BLOCK_FAMILY+15 [n,d] F64
  */
 
@@ -782,6 +801,9 @@
  * SplitConformalClassifier attributes:
  *   conformity_scores_     MOJOLEARN_BLOCK_FAMILY [k] F64
  *   estimator_             mojolearn_estimator_result scalar I64
+ *   quantiles_             MOJOLEARN_BLOCK_FAMILY+8 [q] F64
+ *   randomized_quantiles_  MOJOLEARN_BLOCK_FAMILY+9 [q] F64
+ *   k_reg_                 MOJOLEARN_BLOCK_FAMILY+10 [q] F64
  */
 
 #define MOJOLEARN_EST_CROSSCONFORMALREGRESSOR "CrossConformalRegressor"
@@ -961,6 +983,8 @@
  *   location_              MOJOLEARN_BLOCK_FAMILY [d] F32
  *   covariance_            MOJOLEARN_BLOCK_FAMILY+1 [d,d] F32
  *   precision_             MOJOLEARN_BLOCK_FAMILY+2 [d,d] F32
+ *   covariance_eigenvalues_ MOJOLEARN_BLOCK_FAMILY+3 [d] F32
+ *   precision_pinv_        MOJOLEARN_BLOCK_FAMILY+4 [d,d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -986,6 +1010,8 @@
  *   location_              MOJOLEARN_BLOCK_FAMILY [d] F32
  *   covariance_            MOJOLEARN_BLOCK_FAMILY+1 [d,d] F32
  *   precision_             MOJOLEARN_BLOCK_FAMILY+2 [d,d] F32
+ *   covariance_eigenvalues_ MOJOLEARN_BLOCK_FAMILY+3 [d] F32
+ *   precision_pinv_        MOJOLEARN_BLOCK_FAMILY+4 [d,d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -1011,6 +1037,8 @@
  *   location_              MOJOLEARN_BLOCK_FAMILY [d] F32
  *   covariance_            MOJOLEARN_BLOCK_FAMILY+1 [d,d] F32
  *   precision_             MOJOLEARN_BLOCK_FAMILY+2 [d,d] F32
+ *   covariance_eigenvalues_ MOJOLEARN_BLOCK_FAMILY+3 [d] F32
+ *   precision_pinv_        MOJOLEARN_BLOCK_FAMILY+4 [d,d] F32
  *   shrinkage_             MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -1036,6 +1064,8 @@
  *   location_              MOJOLEARN_BLOCK_FAMILY [d] F32
  *   covariance_            MOJOLEARN_BLOCK_FAMILY+1 [d,d] F32
  *   precision_             MOJOLEARN_BLOCK_FAMILY+2 [d,d] F32
+ *   covariance_eigenvalues_ MOJOLEARN_BLOCK_FAMILY+3 [d] F32
+ *   precision_pinv_        MOJOLEARN_BLOCK_FAMILY+4 [d,d] F32
  *   shrinkage_             MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -1128,6 +1158,11 @@
  *   pool_optimizer         MOJOLEARN_BLOCK_SCALARS scalar F64
  *   devices                MOJOLEARN_BLOCK_FAMILY+24 [k] I64
  *   has_device_fold        MOJOLEARN_BLOCK_FAMILY+22 scalar F64
+ *   _parameters            MOJOLEARN_BLOCK_FAMILY+25 [n] F32
+ *   _m                     MOJOLEARN_BLOCK_FAMILY+26 [n] F32
+ *   _v                     MOJOLEARN_BLOCK_FAMILY+27 [n] F32
+ *   _flags                 MOJOLEARN_BLOCK_FAMILY+28 [t] I32
+ *   _lr                    MOJOLEARN_BLOCK_FAMILY+29 scalar F64
  */
 
 #define MOJOLEARN_EST_PARALLELBYTELANGUAGEMODELTRAINERFROMCHECKPOINT "ParallelByteLanguageModelTrainer.from_checkpoint"
@@ -1178,6 +1213,11 @@
  *   shards                 MOJOLEARN_BLOCK_FAMILY+24 [k] I64
  *   chained                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   retain_gradients       MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   _parameters            MOJOLEARN_BLOCK_FAMILY+25 [n] F32
+ *   _m                     MOJOLEARN_BLOCK_FAMILY+26 [n] F32
+ *   _v                     MOJOLEARN_BLOCK_FAMILY+27 [n] F32
+ *   _flags                 MOJOLEARN_BLOCK_FAMILY+28 [t] I32
+ *   _lr                    MOJOLEARN_BLOCK_FAMILY+29 scalar F64
  */
 
 #define MOJOLEARN_EST_CSP "CSP"
@@ -1300,6 +1340,14 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F64[n]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * DARTRegressor attributes:
+ *   _offsets               MOJOLEARN_BLOCK_FAMILY [w] I32
+ *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
+ *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
+ *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
+ *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [l] F32
+ *   _values                MOJOLEARN_BLOCK_FAMILY+5 [v] F32
+ *   _members               MOJOLEARN_BLOCK_FAMILY+6 [r,u] F64
+ *   _tree_coefs            MOJOLEARN_BLOCK_FAMILY+7 [t] F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   init_score_            MOJOLEARN_BLOCK_SCALARS scalar F64
  *   tree_weights_          MOJOLEARN_BLOCK_FAMILY+8 [r] F64
@@ -1342,6 +1390,14 @@
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  * DARTClassifier attributes:
+ *   _offsets               MOJOLEARN_BLOCK_FAMILY [w] I32
+ *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
+ *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
+ *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
+ *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [l] F32
+ *   _values                MOJOLEARN_BLOCK_FAMILY+5 [v] F32
+ *   _members               MOJOLEARN_BLOCK_FAMILY+6 [r,u] F64
+ *   _tree_coefs            MOJOLEARN_BLOCK_FAMILY+7 [t] F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   n_classes_             mojolearn_member_shape classes scalar I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
@@ -1443,6 +1499,8 @@
  *   sample             MOJOLEARN_OP_PREDICT query 70 (, *, n_samples=1, *, random_state=null) -> F32[s,d]
  * KernelDensity attributes:
  *   n_samples_fit_         mojolearn_member_shape rows scalar I64
+ *   _fit_X                 MOJOLEARN_BLOCK_FAMILY+4 [n,d] F32
+ *   _sample_weight         MOJOLEARN_BLOCK_FAMILY+5 [n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -1514,6 +1572,8 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   numeric_mode_          a constant scalar text
  *   _max_components        MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   _coef                  MOJOLEARN_BLOCK_FAMILY+3 [k,d] F32
+ *   _inter                 MOJOLEARN_BLOCK_FAMILY+4 [k] F32
  */
 
 #define MOJOLEARN_EST_QUADRATICDISCRIMINANTANALYSIS "QuadraticDiscriminantAnalysis"
@@ -1548,6 +1608,8 @@
  *   covariance_            MOJOLEARN_BLOCK_FAMILY+8194 [d,d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   numeric_mode_          a constant scalar text
+ *   _rot                   MOJOLEARN_BLOCK_FAMILY+10 [k,e] F32
+ *   _logc                  MOJOLEARN_BLOCK_FAMILY+11 [k] F32
  */
 
 #define MOJOLEARN_EST_BAGGINGCLASSIFIER "BaggingClassifier"
@@ -1818,6 +1880,8 @@
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_with_missing_ MOJOLEARN_BLOCK_SCALARS scalar F64
  *   initial_imputer_       MOJOLEARN_BLOCK_FAMILY+10 scalar I64
+ *   _steps                 MOJOLEARN_BLOCK_FAMILY+20 [k] F32
+ *   _fit_words             MOJOLEARN_BLOCK_FAMILY+21 [k] F64
  *   imputation_sequence_   mojolearn_estimator_result scalar I64
  *   numeric_mode_          a constant scalar text
  */
@@ -1851,6 +1915,7 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   estimators_            mojolearn_estimator_result [m] I64
  *   named_estimators_      mojolearn_estimator_result [m] I64
+ *   _vote_form             MOJOLEARN_BLOCK_FAMILY+23 [w] F64
  */
 
 #define MOJOLEARN_EST_VOTINGREGRESSOR "VotingRegressor"
@@ -1877,6 +1942,7 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   estimators_            mojolearn_estimator_result [m] I64
  *   named_estimators_      mojolearn_estimator_result [m] I64
+ *   _vote_form             MOJOLEARN_BLOCK_FAMILY+23 [w] F64
  */
 
 #define MOJOLEARN_EST_STACKINGCLASSIFIER "StackingClassifier"
@@ -1910,6 +1976,7 @@
  *   named_estimators_      mojolearn_estimator_result [m] I64
  *   final_estimator_       mojolearn_estimator_result scalar I64
  *   stack_method_          MOJOLEARN_BLOCK_FAMILY+14 [m] text
+ *   _vote_form             MOJOLEARN_BLOCK_FAMILY+23 [w] F64
  */
 
 #define MOJOLEARN_EST_STACKINGREGRESSOR "StackingRegressor"
@@ -1940,6 +2007,7 @@
  *   named_estimators_      mojolearn_estimator_result [m] I64
  *   final_estimator_       mojolearn_estimator_result scalar I64
  *   stack_method_          MOJOLEARN_BLOCK_FAMILY+14 [m] text
+ *   _vote_form             MOJOLEARN_BLOCK_FAMILY+23 [w] F64
  */
 
 #define MOJOLEARN_EST_ONEVSRESTCLASSIFIER "OneVsRestClassifier"
@@ -1988,6 +2056,7 @@
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   calibrated_classifiers_ mojolearn_estimator_result [m] I64
+ *   calibrators_           MOJOLEARN_BLOCK_FAMILY+2 [w] F64
  */
 
 #define MOJOLEARN_EST_MULTIOUTPUTREGRESSOR "MultiOutputRegressor"
@@ -2030,6 +2099,7 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   classes_               mojolearn_estimator_result [t] F64
  *   estimators_            mojolearn_estimator_result [m] I64
+ *   n_classes_per_output_  MOJOLEARN_BLOCK_FAMILY+20 [t] I64
  */
 
 #define MOJOLEARN_EST_TREEEXPLAINER "TreeExplainer"
@@ -2164,6 +2234,11 @@
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
  * ExtraTreesClassifier attributes:
+ *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
+ *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
+ *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
+ *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
+ *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
@@ -2207,6 +2282,11 @@
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
  * ExtraTreesRegressor attributes:
+ *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
+ *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
+ *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
+ *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
+ *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
@@ -2341,6 +2421,8 @@
  *   forecast           MOJOLEARN_OP_PREDICT query 0 (exog:F32[s,h,e]?, *, steps=null) -> F32[s,h]
  *   predict            MOJOLEARN_OP_PREDICT (exog:F32[s,h,e]?, *, start=0, *, end=null) -> F32[s,h]
  * ARIMA attributes:
+ *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
+ *   exog_                  MOJOLEARN_BLOCK_FAMILY+1 [r,e] F32
  *   params_                MOJOLEARN_BLOCK_FAMILY+2 [s,p] F32
  *   x_                     MOJOLEARN_BLOCK_FAMILY+3 [s,p] F32
  *   x0_                    MOJOLEARN_BLOCK_FAMILY+4 [s,p] F32
@@ -2385,6 +2467,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (, *, h=null, *, level=null) -> F32[s,h]
  *   forecast           MOJOLEARN_OP_FIT fit_output PREDICT (y:F32[s,o], *, h=null, *, level=null, *, fitted=false) -> F32[s,h]
  * AutoTheta attributes:
+ *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
  *   info_                  MOJOLEARN_BLOCK_FAMILY+1 [s,8] F32
  *   model_                 MOJOLEARN_BLOCK_FAMILY+3 [s] text
  */
@@ -2409,6 +2492,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (, *, h=null, *, level=null) -> F32[s,h]
  *   forecast           MOJOLEARN_OP_FIT fit_output PREDICT (y:F32[s,o], *, h=null, *, level=null, *, fitted=false) -> F32[s,h]
  * Theta attributes:
+ *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
  *   info_                  MOJOLEARN_BLOCK_FAMILY+1 [s,8] F32
  *   model_                 MOJOLEARN_BLOCK_FAMILY+3 [s] text
  */
@@ -2433,6 +2517,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (, *, h=null, *, level=null) -> F32[s,h]
  *   forecast           MOJOLEARN_OP_FIT fit_output PREDICT (y:F32[s,o], *, h=null, *, level=null, *, fitted=false) -> F32[s,h]
  * OptimizedTheta attributes:
+ *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
  *   info_                  MOJOLEARN_BLOCK_FAMILY+1 [s,8] F32
  *   model_                 MOJOLEARN_BLOCK_FAMILY+3 [s] text
  */
@@ -2457,6 +2542,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (, *, h=null, *, level=null) -> F32[s,h]
  *   forecast           MOJOLEARN_OP_FIT fit_output PREDICT (y:F32[s,o], *, h=null, *, level=null, *, fitted=false) -> F32[s,h]
  * DynamicTheta attributes:
+ *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
  *   info_                  MOJOLEARN_BLOCK_FAMILY+1 [s,8] F32
  *   model_                 MOJOLEARN_BLOCK_FAMILY+3 [s] text
  */
@@ -2481,6 +2567,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (, *, h=null, *, level=null) -> F32[s,h]
  *   forecast           MOJOLEARN_OP_FIT fit_output PREDICT (y:F32[s,o], *, h=null, *, level=null, *, fitted=false) -> F32[s,h]
  * DynamicOptimizedTheta attributes:
+ *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
  *   info_                  MOJOLEARN_BLOCK_FAMILY+1 [s,8] F32
  *   model_                 MOJOLEARN_BLOCK_FAMILY+3 [s] text
  */
@@ -2506,6 +2593,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (, *, h=null, *, level=null) -> F32[s,h]
  *   forecast           MOJOLEARN_OP_FIT fit_output PREDICT (y:F32[s,o], *, h=null, *, level=null, *, fitted=false) -> F32[s,h]
  * ETS attributes:
+ *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
  *   info_                  MOJOLEARN_BLOCK_FAMILY+1 [s,10] F32
  *   seasonal_states_       MOJOLEARN_BLOCK_FAMILY+2 [s,m] F32
  */
@@ -2529,6 +2617,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (, *, h=null, *, level=null) -> F32[s,h]
  *   forecast           MOJOLEARN_OP_FIT fit_output PREDICT (y:F32[s,o], *, h=null, *, level=null, *, fitted=false) -> F32[s,h]
  * DampedETS attributes:
+ *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
  *   info_                  MOJOLEARN_BLOCK_FAMILY+1 [s,10] F32
  *   seasonal_states_       MOJOLEARN_BLOCK_FAMILY+2 [s,m] F32
  */
@@ -2608,6 +2697,8 @@
  *   conditional_volatility_ MOJOLEARN_BLOCK_FAMILY+2 [s,o] F32
  *   loglikelihood_         MOJOLEARN_BLOCK_FAMILY+3 [s] F32
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+4 [s] I64
+ *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
+ *   forecast_              MOJOLEARN_BLOCK_FAMILY+5 [s,h] F32
  */
 
 #define MOJOLEARN_EST_VAR "VAR"
@@ -2723,6 +2814,7 @@
  *   d_                     MOJOLEARN_BLOCK_FAMILY+1 [s] I64
  *   order_                 MOJOLEARN_BLOCK_FAMILY+2 [s,c] I64
  *   ic_                    MOJOLEARN_BLOCK_FAMILY+3 [s] F64
+ *   models_state_          MOJOLEARN_BLOCK_FAMILY+5 [m] F32
  *   models                 MOJOLEARN_BLOCK_FAMILY+4 [m,c] I64
  */
 
@@ -2759,6 +2851,7 @@
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+4 [s] I64
  *   trend_                 MOJOLEARN_BLOCK_FAMILY+5 [s,m] F32
  *   info_                  MOJOLEARN_BLOCK_FAMILY [s,4] F32
+ *   y_scale_               MOJOLEARN_BLOCK_FAMILY [s] F32
  *   start_                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   t_scale_               MOJOLEARN_BLOCK_SCALARS scalar F64
  */
@@ -2805,6 +2898,11 @@
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
  * RandomForestClassifier attributes:
+ *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
+ *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
+ *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
+ *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
+ *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -2855,6 +2953,11 @@
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
  * RandomForestRegressor attributes:
+ *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
+ *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
+ *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
+ *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
+ *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -3427,6 +3530,9 @@
  *   log_marginal_likelihood_value_ MOJOLEARN_BLOCK_SCALARS scalar F64
  *   info_                  MOJOLEARN_BLOCK_SCALARS scalar F64
  *   nb_                    MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   _y_train_mean          MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   _y_train_std           MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   alpha_used_            MOJOLEARN_BLOCK_SCALARS scalar F64
  *   optimizer_runs_        MOJOLEARN_BLOCK_FAMILY+8 [r,4] F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   clamped_               MOJOLEARN_BLOCK_FAMILY+14 [q] I32
@@ -3767,6 +3873,14 @@
  *   n_boruvka_rounds_      MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_condensed_clusters_  MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   _raw_data              MOJOLEARN_BLOCK_FAMILY+9 [n,d] F32
+ *   condensed_parents_     MOJOLEARN_BLOCK_FAMILY [e] I32
+ *   condensed_lambdas_     MOJOLEARN_BLOCK_FAMILY+2 [e] F32
+ *   exemplars_             MOJOLEARN_BLOCK_FAMILY+5 [x] I32
+ *   deaths_                MOJOLEARN_BLOCK_FAMILY+10 [c] F32
+ *   selected_clusters_     MOJOLEARN_BLOCK_FAMILY+11 [s] I32
+ *   exemplar_label_offsets_ MOJOLEARN_BLOCK_FAMILY+12 [o] I32
+ *   index_into_children_   MOJOLEARN_BLOCK_FAMILY+13 [e] I32
  */
 
 #define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING "AgglomerativeClustering"
@@ -3793,6 +3907,7 @@
  * AgglomerativeClustering attributes:
  *   labels_                MOJOLEARN_BLOCK_FAMILY [n] I32
  *   children_              MOJOLEARN_BLOCK_FAMILY+1 [m,2] I32
+ *   _fit_X                 MOJOLEARN_BLOCK_FAMILY+2 [n,d] F32
  *   distances_             MOJOLEARN_BLOCK_FAMILY+3 [m] F32
  *   n_clusters_            MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_boruvka_rounds_      MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -3828,6 +3943,11 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d]) -> I32[n]
  * IsolationForest attributes:
+ *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
+ *   _feature               MOJOLEARN_BLOCK_FAMILY+1 [m] I32
+ *   _threshold             MOJOLEARN_BLOCK_FAMILY+2 [m] F32
+ *   _left                  MOJOLEARN_BLOCK_FAMILY+3 [m] I32
+ *   _right                 MOJOLEARN_BLOCK_FAMILY+4 [m] I32
  *   offset_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   max_samples_           MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -3955,6 +4075,7 @@
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+4 [m] I32
  *   probA_                 MOJOLEARN_BLOCK_FAMILY+6 [m] F64
  *   probB_                 MOJOLEARN_BLOCK_FAMILY+6 [m] F64
+ *   _gamma                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -3990,6 +4111,7 @@
  *   coef_                  MOJOLEARN_BLOCK_COEF [m,d] F32
  *   n_support_             MOJOLEARN_BLOCK_FAMILY+3 scalar I32
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+4 scalar I32
+ *   _gamma                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -4549,6 +4671,7 @@
  *   close              MOJOLEARN_OP_PREDICT query 4 admit () -> (none none)
  * Checkpoint attributes:
  *   root                   MOJOLEARN_BLOCK_FAMILY+0 scalar text
+ *   _content_sha256        MOJOLEARN_BLOCK_FAMILY+24 scalar text
  */
 
 #define MOJOLEARN_EST_CHECKPOINTOPEN "Checkpoint.open"
@@ -4579,6 +4702,7 @@
  *   close              MOJOLEARN_OP_PREDICT query 4 admit () -> (none none)
  * SafetensorsFile attributes:
  *   path                   MOJOLEARN_BLOCK_FAMILY+0 scalar text
+ *   _content_sha256        MOJOLEARN_BLOCK_FAMILY+24 scalar text
  */
 
 #define MOJOLEARN_EST_TOKENIZER "Tokenizer"
@@ -4610,6 +4734,7 @@
  *   source                 MOJOLEARN_BLOCK_FAMILY+2 scalar text
  *   n_vocab                MOJOLEARN_BLOCK_FAMILY+3 scalar I64
  *   n_ranks                MOJOLEARN_BLOCK_FAMILY+4 scalar I64
+ *   fingerprint_           MOJOLEARN_BLOCK_FAMILY+12 scalar text
  *   bos_token_id           MOJOLEARN_BLOCK_FAMILY+5 scalar I64
  *   eos_token_id           MOJOLEARN_BLOCK_FAMILY+6 scalar I64
  *   unicode_version        MOJOLEARN_BLOCK_FAMILY+7 scalar text
@@ -4894,6 +5019,7 @@
  *   vocabulary_path        MOJOLEARN_BLOCK_FAMILY+11 scalar text
  *   vocabulary             MOJOLEARN_BLOCK_FAMILY+6 scalar text
  *   manifest               MOJOLEARN_BLOCK_FAMILY+12 scalar text
+ *   _content_sha256        MOJOLEARN_BLOCK_FAMILY+13 scalar text
  */
 
 #define MOJOLEARN_EST_TOKENBATCHES "TokenBatches"
@@ -5033,6 +5159,7 @@
  *   get_feature_names_out names of embedding_ axis 1 (*, input_features=null) -> RESULT text "names"
  * UMAP attributes:
  *   embedding_             MOJOLEARN_BLOCK_FAMILY+1 [n,c] F32
+ *   _raw_data              MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   a_                     MOJOLEARN_BLOCK_FAMILY+2 scalar F64
  *   b_                     MOJOLEARN_BLOCK_FAMILY+2 scalar F64
  *   _n_neighbors           MOJOLEARN_BLOCK_FAMILY+2 scalar F64
@@ -5297,6 +5424,7 @@
  *   covariances_           MOJOLEARN_BLOCK_FAMILY+2 [k,d,d] F32
  *   precisions_cholesky_   MOJOLEARN_BLOCK_FAMILY+3 [k,d,d] F32
  *   log_det_chol_          MOJOLEARN_BLOCK_FAMILY+4 [k] F32
+ *   log_constants_         MOJOLEARN_BLOCK_FAMILY+5 [k] F32
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   converged_             MOJOLEARN_BLOCK_SCALARS scalar F64
  *   lower_bound_           MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -5434,6 +5562,7 @@
  *   class_prior_           MOJOLEARN_BLOCK_FAMILY+4 [k] F32
  *   theta_                 MOJOLEARN_BLOCK_FAMILY [k,d] F32
  *   var_                   MOJOLEARN_BLOCK_FAMILY+1 [k,d] F32
+ *   _const                 MOJOLEARN_BLOCK_FAMILY+2 [k] F32
  *   epsilon_               MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   numeric_mode_          a constant scalar text
@@ -5496,6 +5625,8 @@
  *   class_log_prior_       MOJOLEARN_BLOCK_FAMILY+7 [k] F32
  *   feature_count_         MOJOLEARN_BLOCK_FAMILY+8 [k,d] F32
  *   feature_log_prob_      MOJOLEARN_BLOCK_FAMILY+6 [k,d] F32
+ *   _w                     MOJOLEARN_BLOCK_FAMILY+9 [k,d] F32
+ *   _bias                  MOJOLEARN_BLOCK_FAMILY+10 [k] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   numeric_mode_          a constant scalar text
  */
@@ -5586,6 +5717,7 @@
  *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
  * NearestNeighbors attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   used_query_tile_       MOJOLEARN_BLOCK_FAMILY+4 scalar I64
  *   n_candidate_distances_ MOJOLEARN_BLOCK_FAMILY+5 scalar I64
@@ -5618,6 +5750,8 @@
  * KNeighborsClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
+ *   _y                     MOJOLEARN_BLOCK_FAMILY+1 [o,n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   used_query_tile_       MOJOLEARN_BLOCK_FAMILY+4 scalar I64
  *   n_candidate_distances_ MOJOLEARN_BLOCK_FAMILY+5 scalar I64
@@ -5649,6 +5783,8 @@
  *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
  * KNeighborsRegressor attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
+ *   _y                     MOJOLEARN_BLOCK_FAMILY+1 [o,n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   used_query_tile_       MOJOLEARN_BLOCK_FAMILY+4 scalar I64
  *   n_candidate_distances_ MOJOLEARN_BLOCK_FAMILY+5 scalar I64
@@ -5672,6 +5808,7 @@
  *   radius_neighbors   MOJOLEARN_OP_PREDICT query 8 (X:F32[n,d]?, *, radius=null, *, return_distance=true, *, sort_results=false) -> (indptr I32, indices I64, distances F32)
  * RadiusNeighbors attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -5702,6 +5839,8 @@
  * RadiusNeighborsClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
+ *   _y                     MOJOLEARN_BLOCK_FAMILY+1 [o,n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   effective_metric_      MOJOLEARN_BLOCK_FAMILY+10 scalar text
  *   effective_metric_params_ MOJOLEARN_BLOCK_FAMILY+20 [k] F64
@@ -5733,6 +5872,8 @@
  *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
  * RadiusNeighborsRegressor attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
+ *   _y                     MOJOLEARN_BLOCK_FAMILY+1 [o,n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   effective_metric_      MOJOLEARN_BLOCK_FAMILY+10 scalar text
  *   effective_metric_params_ MOJOLEARN_BLOCK_FAMILY+20 [k] F64
@@ -5831,6 +5972,7 @@
  *   covariate_theta_       MOJOLEARN_BLOCK_FAMILY+2 [c] F64
  *   covariate_theta_se_    MOJOLEARN_BLOCK_FAMILY+3 [c] F64
  *   omega_                 MOJOLEARN_BLOCK_FAMILY+4 [q,q] F64
+ *   phi_                   MOJOLEARN_BLOCK_FAMILY+28 [k] F64
  *   omega_se_              MOJOLEARN_BLOCK_FAMILY+5 [q,q] F64
  *   sigma_                 MOJOLEARN_BLOCK_FAMILY+6 [s] F64
  *   sigma_se_              MOJOLEARN_BLOCK_FAMILY+7 [s] F64
@@ -5960,6 +6102,7 @@
  * Mamba1Block attributes:
  *   d_model                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   d_inner                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   weights_               MOJOLEARN_BLOCK_FAMILY [r,c] F32
  *   dt_rank                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   weight_format          a constant scalar text
  */
@@ -5988,6 +6131,7 @@
  *   to                 MOJOLEARN_OP_TRANSFORM query 7 (, *, device=null, *, dtype=null) -> self
  * Mamba2Block attributes:
  *   d_model                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   weights_               MOJOLEARN_BLOCK_FAMILY [r,c] F32
  *   h_last_                MOJOLEARN_BLOCK_FAMILY+64 [n] F32
  *   weight_format          a constant scalar text
  */
@@ -6016,6 +6160,7 @@
  *   session_info       MOJOLEARN_OP_TRANSFORM query 8 () -> (weight_uploads I64, weight_recopies I64, weight_reuses I64, backward_reuses I64, backward_recomputes I64, stages_held I64)
  * Mamba3Block attributes:
  *   d_model                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   weights_               MOJOLEARN_BLOCK_FAMILY [r,c] F32
  *   h_last_                MOJOLEARN_BLOCK_FAMILY+64 [n] F32
  *   k_last_                MOJOLEARN_BLOCK_FAMILY+65 [n] F32
  *   v_last_                MOJOLEARN_BLOCK_FAMILY+66 [n] F32
@@ -6066,6 +6211,7 @@
  *   d_model                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_kv_heads_            MOJOLEARN_BLOCK_SCALARS scalar F64
  *   head_dim_              MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   weights_               MOJOLEARN_BLOCK_FAMILY [r,c] F32
  *   intermediate           MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 
@@ -6707,6 +6853,8 @@
  *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 9 (, *, state=null) -> (counter I64)
  *   next_stream        MOJOLEARN_OP_TRANSFORM query 10 () -> (stream I64)
  * Generator attributes:
+ *   counter_               MOJOLEARN_BLOCK_FAMILY+7 scalar I64
+ *   seed_                  MOJOLEARN_BLOCK_FAMILY+8 scalar I64
  */
 
 #define MOJOLEARN_EST_GCNCONV "GCNConv"
@@ -7053,6 +7201,7 @@
  *   total_norm_            MOJOLEARN_BLOCK_FAMILY+3 scalar F64
  *   clip_coef_             MOJOLEARN_BLOCK_FAMILY+4 scalar F64
  *   packed_                MOJOLEARN_BLOCK_FAMILY+5 scalar I64
+ *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   n_total                MOJOLEARN_BLOCK_FAMILY+7 scalar I64
  *   exp_avg                MOJOLEARN_BLOCK_FAMILY+8 [n] F32
@@ -7121,6 +7270,7 @@
  *   total_norm_            MOJOLEARN_BLOCK_FAMILY+3 scalar F64
  *   clip_coef_             MOJOLEARN_BLOCK_FAMILY+4 scalar F64
  *   packed_                MOJOLEARN_BLOCK_FAMILY+5 scalar I64
+ *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   n_total                MOJOLEARN_BLOCK_FAMILY+7 scalar I64
  *   exp_avg                MOJOLEARN_BLOCK_FAMILY+8 [n] F32
@@ -7188,6 +7338,7 @@
  *   total_norm_            MOJOLEARN_BLOCK_FAMILY+3 scalar F64
  *   clip_coef_             MOJOLEARN_BLOCK_FAMILY+4 scalar F64
  *   packed_                MOJOLEARN_BLOCK_FAMILY+5 scalar I64
+ *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   n_total                MOJOLEARN_BLOCK_FAMILY+7 scalar I64
  *   exp_avg                MOJOLEARN_BLOCK_FAMILY+8 [n] F32
@@ -7234,6 +7385,7 @@
  * RMSprop attributes:
  *   t                      MOJOLEARN_BLOCK_FAMILY scalar I64
  *   lr                     MOJOLEARN_BLOCK_FAMILY+1 scalar F64
+ *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   square_avg             MOJOLEARN_BLOCK_FAMILY+9 [n] F32
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
@@ -7271,6 +7423,7 @@
  * Adagrad attributes:
  *   t                      MOJOLEARN_BLOCK_FAMILY scalar I64
  *   lr                     MOJOLEARN_BLOCK_FAMILY+1 scalar F64
+ *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   sum                    MOJOLEARN_BLOCK_FAMILY+9 [n] F32
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
@@ -7305,6 +7458,7 @@
  * Lion attributes:
  *   t                      MOJOLEARN_BLOCK_FAMILY scalar I64
  *   lr                     MOJOLEARN_BLOCK_FAMILY+1 scalar F64
+ *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   exp_avg                MOJOLEARN_BLOCK_FAMILY+8 [n] F32
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
@@ -7341,6 +7495,7 @@
  * Adafactor attributes:
  *   t                      MOJOLEARN_BLOCK_FAMILY scalar I64
  *   lr                     MOJOLEARN_BLOCK_FAMILY+1 scalar F64
+ *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [k] F32
  *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
@@ -7381,6 +7536,7 @@
  * LAMB attributes:
  *   t                      MOJOLEARN_BLOCK_FAMILY scalar I64
  *   lr                     MOJOLEARN_BLOCK_FAMILY+1 scalar F64
+ *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   flags                  MOJOLEARN_BLOCK_FAMILY+13 scalar I64
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
@@ -7416,6 +7572,7 @@
  * Adamax attributes:
  *   t                      MOJOLEARN_BLOCK_FAMILY scalar I64
  *   lr                     MOJOLEARN_BLOCK_FAMILY+1 scalar F64
+ *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
  *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
@@ -7452,6 +7609,7 @@
  * NAdam attributes:
  *   t                      MOJOLEARN_BLOCK_FAMILY scalar I64
  *   lr                     MOJOLEARN_BLOCK_FAMILY+1 scalar F64
+ *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
  *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
@@ -7487,6 +7645,12 @@
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state=null) -> (none none)
  * GradScaler attributes:
+ *   _scale                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   _growth_factor         MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   _backoff_factor        MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   _growth_interval       MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   _growth_tracker        MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   _enabled               MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 
 #define MOJOLEARN_EST_PARAMGROUP "ParamGroup"
@@ -7936,6 +8100,8 @@
  *   best_epoch_            MOJOLEARN_BLOCK_SCALARS scalar F64
  *   validation_loss_curve_ MOJOLEARN_BLOCK_FAMILY+8 [k] F32
  *   grad_scaler_state_     MOJOLEARN_BLOCK_FAMILY+9 [5] F64
+ *   layers_                MOJOLEARN_BLOCK_FAMILY+7 [l,10] F64
+ *   fit_form_              MOJOLEARN_BLOCK_FAMILY+10 [k] F64
  */
 
 #define MOJOLEARN_EST_SEQUENTIALFROMCHECKPOINT "Sequential.from_checkpoint"
@@ -8295,6 +8461,16 @@
  * Program attributes:
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY+20 [n] F64
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+21 scalar I64
+ *   _graph_code            MOJOLEARN_BLOCK_FAMILY+30 [n] I64
+ *   _graph_arg_offsets     MOJOLEARN_BLOCK_FAMILY+31 [n] I64
+ *   _graph_args            MOJOLEARN_BLOCK_FAMILY+32 [n] I64
+ *   _graph_int_offsets     MOJOLEARN_BLOCK_FAMILY+33 [n] I64
+ *   _graph_ints            MOJOLEARN_BLOCK_FAMILY+34 [n] I64
+ *   _graph_float_offsets   MOJOLEARN_BLOCK_FAMILY+35 [n] I64
+ *   _graph_floats          MOJOLEARN_BLOCK_FAMILY+36 [n] F32
+ *   _graph_outputs         MOJOLEARN_BLOCK_FAMILY+37 [n] I64
+ *   _graph_signature       MOJOLEARN_BLOCK_FAMILY+38 [n] I64
+ *   _parameters            MOJOLEARN_BLOCK_FAMILY+100 [a,b] F32
  */
 
 #define MOJOLEARN_EST_IMPORTEDPROGRAM "ImportedProgram"
@@ -8328,6 +8504,16 @@
  * ImportedProgram attributes:
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY+20 [n] F64
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+21 scalar I64
+ *   _graph_code            MOJOLEARN_BLOCK_FAMILY+30 [n] I64
+ *   _graph_arg_offsets     MOJOLEARN_BLOCK_FAMILY+31 [n] I64
+ *   _graph_args            MOJOLEARN_BLOCK_FAMILY+32 [n] I64
+ *   _graph_int_offsets     MOJOLEARN_BLOCK_FAMILY+33 [n] I64
+ *   _graph_ints            MOJOLEARN_BLOCK_FAMILY+34 [n] I64
+ *   _graph_float_offsets   MOJOLEARN_BLOCK_FAMILY+35 [n] I64
+ *   _graph_floats          MOJOLEARN_BLOCK_FAMILY+36 [n] F32
+ *   _graph_outputs         MOJOLEARN_BLOCK_FAMILY+37 [n] I64
+ *   _graph_signature       MOJOLEARN_BLOCK_FAMILY+38 [n] I64
+ *   _parameters            MOJOLEARN_BLOCK_FAMILY+100 [a,b] F32
  */
 
 #define MOJOLEARN_EST_GRAPHIR "GraphIR"
@@ -8365,6 +8551,21 @@
  *   save               MOJOLEARN_OP_PREDICT query 2204 admit (, *, path=null) -> (bytes int)
  *   close              MOJOLEARN_OP_PREDICT query 2205 admit () -> ()
  * DistributedProgram attributes:
+ *   _graph_code            MOJOLEARN_BLOCK_FAMILY+30 [n] I64
+ *   _graph_arg_offsets     MOJOLEARN_BLOCK_FAMILY+31 [n] I64
+ *   _graph_args            MOJOLEARN_BLOCK_FAMILY+32 [n] I64
+ *   _graph_int_offsets     MOJOLEARN_BLOCK_FAMILY+33 [n] I64
+ *   _graph_ints            MOJOLEARN_BLOCK_FAMILY+34 [n] I64
+ *   _graph_float_offsets   MOJOLEARN_BLOCK_FAMILY+35 [n] I64
+ *   _graph_floats          MOJOLEARN_BLOCK_FAMILY+36 [n] F32
+ *   _graph_outputs         MOJOLEARN_BLOCK_FAMILY+37 [n] I64
+ *   _graph_signature       MOJOLEARN_BLOCK_FAMILY+38 [n] I64
+ *   _optimizer_ints        MOJOLEARN_BLOCK_FAMILY+40 [n] I64
+ *   _optimizer_floats      MOJOLEARN_BLOCK_FAMILY+41 [n] F32
+ *   _train_counters        MOJOLEARN_BLOCK_FAMILY+42 [n] I64
+ *   _parameters            MOJOLEARN_BLOCK_FAMILY+100 [a,b] F32
+ *   _first_moments         MOJOLEARN_BLOCK_FAMILY+101 [a,b] F32
+ *   _second_moments        MOJOLEARN_BLOCK_FAMILY+102 [a,b] F32
  */
 
 #define MOJOLEARN_EST_PARTITIONEDPROGRAM "PartitionedProgram"
@@ -8383,6 +8584,21 @@
  *   close              MOJOLEARN_OP_PREDICT query 2205 admit () -> ()
  *   profile            MOJOLEARN_OP_PREDICT query 2206 admit () -> (events I64)
  * PartitionedProgram attributes:
+ *   _graph_code            MOJOLEARN_BLOCK_FAMILY+30 [n] I64
+ *   _graph_arg_offsets     MOJOLEARN_BLOCK_FAMILY+31 [n] I64
+ *   _graph_args            MOJOLEARN_BLOCK_FAMILY+32 [n] I64
+ *   _graph_int_offsets     MOJOLEARN_BLOCK_FAMILY+33 [n] I64
+ *   _graph_ints            MOJOLEARN_BLOCK_FAMILY+34 [n] I64
+ *   _graph_float_offsets   MOJOLEARN_BLOCK_FAMILY+35 [n] I64
+ *   _graph_floats          MOJOLEARN_BLOCK_FAMILY+36 [n] F32
+ *   _graph_outputs         MOJOLEARN_BLOCK_FAMILY+37 [n] I64
+ *   _graph_signature       MOJOLEARN_BLOCK_FAMILY+38 [n] I64
+ *   _optimizer_ints        MOJOLEARN_BLOCK_FAMILY+40 [n] I64
+ *   _optimizer_floats      MOJOLEARN_BLOCK_FAMILY+41 [n] F32
+ *   _train_counters        MOJOLEARN_BLOCK_FAMILY+42 [n] I64
+ *   _parameters            MOJOLEARN_BLOCK_FAMILY+100 [a,b] F32
+ *   _first_moments         MOJOLEARN_BLOCK_FAMILY+101 [a,b] F32
+ *   _second_moments        MOJOLEARN_BLOCK_FAMILY+102 [a,b] F32
  */
 
 #define MOJOLEARN_EST_BATCHSOURCE "BatchSource"
@@ -8439,6 +8655,11 @@
  * ParallelForestPredictor attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   n_estimators_          MOJOLEARN_BLOCK_FAMILY+4 scalar F64
+ *   _offsets               MOJOLEARN_BLOCK_FAMILY+9 [t] I32
+ *   _colid                 MOJOLEARN_BLOCK_FAMILY+10 [m] I32
+ *   _quesval               MOJOLEARN_BLOCK_FAMILY+11 [m] F32
+ *   _left_child            MOJOLEARN_BLOCK_FAMILY+12 [m] I32
+ *   _leaves                MOJOLEARN_BLOCK_FAMILY+13 [m,o] F32
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  */
 
@@ -8492,6 +8713,7 @@
  *   n_neighbors            MOJOLEARN_BLOCK_FAMILY+7 scalar F64
  *   metric_code_           MOJOLEARN_BLOCK_FAMILY+7 scalar F64
  *   devices                MOJOLEARN_BLOCK_FAMILY+8 [d] I64
+ *   _index_sha256          MOJOLEARN_BLOCK_FAMILY+14 scalar text
  */
 
 #define MOJOLEARN_EST_DISTRIBUTEDIVFINDEXFROMINDEX "DistributedIVFIndex.from_index"
@@ -8537,6 +8759,9 @@
  *   x_loadings_            MOJOLEARN_BLOCK_FAMILY+5 [d,c] F32
  *   y_loadings_            MOJOLEARN_BLOCK_FAMILY+6 [t,c] F32
  *   x_rotations_           MOJOLEARN_BLOCK_FAMILY+7 [d,c] F32
+ *   _x_mean                MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   _x_std                 MOJOLEARN_BLOCK_FAMILY+1 [d] F32
+ *   _y_std                 MOJOLEARN_BLOCK_FAMILY+2 [t] F32
  *   y_rotations_           MOJOLEARN_BLOCK_FAMILY+8 [t,c] F32
  *   x_scores_              MOJOLEARN_BLOCK_FAMILY+9 [n,c] F32
  *   y_scores_              MOJOLEARN_BLOCK_FAMILY+10 [n,c] F32
@@ -8575,6 +8800,9 @@
  *   x_loadings_            MOJOLEARN_BLOCK_FAMILY+5 [d,c] F32
  *   y_loadings_            MOJOLEARN_BLOCK_FAMILY+6 [t,c] F32
  *   x_rotations_           MOJOLEARN_BLOCK_FAMILY+7 [d,c] F32
+ *   _x_mean                MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   _x_std                 MOJOLEARN_BLOCK_FAMILY+1 [d] F32
+ *   _y_std                 MOJOLEARN_BLOCK_FAMILY+2 [t] F32
  *   y_rotations_           MOJOLEARN_BLOCK_FAMILY+8 [t,c] F32
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+11 [c] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -8610,6 +8838,9 @@
  *   x_loadings_            MOJOLEARN_BLOCK_FAMILY+5 [d,c] F32
  *   y_loadings_            MOJOLEARN_BLOCK_FAMILY+6 [t,c] F32
  *   x_rotations_           MOJOLEARN_BLOCK_FAMILY+7 [d,c] F32
+ *   _x_mean                MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   _x_std                 MOJOLEARN_BLOCK_FAMILY+1 [d] F32
+ *   _y_std                 MOJOLEARN_BLOCK_FAMILY+2 [t] F32
  *   y_rotations_           MOJOLEARN_BLOCK_FAMILY+8 [t,c] F32
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+11 [c] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -8754,6 +8985,7 @@
  *   n_quantiles_           MOJOLEARN_BLOCK_SCALARS scalar F64
  *   quantiles_             MOJOLEARN_BLOCK_FAMILY+2 [q,d] F32
  *   references_            MOJOLEARN_BLOCK_FAMILY+1 [q] F32
+ *   quantiles_by_column_   MOJOLEARN_BLOCK_FAMILY [m] F32
  */
 
 #define MOJOLEARN_EST_POWERTRANSFORMER "PowerTransformer"
@@ -8777,6 +9009,10 @@
  *   numeric_mode_          a constant scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   lambdas_               MOJOLEARN_BLOCK_FAMILY+2 [d] F32
+ *   scaler_mean_           MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   scaler_scale_          MOJOLEARN_BLOCK_FAMILY+1 [d] F32
+ *   anchor_                MOJOLEARN_BLOCK_FAMILY+3 [d] F32
+ *   anchor_kind_           MOJOLEARN_BLOCK_FAMILY+4 [d] F32
  */
 
 #define MOJOLEARN_EST_SIMPLEIMPUTER "SimpleImputer"
@@ -8802,6 +9038,9 @@
  *   numeric_mode_          a constant scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   statistics_            MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   fill_values_           MOJOLEARN_BLOCK_FAMILY+1 [d] F32
+ *   kept_features_         MOJOLEARN_BLOCK_FAMILY+2 [k] F32
+ *   indicator_features_    MOJOLEARN_BLOCK_FAMILY+3 [m] F32
  */
 
 #define MOJOLEARN_EST_KBINSDISCRETIZER "KBinsDiscretizer"
@@ -8885,6 +9124,8 @@
  *   numeric_mode_          a constant scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   categories_            MOJOLEARN_BLOCK_FAMILY+16 [k] F32
+ *   infrequent_groups_     MOJOLEARN_BLOCK_FAMILY+5 [g] F32
+ *   infrequent_flags_      MOJOLEARN_BLOCK_FAMILY+6 [d] F32
  */
 
 #define MOJOLEARN_EST_ONEHOTENCODER "OneHotEncoder"
@@ -8914,6 +9155,8 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   categories_            MOJOLEARN_BLOCK_FAMILY+16 [k] F32
  *   drop_idx_              MOJOLEARN_BLOCK_FAMILY+15 [d] I64
+ *   infrequent_groups_     MOJOLEARN_BLOCK_FAMILY+5 [g] F32
+ *   infrequent_flags_      MOJOLEARN_BLOCK_FAMILY+6 [d] F32
  */
 
 #define MOJOLEARN_EST_TARGETENCODER "TargetEncoder"
@@ -9212,6 +9455,9 @@
  *   state_dict         MOJOLEARN_OP_TRANSFORM query 10 () -> (seed I64, stream I64, counter I64)
  *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 11 (, *, state=null) -> (counter I64)
  * RandomStream attributes:
+ *   seed_                  MOJOLEARN_BLOCK_FAMILY+3 scalar I64
+ *   stream_                MOJOLEARN_BLOCK_FAMILY+4 scalar I64
+ *   counter_               MOJOLEARN_BLOCK_FAMILY+5 scalar I64
  */
 
 #define MOJOLEARN_EST_SOBOL "Sobol"
@@ -9450,6 +9696,7 @@
  *   numeric_mode_          a constant scalar text
  *   scores_                MOJOLEARN_BLOCK_FAMILY [d] F32
  *   pvalues_               MOJOLEARN_BLOCK_FAMILY+2 [d] F32
+ *   _support_mask          MOJOLEARN_BLOCK_FAMILY+1 [d] F32
  */
 
 #define MOJOLEARN_EST_CATEGORICALHMM "CategoricalHMM"
@@ -10248,6 +10495,7 @@
  * WaveletPacket attributes:
  *   maxlevel               MOJOLEARN_BLOCK_SCALARS scalar F64
  *   data                   MOJOLEARN_BLOCK_FAMILY [n,d] F32
+ *   _coeffs                MOJOLEARN_BLOCK_FAMILY+8 [m] F32
  */
 
 #define MOJOLEARN_EST_SPECTRALCLUSTERING "SpectralClustering"
@@ -10280,6 +10528,11 @@
  * SpectralClustering attributes:
  *   labels_                MOJOLEARN_BLOCK_FAMILY [n] I32
  *   embedding_             MOJOLEARN_BLOCK_FAMILY+1 [n,c] F32
+ *   _fit_X                 MOJOLEARN_BLOCK_FAMILY+6 [n,d] F32
+ *   eigenvalues_           MOJOLEARN_BLOCK_FAMILY+2 [c] F32
+ *   eigenvectors_          MOJOLEARN_BLOCK_FAMILY+3 [n,c] F32
+ *   degrees_               MOJOLEARN_BLOCK_FAMILY+4 [n] F32
+ *   centroids_             MOJOLEARN_BLOCK_FAMILY+5 [k,c] F32
  *   n_components_          MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_iter_assign_         MOJOLEARN_BLOCK_SCALARS scalar F64
  *   affinity_matrix_       MOJOLEARN_BLOCK_FAMILY+8 [n,m] F32
@@ -10859,6 +11112,8 @@
  *   score_                 MOJOLEARN_BLOCK_FAMILY+14 [p] F64
  *   log_likelihood_        MOJOLEARN_BLOCK_SCALARS scalar F64
  *   log_likelihood_null_   MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   _ll_answer             MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   _ll_null_answer        MOJOLEARN_BLOCK_SCALARS scalar F64
  *   AIC_partial_           MOJOLEARN_BLOCK_SCALARS scalar F64
  *   concordance_index_     MOJOLEARN_BLOCK_SCALARS scalar F64
  *   iterations_            MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -11161,6 +11416,11 @@
  *   predict_survival_function MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, return_array=true, *, numeric_mode=null) -> (survival F32[n,t])
  * RandomSurvivalForest attributes:
  *   unique_times_          MOJOLEARN_BLOCK_FAMILY [t] F32
+ *   _offsets               MOJOLEARN_BLOCK_FAMILY+1 [k] I32
+ *   _colid                 MOJOLEARN_BLOCK_FAMILY+2 [m] I32
+ *   _quesval               MOJOLEARN_BLOCK_FAMILY+3 [m] F32
+ *   _left                  MOJOLEARN_BLOCK_FAMILY+4 [m] I32
+ *   _curves                MOJOLEARN_BLOCK_FAMILY+5 [c] F32
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 
@@ -11199,6 +11459,11 @@
  *   get_depth          MOJOLEARN_OP_PREDICT query 79 () -> I64
  *   get_n_leaves       MOJOLEARN_OP_PREDICT query 80 () -> I64
  * DecisionTreeClassifier attributes:
+ *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
+ *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
+ *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
+ *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
+ *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   n_classes_             mojolearn_member_shape classes scalar I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
@@ -11242,6 +11507,11 @@
  *   get_depth          MOJOLEARN_OP_PREDICT query 79 () -> I64
  *   get_n_leaves       MOJOLEARN_OP_PREDICT query 80 () -> I64
  * DecisionTreeRegressor attributes:
+ *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
+ *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
+ *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
+ *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
+ *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
@@ -11281,6 +11551,13 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   n_trees_               MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_output_features_     MOJOLEARN_BLOCK_FAMILY+19 scalar F64
+ *   _offsets               MOJOLEARN_BLOCK_FAMILY [t] I32
+ *   _colid                 MOJOLEARN_BLOCK_FAMILY+1 [m] I32
+ *   _quesval               MOJOLEARN_BLOCK_FAMILY+2 [m] F32
+ *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
+ *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
+ *   _node_col              MOJOLEARN_BLOCK_FAMILY+17 [m] I32
+ *   _tree_base             MOJOLEARN_BLOCK_FAMILY+18 [t] I32
  *   forest_                MOJOLEARN_BLOCK_FAMILY+21 scalar I64
  */
 
@@ -11433,6 +11710,7 @@
  *   labels_                MOJOLEARN_BLOCK_FAMILY+1 [n] I32
  *   inertia_               MOJOLEARN_BLOCK_SCALARS scalar F64
  *   tree_nodes_            MOJOLEARN_BLOCK_FAMILY+3 [m,3] I32
+ *   tree_centers_          MOJOLEARN_BLOCK_FAMILY+2 [m,d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -11568,6 +11846,7 @@
  *   weights_               MOJOLEARN_BLOCK_FAMILY+8 [k] F32
  *   means_                 MOJOLEARN_BLOCK_FAMILY+9 [k,d] F32
  *   mean_precision_        MOJOLEARN_BLOCK_FAMILY+14 [k] F32
+ *   log_constants_         MOJOLEARN_BLOCK_FAMILY+16 [k] F32
  *   mean_prior_            MOJOLEARN_BLOCK_FAMILY+17 [d] F32
  *   weight_concentration_prior_ MOJOLEARN_BLOCK_SCALARS scalar F64
  *   mean_precision_prior_  MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -12225,6 +12504,12 @@
  * Isomap attributes:
  *   embedding_             MOJOLEARN_BLOCK_FAMILY+5 [n,c] F32
  *   dist_matrix_           MOJOLEARN_BLOCK_FAMILY [n,n] F32
+ *   fit_X_                 MOJOLEARN_BLOCK_FAMILY+8 [n,d] F32
+ *   K_fit_rows_            MOJOLEARN_BLOCK_FAMILY+1 [n] F32
+ *   K_fit_all_             MOJOLEARN_BLOCK_FAMILY+2 scalar F32
+ *   eigenvalues_           MOJOLEARN_BLOCK_FAMILY+3 [c] F32
+ *   Kc_                    MOJOLEARN_BLOCK_FAMILY+6 [n,n] F32
+ *   eigenvectors_scaled_   MOJOLEARN_BLOCK_FAMILY+7 [n,c] F32
  *   n_connected_components_ MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -12258,6 +12543,7 @@
  * LocallyLinearEmbedding attributes:
  *   embedding_             MOJOLEARN_BLOCK_FAMILY [n,c] F32
  *   reconstruction_error_  MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   fit_X_                 MOJOLEARN_BLOCK_FAMILY+1 [n,d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -12491,6 +12777,7 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   X_offset_              MOJOLEARN_BLOCK_FAMILY+9 [d] F32
  *   sigma_                 MOJOLEARN_BLOCK_FAMILY+11 [d,d] F32
+ *   posterior_factor_      MOJOLEARN_BLOCK_FAMILY+10 [e,d] F32
  *   X_scale_               MOJOLEARN_BLOCK_FAMILY+12 [d] F32
  */
 
@@ -12878,6 +13165,9 @@
  *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
  * LocalOutlierFactor attributes:
  *   negative_outlier_factor_ MOJOLEARN_BLOCK_FAMILY+3 [n] F32
+ *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
+ *   _distances_fit_X_      MOJOLEARN_BLOCK_FAMILY+1 [n,k] F32
+ *   _lrd                   MOJOLEARN_BLOCK_FAMILY+2 [n] F32
  *   offset_                MOJOLEARN_BLOCK_FAMILY+4 scalar F64
  *   n_neighbors_           MOJOLEARN_BLOCK_FAMILY+1 scalar I64
  *   n_samples_fit_         mojolearn_member_shape rows scalar I64
@@ -12914,6 +13204,7 @@
  *   dual_coef_             MOJOLEARN_BLOCK_FAMILY+1 [1,s] F32
  *   intercept_             MOJOLEARN_BLOCK_FAMILY+3 [1] F32
  *   offset_                MOJOLEARN_BLOCK_FAMILY+3 scalar F64
+ *   _gamma                 MOJOLEARN_BLOCK_FAMILY+3 scalar F64
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+3 scalar F64
  *   fit_status_            a constant scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -12951,6 +13242,9 @@
  * KernelPCA attributes:
  *   eigenvalues_           MOJOLEARN_BLOCK_FAMILY+1 [c] F32
  *   eigenvectors_          MOJOLEARN_BLOCK_FAMILY+2 [n,c] F32
+ *   X_fit_                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
+ *   K_fit_rows_            MOJOLEARN_BLOCK_FAMILY+3 [n] F32
+ *   K_fit_all_             MOJOLEARN_BLOCK_FAMILY+4 scalar F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -13103,6 +13397,9 @@
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * KNNImputer attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
+ *   _valid_mask            MOJOLEARN_BLOCK_FAMILY+1 [d] I32
+ *   _missing_features      MOJOLEARN_BLOCK_FAMILY+2 [m] I32
  */
 
 #define MOJOLEARN_EST_SVGP "SVGP"
@@ -13130,6 +13427,8 @@
  *   Z_                     MOJOLEARN_BLOCK_FAMILY [m,d] F32
  *   q_mu_                  MOJOLEARN_BLOCK_FAMILY+3 [m] F32
  *   q_sqrt_                MOJOLEARN_BLOCK_FAMILY+4 [m,m] F32
+ *   alpha_                 MOJOLEARN_BLOCK_FAMILY+1 [m] F32
+ *   C_                     MOJOLEARN_BLOCK_FAMILY+2 [m,m] F32
  *   elbo_                  MOJOLEARN_BLOCK_FAMILY+5 scalar F64
  *   precision_             a constant scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64

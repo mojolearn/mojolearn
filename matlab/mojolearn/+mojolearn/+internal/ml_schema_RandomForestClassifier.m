@@ -16,8 +16,8 @@ s.param_types = {'int', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float
     'int|None', 'int', 'bool', 'str|dict|None', 'float', 'float|None', 'None', 'int', 'int', 'int', 'int', ...
     'str|None', 'str', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'n_classes_', 'classes_', ...
-    'oob_score_', 'oob_decision_function_'};
+s.attributes = {'_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'fit_loop_', 'inference_engine_', 'n_features_in_', ...
+    'feature_importances_', 'n_classes_', 'classes_', 'oob_score_', 'oob_decision_function_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

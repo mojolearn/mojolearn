@@ -12,7 +12,7 @@ s.param_names = {'solver', 'shrinkage', 'priors', 'n_components', 'store_covaria
 s.param_types = {'str', 'str|float|None', 'list|None', 'int|None', 'bool', 'float', 'None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', ''};
 s.attributes = {'classes_', 'coef_', 'intercept_', 'means_', 'priors_', 'xbar_', 'scalings_', 'explained_variance_ratio_', ...
-    'covariance_', 'n_features_in_', 'numeric_mode_', '_max_components'};
+    'covariance_', 'n_features_in_', 'numeric_mode_', '_max_components', '_coef', '_inter'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'_max_components'};

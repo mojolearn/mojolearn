@@ -12,8 +12,9 @@ s.param_names = {'kernel', 'alpha', 'optimizer', 'n_restarts_optimizer', 'normal
     'random_state', 'numeric_mode', 'device'};
 s.param_types = {'estimator|None', 'float', 'str|None', 'int', 'bool', 'bool', 'None', 'int|None', 'str|None', 'str|None'};
 s.readings = {'estimator', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'X_train_', 'y_train_', 'L_', 'alpha_', 'log_marginal_likelihood_value_', 'info_', 'nb_', 'optimizer_runs_', ...
-    'n_features_in_', 'clamped_', 'n_clamped_', 'kernel_', 'input_copied_'};
+s.attributes = {'X_train_', 'y_train_', 'L_', 'alpha_', 'log_marginal_likelihood_value_', 'info_', 'nb_', '_y_train_mean', ...
+    '_y_train_std', 'alpha_used_', 'optimizer_runs_', 'n_features_in_', 'clamped_', 'n_clamped_', 'kernel_', ...
+    'input_copied_'};
 s.lists = cell(1, 0);
 s.states = {'kernel_'};
 s.as_names = {'info_', 'nb_', 'n_clamped_'};

@@ -12,7 +12,7 @@ s.param_names = {'kernel', 'degree', 'gamma', 'coef0', 'tol', 'nu', 'shrinking',
     'numeric_mode'};
 s.param_types = {'str', 'int', 'float|str', 'float', 'float', 'float', 'bool', 'float', 'bool', 'int', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'offset_', 'n_iter_', 'fit_status_', ...
+s.attributes = {'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'offset_', '_gamma', 'n_iter_', 'fit_status_', ...
     'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);

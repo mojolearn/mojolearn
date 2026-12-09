@@ -12,8 +12,8 @@ s.param_names = {'radius', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', '
     'device'};
 s.param_types = {'float', 'str|None', 'str', 'int', 'float', 'str', 'int|str|array|None', 'dict|None', 'int|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'classes_', 'n_samples_fit_', 'n_features_in_', 'effective_metric_', 'effective_metric_params_', 'outputs_2d_', ...
-    'outlier_label_'};
+s.attributes = {'classes_', 'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'effective_metric_', ...
+    'effective_metric_params_', 'outputs_2d_', 'outlier_label_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'outputs_2d_'};

@@ -13,7 +13,8 @@ s.param_names = {'n_estimators', 'max_samples', 'max_depth', 'max_features', 'bo
 s.param_types = {'int', 'str|int|float', 'int|None', 'int|float', 'bool', 'str|float', 'int|None', 'bool', 'None', 'bool', ...
     'None', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'offset_', 'max_samples_', 'n_features_in_', 'fit_loop_'};
+s.attributes = {'_offsets', '_feature', '_threshold', '_left', '_right', 'offset_', 'max_samples_', 'n_features_in_', ...
+    'fit_loop_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'max_samples_'};

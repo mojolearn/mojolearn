@@ -88,6 +88,23 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RNNClassifier.hidden_sequence: takes X of shape [n,t,f]
    RNNClassifier.step: takes X of shape [n,t,f]
    MCMC.fit: a method without X: Mojo's method forms take X (List[Float32])
+   MCMC.draws_x_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.draws_coef_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.draws_intercept_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.draws_sigma_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.draws_mu_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.draws_tau_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.draws_theta_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.draws_eta_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.draws_theta_0_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.draws_theta_1_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.draws_theta_2_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.draws_theta_3_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.extra_diverging_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.extra_accept_prob_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.extra_potential_energy_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.extra_num_steps_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   MCMC.extra_tree_depth_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    CoxTimeVaryingFitter.fit: the keywords fit_options have no Mojo form here
    LogisticRegressionPropensityModel.fit_predict: call form "result" (p): takes y: the Mojo call_named wrapper passes X only
    IPWEstimator.estimate_ate: call form "result" (effect, lower, upper): takes y: the Mojo call_named wrapper passes X only
@@ -272,6 +289,10 @@ One public call is one member operation (serial by nature; the member's RUN is p
    MixedGLM.groups_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    GaussianMixture.bic: a scalar query: no Member call for it
    GaussianMixture.aic: a scalar query: no Member call for it
+   KNeighborsClassifier._y: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   KNeighborsRegressor._y: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   RadiusNeighborsClassifier._y: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   RadiusNeighborsRegressor._y: a text attribute (or one whose dtype the read decides): no Member accessor for it
    NonlinearMixedEffects.predict: its keywords AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, kind are not offered (the core's defaults hold)
    NonlinearMixedEffects.simulate: its keywords AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed, n_replicates are not offered (the core's defaults hold)
    NonlinearMixedEffects.nm_parameter_names_: a text attribute (or one whose dtype the read decides): no Member accessor for it
@@ -902,7 +923,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 423197716306012223
+comptime MOJO_API_SCHEMA_HASH = 474201945836138707
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -2360,6 +2381,14 @@ struct ComBat(Movable):
     def feature_columns_(self) raises -> List[Float64]:
         """Positions of the harmonized feature columns in the table (shape [d], I64)."""
         return self.member.attribute_as_f64(String("feature_columns_"))
+
+    def categorical_levels_(self) raises -> List[Float64]:
+        """The levels of each categorical covariate seen at fit, flat (shape [l], F64)."""
+        return self.member.attribute_f64(String("categorical_levels_"))
+
+    def categorical_level_counts_(self) raises -> List[Float64]:
+        """How many levels each categorical covariate has (shape [c], I64)."""
+        return self.member.attribute_as_f64(String("categorical_level_counts_"))
 
     def mod_mean_(self) raises -> List[Float64]:
         """The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows) (shape [n,d], F64)."""
@@ -3969,6 +3998,18 @@ struct SplitConformalClassifier(Movable):
         """[rank, extents...] of conformity_scores_ as this fit's settings shape it."""
         return self.member.attribute_shape(String("conformity_scores_"))
 
+    def quantiles_(self) raises -> List[Float64]:
+        """The conformalized score quantile of each confidence level (shape [q], F64)."""
+        return self.member.attribute_f64(String("quantiles_"))
+
+    def randomized_quantiles_(self) raises -> List[Float64]:
+        """The randomized-score quantile of each confidence level (empty when not randomized) (shape [q], F64)."""
+        return self.member.attribute_f64(String("randomized_quantiles_"))
+
+    def k_reg_(self) raises -> List[Float64]:
+        """The regularization rank of each confidence level (RAPS; empty otherwise) (shape [q], F64)."""
+        return self.member.attribute_f64(String("k_reg_"))
+
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
         """A fitted SplitConformalClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
@@ -4799,6 +4840,14 @@ struct EmpiricalCovariance(Movable):
         """The pseudo-inverse of covariance_ (None when store_precision is False) (shape [d,d], F32)."""
         return self.member.attribute_f32(String("precision_"))
 
+    def covariance_eigenvalues_(self) raises -> List[Float32]:
+        """The eigenvalues of covariance_, which score's log-determinant uses (shape [d], F32)."""
+        return self.member.attribute_f32(String("covariance_eigenvalues_"))
+
+    def precision_pinv_(self) raises -> List[Float32]:
+        """The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use (shape [d,d], F32)."""
+        return self.member.attribute_f32(String("precision_pinv_"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -4891,6 +4940,14 @@ struct ShrunkCovariance(Movable):
         """The pseudo-inverse of covariance_ (None when store_precision is False) (shape [d,d], F32)."""
         return self.member.attribute_f32(String("precision_"))
 
+    def covariance_eigenvalues_(self) raises -> List[Float32]:
+        """The eigenvalues of covariance_, which score's log-determinant uses (shape [d], F32)."""
+        return self.member.attribute_f32(String("covariance_eigenvalues_"))
+
+    def precision_pinv_(self) raises -> List[Float32]:
+        """The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use (shape [d,d], F32)."""
+        return self.member.attribute_f32(String("precision_pinv_"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -4982,6 +5039,14 @@ struct LedoitWolf(Movable):
     def precision_(self) raises -> List[Float32]:
         """The pseudo-inverse of covariance_ (None when store_precision is False) (shape [d,d], F32)."""
         return self.member.attribute_f32(String("precision_"))
+
+    def covariance_eigenvalues_(self) raises -> List[Float32]:
+        """The eigenvalues of covariance_, which score's log-determinant uses (shape [d], F32)."""
+        return self.member.attribute_f32(String("covariance_eigenvalues_"))
+
+    def precision_pinv_(self) raises -> List[Float32]:
+        """The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use (shape [d,d], F32)."""
+        return self.member.attribute_f32(String("precision_pinv_"))
 
     def shrinkage_(self) raises -> Float64:
         """The Ledoit-Wolf shrinkage coefficient in [0, 1] (shape scalar, F64)."""
@@ -5076,6 +5141,14 @@ struct OAS(Movable):
     def precision_(self) raises -> List[Float32]:
         """The pseudo-inverse of covariance_ (None when store_precision is False) (shape [d,d], F32)."""
         return self.member.attribute_f32(String("precision_"))
+
+    def covariance_eigenvalues_(self) raises -> List[Float32]:
+        """The eigenvalues of covariance_, which score's log-determinant uses (shape [d], F32)."""
+        return self.member.attribute_f32(String("covariance_eigenvalues_"))
+
+    def precision_pinv_(self) raises -> List[Float32]:
+        """The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use (shape [d,d], F32)."""
+        return self.member.attribute_f32(String("precision_pinv_"))
 
     def shrinkage_(self) raises -> Float64:
         """The OAS shrinkage coefficient in [0, 1] (shape scalar, F64)."""
@@ -5578,6 +5651,26 @@ struct ParallelByteLanguageModelTrainer(Movable):
         """True when the trainer folds on the device (opens the session, as Python's property) (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("has_device_fold"))[0]
 
+    def _parameters(self) raises -> List[Float32]:
+        """The flat model parameters, float32 (state_dict's parameters at rank 0) (shape [n], F32)."""
+        return self.member.attribute_f32(String("_parameters"))
+
+    def _m(self) raises -> List[Float32]:
+        """The optimizer's first moment, float32 (state_dict's m at rank 0) (shape [n], F32)."""
+        return self.member.attribute_f32(String("_m"))
+
+    def _v(self) raises -> List[Float32]:
+        """The optimizer's second moment, float32 (state_dict's v at rank 0) (shape [n], F32)."""
+        return self.member.attribute_f32(String("_v"))
+
+    def _flags(self) raises -> List[Float64]:
+        """The per-tensor flags, int32 (state_dict's flags at rank 0) (shape [t], I32)."""
+        return self.member.attribute_as_f64(String("_flags"))
+
+    def _lr(self) raises -> Float64:
+        """The float32 learning rate the next step uses (after set_lr) (shape scalar, F64)."""
+        return self.member.attribute_float(String("_lr"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ParallelByteLanguageModelTrainer of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -5707,6 +5800,26 @@ struct Worker(Movable):
     def retain_gradients(self) raises -> Float64:
         """The retain_gradients setting the worker was made with (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("retain_gradients"))[0]
+
+    def _parameters(self) raises -> List[Float32]:
+        """The flat model parameters of the worker's trainer, float32 (shape [n], F32)."""
+        return self.member.attribute_f32(String("_parameters"))
+
+    def _m(self) raises -> List[Float32]:
+        """The optimizer's first moment of the worker's trainer, float32 (shape [n], F32)."""
+        return self.member.attribute_f32(String("_m"))
+
+    def _v(self) raises -> List[Float32]:
+        """The optimizer's second moment of the worker's trainer, float32 (shape [n], F32)."""
+        return self.member.attribute_f32(String("_v"))
+
+    def _flags(self) raises -> List[Float64]:
+        """The per-tensor flags of the worker's trainer, int32 (shape [t], I32)."""
+        return self.member.attribute_as_f64(String("_flags"))
+
+    def _lr(self) raises -> Float64:
+        """The float32 learning rate the worker's trainer uses next (shape scalar, F64)."""
+        return self.member.attribute_float(String("_lr"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Worker of the same parameters."""
@@ -6094,6 +6207,38 @@ struct DARTRegressor(Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
+    def _offsets(self) raises -> List[Float64]:
+        """The members' tree offsets (int32) (shape [w], I32)."""
+        return self.member.attribute_as_f64(String("_offsets"))
+
+    def _colid(self) raises -> List[Float64]:
+        """Each node's split feature (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_colid"))
+
+    def _quesval(self) raises -> List[Float32]:
+        """Each node's split threshold (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_quesval"))
+
+    def _left_child(self) raises -> List[Float64]:
+        """Each node's left child (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_left_child"))
+
+    def _leaves(self) raises -> List[Float32]:
+        """The members' leaves (float32) (shape [l], F32)."""
+        return self.member.attribute_f32(String("_leaves"))
+
+    def _values(self) raises -> List[Float32]:
+        """The members' leaf values (float32) (shape [v], F32)."""
+        return self.member.attribute_f32(String("_values"))
+
+    def _members(self) raises -> List[Float64]:
+        """Each member's arena starts and counts, features, trees and outputs (float64) (shape [r,u], F64)."""
+        return self.member.attribute_f64(String("_members"))
+
+    def _tree_coefs(self) raises -> List[Float64]:
+        """Each tree's coefficient (float64) (shape [t], F64)."""
+        return self.member.attribute_f64(String("_tree_coefs"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -6255,6 +6400,38 @@ struct DARTClassifier(Movable):
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows))
+
+    def _offsets(self) raises -> List[Float64]:
+        """The members' tree offsets (int32) (shape [w], I32)."""
+        return self.member.attribute_as_f64(String("_offsets"))
+
+    def _colid(self) raises -> List[Float64]:
+        """Each node's split feature (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_colid"))
+
+    def _quesval(self) raises -> List[Float32]:
+        """Each node's split threshold (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_quesval"))
+
+    def _left_child(self) raises -> List[Float64]:
+        """Each node's left child (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_left_child"))
+
+    def _leaves(self) raises -> List[Float32]:
+        """The members' leaves (float32) (shape [l], F32)."""
+        return self.member.attribute_f32(String("_leaves"))
+
+    def _values(self) raises -> List[Float32]:
+        """The members' leaf values (float32) (shape [v], F32)."""
+        return self.member.attribute_f32(String("_values"))
+
+    def _members(self) raises -> List[Float64]:
+        """Each member's arena starts and counts, features, trees and outputs (float64) (shape [r,u], F64)."""
+        return self.member.attribute_f64(String("_members"))
+
+    def _tree_coefs(self) raises -> List[Float64]:
+        """Each tree's coefficient (float64) (shape [t], F64)."""
+        return self.member.attribute_f64(String("_tree_coefs"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -6670,6 +6847,14 @@ struct KernelDensity(Movable):
         """Number of training rows (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
 
+    def _fit_X(self) raises -> List[Float32]:
+        """The training rows the density is built on (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
+
+    def _sample_weight(self) raises -> List[Float32]:
+        """The training weights (empty when fit had none) (shape [n], F32)."""
+        return self.member.attribute_f32(String("_sample_weight"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -7005,6 +7190,14 @@ struct LinearDiscriminantAnalysis(Movable):
         """Number of output columns of transform (scikit-learn's private _max_components) (shape scalar, I64)."""
         return self.member.attribute_int(String("_max_components"))
 
+    def _coef(self) raises -> List[Float32]:
+        """The per-class decision weights predict uses (scikit-learn's private form) (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("_coef"))
+
+    def _inter(self) raises -> List[Float32]:
+        """The per-class decision intercepts predict uses (shape [k], F32)."""
+        return self.member.attribute_f32(String("_inter"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted LinearDiscriminantAnalysis of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -7168,6 +7361,14 @@ struct QuadraticDiscriminantAnalysis(Movable):
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
+
+    def _rot(self) raises -> List[Float32]:
+        """The per-class whitening rotations predict uses (shape [k,e], F32)."""
+        return self.member.attribute_f32(String("_rot"))
+
+    def _logc(self) raises -> List[Float32]:
+        """The per-class log normalising constants predict uses (shape [k], F32)."""
+        return self.member.attribute_f32(String("_logc"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted QuadraticDiscriminantAnalysis of the same parameters."""
@@ -8369,6 +8570,14 @@ struct IterativeImputer(Movable):
         """Imputer used for the initial fill: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("initial_imputer_"), item)
 
+    def _steps(self) raises -> List[Float32]:
+        """The fitted imputation steps of the built-in estimator: per step its feature, coefficients and intercept, and with sample_posterior its neighbours and posterior words (shape [k], F32)."""
+        return self.member.attribute_f32(String("_steps"))
+
+    def _fit_words(self) raises -> List[Float64]:
+        """The fitted column lists, bounds and the supplied estimator's step records, each list led by its count (shape [k], F64)."""
+        return self.member.attribute_f64(String("_fit_words"))
+
     def numeric_mode_(self) raises -> String:
         """Numeric mode the estimator was fitted in (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
@@ -8553,6 +8762,10 @@ struct VotingClassifier(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    def _vote_form(self) raises -> List[Float64]:
+        """The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights (shape [w], F64)."""
+        return self.member.attribute_f64(String("_vote_form"))
+
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
         """A fitted VotingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
@@ -8678,6 +8891,10 @@ struct VotingRegressor(Movable):
     def n_features_in_(self) raises -> Int:
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
+
+    def _vote_form(self) raises -> List[Float64]:
+        """The members' weights: 0, the weight count, then the weights (shape [w], F64)."""
+        return self.member.attribute_f64(String("_vote_form"))
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -8854,6 +9071,10 @@ struct StackingClassifier(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    def _vote_form(self) raises -> List[Float64]:
+        """1 when passthrough is on (else 0), then the weight count and weights (none for a stack) (shape [w], F64)."""
+        return self.member.attribute_f64(String("_vote_form"))
+
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
         """A fitted StackingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
@@ -8980,6 +9201,10 @@ struct StackingRegressor(Movable):
     def n_features_in_(self) raises -> Int:
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
+
+    def _vote_form(self) raises -> List[Float64]:
+        """1 when passthrough is on (else 0), then the weight count and weights (none for a stack) (shape [w], F64)."""
+        return self.member.attribute_f64(String("_vote_form"))
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -9245,6 +9470,10 @@ struct CalibratedClassifierCV(Movable):
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    def calibrators_(self) raises -> List[Float64]:
+        """Every kept pair's calibrator words, flat (shape [w], F64)."""
+        return self.member.attribute_f64(String("calibrators_"))
+
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
         """A fitted CalibratedClassifierCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
@@ -9460,6 +9689,10 @@ struct MultiOutputClassifier(Movable):
     def n_features_in_(self) raises -> Int:
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
+
+    def n_classes_per_output_(self) raises -> List[Float64]:
+        """The number of classes of each output column (shape [t], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_per_output_"))
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -10070,6 +10303,26 @@ struct ExtraTreesClassifier(Movable):
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
+    def _offsets(self) raises -> List[Float64]:
+        """Each tree's first node (trees + 1 values, int32) (shape [t], I32)."""
+        return self.member.attribute_as_f64(String("_offsets"))
+
+    def _colid(self) raises -> List[Float64]:
+        """Each node's split feature (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_colid"))
+
+    def _quesval(self) raises -> List[Float32]:
+        """Each node's split threshold (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_quesval"))
+
+    def _left_child(self) raises -> List[Float64]:
+        """Each node's left child (int32; a leaf has none) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_left_child"))
+
+    def _leaves(self) raises -> List[Float32]:
+        """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
+        return self.member.attribute_f32(String("_leaves"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -10230,6 +10483,26 @@ struct ExtraTreesRegressor(Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def _offsets(self) raises -> List[Float64]:
+        """Each tree's first node (trees + 1 values, int32) (shape [t], I32)."""
+        return self.member.attribute_as_f64(String("_offsets"))
+
+    def _colid(self) raises -> List[Float64]:
+        """Each node's split feature (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_colid"))
+
+    def _quesval(self) raises -> List[Float32]:
+        """Each node's split threshold (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_quesval"))
+
+    def _left_child(self) raises -> List[Float64]:
+        """Each node's left child (int32; a leaf has none) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_left_child"))
+
+    def _leaves(self) raises -> List[Float32]:
+        """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
+        return self.member.attribute_f32(String("_leaves"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -10702,6 +10975,14 @@ struct ARIMA(Movable):
         """This estimator over a state the core made and named ARIMA (`load`, `clone`)."""
         self.member = wrapped^
 
+    def y_(self) raises -> List[Float32]:
+        """The fitted series, one row per series (shape [s,o], F32)."""
+        return self.member.attribute_f32(String("y_"))
+
+    def exog_(self) raises -> List[Float32]:
+        """The fitted exogenous regressors (empty when fit had none) (shape [r,e], F32)."""
+        return self.member.attribute_f32(String("exog_"))
+
     def params_(self) raises -> List[Float32]:
         """Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2 (shape [s,p], F32)."""
         return self.member.attribute_f32(String("params_"))
@@ -10875,6 +11156,10 @@ struct AutoTheta(Movable):
             values.append(named_int(h.value()))
         return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
+    def y_(self) raises -> List[Float32]:
+        """The fitted series, one row per series (shape [s,o], F32)."""
+        return self.member.attribute_f32(String("y_"))
+
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
@@ -10951,6 +11236,10 @@ struct Theta(Movable):
             keys.append(String("h"))
             values.append(named_int(h.value()))
         return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def y_(self) raises -> List[Float32]:
+        """The fitted series, one row per series (shape [s,o], F32)."""
+        return self.member.attribute_f32(String("y_"))
 
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
@@ -11029,6 +11318,10 @@ struct OptimizedTheta(Movable):
             values.append(named_int(h.value()))
         return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
+    def y_(self) raises -> List[Float32]:
+        """The fitted series, one row per series (shape [s,o], F32)."""
+        return self.member.attribute_f32(String("y_"))
+
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
@@ -11106,6 +11399,10 @@ struct DynamicTheta(Movable):
             values.append(named_int(h.value()))
         return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
+    def y_(self) raises -> List[Float32]:
+        """The fitted series, one row per series (shape [s,o], F32)."""
+        return self.member.attribute_f32(String("y_"))
+
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
         return self.member.attribute_f32(String("info_"))
@@ -11182,6 +11479,10 @@ struct DynamicOptimizedTheta(Movable):
             keys.append(String("h"))
             values.append(named_int(h.value()))
         return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def y_(self) raises -> List[Float32]:
+        """The fitted series, one row per series (shape [s,o], F32)."""
+        return self.member.attribute_f32(String("y_"))
 
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM") (shape [s,8], F32)."""
@@ -11262,6 +11563,10 @@ struct ETS(Movable):
             values.append(named_int(h.value()))
         return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
+    def y_(self) raises -> List[Float32]:
+        """The fitted series, one row per series (shape [s,o], F32)."""
+        return self.member.attribute_f32(String("y_"))
+
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary (shape [s,10], F32)."""
         return self.member.attribute_f32(String("info_"))
@@ -11340,6 +11645,10 @@ struct DampedETS(Movable):
             keys.append(String("h"))
             values.append(named_int(h.value()))
         return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def y_(self) raises -> List[Float32]:
+        """The fitted series, one row per series (shape [s,o], F32)."""
+        return self.member.attribute_f32(String("y_"))
 
     def info_(self) raises -> List[Float32]:
         """Per-series fit summary (shape [s,10], F32)."""
@@ -11659,6 +11968,14 @@ struct GARCH(Movable):
     def n_iter_(self) raises -> List[Float64]:
         """Nelder-Mead iterations used per series (shape [s], I64)."""
         return self.member.attribute_as_f64(String("n_iter_"))
+
+    def y_(self) raises -> List[Float32]:
+        """The fitted series, one row per series (shape [s,o], F32)."""
+        return self.member.attribute_f32(String("y_"))
+
+    def forecast_(self) raises -> List[Float32]:
+        """The variance forecast the fit stored, series by horizon (shape [s,h], F32)."""
+        return self.member.attribute_f32(String("forecast_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted GARCH of the same parameters."""
@@ -12122,6 +12439,10 @@ struct AutoARIMA(Movable):
         """Information criterion of the chosen order. Set by search (shape [s], F64)."""
         return self.member.attribute_f64(String("ic_"))
 
+    def models_state_(self) raises -> List[Float32]:
+        """The fitted models' series and parameters, model by model, flat (shape [m], F32)."""
+        return self.member.attribute_f32(String("models_state_"))
+
     def models(self) raises -> List[Float64]:
         """Distinct chosen models, one row (p, d, q, P, D, Q, s, k) each, in the order they were tried (shape [m,c], I64)."""
         return self.member.attribute_as_f64(String("models"))
@@ -12329,6 +12650,26 @@ struct RandomForestClassifier(Movable):
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
+    def _offsets(self) raises -> List[Float64]:
+        """Each tree's first node (trees + 1 values, int32) (shape [t], I32)."""
+        return self.member.attribute_as_f64(String("_offsets"))
+
+    def _colid(self) raises -> List[Float64]:
+        """Each node's split feature (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_colid"))
+
+    def _quesval(self) raises -> List[Float32]:
+        """Each node's split threshold (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_quesval"))
+
+    def _left_child(self) raises -> List[Float64]:
+        """Each node's left child (int32; a leaf has none) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_left_child"))
+
+    def _leaves(self) raises -> List[Float32]:
+        """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
+        return self.member.attribute_f32(String("_leaves"))
+
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
         """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
         var v = self.member.attribute_as_f64(String("fit_loop_"))
@@ -12516,6 +12857,26 @@ struct RandomForestRegressor(Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def _offsets(self) raises -> List[Float64]:
+        """Each tree's first node (trees + 1 values, int32) (shape [t], I32)."""
+        return self.member.attribute_as_f64(String("_offsets"))
+
+    def _colid(self) raises -> List[Float64]:
+        """Each node's split feature (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_colid"))
+
+    def _quesval(self) raises -> List[Float32]:
+        """Each node's split threshold (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_quesval"))
+
+    def _left_child(self) raises -> List[Float64]:
+        """Each node's left child (int32; a leaf has none) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_left_child"))
+
+    def _leaves(self) raises -> List[Float32]:
+        """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
+        return self.member.attribute_f32(String("_leaves"))
 
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
         """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
@@ -14841,6 +15202,18 @@ struct GaussianProcessRegressor(Movable):
         """The Cholesky panel width used (shape scalar, I64)."""
         return self.member.attribute_int(String("nb_"))
 
+    def _y_train_mean(self) raises -> Float64:
+        """The training target mean predict adds back (0 unless normalize_y) (shape scalar, F64)."""
+        return self.member.attribute_float(String("_y_train_mean"))
+
+    def _y_train_std(self) raises -> Float64:
+        """The training target scale predict applies (1 unless normalize_y) (shape scalar, F64)."""
+        return self.member.attribute_float(String("_y_train_std"))
+
+    def alpha_used_(self) raises -> Float64:
+        """The value added to the kernel diagonal that the fit used (shape scalar, F64)."""
+        return self.member.attribute_float(String("alpha_used_"))
+
     def optimizer_runs_(self) raises -> List[Tuple[Int, Int, Int, Float64]]:
         """One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run (Python's list of tuples, one per row, their items in their types)."""
         var v = self.member.attribute_as_f64(String("optimizer_runs_"))
@@ -16178,6 +16551,38 @@ struct HDBSCAN(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    def _raw_data(self) raises -> List[Float32]:
+        """The training rows (prediction_data=True) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_raw_data"))
+
+    def condensed_parents_(self) raises -> List[Float64]:
+        """The condensed tree's parent of each edge (prediction_data=True) (shape [e], I32)."""
+        return self.member.attribute_as_f64(String("condensed_parents_"))
+
+    def condensed_lambdas_(self) raises -> List[Float32]:
+        """The condensed tree's lambda of each edge (prediction_data=True) (shape [e], F32)."""
+        return self.member.attribute_f32(String("condensed_lambdas_"))
+
+    def exemplars_(self) raises -> List[Float64]:
+        """The exemplar rows of the selected clusters (prediction_data=True) (shape [x], I32)."""
+        return self.member.attribute_as_f64(String("exemplars_"))
+
+    def deaths_(self) raises -> List[Float32]:
+        """Each cluster's death lambda (prediction_data=True) (shape [c], F32)."""
+        return self.member.attribute_f32(String("deaths_"))
+
+    def selected_clusters_(self) raises -> List[Float64]:
+        """The selected clusters (prediction_data=True) (shape [s], I32)."""
+        return self.member.attribute_as_f64(String("selected_clusters_"))
+
+    def exemplar_label_offsets_(self) raises -> List[Float64]:
+        """Where each cluster's exemplars start in exemplars_ (prediction_data=True) (shape [o], I32)."""
+        return self.member.attribute_as_f64(String("exemplar_label_offsets_"))
+
+    def index_into_children_(self) raises -> List[Float64]:
+        """Each tree node's index into the condensed tree's children (prediction_data=True) (shape [e], I32)."""
+        return self.member.attribute_as_f64(String("index_into_children_"))
+
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
         """A fitted HDBSCAN from a model file's bytes (format mojolearn-hdbscan-2) (`save`, or the Python package's save); a file of another class is refused in words."""
@@ -16281,6 +16686,10 @@ struct AgglomerativeClustering(Movable):
     def children_(self) raises -> List[Float64]:
         """The merges, one per row (shape [m,2], I32)."""
         return self.member.attribute_as_f64(String("children_"))
+
+    def _fit_X(self) raises -> List[Float32]:
+        """The reference rows predict compares against (empty when none are kept) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
 
     def distances_(self) raises -> List[Float32]:
         """Merge distances (with `distance_threshold` or `compute_distances`) (shape [m], F32)."""
@@ -16413,6 +16822,26 @@ struct IsolationForest(Movable):
         var out = List[Int32](unsafe_uninit_length=size[0] * size[1])
         self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, size[0], size[1], MEMBER_I32))
         return out^
+
+    def _offsets(self) raises -> List[Float64]:
+        """Each tree's first node (trees + 1 values, int32) (shape [t], I32)."""
+        return self.member.attribute_as_f64(String("_offsets"))
+
+    def _feature(self) raises -> List[Float64]:
+        """Each node's split feature (int32; negative marks a leaf) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_feature"))
+
+    def _threshold(self) raises -> List[Float32]:
+        """Each node's split threshold, or a leaf's path length (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_threshold"))
+
+    def _left(self) raises -> List[Float64]:
+        """Each node's left child (int32, tree-local) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_left"))
+
+    def _right(self) raises -> List[Float64]:
+        """Each node's right child (int32, tree-local) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_right"))
 
     def offset_(self) raises -> Float64:
         """Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores (shape scalar, F64)."""
@@ -16979,6 +17408,10 @@ struct SVC(Movable):
         """Platt sigmoid offset per class pair, when probability=True (shape [m], F64)."""
         return self.member.attribute_f64(String("probB_"))
 
+    def _gamma(self) raises -> Float64:
+        """The kernel coefficient the fit used (gamma='scale' and 'auto' resolved) (shape scalar, F64)."""
+        return self.member.attribute_float(String("_gamma"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen during fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -17115,6 +17548,10 @@ struct SVR(Movable):
     def n_iter_(self) raises -> Int:
         """Inner SMO iterations (shape scalar, I32)."""
         return self.member.attribute_int(String("n_iter_"))
+
+    def _gamma(self) raises -> Float64:
+        """The kernel coefficient the fit used (gamma='scale' and 'auto' resolved) (shape scalar, F64)."""
+        return self.member.attribute_float(String("_gamma"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during fit (shape scalar, I64)."""
@@ -19587,6 +20024,10 @@ struct Checkpoint(Movable):
         """The directory the checkpoint's files are in (UTF-8 text)."""
         return self.member.attribute_text(String("root"))
 
+    def _content_sha256(self) raises -> String:
+        """SHA-256 hex digest of the checkpoint's content: the SHA-256 of the concatenated hex SHA-256 of each shard file, in shard order (UTF-8 text)."""
+        return self.member.attribute_text(String("_content_sha256"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Checkpoint of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -19699,6 +20140,10 @@ struct SafetensorsFile(Movable):
     def path(self) raises -> String:
         """The file's path (UTF-8 text)."""
         return self.member.attribute_text(String("path"))
+
+    def _content_sha256(self) raises -> String:
+        """SHA-256 hex digest of the file's bytes (header and data) (UTF-8 text)."""
+        return self.member.attribute_text(String("_content_sha256"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SafetensorsFile of the same parameters."""
@@ -19872,6 +20317,10 @@ struct Tokenizer(Movable):
     def n_ranks(self) raises -> Int:
         """The ranks (shape scalar, I64)."""
         return self.member.attribute_int(String("n_ranks"))
+
+    def fingerprint_(self) raises -> String:
+        """The tokenizer's fingerprint (its rank table's identity) (UTF-8 text)."""
+        return self.member.attribute_text(String("fingerprint_"))
 
     def bos_token_id(self) raises -> Int:
         """The BOS id, or None (shape scalar, I64)."""
@@ -20773,6 +21222,10 @@ struct TokenizedCorpus(Movable):
         """The parsed token manifest (its JSON text)."""
         return self.member.attribute_text(String("manifest"))
 
+    def _content_sha256(self) raises -> String:
+        """SHA-256 hex digest of the token file (tokens.i32) the manifest pins (UTF-8 text)."""
+        return self.member.attribute_text(String("_content_sha256"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted TokenizedCorpus of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -21318,6 +21771,10 @@ struct UMAP(Movable):
     def embedding_(self) raises -> List[Float32]:
         """The embedding of the training rows (shape [n,c], F32)."""
         return self.member.attribute_f32(String("embedding_"))
+
+    def _raw_data(self) raises -> List[Float32]:
+        """The training rows transform embeds new rows against (umap-learn's private _raw_data) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_raw_data"))
 
     def a_(self) raises -> Float64:
         """Curve parameter a the layout used (given, or derived from min_dist and spread) (shape scalar, F64)."""
@@ -22331,6 +22788,10 @@ struct GaussianMixture(Movable):
         """Log-determinant of each precision Cholesky factor (shape [k], F32)."""
         return self.member.attribute_f32(String("log_det_chol_"))
 
+    def log_constants_(self) raises -> List[Float32]:
+        """Each component's log-probability constant (the option route only) (shape [k], F32)."""
+        return self.member.attribute_f32(String("log_constants_"))
+
     def n_iter_(self) raises -> Int:
         """Number of EM iterations run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
@@ -22948,6 +23409,10 @@ struct GaussianNB(Movable):
         """Smoothed variance of each feature per class (shape [k,d], F32)."""
         return self.member.attribute_f32(String("var_"))
 
+    def _const(self) raises -> List[Float32]:
+        """The per-class log normalising constant of the joint likelihood (shape [k], F32)."""
+        return self.member.attribute_f32(String("_const"))
+
     def epsilon_(self) raises -> Float64:
         """Value added to the variances (shape scalar, F64)."""
         return self.member.attribute_float(String("epsilon_"))
@@ -23327,6 +23792,14 @@ struct BernoulliNB(Movable):
     def feature_log_prob_(self) raises -> List[Float32]:
         """Smoothed log probability that each feature is 1 given the class (shape [k,d], F32)."""
         return self.member.attribute_f32(String("feature_log_prob_"))
+
+    def _w(self) raises -> List[Float32]:
+        """The per-class linear weights of the joint log likelihood (shape [k,d], F32)."""
+        return self.member.attribute_f32(String("_w"))
+
+    def _bias(self) raises -> List[Float32]:
+        """The per-class bias of the joint log likelihood (shape [k], F32)."""
+        return self.member.attribute_f32(String("_bias"))
 
     def n_features_in_(self) raises -> Int:
         """Number of columns seen in fit (shape scalar, I64)."""
@@ -23847,6 +24320,10 @@ struct NearestNeighbors(Movable):
         """Number of fitted samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
 
+    def _fit_X(self) raises -> List[Float32]:
+        """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -24039,6 +24516,10 @@ struct KNeighborsClassifier(Movable):
         """Number of training samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
 
+    def _fit_X(self) raises -> List[Float32]:
+        """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -24199,6 +24680,10 @@ struct KNeighborsRegressor(Movable):
         """Number of training samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
 
+    def _fit_X(self) raises -> List[Float32]:
+        """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -24307,6 +24792,10 @@ struct RadiusNeighbors(Movable):
     def n_samples_fit_(self) raises -> Int:
         """Number of fitted samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
+
+    def _fit_X(self) raises -> List[Float32]:
+        """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
@@ -24484,6 +24973,10 @@ struct RadiusNeighborsClassifier(Movable):
         """Number of training samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
 
+    def _fit_X(self) raises -> List[Float32]:
+        """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -24625,6 +25118,10 @@ struct RadiusNeighborsRegressor(Movable):
     def n_samples_fit_(self) raises -> Int:
         """Number of training samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
+
+    def _fit_X(self) raises -> List[Float32]:
+        """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
@@ -24985,6 +25482,10 @@ struct NonlinearMixedEffects(Movable):
         """Final OMEGA (shape [q,q], F64)."""
         return self.member.attribute_f64(String("omega_"))
 
+    def phi_(self) raises -> List[Float64]:
+        """The fitted outer parameters of the estimation (Python's _nlme_phi) (shape [k], F64)."""
+        return self.member.attribute_f64(String("phi_"))
+
     def omega_se_(self) raises -> List[Float64]:
         """Standard errors of OMEGA (NaN off its parameters) (shape [q,q], F64)."""
         return self.member.attribute_f64(String("omega_se_"))
@@ -25272,6 +25773,14 @@ struct Mamba1Block(Movable):
         """2 * d_model (shape scalar, I64)."""
         return self.member.attribute_int(String("d_inner"))
 
+    def weights_(self, item: Int) raises -> List[Float64]:
+        """The block's weights in state_dict order, one array per item: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("weights_"), item)
+
+    def weights__count(self) raises -> Int:
+        """The item count of weights_."""
+        return self.member.attribute_items(String("weights_"))
+
     def dt_rank(self) raises -> Int:
         """ceil(d_model / 16) (shape scalar, I64)."""
         return self.member.attribute_int(String("dt_rank"))
@@ -25373,6 +25882,14 @@ struct Mamba2Block(Movable):
     def d_model(self) raises -> Int:
         """Model dimension, read from block_norm.weight (shape scalar, I64)."""
         return self.member.attribute_int(String("d_model"))
+
+    def weights_(self, item: Int) raises -> List[Float64]:
+        """The block's weights in state_dict order, one array per item: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("weights_"), item)
+
+    def weights__count(self) raises -> Int:
+        """The item count of weights_."""
+        return self.member.attribute_items(String("weights_"))
 
     def h_last_(self) raises -> List[Float32]:
         """The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state (shape [n], F32)."""
@@ -25478,6 +25995,14 @@ struct Mamba3Block(Movable):
     def d_model(self) raises -> Int:
         """Model dimension, read from block_norm.weight (shape scalar, I64)."""
         return self.member.attribute_int(String("d_model"))
+
+    def weights_(self, item: Int) raises -> List[Float64]:
+        """The block's weights in state_dict order, one array per item: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("weights_"), item)
+
+    def weights__count(self) raises -> Int:
+        """The item count of weights_."""
+        return self.member.attribute_items(String("weights_"))
 
     def h_last_(self) raises -> List[Float32]:
         """Report: (B, H, 64, 128) (shape [n], F32)."""
@@ -25638,6 +26163,14 @@ struct TransformerBlock(Movable):
     def head_dim_(self) raises -> Int:
         """Head dimension in use (shape scalar, I64)."""
         return self.member.attribute_int(String("head_dim_"))
+
+    def weights_(self, item: Int) raises -> List[Float64]:
+        """The block's weights in state_dict order, one array per item (empty for an unused optional weight): item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("weights_"), item)
+
+    def weights__count(self) raises -> Int:
+        """The item count of weights_."""
+        return self.member.attribute_items(String("weights_"))
 
     def intermediate(self) raises -> Int:
         """MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated) (shape scalar, I64)."""
@@ -28879,6 +29412,14 @@ struct Generator(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 12, keys, values, arrays_, flags_, words_)
 
+    def counter_(self) raises -> Int:
+        """The next stream a draw with stream=None uses (shape scalar, I64)."""
+        return self.member.attribute_int(String("counter_"))
+
+    def seed_(self) raises -> Int:
+        """The seed in use, as its 64 bits (shape scalar, I64)."""
+        return self.member.attribute_int(String("seed_"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Generator of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -30480,6 +31021,10 @@ struct SGD(Movable):
         """Whether the last step packed the tensors into one flat buffer; None before a step (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("packed_"))[0]
 
+    def step_state_(self) raises -> List[Float32]:
+        """The whole step state the next step reads, as float32 words (float64 values as their two halves) (shape [w], F32)."""
+        return self.member.attribute_f32(String("step_state_"))
+
     def resident_(self) raises -> Float64:
         """True once the optimizer state lives on the device (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("resident_"))[0]
@@ -30922,6 +31467,10 @@ struct Adam(Movable):
         """Whether the last step packed the tensors (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("packed_"))[0]
 
+    def step_state_(self) raises -> List[Float32]:
+        """The whole step state the next step reads, as float32 words (float64 values as their two halves) (shape [w], F32)."""
+        return self.member.attribute_f32(String("step_state_"))
+
     def resident_(self) raises -> Float64:
         """True once the state lives on the device (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("resident_"))[0]
@@ -31360,6 +31909,10 @@ struct AdamW(Movable):
         """Whether the last step packed the tensors (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("packed_"))[0]
 
+    def step_state_(self) raises -> List[Float32]:
+        """The whole step state the next step reads, as float32 words (float64 values as their two halves) (shape [w], F32)."""
+        return self.member.attribute_f32(String("step_state_"))
+
     def resident_(self) raises -> Float64:
         """True once the state lives on the device (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("resident_"))[0]
@@ -31637,6 +32190,10 @@ struct RMSprop(Movable):
         """The learning rate read at every step (shape scalar, F64)."""
         return self.member.attribute_float(String("lr"))
 
+    def step_state_(self) raises -> List[Float32]:
+        """The whole step state the next step reads, as float32 words (float64 values as their two halves) (shape [w], F32)."""
+        return self.member.attribute_f32(String("step_state_"))
+
     def resident_(self) raises -> Float64:
         """Whether the state is resident on the device (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("resident_"))[0]
@@ -31884,6 +32441,10 @@ struct Adagrad(Movable):
         """The learning rate (shape scalar, F64)."""
         return self.member.attribute_float(String("lr"))
 
+    def step_state_(self) raises -> List[Float32]:
+        """The whole step state the next step reads, as float32 words (float64 values as their two halves) (shape [w], F32)."""
+        return self.member.attribute_f32(String("step_state_"))
+
     def resident_(self) raises -> Float64:
         """Whether the state is resident on the device (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("resident_"))[0]
@@ -32125,6 +32686,10 @@ struct Lion(Movable):
         """The learning rate (shape scalar, F64)."""
         return self.member.attribute_float(String("lr"))
 
+    def step_state_(self) raises -> List[Float32]:
+        """The whole step state the next step reads, as float32 words (float64 values as their two halves) (shape [w], F32)."""
+        return self.member.attribute_f32(String("step_state_"))
+
     def resident_(self) raises -> Float64:
         """Whether the state is resident on the device (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("resident_"))[0]
@@ -32356,6 +32921,10 @@ struct Adafactor(Movable):
     def lr(self) raises -> Float64:
         """The learning rate (shape scalar, F64)."""
         return self.member.attribute_float(String("lr"))
+
+    def step_state_(self) raises -> List[Float32]:
+        """The whole step state the next step reads, as float32 words (float64 values as their two halves) (shape [w], F32)."""
+        return self.member.attribute_f32(String("step_state_"))
 
     def resident_(self) raises -> Float64:
         """Whether the state is resident on the device (a scalar, BOOL, as float64)."""
@@ -32619,6 +33188,10 @@ struct LAMB(Movable):
         """The learning rate (shape scalar, F64)."""
         return self.member.attribute_float(String("lr"))
 
+    def step_state_(self) raises -> List[Float32]:
+        """The whole step state the next step reads, as float32 words (float64 values as their two halves) (shape [w], F32)."""
+        return self.member.attribute_f32(String("step_state_"))
+
     def resident_(self) raises -> Float64:
         """Whether the state is resident on the device (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("resident_"))[0]
@@ -32862,6 +33435,10 @@ struct Adamax(Movable):
         """The learning rate (shape scalar, F64)."""
         return self.member.attribute_float(String("lr"))
 
+    def step_state_(self) raises -> List[Float32]:
+        """The whole step state the next step reads, as float32 words (float64 values as their two halves) (shape [w], F32)."""
+        return self.member.attribute_f32(String("step_state_"))
+
     def resident_(self) raises -> Float64:
         """Whether the state is resident on the device (a scalar, BOOL, as float64)."""
         return self.member.attribute_as_f64(String("resident_"))[0]
@@ -33104,6 +33681,10 @@ struct NAdam(Movable):
     def lr(self) raises -> Float64:
         """The learning rate (shape scalar, F64)."""
         return self.member.attribute_float(String("lr"))
+
+    def step_state_(self) raises -> List[Float32]:
+        """The whole step state the next step reads, as float32 words (float64 values as their two halves) (shape [w], F32)."""
+        return self.member.attribute_f32(String("step_state_"))
 
     def resident_(self) raises -> Float64:
         """Whether the state is resident on the device (a scalar, BOOL, as float64)."""
@@ -33371,6 +33952,30 @@ struct GradScaler(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 5, keys, values, arrays_, array_keys_, flags_, words_)
+
+    def _scale(self) raises -> Float64:
+        """The current scale (get_scale()) (shape scalar, F64)."""
+        return self.member.attribute_float(String("_scale"))
+
+    def _growth_factor(self) raises -> Float64:
+        """The current growth factor (shape scalar, F64)."""
+        return self.member.attribute_float(String("_growth_factor"))
+
+    def _backoff_factor(self) raises -> Float64:
+        """The current backoff factor (shape scalar, F64)."""
+        return self.member.attribute_float(String("_backoff_factor"))
+
+    def _growth_interval(self) raises -> Int:
+        """The current growth interval (shape scalar, I64)."""
+        return self.member.attribute_int(String("_growth_interval"))
+
+    def _growth_tracker(self) raises -> Int:
+        """Consecutive steps without an inf or NaN gradient (shape scalar, I64)."""
+        return self.member.attribute_int(String("_growth_tracker"))
+
+    def _enabled(self) raises -> Float64:
+        """Whether the scaler is enabled (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("_enabled"))[0]
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted GradScaler of the same parameters."""
@@ -35088,6 +35693,14 @@ struct Sequential(Movable):
     def grad_scaler_state_(self) raises -> List[Float64]:
         """With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker (shape [5], F64)."""
         return self.member.attribute_f64(String("grad_scaler_state_"))
+
+    def layers_(self) raises -> List[Float64]:
+        """The layers in order, ten float64 words each: the kind code, two integer arguments, the float argument and six argument words (shape [l,10], F64)."""
+        return self.member.attribute_f64(String("layers_"))
+
+    def fit_form_(self) raises -> List[Float64]:
+        """The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions (shape [k], F64)."""
+        return self.member.attribute_f64(String("fit_form_"))
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -40258,6 +40871,50 @@ struct Program(Movable):
         """The epochs the last fit ran (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
+    def _graph_code(self) raises -> List[Float64]:
+        """The operation code of each node of the captured graph (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_code"))
+
+    def _graph_arg_offsets(self) raises -> List[Float64]:
+        """The offsets of each node's arguments in the argument list (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_arg_offsets"))
+
+    def _graph_args(self) raises -> List[Float64]:
+        """The argument references of the graph's nodes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_args"))
+
+    def _graph_int_offsets(self) raises -> List[Float64]:
+        """The offsets of each node's integer attributes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_int_offsets"))
+
+    def _graph_ints(self) raises -> List[Float64]:
+        """The integer attributes of the graph's nodes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_ints"))
+
+    def _graph_float_offsets(self) raises -> List[Float64]:
+        """The offsets of each node's float attributes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_float_offsets"))
+
+    def _graph_floats(self) raises -> List[Float32]:
+        """The float attributes of the graph's nodes (shape [n], F32)."""
+        return self.member.attribute_f32(String("_graph_floats"))
+
+    def _graph_outputs(self) raises -> List[Float64]:
+        """The value references of the graph's outputs (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_outputs"))
+
+    def _graph_signature(self) raises -> List[Float64]:
+        """The input, parameter and output descriptors of the graph (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_signature"))
+
+    def _parameters(self, item: Int) raises -> List[Float64]:
+        """The values of the program's parameters, in parameter order: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("_parameters"), item)
+
+    def _parameters_count(self) raises -> Int:
+        """The item count of _parameters."""
+        return self.member.attribute_items(String("_parameters"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Program of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -40721,6 +41378,50 @@ struct ImportedProgram(Movable):
         """The epochs the last fit ran (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
+    def _graph_code(self) raises -> List[Float64]:
+        """The operation code of each node of the captured graph (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_code"))
+
+    def _graph_arg_offsets(self) raises -> List[Float64]:
+        """The offsets of each node's arguments in the argument list (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_arg_offsets"))
+
+    def _graph_args(self) raises -> List[Float64]:
+        """The argument references of the graph's nodes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_args"))
+
+    def _graph_int_offsets(self) raises -> List[Float64]:
+        """The offsets of each node's integer attributes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_int_offsets"))
+
+    def _graph_ints(self) raises -> List[Float64]:
+        """The integer attributes of the graph's nodes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_ints"))
+
+    def _graph_float_offsets(self) raises -> List[Float64]:
+        """The offsets of each node's float attributes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_float_offsets"))
+
+    def _graph_floats(self) raises -> List[Float32]:
+        """The float attributes of the graph's nodes (shape [n], F32)."""
+        return self.member.attribute_f32(String("_graph_floats"))
+
+    def _graph_outputs(self) raises -> List[Float64]:
+        """The value references of the graph's outputs (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_outputs"))
+
+    def _graph_signature(self) raises -> List[Float64]:
+        """The input, parameter and output descriptors of the graph (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_signature"))
+
+    def _parameters(self, item: Int) raises -> List[Float64]:
+        """The values of the program's parameters, in parameter order: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("_parameters"), item)
+
+    def _parameters_count(self) raises -> Int:
+        """The item count of _parameters."""
+        return self.member.attribute_items(String("_parameters"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ImportedProgram of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -40992,6 +41693,78 @@ struct DistributedProgram(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2205, keys, values, arrays_, flags_, words_)
 
+    def _graph_code(self) raises -> List[Float64]:
+        """The operation code of each node of the captured graph (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_code"))
+
+    def _graph_arg_offsets(self) raises -> List[Float64]:
+        """The offsets of each node's arguments in the argument list (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_arg_offsets"))
+
+    def _graph_args(self) raises -> List[Float64]:
+        """The argument references of the graph's nodes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_args"))
+
+    def _graph_int_offsets(self) raises -> List[Float64]:
+        """The offsets of each node's integer attributes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_int_offsets"))
+
+    def _graph_ints(self) raises -> List[Float64]:
+        """The integer attributes of the graph's nodes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_ints"))
+
+    def _graph_float_offsets(self) raises -> List[Float64]:
+        """The offsets of each node's float attributes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_float_offsets"))
+
+    def _graph_floats(self) raises -> List[Float32]:
+        """The float attributes of the graph's nodes (shape [n], F32)."""
+        return self.member.attribute_f32(String("_graph_floats"))
+
+    def _graph_outputs(self) raises -> List[Float64]:
+        """The value references of the graph's outputs (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_outputs"))
+
+    def _graph_signature(self) raises -> List[Float64]:
+        """The input, parameter and output descriptors of the graph (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_signature"))
+
+    def _optimizer_ints(self) raises -> List[Float64]:
+        """The optimizer's integer settings (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_optimizer_ints"))
+
+    def _optimizer_floats(self) raises -> List[Float32]:
+        """The optimizer's float settings (shape [n], F32)."""
+        return self.member.attribute_f32(String("_optimizer_floats"))
+
+    def _train_counters(self) raises -> List[Float64]:
+        """The epoch, step, seed, logical shard count and next batch row (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_train_counters"))
+
+    def _parameters(self, item: Int) raises -> List[Float64]:
+        """The values of the program's parameters, in parameter order: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("_parameters"), item)
+
+    def _parameters_count(self) raises -> Int:
+        """The item count of _parameters."""
+        return self.member.attribute_items(String("_parameters"))
+
+    def _first_moments(self, item: Int) raises -> List[Float64]:
+        """The optimizer's first moment of each parameter: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("_first_moments"), item)
+
+    def _first_moments_count(self) raises -> Int:
+        """The item count of _first_moments."""
+        return self.member.attribute_items(String("_first_moments"))
+
+    def _second_moments(self, item: Int) raises -> List[Float64]:
+        """The optimizer's second moment of each parameter: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("_second_moments"), item)
+
+    def _second_moments_count(self) raises -> Int:
+        """The item count of _second_moments."""
+        return self.member.attribute_items(String("_second_moments"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted DistributedProgram of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -41146,6 +41919,78 @@ struct PartitionedProgram(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2206, keys, values, arrays_, flags_, words_)
+
+    def _graph_code(self) raises -> List[Float64]:
+        """The operation code of each node of the partitioned graph (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_code"))
+
+    def _graph_arg_offsets(self) raises -> List[Float64]:
+        """The offsets of each node's arguments in the argument list (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_arg_offsets"))
+
+    def _graph_args(self) raises -> List[Float64]:
+        """The argument references of the graph's nodes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_args"))
+
+    def _graph_int_offsets(self) raises -> List[Float64]:
+        """The offsets of each node's integer attributes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_int_offsets"))
+
+    def _graph_ints(self) raises -> List[Float64]:
+        """The integer attributes of the graph's nodes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_ints"))
+
+    def _graph_float_offsets(self) raises -> List[Float64]:
+        """The offsets of each node's float attributes (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_float_offsets"))
+
+    def _graph_floats(self) raises -> List[Float32]:
+        """The float attributes of the graph's nodes (shape [n], F32)."""
+        return self.member.attribute_f32(String("_graph_floats"))
+
+    def _graph_outputs(self) raises -> List[Float64]:
+        """The value references of the graph's outputs (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_outputs"))
+
+    def _graph_signature(self) raises -> List[Float64]:
+        """The input, parameter and output descriptors of the graph (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_graph_signature"))
+
+    def _optimizer_ints(self) raises -> List[Float64]:
+        """The optimizer's integer settings (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_optimizer_ints"))
+
+    def _optimizer_floats(self) raises -> List[Float32]:
+        """The optimizer's float settings (shape [n], F32)."""
+        return self.member.attribute_f32(String("_optimizer_floats"))
+
+    def _train_counters(self) raises -> List[Float64]:
+        """The epoch, step, seed, stage count, tensor shard count and microbatch count (shape [n], I64)."""
+        return self.member.attribute_as_f64(String("_train_counters"))
+
+    def _parameters(self, item: Int) raises -> List[Float64]:
+        """The values of the program's parameters, in plan order: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("_parameters"), item)
+
+    def _parameters_count(self) raises -> Int:
+        """The item count of _parameters."""
+        return self.member.attribute_items(String("_parameters"))
+
+    def _first_moments(self, item: Int) raises -> List[Float64]:
+        """The optimizer's first moment of each parameter: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("_first_moments"), item)
+
+    def _first_moments_count(self) raises -> Int:
+        """The item count of _first_moments."""
+        return self.member.attribute_items(String("_first_moments"))
+
+    def _second_moments(self, item: Int) raises -> List[Float64]:
+        """The optimizer's second moment of each parameter: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("_second_moments"), item)
+
+    def _second_moments_count(self) raises -> Int:
+        """The item count of _second_moments."""
+        return self.member.attribute_items(String("_second_moments"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted PartitionedProgram of the same parameters."""
@@ -41385,6 +42230,26 @@ struct ParallelForestPredictor(Movable):
     def n_estimators_(self) raises -> Int:
         """Number of trees (shape scalar, I64)."""
         return self.member.attribute_int(String("n_estimators_"))
+
+    def _offsets(self) raises -> List[Float64]:
+        """Each tree's first node (trees + 1 values, int32) (shape [t], I32)."""
+        return self.member.attribute_as_f64(String("_offsets"))
+
+    def _colid(self) raises -> List[Float64]:
+        """Each node's split feature (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_colid"))
+
+    def _quesval(self) raises -> List[Float32]:
+        """Each node's split threshold (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_quesval"))
+
+    def _left_child(self) raises -> List[Float64]:
+        """Each node's left child (int32; a leaf has none) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_left_child"))
+
+    def _leaves(self) raises -> List[Float32]:
+        """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
+        return self.member.attribute_f32(String("_leaves"))
 
     def classes_(self) raises -> List[Float64]:
         """Class labels (classifiers only) (shape [c], the labels' dtype; as float64)."""
@@ -41626,6 +42491,10 @@ struct DistributedIVFIndex(Movable):
         """The device indices the stored rows are split over (shape [d], I64)."""
         return self.member.attribute_as_f64(String("devices"))
 
+    def _index_sha256(self) raises -> String:
+        """SHA-256 hex digest of the source index's arrays (centers, list offsets, stored ids, norms, list data): identifies the index the searches answer from (UTF-8 text)."""
+        return self.member.attribute_text(String("_index_sha256"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted DistributedIVFIndex of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -41740,6 +42609,18 @@ struct PLSRegression(Movable):
     def x_rotations_(self) raises -> List[Float32]:
         """The projection matrix of X (shape [d,c], F32)."""
         return self.member.attribute_f32(String("x_rotations_"))
+
+    def _x_mean(self) raises -> List[Float32]:
+        """The column means of the training X (scikit-learn's private _x_mean) (shape [d], F32)."""
+        return self.member.attribute_f32(String("_x_mean"))
+
+    def _x_std(self) raises -> List[Float32]:
+        """The column scales of the training X (scikit-learn's private _x_std) (shape [d], F32)."""
+        return self.member.attribute_f32(String("_x_std"))
+
+    def _y_std(self) raises -> List[Float32]:
+        """The column scales of the training Y (scikit-learn's private _y_std) (shape [t], F32)."""
+        return self.member.attribute_f32(String("_y_std"))
 
     def y_rotations_(self) raises -> List[Float32]:
         """The projection matrix of Y (shape [t,c], F32)."""
@@ -41878,6 +42759,18 @@ struct PLSCanonical(Movable):
         """The projection matrix of X (shape [d,c], F32)."""
         return self.member.attribute_f32(String("x_rotations_"))
 
+    def _x_mean(self) raises -> List[Float32]:
+        """The column means of the training X (scikit-learn's private _x_mean) (shape [d], F32)."""
+        return self.member.attribute_f32(String("_x_mean"))
+
+    def _x_std(self) raises -> List[Float32]:
+        """The column scales of the training X (scikit-learn's private _x_std) (shape [d], F32)."""
+        return self.member.attribute_f32(String("_x_std"))
+
+    def _y_std(self) raises -> List[Float32]:
+        """The column scales of the training Y (scikit-learn's private _y_std) (shape [t], F32)."""
+        return self.member.attribute_f32(String("_y_std"))
+
     def y_rotations_(self) raises -> List[Float32]:
         """The projection matrix of Y (shape [t,c], F32)."""
         return self.member.attribute_f32(String("y_rotations_"))
@@ -42004,6 +42897,18 @@ struct CCA(Movable):
     def x_rotations_(self) raises -> List[Float32]:
         """The projection matrix of X (shape [d,c], F32)."""
         return self.member.attribute_f32(String("x_rotations_"))
+
+    def _x_mean(self) raises -> List[Float32]:
+        """The column means of the training X (scikit-learn's private _x_mean) (shape [d], F32)."""
+        return self.member.attribute_f32(String("_x_mean"))
+
+    def _x_std(self) raises -> List[Float32]:
+        """The column scales of the training X (scikit-learn's private _x_std) (shape [d], F32)."""
+        return self.member.attribute_f32(String("_x_std"))
+
+    def _y_std(self) raises -> List[Float32]:
+        """The column scales of the training Y (scikit-learn's private _y_std) (shape [t], F32)."""
+        return self.member.attribute_f32(String("_y_std"))
 
     def y_rotations_(self) raises -> List[Float32]:
         """The projection matrix of Y (shape [t,c], F32)."""
@@ -42600,6 +43505,10 @@ struct QuantileTransformer(Movable):
         """Quantile levels in ``[0, 1]`` (shape [q], F32)."""
         return self.member.attribute_f32(String("references_"))
 
+    def quantiles_by_column_(self) raises -> List[Float32]:
+        """The quantiles transform reads, column by column, flat (shape [m], F32)."""
+        return self.member.attribute_f32(String("quantiles_by_column_"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted QuantileTransformer of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -42695,6 +43604,22 @@ struct PowerTransformer(Movable):
     def lambdas_(self) raises -> List[Float32]:
         """Fitted lambda of each column (shape [d], F32)."""
         return self.member.attribute_f32(String("lambdas_"))
+
+    def scaler_mean_(self) raises -> List[Float32]:
+        """Mean of each transformed column (standardize=True; empty otherwise) (shape [d], F32)."""
+        return self.member.attribute_f32(String("scaler_mean_"))
+
+    def scaler_scale_(self) raises -> List[Float32]:
+        """Standard deviation of each transformed column (standardize=True; empty otherwise) (shape [d], F32)."""
+        return self.member.attribute_f32(String("scaler_scale_"))
+
+    def anchor_(self) raises -> List[Float32]:
+        """Per-column anchor of the power transform (shape [d], F32)."""
+        return self.member.attribute_f32(String("anchor_"))
+
+    def anchor_kind_(self) raises -> List[Float32]:
+        """Per-column anchor kind of the power transform (shape [d], F32)."""
+        return self.member.attribute_f32(String("anchor_kind_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted PowerTransformer of the same parameters."""
@@ -42793,6 +43718,18 @@ struct SimpleImputer(Movable):
     def statistics_(self) raises -> List[Float32]:
         """Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``) (shape [d], F32)."""
         return self.member.attribute_f32(String("statistics_"))
+
+    def fill_values_(self) raises -> List[Float32]:
+        """The value transform writes into each column's missing entries (shape [d], F32)."""
+        return self.member.attribute_f32(String("fill_values_"))
+
+    def kept_features_(self) raises -> List[Float32]:
+        """The columns transform keeps (shape [k], F32)."""
+        return self.member.attribute_f32(String("kept_features_"))
+
+    def indicator_features_(self) raises -> List[Float32]:
+        """The columns with a missing-indicator output (add_indicator=True) (shape [m], F32)."""
+        return self.member.attribute_f32(String("indicator_features_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SimpleImputer of the same parameters."""
@@ -43148,6 +44085,14 @@ struct OrdinalEncoder(Movable):
         """The item count of categories_."""
         return self.member.attribute_items(String("categories_"))
 
+    def infrequent_groups_(self) raises -> List[Float32]:
+        """The infrequent grouping of each column's categories, flat (shape [g], F32)."""
+        return self.member.attribute_f32(String("infrequent_groups_"))
+
+    def infrequent_flags_(self) raises -> List[Float32]:
+        """Whether each column holds an infrequent category (shape [d], F32)."""
+        return self.member.attribute_f32(String("infrequent_flags_"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted OrdinalEncoder of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -43262,6 +44207,14 @@ struct OneHotEncoder(Movable):
     def drop_idx_(self) raises -> List[Optional[Int]]:
         """Index into ``categories_[j]`` of the dropped category of each column (None for no drop): an entry may be None (Python's None); an empty list is None."""
         return self.member.attribute_optional(String("drop_idx_"))
+
+    def infrequent_groups_(self) raises -> List[Float32]:
+        """The infrequent grouping of each column's categories, flat (shape [g], F32)."""
+        return self.member.attribute_f32(String("infrequent_groups_"))
+
+    def infrequent_flags_(self) raises -> List[Float32]:
+        """Whether each column holds an infrequent category (shape [d], F32)."""
+        return self.member.attribute_f32(String("infrequent_flags_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted OneHotEncoder of the same parameters."""
@@ -44644,6 +45597,18 @@ struct RandomStream(Movable):
             values.append(state.value().named())
         return self.member.call_named(MEMBER_OP_TRANSFORM, 11, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def seed_(self) raises -> Int:
+        """The seed in use, as its 64 bits (shape scalar, I64)."""
+        return self.member.attribute_int(String("seed_"))
+
+    def stream_(self) raises -> Int:
+        """The stream index in use (shape scalar, I64)."""
+        return self.member.attribute_int(String("stream_"))
+
+    def counter_(self) raises -> Int:
+        """The draws made so far (the next draw's position) (shape scalar, I64)."""
+        return self.member.attribute_int(String("counter_"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted RandomStream of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -45416,6 +46381,10 @@ struct SelectKBest(Movable):
     def pvalues_(self) raises -> List[Float32]:
         """p-value of each column, when ``score_func`` returns them (shape [d], F32)."""
         return self.member.attribute_f32(String("pvalues_"))
+
+    def _support_mask(self) raises -> List[Float32]:
+        """The kept columns as 1 (kept) / 0 (dropped), one per input column (shape [d], F32)."""
+        return self.member.attribute_f32(String("_support_mask"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SelectKBest of the same parameters."""
@@ -48062,6 +49031,10 @@ struct WaveletPacket(Movable):
         """The data (after reconstruct(update=True): the reconstruction) (shape [n,d], F32)."""
         return self.member.attribute_f32(String("data"))
 
+    def _coeffs(self) raises -> List[Float32]:
+        """Every node's coefficients of levels 1 to maxlevel, level by level in natural order (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_coeffs"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted WaveletPacket of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -48165,6 +49138,26 @@ struct SpectralClustering(Movable):
     def embedding_(self) raises -> List[Float32]:
         """The spectral embedding of the training rows (shape [n,c], F32)."""
         return self.member.attribute_f32(String("embedding_"))
+
+    def _fit_X(self) raises -> List[Float32]:
+        """The training rows predict embeds new rows against (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
+
+    def eigenvalues_(self) raises -> List[Float32]:
+        """The eigenvalues of the spectral embedding (shape [c], F32)."""
+        return self.member.attribute_f32(String("eigenvalues_"))
+
+    def eigenvectors_(self) raises -> List[Float32]:
+        """The eigenvectors of the spectral embedding (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("eigenvectors_"))
+
+    def degrees_(self) raises -> List[Float32]:
+        """The degree of each training row in the affinity graph (shape [n], F32)."""
+        return self.member.attribute_f32(String("degrees_"))
+
+    def centroids_(self) raises -> List[Float32]:
+        """The cluster centers in the embedding (shape [k,c], F32)."""
+        return self.member.attribute_f32(String("centroids_"))
 
     def n_components_(self) raises -> Int:
         """Number of eigenvectors used (shape scalar, I64)."""
@@ -50308,6 +51301,14 @@ struct CoxPHFitter(Movable):
         """Log partial likelihood with every coefficient zero (shape scalar, F64)."""
         return self.member.attribute_float(String("log_likelihood_null_"))
 
+    def _ll_answer(self) raises -> Float64:
+        """The fit's log partial likelihood, as log_likelihood_ratio_test reads it (shape scalar, F64)."""
+        return self.member.attribute_float(String("_ll_answer"))
+
+    def _ll_null_answer(self) raises -> Float64:
+        """The null model's log partial likelihood, as log_likelihood_ratio_test reads it (shape scalar, F64)."""
+        return self.member.attribute_float(String("_ll_null_answer"))
+
     def AIC_partial_(self) raises -> Float64:
         """-2 log_likelihood_ + 2 n_features (shape scalar, F64)."""
         return self.member.attribute_float(String("AIC_partial_"))
@@ -51632,6 +52633,26 @@ struct RandomSurvivalForest(Movable):
         """The distinct event times of the training data, ascending (shape [t], F32)."""
         return self.member.attribute_f32(String("unique_times_"))
 
+    def _offsets(self) raises -> List[Float64]:
+        """Each tree's first node (int32) (shape [k], I32)."""
+        return self.member.attribute_as_f64(String("_offsets"))
+
+    def _colid(self) raises -> List[Float64]:
+        """Each node's split feature (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_colid"))
+
+    def _quesval(self) raises -> List[Float32]:
+        """Each node's split threshold (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_quesval"))
+
+    def _left(self) raises -> List[Float64]:
+        """Each node's left child (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_left"))
+
+    def _curves(self) raises -> List[Float32]:
+        """The leaves' curves over unique_times_ (float32) (shape [c], F32)."""
+        return self.member.attribute_f32(String("_curves"))
+
     def n_features_in_(self) raises -> Int:
         """The number of features seen during fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -51806,6 +52827,26 @@ struct DecisionTreeClassifier(Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return Float64(self.member.call_named(MEMBER_OP_PREDICT, 80, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).value)
+
+    def _offsets(self) raises -> List[Float64]:
+        """The tree's first node and its end (2 values, int32) (shape [t], I32)."""
+        return self.member.attribute_as_f64(String("_offsets"))
+
+    def _colid(self) raises -> List[Float64]:
+        """Each node's split feature (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_colid"))
+
+    def _quesval(self) raises -> List[Float32]:
+        """Each node's split threshold (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_quesval"))
+
+    def _left_child(self) raises -> List[Float64]:
+        """Each node's left child (int32; a leaf has none) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_left_child"))
+
+    def _leaves(self) raises -> List[Float32]:
+        """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
+        return self.member.attribute_f32(String("_leaves"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -51983,6 +53024,26 @@ struct DecisionTreeRegressor(Movable):
         var values = List[SchemaValue]()
         return Float64(self.member.call_named(MEMBER_OP_PREDICT, 80, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).value)
 
+    def _offsets(self) raises -> List[Float64]:
+        """The tree's first node and its end (2 values, int32) (shape [t], I32)."""
+        return self.member.attribute_as_f64(String("_offsets"))
+
+    def _colid(self) raises -> List[Float64]:
+        """Each node's split feature (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_colid"))
+
+    def _quesval(self) raises -> List[Float32]:
+        """Each node's split threshold (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_quesval"))
+
+    def _left_child(self) raises -> List[Float64]:
+        """Each node's left child (int32; a leaf has none) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_left_child"))
+
+    def _leaves(self) raises -> List[Float32]:
+        """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
+        return self.member.attribute_f32(String("_leaves"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -52128,6 +53189,34 @@ struct RandomTreesEmbedding(Movable):
     def n_output_features_(self) raises -> Int:
         """Width of the embedding: the total number of leaves (shape scalar, I64)."""
         return self.member.attribute_int(String("n_output_features_"))
+
+    def _offsets(self) raises -> List[Float64]:
+        """Each tree's first node (trees + 1 values, int32) (shape [t], I32)."""
+        return self.member.attribute_as_f64(String("_offsets"))
+
+    def _colid(self) raises -> List[Float64]:
+        """Each node's split feature (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_colid"))
+
+    def _quesval(self) raises -> List[Float32]:
+        """Each node's split threshold (float32) (shape [m], F32)."""
+        return self.member.attribute_f32(String("_quesval"))
+
+    def _left_child(self) raises -> List[Float64]:
+        """Each node's left child (int32; a leaf has none) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_left_child"))
+
+    def _leaves(self) raises -> List[Float32]:
+        """Each node's leaf values, nodes x outputs (float32) (shape [m,o], F32)."""
+        return self.member.attribute_f32(String("_leaves"))
+
+    def _node_col(self) raises -> List[Float64]:
+        """Each node's output column in the embedding (int32) (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_node_col"))
+
+    def _tree_base(self) raises -> List[Float64]:
+        """Each tree's first node (int32: the first trees offsets) (shape [t], I32)."""
+        return self.member.attribute_as_f64(String("_tree_base"))
 
     def forest_(self, item: Int) raises -> Member:
         """The fitted forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
@@ -52696,6 +53785,10 @@ struct BisectingKMeans(Movable):
         """The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label (shape [m,3], I32)."""
         return self.member.attribute_as_f64(String("tree_nodes_"))
 
+    def tree_centers_(self) raises -> List[Float32]:
+        """The center of every node of the bisecting tree, in tree_nodes_ order (shape [m,d], F32)."""
+        return self.member.attribute_f32(String("tree_centers_"))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -53161,6 +54254,10 @@ struct BayesianGaussianMixture(Movable):
     def mean_precision_(self) raises -> List[Float32]:
         """Precision of each component's mean (shape [k], F32)."""
         return self.member.attribute_f32(String("mean_precision_"))
+
+    def log_constants_(self) raises -> List[Float32]:
+        """Each component's log-probability constant (shape [k], F32)."""
+        return self.member.attribute_f32(String("log_constants_"))
 
     def mean_prior_(self) raises -> List[Float32]:
         """Prior on the means (the mean of X when None was given) (shape [d], F32)."""
@@ -55571,6 +56668,30 @@ struct Isomap(Movable):
         """Geodesic distances between the training rows (shape [n,n], F32)."""
         return self.member.attribute_f32(String("dist_matrix_"))
 
+    def fit_X_(self) raises -> List[Float32]:
+        """The training rows transform searches for neighbors (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("fit_X_"))
+
+    def K_fit_rows_(self) raises -> List[Float32]:
+        """Column means of the training kernel (the kernel centerer's) (shape [n], F32)."""
+        return self.member.attribute_f32(String("K_fit_rows_"))
+
+    def K_fit_all_(self) raises -> Float64:
+        """Mean of the training kernel (a scalar, F32, as float64)."""
+        return self.member.attribute_as_f64(String("K_fit_all_"))[0]
+
+    def eigenvalues_(self) raises -> List[Float32]:
+        """Eigenvalues of the centered kernel (shape [c], F32)."""
+        return self.member.attribute_f32(String("eigenvalues_"))
+
+    def Kc_(self) raises -> List[Float32]:
+        """The centered training kernel (shape [n,n], F32)."""
+        return self.member.attribute_f32(String("Kc_"))
+
+    def eigenvectors_scaled_(self) raises -> List[Float32]:
+        """Eigenvectors divided by the square roots of their eigenvalues (shape [n,c], F32)."""
+        return self.member.attribute_f32(String("eigenvectors_scaled_"))
+
     def n_connected_components_(self) raises -> Int:
         """Connected components of the neighborhood graph (shape scalar, I64)."""
         return self.member.attribute_int(String("n_connected_components_"))
@@ -55686,6 +56807,10 @@ struct LocallyLinearEmbedding(Movable):
     def reconstruction_error_(self) raises -> Float64:
         """Reconstruction error of the embedding (shape scalar, F64)."""
         return self.member.attribute_float(String("reconstruction_error_"))
+
+    def fit_X_(self) raises -> List[Float32]:
+        """The training rows transform reconstructs new rows from (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("fit_X_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -56553,6 +57678,10 @@ struct BayesianRidge(Movable):
     def sigma_(self) raises -> List[Float32]:
         """Posterior covariance of the weights (shape [d,d], F32)."""
         return self.member.attribute_f32(String("sigma_"))
+
+    def posterior_factor_(self) raises -> List[Float32]:
+        """The posterior's eigen-factor: the eigenvectors of X^T X (one per column), then their eigenvalues as the last row (shape [e,d], F32)."""
+        return self.member.attribute_f32(String("posterior_factor_"))
 
     def X_scale_(self) raises -> List[Float32]:
         """Feature scales (ones) (shape [d], F32)."""
@@ -58051,6 +59180,18 @@ struct LocalOutlierFactor(Movable):
         """Opposite of the local outlier factor of each training row (higher is more normal) (shape [n], F32)."""
         return self.member.attribute_f32(String("negative_outlier_factor_"))
 
+    def _fit_X(self) raises -> List[Float32]:
+        """The training rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
+
+    def _distances_fit_X_(self) raises -> List[Float32]:
+        """Distances of each training row to its neighbors (scikit-learn's private _distances_fit_X_) (shape [n,k], F32)."""
+        return self.member.attribute_f32(String("_distances_fit_X_"))
+
+    def _lrd(self) raises -> List[Float32]:
+        """Local reachability density of each training row (scikit-learn's private _lrd) (shape [n], F32)."""
+        return self.member.attribute_f32(String("_lrd"))
+
     def offset_(self) raises -> Float64:
         """Offset subtracted from score_samples to give decision_function (shape scalar, F64)."""
         return self.member.attribute_float(String("offset_"))
@@ -58173,6 +59314,10 @@ struct OneClassSVM(Movable):
     def offset_(self) raises -> Float64:
         """Offset (rho) subtracted from the raw scores to give decision_function (shape scalar, F64)."""
         return self.member.attribute_float(String("offset_"))
+
+    def _gamma(self) raises -> Float64:
+        """The kernel coefficient the fit used (gamma='scale' and 'auto' resolved) (shape scalar, F64)."""
+        return self.member.attribute_float(String("_gamma"))
 
     def n_iter_(self) raises -> Int:
         """Number of iterations of the solve (shape scalar, I64)."""
@@ -58301,6 +59446,18 @@ struct KernelPCA(Movable):
     def eigenvectors_(self) raises -> List[Float32]:
         """Eigenvectors of the centered kernel matrix (shape [n,c], F32)."""
         return self.member.attribute_f32(String("eigenvectors_"))
+
+    def X_fit_(self) raises -> List[Float32]:
+        """The training rows transform computes the kernel against (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("X_fit_"))
+
+    def K_fit_rows_(self) raises -> List[Float32]:
+        """Column means of the training kernel (the kernel centerer's) (shape [n], F32)."""
+        return self.member.attribute_f32(String("K_fit_rows_"))
+
+    def K_fit_all_(self) raises -> Float64:
+        """Mean of the training kernel (a scalar, F32, as float64)."""
+        return self.member.attribute_as_f64(String("K_fit_all_"))[0]
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
@@ -58983,6 +60140,18 @@ struct KNNImputer(Movable):
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    def _fit_X(self) raises -> List[Float32]:
+        """The training rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
+
+    def _valid_mask(self) raises -> List[Float64]:
+        """1 for each column with at least one value at fit (scikit-learn's private _valid_mask) (shape [d], I32)."""
+        return self.member.attribute_as_f64(String("_valid_mask"))
+
+    def _missing_features(self) raises -> List[Float64]:
+        """The columns that had a missing value at fit (shape [m], I32)."""
+        return self.member.attribute_as_f64(String("_missing_features"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted KNNImputer of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -59087,6 +60256,14 @@ struct SVGP(Movable):
     def q_sqrt_(self) raises -> List[Float32]:
         """Cholesky factor of the variational covariance (shape [m,m], F32)."""
         return self.member.attribute_f32(String("q_sqrt_"))
+
+    def alpha_(self) raises -> List[Float32]:
+        """The predictive mean weights over the inducing points (shape [m], F32)."""
+        return self.member.attribute_f32(String("alpha_"))
+
+    def C_(self) raises -> List[Float32]:
+        """The predictive covariance factor over the inducing points (shape [m,m], F32)."""
+        return self.member.attribute_f32(String("C_"))
 
     def elbo_(self) raises -> Float64:
         """Evidence lower bound at the end of the fit (shape scalar, F64)."""

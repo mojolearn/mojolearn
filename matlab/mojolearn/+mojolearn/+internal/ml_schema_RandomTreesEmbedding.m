@@ -14,7 +14,8 @@ s.param_names = {'n_estimators', 'max_depth', 'min_samples_split', 'min_samples_
 s.param_types = {'int', 'int|None', 'int', 'int', 'float', 'int|None', 'float', 'bool', 'None', 'int|None', 'int', 'bool', ...
     'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_features_in_', 'n_trees_', 'n_output_features_', 'forest_'};
+s.attributes = {'n_features_in_', 'n_trees_', 'n_output_features_', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', ...
+    '_node_col', '_tree_base', 'forest_'};
 s.lists = cell(1, 0);
 s.states = {'forest_'};
 s.as_names = {'n_trees_', 'n_output_features_'};

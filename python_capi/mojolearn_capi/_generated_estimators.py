@@ -569,12 +569,46 @@ class MCMC(_Estimator):
     last_state : list of arrays
         After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes
         (num_chains,) and the tuned mass diagonals (num_chains, n_params).
+    draws_x_ : array of shape [q]
+        The kept draws of site 'x', chain-major, flat.
+    draws_coef_ : array of shape [q]
+        The kept draws of site 'coef', chain-major, flat.
+    draws_intercept_ : array of shape [q]
+        The kept draws of site 'intercept', chain-major, flat.
+    draws_sigma_ : array of shape [q]
+        The kept draws of site 'sigma', chain-major, flat.
+    draws_mu_ : array of shape [q]
+        The kept draws of site 'mu', chain-major, flat.
+    draws_tau_ : array of shape [q]
+        The kept draws of site 'tau', chain-major, flat.
+    draws_theta_ : array of shape [q]
+        The kept draws of site 'theta', chain-major, flat.
+    draws_eta_ : array of shape [q]
+        The kept draws of site 'eta', chain-major, flat.
+    draws_theta_0_ : array of shape [q]
+        The kept draws of site 'theta_0', chain-major, flat.
+    draws_theta_1_ : array of shape [q]
+        The kept draws of site 'theta_1', chain-major, flat.
+    draws_theta_2_ : array of shape [q]
+        The kept draws of site 'theta_2', chain-major, flat.
+    draws_theta_3_ : array of shape [q]
+        The kept draws of site 'theta_3', chain-major, flat.
+    extra_diverging_ : array of shape [q]
+        1 for each divergent transition, chain-major, flat.
+    extra_accept_prob_ : array of shape [q]
+        Each transition's mean acceptance probability, when run asked for it.
+    extra_potential_energy_ : array of shape [q]
+        Each transition's potential energy, when run asked for it.
+    extra_num_steps_ : array of shape [q]
+        Each transition's leapfrog steps, when run asked for it.
+    extra_tree_depth_ : array of shape [q]
+        Each transition's NUTS tree depth, when run asked for it.
     """
 
     _NAME = 'MCMC'
     _PARAMS = ('sampler', 'num_warmup', 'num_samples', 'num_chains', 'thinning', 'postprocess_fn', 'chain_method', 'progress_bar', 'jit_model_args', 'device')
     _VALUE_TYPES = {'postprocess_fn': 'None|str|int|float|bool|tuple|array|dict'}
-    _ATTRIBUTE_NAMES = ('last_state',)
+    _ATTRIBUTE_NAMES = ('last_state', 'draws_x_', 'draws_coef_', 'draws_intercept_', 'draws_sigma_', 'draws_mu_', 'draws_tau_', 'draws_theta_', 'draws_eta_', 'draws_theta_0_', 'draws_theta_1_', 'draws_theta_2_', 'draws_theta_3_', 'extra_diverging_', 'extra_accept_prob_', 'extra_potential_energy_', 'extra_num_steps_', 'extra_tree_depth_')
     _FIT = _M_MCMC_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for MCMC')
@@ -653,6 +687,23 @@ class MCMC(_Estimator):
         return self._named(_M_MCMC_summary, None, None, None, _given(_D_M_MCMC_summary, (var_names,), _K_M_MCMC_summary))
 
     last_state = _Contained('last_state', _Attribute('last_state', -1, -1, "After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params)."), 'named', (), False, None, item_keys=('z', 'step_size', 'inverse_mass_matrix'))
+    draws_x_ = _Attribute('draws_x_', 1, -1, "The kept draws of site 'x', chain-major, flat.")
+    draws_coef_ = _Attribute('draws_coef_', 1, -1, "The kept draws of site 'coef', chain-major, flat.")
+    draws_intercept_ = _Attribute('draws_intercept_', 1, -1, "The kept draws of site 'intercept', chain-major, flat.")
+    draws_sigma_ = _Attribute('draws_sigma_', 1, -1, "The kept draws of site 'sigma', chain-major, flat.")
+    draws_mu_ = _Attribute('draws_mu_', 1, -1, "The kept draws of site 'mu', chain-major, flat.")
+    draws_tau_ = _Attribute('draws_tau_', 1, -1, "The kept draws of site 'tau', chain-major, flat.")
+    draws_theta_ = _Attribute('draws_theta_', 1, -1, "The kept draws of site 'theta', chain-major, flat.")
+    draws_eta_ = _Attribute('draws_eta_', 1, -1, "The kept draws of site 'eta', chain-major, flat.")
+    draws_theta_0_ = _Attribute('draws_theta_0_', 1, -1, "The kept draws of site 'theta_0', chain-major, flat.")
+    draws_theta_1_ = _Attribute('draws_theta_1_', 1, -1, "The kept draws of site 'theta_1', chain-major, flat.")
+    draws_theta_2_ = _Attribute('draws_theta_2_', 1, -1, "The kept draws of site 'theta_2', chain-major, flat.")
+    draws_theta_3_ = _Attribute('draws_theta_3_', 1, -1, "The kept draws of site 'theta_3', chain-major, flat.")
+    extra_diverging_ = _Attribute('extra_diverging_', 1, -1, '1 for each divergent transition, chain-major, flat.')
+    extra_accept_prob_ = _Attribute('extra_accept_prob_', 1, -1, "Each transition's mean acceptance probability, when run asked for it.")
+    extra_potential_energy_ = _Attribute('extra_potential_energy_', 1, -1, "Each transition's potential energy, when run asked for it.")
+    extra_num_steps_ = _Attribute('extra_num_steps_', 1, -1, "Each transition's leapfrog steps, when run asked for it.")
+    extra_tree_depth_ = _Attribute('extra_tree_depth_', 1, -1, "Each transition's NUTS tree depth, when run asked for it.")
 
 
 # ---- MultivariateNormalModel
@@ -1242,6 +1293,10 @@ class ComBat(_Estimator):
         Inverse-gamma scale of each site's scale prior.
     feature_columns_ : array of shape [d]
         Positions of the harmonized feature columns in the table.
+    categorical_levels_ : array of shape [l]
+        The levels of each categorical covariate seen at fit, flat.
+    categorical_level_counts_ : array of shape [c]
+        How many levels each categorical covariate has.
     mod_mean_ : array of shape [n,d]
         The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows).
     """
@@ -1249,7 +1304,7 @@ class ComBat(_Estimator):
     _NAME = 'ComBat'
     _PARAMS = ('batch_col', 'categorical_cols', 'continuous_cols', 'eb', 'parametric', 'mean_only', 'ref_batch', 'numeric_mode', 'device')
     _VALUE_TYPES = {'categorical_cols': 'int|list|tuple|None', 'continuous_cols': 'int|list|tuple|None'}
-    _ATTRIBUTE_NAMES = ('n_features_', 'n_batches_', 'n_iter_', 'mean_only_', 'site_covariate_r2_', 'site_covariate_column_', 'batches_', 'var_pooled_', 'grand_mean_', 'B_hat_', 'gamma_star_', 'delta_star_', 'gamma_hat_', 'delta_hat_', 'gamma_bar_', 't2_', 'a_prior_', 'b_prior_', 'feature_columns_', 'mod_mean_')
+    _ATTRIBUTE_NAMES = ('n_features_', 'n_batches_', 'n_iter_', 'mean_only_', 'site_covariate_r2_', 'site_covariate_column_', 'batches_', 'var_pooled_', 'grand_mean_', 'B_hat_', 'gamma_star_', 'delta_star_', 'gamma_hat_', 'delta_hat_', 'gamma_bar_', 't2_', 'a_prior_', 'b_prior_', 'feature_columns_', 'categorical_levels_', 'categorical_level_counts_', 'mod_mean_')
     _FIT = _M_ComBat_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ComBat')
@@ -1327,6 +1382,8 @@ class ComBat(_Estimator):
     a_prior_ = _Attribute('a_prior_', 1, -1, "Inverse-gamma shape of each site's scale prior.")
     b_prior_ = _Attribute('b_prior_', 1, -1, "Inverse-gamma scale of each site's scale prior.")
     feature_columns_ = _Attribute('feature_columns_', 1, 3, 'Positions of the harmonized feature columns in the table.')
+    categorical_levels_ = _Attribute('categorical_levels_', 1, -1, 'The levels of each categorical covariate seen at fit, flat.')
+    categorical_level_counts_ = _Attribute('categorical_level_counts_', 1, 3, 'How many levels each categorical covariate has.')
     mod_mean_ = _Attribute('mod_mean_', 2, -1, "The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows).")
 
 
@@ -2989,13 +3046,19 @@ class SplitConformalClassifier(_Estimator):
         estimated per level.
     estimator_ : scalar
         The fitted classifier.
+    quantiles_ : array of shape [q]
+        The conformalized score quantile of each confidence level.
+    randomized_quantiles_ : array of shape [q]
+        The randomized-score quantile of each confidence level (empty when not randomized).
+    k_reg_ : array of shape [q]
+        The regularization rank of each confidence level (RAPS; empty otherwise).
     """
 
     _NAME = 'SplitConformalClassifier'
     _PARAMS = ('estimator', 'confidence_level', 'conformity_score', 'prefit', 'n_jobs', 'verbose', 'random_state', 'k_reg', 'lambda_reg', 'device')
     _VALUE_TYPES = {'confidence_level': 'float|list'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('conformity_scores_', 'estimator_')
+    _ATTRIBUTE_NAMES = ('conformity_scores_', 'estimator_', 'quantiles_', 'randomized_quantiles_', 'k_reg_')
     _FIT = _M_SplitConformalClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -3051,6 +3114,9 @@ class SplitConformalClassifier(_Estimator):
 
     conformity_scores_ = _Attribute('conformity_scores_', -2, -1, 'The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level.')
     estimator_ = _ResultAttribute('estimator_', 'The fitted classifier.')
+    quantiles_ = _Attribute('quantiles_', 1, -1, 'The conformalized score quantile of each confidence level.')
+    randomized_quantiles_ = _Attribute('randomized_quantiles_', 1, -1, 'The randomized-score quantile of each confidence level (empty when not randomized).')
+    k_reg_ = _Attribute('k_reg_', 1, -1, 'The regularization rank of each confidence level (RAPS; empty otherwise).')
 
 
 # ---- CrossConformalRegressor
@@ -3967,13 +4033,17 @@ class EmpiricalCovariance(_Estimator):
         The estimated covariance.
     precision_ : array of shape [d,d]
         The pseudo-inverse of covariance_ (None when store_precision is False).
+    covariance_eigenvalues_ : array of shape [d]
+        The eigenvalues of covariance_, which score's log-determinant uses.
+    precision_pinv_ : array of shape [d,d]
+        The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.
     n_features_in_ : scalar
         Number of features seen during `fit`.
     """
 
     _NAME = 'EmpiricalCovariance'
     _PARAMS = ('store_precision', 'assume_centered', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('location_', 'covariance_', 'precision_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('location_', 'covariance_', 'precision_', 'covariance_eigenvalues_', 'precision_pinv_', 'n_features_in_')
     _FIT = _M_EmpiricalCovariance_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for EmpiricalCovariance')
@@ -4068,6 +4138,8 @@ class EmpiricalCovariance(_Estimator):
     location_ = _Attribute('location_', 1, -1, 'The estimated location (zero with assume_centered).')
     covariance_ = _Attribute('covariance_', 2, -1, 'The estimated covariance.')
     precision_ = _Attribute('precision_', 2, -1, 'The pseudo-inverse of covariance_ (None when store_precision is False).')
+    covariance_eigenvalues_ = _Attribute('covariance_eigenvalues_', 1, -1, "The eigenvalues of covariance_, which score's log-determinant uses.")
+    precision_pinv_ = _Attribute('precision_pinv_', 2, -1, 'The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
@@ -4109,13 +4181,17 @@ class ShrunkCovariance(_Estimator):
         The shrunk covariance.
     precision_ : array of shape [d,d]
         The pseudo-inverse of covariance_ (None when store_precision is False).
+    covariance_eigenvalues_ : array of shape [d]
+        The eigenvalues of covariance_, which score's log-determinant uses.
+    precision_pinv_ : array of shape [d,d]
+        The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.
     n_features_in_ : scalar
         Number of features seen during `fit`.
     """
 
     _NAME = 'ShrunkCovariance'
     _PARAMS = ('store_precision', 'assume_centered', 'shrinkage', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('location_', 'covariance_', 'precision_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('location_', 'covariance_', 'precision_', 'covariance_eigenvalues_', 'precision_pinv_', 'n_features_in_')
     _FIT = _M_ShrunkCovariance_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ShrunkCovariance')
@@ -4210,6 +4286,8 @@ class ShrunkCovariance(_Estimator):
     location_ = _Attribute('location_', 1, -1, 'The estimated location.')
     covariance_ = _Attribute('covariance_', 2, -1, 'The shrunk covariance.')
     precision_ = _Attribute('precision_', 2, -1, 'The pseudo-inverse of covariance_ (None when store_precision is False).')
+    covariance_eigenvalues_ = _Attribute('covariance_eigenvalues_', 1, -1, "The eigenvalues of covariance_, which score's log-determinant uses.")
+    precision_pinv_ = _Attribute('precision_pinv_', 2, -1, 'The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
@@ -4252,6 +4330,10 @@ class LedoitWolf(_Estimator):
         The shrunk covariance.
     precision_ : array of shape [d,d]
         The pseudo-inverse of covariance_ (None when store_precision is False).
+    covariance_eigenvalues_ : array of shape [d]
+        The eigenvalues of covariance_, which score's log-determinant uses.
+    precision_pinv_ : array of shape [d,d]
+        The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.
     shrinkage_ : scalar
         The Ledoit-Wolf shrinkage coefficient in [0, 1].
     n_features_in_ : scalar
@@ -4260,7 +4342,7 @@ class LedoitWolf(_Estimator):
 
     _NAME = 'LedoitWolf'
     _PARAMS = ('store_precision', 'assume_centered', 'block_size', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('location_', 'covariance_', 'precision_', 'shrinkage_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('location_', 'covariance_', 'precision_', 'covariance_eigenvalues_', 'precision_pinv_', 'shrinkage_', 'n_features_in_')
     _FIT = _M_LedoitWolf_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for LedoitWolf')
@@ -4355,6 +4437,8 @@ class LedoitWolf(_Estimator):
     location_ = _Attribute('location_', 1, -1, 'The estimated location.')
     covariance_ = _Attribute('covariance_', 2, -1, 'The shrunk covariance.')
     precision_ = _Attribute('precision_', 2, -1, 'The pseudo-inverse of covariance_ (None when store_precision is False).')
+    covariance_eigenvalues_ = _Attribute('covariance_eigenvalues_', 1, -1, "The eigenvalues of covariance_, which score's log-determinant uses.")
+    precision_pinv_ = _Attribute('precision_pinv_', 2, -1, 'The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.')
     shrinkage_ = _Attribute('shrinkage_', 0, -1, 'The Ledoit-Wolf shrinkage coefficient in [0, 1].')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
@@ -4395,6 +4479,10 @@ class OAS(_Estimator):
         The shrunk covariance.
     precision_ : array of shape [d,d]
         The pseudo-inverse of covariance_ (None when store_precision is False).
+    covariance_eigenvalues_ : array of shape [d]
+        The eigenvalues of covariance_, which score's log-determinant uses.
+    precision_pinv_ : array of shape [d,d]
+        The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.
     shrinkage_ : scalar
         The OAS shrinkage coefficient in [0, 1].
     n_features_in_ : scalar
@@ -4403,7 +4491,7 @@ class OAS(_Estimator):
 
     _NAME = 'OAS'
     _PARAMS = ('store_precision', 'assume_centered', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('location_', 'covariance_', 'precision_', 'shrinkage_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('location_', 'covariance_', 'precision_', 'covariance_eigenvalues_', 'precision_pinv_', 'shrinkage_', 'n_features_in_')
     _FIT = _M_OAS_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for OAS')
@@ -4498,6 +4586,8 @@ class OAS(_Estimator):
     location_ = _Attribute('location_', 1, -1, 'The estimated location.')
     covariance_ = _Attribute('covariance_', 2, -1, 'The shrunk covariance.')
     precision_ = _Attribute('precision_', 2, -1, 'The pseudo-inverse of covariance_ (None when store_precision is False).')
+    covariance_eigenvalues_ = _Attribute('covariance_eigenvalues_', 1, -1, "The eigenvalues of covariance_, which score's log-determinant uses.")
+    precision_pinv_ = _Attribute('precision_pinv_', 2, -1, 'The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use.')
     shrinkage_ = _Attribute('shrinkage_', 0, -1, 'The OAS shrinkage coefficient in [0, 1].')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
@@ -4783,12 +4873,22 @@ class ParallelByteLanguageModelTrainer(_Estimator):
         The device indices.
     has_device_fold : scalar
         True when the trainer folds on the device (opens the session, as Python's property).
+    _parameters : array of shape [n]
+        The flat model parameters, float32 (state_dict's parameters at rank 0).
+    _m : array of shape [n]
+        The optimizer's first moment, float32 (state_dict's m at rank 0).
+    _v : array of shape [n]
+        The optimizer's second moment, float32 (state_dict's v at rank 0).
+    _flags : array of shape [t]
+        The per-tensor flags, int32 (state_dict's flags at rank 0).
+    _lr : scalar
+        The float32 learning rate the next step uses (after set_lr).
     """
 
     _NAME = 'ParallelByteLanguageModelTrainer'
     _PARAMS = ('state', 'devices', 'logical_shards', 'pool_optimizer', 'schedule')
     _VALUE_TYPES = {'devices': 'list'}
-    _ATTRIBUTE_NAMES = ('step_', 'logical_shards', 'pool_optimizer', 'devices', 'has_device_fold')
+    _ATTRIBUTE_NAMES = ('step_', 'logical_shards', 'pool_optimizer', 'devices', 'has_device_fold', '_parameters', '_m', '_v', '_flags', '_lr')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ParallelByteLanguageModelTrainer')
     load = _Unavailable('the core writes no model file for ParallelByteLanguageModelTrainer')
@@ -4959,6 +5059,11 @@ class ParallelByteLanguageModelTrainer(_Estimator):
     pool_optimizer = _LiveAttribute('pool_optimizer', _Attribute('pool_optimizer', 0, -1, 'Whether the optimizer state is pooled (pool_optimizer as resolved at construction).'))
     devices = _LiveAttribute('devices', _Attribute('devices', 1, -1, 'The device indices.'))
     has_device_fold = _Attribute('has_device_fold', 0, -1, "True when the trainer folds on the device (opens the session, as Python's property).")
+    _parameters = _Attribute('_parameters', 1, -1, "The flat model parameters, float32 (state_dict's parameters at rank 0).")
+    _m = _Attribute('_m', 1, -1, "The optimizer's first moment, float32 (state_dict's m at rank 0).")
+    _v = _Attribute('_v', 1, -1, "The optimizer's second moment, float32 (state_dict's v at rank 0).")
+    _flags = _Attribute('_flags', 1, -1, "The per-tensor flags, int32 (state_dict's flags at rank 0).")
+    _lr = _Attribute('_lr', 0, -1, 'The float32 learning rate the next step uses (after set_lr).')
 
 
 # ---- Worker
@@ -5030,13 +5135,23 @@ class Worker(_Estimator):
         The chained setting the worker was made with.
     retain_gradients : scalar
         The retain_gradients setting the worker was made with.
+    _parameters : array of shape [n]
+        The flat model parameters of the worker's trainer, float32.
+    _m : array of shape [n]
+        The optimizer's first moment of the worker's trainer, float32.
+    _v : array of shape [n]
+        The optimizer's second moment of the worker's trainer, float32.
+    _flags : array of shape [t]
+        The per-tensor flags of the worker's trainer, int32.
+    _lr : scalar
+        The float32 learning rate the worker's trainer uses next.
     """
 
     _NAME = 'Worker'
     _PARAMS = ('state', 'shards', 'batches', 'address', 'name', 'device', 'trainer', 'connect_timeout', 'timeout', 'chained', 'lr_for_step', 'on_commit', 'log_path', 'checkpoint_dir', 'checkpoint_steps', 'expected_commits', 'retain_gradients', 'hash_scheme')
     _VALUE_TYPES = {'shards': 'list', 'address': 'tuple|str', 'checkpoint_steps': 'list', 'expected_commits': 'list|tuple|str|None'}
     _JSON_TEXT_PARAMS = frozenset(['address', 'expected_commits'])
-    _ATTRIBUTE_NAMES = ('name', 'shards', 'chained', 'retain_gradients')
+    _ATTRIBUTE_NAMES = ('name', 'shards', 'chained', 'retain_gradients', '_parameters', '_m', '_v', '_flags', '_lr')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Worker')
     load = _Unavailable('the core writes no model file for Worker')
@@ -5060,6 +5175,11 @@ class Worker(_Estimator):
     shards = _LiveAttribute('shards', _Attribute('shards', 1, -1, 'The owned logical shards, ascending.'))
     chained = _LiveAttribute('chained', _Attribute('chained', 0, -1, 'The chained setting the worker was made with.'))
     retain_gradients = _LiveAttribute('retain_gradients', _Attribute('retain_gradients', 0, -1, 'The retain_gradients setting the worker was made with.'))
+    _parameters = _Attribute('_parameters', 1, -1, "The flat model parameters of the worker's trainer, float32.")
+    _m = _Attribute('_m', 1, -1, "The optimizer's first moment of the worker's trainer, float32.")
+    _v = _Attribute('_v', 1, -1, "The optimizer's second moment of the worker's trainer, float32.")
+    _flags = _Attribute('_flags', 1, -1, "The per-tensor flags of the worker's trainer, int32.")
+    _lr = _Attribute('_lr', 0, -1, "The float32 learning rate the worker's trainer uses next.")
 
 
 # ---- CSP
@@ -5528,6 +5648,22 @@ class DARTRegressor(_Estimator):
 
     Attributes
     ----------
+    _offsets : array of shape [w]
+        The members' tree offsets (int32).
+    _colid : array of shape [m]
+        Each node's split feature (int32).
+    _quesval : array of shape [m]
+        Each node's split threshold (float32).
+    _left_child : array of shape [m]
+        Each node's left child (int32).
+    _leaves : array of shape [l]
+        The members' leaves (float32).
+    _values : array of shape [v]
+        The members' leaf values (float32).
+    _members : array of shape [r,u]
+        Each member's arena starts and counts, features, trees and outputs (float64).
+    _tree_coefs : array of shape [t]
+        Each tree's coefficient (float64).
     n_features_in_ : scalar
         Number of features seen in `fit`.
     init_score_ : scalar
@@ -5539,7 +5675,7 @@ class DARTRegressor(_Estimator):
     _NAME = 'DARTRegressor'
     _PARAMS = ('n_estimators', 'learning_rate', 'num_leaves', 'max_depth', 'min_child_samples', 'reg_lambda', 'max_bin', 'drop_rate', 'max_drop', 'skip_drop', 'xgboost_dart_mode', 'uniform_drop', 'drop_seed', 'random_state', 'reg_alpha', 'max_delta_step', 'colsample_bytree', 'subsample', 'subsample_freq', 'feature_fraction_seed', 'bagging_seed', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'init_score_', 'tree_weights_')
+    _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_values', '_members', '_tree_coefs', 'n_features_in_', 'init_score_', 'tree_weights_')
     _FIT = _M_DARTRegressor_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for DARTRegressor')
@@ -5602,6 +5738,14 @@ class DARTRegressor(_Estimator):
         """
         return self._apply(_M_DARTRegressor_score, X, y, sample_weight, None)
 
+    _offsets = _Attribute('_offsets', 1, -1, "The members' tree offsets (int32).")
+    _colid = _Attribute('_colid', 1, -1, "Each node's split feature (int32).")
+    _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
+    _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32).")
+    _leaves = _Attribute('_leaves', 1, -1, "The members' leaves (float32).")
+    _values = _Attribute('_values', 1, -1, "The members' leaf values (float32).")
+    _members = _Attribute('_members', 2, -1, "Each member's arena starts and counts, features, trees and outputs (float64).")
+    _tree_coefs = _Attribute('_tree_coefs', 1, -1, "Each tree's coefficient (float64).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     init_score_ = _Attribute('init_score_', 0, -1, 'Starting score.')
     tree_weights_ = _Contained('tree_weights_', _Attribute('tree_weights_', 1, -1, 'Final weight of each tree after DART normalization.'), 'list', ('float',), False, None)
@@ -5672,6 +5816,22 @@ class DARTClassifier(_Estimator):
 
     Attributes
     ----------
+    _offsets : array of shape [w]
+        The members' tree offsets (int32).
+    _colid : array of shape [m]
+        Each node's split feature (int32).
+    _quesval : array of shape [m]
+        Each node's split threshold (float32).
+    _left_child : array of shape [m]
+        Each node's left child (int32).
+    _leaves : array of shape [l]
+        The members' leaves (float32).
+    _values : array of shape [v]
+        The members' leaf values (float32).
+    _members : array of shape [r,u]
+        Each member's arena starts and counts, features, trees and outputs (float64).
+    _tree_coefs : array of shape [t]
+        Each tree's coefficient (float64).
     n_features_in_ : scalar
         Number of features seen in `fit`.
     n_classes_ : scalar
@@ -5687,7 +5847,7 @@ class DARTClassifier(_Estimator):
     _NAME = 'DARTClassifier'
     _PARAMS = ('n_estimators', 'learning_rate', 'num_leaves', 'max_depth', 'min_child_samples', 'reg_lambda', 'max_bin', 'drop_rate', 'max_drop', 'skip_drop', 'xgboost_dart_mode', 'uniform_drop', 'drop_seed', 'random_state', 'reg_alpha', 'max_delta_step', 'colsample_bytree', 'subsample', 'subsample_freq', 'feature_fraction_seed', 'bagging_seed', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_classes_', 'classes_', 'init_score_', 'tree_weights_')
+    _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_values', '_members', '_tree_coefs', 'n_features_in_', 'n_classes_', 'classes_', 'init_score_', 'tree_weights_')
     _FIT = _M_DARTClassifier_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for DARTClassifier')
@@ -5778,6 +5938,14 @@ class DARTClassifier(_Estimator):
         """
         return self._apply(_M_DARTClassifier_score, X, y, sample_weight, None)
 
+    _offsets = _Attribute('_offsets', 1, -1, "The members' tree offsets (int32).")
+    _colid = _Attribute('_colid', 1, -1, "Each node's split feature (int32).")
+    _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
+    _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32).")
+    _leaves = _Attribute('_leaves', 1, -1, "The members' leaves (float32).")
+    _values = _Attribute('_values', 1, -1, "The members' leaf values (float32).")
+    _members = _Attribute('_members', 2, -1, "Each member's arena starts and counts, features, trees and outputs (float64).")
+    _tree_coefs = _Attribute('_tree_coefs', 1, -1, "Each tree's coefficient (float64).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels seen in `fit`.')
@@ -6152,6 +6320,10 @@ class KernelDensity(_Estimator):
     ----------
     n_samples_fit_ : scalar
         Number of training rows.
+    _fit_X : array of shape [n,d]
+        The training rows the density is built on.
+    _sample_weight : array of shape [n]
+        The training weights (empty when fit had none).
     n_features_in_ : scalar
         Number of features seen at `fit`.
     """
@@ -6160,7 +6332,7 @@ class KernelDensity(_Estimator):
     _PARAMS = ('bandwidth', 'algorithm', 'kernel', 'metric', 'atol', 'rtol', 'breadth_first', 'leaf_size', 'metric_params', 'numeric_mode', 'device')
     _VALUE_TYPES = {'metric_params': 'dict|None'}
     _SKLEARN_TAGS = {'input_tags.sparse': True}
-    _ATTRIBUTE_NAMES = ('n_samples_fit_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('n_samples_fit_', '_fit_X', '_sample_weight', 'n_features_in_')
     _FIT = _M_KernelDensity_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-kde-1'
@@ -6236,6 +6408,8 @@ class KernelDensity(_Estimator):
         return self._named(_M_KernelDensity_sample, None, None, None, _given(_D_M_KernelDensity_sample, (n_samples, random_state), _K_M_KernelDensity_sample))
 
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training rows.')
+    _fit_X = _Attribute('_fit_X', 2, -1, 'The training rows the density is built on.')
+    _sample_weight = _Attribute('_sample_weight', 1, -1, 'The training weights (empty when fit had none).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
 
 
@@ -6430,13 +6604,17 @@ class LinearDiscriminantAnalysis(_Estimator):
         The numeric mode used by the fit.
     _max_components : scalar
         Number of output columns of transform (scikit-learn's private _max_components).
+    _coef : array of shape [k,d]
+        The per-class decision weights predict uses (scikit-learn's private form).
+    _inter : array of shape [k]
+        The per-class decision intercepts predict uses.
     """
 
     _NAME = 'LinearDiscriminantAnalysis'
     _PARAMS = ('solver', 'shrinkage', 'priors', 'n_components', 'store_covariance', 'tol', 'covariance_estimator', 'device')
     _VALUE_TYPES = {'priors': 'list|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'coef_', 'intercept_', 'means_', 'priors_', 'xbar_', 'scalings_', 'explained_variance_ratio_', 'covariance_', 'n_features_in_', 'numeric_mode_', '_max_components')
+    _ATTRIBUTE_NAMES = ('classes_', 'coef_', 'intercept_', 'means_', 'priors_', 'xbar_', 'scalings_', 'explained_variance_ratio_', 'covariance_', 'n_features_in_', 'numeric_mode_', '_max_components', '_coef', '_inter')
     _FIT = _M_LinearDiscriminantAnalysis_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for LinearDiscriminantAnalysis')
@@ -6610,6 +6788,8 @@ class LinearDiscriminantAnalysis(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     _max_components = _Attribute('_max_components', 0, 3, "Number of output columns of transform (scikit-learn's private _max_components).")
+    _coef = _Attribute('_coef', 2, -1, "The per-class decision weights predict uses (scikit-learn's private form).")
+    _inter = _Attribute('_inter', 1, -1, 'The per-class decision intercepts predict uses.')
 
 
 # ---- QuadraticDiscriminantAnalysis
@@ -6667,13 +6847,17 @@ class QuadraticDiscriminantAnalysis(_Estimator):
         Number of columns seen in fit.
     numeric_mode_ : scalar
         The numeric mode used by the fit.
+    _rot : array of shape [k,e]
+        The per-class whitening rotations predict uses.
+    _logc : array of shape [k]
+        The per-class log normalising constants predict uses.
     """
 
     _NAME = 'QuadraticDiscriminantAnalysis'
     _PARAMS = ('solver', 'shrinkage', 'priors', 'reg_param', 'store_covariance', 'tol', 'covariance_estimator', 'device')
     _VALUE_TYPES = {'priors': 'list|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'means_', 'priors_', 'rotations_', 'scalings_', 'covariance_', 'n_features_in_', 'numeric_mode_')
+    _ATTRIBUTE_NAMES = ('classes_', 'means_', 'priors_', 'rotations_', 'scalings_', 'covariance_', 'n_features_in_', 'numeric_mode_', '_rot', '_logc')
     _FIT = _M_QuadraticDiscriminantAnalysis_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for QuadraticDiscriminantAnalysis')
@@ -6798,6 +6982,8 @@ class QuadraticDiscriminantAnalysis(_Estimator):
     covariance_ = _Attribute('covariance_', -1, -1, 'Per class covariance, when store_covariance=True (a list of arrays).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
+    _rot = _Attribute('_rot', 2, -1, 'The per-class whitening rotations predict uses.')
+    _logc = _Attribute('_logc', 1, -1, 'The per-class log normalising constants predict uses.')
 
 
 # ---- BaggingClassifier
@@ -8031,6 +8217,11 @@ class IterativeImputer(_Estimator):
         Number of features with missing values in fit.
     initial_imputer_ : estimator
         Imputer used for the initial fill.
+    _steps : array of shape [k]
+        The fitted imputation steps of the built-in estimator: per step its feature, coefficients and intercept, and
+        with sample_posterior its neighbours and posterior words.
+    _fit_words : array of shape [k]
+        The fitted column lists, bounds and the supplied estimator's step records, each list led by its count.
     imputation_sequence_ : scalar
         The fitted steps in the order they are applied.
     numeric_mode_ : scalar
@@ -8041,7 +8232,7 @@ class IterativeImputer(_Estimator):
     _PARAMS = ('estimator', 'missing_values', 'sample_posterior', 'max_iter', 'tol', 'n_nearest_features', 'initial_strategy', 'fill_value', 'imputation_order', 'skip_complete', 'min_value', 'max_value', 'verbose', 'random_state', 'add_indicator', 'keep_empty_features', 'device')
     _VALUE_TYPES = {'min_value': 'float|array', 'max_value': 'float|array'}
     _SKLEARN_TAGS = {'input_tags.allow_nan': True}
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_iter_', 'n_features_with_missing_', 'initial_imputer_', 'imputation_sequence_', 'numeric_mode_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_iter_', 'n_features_with_missing_', 'initial_imputer_', '_steps', '_fit_words', 'imputation_sequence_', 'numeric_mode_')
     _FIT = _M_IterativeImputer_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for IterativeImputer')
@@ -8119,6 +8310,8 @@ class IterativeImputer(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of rounds run.')
     n_features_with_missing_ = _Attribute('n_features_with_missing_', 0, 3, 'Number of features with missing values in fit.')
     initial_imputer_ = _StateAttribute('initial_imputer_', 'Imputer used for the initial fill.')
+    _steps = _Attribute('_steps', 1, -1, 'The fitted imputation steps of the built-in estimator: per step its feature, coefficients and intercept, and with sample_posterior its neighbours and posterior words.')
+    _fit_words = _Attribute('_fit_words', 1, -1, "The fitted column lists, bounds and the supplied estimator's step records, each list led by its count.")
     imputation_sequence_ = _ResultAttribute('imputation_sequence_', 'The fitted steps in the order they are applied.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'Numeric mode the estimator was fitted in.')
 
@@ -8176,13 +8369,15 @@ class VotingClassifier(_Estimator):
         The fitted clones, in order (fitted on integer class codes).
     named_estimators_ : array of shape [m]
         The fitted clones by name.
+    _vote_form : array of shape [w]
+        The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights.
     """
 
     _NAME = 'VotingClassifier'
     _PARAMS = ('estimators', 'voting', 'weights', 'n_jobs', 'flatten_transform', 'verbose', 'numeric_mode', 'device')
     _VALUE_TYPES = {'weights': 'list|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'n_features_in_', 'estimators_', 'named_estimators_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'n_features_in_', 'estimators_', 'named_estimators_', '_vote_form')
     _FIT = _M_VotingClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -8310,6 +8505,7 @@ class VotingClassifier(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     estimators_ = _ResultAttribute('estimators_', 'The fitted clones, in order (fitted on integer class codes).')
     named_estimators_ = _ResultAttribute('named_estimators_', 'The fitted clones by name.')
+    _vote_form = _Attribute('_vote_form', 1, -1, "The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights.")
 
 
 # ---- VotingRegressor
@@ -8355,13 +8551,15 @@ class VotingRegressor(_Estimator):
         The fitted clones, in order.
     named_estimators_ : array of shape [m]
         The fitted clones by name.
+    _vote_form : array of shape [w]
+        The members' weights: 0, the weight count, then the weights.
     """
 
     _NAME = 'VotingRegressor'
     _PARAMS = ('estimators', 'weights', 'n_jobs', 'verbose', 'numeric_mode', 'device')
     _VALUE_TYPES = {'weights': 'list|None'}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'estimators_', 'named_estimators_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'estimators_', 'named_estimators_', '_vote_form')
     _FIT = _M_VotingRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -8473,6 +8671,7 @@ class VotingRegressor(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     estimators_ = _ResultAttribute('estimators_', 'The fitted clones, in order.')
     named_estimators_ = _ResultAttribute('named_estimators_', 'The fitted clones by name.')
+    _vote_form = _Attribute('_vote_form', 1, -1, "The members' weights: 0, the weight count, then the weights.")
 
 
 # ---- StackingClassifier
@@ -8531,12 +8730,14 @@ class StackingClassifier(_Estimator):
         The fitted final classifier.
     stack_method_ : array of shape [m]
         The method stacked for each member.
+    _vote_form : array of shape [w]
+        1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
     """
 
     _NAME = 'StackingClassifier'
     _PARAMS = ('estimators', 'final_estimator', 'cv', 'stack_method', 'n_jobs', 'passthrough', 'verbose', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_', '_vote_form')
     _FIT = _M_StackingClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -8666,6 +8867,7 @@ class StackingClassifier(_Estimator):
     named_estimators_ = _ResultAttribute('named_estimators_', 'The fitted members by name.')
     final_estimator_ = _ResultAttribute('final_estimator_', 'The fitted final classifier.')
     stack_method_ = _Attribute('stack_method_', 1, -1, 'The method stacked for each member.')
+    _vote_form = _Attribute('_vote_form', 1, -1, '1 when passthrough is on (else 0), then the weight count and weights (none for a stack).')
 
 
 # ---- StackingRegressor
@@ -8718,12 +8920,14 @@ class StackingRegressor(_Estimator):
         The fitted final regressor.
     stack_method_ : array of shape [m]
         The method stacked for each member.
+    _vote_form : array of shape [w]
+        1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
     """
 
     _NAME = 'StackingRegressor'
     _PARAMS = ('estimators', 'final_estimator', 'cv', 'n_jobs', 'passthrough', 'verbose', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'estimators_', 'named_estimators_', 'final_estimator_', 'stack_method_', '_vote_form')
     _FIT = _M_StackingRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -8838,6 +9042,7 @@ class StackingRegressor(_Estimator):
     named_estimators_ = _ResultAttribute('named_estimators_', 'The fitted members by name.')
     final_estimator_ = _ResultAttribute('final_estimator_', 'The fitted final regressor.')
     stack_method_ = _Attribute('stack_method_', 1, -1, 'The method stacked for each member.')
+    _vote_form = _Attribute('_vote_form', 1, -1, '1 when passthrough is on (else 0), then the weight count and weights (none for a stack).')
 
 
 # ---- OneVsRestClassifier
@@ -9001,12 +9206,14 @@ class CalibratedClassifierCV(_Estimator):
         Number of features seen in fit.
     calibrated_classifiers_ : array of shape [m]
         One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False.
+    calibrators_ : array of shape [w]
+        Every kept pair's calibrator words, flat.
     """
 
     _NAME = 'CalibratedClassifierCV'
     _PARAMS = ('estimator', 'method', 'cv', 'n_jobs', 'ensemble', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_', 'calibrated_classifiers_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_', 'calibrated_classifiers_', 'calibrators_')
     _FIT = _M_CalibratedClassifierCV_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -9083,6 +9290,7 @@ class CalibratedClassifierCV(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'The class labels seen in fit, sorted.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     calibrated_classifiers_ = _ResultAttribute('calibrated_classifiers_', 'One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False.')
+    calibrators_ = _Attribute('calibrators_', 1, -1, "Every kept pair's calibrator words, flat.")
 
 
 # ---- MultiOutputRegressor
@@ -9220,13 +9428,15 @@ class MultiOutputClassifier(_Estimator):
         The sorted class labels of each output column.
     estimators_ : array of shape [m]
         One fitted clone per column of y.
+    n_classes_per_output_ : array of shape [t]
+        The number of classes of each output column.
     """
 
     _NAME = 'MultiOutputClassifier'
     _PARAMS = ('estimator', 'n_jobs', 'numeric_mode', 'device')
     _SKLEARN_TAGS = {'target_tags.multi_output': True, 'target_tags.single_output': False}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'classes_', 'estimators_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'classes_', 'estimators_', 'n_classes_per_output_')
     _FIT = _M_MultiOutputClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -9305,6 +9515,7 @@ class MultiOutputClassifier(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     classes_ = _SplitFields(_ResultAttribute('classes_', 'The sorted class labels of each output column.'), 'classes_', 'class_counts')
     estimators_ = _ResultAttribute('estimators_', 'One fitted clone per column of y.')
+    n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column.')
 
 
 # ---- TreeExplainer
@@ -9727,6 +9938,16 @@ class ExtraTreesClassifier(_Estimator):
 
     Attributes
     ----------
+    _offsets : array of shape [t]
+        Each tree's first node (trees + 1 values, int32).
+    _colid : array of shape [m]
+        Each node's split feature (int32).
+    _quesval : array of shape [m]
+        Each node's split threshold (float32).
+    _left_child : array of shape [m]
+        Each node's left child (int32; a leaf has none).
+    _leaves : array of shape [m,o]
+        Each node's leaf values, nodes x outputs (float32).
     n_features_in_ : scalar
         Number of features seen in `fit`.
     fit_loop_ : array of shape [2]
@@ -9743,7 +9964,7 @@ class ExtraTreesClassifier(_Estimator):
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'device', 'inference_engine', 'numeric_mode')
     _VALUE_TYPES = {'class_weight': 'str|dict|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'fit_loop_', 'inference_engine_', 'n_classes_', 'classes_')
+    _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'n_features_in_', 'fit_loop_', 'inference_engine_', 'n_classes_', 'classes_')
     _FIT = _M_ExtraTreesClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-extratrees-1'
@@ -9862,6 +10083,11 @@ class ExtraTreesClassifier(_Estimator):
         """
         return self._named(_M_ExtraTreesClassifier_predict_with_leaves, X, None, None, None)
 
+    _offsets = _Attribute('_offsets', 1, -1, "Each tree's first node (trees + 1 values, int32).")
+    _colid = _Attribute('_colid', 1, -1, "Each node's split feature (int32).")
+    _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
+    _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
+    _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
@@ -9933,6 +10159,16 @@ class ExtraTreesRegressor(_Estimator):
 
     Attributes
     ----------
+    _offsets : array of shape [t]
+        Each tree's first node (trees + 1 values, int32).
+    _colid : array of shape [m]
+        Each node's split feature (int32).
+    _quesval : array of shape [m]
+        Each node's split threshold (float32).
+    _left_child : array of shape [m]
+        Each node's left child (int32; a leaf has none).
+    _leaves : array of shape [m,o]
+        Each node's leaf values, nodes x outputs (float32).
     n_features_in_ : scalar
         Number of features seen in `fit`.
     fit_loop_ : array of shape [2]
@@ -9944,7 +10180,7 @@ class ExtraTreesRegressor(_Estimator):
     _NAME = 'ExtraTreesRegressor'
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'device', 'inference_engine', 'numeric_mode')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'fit_loop_', 'inference_engine_')
+    _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'n_features_in_', 'fit_loop_', 'inference_engine_')
     _FIT = _M_ExtraTreesRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-extratrees-1'
@@ -10049,6 +10285,11 @@ class ExtraTreesRegressor(_Estimator):
         """
         return self._named(_M_ExtraTreesRegressor_predict_with_leaves, X, None, None, None)
 
+    _offsets = _Attribute('_offsets', 1, -1, "Each tree's first node (trees + 1 values, int32).")
+    _colid = _Attribute('_colid', 1, -1, "Each node's split feature (int32).")
+    _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
+    _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
+    _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
@@ -10441,6 +10682,10 @@ class ARIMA(_Estimator):
 
     Attributes
     ----------
+    y_ : array of shape [s,o]
+        The fitted series, one row per series.
+    exog_ : array of shape [r,e]
+        The fitted exogenous regressors (empty when fit had none).
     params_ : array of shape [s,p]
         Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2.
     x_ : array of shape [s,p]
@@ -10490,7 +10735,7 @@ class ARIMA(_Estimator):
     _NAME = 'ARIMA'
     _PARAMS = ('order', 'seasonal_order', 'trend', 'method', 'maxiter', 'verbose', 'output_type', 'numeric_mode', 'device')
     _VALUE_TYPES = {'order': 'tuple', 'seasonal_order': 'tuple'}
-    _ATTRIBUTE_NAMES = ('params_', 'x_', 'x0_', 'llf_', 'n_iter_', 'retcode_', 'aic_', 'bic_', 'n_exog_', 'n_obs_', 'batch_size_', 'complexity_', 'fx_', 'mu_', 'beta_', 'ar_', 'ma_', 'sar_', 'sma_', 'sigma2_', 'k_', 'input_copied_')
+    _ATTRIBUTE_NAMES = ('y_', 'exog_', 'params_', 'x_', 'x0_', 'llf_', 'n_iter_', 'retcode_', 'aic_', 'bic_', 'n_exog_', 'n_obs_', 'batch_size_', 'complexity_', 'fx_', 'mu_', 'beta_', 'ar_', 'ma_', 'sar_', 'sma_', 'sigma2_', 'k_', 'input_copied_')
     _FIT = _M_ARIMA_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-arima-1'
@@ -10551,6 +10796,8 @@ class ARIMA(_Estimator):
         """
         return self._named(_M_ARIMA_predict, None, None, None, _given(_D_M_ARIMA_predict, (start, end), _K_M_ARIMA_predict), inputs=(('exog', (None if exog is None else _exog_rows(exog, _series_of(self.params_)))),))
 
+    y_ = _Attribute('y_', 2, -1, 'The fitted series, one row per series.')
+    exog_ = _Attribute('exog_', 2, -1, 'The fitted exogenous regressors (empty when fit had none).')
     params_ = _Attribute('params_', 2, -1, 'Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2.')
     x_ = _Attribute('x_', 2, -1, 'The unconstrained optimum, in the same packing.')
     x0_ = _Attribute('x0_', 2, -1, 'The starting point, in the same packing.')
@@ -10612,6 +10859,8 @@ class AutoTheta(_Estimator):
 
     Attributes
     ----------
+    y_ : array of shape [s,o]
+        The fitted series, one row per series.
     info_ : array of shape [s,8]
         Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     model_ : array of shape [s]
@@ -10620,7 +10869,7 @@ class AutoTheta(_Estimator):
 
     _NAME = 'AutoTheta'
     _PARAMS = ('season_length', 'decomposition_type', 'model', 'initial_smoothed', 'alpha', 'theta', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('info_', 'model_')
+    _ATTRIBUTE_NAMES = ('y_', 'info_', 'model_')
     _FIT = _M_AutoTheta_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for AutoTheta')
@@ -10693,6 +10942,7 @@ class AutoTheta(_Estimator):
         """
         return self._named(_M_AutoTheta_forecast, X, y, None, _given(_D_M_AutoTheta_forecast, (h, level, fitted), _K_M_AutoTheta_forecast))
 
+    y_ = _Attribute('y_', 2, -1, 'The fitted series, one row per series.')
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").')
     model_ = _Attribute('model_', 1, -1, 'The theta model used for each series.')
 
@@ -10735,6 +10985,8 @@ class Theta(_Estimator):
 
     Attributes
     ----------
+    y_ : array of shape [s,o]
+        The fitted series, one row per series.
     info_ : array of shape [s,8]
         Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     model_ : array of shape [s]
@@ -10743,7 +10995,7 @@ class Theta(_Estimator):
 
     _NAME = 'Theta'
     _PARAMS = ('season_length', 'decomposition_type', 'model', 'initial_smoothed', 'alpha', 'theta', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('info_', 'model_')
+    _ATTRIBUTE_NAMES = ('y_', 'info_', 'model_')
     _FIT = _M_Theta_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Theta')
@@ -10816,6 +11068,7 @@ class Theta(_Estimator):
         """
         return self._named(_M_Theta_forecast, X, y, None, _given(_D_M_Theta_forecast, (h, level, fitted), _K_M_Theta_forecast))
 
+    y_ = _Attribute('y_', 2, -1, 'The fitted series, one row per series.')
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").')
     model_ = _Attribute('model_', 1, -1, 'The theta model used for each series.')
 
@@ -10858,6 +11111,8 @@ class OptimizedTheta(_Estimator):
 
     Attributes
     ----------
+    y_ : array of shape [s,o]
+        The fitted series, one row per series.
     info_ : array of shape [s,8]
         Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     model_ : array of shape [s]
@@ -10866,7 +11121,7 @@ class OptimizedTheta(_Estimator):
 
     _NAME = 'OptimizedTheta'
     _PARAMS = ('season_length', 'decomposition_type', 'model', 'initial_smoothed', 'alpha', 'theta', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('info_', 'model_')
+    _ATTRIBUTE_NAMES = ('y_', 'info_', 'model_')
     _FIT = _M_OptimizedTheta_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for OptimizedTheta')
@@ -10939,6 +11194,7 @@ class OptimizedTheta(_Estimator):
         """
         return self._named(_M_OptimizedTheta_forecast, X, y, None, _given(_D_M_OptimizedTheta_forecast, (h, level, fitted), _K_M_OptimizedTheta_forecast))
 
+    y_ = _Attribute('y_', 2, -1, 'The fitted series, one row per series.')
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").')
     model_ = _Attribute('model_', 1, -1, 'The theta model used for each series.')
 
@@ -10981,6 +11237,8 @@ class DynamicTheta(_Estimator):
 
     Attributes
     ----------
+    y_ : array of shape [s,o]
+        The fitted series, one row per series.
     info_ : array of shape [s,8]
         Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     model_ : array of shape [s]
@@ -10989,7 +11247,7 @@ class DynamicTheta(_Estimator):
 
     _NAME = 'DynamicTheta'
     _PARAMS = ('season_length', 'decomposition_type', 'model', 'initial_smoothed', 'alpha', 'theta', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('info_', 'model_')
+    _ATTRIBUTE_NAMES = ('y_', 'info_', 'model_')
     _FIT = _M_DynamicTheta_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for DynamicTheta')
@@ -11062,6 +11320,7 @@ class DynamicTheta(_Estimator):
         """
         return self._named(_M_DynamicTheta_forecast, X, y, None, _given(_D_M_DynamicTheta_forecast, (h, level, fitted), _K_M_DynamicTheta_forecast))
 
+    y_ = _Attribute('y_', 2, -1, 'The fitted series, one row per series.')
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").')
     model_ = _Attribute('model_', 1, -1, 'The theta model used for each series.')
 
@@ -11104,6 +11363,8 @@ class DynamicOptimizedTheta(_Estimator):
 
     Attributes
     ----------
+    y_ : array of shape [s,o]
+        The fitted series, one row per series.
     info_ : array of shape [s,8]
         Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
     model_ : array of shape [s]
@@ -11112,7 +11373,7 @@ class DynamicOptimizedTheta(_Estimator):
 
     _NAME = 'DynamicOptimizedTheta'
     _PARAMS = ('season_length', 'decomposition_type', 'model', 'initial_smoothed', 'alpha', 'theta', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('info_', 'model_')
+    _ATTRIBUTE_NAMES = ('y_', 'info_', 'model_')
     _FIT = _M_DynamicOptimizedTheta_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for DynamicOptimizedTheta')
@@ -11185,6 +11446,7 @@ class DynamicOptimizedTheta(_Estimator):
         """
         return self._named(_M_DynamicOptimizedTheta_forecast, X, y, None, _given(_D_M_DynamicOptimizedTheta_forecast, (h, level, fitted), _K_M_DynamicOptimizedTheta_forecast))
 
+    y_ = _Attribute('y_', 2, -1, 'The fitted series, one row per series.')
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").')
     model_ = _Attribute('model_', 1, -1, 'The theta model used for each series.')
 
@@ -11228,6 +11490,8 @@ class ETS(_Estimator):
 
     Attributes
     ----------
+    y_ : array of shape [s,o]
+        The fitted series, one row per series.
     info_ : array of shape [s,10]
         Per-series fit summary.
     seasonal_states_ : array of shape [s,m]
@@ -11236,7 +11500,7 @@ class ETS(_Estimator):
 
     _NAME = 'ETS'
     _PARAMS = ('season_length', 'model', 'damped', 'alpha', 'beta', 'phi', 'gamma', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('info_', 'seasonal_states_')
+    _ATTRIBUTE_NAMES = ('y_', 'info_', 'seasonal_states_')
     _FIT = _M_ETS_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ETS')
@@ -11309,6 +11573,7 @@ class ETS(_Estimator):
         """
         return self._named(_M_ETS_forecast, X, y, None, _given(_D_M_ETS_forecast, (h, level, fitted), _K_M_ETS_forecast))
 
+    y_ = _Attribute('y_', 2, -1, 'The fitted series, one row per series.')
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary.')
     seasonal_states_ = _Attribute('seasonal_states_', 2, -1, 'Final seasonal states, for seasonal models only.')
 
@@ -11348,6 +11613,8 @@ class DampedETS(_Estimator):
 
     Attributes
     ----------
+    y_ : array of shape [s,o]
+        The fitted series, one row per series.
     info_ : array of shape [s,10]
         Per-series fit summary.
     seasonal_states_ : array of shape [s,m]
@@ -11356,7 +11623,7 @@ class DampedETS(_Estimator):
 
     _NAME = 'DampedETS'
     _PARAMS = ('season_length', 'error', 'alpha', 'beta', 'phi', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('info_', 'seasonal_states_')
+    _ATTRIBUTE_NAMES = ('y_', 'info_', 'seasonal_states_')
     _FIT = _M_DampedETS_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for DampedETS')
@@ -11429,6 +11696,7 @@ class DampedETS(_Estimator):
         """
         return self._named(_M_DampedETS_forecast, X, y, None, _given(_D_M_DampedETS_forecast, (h, level, fitted), _K_M_DampedETS_forecast))
 
+    y_ = _Attribute('y_', 2, -1, 'The fitted series, one row per series.')
     info_ = _Attribute('info_', 2, -1, 'Per-series fit summary.')
     seasonal_states_ = _Attribute('seasonal_states_', 2, -1, 'Final seasonal states, for seasonal models only.')
 
@@ -11803,11 +12071,15 @@ class GARCH(_Estimator):
         Maximized log-likelihood per series (Gaussian, or Student's t).
     n_iter_ : array of shape [s]
         Nelder-Mead iterations used per series.
+    y_ : array of shape [s,o]
+        The fitted series, one row per series.
+    forecast_ : array of shape [s,h]
+        The variance forecast the fit stored, series by horizon.
     """
 
     _NAME = 'GARCH'
     _PARAMS = ('p', 'o', 'q', 'mean', 'dist', 'power', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('params_', 'conditional_volatility_', 'loglikelihood_', 'n_iter_')
+    _ATTRIBUTE_NAMES = ('params_', 'conditional_volatility_', 'loglikelihood_', 'n_iter_', 'y_', 'forecast_')
     _FIT = _M_GARCH_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for GARCH')
@@ -11884,6 +12156,8 @@ class GARCH(_Estimator):
     conditional_volatility_ = _Attribute('conditional_volatility_', 2, -1, 'Fitted conditional volatility.')
     loglikelihood_ = _Attribute('loglikelihood_', 1, -1, "Maximized log-likelihood per series (Gaussian, or Student's t).")
     n_iter_ = _Attribute('n_iter_', 1, -1, 'Nelder-Mead iterations used per series.')
+    y_ = _Attribute('y_', 2, -1, 'The fitted series, one row per series.')
+    forecast_ = _Attribute('forecast_', 2, -1, 'The variance forecast the fit stored, series by horizon.')
 
 
 # ---- VAR
@@ -12334,6 +12608,8 @@ class AutoARIMA(_Estimator):
         Chosen (p, d, q, P, D, Q, s, k) per series, k 1 with an intercept. Set by search.
     ic_ : array of shape [s]
         Information criterion of the chosen order. Set by search.
+    models_state_ : array of shape [m]
+        The fitted models' series and parameters, model by model, flat.
     models : array of shape [m,c]
         Distinct chosen models, one row (p, d, q, P, D, Q, s, k) each, in the order they were tried.
     """
@@ -12341,7 +12617,7 @@ class AutoARIMA(_Estimator):
     _NAME = 'AutoARIMA'
     _PARAMS = ('endog', 'device')
     _VALUE_TYPES = {'endog': 'array'}
-    _ATTRIBUTE_NAMES = ('d_', 'order_', 'ic_', 'models')
+    _ATTRIBUTE_NAMES = ('d_', 'order_', 'ic_', 'models_state_', 'models')
     _FIT = _M_AutoARIMA_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for AutoARIMA')
@@ -12458,6 +12734,7 @@ class AutoARIMA(_Estimator):
     d_ = _Attribute('d_', 1, -1, 'Differencing order chosen for each series. Set by search.')
     order_ = _Attribute('order_', 2, -1, 'Chosen (p, d, q, P, D, Q, s, k) per series, k 1 with an intercept. Set by search.')
     ic_ = _Attribute('ic_', 1, -1, 'Information criterion of the chosen order. Set by search.')
+    models_state_ = _Attribute('models_state_', 1, -1, "The fitted models' series and parameters, model by model, flat.")
     models = _Attribute('models', 2, -1, 'Distinct chosen models, one row (p, d, q, P, D, Q, s, k) each, in the order they were tried.')
 
 
@@ -12534,6 +12811,8 @@ class ProphetForecaster(_Estimator):
         Trend component at the times of the last predict call.
     info_ : array of shape [s,4]
         Fit diagnostics per series: y scale, objective, iterations and 0.
+    y_scale_ : array of shape [s]
+        The scale each series' y was divided by at fit.
     start_ : scalar
         First time of the history, in days.
     t_scale_ : scalar
@@ -12543,7 +12822,7 @@ class ProphetForecaster(_Estimator):
     _NAME = 'ProphetForecaster'
     _PARAMS = ('growth', 'changepoints', 'n_changepoints', 'changepoint_range', 'yearly_seasonality', 'weekly_seasonality', 'daily_seasonality', 'seasonality_mode', 'seasonality_prior_scale', 'holidays_prior_scale', 'changepoint_prior_scale', 'max_iter', 'numeric_mode', 'device')
     _VALUE_TYPES = {'changepoints': 'array|list|None'}
-    _ATTRIBUTE_NAMES = ('seasonalities', 'changepoints_t_', 'params_', 'objective_', 'n_iter_', 'trend_', 'info_', 'start_', 't_scale_')
+    _ATTRIBUTE_NAMES = ('seasonalities', 'changepoints_t_', 'params_', 'objective_', 'n_iter_', 'trend_', 'info_', 'y_scale_', 'start_', 't_scale_')
     _FIT = _M_ProphetForecaster_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ProphetForecaster')
@@ -12618,6 +12897,7 @@ class ProphetForecaster(_Estimator):
     n_iter_ = _Attribute('n_iter_', 1, -1, 'L-BFGS iterations per series.')
     trend_ = _Attribute('trend_', 2, -1, 'Trend component at the times of the last predict call.')
     info_ = _Attribute('info_', 2, -1, 'Fit diagnostics per series: y scale, objective, iterations and 0.')
+    y_scale_ = _Attribute('y_scale_', 1, -1, "The scale each series' y was divided by at fit.")
     start_ = _Attribute('start_', 0, -1, 'First time of the history, in days.')
     t_scale_ = _Attribute('t_scale_', 0, -1, 'Span of the history in days (1 for a single instant).')
 
@@ -12699,6 +12979,16 @@ class RandomForestClassifier(_Estimator):
 
     Attributes
     ----------
+    _offsets : array of shape [t]
+        Each tree's first node (trees + 1 values, int32).
+    _colid : array of shape [m]
+        Each node's split feature (int32).
+    _quesval : array of shape [m]
+        Each node's split threshold (float32).
+    _left_child : array of shape [m]
+        Each node's left child (int32; a leaf has none).
+    _leaves : array of shape [m,o]
+        Each node's leaf values, nodes x outputs (float32).
     fit_loop_ : array of shape [2]
         The number of trees the last fit's loop built and the time in milliseconds the loop took.
     inference_engine_ : scalar
@@ -12721,7 +13011,7 @@ class RandomForestClassifier(_Estimator):
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'max_leaves', 'n_bins', 'n_streams', 'max_batch_size', 'device', 'inference_engine', 'numeric_mode')
     _VALUE_TYPES = {'class_weight': 'str|dict|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'n_classes_', 'classes_', 'oob_score_', 'oob_decision_function_')
+    _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'n_classes_', 'classes_', 'oob_score_', 'oob_decision_function_')
     _FIT = _M_RandomForestClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
@@ -12842,6 +13132,11 @@ class RandomForestClassifier(_Estimator):
         """
         return self._named(_M_RandomForestClassifier_predict_with_leaves, X, None, None, None)
 
+    _offsets = _Attribute('_offsets', 1, -1, "Each tree's first node (trees + 1 values, int32).")
+    _colid = _Attribute('_colid', 1, -1, "Each node's split feature (int32).")
+    _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
+    _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
+    _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
     fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
@@ -12927,6 +13222,16 @@ class RandomForestRegressor(_Estimator):
 
     Attributes
     ----------
+    _offsets : array of shape [t]
+        Each tree's first node (trees + 1 values, int32).
+    _colid : array of shape [m]
+        Each node's split feature (int32).
+    _quesval : array of shape [m]
+        Each node's split threshold (float32).
+    _left_child : array of shape [m]
+        Each node's left child (int32; a leaf has none).
+    _leaves : array of shape [m,o]
+        Each node's leaf values, nodes x outputs (float32).
     fit_loop_ : array of shape [2]
         The number of trees the last fit's loop built and the time in milliseconds the loop took.
     inference_engine_ : scalar
@@ -12944,7 +13249,7 @@ class RandomForestRegressor(_Estimator):
     _NAME = 'RandomForestRegressor'
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'max_leaves', 'n_bins', 'n_streams', 'max_batch_size', 'device', 'inference_engine', 'numeric_mode')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'oob_score_', 'oob_prediction_')
+    _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'oob_score_', 'oob_prediction_')
     _FIT = _M_RandomForestRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
@@ -13051,6 +13356,11 @@ class RandomForestRegressor(_Estimator):
         """
         return self._named(_M_RandomForestRegressor_predict_with_leaves, X, None, None, None)
 
+    _offsets = _Attribute('_offsets', 1, -1, "Each tree's first node (trees + 1 values, int32).")
+    _colid = _Attribute('_colid', 1, -1, "Each node's split feature (int32).")
+    _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
+    _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
+    _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
     fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
@@ -15060,6 +15370,12 @@ class GaussianProcessRegressor(_Estimator):
         LAPACK's Cholesky code; 0 means L_ is a valid factor.
     nb_ : scalar
         The Cholesky panel width used.
+    _y_train_mean : scalar
+        The training target mean predict adds back (0 unless normalize_y).
+    _y_train_std : scalar
+        The training target scale predict applies (1 unless normalize_y).
+    alpha_used_ : scalar
+        The value added to the kernel diagonal that the fit used.
     optimizer_runs_ : array of shape [r,4]
         One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run.
     n_features_in_ : scalar
@@ -15077,7 +15393,7 @@ class GaussianProcessRegressor(_Estimator):
     _NAME = 'GaussianProcessRegressor'
     _PARAMS = ('kernel', 'alpha', 'optimizer', 'n_restarts_optimizer', 'normalize_y', 'copy_X_train', 'n_targets', 'random_state', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('X_train_', 'y_train_', 'L_', 'alpha_', 'log_marginal_likelihood_value_', 'info_', 'nb_', 'optimizer_runs_', 'n_features_in_', 'clamped_', 'n_clamped_', 'kernel_', 'input_copied_')
+    _ATTRIBUTE_NAMES = ('X_train_', 'y_train_', 'L_', 'alpha_', 'log_marginal_likelihood_value_', 'info_', 'nb_', '_y_train_mean', '_y_train_std', 'alpha_used_', 'optimizer_runs_', 'n_features_in_', 'clamped_', 'n_clamped_', 'kernel_', 'input_copied_')
     _FIT = _M_GaussianProcessRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-gp-1'
@@ -15215,6 +15531,9 @@ class GaussianProcessRegressor(_Estimator):
     log_marginal_likelihood_value_ = _Attribute('log_marginal_likelihood_value_', 0, -1, 'Log marginal likelihood of the fitted kernel.')
     info_ = _Attribute('info_', 0, 3, "LAPACK's Cholesky code; 0 means L_ is a valid factor.")
     nb_ = _Attribute('nb_', 0, 3, 'The Cholesky panel width used.')
+    _y_train_mean = _Attribute('_y_train_mean', 0, -1, 'The training target mean predict adds back (0 unless normalize_y).')
+    _y_train_std = _Attribute('_y_train_std', 0, -1, 'The training target scale predict applies (1 unless normalize_y).')
+    alpha_used_ = _Attribute('alpha_used_', 0, -1, 'The value added to the kernel diagonal that the fit used.')
     optimizer_runs_ = _Contained('optimizer_runs_', _Attribute('optimizer_runs_', 2, -1, 'One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run.'), 'tuple', ('int', 'int', 'int', 'float'), True, None)
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
     clamped_ = _Attribute('clamped_', 1, -1, 'Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero.')
@@ -16294,12 +16613,28 @@ class HDBSCAN(_Estimator):
         Number of clusters in the condensed tree.
     n_features_in_ : scalar
         Number of features seen during `fit`.
+    _raw_data : array of shape [n,d]
+        The training rows (prediction_data=True).
+    condensed_parents_ : array of shape [e]
+        The condensed tree's parent of each edge (prediction_data=True).
+    condensed_lambdas_ : array of shape [e]
+        The condensed tree's lambda of each edge (prediction_data=True).
+    exemplars_ : array of shape [x]
+        The exemplar rows of the selected clusters (prediction_data=True).
+    deaths_ : array of shape [c]
+        Each cluster's death lambda (prediction_data=True).
+    selected_clusters_ : array of shape [s]
+        The selected clusters (prediction_data=True).
+    exemplar_label_offsets_ : array of shape [o]
+        Where each cluster's exemplars start in exemplars_ (prediction_data=True).
+    index_into_children_ : array of shape [e]
+        Each tree node's index into the condensed tree's children (prediction_data=True).
     """
 
     _NAME = 'HDBSCAN'
     _PARAMS = ('min_cluster_size', 'min_samples', 'cluster_selection_epsilon', 'max_cluster_size', 'metric', 'alpha', 'cluster_selection_method', 'allow_single_cluster', 'prediction_data', 'numeric_mode', 'device')
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('labels_', 'core_distances_', 'probabilities_', 'n_clusters_', 'n_outliers_', 'n_boruvka_rounds_', 'n_condensed_clusters_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('labels_', 'core_distances_', 'probabilities_', 'n_clusters_', 'n_outliers_', 'n_boruvka_rounds_', 'n_condensed_clusters_', 'n_features_in_', '_raw_data', 'condensed_parents_', 'condensed_lambdas_', 'exemplars_', 'deaths_', 'selected_clusters_', 'exemplar_label_offsets_', 'index_into_children_')
     _FIT = _M_HDBSCAN_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-hdbscan-2'
@@ -16402,6 +16737,14 @@ class HDBSCAN(_Estimator):
     n_boruvka_rounds_ = _Attribute('n_boruvka_rounds_', 0, 3, 'Number of Boruvka rounds the minimum spanning tree took.')
     n_condensed_clusters_ = _Attribute('n_condensed_clusters_', 0, 3, 'Number of clusters in the condensed tree.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
+    _raw_data = _Attribute('_raw_data', 2, -1, 'The training rows (prediction_data=True).')
+    condensed_parents_ = _Attribute('condensed_parents_', 1, -1, "The condensed tree's parent of each edge (prediction_data=True).")
+    condensed_lambdas_ = _Attribute('condensed_lambdas_', 1, -1, "The condensed tree's lambda of each edge (prediction_data=True).")
+    exemplars_ = _Attribute('exemplars_', 1, -1, 'The exemplar rows of the selected clusters (prediction_data=True).')
+    deaths_ = _Attribute('deaths_', 1, -1, "Each cluster's death lambda (prediction_data=True).")
+    selected_clusters_ = _Attribute('selected_clusters_', 1, -1, 'The selected clusters (prediction_data=True).')
+    exemplar_label_offsets_ = _Attribute('exemplar_label_offsets_', 1, -1, "Where each cluster's exemplars start in exemplars_ (prediction_data=True).")
+    index_into_children_ = _Attribute('index_into_children_', 1, -1, "Each tree node's index into the condensed tree's children (prediction_data=True).")
 
 
 
@@ -16505,6 +16848,8 @@ class AgglomerativeClustering(_Estimator):
         Cluster of each training row.
     children_ : array of shape [m,2]
         The merges, one per row.
+    _fit_X : array of shape [n,d]
+        The reference rows predict compares against (empty when none are kept).
     distances_ : array of shape [m]
         Merge distances (with `distance_threshold` or `compute_distances`).
     n_clusters_ : scalar
@@ -16523,7 +16868,7 @@ class AgglomerativeClustering(_Estimator):
     _PARAMS = ('n_clusters', 'metric', 'connectivity', 'linkage', 'c', 'memory', 'compute_full_tree', 'distance_threshold', 'compute_distances', 'prediction_data')
     _VALUE_TYPES = {'connectivity': 'str|array|None'}
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('labels_', 'children_', 'distances_', 'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_', 'n_leaves_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('labels_', 'children_', '_fit_X', 'distances_', 'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_', 'n_leaves_', 'n_features_in_')
     _FIT = _M_AgglomerativeClustering_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-agglomerative-1'
@@ -16582,6 +16927,7 @@ class AgglomerativeClustering(_Estimator):
 
     labels_ = _Attribute('labels_', 1, -1, 'Cluster of each training row.')
     children_ = _Attribute('children_', 2, -1, 'The merges, one per row.')
+    _fit_X = _Attribute('_fit_X', 2, -1, 'The reference rows predict compares against (empty when none are kept).')
     distances_ = _Attribute('distances_', 1, -1, 'Merge distances (with `distance_threshold` or `compute_distances`).')
     n_clusters_ = _Attribute('n_clusters_', 0, 3, 'Number of clusters found.')
     n_boruvka_rounds_ = _Attribute('n_boruvka_rounds_', 0, 3, 'Number of Boruvka rounds of the minimum spanning tree.')
@@ -16637,6 +16983,16 @@ class IsolationForest(_Estimator):
 
     Attributes
     ----------
+    _offsets : array of shape [t]
+        Each tree's first node (trees + 1 values, int32).
+    _feature : array of shape [m]
+        Each node's split feature (int32; negative marks a leaf).
+    _threshold : array of shape [m]
+        Each node's split threshold, or a leaf's path length (float32).
+    _left : array of shape [m]
+        Each node's left child (int32, tree-local).
+    _right : array of shape [m]
+        Each node's right child (int32, tree-local).
     offset_ : scalar
         Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination
         percentile of the training scores.
@@ -16651,7 +17007,7 @@ class IsolationForest(_Estimator):
     _NAME = 'IsolationForest'
     _PARAMS = ('n_estimators', 'max_samples', 'max_depth', 'max_features', 'bootstrap', 'contamination', 'random_state', 'warm_start', 'n_jobs', 'verbose', 'output_type', 'numeric_mode', 'device')
     _estimator_type = 'outlier_detector'
-    _ATTRIBUTE_NAMES = ('offset_', 'max_samples_', 'n_features_in_', 'fit_loop_')
+    _ATTRIBUTE_NAMES = ('_offsets', '_feature', '_threshold', '_left', '_right', 'offset_', 'max_samples_', 'n_features_in_', 'fit_loop_')
     _FIT = _M_IsolationForest_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-iforest-2'
@@ -16736,6 +17092,11 @@ class IsolationForest(_Estimator):
         """
         return self._fit(_M_IsolationForest_fit_predict, X, None, None, None)
 
+    _offsets = _Attribute('_offsets', 1, -1, "Each tree's first node (trees + 1 values, int32).")
+    _feature = _Attribute('_feature', 1, -1, "Each node's split feature (int32; negative marks a leaf).")
+    _threshold = _Attribute('_threshold', 1, -1, "Each node's split threshold, or a leaf's path length (float32).")
+    _left = _Attribute('_left', 1, -1, "Each node's left child (int32, tree-local).")
+    _right = _Attribute('_right', 1, -1, "Each node's right child (int32, tree-local).")
     offset_ = _Attribute('offset_', 0, -1, "Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores.")
     max_samples_ = _Attribute('max_samples_', 0, 3, "The resolved per-tree subsample size (an int, as origin/main's max_samples_).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
@@ -17190,6 +17551,8 @@ class SVC(_Estimator):
         Platt sigmoid slope per class pair, when probability=True.
     probB_ : array of shape [m]
         Platt sigmoid offset per class pair, when probability=True.
+    _gamma : scalar
+        The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
     n_features_in_ : scalar
         Number of features seen during fit.
     """
@@ -17199,7 +17562,7 @@ class SVC(_Estimator):
     _VALUE_TYPES = {'class_weight': 'str|dict|None'}
     _SKLEARN_TAGS = {'input_tags.sparse': True}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'coef_', 'n_support_', 'n_iter_', 'probA_', 'probB_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'coef_', 'n_support_', 'n_iter_', 'probA_', 'probB_', '_gamma', 'n_features_in_')
     _FIT = _M_SVC_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-svc-1'
@@ -17311,6 +17674,7 @@ class SVC(_Estimator):
     n_iter_ = _Attribute('n_iter_', 1, -1, 'Inner SMO iterations per class pair.')
     probA_ = _Attribute('probA_', 1, -1, 'Platt sigmoid slope per class pair, when probability=True.')
     probB_ = _Attribute('probB_', 1, -1, 'Platt sigmoid offset per class pair, when probability=True.')
+    _gamma = _Attribute('_gamma', 0, -1, "The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
 
 
@@ -17375,6 +17739,8 @@ class SVR(_Estimator):
         Number of support vectors.
     n_iter_ : scalar
         Inner SMO iterations.
+    _gamma : scalar
+        The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
     n_features_in_ : scalar
         Number of features seen during fit.
     """
@@ -17383,7 +17749,7 @@ class SVR(_Estimator):
     _PARAMS = ('kernel', 'degree', 'gamma', 'coef0', 'tol', 'C', 'epsilon', 'cache_size', 'verbose', 'max_iter', 'nochange_steps', 'output_type', 'numeric_mode')
     _SKLEARN_TAGS = {'input_tags.sparse': True}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'coef_', 'n_support_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'coef_', 'n_support_', 'n_iter_', '_gamma', 'n_features_in_')
     _FIT = _M_SVR_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-svr-1'
@@ -17450,6 +17816,7 @@ class SVR(_Estimator):
     coef_ = _Attribute('coef_', 2, -1, "Primal weights, only for kernel='linear'.")
     n_support_ = _Attribute('n_support_', 0, -1, 'Number of support vectors.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'Inner SMO iterations.')
+    _gamma = _Attribute('_gamma', 0, -1, "The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
 
 
@@ -19646,12 +20013,15 @@ class Checkpoint(_Estimator):
     ----------
     root : scalar
         The directory the checkpoint's files are in.
+    _content_sha256 : scalar
+        SHA-256 hex digest of the checkpoint's content: the SHA-256 of the concatenated hex SHA-256 of each shard
+        file, in shard order.
     """
 
     _NAME = 'Checkpoint'
     _PARAMS = ('files', 'weight_map', 'root')
     _JSON_TEXT_PARAMS = frozenset(['files', 'weight_map'])
-    _ATTRIBUTE_NAMES = ('root',)
+    _ATTRIBUTE_NAMES = ('root', '_content_sha256')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Checkpoint')
     load = _Unavailable('the core writes no model file for Checkpoint')
@@ -19714,6 +20084,7 @@ class Checkpoint(_Estimator):
         return self._admit(_M_Checkpoint_close, (), _D_M_Checkpoint_close, _S_M_Checkpoint_close, ())
 
     root = _LiveAttribute('root', _Attribute('root', 0, -1, "The directory the checkpoint's files are in."))
+    _content_sha256 = _Attribute('_content_sha256', 0, -1, "SHA-256 hex digest of the checkpoint's content: the SHA-256 of the concatenated hex SHA-256 of each shard file, in shard order.")
 
 
 # ---- SafetensorsFile
@@ -19752,11 +20123,13 @@ class SafetensorsFile(_Estimator):
     ----------
     path : scalar
         The file's path.
+    _content_sha256 : scalar
+        SHA-256 hex digest of the file's bytes (header and data).
     """
 
     _NAME = 'SafetensorsFile'
     _PARAMS = ('path',)
-    _ATTRIBUTE_NAMES = ('path',)
+    _ATTRIBUTE_NAMES = ('path', '_content_sha256')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for SafetensorsFile')
     load = _Unavailable('the core writes no model file for SafetensorsFile')
@@ -19809,6 +20182,7 @@ class SafetensorsFile(_Estimator):
         return self._admit(_M_SafetensorsFile_close, (), _D_M_SafetensorsFile_close, _S_M_SafetensorsFile_close, ())
 
     path = _LiveAttribute('path', _Attribute('path', 0, -1, "The file's path."))
+    _content_sha256 = _Attribute('_content_sha256', 0, -1, "SHA-256 hex digest of the file's bytes (header and data).")
 
 
 # ---- Tokenizer
@@ -19878,6 +20252,8 @@ class Tokenizer(_Estimator):
         The ranks, extended by the added tokens above them.
     n_ranks : scalar
         The ranks.
+    fingerprint_ : scalar
+        The tokenizer's fingerprint (its rank table's identity).
     bos_token_id : scalar
         The BOS id, or None.
     eos_token_id : scalar
@@ -19897,7 +20273,7 @@ class Tokenizer(_Estimator):
     _NAME = 'Tokenizer'
     _PARAMS = ('tokens', 'merges', 'pattern', 'added', 'normalizer', 'bos_ids', 'eos_ids', 'ignore_merges', 'source', 'device')
     _VALUE_TYPES = {'tokens': 'list', 'merges': 'list', 'added': 'dict|None', 'bos_ids': 'tuple', 'eos_ids': 'tuple'}
-    _ATTRIBUTE_NAMES = ('pattern', 'normalizer', 'source', 'n_vocab', 'n_ranks', 'bos_token_id', 'eos_token_id', 'unicode_version', 'bos_ids', 'eos_ids', 'added', 'device')
+    _ATTRIBUTE_NAMES = ('pattern', 'normalizer', 'source', 'n_vocab', 'n_ranks', 'fingerprint_', 'bos_token_id', 'eos_token_id', 'unicode_version', 'bos_ids', 'eos_ids', 'added', 'device')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Tokenizer')
     load = _Unavailable('the core writes no model file for Tokenizer')
@@ -19982,6 +20358,7 @@ class Tokenizer(_Estimator):
     source = _LiveAttribute('source', _Attribute('source', 0, -1, 'Where the tables came from.'))
     n_vocab = _Attribute('n_vocab', 0, -1, 'The ranks, extended by the added tokens above them.')
     n_ranks = _Attribute('n_ranks', 0, -1, 'The ranks.')
+    fingerprint_ = _Attribute('fingerprint_', 0, -1, "The tokenizer's fingerprint (its rank table's identity).")
     bos_token_id = _Attribute('bos_token_id', 0, -1, 'The BOS id, or None.')
     eos_token_id = _Attribute('eos_token_id', 0, -1, 'The EOS id, or None.')
     unicode_version = _Attribute('unicode_version', 0, -1, 'The Unicode version of the normalization tables.')
@@ -20741,11 +21118,13 @@ class TokenizedCorpus(_Estimator):
         The vocabulary identity record (schema, sha256, n_vocab).
     manifest : scalar
         The parsed token manifest.
+    _content_sha256 : scalar
+        SHA-256 hex digest of the token file (tokens.i32) the manifest pins.
     """
 
     _NAME = 'TokenizedCorpus'
     _PARAMS = ('tokens_dir', 'vocabulary_path')
-    _ATTRIBUTE_NAMES = ('n_vocab', 'tokens_dir', 'vocabulary_path', 'vocabulary', 'manifest')
+    _ATTRIBUTE_NAMES = ('n_vocab', 'tokens_dir', 'vocabulary_path', 'vocabulary', 'manifest', '_content_sha256')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for TokenizedCorpus')
     load = _Unavailable('the core writes no model file for TokenizedCorpus')
@@ -20788,6 +21167,7 @@ class TokenizedCorpus(_Estimator):
     vocabulary_path = _LiveAttribute('vocabulary_path', _Attribute('vocabulary_path', 0, -1, "The vocabulary's canonical rank file."))
     vocabulary = _TextAttribute('vocabulary', 'json', 'The vocabulary identity record (schema, sha256, n_vocab).')
     manifest = _TextAttribute('manifest', 'json', 'The parsed token manifest.')
+    _content_sha256 = _Attribute('_content_sha256', 0, -1, 'SHA-256 hex digest of the token file (tokens.i32) the manifest pins.')
 
 
 # ---- TokenBatches
@@ -21323,6 +21703,8 @@ class UMAP(_Estimator):
     ----------
     embedding_ : array of shape [n,c]
         The embedding of the training rows.
+    _raw_data : array of shape [n,d]
+        The training rows transform embeds new rows against (umap-learn's private _raw_data).
     a_ : scalar
         Curve parameter a the layout used (given, or derived from min_dist and spread).
     b_ : scalar
@@ -21341,7 +21723,7 @@ class UMAP(_Estimator):
     _NAME = 'UMAP'
     _PARAMS = ('n_neighbors', 'n_components', 'min_dist', 'spread', 'n_epochs', 'random_state', 'set_op_mix_ratio', 'local_connectivity', 'metric', 'init', 'learning_rate', 'repulsion_strength', 'negative_sample_rate', 'a', 'b', 'metric_kwds', 'target_n_neighbors', 'target_metric', 'target_weight', 'densmap', 'output_metric', 'neighbors', 'numeric_mode', 'device')
     _VALUE_TYPES = {'init': 'str|array', 'metric_kwds': 'dict|None'}
-    _ATTRIBUTE_NAMES = ('embedding_', 'a_', 'b_', '_n_neighbors', 'n_features_in_', 'input_copied_', 'graph_')
+    _ATTRIBUTE_NAMES = ('embedding_', '_raw_data', 'a_', 'b_', '_n_neighbors', 'n_features_in_', 'input_copied_', 'graph_')
     _FIT = _M_UMAP_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-umap-1'
@@ -21413,6 +21795,7 @@ class UMAP(_Estimator):
         return self._named(_M_UMAP_get_feature_names_out, None, None, None, _given(_D_M_UMAP_get_feature_names_out, (input_features,), _K_M_UMAP_get_feature_names_out))
 
     embedding_ = _Attribute('embedding_', 2, -1, 'The embedding of the training rows.')
+    _raw_data = _Attribute('_raw_data', 2, -1, "The training rows transform embeds new rows against (umap-learn's private _raw_data).")
     a_ = _Attribute('a_', 0, -1, 'Curve parameter a the layout used (given, or derived from min_dist and spread).')
     b_ = _Attribute('b_', 0, -1, 'Curve parameter b the layout used (given, or derived from min_dist and spread).')
     _n_neighbors = _Attribute('_n_neighbors', 0, 3, "The n_neighbors the fit used (umap-learn's name): n_neighbors, or n_samples - 1 (at least 2) when that is smaller; after a fit of one row, n_neighbors.")
@@ -22285,6 +22668,8 @@ class GaussianMixture(_Estimator):
         Cholesky factors of the precision matrices.
     log_det_chol_ : array of shape [k]
         Log-determinant of each precision Cholesky factor.
+    log_constants_ : array of shape [k]
+        Each component's log-probability constant (the option route only).
     n_iter_ : scalar
         Number of EM iterations run.
     converged_ : scalar
@@ -22299,7 +22684,7 @@ class GaussianMixture(_Estimator):
     _PARAMS = ('n_components', 'covariance_type', 'tol', 'reg_covar', 'max_iter', 'init_params', 'random_state', 'n_init', 'warm_start', 'means_init', 'weights_init', 'precisions_init', 'numeric_mode', 'device')
     _VALUE_TYPES = {'means_init': 'array|None', 'weights_init': 'array|None', 'precisions_init': 'array|None'}
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('weights_', 'means_', 'covariances_', 'precisions_cholesky_', 'log_det_chol_', 'n_iter_', 'converged_', 'lower_bound_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('weights_', 'means_', 'covariances_', 'precisions_cholesky_', 'log_det_chol_', 'log_constants_', 'n_iter_', 'converged_', 'lower_bound_', 'n_features_in_')
     _FIT = _M_GaussianMixture_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-gmm-1'
@@ -22449,6 +22834,7 @@ class GaussianMixture(_Estimator):
     covariances_ = _Attribute('covariances_', -2, -1, 'Covariance of each component, shaped by `covariance_type`.')
     precisions_cholesky_ = _Attribute('precisions_cholesky_', -2, -1, 'Cholesky factors of the precision matrices.')
     log_det_chol_ = _Attribute('log_det_chol_', 1, -1, 'Log-determinant of each precision Cholesky factor.')
+    log_constants_ = _Attribute('log_constants_', 1, -1, "Each component's log-probability constant (the option route only).")
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of EM iterations run.')
     converged_ = _Attribute('converged_', 0, -1, 'False when the fit stopped at `max_iter` before reaching `tol`.')
     lower_bound_ = _Attribute('lower_bound_', 0, -1, 'Lower bound on the log likelihood at the end of the fit.')
@@ -22906,6 +23292,8 @@ class GaussianNB(_Estimator):
         Mean of each feature per class.
     var_ : array of shape [k,d]
         Smoothed variance of each feature per class.
+    _const : array of shape [k]
+        The per-class log normalising constant of the joint likelihood.
     epsilon_ : scalar
         Value added to the variances.
     n_features_in_ : scalar
@@ -22918,7 +23306,7 @@ class GaussianNB(_Estimator):
     _PARAMS = ('priors', 'var_smoothing', 'numeric_mode', 'device')
     _VALUE_TYPES = {'priors': 'list|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_prior_', 'theta_', 'var_', 'epsilon_', 'n_features_in_', 'numeric_mode_')
+    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_prior_', 'theta_', 'var_', '_const', 'epsilon_', 'n_features_in_', 'numeric_mode_')
     _FIT = _M_GaussianNB_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for GaussianNB')
@@ -23049,6 +23437,7 @@ class GaussianNB(_Estimator):
     class_prior_ = _Attribute('class_prior_', 1, -1, 'Probability of each class.')
     theta_ = _Attribute('theta_', 2, -1, 'Mean of each feature per class.')
     var_ = _Attribute('var_', 2, -1, 'Smoothed variance of each feature per class.')
+    _const = _Attribute('_const', 1, -1, 'The per-class log normalising constant of the joint likelihood.')
     epsilon_ = _Attribute('epsilon_', 0, -1, 'Value added to the variances.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
@@ -23284,6 +23673,10 @@ class BernoulliNB(_Estimator):
         Number of rows per class in which each feature is 1.
     feature_log_prob_ : array of shape [k,d]
         Smoothed log probability that each feature is 1 given the class.
+    _w : array of shape [k,d]
+        The per-class linear weights of the joint log likelihood.
+    _bias : array of shape [k]
+        The per-class bias of the joint log likelihood.
     n_features_in_ : scalar
         Number of columns seen in fit.
     numeric_mode_ : scalar
@@ -23295,7 +23688,7 @@ class BernoulliNB(_Estimator):
     _VALUE_TYPES = {'class_prior': 'list|None'}
     _SKLEARN_TAGS = {'classifier_tags.poor_score': True}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', 'n_features_in_', 'numeric_mode_')
+    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', '_w', '_bias', 'n_features_in_', 'numeric_mode_')
     _FIT = _M_BernoulliNB_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for BernoulliNB')
@@ -23426,6 +23819,8 @@ class BernoulliNB(_Estimator):
     class_log_prior_ = _Attribute('class_log_prior_', 1, -1, 'Log prior of each class.')
     feature_count_ = _Attribute('feature_count_', 2, -1, 'Number of rows per class in which each feature is 1.')
     feature_log_prob_ = _Attribute('feature_log_prob_', 2, -1, 'Smoothed log probability that each feature is 1 given the class.')
+    _w = _Attribute('_w', 2, -1, 'The per-class linear weights of the joint log likelihood.')
+    _bias = _Attribute('_bias', 1, -1, 'The per-class bias of the joint log likelihood.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
 
@@ -23859,6 +24254,8 @@ class NearestNeighbors(_Estimator):
     ----------
     n_samples_fit_ : scalar
         Number of fitted samples.
+    _fit_X : array of shape [n,d]
+        The fitted rows (scikit-learn's private _fit_X).
     n_features_in_ : scalar
         Number of features seen at `fit`.
     used_query_tile_ : scalar
@@ -23869,7 +24266,7 @@ class NearestNeighbors(_Estimator):
 
     _NAME = 'NearestNeighbors'
     _PARAMS = ('n_neighbors', 'query_tile', 'radius', 'metric', 'algorithm', 'p', 'leaf_size', 'n_jobs', 'device')
-    _ATTRIBUTE_NAMES = ('n_samples_fit_', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_')
+    _ATTRIBUTE_NAMES = ('n_samples_fit_', '_fit_X', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_')
     _FIT = _M_NearestNeighbors_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-knn-1'
@@ -23957,6 +24354,7 @@ class NearestNeighbors(_Estimator):
         return self._named(_M_NearestNeighbors_radius_neighbors_graph, X, None, None, _given(_D_M_NearestNeighbors_radius_neighbors_graph, (radius, mode, sort_results), _K_M_NearestNeighbors_radius_neighbors_graph))
 
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of fitted samples.')
+    _fit_X = _Attribute('_fit_X', 2, -1, "The fitted rows (scikit-learn's private _fit_X).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
     used_query_tile_ = _Attribute('used_query_tile_', 0, -1, 'Query batch size the last `kneighbors` call ran with.')
     n_candidate_distances_ = _Attribute('n_candidate_distances_', 0, -1, "Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed.")
@@ -24014,6 +24412,10 @@ class KNeighborsClassifier(_Estimator):
         Sorted unique labels (one list per output for a 2-D `y`).
     n_samples_fit_ : scalar
         Number of training samples.
+    _fit_X : array of shape [n,d]
+        The fitted rows (scikit-learn's private _fit_X).
+    _y : array of shape [o,n]
+        The fitted targets, one row per output (class codes for a classifier).
     n_features_in_ : scalar
         Number of features seen at `fit`.
     used_query_tile_ : scalar
@@ -24027,7 +24429,7 @@ class KNeighborsClassifier(_Estimator):
     _NAME = 'KNeighborsClassifier'
     _PARAMS = ('n_neighbors', 'query_tile', 'weights', 'metric', 'algorithm', 'p', 'leaf_size', 'n_jobs', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_samples_fit_', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_', 'outputs_2d_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_', 'outputs_2d_')
     _FIT = _M_KNeighborsClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-knn-1'
@@ -24164,6 +24566,8 @@ class KNeighborsClassifier(_Estimator):
 
     classes_ = _Attribute('classes_', 1, -1, 'Sorted unique labels (one list per output for a 2-D `y`).')
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
+    _fit_X = _Attribute('_fit_X', 2, -1, "The fitted rows (scikit-learn's private _fit_X).")
+    _y = _Attribute('_y', 2, -1, 'The fitted targets, one row per output (class codes for a classifier).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
     used_query_tile_ = _Attribute('used_query_tile_', 0, -1, 'Query batch size the last query ran with.')
     n_candidate_distances_ = _Attribute('n_candidate_distances_', 0, -1, "Set only by an ``algorithm='rbc'`` search (NearestNeighbors).")
@@ -24219,6 +24623,10 @@ class KNeighborsRegressor(_Estimator):
     ----------
     n_samples_fit_ : scalar
         Number of training samples.
+    _fit_X : array of shape [n,d]
+        The fitted rows (scikit-learn's private _fit_X).
+    _y : array of shape [o,n]
+        The fitted targets, one row per output (class codes for a classifier).
     n_features_in_ : scalar
         Number of features seen at `fit`.
     used_query_tile_ : scalar
@@ -24232,7 +24640,7 @@ class KNeighborsRegressor(_Estimator):
     _NAME = 'KNeighborsRegressor'
     _PARAMS = ('n_neighbors', 'query_tile', 'weights', 'metric', 'algorithm', 'p', 'leaf_size', 'n_jobs', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_samples_fit_', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_', 'outputs_2d_')
+    _ATTRIBUTE_NAMES = ('n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_', 'outputs_2d_')
     _FIT = _M_KNeighborsRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-knn-1'
@@ -24354,6 +24762,8 @@ class KNeighborsRegressor(_Estimator):
         return self._named(_M_KNeighborsRegressor_radius_neighbors_graph, X, None, None, _given(_D_M_KNeighborsRegressor_radius_neighbors_graph, (radius, mode, sort_results), _K_M_KNeighborsRegressor_radius_neighbors_graph))
 
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
+    _fit_X = _Attribute('_fit_X', 2, -1, "The fitted rows (scikit-learn's private _fit_X).")
+    _y = _Attribute('_y', 2, -1, 'The fitted targets, one row per output (class codes for a classifier).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
     used_query_tile_ = _Attribute('used_query_tile_', 0, -1, 'Query batch size the last query ran with.')
     n_candidate_distances_ = _Attribute('n_candidate_distances_', 0, -1, "Set only by an ``algorithm='rbc'`` search (NearestNeighbors).")
@@ -24391,13 +24801,15 @@ class RadiusNeighbors(_Estimator):
     ----------
     n_samples_fit_ : scalar
         Number of fitted samples.
+    _fit_X : array of shape [n,d]
+        The fitted rows (scikit-learn's private _fit_X).
     n_features_in_ : scalar
         Number of features seen at `fit`.
     """
 
     _NAME = 'RadiusNeighbors'
     _PARAMS = ('radius', 'metric', 'algorithm', 'p', 'device')
-    _ATTRIBUTE_NAMES = ('n_samples_fit_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('n_samples_fit_', '_fit_X', 'n_features_in_')
     _FIT = _M_RadiusNeighbors_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-radius-1'
@@ -24445,6 +24857,7 @@ class RadiusNeighbors(_Estimator):
         return self._named(_M_RadiusNeighbors_radius_neighbors, X, None, None, _given(_D_M_RadiusNeighbors_radius_neighbors, (radius, return_distance, sort_results), _K_M_RadiusNeighbors_radius_neighbors))
 
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of fitted samples.')
+    _fit_X = _Attribute('_fit_X', 2, -1, "The fitted rows (scikit-learn's private _fit_X).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
 
 
@@ -24498,6 +24911,10 @@ class RadiusNeighborsClassifier(_Estimator):
         Sorted unique labels (a list of lists for a 2-D `y`).
     n_samples_fit_ : scalar
         Number of training samples.
+    _fit_X : array of shape [n,d]
+        The fitted rows (scikit-learn's private _fit_X).
+    _y : array of shape [o,n]
+        The fitted targets, one row per output (class codes for a classifier).
     n_features_in_ : scalar
         Number of features seen at `fit`.
     effective_metric_ : scalar
@@ -24514,7 +24931,7 @@ class RadiusNeighborsClassifier(_Estimator):
     _PARAMS = ('radius', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', 'outlier_label', 'metric_params', 'n_jobs', 'device')
     _VALUE_TYPES = {'outlier_label': 'int|str|array|None', 'metric_params': 'dict|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_samples_fit_', 'n_features_in_', 'effective_metric_', 'effective_metric_params_', 'outputs_2d_', 'outlier_label_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'effective_metric_', 'effective_metric_params_', 'outputs_2d_', 'outlier_label_')
     _FIT = _M_RadiusNeighborsClassifier_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for RadiusNeighborsClassifier')
@@ -24635,6 +25052,8 @@ class RadiusNeighborsClassifier(_Estimator):
 
     classes_ = _Attribute('classes_', 1, -1, 'Sorted unique labels (a list of lists for a 2-D `y`).')
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
+    _fit_X = _Attribute('_fit_X', 2, -1, "The fitted rows (scikit-learn's private _fit_X).")
+    _y = _Attribute('_y', 2, -1, 'The fitted targets, one row per output (class codes for a classifier).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
     effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
     effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.", {'p': 'p'})
@@ -24687,6 +25106,10 @@ class RadiusNeighborsRegressor(_Estimator):
     ----------
     n_samples_fit_ : scalar
         Number of training samples.
+    _fit_X : array of shape [n,d]
+        The fitted rows (scikit-learn's private _fit_X).
+    _y : array of shape [o,n]
+        The fitted targets, one row per output (class codes for a classifier).
     n_features_in_ : scalar
         Number of features seen at `fit`.
     effective_metric_ : scalar
@@ -24701,7 +25124,7 @@ class RadiusNeighborsRegressor(_Estimator):
     _PARAMS = ('radius', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', 'metric_params', 'n_jobs', 'device')
     _VALUE_TYPES = {'metric_params': 'dict|None'}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_samples_fit_', 'n_features_in_', 'effective_metric_', 'effective_metric_params_', 'outputs_2d_')
+    _ATTRIBUTE_NAMES = ('n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'effective_metric_', 'effective_metric_params_', 'outputs_2d_')
     _FIT = _M_RadiusNeighborsRegressor_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for RadiusNeighborsRegressor')
@@ -24807,6 +25230,8 @@ class RadiusNeighborsRegressor(_Estimator):
         return self._named(_M_RadiusNeighborsRegressor_radius_neighbors_graph, X, None, None, _given(_D_M_RadiusNeighborsRegressor_radius_neighbors_graph, (radius, mode, sort_results), _K_M_RadiusNeighborsRegressor_radius_neighbors_graph))
 
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
+    _fit_X = _Attribute('_fit_X', 2, -1, "The fitted rows (scikit-learn's private _fit_X).")
+    _y = _Attribute('_y', 2, -1, 'The fitted targets, one row per output (class codes for a classifier).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
     effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
     effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.", {'p': 'p'})
@@ -25066,6 +25491,8 @@ class NonlinearMixedEffects(_Estimator):
         Their standard errors.
     omega_ : array of shape [q,q]
         Final OMEGA.
+    phi_ : array of shape [k]
+        The fitted outer parameters of the estimation (Python's _nlme_phi).
     omega_se_ : array of shape [q,q]
         Standard errors of OMEGA (NaN off its parameters).
     sigma_ : array of shape [s]
@@ -25170,7 +25597,7 @@ class NonlinearMixedEffects(_Estimator):
     _PARAMS = ('model', 'method', 'theta', 'omega', 'sigma', 'eta', 'eta_model', 'error', 'covariates', 'max_iter', 'tol', 'max_inner_iter', 'covariance', 'covariance_matrix', 'device', 'n_burn', 'n_exploratory', 'n_smoothing', 'exploratory_alpha', 'smoothing_alpha', 'simulated_annealing', 'n_annealing', 'annealing_factor', 'n_chains', 'n_kernel_iter', 'target_acceptance', 'rw_step', 'rw_init', 'optimization_iter', 'optimization_tol', 'n_fim_iter', 'n_is_samples', 'is_df', 'seed', 'theta_bounds', 'theta_fixed', 'covariate_bounds', 'covariate_fixed', 'omega_fixed', 'sigma_fixed', 'parameterization', 'dose_parameters')
     _VALUE_TYPES = {'theta': 'list|array|float|None', 'omega': 'list|array|None', 'sigma': 'list|array|None', 'n_kernel_iter': 'tuple', 'theta_bounds': 'array|None', 'theta_fixed': 'list|None', 'covariate_bounds': 'array|None', 'covariate_fixed': 'list|None', 'omega_fixed': 'bool|list|None', 'sigma_fixed': 'bool|list|None'}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('theta_', 'theta_se_', 'covariate_theta_', 'covariate_theta_se_', 'omega_', 'omega_se_', 'sigma_', 'sigma_se_', 'covariance_', 'correlation_', 'covariance_eigenvalues_', 'gradient_', 'eta_shrinkage_', 'eta_shrinkage_vr_', 'ebv_shrinkage_', 'ebv_shrinkage_vr_', 'eta_', 'subject_ids_', 'pred_', 'ipred_', 'iwres_', 'cwres_', 'covariance_lin_', 'se_lin_', 'cond_mean_eta_', 'cond_var_eta_', 'history_', 'covariance_message_', 'covariance_ok_', 'condition_number_', 'ofv_', 'loglik_', 'aic_', 'bic_', 'n_iter_', 'n_evaluations_', 'converged_', 'n_subjects_', 'n_observations_', 'eps_shrinkage_', 'eps_shrinkage_vr_', 'loglik_is_', 'loglik_lin_', 'ofv_lin_', 'covariance_lin_ok_', 'nm_theta_', 'nm_theta_se_', 'nm_omega_', 'nm_omega_se_', 'nm_sigma_', 'nm_sigma_se_', 'nm_parameter_names_', 'nm_bounds_message_', 'nmtran_spec_')
+    _ATTRIBUTE_NAMES = ('theta_', 'theta_se_', 'covariate_theta_', 'covariate_theta_se_', 'omega_', 'phi_', 'omega_se_', 'sigma_', 'sigma_se_', 'covariance_', 'correlation_', 'covariance_eigenvalues_', 'gradient_', 'eta_shrinkage_', 'eta_shrinkage_vr_', 'ebv_shrinkage_', 'ebv_shrinkage_vr_', 'eta_', 'subject_ids_', 'pred_', 'ipred_', 'iwres_', 'cwres_', 'covariance_lin_', 'se_lin_', 'cond_mean_eta_', 'cond_var_eta_', 'history_', 'covariance_message_', 'covariance_ok_', 'condition_number_', 'ofv_', 'loglik_', 'aic_', 'bic_', 'n_iter_', 'n_evaluations_', 'converged_', 'n_subjects_', 'n_observations_', 'eps_shrinkage_', 'eps_shrinkage_vr_', 'loglik_is_', 'loglik_lin_', 'ofv_lin_', 'covariance_lin_ok_', 'nm_theta_', 'nm_theta_se_', 'nm_omega_', 'nm_omega_se_', 'nm_sigma_', 'nm_sigma_se_', 'nm_parameter_names_', 'nm_bounds_message_', 'nmtran_spec_')
     _FIT = _M_NonlinearMixedEffects_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for NonlinearMixedEffects')
@@ -25321,6 +25748,7 @@ class NonlinearMixedEffects(_Estimator):
     covariate_theta_ = _Attribute('covariate_theta_', 1, -1, 'Final covariate-effect THETAs.')
     covariate_theta_se_ = _Attribute('covariate_theta_se_', 1, -1, 'Their standard errors.')
     omega_ = _Attribute('omega_', 2, -1, 'Final OMEGA.')
+    phi_ = _Attribute('phi_', 1, -1, "The fitted outer parameters of the estimation (Python's _nlme_phi).")
     omega_se_ = _Attribute('omega_se_', 2, -1, 'Standard errors of OMEGA (NaN off its parameters).')
     sigma_ = _Attribute('sigma_', 1, -1, 'Final SIGMA (variances).')
     sigma_se_ = _Attribute('sigma_se_', 1, -1, 'Standard errors of SIGMA.')
@@ -25421,6 +25849,8 @@ class Mamba1Block(_Estimator):
         Model dimension, read from norm.weight.
     d_inner : scalar
         2 * d_model.
+    weights_ : list of arrays
+        The block's weights in state_dict order, one array per item.
     dt_rank : scalar
         ceil(d_model / 16).
     weight_format : scalar
@@ -25430,7 +25860,7 @@ class Mamba1Block(_Estimator):
     _NAME = 'Mamba1Block'
     _PARAMS = ('weights', 'numeric_mode', 'device')
     _VALUE_TYPES = {'weights': 'dict'}
-    _ATTRIBUTE_NAMES = ('d_model', 'd_inner', 'dt_rank', 'weight_format')
+    _ATTRIBUTE_NAMES = ('d_model', 'd_inner', 'weights_', 'dt_rank', 'weight_format')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Mamba1Block')
     load = _Unavailable('the core writes no model file for Mamba1Block')
@@ -25588,6 +26018,7 @@ class Mamba1Block(_Estimator):
 
     d_model = _Attribute('d_model', 0, 3, 'Model dimension, read from norm.weight.')
     d_inner = _Attribute('d_inner', 0, 3, '2 * d_model.')
+    weights_ = _Attribute('weights_', -1, -1, "The block's weights in state_dict order, one array per item.")
     dt_rank = _Attribute('dt_rank', 0, 3, 'ceil(d_model / 16).')
     weight_format = _Attribute('weight_format', 0, -1, "The weights' format, given as float32 arrays.")
 
@@ -25640,6 +26071,8 @@ class Mamba2Block(_Estimator):
     ----------
     d_model : scalar
         Model dimension, read from block_norm.weight.
+    weights_ : list of arrays
+        The block's weights in state_dict order, one array per item.
     h_last_ : array of shape [n]
         The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption
         state.
@@ -25650,7 +26083,7 @@ class Mamba2Block(_Estimator):
     _NAME = 'Mamba2Block'
     _PARAMS = ('weights', 'dt_limit', 'numeric_mode', 'device')
     _VALUE_TYPES = {'weights': 'dict', 'dt_limit': 'tuple|list|None'}
-    _ATTRIBUTE_NAMES = ('d_model', 'h_last_', 'weight_format')
+    _ATTRIBUTE_NAMES = ('d_model', 'weights_', 'h_last_', 'weight_format')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Mamba2Block')
     load = _Unavailable('the core writes no model file for Mamba2Block')
@@ -25807,6 +26240,7 @@ class Mamba2Block(_Estimator):
         return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     d_model = _Attribute('d_model', 0, 3, 'Model dimension, read from block_norm.weight.')
+    weights_ = _Attribute('weights_', -1, -1, "The block's weights in state_dict order, one array per item.")
     h_last_ = _Attribute('h_last_', 1, -1, 'The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state.')
     weight_format = _Attribute('weight_format', 0, -1, "The weights' format.")
 
@@ -25857,6 +26291,8 @@ class Mamba3Block(_Estimator):
     ----------
     d_model : scalar
         Model dimension, read from block_norm.weight.
+    weights_ : list of arrays
+        The block's weights in state_dict order, one array per item.
     h_last_ : array of shape [n]
         Report: (B, H, 64, 128).
     k_last_ : array of shape [n]
@@ -25872,7 +26308,7 @@ class Mamba3Block(_Estimator):
     _NAME = 'Mamba3Block'
     _PARAMS = ('weights', 'numeric_mode', 'device')
     _VALUE_TYPES = {'weights': 'dict'}
-    _ATTRIBUTE_NAMES = ('d_model', 'h_last_', 'k_last_', 'v_last_', 'theta_last_', 'weight_format')
+    _ATTRIBUTE_NAMES = ('d_model', 'weights_', 'h_last_', 'k_last_', 'v_last_', 'theta_last_', 'weight_format')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Mamba3Block')
     load = _Unavailable('the core writes no model file for Mamba3Block')
@@ -26042,6 +26478,7 @@ class Mamba3Block(_Estimator):
         return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
 
     d_model = _Attribute('d_model', 0, 3, 'Model dimension, read from block_norm.weight.')
+    weights_ = _Attribute('weights_', -1, -1, "The block's weights in state_dict order, one array per item.")
     h_last_ = _Attribute('h_last_', 1, -1, 'Report: (B, H, 64, 128).')
     k_last_ = _Attribute('k_last_', 1, -1, 'Report: (B, H, 128).')
     v_last_ = _Attribute('v_last_', 1, -1, 'Report: (B, H, 64).')
@@ -26139,6 +26576,8 @@ class TransformerBlock(_Estimator):
         Key/value heads in use.
     head_dim_ : scalar
         Head dimension in use.
+    weights_ : list of arrays
+        The block's weights in state_dict order, one array per item (empty for an unused optional weight).
     intermediate : scalar
         MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated).
     """
@@ -26146,7 +26585,7 @@ class TransformerBlock(_Estimator):
     _NAME = 'TransformerBlock'
     _PARAMS = ('weights', 'n_heads', 'n_kv_heads', 'head_dim', 'window', 'rope_theta', 'rope_scaling', 'rope_dim', 'max_positions', 'qkv_bias', 'o_bias', 'norm', 'norm_eps', 'norm_bias', 'mlp', 'mlp_bias', 'qk_norm', 'attn_softcap', 'numeric_profile', 'numeric_mode', 'device')
     _VALUE_TYPES = {'weights': 'dict', 'rope_scaling': 'dict|None', 'numeric_profile': 'str|dict|None'}
-    _ATTRIBUTE_NAMES = ('d_model', 'n_kv_heads_', 'head_dim_', 'intermediate')
+    _ATTRIBUTE_NAMES = ('d_model', 'n_kv_heads_', 'head_dim_', 'weights_', 'intermediate')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for TransformerBlock')
     load = _Unavailable('the core writes no model file for TransformerBlock')
@@ -26307,6 +26746,7 @@ class TransformerBlock(_Estimator):
     d_model = _Attribute('d_model', 0, 3, 'Model dimension.')
     n_kv_heads_ = _Attribute('n_kv_heads_', 0, 3, 'Key/value heads in use.')
     head_dim_ = _Attribute('head_dim_', 0, 3, 'Head dimension in use.')
+    weights_ = _Attribute('weights_', -1, -1, "The block's weights in state_dict order, one array per item (empty for an unused optional weight).")
     intermediate = _Attribute('intermediate', 0, 3, 'MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated).')
 
 
@@ -28941,11 +29381,18 @@ class Generator(_Estimator):
         Where the draws run: None on this library's device; every device returns the same values. One of: "gpu",
         "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded
         (mojolearn.column()).
+
+    Attributes
+    ----------
+    counter_ : scalar
+        The next stream a draw with stream=None uses.
+    seed_ : scalar
+        The seed in use, as its 64 bits.
     """
 
     _NAME = 'Generator'
     _PARAMS = ('seed', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('counter_', 'seed_')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Generator')
     load = _Unavailable('the core writes no model file for Generator')
@@ -29171,6 +29618,9 @@ class Generator(_Estimator):
 
     def __reduce__(self):
         return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
+
+    counter_ = _Attribute('counter_', 0, -1, 'The next stream a draw with stream=None uses.')
+    seed_ = _Attribute('seed_', 0, -1, 'The seed in use, as its 64 bits.')
 
 
 # ---- GCNConv
@@ -30249,6 +30699,8 @@ class SGD(_Estimator):
         The clip coefficient of the last step; None without a clip.
     packed_ : scalar
         Whether the last step packed the tensors into one flat buffer; None before a step.
+    step_state_ : array of shape [w]
+        The whole step state the next step reads, as float32 words (float64 values as their two halves).
     resident_ : scalar
         True once the optimizer state lives on the device.
     n_total : scalar
@@ -30266,7 +30718,7 @@ class SGD(_Estimator):
     _NAME = 'SGD'
     _PARAMS = ('params', 'lr', 'momentum', 'dampening', 'weight_decay', 'nesterov', 'lr_schedule', 'accumulation_steps', 'maximize', 'resident', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list'}
-    _ATTRIBUTE_NAMES = ('t', 'lr', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'step_state_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for SGD')
     load = _Unavailable('the core writes no model file for SGD')
@@ -30524,6 +30976,7 @@ class SGD(_Estimator):
     total_norm_ = _Attribute('total_norm_', 0, -1, 'The pre-clip total norm of the last step; None without a clip.')
     clip_coef_ = _Attribute('clip_coef_', 0, -1, 'The clip coefficient of the last step; None without a clip.')
     packed_ = _Attribute('packed_', 0, -1, 'Whether the last step packed the tensors into one flat buffer; None before a step.')
+    step_state_ = _Attribute('step_state_', 1, -1, 'The whole step state the next step reads, as float32 words (float64 values as their two halves).')
     resident_ = _Attribute('resident_', 0, -1, 'True once the optimizer state lives on the device.')
     n_total = _Attribute('n_total', 0, -1, 'Floats in the parameter registry.')
     exp_avg = _Attribute('exp_avg', 1, -1, "First moment (SGD's momentum buffer), flat over all parameters (read from the device when stale).")
@@ -30665,6 +31118,8 @@ class Adam(_Estimator):
         The clip coefficient of the last step.
     packed_ : scalar
         Whether the last step packed the tensors.
+    step_state_ : array of shape [w]
+        The whole step state the next step reads, as float32 words (float64 values as their two halves).
     resident_ : scalar
         True once the state lives on the device.
     n_total : scalar
@@ -30682,7 +31137,7 @@ class Adam(_Estimator):
     _NAME = 'Adam'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'lr_schedule', 'accumulation_steps', 'maximize', 'resident', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'lr', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'step_state_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Adam')
     load = _Unavailable('the core writes no model file for Adam')
@@ -30940,6 +31395,7 @@ class Adam(_Estimator):
     total_norm_ = _Attribute('total_norm_', 0, -1, 'The pre-clip total norm of the last step.')
     clip_coef_ = _Attribute('clip_coef_', 0, -1, 'The clip coefficient of the last step.')
     packed_ = _Attribute('packed_', 0, -1, 'Whether the last step packed the tensors.')
+    step_state_ = _Attribute('step_state_', 1, -1, 'The whole step state the next step reads, as float32 words (float64 values as their two halves).')
     resident_ = _Attribute('resident_', 0, -1, 'True once the state lives on the device.')
     n_total = _Attribute('n_total', 0, -1, 'Floats in the registry.')
     exp_avg = _Attribute('exp_avg', 1, -1, 'First moment.')
@@ -31080,6 +31536,8 @@ class AdamW(_Estimator):
         The clip coefficient of the last step.
     packed_ : scalar
         Whether the last step packed the tensors.
+    step_state_ : array of shape [w]
+        The whole step state the next step reads, as float32 words (float64 values as their two halves).
     resident_ : scalar
         True once the state lives on the device.
     n_total : scalar
@@ -31097,7 +31555,7 @@ class AdamW(_Estimator):
     _NAME = 'AdamW'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'lr_schedule', 'accumulation_steps', 'maximize', 'resident', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'lr', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'step_state_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for AdamW')
     load = _Unavailable('the core writes no model file for AdamW')
@@ -31355,6 +31813,7 @@ class AdamW(_Estimator):
     total_norm_ = _Attribute('total_norm_', 0, -1, 'The pre-clip total norm of the last step.')
     clip_coef_ = _Attribute('clip_coef_', 0, -1, 'The clip coefficient of the last step.')
     packed_ = _Attribute('packed_', 0, -1, 'Whether the last step packed the tensors.')
+    step_state_ = _Attribute('step_state_', 1, -1, 'The whole step state the next step reads, as float32 words (float64 values as their two halves).')
     resident_ = _Attribute('resident_', 0, -1, 'True once the state lives on the device.')
     n_total = _Attribute('n_total', 0, -1, 'Floats in the registry.')
     exp_avg = _Attribute('exp_avg', 1, -1, 'First moment.')
@@ -31443,6 +31902,8 @@ class RMSprop(_Estimator):
         Number of steps taken.
     lr : scalar
         The learning rate read at every step.
+    step_state_ : array of shape [w]
+        The whole step state the next step reads, as float32 words (float64 values as their two halves).
     resident_ : scalar
         Whether the state is resident on the device.
     square_avg : array of shape [n]
@@ -31458,7 +31919,7 @@ class RMSprop(_Estimator):
     _NAME = 'RMSprop'
     _PARAMS = ('params', 'lr', 'alpha', 'eps', 'weight_decay', 'momentum', 'centered', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list'}
-    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'square_avg', 'state', 'lr_schedule', 'n_total')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'step_state_', 'resident_', 'square_avg', 'state', 'lr_schedule', 'n_total')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for RMSprop')
     load = _Unavailable('the core writes no model file for RMSprop')
@@ -31604,6 +32065,7 @@ class RMSprop(_Estimator):
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
     lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate read at every step.'))
+    step_state_ = _Attribute('step_state_', 1, -1, 'The whole step state the next step reads, as float32 words (float64 values as their two halves).')
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     square_avg = _Attribute('square_avg', 1, -1, 'Running average of squared gradients.')
     state = _Attribute('state', -1, -1, 'The state buffers, synchronized from the device.')
@@ -31689,6 +32151,8 @@ class Adagrad(_Estimator):
         Number of steps taken.
     lr : scalar
         The learning rate.
+    step_state_ : array of shape [w]
+        The whole step state the next step reads, as float32 words (float64 values as their two halves).
     resident_ : scalar
         Whether the state is resident on the device.
     sum : array of shape [n]
@@ -31702,7 +32166,7 @@ class Adagrad(_Estimator):
     _NAME = 'Adagrad'
     _PARAMS = ('params', 'lr', 'lr_decay', 'weight_decay', 'initial_accumulator_value', 'eps', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list'}
-    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'sum', 'state', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'step_state_', 'resident_', 'sum', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Adagrad')
     load = _Unavailable('the core writes no model file for Adagrad')
@@ -31848,6 +32312,7 @@ class Adagrad(_Estimator):
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
     lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
+    step_state_ = _Attribute('step_state_', 1, -1, 'The whole step state the next step reads, as float32 words (float64 values as their two halves).')
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     sum = _Attribute('sum', 1, -1, 'Accumulated squared gradients.')
     state = _Attribute('state', -1, -1, 'The state buffers.')
@@ -31928,6 +32393,8 @@ class Lion(_Estimator):
         Number of steps taken.
     lr : scalar
         The learning rate.
+    step_state_ : array of shape [w]
+        The whole step state the next step reads, as float32 words (float64 values as their two halves).
     resident_ : scalar
         Whether the state is resident on the device.
     exp_avg : array of shape [n]
@@ -31941,7 +32408,7 @@ class Lion(_Estimator):
     _NAME = 'Lion'
     _PARAMS = ('params', 'lr', 'betas', 'weight_decay', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'exp_avg', 'state', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'step_state_', 'resident_', 'exp_avg', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Lion')
     load = _Unavailable('the core writes no model file for Lion')
@@ -32087,6 +32554,7 @@ class Lion(_Estimator):
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
     lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
+    step_state_ = _Attribute('step_state_', 1, -1, 'The whole step state the next step reads, as float32 words (float64 values as their two halves).')
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     exp_avg = _Attribute('exp_avg', 1, -1, 'Momentum buffer.')
     state = _Attribute('state', -1, -1, 'The state buffers.')
@@ -32170,6 +32638,8 @@ class Adafactor(_Estimator):
         Number of steps taken.
     lr : scalar
         The learning rate.
+    step_state_ : array of shape [w]
+        The whole step state the next step reads, as float32 words (float64 values as their two halves).
     resident_ : scalar
         Whether the state is resident on the device.
     state : list of arrays
@@ -32181,7 +32651,7 @@ class Adafactor(_Estimator):
     _NAME = 'Adafactor'
     _PARAMS = ('params', 'lr', 'beta2_decay', 'eps', 'd', 'weight_decay', 'maximize', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'eps': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'state', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'step_state_', 'resident_', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Adafactor')
     load = _Unavailable('the core writes no model file for Adafactor')
@@ -32302,6 +32772,7 @@ class Adafactor(_Estimator):
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
     lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
+    step_state_ = _Attribute('step_state_', 1, -1, 'The whole step state the next step reads, as float32 words (float64 values as their two halves).')
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     state = property(lambda self: _list_of_items(self._state_items()), doc="Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector.")
     lr_schedule = _Attribute('lr_schedule', 0, -1, 'The schedule set, or None.')
@@ -32397,6 +32868,8 @@ class LAMB(_Estimator):
         Number of steps taken.
     lr : scalar
         The learning rate.
+    step_state_ : array of shape [w]
+        The whole step state the next step reads, as float32 words (float64 values as their two halves).
     resident_ : scalar
         Whether the state is resident on the device.
     flags : scalar
@@ -32411,7 +32884,7 @@ class LAMB(_Estimator):
     _NAME = 'LAMB'
     _PARAMS = ('params', 'lr', 'bias_correction', 'betas', 'eps', 'weight_decay', 'grad_averaging', 'max_grad_norm', 'trust_clip', 'always_adapt', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'flags', 'state', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'step_state_', 'resident_', 'flags', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for LAMB')
     load = _Unavailable('the core writes no model file for LAMB')
@@ -32569,6 +33042,7 @@ class LAMB(_Estimator):
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
     lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
+    step_state_ = _Attribute('step_state_', 1, -1, 'The whole step state the next step reads, as float32 words (float64 values as their two halves).')
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     flags = _Attribute('flags', 0, -1, 'bit0 trust_clip, bit1 always_adapt, bit2 grad_averaging, bit3 bias_correction, bit4 the global gradient-norm clip.')
     state = _Attribute('state', -1, -1, 'The state buffers.')
@@ -32651,6 +33125,8 @@ class Adamax(_Estimator):
         Number of steps taken.
     lr : scalar
         The learning rate.
+    step_state_ : array of shape [w]
+        The whole step state the next step reads, as float32 words (float64 values as their two halves).
     resident_ : scalar
         Whether the state is resident on the device.
     state : list of arrays
@@ -32662,7 +33138,7 @@ class Adamax(_Estimator):
     _NAME = 'Adamax'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'state', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'step_state_', 'resident_', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Adamax')
     load = _Unavailable('the core writes no model file for Adamax')
@@ -32808,6 +33284,7 @@ class Adamax(_Estimator):
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
     lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
+    step_state_ = _Attribute('step_state_', 1, -1, 'The whole step state the next step reads, as float32 words (float64 values as their two halves).')
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     state = _Attribute('state', -1, -1, 'The state buffers.')
     lr_schedule = _Attribute('lr_schedule', 0, -1, 'The schedule set, or None.')
@@ -32893,6 +33370,8 @@ class NAdam(_Estimator):
         Number of steps taken.
     lr : scalar
         The learning rate.
+    step_state_ : array of shape [w]
+        The whole step state the next step reads, as float32 words (float64 values as their two halves).
     resident_ : scalar
         Whether the state is resident on the device.
     state : list of arrays
@@ -32904,7 +33383,7 @@ class NAdam(_Estimator):
     _NAME = 'NAdam'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'momentum_decay', 'decoupled_weight_decay', 'numeric_mode', 'device')
     _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
-    _ATTRIBUTE_NAMES = ('t', 'lr', 'resident_', 'state', 'lr_schedule')
+    _ATTRIBUTE_NAMES = ('t', 'lr', 'step_state_', 'resident_', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for NAdam')
     load = _Unavailable('the core writes no model file for NAdam')
@@ -33050,6 +33529,7 @@ class NAdam(_Estimator):
 
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
     lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
+    step_state_ = _Attribute('step_state_', 1, -1, 'The whole step state the next step reads, as float32 words (float64 values as their two halves).')
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
     state = _Attribute('state', -1, -1, 'The state buffers.')
     lr_schedule = _Attribute('lr_schedule', 0, -1, 'The schedule set, or None.')
@@ -33137,11 +33617,26 @@ class GradScaler(_Estimator):
     numeric_mode : str or None, default=None
         Numeric mode. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one
         of them (mojolearn.column()).
+
+    Attributes
+    ----------
+    _scale : scalar
+        The current scale (get_scale()).
+    _growth_factor : scalar
+        The current growth factor.
+    _backoff_factor : scalar
+        The current backoff factor.
+    _growth_interval : scalar
+        The current growth interval.
+    _growth_tracker : scalar
+        Consecutive steps without an inf or NaN gradient.
+    _enabled : scalar
+        Whether the scaler is enabled.
     """
 
     _NAME = 'GradScaler'
     _PARAMS = ('device', 'init_scale', 'growth_factor', 'backoff_factor', 'growth_interval', 'enabled', 'numeric_mode')
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('_scale', '_growth_factor', '_backoff_factor', '_growth_interval', '_growth_tracker', '_enabled')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for GradScaler')
     load = _Unavailable('the core writes no model file for GradScaler')
@@ -33284,6 +33779,13 @@ class GradScaler(_Estimator):
 
     def __reduce__(self):
         return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
+
+    _scale = _Attribute('_scale', 0, -1, 'The current scale (get_scale()).')
+    _growth_factor = _Attribute('_growth_factor', 0, -1, 'The current growth factor.')
+    _backoff_factor = _Attribute('_backoff_factor', 0, -1, 'The current backoff factor.')
+    _growth_interval = _Attribute('_growth_interval', 0, 3, 'The current growth interval.')
+    _growth_tracker = _Attribute('_growth_tracker', 0, 3, 'Consecutive steps without an inf or NaN gradient.')
+    _enabled = _Attribute('_enabled', 0, -1, 'Whether the scaler is enabled.')
 
 
 # ---- ParamGroup
@@ -34903,13 +35405,19 @@ class Sequential(_Estimator):
     grad_scaler_state_ : array of shape [5]
         With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor,
         backoff_factor, growth_interval and the growth tracker.
+    layers_ : array of shape [l,10]
+        The layers in order, ten float64 words each: the kind code, two integer arguments, the float argument and
+        six argument words.
+    fit_form_ : array of shape [k]
+        The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank,
+        then the per-sample dimensions.
     """
 
     _NAME = 'Sequential'
     _PARAMS = ('numeric_mode', 'input_shape', 'device')
     _VALUE_TYPES = {'input_shape': 'tuple|list|None|int|float|bool|str'}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('params_', 'loss_curve_', 'optimizer_m_', 'optimizer_v_', 'optimizer_w_', 'classes_', 'fit_loop_', 'n_iter_', 'n_features_in_', 'n_outputs_', 'epochs_run_', 'best_epoch_', 'validation_loss_curve_', 'grad_scaler_state_')
+    _ATTRIBUTE_NAMES = ('params_', 'loss_curve_', 'optimizer_m_', 'optimizer_v_', 'optimizer_w_', 'classes_', 'fit_loop_', 'n_iter_', 'n_features_in_', 'n_outputs_', 'epochs_run_', 'best_epoch_', 'validation_loss_curve_', 'grad_scaler_state_', 'layers_', 'fit_form_')
     _FIT = _M_Sequential_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'MLCKPT01'
@@ -37497,6 +38005,8 @@ class Sequential(_Estimator):
     best_epoch_ = _Attribute('best_epoch_', 0, 3, 'The best absolute epoch of the last validated fit (-1: none).')
     validation_loss_curve_ = _Attribute('validation_loss_curve_', 1, -1, 'Every validation loss of the last validated fit.')
     grad_scaler_state_ = _Attribute('grad_scaler_state_', 1, -1, "With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker.")
+    layers_ = _Attribute('layers_', 2, -1, 'The layers in order, ten float64 words each: the kind code, two integer arguments, the float argument and six argument words.')
+    fit_form_ = _Attribute('fit_form_', 1, -1, 'The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions.')
 
 
 
@@ -42683,11 +43193,31 @@ class Program(_Estimator):
         The per-epoch losses of the last fit.
     n_iter_ : scalar
         The epochs the last fit ran.
+    _graph_code : array of shape [n]
+        The operation code of each node of the captured graph.
+    _graph_arg_offsets : array of shape [n]
+        The offsets of each node's arguments in the argument list.
+    _graph_args : array of shape [n]
+        The argument references of the graph's nodes.
+    _graph_int_offsets : array of shape [n]
+        The offsets of each node's integer attributes.
+    _graph_ints : array of shape [n]
+        The integer attributes of the graph's nodes.
+    _graph_float_offsets : array of shape [n]
+        The offsets of each node's float attributes.
+    _graph_floats : array of shape [n]
+        The float attributes of the graph's nodes.
+    _graph_outputs : array of shape [n]
+        The value references of the graph's outputs.
+    _graph_signature : array of shape [n]
+        The input, parameter and output descriptors of the graph.
+    _parameters : list of arrays
+        The values of the program's parameters, in parameter order.
     """
 
     _NAME = 'Program'
     _PARAMS = ()
-    _ATTRIBUTE_NAMES = ('loss_curve_', 'n_iter_')
+    _ATTRIBUTE_NAMES = ('loss_curve_', 'n_iter_', '_graph_code', '_graph_arg_offsets', '_graph_args', '_graph_int_offsets', '_graph_ints', '_graph_float_offsets', '_graph_floats', '_graph_outputs', '_graph_signature', '_parameters')
     _FIT = _M_Program_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Program')
@@ -43036,6 +43566,16 @@ class Program(_Estimator):
 
     loss_curve_ = _Attribute('loss_curve_', 1, -1, 'The per-epoch losses of the last fit.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'The epochs the last fit ran.')
+    _graph_code = _Attribute('_graph_code', 1, -1, 'The operation code of each node of the captured graph.')
+    _graph_arg_offsets = _Attribute('_graph_arg_offsets', 1, -1, "The offsets of each node's arguments in the argument list.")
+    _graph_args = _Attribute('_graph_args', 1, -1, "The argument references of the graph's nodes.")
+    _graph_int_offsets = _Attribute('_graph_int_offsets', 1, -1, "The offsets of each node's integer attributes.")
+    _graph_ints = _Attribute('_graph_ints', 1, -1, "The integer attributes of the graph's nodes.")
+    _graph_float_offsets = _Attribute('_graph_float_offsets', 1, -1, "The offsets of each node's float attributes.")
+    _graph_floats = _Attribute('_graph_floats', 1, -1, "The float attributes of the graph's nodes.")
+    _graph_outputs = _Attribute('_graph_outputs', 1, -1, "The value references of the graph's outputs.")
+    _graph_signature = _Attribute('_graph_signature', 1, -1, 'The input, parameter and output descriptors of the graph.')
+    _parameters = _Attribute('_parameters', -1, -1, "The values of the program's parameters, in parameter order.")
 
 
 # ---- ImportedProgram
@@ -43131,11 +43671,31 @@ class ImportedProgram(_Estimator):
         The per-epoch losses of the last fit.
     n_iter_ : scalar
         The epochs the last fit ran.
+    _graph_code : array of shape [n]
+        The operation code of each node of the captured graph.
+    _graph_arg_offsets : array of shape [n]
+        The offsets of each node's arguments in the argument list.
+    _graph_args : array of shape [n]
+        The argument references of the graph's nodes.
+    _graph_int_offsets : array of shape [n]
+        The offsets of each node's integer attributes.
+    _graph_ints : array of shape [n]
+        The integer attributes of the graph's nodes.
+    _graph_float_offsets : array of shape [n]
+        The offsets of each node's float attributes.
+    _graph_floats : array of shape [n]
+        The float attributes of the graph's nodes.
+    _graph_outputs : array of shape [n]
+        The value references of the graph's outputs.
+    _graph_signature : array of shape [n]
+        The input, parameter and output descriptors of the graph.
+    _parameters : list of arrays
+        The values of the program's parameters, in parameter order.
     """
 
     _NAME = 'ImportedProgram'
     _PARAMS = ()
-    _ATTRIBUTE_NAMES = ('loss_curve_', 'n_iter_')
+    _ATTRIBUTE_NAMES = ('loss_curve_', 'n_iter_', '_graph_code', '_graph_arg_offsets', '_graph_args', '_graph_int_offsets', '_graph_ints', '_graph_float_offsets', '_graph_floats', '_graph_outputs', '_graph_signature', '_parameters')
     _FIT = _M_ImportedProgram_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ImportedProgram')
@@ -43414,6 +43974,16 @@ class ImportedProgram(_Estimator):
 
     loss_curve_ = _Attribute('loss_curve_', 1, -1, 'The per-epoch losses of the last fit.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'The epochs the last fit ran.')
+    _graph_code = _Attribute('_graph_code', 1, -1, 'The operation code of each node of the captured graph.')
+    _graph_arg_offsets = _Attribute('_graph_arg_offsets', 1, -1, "The offsets of each node's arguments in the argument list.")
+    _graph_args = _Attribute('_graph_args', 1, -1, "The argument references of the graph's nodes.")
+    _graph_int_offsets = _Attribute('_graph_int_offsets', 1, -1, "The offsets of each node's integer attributes.")
+    _graph_ints = _Attribute('_graph_ints', 1, -1, "The integer attributes of the graph's nodes.")
+    _graph_float_offsets = _Attribute('_graph_float_offsets', 1, -1, "The offsets of each node's float attributes.")
+    _graph_floats = _Attribute('_graph_floats', 1, -1, "The float attributes of the graph's nodes.")
+    _graph_outputs = _Attribute('_graph_outputs', 1, -1, "The value references of the graph's outputs.")
+    _graph_signature = _Attribute('_graph_signature', 1, -1, 'The input, parameter and output descriptors of the graph.')
+    _parameters = _Attribute('_parameters', -1, -1, "The values of the program's parameters, in parameter order.")
 
 
 # ---- GraphIR
@@ -43518,11 +44088,44 @@ class DistributedProgram(_Estimator):
     """Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers
     and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or
     Session.load_distributed.
+
+    Attributes
+    ----------
+    _graph_code : array of shape [n]
+        The operation code of each node of the captured graph.
+    _graph_arg_offsets : array of shape [n]
+        The offsets of each node's arguments in the argument list.
+    _graph_args : array of shape [n]
+        The argument references of the graph's nodes.
+    _graph_int_offsets : array of shape [n]
+        The offsets of each node's integer attributes.
+    _graph_ints : array of shape [n]
+        The integer attributes of the graph's nodes.
+    _graph_float_offsets : array of shape [n]
+        The offsets of each node's float attributes.
+    _graph_floats : array of shape [n]
+        The float attributes of the graph's nodes.
+    _graph_outputs : array of shape [n]
+        The value references of the graph's outputs.
+    _graph_signature : array of shape [n]
+        The input, parameter and output descriptors of the graph.
+    _optimizer_ints : array of shape [n]
+        The optimizer's integer settings.
+    _optimizer_floats : array of shape [n]
+        The optimizer's float settings.
+    _train_counters : array of shape [n]
+        The epoch, step, seed, logical shard count and next batch row.
+    _parameters : list of arrays
+        The values of the program's parameters, in parameter order.
+    _first_moments : list of arrays
+        The optimizer's first moment of each parameter.
+    _second_moments : list of arrays
+        The optimizer's second moment of each parameter.
     """
 
     _NAME = 'DistributedProgram'
     _PARAMS = ()
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('_graph_code', '_graph_arg_offsets', '_graph_args', '_graph_int_offsets', '_graph_ints', '_graph_float_offsets', '_graph_floats', '_graph_outputs', '_graph_signature', '_optimizer_ints', '_optimizer_floats', '_train_counters', '_parameters', '_first_moments', '_second_moments')
     _FIT = _M_DistributedProgram_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for DistributedProgram')
@@ -43616,6 +44219,22 @@ class DistributedProgram(_Estimator):
         """
         return self._admit(_M_DistributedProgram_close, (), _D_M_DistributedProgram_close, _S_M_DistributedProgram_close, ())
 
+    _graph_code = _Attribute('_graph_code', 1, -1, 'The operation code of each node of the captured graph.')
+    _graph_arg_offsets = _Attribute('_graph_arg_offsets', 1, -1, "The offsets of each node's arguments in the argument list.")
+    _graph_args = _Attribute('_graph_args', 1, -1, "The argument references of the graph's nodes.")
+    _graph_int_offsets = _Attribute('_graph_int_offsets', 1, -1, "The offsets of each node's integer attributes.")
+    _graph_ints = _Attribute('_graph_ints', 1, -1, "The integer attributes of the graph's nodes.")
+    _graph_float_offsets = _Attribute('_graph_float_offsets', 1, -1, "The offsets of each node's float attributes.")
+    _graph_floats = _Attribute('_graph_floats', 1, -1, "The float attributes of the graph's nodes.")
+    _graph_outputs = _Attribute('_graph_outputs', 1, -1, "The value references of the graph's outputs.")
+    _graph_signature = _Attribute('_graph_signature', 1, -1, 'The input, parameter and output descriptors of the graph.')
+    _optimizer_ints = _Attribute('_optimizer_ints', 1, -1, "The optimizer's integer settings.")
+    _optimizer_floats = _Attribute('_optimizer_floats', 1, -1, "The optimizer's float settings.")
+    _train_counters = _Attribute('_train_counters', 1, -1, 'The epoch, step, seed, logical shard count and next batch row.')
+    _parameters = _Attribute('_parameters', -1, -1, "The values of the program's parameters, in parameter order.")
+    _first_moments = _Attribute('_first_moments', -1, -1, "The optimizer's first moment of each parameter.")
+    _second_moments = _Attribute('_second_moments', -1, -1, "The optimizer's second moment of each parameter.")
+
 
 # ---- PartitionedProgram
 
@@ -43652,11 +44271,44 @@ _S_M_PartitionedProgram_profile = ()
 class PartitionedProgram(_Estimator):
     """A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches.
     Made by Program.partition or Session.load_partitioned.
+
+    Attributes
+    ----------
+    _graph_code : array of shape [n]
+        The operation code of each node of the partitioned graph.
+    _graph_arg_offsets : array of shape [n]
+        The offsets of each node's arguments in the argument list.
+    _graph_args : array of shape [n]
+        The argument references of the graph's nodes.
+    _graph_int_offsets : array of shape [n]
+        The offsets of each node's integer attributes.
+    _graph_ints : array of shape [n]
+        The integer attributes of the graph's nodes.
+    _graph_float_offsets : array of shape [n]
+        The offsets of each node's float attributes.
+    _graph_floats : array of shape [n]
+        The float attributes of the graph's nodes.
+    _graph_outputs : array of shape [n]
+        The value references of the graph's outputs.
+    _graph_signature : array of shape [n]
+        The input, parameter and output descriptors of the graph.
+    _optimizer_ints : array of shape [n]
+        The optimizer's integer settings.
+    _optimizer_floats : array of shape [n]
+        The optimizer's float settings.
+    _train_counters : array of shape [n]
+        The epoch, step, seed, stage count, tensor shard count and microbatch count.
+    _parameters : list of arrays
+        The values of the program's parameters, in plan order.
+    _first_moments : list of arrays
+        The optimizer's first moment of each parameter.
+    _second_moments : list of arrays
+        The optimizer's second moment of each parameter.
     """
 
     _NAME = 'PartitionedProgram'
     _PARAMS = ()
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('_graph_code', '_graph_arg_offsets', '_graph_args', '_graph_int_offsets', '_graph_ints', '_graph_float_offsets', '_graph_floats', '_graph_outputs', '_graph_signature', '_optimizer_ints', '_optimizer_floats', '_train_counters', '_parameters', '_first_moments', '_second_moments')
     _FIT = _M_PartitionedProgram_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for PartitionedProgram')
@@ -43726,6 +44378,22 @@ class PartitionedProgram(_Estimator):
         """The fitted estimator's `profile`: the core runs it and returns its output.
         """
         return _answer_form(self._admit(_M_PartitionedProgram_profile, (), _D_M_PartitionedProgram_profile, _S_M_PartitionedProgram_profile, ()), 'dict_of', None)
+
+    _graph_code = _Attribute('_graph_code', 1, -1, 'The operation code of each node of the partitioned graph.')
+    _graph_arg_offsets = _Attribute('_graph_arg_offsets', 1, -1, "The offsets of each node's arguments in the argument list.")
+    _graph_args = _Attribute('_graph_args', 1, -1, "The argument references of the graph's nodes.")
+    _graph_int_offsets = _Attribute('_graph_int_offsets', 1, -1, "The offsets of each node's integer attributes.")
+    _graph_ints = _Attribute('_graph_ints', 1, -1, "The integer attributes of the graph's nodes.")
+    _graph_float_offsets = _Attribute('_graph_float_offsets', 1, -1, "The offsets of each node's float attributes.")
+    _graph_floats = _Attribute('_graph_floats', 1, -1, "The float attributes of the graph's nodes.")
+    _graph_outputs = _Attribute('_graph_outputs', 1, -1, "The value references of the graph's outputs.")
+    _graph_signature = _Attribute('_graph_signature', 1, -1, 'The input, parameter and output descriptors of the graph.')
+    _optimizer_ints = _Attribute('_optimizer_ints', 1, -1, "The optimizer's integer settings.")
+    _optimizer_floats = _Attribute('_optimizer_floats', 1, -1, "The optimizer's float settings.")
+    _train_counters = _Attribute('_train_counters', 1, -1, 'The epoch, step, seed, stage count, tensor shard count and microbatch count.')
+    _parameters = _Attribute('_parameters', -1, -1, "The values of the program's parameters, in plan order.")
+    _first_moments = _Attribute('_first_moments', -1, -1, "The optimizer's first moment of each parameter.")
+    _second_moments = _Attribute('_second_moments', -1, -1, "The optimizer's second moment of each parameter.")
 
 
 # ---- BatchSource
@@ -43877,6 +44545,16 @@ class ParallelForestPredictor(_Estimator):
         Number of features seen during fit.
     n_estimators_ : scalar
         Number of trees.
+    _offsets : array of shape [t]
+        Each tree's first node (trees + 1 values, int32).
+    _colid : array of shape [m]
+        Each node's split feature (int32).
+    _quesval : array of shape [m]
+        Each node's split threshold (float32).
+    _left_child : array of shape [m]
+        Each node's left child (int32; a leaf has none).
+    _leaves : array of shape [m,o]
+        Each node's leaf values, nodes x outputs (float32).
     classes_ : array of shape [c]
         Class labels (classifiers only).
     """
@@ -43884,7 +44562,7 @@ class ParallelForestPredictor(_Estimator):
     _NAME = 'ParallelForestPredictor'
     _PARAMS = ('estimator', 'devices')
     _VALUE_TYPES = {'devices': 'list|tuple'}
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_estimators_', 'classes_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_estimators_', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'classes_')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ParallelForestPredictor')
     load = _Unavailable('the core writes no model file for ParallelForestPredictor')
@@ -43925,6 +44603,11 @@ class ParallelForestPredictor(_Estimator):
 
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
     n_estimators_ = _Attribute('n_estimators_', 0, 3, 'Number of trees.')
+    _offsets = _Attribute('_offsets', 1, -1, "Each tree's first node (trees + 1 values, int32).")
+    _colid = _Attribute('_colid', 1, -1, "Each node's split feature (int32).")
+    _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
+    _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
+    _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
     classes_ = _Attribute('classes_', 1, -1, 'Class labels (classifiers only).')
 
 
@@ -44119,11 +44802,14 @@ class DistributedIVFIndex(_Estimator):
         The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'.
     devices : array of shape [d]
         The device indices the stored rows are split over.
+    _index_sha256 : scalar
+        SHA-256 hex digest of the source index's arrays (centers, list offsets, stored ids, norms, list data):
+        identifies the index the searches answer from.
     """
 
     _NAME = 'DistributedIVFIndex'
     _PARAMS = ()
-    _ATTRIBUTE_NAMES = ('n_candidates_', 'n_features_in_', 'n_neighbors', 'metric_code_', 'devices')
+    _ATTRIBUTE_NAMES = ('n_candidates_', 'n_features_in_', 'n_neighbors', 'metric_code_', 'devices', '_index_sha256')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for DistributedIVFIndex')
     load = _Unavailable('the core writes no model file for DistributedIVFIndex')
@@ -44161,6 +44847,7 @@ class DistributedIVFIndex(_Estimator):
     n_neighbors = _Attribute('n_neighbors', 0, 3, "Neighbors returned per query row (the index's n_neighbors).")
     metric_code_ = _Attribute('metric_code_', 0, 3, "The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'.")
     devices = _Attribute('devices', 1, -1, 'The device indices the stored rows are split over.')
+    _index_sha256 = _Attribute('_index_sha256', 0, -1, "SHA-256 hex digest of the source index's arrays (centers, list offsets, stored ids, norms, list data): identifies the index the searches answer from.")
 
 
 # ---- PLSRegression
@@ -44219,6 +44906,12 @@ class PLSRegression(_Estimator):
         The Y loadings of each component.
     x_rotations_ : array of shape [d,c]
         The projection matrix of X.
+    _x_mean : array of shape [d]
+        The column means of the training X (scikit-learn's private _x_mean).
+    _x_std : array of shape [d]
+        The column scales of the training X (scikit-learn's private _x_std).
+    _y_std : array of shape [t]
+        The column scales of the training Y (scikit-learn's private _y_std).
     y_rotations_ : array of shape [t,c]
         The projection matrix of Y.
     x_scores_ : array of shape [n,c]
@@ -44235,7 +44928,7 @@ class PLSRegression(_Estimator):
     _PARAMS = ('n_components', 'scale', 'max_iter', 'tol', 'copy', 'numeric_mode', 'device')
     _SKLEARN_TAGS = {'input_tags.sparse': True, 'regressor_tags.poor_score': True, 'target_tags.multi_output': True}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'x_weights_', 'y_weights_', 'x_loadings_', 'y_loadings_', 'x_rotations_', 'y_rotations_', 'x_scores_', 'y_scores_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'x_weights_', 'y_weights_', 'x_loadings_', 'y_loadings_', 'x_rotations_', '_x_mean', '_x_std', '_y_std', 'y_rotations_', 'x_scores_', 'y_scores_', 'n_iter_', 'n_features_in_')
     _FIT = _M_PLSRegression_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for PLSRegression')
@@ -44378,6 +45071,9 @@ class PLSRegression(_Estimator):
     x_loadings_ = _Attribute('x_loadings_', 2, -1, 'The X loadings of each component.')
     y_loadings_ = _Attribute('y_loadings_', 2, -1, 'The Y loadings of each component.')
     x_rotations_ = _Attribute('x_rotations_', 2, -1, 'The projection matrix of X.')
+    _x_mean = _Attribute('_x_mean', 1, -1, "The column means of the training X (scikit-learn's private _x_mean).")
+    _x_std = _Attribute('_x_std', 1, -1, "The column scales of the training X (scikit-learn's private _x_std).")
+    _y_std = _Attribute('_y_std', 1, -1, "The column scales of the training Y (scikit-learn's private _y_std).")
     y_rotations_ = _Attribute('y_rotations_', 2, -1, 'The projection matrix of Y.')
     x_scores_ = _Attribute('x_scores_', 2, -1, 'Scores of the training X.')
     y_scores_ = _Attribute('y_scores_', 2, -1, 'Scores of the training Y.')
@@ -44443,6 +45139,12 @@ class PLSCanonical(_Estimator):
         The Y loadings of each component.
     x_rotations_ : array of shape [d,c]
         The projection matrix of X.
+    _x_mean : array of shape [d]
+        The column means of the training X (scikit-learn's private _x_mean).
+    _x_std : array of shape [d]
+        The column scales of the training X (scikit-learn's private _x_std).
+    _y_std : array of shape [t]
+        The column scales of the training Y (scikit-learn's private _y_std).
     y_rotations_ : array of shape [t,c]
         The projection matrix of Y.
     n_iter_ : array of shape [c]
@@ -44455,7 +45157,7 @@ class PLSCanonical(_Estimator):
     _PARAMS = ('n_components', 'scale', 'algorithm', 'max_iter', 'tol', 'copy', 'numeric_mode', 'device')
     _SKLEARN_TAGS = {'regressor_tags.poor_score': True, 'target_tags.multi_output': True}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'x_weights_', 'y_weights_', 'x_loadings_', 'y_loadings_', 'x_rotations_', 'y_rotations_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'x_weights_', 'y_weights_', 'x_loadings_', 'y_loadings_', 'x_rotations_', '_x_mean', '_x_std', '_y_std', 'y_rotations_', 'n_iter_', 'n_features_in_')
     _FIT = _M_PLSCanonical_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for PLSCanonical')
@@ -44596,6 +45298,9 @@ class PLSCanonical(_Estimator):
     x_loadings_ = _Attribute('x_loadings_', 2, -1, 'The X loadings of each component.')
     y_loadings_ = _Attribute('y_loadings_', 2, -1, 'The Y loadings of each component.')
     x_rotations_ = _Attribute('x_rotations_', 2, -1, 'The projection matrix of X.')
+    _x_mean = _Attribute('_x_mean', 1, -1, "The column means of the training X (scikit-learn's private _x_mean).")
+    _x_std = _Attribute('_x_std', 1, -1, "The column scales of the training X (scikit-learn's private _x_std).")
+    _y_std = _Attribute('_y_std', 1, -1, "The column scales of the training Y (scikit-learn's private _y_std).")
     y_rotations_ = _Attribute('y_rotations_', 2, -1, 'The projection matrix of Y.')
     n_iter_ = _Attribute('n_iter_', 1, 3, 'NIPALS iterations for each component.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
@@ -44657,6 +45362,12 @@ class CCA(_Estimator):
         The Y loadings of each component.
     x_rotations_ : array of shape [d,c]
         The projection matrix of X.
+    _x_mean : array of shape [d]
+        The column means of the training X (scikit-learn's private _x_mean).
+    _x_std : array of shape [d]
+        The column scales of the training X (scikit-learn's private _x_std).
+    _y_std : array of shape [t]
+        The column scales of the training Y (scikit-learn's private _y_std).
     y_rotations_ : array of shape [t,c]
         The projection matrix of Y.
     n_iter_ : array of shape [c]
@@ -44669,7 +45380,7 @@ class CCA(_Estimator):
     _PARAMS = ('n_components', 'scale', 'max_iter', 'tol', 'copy', 'numeric_mode', 'device')
     _SKLEARN_TAGS = {'regressor_tags.poor_score': True, 'target_tags.multi_output': True}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'x_weights_', 'y_weights_', 'x_loadings_', 'y_loadings_', 'x_rotations_', 'y_rotations_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'x_weights_', 'y_weights_', 'x_loadings_', 'y_loadings_', 'x_rotations_', '_x_mean', '_x_std', '_y_std', 'y_rotations_', 'n_iter_', 'n_features_in_')
     _FIT = _M_CCA_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for CCA')
@@ -44810,6 +45521,9 @@ class CCA(_Estimator):
     x_loadings_ = _Attribute('x_loadings_', 2, -1, 'The X loadings of each component.')
     y_loadings_ = _Attribute('y_loadings_', 2, -1, 'The Y loadings of each component.')
     x_rotations_ = _Attribute('x_rotations_', 2, -1, 'The projection matrix of X.')
+    _x_mean = _Attribute('_x_mean', 1, -1, "The column means of the training X (scikit-learn's private _x_mean).")
+    _x_std = _Attribute('_x_std', 1, -1, "The column scales of the training X (scikit-learn's private _x_std).")
+    _y_std = _Attribute('_y_std', 1, -1, "The column scales of the training Y (scikit-learn's private _y_std).")
     y_rotations_ = _Attribute('y_rotations_', 2, -1, 'The projection matrix of Y.')
     n_iter_ = _Attribute('n_iter_', 1, 3, 'NIPALS iterations for each component.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
@@ -45468,12 +46182,14 @@ class QuantileTransformer(_Estimator):
         Quantile values of each column.
     references_ : array of shape [q]
         Quantile levels in ``[0, 1]``.
+    quantiles_by_column_ : array of shape [m]
+        The quantiles transform reads, column by column, flat.
     """
 
     _NAME = 'QuantileTransformer'
     _PARAMS = ('n_quantiles', 'output_distribution', 'ignore_implicit_zeros', 'subsample', 'random_state', 'copy', 'device')
     _SKLEARN_TAGS = {'input_tags.allow_nan': True}
-    _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'n_quantiles_', 'quantiles_', 'references_')
+    _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'n_quantiles_', 'quantiles_', 'references_', 'quantiles_by_column_')
     _FIT = _M_QuantileTransformer_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for QuantileTransformer')
@@ -45566,6 +46282,7 @@ class QuantileTransformer(_Estimator):
     n_quantiles_ = _Attribute('n_quantiles_', 0, -1, 'Number of quantiles used.')
     quantiles_ = _Attribute('quantiles_', 2, -1, 'Quantile values of each column.')
     references_ = _Attribute('references_', 1, -1, 'Quantile levels in ``[0, 1]``.')
+    quantiles_by_column_ = _Attribute('quantiles_by_column_', 1, -1, 'The quantiles transform reads, column by column, flat.')
 
 
 # ---- PowerTransformer
@@ -45603,12 +46320,20 @@ class PowerTransformer(_Estimator):
         Number of columns seen in fit.
     lambdas_ : array of shape [d]
         Fitted lambda of each column.
+    scaler_mean_ : array of shape [d]
+        Mean of each transformed column (standardize=True; empty otherwise).
+    scaler_scale_ : array of shape [d]
+        Standard deviation of each transformed column (standardize=True; empty otherwise).
+    anchor_ : array of shape [d]
+        Per-column anchor of the power transform.
+    anchor_kind_ : array of shape [d]
+        Per-column anchor kind of the power transform.
     """
 
     _NAME = 'PowerTransformer'
     _PARAMS = ('method', 'standardize', 'copy', 'device')
     _SKLEARN_TAGS = {'input_tags.allow_nan': True}
-    _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'lambdas_')
+    _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'lambdas_', 'scaler_mean_', 'scaler_scale_', 'anchor_', 'anchor_kind_')
     _FIT = _M_PowerTransformer_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for PowerTransformer')
@@ -45699,6 +46424,10 @@ class PowerTransformer(_Estimator):
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     lambdas_ = _Attribute('lambdas_', 1, -1, 'Fitted lambda of each column.')
+    scaler_mean_ = _Attribute('scaler_mean_', 1, -1, 'Mean of each transformed column (standardize=True; empty otherwise).')
+    scaler_scale_ = _Attribute('scaler_scale_', 1, -1, 'Standard deviation of each transformed column (standardize=True; empty otherwise).')
+    anchor_ = _Attribute('anchor_', 1, -1, 'Per-column anchor of the power transform.')
+    anchor_kind_ = _Attribute('anchor_kind_', 1, -1, 'Per-column anchor kind of the power transform.')
 
 
 # ---- SimpleImputer
@@ -45743,12 +46472,18 @@ class SimpleImputer(_Estimator):
         Number of columns seen in fit.
     statistics_ : array of shape [d]
         Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``).
+    fill_values_ : array of shape [d]
+        The value transform writes into each column's missing entries.
+    kept_features_ : array of shape [k]
+        The columns transform keeps.
+    indicator_features_ : array of shape [m]
+        The columns with a missing-indicator output (add_indicator=True).
     """
 
     _NAME = 'SimpleImputer'
     _PARAMS = ('missing_values', 'strategy', 'fill_value', 'copy', 'add_indicator', 'keep_empty_features', 'device')
     _SKLEARN_TAGS = {'input_tags.allow_nan': True}
-    _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'statistics_')
+    _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'statistics_', 'fill_values_', 'kept_features_', 'indicator_features_')
     _FIT = _M_SimpleImputer_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for SimpleImputer')
@@ -45825,6 +46560,9 @@ class SimpleImputer(_Estimator):
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     statistics_ = _Attribute('statistics_', 1, -1, 'Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``).')
+    fill_values_ = _Attribute('fill_values_', 1, -1, "The value transform writes into each column's missing entries.")
+    kept_features_ = _Attribute('kept_features_', 1, -1, 'The columns transform keeps.')
+    indicator_features_ = _Attribute('indicator_features_', 1, -1, 'The columns with a missing-indicator output (add_indicator=True).')
 
 
 # ---- KBinsDiscretizer
@@ -46162,6 +46900,10 @@ class OrdinalEncoder(_Estimator):
         Number of columns seen in fit.
     categories_ : list of arrays
         Sorted categories of each column, float32, NaN last when present.
+    infrequent_groups_ : array of shape [g]
+        The infrequent grouping of each column's categories, flat.
+    infrequent_flags_ : array of shape [d]
+        Whether each column holds an infrequent category.
     """
 
     _NAME = 'OrdinalEncoder'
@@ -46169,7 +46911,7 @@ class OrdinalEncoder(_Estimator):
     _VALUE_TYPES = {'categories': 'str|array|list'}
     _SKLEARN_TAGS = {'input_tags.allow_nan': True, 'input_tags.categorical': True}
     _JSON_TEXT_PARAMS = frozenset(['categories'])
-    _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'categories_')
+    _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'categories_', 'infrequent_groups_', 'infrequent_flags_')
     _FIT = _M_OrdinalEncoder_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for OrdinalEncoder')
@@ -46260,6 +47002,8 @@ class OrdinalEncoder(_Estimator):
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     categories_ = _Attribute('categories_', -1, -1, 'Sorted categories of each column, float32, NaN last when present.')
+    infrequent_groups_ = _Attribute('infrequent_groups_', 1, -1, "The infrequent grouping of each column's categories, flat.")
+    infrequent_flags_ = _Attribute('infrequent_flags_', 1, -1, 'Whether each column holds an infrequent category.')
 
 
 # ---- OneHotEncoder
@@ -46313,6 +47057,10 @@ class OneHotEncoder(_Estimator):
         Sorted categories of each column, float32, NaN last when present.
     drop_idx_ : array of shape [d]
         Index into ``categories_[j]`` of the dropped category of each column (None for no drop).
+    infrequent_groups_ : array of shape [g]
+        The infrequent grouping of each column's categories, flat.
+    infrequent_flags_ : array of shape [d]
+        Whether each column holds an infrequent category.
     """
 
     _NAME = 'OneHotEncoder'
@@ -46320,7 +47068,7 @@ class OneHotEncoder(_Estimator):
     _VALUE_TYPES = {'categories': 'str|array|list', 'drop': 'str|array|list|None'}
     _SKLEARN_TAGS = {'input_tags.allow_nan': True, 'input_tags.categorical': True}
     _JSON_TEXT_PARAMS = frozenset(['categories', 'drop'])
-    _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'categories_', 'drop_idx_')
+    _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'categories_', 'drop_idx_', 'infrequent_groups_', 'infrequent_flags_')
     _FIT = _M_OneHotEncoder_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for OneHotEncoder')
@@ -46412,6 +47160,8 @@ class OneHotEncoder(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     categories_ = _Attribute('categories_', -1, -1, 'Sorted categories of each column, float32, NaN last when present.')
     drop_idx_ = _Attribute('drop_idx_', 1, -1, 'Index into ``categories_[j]`` of the dropped category of each column (None for no drop).')
+    infrequent_groups_ = _Attribute('infrequent_groups_', 1, -1, "The infrequent grouping of each column's categories, flat.")
+    infrequent_flags_ = _Attribute('infrequent_flags_', 1, -1, 'Whether each column holds an infrequent category.')
 
 
 # ---- TargetEncoder
@@ -47832,11 +48582,20 @@ class RandomStream(_Estimator):
         Where the draws run: None on this library's device; every device returns the same values. One of: "gpu",
         "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded
         (mojolearn.column()).
+
+    Attributes
+    ----------
+    seed_ : scalar
+        The seed in use, as its 64 bits.
+    stream_ : scalar
+        The stream index in use.
+    counter_ : scalar
+        The draws made so far (the next draw's position).
     """
 
     _NAME = 'RandomStream'
     _PARAMS = ('seed', 'stream', 'device')
-    _ATTRIBUTE_NAMES = ()
+    _ATTRIBUTE_NAMES = ('seed_', 'stream_', 'counter_')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for RandomStream')
     load = _Unavailable('the core writes no model file for RandomStream')
@@ -48051,6 +48810,10 @@ class RandomStream(_Estimator):
 
     def __reduce__(self):
         return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
+
+    seed_ = _Attribute('seed_', 0, -1, 'The seed in use, as its 64 bits.')
+    stream_ = _Attribute('stream_', 0, -1, 'The stream index in use.')
+    counter_ = _Attribute('counter_', 0, -1, "The draws made so far (the next draw's position).")
 
 
 # ---- Sobol
@@ -48859,12 +49622,14 @@ class SelectKBest(_Estimator):
         Score of each column.
     pvalues_ : array of shape [d]
         p-value of each column, when ``score_func`` returns them.
+    _support_mask : array of shape [d]
+        The kept columns as 1 (kept) / 0 (dropped), one per input column.
     """
 
     _NAME = 'SelectKBest'
     _PARAMS = ('score_func', 'k', 'device')
     _VALUE_TYPES = {'score_func': 'str|callable_by_name'}
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'numeric_mode_', 'scores_', 'pvalues_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'numeric_mode_', 'scores_', 'pvalues_', '_support_mask')
     _FIT = _M_SelectKBest_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for SelectKBest')
@@ -48956,6 +49721,7 @@ class SelectKBest(_Estimator):
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     scores_ = _Attribute('scores_', 1, -1, 'Score of each column.')
     pvalues_ = _Attribute('pvalues_', 1, -1, 'p-value of each column, when ``score_func`` returns them.')
+    _support_mask = _Attribute('_support_mask', 1, -1, 'The kept columns as 1 (kept) / 0 (dropped), one per input column.')
 
 
 # ---- CategoricalHMM
@@ -52671,11 +53437,13 @@ class WaveletPacket(_Estimator):
         Depth of the tree (the given maxlevel, or the largest useful one).
     data : array of shape [n,d]
         The data (after reconstruct(update=True): the reconstruction).
+    _coeffs : array of shape [m]
+        Every node's coefficients of levels 1 to maxlevel, level by level in natural order (float32).
     """
 
     _NAME = 'WaveletPacket'
     _PARAMS = ('wavelet', 'mode', 'maxlevel', 'axis', 'device')
-    _ATTRIBUTE_NAMES = ('maxlevel', 'data')
+    _ATTRIBUTE_NAMES = ('maxlevel', 'data', '_coeffs')
     _FIT = _M_WaveletPacket_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for WaveletPacket')
@@ -52726,6 +53494,7 @@ class WaveletPacket(_Estimator):
 
     maxlevel = _LiveAttribute('maxlevel', _Attribute('maxlevel', 0, 3, 'Depth of the tree (the given maxlevel, or the largest useful one).'))
     data = _Attribute('data', 2, -1, 'The data (after reconstruct(update=True): the reconstruction).')
+    _coeffs = _Attribute('_coeffs', 1, -1, "Every node's coefficients of levels 1 to maxlevel, level by level in natural order (float32).")
 
 
 # ---- SpectralClustering
@@ -52780,6 +53549,16 @@ class SpectralClustering(_Estimator):
         Cluster of each training row.
     embedding_ : array of shape [n,c]
         The spectral embedding of the training rows.
+    _fit_X : array of shape [n,d]
+        The training rows predict embeds new rows against.
+    eigenvalues_ : array of shape [c]
+        The eigenvalues of the spectral embedding.
+    eigenvectors_ : array of shape [n,c]
+        The eigenvectors of the spectral embedding.
+    degrees_ : array of shape [n]
+        The degree of each training row in the affinity graph.
+    centroids_ : array of shape [k,c]
+        The cluster centers in the embedding.
     n_components_ : scalar
         Number of eigenvectors used.
     n_iter_assign_ : scalar
@@ -52795,7 +53574,7 @@ class SpectralClustering(_Estimator):
     _PARAMS = ('n_clusters', 'n_components', 'random_state', 'n_neighbors', 'n_init', 'eigen_tol', 'affinity', 'assign_labels', 'eigen_solver', 'gamma', 'degree', 'coef0', 'kernel_params', 'n_jobs', 'verbose', 'prediction_data')
     _VALUE_TYPES = {'kernel_params': 'dict|None'}
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('labels_', 'embedding_', 'n_components_', 'n_iter_assign_', 'affinity_matrix_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('labels_', 'embedding_', '_fit_X', 'eigenvalues_', 'eigenvectors_', 'degrees_', 'centroids_', 'n_components_', 'n_iter_assign_', 'affinity_matrix_', 'n_features_in_')
     _FIT = _M_SpectralClustering_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-spectral-1'
@@ -52854,6 +53633,11 @@ class SpectralClustering(_Estimator):
 
     labels_ = _Attribute('labels_', 1, -1, 'Cluster of each training row.')
     embedding_ = _Attribute('embedding_', 2, -1, 'The spectral embedding of the training rows.')
+    _fit_X = _Attribute('_fit_X', 2, -1, 'The training rows predict embeds new rows against.')
+    eigenvalues_ = _Attribute('eigenvalues_', 1, -1, 'The eigenvalues of the spectral embedding.')
+    eigenvectors_ = _Attribute('eigenvectors_', 2, -1, 'The eigenvectors of the spectral embedding.')
+    degrees_ = _Attribute('degrees_', 1, -1, 'The degree of each training row in the affinity graph.')
+    centroids_ = _Attribute('centroids_', 2, -1, 'The cluster centers in the embedding.')
     n_components_ = _Attribute('n_components_', 0, 3, 'Number of eigenvectors used.')
     n_iter_assign_ = _Attribute('n_iter_assign_', 0, 3, "Iterations of the 'discretize' label assignment; set only for it.")
     affinity_matrix_ = _Attribute('affinity_matrix_', 2, -1, "The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and 'precomputed_nearest_neighbors'.")
@@ -55214,6 +55998,10 @@ class CoxPHFitter(_Estimator):
         Log partial likelihood of the fit (penalty subtracted).
     log_likelihood_null_ : scalar
         Log partial likelihood with every coefficient zero.
+    _ll_answer : scalar
+        The fit's log partial likelihood, as log_likelihood_ratio_test reads it.
+    _ll_null_answer : scalar
+        The null model's log partial likelihood, as log_likelihood_ratio_test reads it.
     AIC_partial_ : scalar
         -2 log_likelihood_ + 2 n_features.
     concordance_index_ : scalar
@@ -55238,7 +56026,7 @@ class CoxPHFitter(_Estimator):
     _PARAMS = ('baseline_estimation_method', 'penalizer', 'strata', 'l1_ratio', 'n_baseline_knots', 'knots', 'breakpoints', 'alpha', 'ties', 'device')
     _VALUE_TYPES = {'penalizer': 'float|array', 'strata': 'array|None', 'knots': 'array|None', 'breakpoints': 'array|None'}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('params_', 'hazard_ratios_', 'standard_errors_', 'variance_matrix_', 'confidence_intervals_', 'summary', 'baseline_timeline_', 'baseline_hazard_', 'baseline_cumulative_hazard_', 'baseline_survival_', 'timeline_', 'strata_', 'norm_mean_', 'norm_std_', 'score_', 'log_likelihood_', 'log_likelihood_null_', 'AIC_partial_', 'concordance_index_', 'iterations_', 'converged_', 'n_samples_', 'n_features_in_', 'n_events_', 'alpha_', 'robust_')
+    _ATTRIBUTE_NAMES = ('params_', 'hazard_ratios_', 'standard_errors_', 'variance_matrix_', 'confidence_intervals_', 'summary', 'baseline_timeline_', 'baseline_hazard_', 'baseline_cumulative_hazard_', 'baseline_survival_', 'timeline_', 'strata_', 'norm_mean_', 'norm_std_', 'score_', 'log_likelihood_', 'log_likelihood_null_', '_ll_answer', '_ll_null_answer', 'AIC_partial_', 'concordance_index_', 'iterations_', 'converged_', 'n_samples_', 'n_features_in_', 'n_events_', 'alpha_', 'robust_')
     _FIT = _M_CoxPHFitter_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for CoxPHFitter')
@@ -55436,6 +56224,8 @@ class CoxPHFitter(_Estimator):
     score_ = _Attribute('score_', 1, -1, 'Gradient of the penalized log partial likelihood at the fit (standardized units).')
     log_likelihood_ = _Attribute('log_likelihood_', 0, -1, 'Log partial likelihood of the fit (penalty subtracted).')
     log_likelihood_null_ = _Attribute('log_likelihood_null_', 0, -1, 'Log partial likelihood with every coefficient zero.')
+    _ll_answer = _Attribute('_ll_answer', 0, -1, "The fit's log partial likelihood, as log_likelihood_ratio_test reads it.")
+    _ll_null_answer = _Attribute('_ll_null_answer', 0, -1, "The null model's log partial likelihood, as log_likelihood_ratio_test reads it.")
     AIC_partial_ = _Attribute('AIC_partial_', 0, -1, '-2 log_likelihood_ + 2 n_features.')
     concordance_index_ = _Attribute('concordance_index_', 0, -1, "Harrell's concordance of the partial hazards with the durations.")
     iterations_ = _Attribute('iterations_', 0, 3, 'Newton-Raphson iterations.')
@@ -56786,6 +57576,16 @@ class RandomSurvivalForest(_Estimator):
     ----------
     unique_times_ : array of shape [t]
         The distinct event times of the training data, ascending.
+    _offsets : array of shape [k]
+        Each tree's first node (int32).
+    _colid : array of shape [m]
+        Each node's split feature (int32).
+    _quesval : array of shape [m]
+        Each node's split threshold (float32).
+    _left : array of shape [m]
+        Each node's left child (int32).
+    _curves : array of shape [c]
+        The leaves' curves over unique_times_ (float32).
     n_features_in_ : scalar
         The number of features seen during fit.
     """
@@ -56793,7 +57593,7 @@ class RandomSurvivalForest(_Estimator):
     _NAME = 'RandomSurvivalForest'
     _PARAMS = ('n_estimators', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'max_features', 'bootstrap', 'max_samples', 'random_state', 'n_bins', 'max_leaf_nodes', 'min_impurity_decrease', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('unique_times_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('unique_times_', '_offsets', '_colid', '_quesval', '_left', '_curves', 'n_features_in_')
     _FIT = _M_RandomSurvivalForest_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for RandomSurvivalForest')
@@ -56878,6 +57678,11 @@ class RandomSurvivalForest(_Estimator):
         return self._named(_M_RandomSurvivalForest_predict_survival_function, X, None, None, _given(_D_M_RandomSurvivalForest_predict_survival_function, (return_array, numeric_mode), _K_M_RandomSurvivalForest_predict_survival_function))
 
     unique_times_ = _Attribute('unique_times_', 1, -1, 'The distinct event times of the training data, ascending.')
+    _offsets = _Attribute('_offsets', 1, -1, "Each tree's first node (int32).")
+    _colid = _Attribute('_colid', 1, -1, "Each node's split feature (int32).")
+    _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
+    _left = _Attribute('_left', 1, -1, "Each node's left child (int32).")
+    _curves = _Attribute('_curves', 1, -1, "The leaves' curves over unique_times_ (float32).")
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'The number of features seen during fit.')
 
 
@@ -56941,6 +57746,16 @@ class DecisionTreeClassifier(_Estimator):
 
     Attributes
     ----------
+    _offsets : array of shape [t]
+        The tree's first node and its end (2 values, int32).
+    _colid : array of shape [m]
+        Each node's split feature (int32).
+    _quesval : array of shape [m]
+        Each node's split threshold (float32).
+    _left_child : array of shape [m]
+        Each node's left child (int32; a leaf has none).
+    _leaves : array of shape [m,o]
+        Each node's leaf values, nodes x outputs (float32).
     n_features_in_ : scalar
         Number of features seen in `fit`.
     n_classes_ : scalar
@@ -56963,7 +57778,7 @@ class DecisionTreeClassifier(_Estimator):
     _PARAMS = ('criterion', 'splitter', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'random_state', 'max_leaf_nodes', 'min_impurity_decrease', 'class_weight', 'ccp_alpha', 'monotonic_cst', 'n_bins', 'device', 'inference_engine', 'numeric_mode')
     _VALUE_TYPES = {'class_weight': 'str|dict|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_classes_', 'classes_', 'fit_loop_', 'inference_engine_', 'feature_importances_', 'oob_score_', 'oob_decision_function_')
+    _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'n_features_in_', 'n_classes_', 'classes_', 'fit_loop_', 'inference_engine_', 'feature_importances_', 'oob_score_', 'oob_decision_function_')
     _FIT = _M_DecisionTreeClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
@@ -57106,6 +57921,11 @@ class DecisionTreeClassifier(_Estimator):
         """
         return self._named(_M_DecisionTreeClassifier_get_n_leaves, None, None, None, None)
 
+    _offsets = _Attribute('_offsets', 1, -1, "The tree's first node and its end (2 values, int32).")
+    _colid = _Attribute('_colid', 1, -1, "Each node's split feature (int32).")
+    _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
+    _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
+    _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels seen in `fit`.')
@@ -57174,6 +57994,16 @@ class DecisionTreeRegressor(_Estimator):
 
     Attributes
     ----------
+    _offsets : array of shape [t]
+        The tree's first node and its end (2 values, int32).
+    _colid : array of shape [m]
+        Each node's split feature (int32).
+    _quesval : array of shape [m]
+        Each node's split threshold (float32).
+    _left_child : array of shape [m]
+        Each node's left child (int32; a leaf has none).
+    _leaves : array of shape [m,o]
+        Each node's leaf values, nodes x outputs (float32).
     n_features_in_ : scalar
         Number of features seen in `fit`.
     fit_loop_ : array of shape [2]
@@ -57191,7 +58021,7 @@ class DecisionTreeRegressor(_Estimator):
     _NAME = 'DecisionTreeRegressor'
     _PARAMS = ('criterion', 'splitter', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'random_state', 'max_leaf_nodes', 'min_impurity_decrease', 'ccp_alpha', 'monotonic_cst', 'n_bins', 'device', 'inference_engine', 'numeric_mode')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'fit_loop_', 'inference_engine_', 'feature_importances_', 'oob_score_', 'oob_prediction_')
+    _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'n_features_in_', 'fit_loop_', 'inference_engine_', 'feature_importances_', 'oob_score_', 'oob_prediction_')
     _FIT = _M_DecisionTreeRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
@@ -57320,6 +58150,11 @@ class DecisionTreeRegressor(_Estimator):
         """
         return self._named(_M_DecisionTreeRegressor_get_n_leaves, None, None, None, None)
 
+    _offsets = _Attribute('_offsets', 1, -1, "The tree's first node and its end (2 values, int32).")
+    _colid = _Attribute('_colid', 1, -1, "Each node's split feature (int32).")
+    _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
+    _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
+    _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
@@ -57383,13 +58218,27 @@ class RandomTreesEmbedding(_Estimator):
         Number of trees.
     n_output_features_ : scalar
         Width of the embedding: the total number of leaves.
+    _offsets : array of shape [t]
+        Each tree's first node (trees + 1 values, int32).
+    _colid : array of shape [m]
+        Each node's split feature (int32).
+    _quesval : array of shape [m]
+        Each node's split threshold (float32).
+    _left_child : array of shape [m]
+        Each node's left child (int32; a leaf has none).
+    _leaves : array of shape [m,o]
+        Each node's leaf values, nodes x outputs (float32).
+    _node_col : array of shape [m]
+        Each node's output column in the embedding (int32).
+    _tree_base : array of shape [t]
+        Each tree's first node (int32: the first trees offsets).
     forest_ : estimator
         The fitted forest.
     """
 
     _NAME = 'RandomTreesEmbedding'
     _PARAMS = ('n_estimators', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_leaf_nodes', 'min_impurity_decrease', 'sparse_output', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_trees_', 'n_output_features_', 'forest_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_trees_', 'n_output_features_', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_node_col', '_tree_base', 'forest_')
     _FIT = _M_RandomTreesEmbedding_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for RandomTreesEmbedding')
@@ -57480,6 +58329,13 @@ class RandomTreesEmbedding(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     n_trees_ = _Attribute('n_trees_', 0, 3, 'Number of trees.')
     n_output_features_ = _Attribute('n_output_features_', 0, 3, 'Width of the embedding: the total number of leaves.')
+    _offsets = _Attribute('_offsets', 1, -1, "Each tree's first node (trees + 1 values, int32).")
+    _colid = _Attribute('_colid', 1, -1, "Each node's split feature (int32).")
+    _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
+    _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
+    _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
+    _node_col = _Attribute('_node_col', 1, -1, "Each node's output column in the embedding (int32).")
+    _tree_base = _Attribute('_tree_base', 1, -1, "Each tree's first node (int32: the first trees offsets).")
     forest_ = _StateAttribute('forest_', 'The fitted forest.')
 
 
@@ -58002,6 +58858,8 @@ class BisectingKMeans(_Estimator):
     tree_nodes_ : array of shape [m,3]
         The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two
         children's row indices; a leaf has left == -1 and holds its cluster label.
+    tree_centers_ : array of shape [m,d]
+        The center of every node of the bisecting tree, in tree_nodes_ order.
     n_features_in_ : scalar
         Number of features seen in `fit`.
     """
@@ -58009,7 +58867,7 @@ class BisectingKMeans(_Estimator):
     _NAME = 'BisectingKMeans'
     _PARAMS = ('n_clusters', 'init', 'n_init', 'random_state', 'max_iter', 'verbose', 'tol', 'copy_x', 'algorithm', 'bisecting_strategy', 'numeric_mode', 'device')
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('cluster_centers_', 'labels_', 'inertia_', 'tree_nodes_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('cluster_centers_', 'labels_', 'inertia_', 'tree_nodes_', 'tree_centers_', 'n_features_in_')
     _FIT = _M_BisectingKMeans_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for BisectingKMeans')
@@ -58143,6 +59001,7 @@ class BisectingKMeans(_Estimator):
     labels_ = _Attribute('labels_', 1, -1, 'Cluster of each training row.')
     inertia_ = _Attribute('inertia_', 0, -1, 'Sum of squared distances of the training rows to their cluster center.')
     tree_nodes_ = _Attribute('tree_nodes_', 2, -1, "The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label.")
+    tree_centers_ = _Attribute('tree_centers_', 2, -1, 'The center of every node of the bisecting tree, in tree_nodes_ order.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
 
 
@@ -58578,6 +59437,8 @@ class BayesianGaussianMixture(_Estimator):
         Mean of each component.
     mean_precision_ : array of shape [k]
         Precision of each component's mean.
+    log_constants_ : array of shape [k]
+        Each component's log-probability constant.
     mean_prior_ : array of shape [d]
         Prior on the means (the mean of X when None was given).
     weight_concentration_prior_ : scalar
@@ -58613,7 +59474,7 @@ class BayesianGaussianMixture(_Estimator):
     _PARAMS = ('n_components', 'covariance_type', 'tol', 'reg_covar', 'max_iter', 'n_init', 'init_params', 'weight_concentration_prior_type', 'weight_concentration_prior', 'mean_precision_prior', 'mean_prior', 'degrees_of_freedom_prior', 'covariance_prior', 'random_state', 'warm_start', 'verbose', 'verbose_interval', 'numeric_mode', 'device')
     _VALUE_TYPES = {'mean_prior': 'array|None', 'covariance_prior': 'float|array|None'}
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('weights_', 'means_', 'mean_precision_', 'mean_prior_', 'weight_concentration_prior_', 'mean_precision_prior_', 'degrees_of_freedom_prior_', 'covariances_', 'precisions_cholesky_', 'weight_concentration_', 'degrees_of_freedom_', 'covariance_prior_', 'lower_bound_', 'n_iter_', 'converged_', 'labels_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('weights_', 'means_', 'mean_precision_', 'log_constants_', 'mean_prior_', 'weight_concentration_prior_', 'mean_precision_prior_', 'degrees_of_freedom_prior_', 'covariances_', 'precisions_cholesky_', 'weight_concentration_', 'degrees_of_freedom_', 'covariance_prior_', 'lower_bound_', 'n_iter_', 'converged_', 'labels_', 'n_features_in_')
     _FIT = _M_BayesianGaussianMixture_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for BayesianGaussianMixture')
@@ -58721,6 +59582,7 @@ class BayesianGaussianMixture(_Estimator):
     weights_ = _Attribute('weights_', 1, -1, 'Weight of each component.')
     means_ = _Attribute('means_', 2, -1, 'Mean of each component.')
     mean_precision_ = _Attribute('mean_precision_', 1, -1, "Precision of each component's mean.")
+    log_constants_ = _Attribute('log_constants_', 1, -1, "Each component's log-probability constant.")
     mean_prior_ = _Attribute('mean_prior_', 1, -1, 'Prior on the means (the mean of X when None was given).')
     weight_concentration_prior_ = _Attribute('weight_concentration_prior_', 0, -1, "Dirichlet concentration of each component's weight used by the fit.")
     mean_precision_prior_ = _Attribute('mean_precision_prior_', 0, -1, 'Precision prior on the means used by the fit.')
@@ -61633,6 +62495,18 @@ class Isomap(_Estimator):
         The embedding of the training rows.
     dist_matrix_ : array of shape [n,n]
         Geodesic distances between the training rows.
+    fit_X_ : array of shape [n,d]
+        The training rows transform searches for neighbors.
+    K_fit_rows_ : array of shape [n]
+        Column means of the training kernel (the kernel centerer's).
+    K_fit_all_ : scalar
+        Mean of the training kernel.
+    eigenvalues_ : array of shape [c]
+        Eigenvalues of the centered kernel.
+    Kc_ : array of shape [n,n]
+        The centered training kernel.
+    eigenvectors_scaled_ : array of shape [n,c]
+        Eigenvectors divided by the square roots of their eigenvalues.
     n_connected_components_ : scalar
         Connected components of the neighborhood graph.
     n_features_in_ : scalar
@@ -61643,7 +62517,7 @@ class Isomap(_Estimator):
     _PARAMS = ('n_neighbors', 'radius', 'n_components', 'eigen_solver', 'tol', 'max_iter', 'path_method', 'neighbors_algorithm', 'n_jobs', 'metric', 'p', 'metric_params', 'numeric_mode', 'device')
     _VALUE_TYPES = {'metric_params': 'dict|None'}
     _SKLEARN_TAGS = {'input_tags.sparse': True}
-    _ATTRIBUTE_NAMES = ('embedding_', 'dist_matrix_', 'n_connected_components_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('embedding_', 'dist_matrix_', 'fit_X_', 'K_fit_rows_', 'K_fit_all_', 'eigenvalues_', 'Kc_', 'eigenvectors_scaled_', 'n_connected_components_', 'n_features_in_')
     _FIT = _M_Isomap_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Isomap')
@@ -61731,6 +62605,12 @@ class Isomap(_Estimator):
 
     embedding_ = _Attribute('embedding_', 2, -1, 'The embedding of the training rows.')
     dist_matrix_ = _Attribute('dist_matrix_', 2, -1, 'Geodesic distances between the training rows.')
+    fit_X_ = _Attribute('fit_X_', 2, -1, 'The training rows transform searches for neighbors.')
+    K_fit_rows_ = _Attribute('K_fit_rows_', 1, -1, "Column means of the training kernel (the kernel centerer's).")
+    K_fit_all_ = _Attribute('K_fit_all_', 0, -1, 'Mean of the training kernel.')
+    eigenvalues_ = _Attribute('eigenvalues_', 1, -1, 'Eigenvalues of the centered kernel.')
+    Kc_ = _Attribute('Kc_', 2, -1, 'The centered training kernel.')
+    eigenvectors_scaled_ = _Attribute('eigenvectors_scaled_', 2, -1, 'Eigenvectors divided by the square roots of their eigenvalues.')
     n_connected_components_ = _Attribute('n_connected_components_', 0, 3, 'Connected components of the neighborhood graph.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
@@ -61788,6 +62668,8 @@ class LocallyLinearEmbedding(_Estimator):
         The embedding of the training rows.
     reconstruction_error_ : scalar
         Reconstruction error of the embedding.
+    fit_X_ : array of shape [n,d]
+        The training rows transform reconstructs new rows from.
     n_features_in_ : scalar
         Number of features seen during `fit`.
     """
@@ -61795,7 +62677,7 @@ class LocallyLinearEmbedding(_Estimator):
     _NAME = 'LocallyLinearEmbedding'
     _PARAMS = ('n_neighbors', 'n_components', 'reg', 'eigen_solver', 'tol', 'max_iter', 'method', 'hessian_tol', 'modified_tol', 'neighbors_algorithm', 'random_state', 'n_jobs', 'numeric_mode', 'device')
     _SKLEARN_TAGS = {'input_tags.sparse': True}
-    _ATTRIBUTE_NAMES = ('embedding_', 'reconstruction_error_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('embedding_', 'reconstruction_error_', 'fit_X_', 'n_features_in_')
     _FIT = _M_LocallyLinearEmbedding_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for LocallyLinearEmbedding')
@@ -61871,6 +62753,7 @@ class LocallyLinearEmbedding(_Estimator):
 
     embedding_ = _Attribute('embedding_', 2, -1, 'The embedding of the training rows.')
     reconstruction_error_ = _Attribute('reconstruction_error_', 0, -1, 'Reconstruction error of the embedding.')
+    fit_X_ = _Attribute('fit_X_', 2, -1, 'The training rows transform reconstructs new rows from.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
@@ -62775,6 +63658,9 @@ class BayesianRidge(_Estimator):
         The training features' means the fit centred X with.
     sigma_ : array of shape [d,d]
         Posterior covariance of the weights.
+    posterior_factor_ : array of shape [e,d]
+        The posterior's eigen-factor: the eigenvectors of X^T X (one per column), then their eigenvalues as the last
+        row.
     X_scale_ : array of shape [d]
         Feature scales (ones).
     """
@@ -62782,7 +63668,7 @@ class BayesianRidge(_Estimator):
     _NAME = 'BayesianRidge'
     _PARAMS = ('max_iter', 'tol', 'alpha_1', 'alpha_2', 'lambda_1', 'lambda_2', 'alpha_init', 'lambda_init', 'compute_score', 'fit_intercept', 'copy_X', 'verbose', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'alpha_', 'lambda_', 'n_iter_', 'n_features_in_', 'X_offset_', 'sigma_', 'X_scale_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'alpha_', 'lambda_', 'n_iter_', 'n_features_in_', 'X_offset_', 'sigma_', 'posterior_factor_', 'X_scale_')
     _FIT = _M_BayesianRidge_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for BayesianRidge')
@@ -62870,6 +63756,7 @@ class BayesianRidge(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     X_offset_ = _Attribute('X_offset_', 1, -1, "The training features' means the fit centred X with.")
     sigma_ = _Attribute('sigma_', 2, -1, 'Posterior covariance of the weights.')
+    posterior_factor_ = _Attribute('posterior_factor_', 2, -1, "The posterior's eigen-factor: the eigenvectors of X^T X (one per column), then their eigenvalues as the last row.")
     X_scale_ = _Attribute('X_scale_', 1, -1, 'Feature scales (ones).')
 
 
@@ -64502,6 +65389,12 @@ class LocalOutlierFactor(_Estimator):
     ----------
     negative_outlier_factor_ : array of shape [n]
         Opposite of the local outlier factor of each training row (higher is more normal).
+    _fit_X : array of shape [n,d]
+        The training rows (scikit-learn's private _fit_X).
+    _distances_fit_X_ : array of shape [n,k]
+        Distances of each training row to its neighbors (scikit-learn's private _distances_fit_X_).
+    _lrd : array of shape [n]
+        Local reachability density of each training row (scikit-learn's private _lrd).
     offset_ : scalar
         Offset subtracted from score_samples to give decision_function.
     n_neighbors_ : scalar
@@ -64516,7 +65409,7 @@ class LocalOutlierFactor(_Estimator):
     _PARAMS = ('n_neighbors', 'algorithm', 'leaf_size', 'metric', 'p', 'metric_params', 'contamination', 'novelty', 'n_jobs', 'device')
     _VALUE_TYPES = {'metric_params': 'dict|None'}
     _estimator_type = 'outlier_detector'
-    _ATTRIBUTE_NAMES = ('negative_outlier_factor_', 'offset_', 'n_neighbors_', 'n_samples_fit_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('negative_outlier_factor_', '_fit_X', '_distances_fit_X_', '_lrd', 'offset_', 'n_neighbors_', 'n_samples_fit_', 'n_features_in_')
     _FIT = _M_LocalOutlierFactor_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for LocalOutlierFactor')
@@ -64605,6 +65498,9 @@ class LocalOutlierFactor(_Estimator):
         return self._apply(_M_LocalOutlierFactor_score_samples, X, None, None, None)
 
     negative_outlier_factor_ = _Attribute('negative_outlier_factor_', 1, -1, 'Opposite of the local outlier factor of each training row (higher is more normal).')
+    _fit_X = _Attribute('_fit_X', 2, -1, "The training rows (scikit-learn's private _fit_X).")
+    _distances_fit_X_ = _Attribute('_distances_fit_X_', 2, -1, "Distances of each training row to its neighbors (scikit-learn's private _distances_fit_X_).")
+    _lrd = _Attribute('_lrd', 1, -1, "Local reachability density of each training row (scikit-learn's private _lrd).")
     offset_ = _Attribute('offset_', 0, -1, 'Offset subtracted from score_samples to give decision_function.')
     n_neighbors_ = _Attribute('n_neighbors_', 0, -1, 'Number of neighbors actually used (at most the training rows minus one).')
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training rows.')
@@ -64662,6 +65558,8 @@ class OneClassSVM(_Estimator):
         Constant in the decision function (minus `offset_`).
     offset_ : scalar
         Offset (rho) subtracted from the raw scores to give decision_function.
+    _gamma : scalar
+        The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
     n_iter_ : scalar
         Number of iterations of the solve.
     fit_status_ : scalar
@@ -64674,7 +65572,7 @@ class OneClassSVM(_Estimator):
     _PARAMS = ('kernel', 'degree', 'gamma', 'coef0', 'tol', 'nu', 'shrinking', 'cache_size', 'verbose', 'max_iter', 'numeric_mode')
     _SKLEARN_TAGS = {'input_tags.sparse': True}
     _estimator_type = 'outlier_detector'
-    _ATTRIBUTE_NAMES = ('support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'offset_', 'n_iter_', 'fit_status_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'offset_', '_gamma', 'n_iter_', 'fit_status_', 'n_features_in_')
     _FIT = _M_OneClassSVM_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for OneClassSVM')
@@ -64771,6 +65669,7 @@ class OneClassSVM(_Estimator):
     dual_coef_ = _Attribute('dual_coef_', 2, -1, 'Coefficients of the support vectors in the decision function.')
     intercept_ = _Attribute('intercept_', 1, -1, 'Constant in the decision function (minus `offset_`).')
     offset_ = _Attribute('offset_', 0, -1, 'Offset (rho) subtracted from the raw scores to give decision_function.')
+    _gamma = _Attribute('_gamma', 0, -1, "The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).")
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations of the solve.')
     fit_status_ = _Attribute('fit_status_', 0, -1, '0 when the fit succeeded (a failed fit raises).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
@@ -64834,6 +65733,12 @@ class KernelPCA(_Estimator):
         Eigenvalues of the centered kernel matrix, in decreasing order.
     eigenvectors_ : array of shape [n,c]
         Eigenvectors of the centered kernel matrix.
+    X_fit_ : array of shape [n,d]
+        The training rows transform computes the kernel against.
+    K_fit_rows_ : array of shape [n]
+        Column means of the training kernel (the kernel centerer's).
+    K_fit_all_ : scalar
+        Mean of the training kernel.
     n_features_in_ : scalar
         Number of features seen at `fit`.
     """
@@ -64842,7 +65747,7 @@ class KernelPCA(_Estimator):
     _PARAMS = ('n_components', 'kernel', 'gamma', 'degree', 'coef0', 'kernel_params', 'alpha', 'fit_inverse_transform', 'eigen_solver', 'tol', 'max_iter', 'iterated_power', 'remove_zero_eig', 'random_state', 'copy_X', 'n_jobs', 'numeric_mode')
     _VALUE_TYPES = {'kernel_params': 'dict|None'}
     _SKLEARN_TAGS = {'input_tags.sparse': True}
-    _ATTRIBUTE_NAMES = ('eigenvalues_', 'eigenvectors_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('eigenvalues_', 'eigenvectors_', 'X_fit_', 'K_fit_rows_', 'K_fit_all_', 'n_features_in_')
     _FIT = _M_KernelPCA_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for KernelPCA')
@@ -64918,6 +65823,9 @@ class KernelPCA(_Estimator):
 
     eigenvalues_ = _Attribute('eigenvalues_', 1, -1, 'Eigenvalues of the centered kernel matrix, in decreasing order.')
     eigenvectors_ = _Attribute('eigenvectors_', 2, -1, 'Eigenvectors of the centered kernel matrix.')
+    X_fit_ = _Attribute('X_fit_', 2, -1, 'The training rows transform computes the kernel against.')
+    K_fit_rows_ = _Attribute('K_fit_rows_', 1, -1, "Column means of the training kernel (the kernel centerer's).")
+    K_fit_all_ = _Attribute('K_fit_all_', 0, -1, 'Mean of the training kernel.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
 
 
@@ -65586,12 +66494,18 @@ class KNNImputer(_Estimator):
     ----------
     n_features_in_ : scalar
         Number of features seen at `fit`.
+    _fit_X : array of shape [n,d]
+        The training rows (scikit-learn's private _fit_X).
+    _valid_mask : array of shape [d]
+        1 for each column with at least one value at fit (scikit-learn's private _valid_mask).
+    _missing_features : array of shape [m]
+        The columns that had a missing value at fit.
     """
 
     _NAME = 'KNNImputer'
     _PARAMS = ('missing_values', 'n_neighbors', 'weights', 'metric', 'copy', 'add_indicator', 'keep_empty_features', 'device')
     _SKLEARN_TAGS = {'input_tags.allow_nan': True}
-    _ATTRIBUTE_NAMES = ('n_features_in_',)
+    _ATTRIBUTE_NAMES = ('n_features_in_', '_fit_X', '_valid_mask', '_missing_features')
     _FIT = _M_KNNImputer_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for KNNImputer')
@@ -65666,6 +66580,9 @@ class KNNImputer(_Estimator):
         return self._named(_M_KNNImputer_get_feature_names_out, None, None, None, _given(_D_M_KNNImputer_get_feature_names_out, (input_features,), _K_M_KNNImputer_get_feature_names_out))
 
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+    _fit_X = _Attribute('_fit_X', 2, -1, "The training rows (scikit-learn's private _fit_X).")
+    _valid_mask = _Attribute('_valid_mask', 1, -1, "1 for each column with at least one value at fit (scikit-learn's private _valid_mask).")
+    _missing_features = _Attribute('_missing_features', 1, -1, 'The columns that had a missing value at fit.')
 
 
 # ---- SVGP
@@ -65709,6 +66626,10 @@ class SVGP(_Estimator):
         Mean of the variational distribution over the inducing values.
     q_sqrt_ : array of shape [m,m]
         Cholesky factor of the variational covariance.
+    alpha_ : array of shape [m]
+        The predictive mean weights over the inducing points.
+    C_ : array of shape [m,m]
+        The predictive covariance factor over the inducing points.
     elbo_ : scalar
         Evidence lower bound at the end of the fit.
     precision_ : scalar
@@ -65721,7 +66642,7 @@ class SVGP(_Estimator):
     _PARAMS = ('n_inducing', 'inducing_points', 'kernel_variance', 'lengthscale', 'noise_variance', 'jitter', 'numeric_mode', 'device')
     _VALUE_TYPES = {'inducing_points': 'array|None'}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('Z_', 'q_mu_', 'q_sqrt_', 'elbo_', 'precision_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('Z_', 'q_mu_', 'q_sqrt_', 'alpha_', 'C_', 'elbo_', 'precision_', 'n_features_in_')
     _FIT = _M_SVGP_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for SVGP')
@@ -65817,6 +66738,8 @@ class SVGP(_Estimator):
     Z_ = _Attribute('Z_', 2, -1, 'The inducing points.')
     q_mu_ = _Attribute('q_mu_', 1, -1, 'Mean of the variational distribution over the inducing values.')
     q_sqrt_ = _Attribute('q_sqrt_', 2, -1, 'Cholesky factor of the variational covariance.')
+    alpha_ = _Attribute('alpha_', 1, -1, 'The predictive mean weights over the inducing points.')
+    C_ = _Attribute('C_', 2, -1, 'The predictive covariance factor over the inducing points.')
     elbo_ = _Attribute('elbo_', 0, -1, 'Evidence lower bound at the end of the fit.')
     precision_ = _Attribute('precision_', 0, -1, "Arithmetic of the fit: 'float-float'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')

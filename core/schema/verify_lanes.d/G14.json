@@ -8,7 +8,7 @@
               "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [4.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
                          {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [3.0, 1.0, 1.0, 2.0, 10.0, 11.0, 13.0, 12.0]}]}},
   {"lane": "identity.fn-msel-scorers.pinball", "old_case": "functions_msel.py:fn-msel-scorers (make_scorer mean_pinball_loss)", "profile": "identity",
-   "note": "make_scorer(mean_pinball_loss, alpha 0.3, greater_is_better False) applied to a fitted Ridge (alpha 0.5, eight rows of two features) through model_selection.scorer_call: the scorer's alpha read by the one resolution (core/msel_scorer_spec.mojo), the pinball metric's program, the sign negated; the score digested.",
+   "note": "make_scorer(mean_pinball_loss, alpha 0.3, greater_is_better False) applied to a fitted Ridge (alpha 0.5, eight rows of two features) through model_selection.scorer_call: the scorer's alpha read by the one resolution (model_selection/msel_scorer_spec.mojo), the pinball metric's program, the sign negated; the score digested.",
    "function": "model_selection.scorer_call",
    "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [4.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [3.0, 1.0, 1.0, 2.0, 10.0, 11.0, 13.0, 12.0]}]},
                         {"estimator": "make_scorer", "construct": {"score_func": "mean_pinball_loss", "alpha": 0.3, "greater_is_better": false}}],

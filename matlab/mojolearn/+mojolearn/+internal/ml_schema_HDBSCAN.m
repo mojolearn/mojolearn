@@ -13,7 +13,8 @@ s.param_names = {'min_cluster_size', 'min_samples', 'cluster_selection_epsilon',
 s.param_types = {'int', 'int|None', 'float', 'int', 'str|int', 'float', 'str|int', 'bool', 'bool', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'labels_', 'core_distances_', 'probabilities_', 'n_clusters_', 'n_outliers_', 'n_boruvka_rounds_', ...
-    'n_condensed_clusters_', 'n_features_in_'};
+    'n_condensed_clusters_', 'n_features_in_', '_raw_data', 'condensed_parents_', 'condensed_lambdas_', ...
+    'exemplars_', 'deaths_', 'selected_clusters_', 'exemplar_label_offsets_', 'index_into_children_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'n_clusters_', 'n_outliers_', 'n_boruvka_rounds_', 'n_condensed_clusters_'};

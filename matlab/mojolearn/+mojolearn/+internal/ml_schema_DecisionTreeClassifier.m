@@ -14,8 +14,8 @@ s.param_names = {'criterion', 'splitter', 'max_depth', 'min_samples_split', 'min
 s.param_types = {'str', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None', 'int|None', 'float', ...
     'str|dict|None', 'float', 'None', 'int', 'str|None', 'str', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_features_in_', 'n_classes_', 'classes_', 'fit_loop_', 'inference_engine_', 'feature_importances_', ...
-    'oob_score_', 'oob_decision_function_'};
+s.attributes = {'_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'n_features_in_', 'n_classes_', 'classes_', ...
+    'fit_loop_', 'inference_engine_', 'feature_importances_', 'oob_score_', 'oob_decision_function_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

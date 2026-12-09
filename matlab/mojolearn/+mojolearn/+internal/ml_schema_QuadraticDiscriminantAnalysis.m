@@ -11,7 +11,8 @@ s.model_file = false;
 s.param_names = {'solver', 'shrinkage', 'priors', 'reg_param', 'store_covariance', 'tol', 'covariance_estimator', 'device'};
 s.param_types = {'str', 'str|float|None', 'list|None', 'float', 'bool', 'float', 'None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', ''};
-s.attributes = {'classes_', 'means_', 'priors_', 'rotations_', 'scalings_', 'covariance_', 'n_features_in_', 'numeric_mode_'};
+s.attributes = {'classes_', 'means_', 'priors_', 'rotations_', 'scalings_', 'covariance_', 'n_features_in_', 'numeric_mode_', ...
+    '_rot', '_logc'};
 s.lists = {'rotations_', 'scalings_', 'covariance_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

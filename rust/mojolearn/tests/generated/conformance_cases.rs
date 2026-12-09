@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 423197716306012223;
+pub const SCHEMA_HASH: i64 = 474201945836138707;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -7994,6 +7994,16 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         cases: &[
             FnCase { source: "bindings/msel_common_door.mojo:896-900 (msel_get_scorer: an unknown name)", values: &[("scoring", CaseValue::Str("nope"))], arrays: &[], expect: &[], refusal: Some("'nope' is not a valid scoring value. Use sklearn.metrics.get_scorer_names() to get valid options.") },
         ],
+    },
+    FunctionCase {
+        path: "model_selection.scorer_call",
+        skip: None,
+        unknown_keyword: "TypeError: scorer_call() got an unexpected keyword argument 'bogus'",
+        required_arrays: 2,
+        owes_case: true,
+        refusal: Some(Refusal { param: "scoring", value: CaseValue::Int(1), stage: "", text: "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric" }),
+        twice: true,
+        cases: &[],
     },
     FunctionCase {
         path: "model_selection.cross_validate",

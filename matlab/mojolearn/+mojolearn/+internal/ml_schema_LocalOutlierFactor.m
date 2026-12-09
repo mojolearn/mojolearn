@@ -12,7 +12,8 @@ s.param_names = {'n_neighbors', 'algorithm', 'leaf_size', 'metric', 'p', 'metric
     'device'};
 s.param_types = {'int', 'str', 'int', 'str', 'float', 'dict|None', 'float|str', 'bool', 'int|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'negative_outlier_factor_', 'offset_', 'n_neighbors_', 'n_samples_fit_', 'n_features_in_'};
+s.attributes = {'negative_outlier_factor_', '_fit_X', '_distances_fit_X_', '_lrd', 'offset_', 'n_neighbors_', 'n_samples_fit_', ...
+    'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

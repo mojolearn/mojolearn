@@ -11,7 +11,8 @@ s.model_file = true;
 s.param_names = {'n_neighbors', 'query_tile', 'weights', 'metric', 'algorithm', 'p', 'leaf_size', 'n_jobs', 'device'};
 s.param_types = {'int', 'int', 'str|None', 'str', 'str', 'float', 'int', 'int|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', ''};
-s.attributes = {'classes_', 'n_samples_fit_', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_', 'outputs_2d_'};
+s.attributes = {'classes_', 'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_', ...
+    'outputs_2d_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'outputs_2d_'};

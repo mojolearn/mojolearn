@@ -12,8 +12,8 @@ s.param_names = {'tokens', 'merges', 'pattern', 'added', 'normalizer', 'bos_ids'
     'device'};
 s.param_types = {'list', 'list', 'str', 'dict|None', 'str|None', 'tuple', 'tuple', 'bool', 'str', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'pattern', 'normalizer', 'source', 'n_vocab', 'n_ranks', 'bos_token_id', 'eos_token_id', 'unicode_version', ...
-    'bos_ids', 'eos_ids', 'added', 'device'};
+s.attributes = {'pattern', 'normalizer', 'source', 'n_vocab', 'n_ranks', 'fingerprint_', 'bos_token_id', 'eos_token_id', ...
+    'unicode_version', 'bos_ids', 'eos_ids', 'added', 'device'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

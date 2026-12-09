@@ -11,7 +11,8 @@ s.model_file = false;
 s.param_names = {'state', 'devices', 'logical_shards', 'pool_optimizer', 'schedule'};
 s.param_types = {'estimator', 'list', 'int', 'bool|None', 'str'};
 s.readings = {'estimator', '', '', '', ''};
-s.attributes = {'step_', 'logical_shards', 'pool_optimizer', 'devices', 'has_device_fold'};
+s.attributes = {'step_', 'logical_shards', 'pool_optimizer', 'devices', 'has_device_fold', '_parameters', '_m', '_v', '_flags', ...
+    '_lr'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'step_', 'logical_shards', 'pool_optimizer', 'has_device_fold'};

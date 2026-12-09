@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(423197716306012223LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(474201945836138707LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -11403,6 +11403,42 @@ inline double get_scorer(const get_scorer_params &params = get_scorer_params(), 
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.scalar(std::size_t{0});
+}
+
+} // namespace model_selection
+
+namespace model_selection {
+
+/// The parameters of scorer_call (Python's names); a field left unset is not sent: the core's default applies.
+struct scorer_call_params {
+    /// str or estimator, required: The scorer: a make_scorer specification (a state handle) or a scorer name from get_scorer_names.
+    std::optional<Value> scoring;
+    /// estimator, required: The fitted estimator whose response is scored.
+    std::optional<Value> estimator;
+    /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(3);
+        if (scoring) pack_values.add("scoring", *scoring);
+        if (estimator) pack_values.add("estimator", *estimator);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
+/// Python: scorer_call(scoring, estimator, X, y, sample_weight=None, *, device=None). Returns the number score.
+inline double scorer_call(const Input &X, const Input &y, const Input &sample_weight = Input(), const scorer_call_params &params = scorer_call_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("model_selection.scorer_call");  // found once per process
+    static const char *const names[] = {"X", "y", "sample_weight"};
+    const Input arrays[] = {X, y, sample_weight};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
     return answer.scalar(std::size_t{0});
 }
 

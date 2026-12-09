@@ -292,7 +292,7 @@ end SCVI
 
 /-- A feed-forward model built layer by layer: add layers with the layer methods, choose the loss and optimizer with compile, then fit.
 
-Make it with `Sequential.new`. Methods: `residualBlock`, `parallel`, `gated`, `transformerEncoder`, `transformerDecoder`, `layers`, `fit`, `predict`, `predictProba`, `trainStep`, `trainSteps`, `lossAndGrads`, `applyGradients`, `forward`, `evaluate`, `nextTokens`, `predictLabels`, `stateDict`, `loadRegistry`, `parameters`, `namedParameters`, `to`, `saveCheckpoint`, `slidingWindowInference`. Fitted attributes: `params_`, `lossCurve_`, `optimizerM_`, `optimizerV_`, `optimizerW_`, `classes_`, `fitLoop_`, `nIter_`, `nFeaturesIn_`, `nOutputs_`, `epochsRun_`, `bestEpoch_`, `validationLossCurve_`, `gradScalerState_`. -/
+Make it with `Sequential.new`. Methods: `residualBlock`, `parallel`, `gated`, `transformerEncoder`, `transformerDecoder`, `layers`, `fit`, `predict`, `predictProba`, `trainStep`, `trainSteps`, `lossAndGrads`, `applyGradients`, `forward`, `evaluate`, `nextTokens`, `predictLabels`, `stateDict`, `loadRegistry`, `parameters`, `namedParameters`, `to`, `saveCheckpoint`, `slidingWindowInference`. Fitted attributes: `params_`, `lossCurve_`, `optimizerM_`, `optimizerV_`, `optimizerW_`, `classes_`, `fitLoop_`, `nIter_`, `nFeaturesIn_`, `nOutputs_`, `epochsRun_`, `bestEpoch_`, `validationLossCurve_`, `gradScalerState_`, `layers_`, `fitForm_`. -/
 structure Sequential where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -456,6 +456,12 @@ def validationLossCurve_ (m : Sequential) : IO Value := Runtime.attr m.model "va
 
 /-- With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker. (Python's `grad_scaler_state_`, shape [5].) -/
 def gradScalerState_ (m : Sequential) : IO Value := Runtime.attr m.model "grad_scaler_state_" 0
+
+/-- The layers in order, ten float64 words each: the kind code, two integer arguments, the float argument and six argument words. (Python's `layers_`, shape [l,10].) -/
+def layers_ (m : Sequential) : IO Value := Runtime.attr m.model "layers_" 0
+
+/-- The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions. (Python's `fit_form_`, shape [k].) -/
+def fitForm_ (m : Sequential) : IO Value := Runtime.attr m.model "fit_form_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : Sequential) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1519,7 +1525,7 @@ end Session
 
 /-- A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it.
 
-Make it with `Program.new`. Methods: `run`, `inspect`, `profile`, `runIf`, `runDynamic`, `vjpIf`, `vjpWhile`, `whileLoop`, `decode`, `fit`, `fitIf`, `partition`, `distribute`, `saveControl`, `saveTraining`, `save`, `free`. Fitted attributes: `lossCurve_`, `nIter_`. -/
+Make it with `Program.new`. Methods: `run`, `inspect`, `profile`, `runIf`, `runDynamic`, `vjpIf`, `vjpWhile`, `whileLoop`, `decode`, `fit`, `fitIf`, `partition`, `distribute`, `saveControl`, `saveTraining`, `save`, `free`. Fitted attributes: `lossCurve_`, `nIter_`, `_graphCode`, `_graphArgOffsets`, `_graphArgs`, `_graphIntOffsets`, `_graphInts`, `_graphFloatOffsets`, `_graphFloats`, `_graphOutputs`, `_graphSignature`, `_parameters`. -/
 structure Program where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1613,6 +1619,36 @@ def lossCurve_ (m : Program) : IO Value := Runtime.attr m.model "loss_curve_" 0
 /-- The epochs the last fit ran. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : Program) : IO Value := Runtime.attr m.model "n_iter_" 0
 
+/-- The operation code of each node of the captured graph. (Python's `_graph_code`, shape [n].) -/
+def _graphCode (m : Program) : IO Value := Runtime.attr m.model "_graph_code" 0
+
+/-- The offsets of each node's arguments in the argument list. (Python's `_graph_arg_offsets`, shape [n].) -/
+def _graphArgOffsets (m : Program) : IO Value := Runtime.attr m.model "_graph_arg_offsets" 0
+
+/-- The argument references of the graph's nodes. (Python's `_graph_args`, shape [n].) -/
+def _graphArgs (m : Program) : IO Value := Runtime.attr m.model "_graph_args" 0
+
+/-- The offsets of each node's integer attributes. (Python's `_graph_int_offsets`, shape [n].) -/
+def _graphIntOffsets (m : Program) : IO Value := Runtime.attr m.model "_graph_int_offsets" 0
+
+/-- The integer attributes of the graph's nodes. (Python's `_graph_ints`, shape [n].) -/
+def _graphInts (m : Program) : IO Value := Runtime.attr m.model "_graph_ints" 0
+
+/-- The offsets of each node's float attributes. (Python's `_graph_float_offsets`, shape [n].) -/
+def _graphFloatOffsets (m : Program) : IO Value := Runtime.attr m.model "_graph_float_offsets" 0
+
+/-- The float attributes of the graph's nodes. (Python's `_graph_floats`, shape [n].) -/
+def _graphFloats (m : Program) : IO Value := Runtime.attr m.model "_graph_floats" 0
+
+/-- The value references of the graph's outputs. (Python's `_graph_outputs`, shape [n].) -/
+def _graphOutputs (m : Program) : IO Value := Runtime.attr m.model "_graph_outputs" 0
+
+/-- The input, parameter and output descriptors of the graph. (Python's `_graph_signature`, shape [n].) -/
+def _graphSignature (m : Program) : IO Value := Runtime.attr m.model "_graph_signature" 0
+
+/-- The values of the program's parameters, in parameter order. (Python's `_parameters`, shape [a,b].) -/
+def _parameters (m : Program) : IO Value := Runtime.attr m.model "_parameters" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : Program) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -1648,7 +1684,7 @@ end Program
 
 /-- A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
 
-Make it with `ImportedProgram.new`. Methods: `run`, `runTorch`, `save`, `free`, `inspect`, `profile`, `runIf`, `runDynamic`, `vjpIf`, `vjpWhile`, `whileLoop`, `decode`, `fit`, `fitIf`, `partition`, `distribute`, `saveControl`, `saveTraining`. Fitted attributes: `lossCurve_`, `nIter_`. -/
+Make it with `ImportedProgram.new`. Methods: `run`, `runTorch`, `save`, `free`, `inspect`, `profile`, `runIf`, `runDynamic`, `vjpIf`, `vjpWhile`, `whileLoop`, `decode`, `fit`, `fitIf`, `partition`, `distribute`, `saveControl`, `saveTraining`. Fitted attributes: `lossCurve_`, `nIter_`, `_graphCode`, `_graphArgOffsets`, `_graphArgs`, `_graphIntOffsets`, `_graphInts`, `_graphFloatOffsets`, `_graphFloats`, `_graphOutputs`, `_graphSignature`, `_parameters`. -/
 structure ImportedProgram where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1745,6 +1781,36 @@ def lossCurve_ (m : ImportedProgram) : IO Value := Runtime.attr m.model "loss_cu
 
 /-- The epochs the last fit ran. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : ImportedProgram) : IO Value := Runtime.attr m.model "n_iter_" 0
+
+/-- The operation code of each node of the captured graph. (Python's `_graph_code`, shape [n].) -/
+def _graphCode (m : ImportedProgram) : IO Value := Runtime.attr m.model "_graph_code" 0
+
+/-- The offsets of each node's arguments in the argument list. (Python's `_graph_arg_offsets`, shape [n].) -/
+def _graphArgOffsets (m : ImportedProgram) : IO Value := Runtime.attr m.model "_graph_arg_offsets" 0
+
+/-- The argument references of the graph's nodes. (Python's `_graph_args`, shape [n].) -/
+def _graphArgs (m : ImportedProgram) : IO Value := Runtime.attr m.model "_graph_args" 0
+
+/-- The offsets of each node's integer attributes. (Python's `_graph_int_offsets`, shape [n].) -/
+def _graphIntOffsets (m : ImportedProgram) : IO Value := Runtime.attr m.model "_graph_int_offsets" 0
+
+/-- The integer attributes of the graph's nodes. (Python's `_graph_ints`, shape [n].) -/
+def _graphInts (m : ImportedProgram) : IO Value := Runtime.attr m.model "_graph_ints" 0
+
+/-- The offsets of each node's float attributes. (Python's `_graph_float_offsets`, shape [n].) -/
+def _graphFloatOffsets (m : ImportedProgram) : IO Value := Runtime.attr m.model "_graph_float_offsets" 0
+
+/-- The float attributes of the graph's nodes. (Python's `_graph_floats`, shape [n].) -/
+def _graphFloats (m : ImportedProgram) : IO Value := Runtime.attr m.model "_graph_floats" 0
+
+/-- The value references of the graph's outputs. (Python's `_graph_outputs`, shape [n].) -/
+def _graphOutputs (m : ImportedProgram) : IO Value := Runtime.attr m.model "_graph_outputs" 0
+
+/-- The input, parameter and output descriptors of the graph. (Python's `_graph_signature`, shape [n].) -/
+def _graphSignature (m : ImportedProgram) : IO Value := Runtime.attr m.model "_graph_signature" 0
+
+/-- The values of the program's parameters, in parameter order. (Python's `_parameters`, shape [a,b].) -/
+def _parameters (m : ImportedProgram) : IO Value := Runtime.attr m.model "_parameters" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : ImportedProgram) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1858,7 +1924,7 @@ end GraphIR
 
 /-- Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed.
 
-Make it with `DistributedProgram.new`. Methods: `fit`, `run`, `state`, `join`, `leave`, `residency`, `save`, `close`. -/
+Make it with `DistributedProgram.new`. Methods: `fit`, `run`, `state`, `join`, `leave`, `residency`, `save`, `close`. Fitted attributes: `_graphCode`, `_graphArgOffsets`, `_graphArgs`, `_graphIntOffsets`, `_graphInts`, `_graphFloatOffsets`, `_graphFloats`, `_graphOutputs`, `_graphSignature`, `_optimizerInts`, `_optimizerFloats`, `_trainCounters`, `_parameters`, `_firstMoments`, `_secondMoments`. -/
 structure DistributedProgram where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1910,6 +1976,51 @@ def save (m : DistributedProgram) (path : Arg := .unset) (kwargs : Kwargs := #[]
 def close (m : DistributedProgram) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1354 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("close", 0)]
 
+/-- The operation code of each node of the captured graph. (Python's `_graph_code`, shape [n].) -/
+def _graphCode (m : DistributedProgram) : IO Value := Runtime.attr m.model "_graph_code" 0
+
+/-- The offsets of each node's arguments in the argument list. (Python's `_graph_arg_offsets`, shape [n].) -/
+def _graphArgOffsets (m : DistributedProgram) : IO Value := Runtime.attr m.model "_graph_arg_offsets" 0
+
+/-- The argument references of the graph's nodes. (Python's `_graph_args`, shape [n].) -/
+def _graphArgs (m : DistributedProgram) : IO Value := Runtime.attr m.model "_graph_args" 0
+
+/-- The offsets of each node's integer attributes. (Python's `_graph_int_offsets`, shape [n].) -/
+def _graphIntOffsets (m : DistributedProgram) : IO Value := Runtime.attr m.model "_graph_int_offsets" 0
+
+/-- The integer attributes of the graph's nodes. (Python's `_graph_ints`, shape [n].) -/
+def _graphInts (m : DistributedProgram) : IO Value := Runtime.attr m.model "_graph_ints" 0
+
+/-- The offsets of each node's float attributes. (Python's `_graph_float_offsets`, shape [n].) -/
+def _graphFloatOffsets (m : DistributedProgram) : IO Value := Runtime.attr m.model "_graph_float_offsets" 0
+
+/-- The float attributes of the graph's nodes. (Python's `_graph_floats`, shape [n].) -/
+def _graphFloats (m : DistributedProgram) : IO Value := Runtime.attr m.model "_graph_floats" 0
+
+/-- The value references of the graph's outputs. (Python's `_graph_outputs`, shape [n].) -/
+def _graphOutputs (m : DistributedProgram) : IO Value := Runtime.attr m.model "_graph_outputs" 0
+
+/-- The input, parameter and output descriptors of the graph. (Python's `_graph_signature`, shape [n].) -/
+def _graphSignature (m : DistributedProgram) : IO Value := Runtime.attr m.model "_graph_signature" 0
+
+/-- The optimizer's integer settings. (Python's `_optimizer_ints`, shape [n].) -/
+def _optimizerInts (m : DistributedProgram) : IO Value := Runtime.attr m.model "_optimizer_ints" 0
+
+/-- The optimizer's float settings. (Python's `_optimizer_floats`, shape [n].) -/
+def _optimizerFloats (m : DistributedProgram) : IO Value := Runtime.attr m.model "_optimizer_floats" 0
+
+/-- The epoch, step, seed, logical shard count and next batch row. (Python's `_train_counters`, shape [n].) -/
+def _trainCounters (m : DistributedProgram) : IO Value := Runtime.attr m.model "_train_counters" 0
+
+/-- The values of the program's parameters, in parameter order. (Python's `_parameters`, shape [a,b].) -/
+def _parameters (m : DistributedProgram) : IO Value := Runtime.attr m.model "_parameters" 0
+
+/-- The optimizer's first moment of each parameter. (Python's `_first_moments`, shape [a,b].) -/
+def _firstMoments (m : DistributedProgram) : IO Value := Runtime.attr m.model "_first_moments" 0
+
+/-- The optimizer's second moment of each parameter. (Python's `_second_moments`, shape [a,b].) -/
+def _secondMoments (m : DistributedProgram) : IO Value := Runtime.attr m.model "_second_moments" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : DistributedProgram) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -1945,7 +2056,7 @@ end DistributedProgram
 
 /-- A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned.
 
-Make it with `PartitionedProgram.new`. Methods: `fit`, `run`, `state`, `residency`, `save`, `close`, `profile`. -/
+Make it with `PartitionedProgram.new`. Methods: `fit`, `run`, `state`, `residency`, `save`, `close`, `profile`. Fitted attributes: `_graphCode`, `_graphArgOffsets`, `_graphArgs`, `_graphIntOffsets`, `_graphInts`, `_graphFloatOffsets`, `_graphFloats`, `_graphOutputs`, `_graphSignature`, `_optimizerInts`, `_optimizerFloats`, `_trainCounters`, `_parameters`, `_firstMoments`, `_secondMoments`. -/
 structure PartitionedProgram where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1992,6 +2103,51 @@ def close (m : PartitionedProgram) (kwargs : Kwargs := #[]) : IO Value := do
 /-- Python's `PartitionedProgram.profile`: the core runs it and returns its output. -/
 def profile (m : PartitionedProgram) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1361 "profile" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("events", 0)]
+
+/-- The operation code of each node of the partitioned graph. (Python's `_graph_code`, shape [n].) -/
+def _graphCode (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_graph_code" 0
+
+/-- The offsets of each node's arguments in the argument list. (Python's `_graph_arg_offsets`, shape [n].) -/
+def _graphArgOffsets (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_graph_arg_offsets" 0
+
+/-- The argument references of the graph's nodes. (Python's `_graph_args`, shape [n].) -/
+def _graphArgs (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_graph_args" 0
+
+/-- The offsets of each node's integer attributes. (Python's `_graph_int_offsets`, shape [n].) -/
+def _graphIntOffsets (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_graph_int_offsets" 0
+
+/-- The integer attributes of the graph's nodes. (Python's `_graph_ints`, shape [n].) -/
+def _graphInts (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_graph_ints" 0
+
+/-- The offsets of each node's float attributes. (Python's `_graph_float_offsets`, shape [n].) -/
+def _graphFloatOffsets (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_graph_float_offsets" 0
+
+/-- The float attributes of the graph's nodes. (Python's `_graph_floats`, shape [n].) -/
+def _graphFloats (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_graph_floats" 0
+
+/-- The value references of the graph's outputs. (Python's `_graph_outputs`, shape [n].) -/
+def _graphOutputs (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_graph_outputs" 0
+
+/-- The input, parameter and output descriptors of the graph. (Python's `_graph_signature`, shape [n].) -/
+def _graphSignature (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_graph_signature" 0
+
+/-- The optimizer's integer settings. (Python's `_optimizer_ints`, shape [n].) -/
+def _optimizerInts (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_optimizer_ints" 0
+
+/-- The optimizer's float settings. (Python's `_optimizer_floats`, shape [n].) -/
+def _optimizerFloats (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_optimizer_floats" 0
+
+/-- The epoch, step, seed, stage count, tensor shard count and microbatch count. (Python's `_train_counters`, shape [n].) -/
+def _trainCounters (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_train_counters" 0
+
+/-- The values of the program's parameters, in plan order. (Python's `_parameters`, shape [a,b].) -/
+def _parameters (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_parameters" 0
+
+/-- The optimizer's first moment of each parameter. (Python's `_first_moments`, shape [a,b].) -/
+def _firstMoments (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_first_moments" 0
+
+/-- The optimizer's second moment of each parameter. (Python's `_second_moments`, shape [a,b].) -/
+def _secondMoments (m : PartitionedProgram) : IO Value := Runtime.attr m.model "_second_moments" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : PartitionedProgram) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2184,7 +2340,7 @@ end UserObjective
 
 /-- Predict with a fitted forest whose trees are held across several GPUs. The forest is copied when the predictor is created; later changes to the estimator do not affect it.
 
-Make it with `ParallelForestPredictor.new`. Methods: `predict`, `predictProba`. Fitted attributes: `nFeaturesIn_`, `nEstimators_`, `classes_`. -/
+Make it with `ParallelForestPredictor.new`. Methods: `predict`, `predictProba`. Fitted attributes: `nFeaturesIn_`, `nEstimators_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `classes_`. -/
 structure ParallelForestPredictor where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2221,6 +2377,21 @@ def nFeaturesIn_ (m : ParallelForestPredictor) : IO Value := Runtime.attr m.mode
 
 /-- Number of trees. (Python's `n_estimators_`, shape scalar.) -/
 def nEstimators_ (m : ParallelForestPredictor) : IO Value := Runtime.attr m.model "n_estimators_" 0
+
+/-- Each tree's first node (trees + 1 values, int32). (Python's `_offsets`, shape [t].) -/
+def _offsets (m : ParallelForestPredictor) : IO Value := Runtime.attr m.model "_offsets" 0
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : ParallelForestPredictor) : IO Value := Runtime.attr m.model "_colid" 0
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : ParallelForestPredictor) : IO Value := Runtime.attr m.model "_quesval" 0
+
+/-- Each node's left child (int32; a leaf has none). (Python's `_left_child`, shape [m].) -/
+def _leftChild (m : ParallelForestPredictor) : IO Value := Runtime.attr m.model "_left_child" 0
+
+/-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
+def _leaves (m : ParallelForestPredictor) : IO Value := Runtime.attr m.model "_leaves" 0
 
 /-- Class labels (classifiers only). (Python's `classes_`, shape [c].) -/
 def classes_ (m : ParallelForestPredictor) : IO Value := Runtime.attr m.model "classes_" 0
@@ -2408,7 +2579,7 @@ end ReferenceShardedNeighbors
 
 /-- Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own.
 
-Make it with `DistributedIVFIndex.new`. Methods: `search`. Fitted attributes: `nCandidates_`, `nFeaturesIn_`, `nNeighbors`, `metricCode_`, `devices`. -/
+Make it with `DistributedIVFIndex.new`. Methods: `search`. Fitted attributes: `nCandidates_`, `nFeaturesIn_`, `nNeighbors`, `metricCode_`, `devices`, `_indexSha256`. -/
 structure DistributedIVFIndex where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2447,6 +2618,9 @@ def metricCode_ (m : DistributedIVFIndex) : IO Value := Runtime.attr m.model "me
 /-- The device indices the stored rows are split over. (Python's `devices`, shape [d].) -/
 def devices (m : DistributedIVFIndex) : IO Value := Runtime.attr m.model "devices" 0
 
+/-- SHA-256 hex digest of the source index's arrays (centers, list offsets, stored ids, norms, list data): identifies the index the searches answer from. (Python's `_index_sha256`, shape scalar.) -/
+def _indexSha256 (m : DistributedIVFIndex) : IO Value := Runtime.attr m.model "_index_sha256" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : DistributedIVFIndex) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -2482,7 +2656,7 @@ end DistributedIVFIndex
 
 /-- Partial least squares regression.
 
-Make it with `PLSRegression.new`. Methods: `fit`, `predict`, `transform`, `inverseTransform`, `score`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `coef_`, `intercept_`, `xWeights_`, `yWeights_`, `xLoadings_`, `yLoadings_`, `xRotations_`, `yRotations_`, `xScores_`, `yScores_`, `nIter_`, `nFeaturesIn_`. -/
+Make it with `PLSRegression.new`. Methods: `fit`, `predict`, `transform`, `inverseTransform`, `score`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `coef_`, `intercept_`, `xWeights_`, `yWeights_`, `xLoadings_`, `yLoadings_`, `xRotations_`, `_xMean`, `_xStd`, `_yStd`, `yRotations_`, `xScores_`, `yScores_`, `nIter_`, `nFeaturesIn_`. -/
 structure PLSRegression where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2565,6 +2739,15 @@ def yLoadings_ (m : PLSRegression) : IO Value := Runtime.attr m.model "y_loading
 /-- The projection matrix of X. (Python's `x_rotations_`, shape [d,c].) -/
 def xRotations_ (m : PLSRegression) : IO Value := Runtime.attr m.model "x_rotations_" 0
 
+/-- The column means of the training X (scikit-learn's private _x_mean). (Python's `_x_mean`, shape [d].) -/
+def _xMean (m : PLSRegression) : IO Value := Runtime.attr m.model "_x_mean" 0
+
+/-- The column scales of the training X (scikit-learn's private _x_std). (Python's `_x_std`, shape [d].) -/
+def _xStd (m : PLSRegression) : IO Value := Runtime.attr m.model "_x_std" 0
+
+/-- The column scales of the training Y (scikit-learn's private _y_std). (Python's `_y_std`, shape [t].) -/
+def _yStd (m : PLSRegression) : IO Value := Runtime.attr m.model "_y_std" 0
+
 /-- The projection matrix of Y. (Python's `y_rotations_`, shape [t,c].) -/
 def yRotations_ (m : PLSRegression) : IO Value := Runtime.attr m.model "y_rotations_" 0
 
@@ -2615,7 +2798,7 @@ end PLSRegression
 
 /-- Partial least squares in canonical form.
 
-Make it with `PLSCanonical.new`. Methods: `fit`, `predict`, `transform`, `inverseTransform`, `score`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `coef_`, `intercept_`, `xWeights_`, `yWeights_`, `xLoadings_`, `yLoadings_`, `xRotations_`, `yRotations_`, `nIter_`, `nFeaturesIn_`. -/
+Make it with `PLSCanonical.new`. Methods: `fit`, `predict`, `transform`, `inverseTransform`, `score`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `coef_`, `intercept_`, `xWeights_`, `yWeights_`, `xLoadings_`, `yLoadings_`, `xRotations_`, `_xMean`, `_xStd`, `_yStd`, `yRotations_`, `nIter_`, `nFeaturesIn_`. -/
 structure PLSCanonical where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2700,6 +2883,15 @@ def yLoadings_ (m : PLSCanonical) : IO Value := Runtime.attr m.model "y_loadings
 /-- The projection matrix of X. (Python's `x_rotations_`, shape [d,c].) -/
 def xRotations_ (m : PLSCanonical) : IO Value := Runtime.attr m.model "x_rotations_" 0
 
+/-- The column means of the training X (scikit-learn's private _x_mean). (Python's `_x_mean`, shape [d].) -/
+def _xMean (m : PLSCanonical) : IO Value := Runtime.attr m.model "_x_mean" 0
+
+/-- The column scales of the training X (scikit-learn's private _x_std). (Python's `_x_std`, shape [d].) -/
+def _xStd (m : PLSCanonical) : IO Value := Runtime.attr m.model "_x_std" 0
+
+/-- The column scales of the training Y (scikit-learn's private _y_std). (Python's `_y_std`, shape [t].) -/
+def _yStd (m : PLSCanonical) : IO Value := Runtime.attr m.model "_y_std" 0
+
 /-- The projection matrix of Y. (Python's `y_rotations_`, shape [t,c].) -/
 def yRotations_ (m : PLSCanonical) : IO Value := Runtime.attr m.model "y_rotations_" 0
 
@@ -2744,7 +2936,7 @@ end PLSCanonical
 
 /-- Canonical correlation analysis.
 
-Make it with `CCA.new`. Methods: `fit`, `predict`, `transform`, `inverseTransform`, `score`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `coef_`, `intercept_`, `xWeights_`, `yWeights_`, `xLoadings_`, `yLoadings_`, `xRotations_`, `yRotations_`, `nIter_`, `nFeaturesIn_`. -/
+Make it with `CCA.new`. Methods: `fit`, `predict`, `transform`, `inverseTransform`, `score`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `coef_`, `intercept_`, `xWeights_`, `yWeights_`, `xLoadings_`, `yLoadings_`, `xRotations_`, `_xMean`, `_xStd`, `_yStd`, `yRotations_`, `nIter_`, `nFeaturesIn_`. -/
 structure CCA where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2826,6 +3018,15 @@ def yLoadings_ (m : CCA) : IO Value := Runtime.attr m.model "y_loadings_" 0
 
 /-- The projection matrix of X. (Python's `x_rotations_`, shape [d,c].) -/
 def xRotations_ (m : CCA) : IO Value := Runtime.attr m.model "x_rotations_" 0
+
+/-- The column means of the training X (scikit-learn's private _x_mean). (Python's `_x_mean`, shape [d].) -/
+def _xMean (m : CCA) : IO Value := Runtime.attr m.model "_x_mean" 0
+
+/-- The column scales of the training X (scikit-learn's private _x_std). (Python's `_x_std`, shape [d].) -/
+def _xStd (m : CCA) : IO Value := Runtime.attr m.model "_x_std" 0
+
+/-- The column scales of the training Y (scikit-learn's private _y_std). (Python's `_y_std`, shape [t].) -/
+def _yStd (m : CCA) : IO Value := Runtime.attr m.model "_y_std" 0
 
 /-- The projection matrix of Y. (Python's `y_rotations_`, shape [t,c].) -/
 def yRotations_ (m : CCA) : IO Value := Runtime.attr m.model "y_rotations_" 0
@@ -3319,7 +3520,7 @@ end PolynomialFeatures
 
 /-- Map each feature to a uniform or normal distribution through its quantiles.
 
-Make it with `QuantileTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `nQuantiles_`, `quantiles_`, `references_`. -/
+Make it with `QuantileTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `nQuantiles_`, `quantiles_`, `references_`, `quantilesByColumn_`. -/
 structure QuantileTransformer where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3388,6 +3589,9 @@ def quantiles_ (m : QuantileTransformer) : IO Value := Runtime.attr m.model "qua
 /-- Quantile levels in ``[0, 1]``. (Python's `references_`, shape [q].) -/
 def references_ (m : QuantileTransformer) : IO Value := Runtime.attr m.model "references_" 0
 
+/-- The quantiles transform reads, column by column, flat. (Python's `quantiles_by_column_`, shape [m].) -/
+def quantilesByColumn_ (m : QuantileTransformer) : IO Value := Runtime.attr m.model "quantiles_by_column_" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : QuantileTransformer) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -3423,7 +3627,7 @@ end QuantileTransformer
 
 /-- Apply a power transform per feature to make the data more Gaussian.
 
-Make it with `PowerTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `lambdas_`. -/
+Make it with `PowerTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `lambdas_`, `scalerMean_`, `scalerScale_`, `anchor_`, `anchorKind_`. -/
 structure PowerTransformer where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3480,6 +3684,18 @@ def nFeaturesIn_ (m : PowerTransformer) : IO Value := Runtime.attr m.model "n_fe
 /-- Fitted lambda of each column. (Python's `lambdas_`, shape [d].) -/
 def lambdas_ (m : PowerTransformer) : IO Value := Runtime.attr m.model "lambdas_" 0
 
+/-- Mean of each transformed column (standardize=True; empty otherwise). (Python's `scaler_mean_`, shape [d].) -/
+def scalerMean_ (m : PowerTransformer) : IO Value := Runtime.attr m.model "scaler_mean_" 0
+
+/-- Standard deviation of each transformed column (standardize=True; empty otherwise). (Python's `scaler_scale_`, shape [d].) -/
+def scalerScale_ (m : PowerTransformer) : IO Value := Runtime.attr m.model "scaler_scale_" 0
+
+/-- Per-column anchor of the power transform. (Python's `anchor_`, shape [d].) -/
+def anchor_ (m : PowerTransformer) : IO Value := Runtime.attr m.model "anchor_" 0
+
+/-- Per-column anchor kind of the power transform. (Python's `anchor_kind_`, shape [d].) -/
+def anchorKind_ (m : PowerTransformer) : IO Value := Runtime.attr m.model "anchor_kind_" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : PowerTransformer) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -3515,7 +3731,7 @@ end PowerTransformer
 
 /-- Replace missing values with a per-column statistic.
 
-Make it with `SimpleImputer.new`. Methods: `fit`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `statistics_`. -/
+Make it with `SimpleImputer.new`. Methods: `fit`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `statistics_`, `fillValues_`, `keptFeatures_`, `indicatorFeatures_`. -/
 structure SimpleImputer where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3573,6 +3789,15 @@ def nFeaturesIn_ (m : SimpleImputer) : IO Value := Runtime.attr m.model "n_featu
 
 /-- Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``). (Python's `statistics_`, shape [d].) -/
 def statistics_ (m : SimpleImputer) : IO Value := Runtime.attr m.model "statistics_" 0
+
+/-- The value transform writes into each column's missing entries. (Python's `fill_values_`, shape [d].) -/
+def fillValues_ (m : SimpleImputer) : IO Value := Runtime.attr m.model "fill_values_" 0
+
+/-- The columns transform keeps. (Python's `kept_features_`, shape [k].) -/
+def keptFeatures_ (m : SimpleImputer) : IO Value := Runtime.attr m.model "kept_features_" 0
+
+/-- The columns with a missing-indicator output (add_indicator=True). (Python's `indicator_features_`, shape [m].) -/
+def indicatorFeatures_ (m : SimpleImputer) : IO Value := Runtime.attr m.model "indicator_features_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : SimpleImputer) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -3813,7 +4038,7 @@ end SplineTransformer
 
 /-- Encode numeric categorical features as integer codes.
 
-Make it with `OrdinalEncoder.new`. Methods: `fit`, `transform`, `fitTransform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `categories_`. -/
+Make it with `OrdinalEncoder.new`. Methods: `fit`, `transform`, `fitTransform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `categories_`, `infrequentGroups_`, `infrequentFlags_`. -/
 structure OrdinalEncoder where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3878,6 +4103,12 @@ def nFeaturesIn_ (m : OrdinalEncoder) : IO Value := Runtime.attr m.model "n_feat
 /-- Sorted categories of each column, float32, NaN last when present. (Python's `categories_`, shape [k].) -/
 def categories_ (m : OrdinalEncoder) : IO Value := Runtime.attr m.model "categories_" 0
 
+/-- The infrequent grouping of each column's categories, flat. (Python's `infrequent_groups_`, shape [g].) -/
+def infrequentGroups_ (m : OrdinalEncoder) : IO Value := Runtime.attr m.model "infrequent_groups_" 0
+
+/-- Whether each column holds an infrequent category. (Python's `infrequent_flags_`, shape [d].) -/
+def infrequentFlags_ (m : OrdinalEncoder) : IO Value := Runtime.attr m.model "infrequent_flags_" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : OrdinalEncoder) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -3913,7 +4144,7 @@ end OrdinalEncoder
 
 /-- Encode numeric categorical features as one-hot columns.
 
-Make it with `OneHotEncoder.new`. Methods: `fit`, `transform`, `fitTransform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `categories_`, `dropIdx_`. -/
+Make it with `OneHotEncoder.new`. Methods: `fit`, `transform`, `fitTransform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `categories_`, `dropIdx_`, `infrequentGroups_`, `infrequentFlags_`. -/
 structure OneHotEncoder where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3982,6 +4213,12 @@ def categories_ (m : OneHotEncoder) : IO Value := Runtime.attr m.model "categori
 
 /-- Index into ``categories_[j]`` of the dropped category of each column (None for no drop). (Python's `drop_idx_`, shape [d].) -/
 def dropIdx_ (m : OneHotEncoder) : IO Value := Runtime.attr m.model "drop_idx_" 0
+
+/-- The infrequent grouping of each column's categories, flat. (Python's `infrequent_groups_`, shape [g].) -/
+def infrequentGroups_ (m : OneHotEncoder) : IO Value := Runtime.attr m.model "infrequent_groups_" 0
+
+/-- Whether each column holds an infrequent category. (Python's `infrequent_flags_`, shape [d].) -/
+def infrequentFlags_ (m : OneHotEncoder) : IO Value := Runtime.attr m.model "infrequent_flags_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : OneHotEncoder) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=

@@ -16,7 +16,7 @@ s.param_types = {'int', 'int', 'float', 'float', 'int|None', 'int', 'float', 'fl
     'int', 'float|None', 'float|None', 'dict|None', 'int', 'str', 'float', 'bool', 'str', 'str', 'str|None', ...
     'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'embedding_', 'a_', 'b_', '_n_neighbors', 'n_features_in_', 'input_copied_', 'graph_'};
+s.attributes = {'embedding_', '_raw_data', 'a_', 'b_', '_n_neighbors', 'n_features_in_', 'input_copied_', 'graph_'};
 s.lists = {'graph_'};
 s.states = cell(1, 0);
 s.as_names = {'_n_neighbors'};

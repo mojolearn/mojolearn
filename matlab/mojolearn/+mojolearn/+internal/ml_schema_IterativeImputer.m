@@ -14,8 +14,8 @@ s.param_names = {'estimator', 'missing_values', 'sample_posterior', 'max_iter', 
 s.param_types = {'estimator|None', 'float|None', 'bool', 'int', 'float', 'int|None', 'str', 'float|None', 'str', 'bool', ...
     'float|array', 'float|array', 'int', 'int|None', 'bool', 'bool', 'str|None'};
 s.readings = {'estimator', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_features_in_', 'n_iter_', 'n_features_with_missing_', 'initial_imputer_', 'imputation_sequence_', ...
-    'numeric_mode_'};
+s.attributes = {'n_features_in_', 'n_iter_', 'n_features_with_missing_', 'initial_imputer_', '_steps', '_fit_words', ...
+    'imputation_sequence_', 'numeric_mode_'};
 s.lists = cell(1, 0);
 s.states = {'initial_imputer_', 'imputation_sequence_'};
 s.as_names = {'n_features_in_', 'n_iter_', 'n_features_with_missing_'};

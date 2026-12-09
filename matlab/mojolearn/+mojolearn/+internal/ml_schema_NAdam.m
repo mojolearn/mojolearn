@@ -12,7 +12,7 @@ s.param_names = {'params', 'lr', 'betas', 'eps', 'weight_decay', 'momentum_decay
     'device'};
 s.param_types = {'array|list', 'float', 'tuple', 'float', 'float', 'float', 'bool', 'str|None', 'str|None'};
 s.readings = {'held_arrays', '', '', '', '', '', '', '', ''};
-s.attributes = {'t', 'lr', 'resident_', 'state', 'lr_schedule'};
+s.attributes = {'t', 'lr', 'step_state_', 'resident_', 'state', 'lr_schedule'};
 s.lists = {'state'};
 s.states = cell(1, 0);
 s.as_names = {'resident_'};

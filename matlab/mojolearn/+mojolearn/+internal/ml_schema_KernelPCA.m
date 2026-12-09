@@ -14,7 +14,7 @@ s.param_names = {'n_components', 'kernel', 'gamma', 'degree', 'coef0', 'kernel_p
 s.param_types = {'int|None', 'str', 'float|None', 'int', 'float', 'dict|None', 'float', 'bool', 'str', 'float', 'int|None', ...
     'int|str', 'bool', 'int|None', 'bool', 'int|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'eigenvalues_', 'eigenvectors_', 'n_features_in_'};
+s.attributes = {'eigenvalues_', 'eigenvectors_', 'X_fit_', 'K_fit_rows_', 'K_fit_all_', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

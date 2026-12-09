@@ -13,7 +13,8 @@ s.param_names = {'max_iter', 'tol', 'alpha_1', 'alpha_2', 'lambda_1', 'lambda_2'
 s.param_types = {'int', 'float', 'float', 'float', 'float', 'float', 'float|None', 'float|None', 'bool', 'bool', 'bool', 'bool', ...
     'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'alpha_', 'lambda_', 'n_iter_', 'n_features_in_', 'X_offset_', 'sigma_', 'X_scale_'};
+s.attributes = {'coef_', 'intercept_', 'alpha_', 'lambda_', 'n_iter_', 'n_features_in_', 'X_offset_', 'sigma_', ...
+    'posterior_factor_', 'X_scale_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};

@@ -490,7 +490,7 @@ end LabelSpreading
 
 /-- Imputation of missing values from the nearest neighbors.
 
-Make it with `KNNImputer.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`. -/
+Make it with `KNNImputer.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `_fitX`, `_validMask`, `_missingFeatures`. -/
 structure KNNImputer where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -545,6 +545,15 @@ def getFeatureNamesOut (m : KNNImputer) (inputFeatures : Arg := .unset) (kwargs 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : KNNImputer) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
+/-- The training rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : KNNImputer) : IO Value := Runtime.attr m.model "_fit_X" 0
+
+/-- 1 for each column with at least one value at fit (scikit-learn's private _valid_mask). (Python's `_valid_mask`, shape [d].) -/
+def _validMask (m : KNNImputer) : IO Value := Runtime.attr m.model "_valid_mask" 0
+
+/-- The columns that had a missing value at fit. (Python's `_missing_features`, shape [m].) -/
+def _missingFeatures (m : KNNImputer) : IO Value := Runtime.attr m.model "_missing_features" 0
+
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : KNNImputer) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
   Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
@@ -580,7 +589,7 @@ end KNNImputer
 
 /-- Sparse variational Gaussian process regression with inducing points.
 
-Make it with `SVGP.new`. Methods: `fit`, `predict`, `predictF`, `predictY`, `score`. Fitted attributes: `Z_`, `qMu_`, `qSqrt_`, `elbo_`, `precision_`, `nFeaturesIn_`. -/
+Make it with `SVGP.new`. Methods: `fit`, `predict`, `predictF`, `predictY`, `score`. Fitted attributes: `Z_`, `qMu_`, `qSqrt_`, `alpha_`, `C_`, `elbo_`, `precision_`, `nFeaturesIn_`. -/
 structure SVGP where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -644,6 +653,12 @@ def qMu_ (m : SVGP) : IO Value := Runtime.attr m.model "q_mu_" 0
 
 /-- Cholesky factor of the variational covariance. (Python's `q_sqrt_`, shape [m,m].) -/
 def qSqrt_ (m : SVGP) : IO Value := Runtime.attr m.model "q_sqrt_" 0
+
+/-- The predictive mean weights over the inducing points. (Python's `alpha_`, shape [m].) -/
+def alpha_ (m : SVGP) : IO Value := Runtime.attr m.model "alpha_" 0
+
+/-- The predictive covariance factor over the inducing points. (Python's `C_`, shape [m,m].) -/
+def C_ (m : SVGP) : IO Value := Runtime.attr m.model "C_" 0
 
 /-- Evidence lower bound at the end of the fit. (Python's `elbo_`, shape scalar.) -/
 def elbo_ (m : SVGP) : IO Value := Runtime.attr m.model "elbo_" 0

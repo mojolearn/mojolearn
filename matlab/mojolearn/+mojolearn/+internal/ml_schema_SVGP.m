@@ -12,7 +12,7 @@ s.param_names = {'n_inducing', 'inducing_points', 'kernel_variance', 'lengthscal
     'device'};
 s.param_types = {'int', 'array|None', 'float', 'float', 'float', 'float', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', ''};
-s.attributes = {'Z_', 'q_mu_', 'q_sqrt_', 'elbo_', 'precision_', 'n_features_in_'};
+s.attributes = {'Z_', 'q_mu_', 'q_sqrt_', 'alpha_', 'C_', 'elbo_', 'precision_', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

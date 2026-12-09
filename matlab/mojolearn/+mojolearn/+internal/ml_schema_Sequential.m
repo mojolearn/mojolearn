@@ -12,7 +12,8 @@ s.param_names = {'numeric_mode', 'input_shape', 'device'};
 s.param_types = {'str|None', 'tuple|list|None|int|float|bool|str', 'str|None'};
 s.readings = {'', '', ''};
 s.attributes = {'params_', 'loss_curve_', 'optimizer_m_', 'optimizer_v_', 'optimizer_w_', 'classes_', 'fit_loop_', 'n_iter_', ...
-    'n_features_in_', 'n_outputs_', 'epochs_run_', 'best_epoch_', 'validation_loss_curve_', 'grad_scaler_state_'};
+    'n_features_in_', 'n_outputs_', 'epochs_run_', 'best_epoch_', 'validation_loss_curve_', 'grad_scaler_state_', ...
+    'layers_', 'fit_form_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'n_iter_', 'n_features_in_', 'n_outputs_', 'epochs_run_', 'best_epoch_'};

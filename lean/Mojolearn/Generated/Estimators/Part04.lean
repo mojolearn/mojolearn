@@ -253,7 +253,7 @@ end QNRegressor
 
 /-- Uniform Manifold Approximation and Projection (UMAP) embedding.
 
-Make it with `UMAP.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `embedding_`, `a_`, `b_`, `_nNeighbors`, `nFeaturesIn_`, `inputCopied_`, `graph_`. -/
+Make it with `UMAP.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `embedding_`, `_rawData`, `a_`, `b_`, `_nNeighbors`, `nFeaturesIn_`, `inputCopied_`, `graph_`. -/
 structure UMAP where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -339,6 +339,9 @@ def getFeatureNamesOut (m : UMAP) (inputFeatures : Arg := .unset) (kwargs : Kwar
 
 /-- The embedding of the training rows. (Python's `embedding_`, shape [n,c].) -/
 def embedding_ (m : UMAP) : IO Value := Runtime.attr m.model "embedding_" 0
+
+/-- The training rows transform embeds new rows against (umap-learn's private _raw_data). (Python's `_raw_data`, shape [n,d].) -/
+def _rawData (m : UMAP) : IO Value := Runtime.attr m.model "_raw_data" 0
 
 /-- Curve parameter a the layout used (given, or derived from min_dist and spread). (Python's `a_`, shape scalar.) -/
 def a_ (m : UMAP) : IO Value := Runtime.attr m.model "a_" 0
@@ -1224,7 +1227,7 @@ end Autoregressive
 
 /-- Gaussian mixture model fitted by expectation-maximization.
 
-Make it with `GaussianMixture.new`. Methods: `fit`, `fitPredict`, `predict`, `predictProba`, `scoreSamples`, `score`, `bic`, `aic`, `sample`. Fitted attributes: `weights_`, `means_`, `covariances_`, `precisionsCholesky_`, `logDetChol_`, `nIter_`, `converged_`, `lowerBound_`, `nFeaturesIn_`. -/
+Make it with `GaussianMixture.new`. Methods: `fit`, `fitPredict`, `predict`, `predictProba`, `scoreSamples`, `score`, `bic`, `aic`, `sample`. Fitted attributes: `weights_`, `means_`, `covariances_`, `precisionsCholesky_`, `logDetChol_`, `logConstants_`, `nIter_`, `converged_`, `lowerBound_`, `nFeaturesIn_`. -/
 structure GaussianMixture where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1322,6 +1325,9 @@ def precisionsCholesky_ (m : GaussianMixture) : IO Value := Runtime.attr m.model
 
 /-- Log-determinant of each precision Cholesky factor. (Python's `log_det_chol_`, shape [k].) -/
 def logDetChol_ (m : GaussianMixture) : IO Value := Runtime.attr m.model "log_det_chol_" 0
+
+/-- Each component's log-probability constant (the option route only). (Python's `log_constants_`, shape [k].) -/
+def logConstants_ (m : GaussianMixture) : IO Value := Runtime.attr m.model "log_constants_" 0
 
 /-- Number of EM iterations run. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : GaussianMixture) : IO Value := Runtime.attr m.model "n_iter_" 0
@@ -1701,7 +1707,7 @@ end MLPClassifier
 
 /-- Gaussian naive Bayes classifier.
 
-Make it with `GaussianNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classPrior_`, `theta_`, `var_`, `epsilon_`, `nFeaturesIn_`, `numericMode_`. -/
+Make it with `GaussianNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classPrior_`, `theta_`, `var_`, `_const`, `epsilon_`, `nFeaturesIn_`, `numericMode_`. -/
 structure GaussianNB where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1771,6 +1777,9 @@ def theta_ (m : GaussianNB) : IO Value := Runtime.attr m.model "theta_" 0
 
 /-- Smoothed variance of each feature per class. (Python's `var_`, shape [k,d].) -/
 def var_ (m : GaussianNB) : IO Value := Runtime.attr m.model "var_" 0
+
+/-- The per-class log normalising constant of the joint likelihood. (Python's `_const`, shape [k].) -/
+def _const (m : GaussianNB) : IO Value := Runtime.attr m.model "_const" 0
 
 /-- Value added to the variances. (Python's `epsilon_`, shape scalar.) -/
 def epsilon_ (m : GaussianNB) : IO Value := Runtime.attr m.model "epsilon_" 0
@@ -1930,7 +1939,7 @@ end MultinomialNB
 
 /-- Naive Bayes classifier for binary features.
 
-Make it with `BernoulliNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classLogPrior_`, `featureCount_`, `featureLogProb_`, `nFeaturesIn_`, `numericMode_`. -/
+Make it with `BernoulliNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classLogPrior_`, `featureCount_`, `featureLogProb_`, `_w`, `_bias`, `nFeaturesIn_`, `numericMode_`. -/
 structure BernoulliNB where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2004,6 +2013,12 @@ def featureCount_ (m : BernoulliNB) : IO Value := Runtime.attr m.model "feature_
 
 /-- Smoothed log probability that each feature is 1 given the class. (Python's `feature_log_prob_`, shape [k,d].) -/
 def featureLogProb_ (m : BernoulliNB) : IO Value := Runtime.attr m.model "feature_log_prob_" 0
+
+/-- The per-class linear weights of the joint log likelihood. (Python's `_w`, shape [k,d].) -/
+def _w (m : BernoulliNB) : IO Value := Runtime.attr m.model "_w" 0
+
+/-- The per-class bias of the joint log likelihood. (Python's `_bias`, shape [k].) -/
+def _bias (m : BernoulliNB) : IO Value := Runtime.attr m.model "_bias" 0
 
 /-- Number of columns seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : BernoulliNB) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -2281,7 +2296,7 @@ end CategoricalNB
 
 /-- Exact k-nearest-neighbor search.
 
-Make it with `NearestNeighbors.new`. Methods: `fit`, `kneighbors`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `nFeaturesIn_`, `usedQueryTile_`, `nCandidateDistances_`. -/
+Make it with `NearestNeighbors.new`. Methods: `fit`, `kneighbors`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `_fitX`, `nFeaturesIn_`, `usedQueryTile_`, `nCandidateDistances_`. -/
 structure NearestNeighbors where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2338,6 +2353,9 @@ def radiusNeighborsGraph (m : NearestNeighbors) (X : Option NDArray := Option.no
 /-- Number of fitted samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : NearestNeighbors) : IO Value := Runtime.attr m.model "n_samples_fit_" 0
 
+/-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : NearestNeighbors) : IO Value := Runtime.attr m.model "_fit_X" 0
+
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : NearestNeighbors) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
@@ -2388,7 +2406,7 @@ end NearestNeighbors
 
 /-- Classifier that votes among the k nearest training points.
 
-Make it with `KNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `kneighbors`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `nFeaturesIn_`, `usedQueryTile_`, `nCandidateDistances_`, `outputs2d_`. -/
+Make it with `KNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `kneighbors`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `usedQueryTile_`, `nCandidateDistances_`, `outputs2d_`. -/
 structure KNeighborsClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2460,6 +2478,12 @@ def classes_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "clas
 /-- Number of training samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "n_samples_fit_" 0
 
+/-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "_fit_X" 0
+
+/-- The fitted targets, one row per output (class codes for a classifier). (Python's `_y`, shape [o,n].) -/
+def _y (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "_y" 0
+
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
@@ -2513,7 +2537,7 @@ end KNeighborsClassifier
 
 /-- Regressor that averages the targets of the k nearest training points.
 
-Make it with `KNeighborsRegressor.new`. Methods: `fit`, `predict`, `score`, `kneighbors`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `nFeaturesIn_`, `usedQueryTile_`, `nCandidateDistances_`, `outputs2d_`. -/
+Make it with `KNeighborsRegressor.new`. Methods: `fit`, `predict`, `score`, `kneighbors`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `usedQueryTile_`, `nCandidateDistances_`, `outputs2d_`. -/
 structure KNeighborsRegressor where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2578,6 +2602,12 @@ def radiusNeighborsGraph (m : KNeighborsRegressor) (X : Option NDArray := Option
 /-- Number of training samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : KNeighborsRegressor) : IO Value := Runtime.attr m.model "n_samples_fit_" 0
 
+/-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : KNeighborsRegressor) : IO Value := Runtime.attr m.model "_fit_X" 0
+
+/-- The fitted targets, one row per output (class codes for a classifier). (Python's `_y`, shape [o,n].) -/
+def _y (m : KNeighborsRegressor) : IO Value := Runtime.attr m.model "_y" 0
+
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : KNeighborsRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
@@ -2631,7 +2661,7 @@ end KNeighborsRegressor
 
 /-- Find every fitted point within a radius of each query.
 
-Make it with `RadiusNeighbors.new`. Methods: `fit`, `radiusNeighbors`. Fitted attributes: `nSamplesFit_`, `nFeaturesIn_`. -/
+Make it with `RadiusNeighbors.new`. Methods: `fit`, `radiusNeighbors`. Fitted attributes: `nSamplesFit_`, `_fitX`, `nFeaturesIn_`. -/
 structure RadiusNeighbors where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2671,6 +2701,9 @@ def radiusNeighbors (m : RadiusNeighbors) (X : Option NDArray := Option.none) (r
 
 /-- Number of fitted samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : RadiusNeighbors) : IO Value := Runtime.attr m.model "n_samples_fit_" 0
+
+/-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : RadiusNeighbors) : IO Value := Runtime.attr m.model "_fit_X" 0
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : RadiusNeighbors) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -2716,7 +2749,7 @@ end RadiusNeighbors
 
 /-- Classifier that votes among the training points within a radius.
 
-Make it with `RadiusNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `nFeaturesIn_`, `effectiveMetric_`, `effectiveMetricParams_`, `outputs2d_`, `outlierLabel_`. -/
+Make it with `RadiusNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `effectiveMetric_`, `effectiveMetricParams_`, `outputs2d_`, `outlierLabel_`. -/
 structure RadiusNeighborsClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2786,6 +2819,12 @@ def classes_ (m : RadiusNeighborsClassifier) : IO Value := Runtime.attr m.model 
 /-- Number of training samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : RadiusNeighborsClassifier) : IO Value := Runtime.attr m.model "n_samples_fit_" 0
 
+/-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : RadiusNeighborsClassifier) : IO Value := Runtime.attr m.model "_fit_X" 0
+
+/-- The fitted targets, one row per output (class codes for a classifier). (Python's `_y`, shape [o,n].) -/
+def _y (m : RadiusNeighborsClassifier) : IO Value := Runtime.attr m.model "_y" 0
+
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : RadiusNeighborsClassifier) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
@@ -2836,7 +2875,7 @@ end RadiusNeighborsClassifier
 
 /-- Regressor that averages the targets of the training points within a radius.
 
-Make it with `RadiusNeighborsRegressor.new`. Methods: `fit`, `predict`, `score`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `nFeaturesIn_`, `effectiveMetric_`, `effectiveMetricParams_`, `outputs2d_`. -/
+Make it with `RadiusNeighborsRegressor.new`. Methods: `fit`, `predict`, `score`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `effectiveMetric_`, `effectiveMetricParams_`, `outputs2d_`. -/
 structure RadiusNeighborsRegressor where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2896,6 +2935,12 @@ def radiusNeighborsGraph (m : RadiusNeighborsRegressor) (X : Option NDArray := O
 
 /-- Number of training samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : RadiusNeighborsRegressor) : IO Value := Runtime.attr m.model "n_samples_fit_" 0
+
+/-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : RadiusNeighborsRegressor) : IO Value := Runtime.attr m.model "_fit_X" 0
+
+/-- The fitted targets, one row per output (class codes for a classifier). (Python's `_y`, shape [o,n].) -/
+def _y (m : RadiusNeighborsRegressor) : IO Value := Runtime.attr m.model "_y" 0
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : RadiusNeighborsRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -3064,7 +3109,7 @@ end IVFIndex
 
 /-- Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation).
 
-Make it with `NonlinearMixedEffects.new`. Methods: `fit`, `predict`, `simulate`, `toNmtran`. Fitted attributes: `theta_`, `thetaSe_`, `covariateTheta_`, `covariateThetaSe_`, `omega_`, `omegaSe_`, `sigma_`, `sigmaSe_`, `covariance_`, `correlation_`, `covarianceEigenvalues_`, `gradient_`, `etaShrinkage_`, `etaShrinkageVr_`, `ebvShrinkage_`, `ebvShrinkageVr_`, `eta_`, `subjectIds_`, `pred_`, `ipred_`, `iwres_`, `cwres_`, `covarianceLin_`, `seLin_`, `condMeanEta_`, `condVarEta_`, `history_`, `covarianceMessage_`, `covarianceOk_`, `conditionNumber_`, `ofv_`, `loglik_`, `aic_`, `bic_`, `nIter_`, `nEvaluations_`, `converged_`, `nSubjects_`, `nObservations_`, `epsShrinkage_`, `epsShrinkageVr_`, `loglikIs_`, `loglikLin_`, `ofvLin_`, `covarianceLinOk_`, `nmTheta_`, `nmThetaSe_`, `nmOmega_`, `nmOmegaSe_`, `nmSigma_`, `nmSigmaSe_`, `nmParameterNames_`, `nmBoundsMessage_`, `nmtranSpec_`. -/
+Make it with `NonlinearMixedEffects.new`. Methods: `fit`, `predict`, `simulate`, `toNmtran`. Fitted attributes: `theta_`, `thetaSe_`, `covariateTheta_`, `covariateThetaSe_`, `omega_`, `phi_`, `omegaSe_`, `sigma_`, `sigmaSe_`, `covariance_`, `correlation_`, `covarianceEigenvalues_`, `gradient_`, `etaShrinkage_`, `etaShrinkageVr_`, `ebvShrinkage_`, `ebvShrinkageVr_`, `eta_`, `subjectIds_`, `pred_`, `ipred_`, `iwres_`, `cwres_`, `covarianceLin_`, `seLin_`, `condMeanEta_`, `condVarEta_`, `history_`, `covarianceMessage_`, `covarianceOk_`, `conditionNumber_`, `ofv_`, `loglik_`, `aic_`, `bic_`, `nIter_`, `nEvaluations_`, `converged_`, `nSubjects_`, `nObservations_`, `epsShrinkage_`, `epsShrinkageVr_`, `loglikIs_`, `loglikLin_`, `ofvLin_`, `covarianceLinOk_`, `nmTheta_`, `nmThetaSe_`, `nmOmega_`, `nmOmegaSe_`, `nmSigma_`, `nmSigmaSe_`, `nmParameterNames_`, `nmBoundsMessage_`, `nmtranSpec_`. -/
 structure NonlinearMixedEffects where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3198,6 +3243,9 @@ def covariateThetaSe_ (m : NonlinearMixedEffects) : IO Value := Runtime.attr m.m
 
 /-- Final OMEGA. (Python's `omega_`, shape [q,q].) -/
 def omega_ (m : NonlinearMixedEffects) : IO Value := Runtime.attr m.model "omega_" 0
+
+/-- The fitted outer parameters of the estimation (Python's _nlme_phi). (Python's `phi_`, shape [k].) -/
+def phi_ (m : NonlinearMixedEffects) : IO Value := Runtime.attr m.model "phi_" 0
 
 /-- Standard errors of OMEGA (NaN off its parameters). (Python's `omega_se_`, shape [q,q].) -/
 def omegaSe_ (m : NonlinearMixedEffects) : IO Value := Runtime.attr m.model "omega_se_" 0
@@ -3381,7 +3429,7 @@ end NonlinearMixedEffects
 
 /-- One Mamba-1 block: RMSNorm, selective-scan mixer and residual, on (B, L, d_model) float32 with an explicit state.
 
-Make it with `Mamba1Block.new`. Methods: `forward`, `step`, `backward`, `stateDict`, `parameters`, `namedParameters`, `allocateState`, `decodeSession`. Fitted attributes: `dModel`, `dInner`, `dtRank`, `weightFormat`. -/
+Make it with `Mamba1Block.new`. Methods: `forward`, `step`, `backward`, `stateDict`, `parameters`, `namedParameters`, `allocateState`, `decodeSession`. Fitted attributes: `dModel`, `dInner`, `weights_`, `dtRank`, `weightFormat`. -/
 structure Mamba1Block where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3445,6 +3493,9 @@ def dModel (m : Mamba1Block) : IO Value := Runtime.attr m.model "d_model" 0
 /-- 2 * d_model. (Python's `d_inner`, shape scalar.) -/
 def dInner (m : Mamba1Block) : IO Value := Runtime.attr m.model "d_inner" 0
 
+/-- The block's weights in state_dict order, one array per item. (Python's `weights_`, shape [r,c].) -/
+def weights_ (m : Mamba1Block) : IO Value := Runtime.attr m.model "weights_" 0
+
 /-- ceil(d_model / 16). (Python's `dt_rank`, shape scalar.) -/
 def dtRank (m : Mamba1Block) : IO Value := Runtime.attr m.model "dt_rank" 0
 
@@ -3486,7 +3537,7 @@ end Mamba1Block
 
 /-- One Mamba-2 (SSD) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
 
-Make it with `Mamba2Block.new`. Methods: `forward`, `step`, `backward`, `stateDict`, `parameters`, `namedParameters`, `allocateState`, `decodeSession`. Fitted attributes: `dModel`, `hLast_`, `weightFormat`. -/
+Make it with `Mamba2Block.new`. Methods: `forward`, `step`, `backward`, `stateDict`, `parameters`, `namedParameters`, `allocateState`, `decodeSession`. Fitted attributes: `dModel`, `weights_`, `hLast_`, `weightFormat`. -/
 structure Mamba2Block where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3549,6 +3600,9 @@ def decodeSession (m : Mamba2Block) (state : Arg := .unset) (kwargs : Kwargs := 
 /-- Model dimension, read from block_norm.weight. (Python's `d_model`, shape scalar.) -/
 def dModel (m : Mamba2Block) : IO Value := Runtime.attr m.model "d_model" 0
 
+/-- The block's weights in state_dict order, one array per item. (Python's `weights_`, shape [r,c].) -/
+def weights_ (m : Mamba2Block) : IO Value := Runtime.attr m.model "weights_" 0
+
 /-- The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state. (Python's `h_last_`, shape [n].) -/
 def hLast_ (m : Mamba2Block) : IO Value := Runtime.attr m.model "h_last_" 0
 
@@ -3590,7 +3644,7 @@ end Mamba2Block
 
 /-- One Mamba-3 (SISO) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
 
-Make it with `Mamba3Block.new`. Methods: `forward`, `step`, `backward`, `stateDict`, `parameters`, `namedParameters`, `allocateState`, `decodeSession`, `sessionInfo`. Fitted attributes: `dModel`, `hLast_`, `kLast_`, `vLast_`, `thetaLast_`, `weightFormat`. -/
+Make it with `Mamba3Block.new`. Methods: `forward`, `step`, `backward`, `stateDict`, `parameters`, `namedParameters`, `allocateState`, `decodeSession`, `sessionInfo`. Fitted attributes: `dModel`, `weights_`, `hLast_`, `kLast_`, `vLast_`, `thetaLast_`, `weightFormat`. -/
 structure Mamba3Block where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3655,6 +3709,9 @@ def sessionInfo (m : Mamba3Block) (kwargs : Kwargs := #[]) : IO Value :=
 /-- Model dimension, read from block_norm.weight. (Python's `d_model`, shape scalar.) -/
 def dModel (m : Mamba3Block) : IO Value := Runtime.attr m.model "d_model" 0
 
+/-- The block's weights in state_dict order, one array per item. (Python's `weights_`, shape [r,c].) -/
+def weights_ (m : Mamba3Block) : IO Value := Runtime.attr m.model "weights_" 0
+
 /-- Report: (B, H, 64, 128). (Python's `h_last_`, shape [n].) -/
 def hLast_ (m : Mamba3Block) : IO Value := Runtime.attr m.model "h_last_" 0
 
@@ -3705,7 +3762,7 @@ end Mamba3Block
 
 /-- One Llama-shaped transformer decoder block, float32, with an explicit KV cache.
 
-Make it with `TransformerBlock.new`. Methods: `forward`, `step`, `backward`, `stateDict`, `parameters`, `namedParameters`, `allocateState`, `decodeSession`. Fitted attributes: `dModel`, `nKvHeads_`, `headDim_`, `intermediate`. -/
+Make it with `TransformerBlock.new`. Methods: `forward`, `step`, `backward`, `stateDict`, `parameters`, `namedParameters`, `allocateState`, `decodeSession`. Fitted attributes: `dModel`, `nKvHeads_`, `headDim_`, `weights_`, `intermediate`. -/
 structure TransformerBlock where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3807,6 +3864,9 @@ def nKvHeads_ (m : TransformerBlock) : IO Value := Runtime.attr m.model "n_kv_he
 
 /-- Head dimension in use. (Python's `head_dim_`, shape scalar.) -/
 def headDim_ (m : TransformerBlock) : IO Value := Runtime.attr m.model "head_dim_" 0
+
+/-- The block's weights in state_dict order, one array per item (empty for an unused optional weight). (Python's `weights_`, shape [r,c].) -/
+def weights_ (m : TransformerBlock) : IO Value := Runtime.attr m.model "weights_" 0
 
 /-- MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated). (Python's `intermediate`, shape scalar.) -/
 def intermediate (m : TransformerBlock) : IO Value := Runtime.attr m.model "intermediate" 0

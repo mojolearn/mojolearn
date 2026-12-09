@@ -13,7 +13,7 @@ s.param_names = {'n_neighbors', 'n_components', 'reg', 'eigen_solver', 'tol', 'm
 s.param_types = {'int', 'int', 'float', 'str', 'float', 'int', 'str', 'float', 'float', 'str', 'int|None', 'int|None', ...
     'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'embedding_', 'reconstruction_error_', 'n_features_in_'};
+s.attributes = {'embedding_', 'reconstruction_error_', 'fit_X_', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

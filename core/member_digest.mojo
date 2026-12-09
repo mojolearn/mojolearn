@@ -95,7 +95,7 @@ from core.member_families import MEMBER_FAMILY_LM_BYTE  # lane wire-core (lane L
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CONFORMAL
 from core.member_abi import MEMBER_OP_FREE, MEMBER_BLOCK_FAMILY
 from core.member_state_table import member_state_find
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     meta_state_view, META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR,
     META_ITERIMP,
 )
@@ -110,7 +110,7 @@ from core.member_families import MEMBER_FAMILY_PARALLEL
 from core.member_state_table import member_state_find_held
 from core.member_schema_types import SCHEMA_IGNORED, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_CALLABLE
 from core.member_lent import lent_len, lent_f64_ptr
-from core.meta_iterimp_owner import meta_iterimp_steps
+from x_prep.meta_iterimp_owner import meta_iterimp_steps
 from core.seam_language import seam_byte_lm_member_digest  # lane split-build round 2 (training/byte_lm_member.mojo)
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.member_schema_state import MemberSchemaRecord

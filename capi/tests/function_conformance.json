@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 423197716306012223,
+  "schema_hash": 474201945836138707,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -16328,7 +16328,7 @@
           {
             "key": "model",
             "kind": "str",
-            "text": "{\"data_schedule\": {\"vocabulary\": {\"schema\": \"mojolearn.bpe-vocabulary.v1\", \"sha256\": \"LM1B_SHA256_OWED\", \"n_vocab\": 259}}}"
+            "text": "{\"data_schedule\": {\"vocabulary\": {attribute:make:0:identity}}}"
           },
           {
             "key": "tokenizer",
@@ -16336,7 +16336,7 @@
           }
         ],
         "digest": "make:0",
-        "note": "lane lm1b: the light vocabulary of BpeTokenizer's lane made from its token bytes, checked against a checkpoint record naming its identity (the nested data_schedule is read first: the lm1 fault arm moves it); the tokenizer's digest after the call. The record's sha256 is the SHA-256 of the vocabulary's canonical rank text (\"0\\t00\\n\" ... \"255\\tff\\n256\\t7468\\n257\\t6865\\n\"), OWED from one run (lane lm1b RESULT RUN OWED 4): until it is pasted the lane is refused in the mismatch words."
+        "note": "lane lm1b: the light vocabulary of BpeTokenizer's lane made from its token bytes, checked against a checkpoint record naming its identity (the nested data_schedule is read first: the lm1 fault arm moves it); the tokenizer's digest after the call. The record's vocabulary is the tokenizer make's own identity (schema, sha256 of the canonical rank text, n_ranks, n_vocab, endoftext_id), computed by the core at verify time: the mark {attribute:make:0:identity} (core/core_verify.mojo `_attribute_values`; rt4 round 2: was the placeholder LM1B_SHA256_OWED, refused by every run)."
       },
       "source": null,
       "cases": [
@@ -16646,7 +16646,7 @@
           {
             "key": "model",
             "kind": "str",
-            "text": "{\"vocabulary\": {\"schema\": \"mojolearn.bpe-vocabulary.v1\", \"sha256\": \"LM1B_SHA256_OWED\", \"n_vocab\": 259}}"
+            "text": "{\"vocabulary\": {attribute:make:0:identity}}"
           },
           {
             "key": "vocabulary",
@@ -16654,7 +16654,7 @@
           }
         ],
         "digest": "make:0",
-        "note": "lane lm1b: a BpeTokenizer given as the vocabulary (answered as it is) after the record check; its digest after the call. The record's sha256 is OWED as require_vocabulary's (lane lm1b RESULT RUN OWED 4)."
+        "note": "lane lm1b: a BpeTokenizer given as the vocabulary (answered as it is) after the record check; its digest after the call. The record's vocabulary is the tokenizer make's identity, computed by the core at verify time as require_vocabulary's (rt4 round 2)."
       },
       "source": null,
       "cases": [
@@ -29258,6 +29258,133 @@
         "text": "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric"
       },
       "unknown_keyword": "TypeError: get_scorer() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [],
+      "twice": true
+    },
+    {
+      "function": "model_selection.scorer_call",
+      "verify": {
+        "note": "lane verify-in-core U3 (2026-12-08): the core verify's lane, make 0 a Ridge (alpha 0.5) fitted on eight rows of two features, make 1 make_scorer(r2_score); the scorer called on the fitted Ridge over the same rows (its predict, then r2 by the search's body); the score digested",
+        "makes": [
+          {
+            "estimator": "Ridge",
+            "construct": {
+              "alpha": 0.5
+            },
+            "fit": true,
+            "fit_arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "rows": 8,
+                "cols": 2,
+                "data": [
+                  4.0,
+                  1.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  5.0,
+                  5.0,
+                  5.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  6.0,
+                  6.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "F32",
+                "rows": 8,
+                "cols": 0,
+                "data": [
+                  3.0,
+                  1.0,
+                  1.0,
+                  2.0,
+                  10.0,
+                  11.0,
+                  13.0,
+                  12.0
+                ]
+              }
+            ]
+          },
+          {
+            "estimator": "make_scorer",
+            "construct": {
+              "score_func": "r2_score"
+            }
+          }
+        ],
+        "values": [
+          {
+            "key": "scoring",
+            "ref": "make:1"
+          },
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 2,
+            "data": [
+              4.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              5.0,
+              6.0,
+              6.0
+            ]
+          },
+          {
+            "key": "y",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              3.0,
+              1.0,
+              1.0,
+              2.0,
+              10.0,
+              11.0,
+              13.0,
+              12.0
+            ]
+          }
+        ]
+      },
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "scoring",
+        "kind": "int",
+        "value": 1,
+        "text": "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric"
+      },
+      "unknown_keyword": "TypeError: scorer_call() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
       "twice": true
     },

@@ -14,7 +14,8 @@ s.param_names = {'n_clusters', 'n_components', 'random_state', 'n_neighbors', 'n
 s.param_types = {'int', 'int|None', 'int|None', 'int', 'int', 'float', 'str', 'str', 'str|None', 'float|None', 'float|None', ...
     'float|None', 'dict|None', 'int|None', 'bool', 'bool'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'labels_', 'embedding_', 'n_components_', 'n_iter_assign_', 'affinity_matrix_', 'n_features_in_'};
+s.attributes = {'labels_', 'embedding_', '_fit_X', 'eigenvalues_', 'eigenvectors_', 'degrees_', 'centroids_', 'n_components_', ...
+    'n_iter_assign_', 'affinity_matrix_', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
 s.as_names = {'n_components_', 'n_iter_assign_'};

@@ -698,6 +698,8 @@ comptime FN_MODEL_SELECTION_GET_SCORER = "model_selection.get_scorer"
 #: model_selection.get_scorer's scorer is a state handle: FunctionOutputs.take_handle("scorer", FN_MODEL_SELECTION_GET_SCORER_SCORER_HANDLE_FAMILY), unless FunctionOutputs.handle("scorer") is the estimator you gave as FN_MODEL_SELECTION_GET_SCORER_SCORER_GIVEN_PARAM.
 comptime FN_MODEL_SELECTION_GET_SCORER_SCORER_HANDLE_FAMILY = 57
 comptime FN_MODEL_SELECTION_GET_SCORER_SCORER_GIVEN_PARAM = "scoring"
+#: Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
+comptime FN_MODEL_SELECTION_SCORER_CALL = "model_selection.scorer_call"
 #: Evaluate one or more scores by cross-validation, with fit and score times.
 comptime FN_MODEL_SELECTION_CROSS_VALIDATE = "model_selection.cross_validate"
 #: model_selection.cross_validate's indices_train is Python's list of arrays: FunctionOutputs.split("indices_train", FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_BY, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_MINUS, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_ENDS).

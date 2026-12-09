@@ -1430,7 +1430,7 @@ end BasicBlock
 
 /-- Seeded random stream for neural-network initialization and dropout: every value is a function of (seed, stream id, element index) only, so the same call at the same counter gives the same bits on every device.
 
-Make it with `Generator.new`. Methods: `uniform`, `normal`, `kaimingUniform`, `xavierUniform`, `kaimingNormal`, `xavierNormal`, `dropout`, `dropoutBackward`, `dropoutTensor`, `dropoutBackwardTensor`, `stateDict`, `loadStateDict`, `nextStream`. -/
+Make it with `Generator.new`. Methods: `uniform`, `normal`, `kaimingUniform`, `xavierUniform`, `kaimingNormal`, `xavierNormal`, `dropout`, `dropoutBackward`, `dropoutTensor`, `dropoutBackwardTensor`, `stateDict`, `loadStateDict`, `nextStream`. Fitted attributes: `counter_`, `seed_`. -/
 structure Generator where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1507,6 +1507,12 @@ def loadStateDict (m : Generator) (state : Arg := .unset) (kwargs : Kwargs := #[
 /-- Python's `Generator.next_stream`: the core runs it and returns its output. -/
 def nextStream (m : Generator) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 841 "next_stream" Option.none Option.none Option.none kwargs
+
+/-- The next stream a draw with stream=None uses. (Python's `counter_`, shape scalar.) -/
+def counter_ (m : Generator) : IO Value := Runtime.attr m.model "counter_" 0
+
+/-- The seed in use, as its 64 bits. (Python's `seed_`, shape scalar.) -/
+def seed_ (m : Generator) : IO Value := Runtime.attr m.model "seed_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : Generator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2481,7 +2487,7 @@ end LayerNorm
 
 /-- Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
 
-Make it with `SGD.new`. Methods: `step`, `stepAccumulated`, `zeroGrad`, `stateDict`, `loadStateDict`, `paramsResidentAvailable`, `paramsToDevice`, `paramsToHost`, `gradsToDevice`, `gradsToHost`, `stepDevice`, `setLr`, `setLrSchedule`, `setT`, `setExpAvg`, `setExpAvgSq`, `paramDevice`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `lr_`, `totalNorm_`, `clipCoef_`, `packed_`, `resident_`, `nTotal`, `expAvg`, `expAvgSq`, `bufInitialized`, `lrSchedule`, `momentum`, `dampening`, `weightDecay`, `nesterov`, `maximize`, `accumulationSteps`, `numericMode`, `device`. -/
+Make it with `SGD.new`. Methods: `step`, `stepAccumulated`, `zeroGrad`, `stateDict`, `loadStateDict`, `paramsResidentAvailable`, `paramsToDevice`, `paramsToHost`, `gradsToDevice`, `gradsToHost`, `stepDevice`, `setLr`, `setLrSchedule`, `setT`, `setExpAvg`, `setExpAvgSq`, `paramDevice`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `lr_`, `totalNorm_`, `clipCoef_`, `packed_`, `stepState_`, `resident_`, `nTotal`, `expAvg`, `expAvgSq`, `bufInitialized`, `lrSchedule`, `momentum`, `dampening`, `weightDecay`, `nesterov`, `maximize`, `accumulationSteps`, `numericMode`, `device`. -/
 structure SGD where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2630,6 +2636,9 @@ def clipCoef_ (m : SGD) : IO Value := Runtime.attr m.model "clip_coef_" 0
 /-- Whether the last step packed the tensors into one flat buffer; None before a step. (Python's `packed_`, shape scalar.) -/
 def packed_ (m : SGD) : IO Value := Runtime.attr m.model "packed_" 0
 
+/-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
+def stepState_ (m : SGD) : IO Value := Runtime.attr m.model "step_state_" 0
+
 /-- True once the optimizer state lives on the device. (Python's `resident_`, shape scalar.) -/
 def resident_ (m : SGD) : IO Value := Runtime.attr m.model "resident_" 0
 
@@ -2707,7 +2716,7 @@ end SGD
 
 /-- Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
 
-Make it with `Adam.new`. Methods: `step`, `stepAccumulated`, `zeroGrad`, `stateDict`, `loadStateDict`, `paramsResidentAvailable`, `paramsToDevice`, `paramsToHost`, `gradsToDevice`, `gradsToHost`, `stepDevice`, `setLr`, `setLrSchedule`, `setT`, `setExpAvg`, `setExpAvgSq`, `paramDevice`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `lr_`, `totalNorm_`, `clipCoef_`, `packed_`, `resident_`, `nTotal`, `expAvg`, `expAvgSq`, `bufInitialized`, `lrSchedule`, `betas`, `eps`, `weightDecay`, `maximize`, `accumulationSteps`, `numericMode`, `device`. -/
+Make it with `Adam.new`. Methods: `step`, `stepAccumulated`, `zeroGrad`, `stateDict`, `loadStateDict`, `paramsResidentAvailable`, `paramsToDevice`, `paramsToHost`, `gradsToDevice`, `gradsToHost`, `stepDevice`, `setLr`, `setLrSchedule`, `setT`, `setExpAvg`, `setExpAvgSq`, `paramDevice`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `lr_`, `totalNorm_`, `clipCoef_`, `packed_`, `stepState_`, `resident_`, `nTotal`, `expAvg`, `expAvgSq`, `bufInitialized`, `lrSchedule`, `betas`, `eps`, `weightDecay`, `maximize`, `accumulationSteps`, `numericMode`, `device`. -/
 structure Adam where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2854,6 +2863,9 @@ def clipCoef_ (m : Adam) : IO Value := Runtime.attr m.model "clip_coef_" 0
 /-- Whether the last step packed the tensors. (Python's `packed_`, shape scalar.) -/
 def packed_ (m : Adam) : IO Value := Runtime.attr m.model "packed_" 0
 
+/-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
+def stepState_ (m : Adam) : IO Value := Runtime.attr m.model "step_state_" 0
+
 /-- True once the state lives on the device. (Python's `resident_`, shape scalar.) -/
 def resident_ (m : Adam) : IO Value := Runtime.attr m.model "resident_" 0
 
@@ -2928,7 +2940,7 @@ end Adam
 
 /-- AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
 
-Make it with `AdamW.new`. Methods: `step`, `stepAccumulated`, `zeroGrad`, `stateDict`, `loadStateDict`, `paramsResidentAvailable`, `paramsToDevice`, `paramsToHost`, `gradsToDevice`, `gradsToHost`, `stepDevice`, `setLr`, `setLrSchedule`, `setT`, `setExpAvg`, `setExpAvgSq`, `paramDevice`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `lr_`, `totalNorm_`, `clipCoef_`, `packed_`, `resident_`, `nTotal`, `expAvg`, `expAvgSq`, `bufInitialized`, `lrSchedule`, `betas`, `eps`, `weightDecay`, `maximize`, `accumulationSteps`, `numericMode`, `device`. -/
+Make it with `AdamW.new`. Methods: `step`, `stepAccumulated`, `zeroGrad`, `stateDict`, `loadStateDict`, `paramsResidentAvailable`, `paramsToDevice`, `paramsToHost`, `gradsToDevice`, `gradsToHost`, `stepDevice`, `setLr`, `setLrSchedule`, `setT`, `setExpAvg`, `setExpAvgSq`, `paramDevice`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `lr_`, `totalNorm_`, `clipCoef_`, `packed_`, `stepState_`, `resident_`, `nTotal`, `expAvg`, `expAvgSq`, `bufInitialized`, `lrSchedule`, `betas`, `eps`, `weightDecay`, `maximize`, `accumulationSteps`, `numericMode`, `device`. -/
 structure AdamW where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3075,6 +3087,9 @@ def clipCoef_ (m : AdamW) : IO Value := Runtime.attr m.model "clip_coef_" 0
 /-- Whether the last step packed the tensors. (Python's `packed_`, shape scalar.) -/
 def packed_ (m : AdamW) : IO Value := Runtime.attr m.model "packed_" 0
 
+/-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
+def stepState_ (m : AdamW) : IO Value := Runtime.attr m.model "step_state_" 0
+
 /-- True once the state lives on the device. (Python's `resident_`, shape scalar.) -/
 def resident_ (m : AdamW) : IO Value := Runtime.attr m.model "resident_" 0
 
@@ -3149,7 +3164,7 @@ end AdamW
 
 /-- RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
 
-Make it with `RMSprop.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `resident_`, `squareAvg`, `state`, `lrSchedule`, `nTotal`. -/
+Make it with `RMSprop.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `squareAvg`, `state`, `lrSchedule`, `nTotal`. -/
 structure RMSprop where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3236,6 +3251,9 @@ def t (m : RMSprop) : IO Value := Runtime.attr m.model "t" 0
 /-- The learning rate read at every step. (Python's `lr`, shape scalar.) -/
 def lr (m : RMSprop) : IO Value := Runtime.attr m.model "lr" 0
 
+/-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
+def stepState_ (m : RMSprop) : IO Value := Runtime.attr m.model "step_state_" 0
+
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
 def resident_ (m : RMSprop) : IO Value := Runtime.attr m.model "resident_" 0
 
@@ -3286,7 +3304,7 @@ end RMSprop
 
 /-- Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.
 
-Make it with `Adagrad.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `resident_`, `sum`, `state`, `lrSchedule`. -/
+Make it with `Adagrad.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `sum`, `state`, `lrSchedule`. -/
 structure Adagrad where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3371,6 +3389,9 @@ def t (m : Adagrad) : IO Value := Runtime.attr m.model "t" 0
 /-- The learning rate. (Python's `lr`, shape scalar.) -/
 def lr (m : Adagrad) : IO Value := Runtime.attr m.model "lr" 0
 
+/-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
+def stepState_ (m : Adagrad) : IO Value := Runtime.attr m.model "step_state_" 0
+
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
 def resident_ (m : Adagrad) : IO Value := Runtime.attr m.model "resident_" 0
 
@@ -3418,7 +3439,7 @@ end Adagrad
 
 /-- Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
 
-Make it with `Lion.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `resident_`, `expAvg`, `state`, `lrSchedule`. -/
+Make it with `Lion.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `expAvg`, `state`, `lrSchedule`. -/
 structure Lion where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3499,6 +3520,9 @@ def t (m : Lion) : IO Value := Runtime.attr m.model "t" 0
 /-- The learning rate. (Python's `lr`, shape scalar.) -/
 def lr (m : Lion) : IO Value := Runtime.attr m.model "lr" 0
 
+/-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
+def stepState_ (m : Lion) : IO Value := Runtime.attr m.model "step_state_" 0
+
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
 def resident_ (m : Lion) : IO Value := Runtime.attr m.model "resident_" 0
 
@@ -3546,7 +3570,7 @@ end Lion
 
 /-- Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
 
-Make it with `Adafactor.new`. Methods: `step`, `setLr`, `setLrSchedule`, `setT`, `stateDict`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `resident_`, `state`, `lrSchedule`. -/
+Make it with `Adafactor.new`. Methods: `step`, `setLr`, `setLrSchedule`, `setT`, `stateDict`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `state`, `lrSchedule`. -/
 structure Adafactor where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3625,6 +3649,9 @@ def t (m : Adafactor) : IO Value := Runtime.attr m.model "t" 0
 /-- The learning rate. (Python's `lr`, shape scalar.) -/
 def lr (m : Adafactor) : IO Value := Runtime.attr m.model "lr" 0
 
+/-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
+def stepState_ (m : Adafactor) : IO Value := Runtime.attr m.model "step_state_" 0
+
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
 def resident_ (m : Adafactor) : IO Value := Runtime.attr m.model "resident_" 0
 
@@ -3669,7 +3696,7 @@ end Adafactor
 
 /-- LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
 
-Make it with `LAMB.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setFlags`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `resident_`, `flags`, `state`, `lrSchedule`. -/
+Make it with `LAMB.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setFlags`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `flags`, `state`, `lrSchedule`. -/
 structure LAMB where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3766,6 +3793,9 @@ def t (m : LAMB) : IO Value := Runtime.attr m.model "t" 0
 /-- The learning rate. (Python's `lr`, shape scalar.) -/
 def lr (m : LAMB) : IO Value := Runtime.attr m.model "lr" 0
 
+/-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
+def stepState_ (m : LAMB) : IO Value := Runtime.attr m.model "step_state_" 0
+
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
 def resident_ (m : LAMB) : IO Value := Runtime.attr m.model "resident_" 0
 
@@ -3813,7 +3843,7 @@ end LAMB
 
 /-- Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
 
-Make it with `Adamax.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `resident_`, `state`, `lrSchedule`. -/
+Make it with `Adamax.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `state`, `lrSchedule`. -/
 structure Adamax where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3896,6 +3926,9 @@ def t (m : Adamax) : IO Value := Runtime.attr m.model "t" 0
 /-- The learning rate. (Python's `lr`, shape scalar.) -/
 def lr (m : Adamax) : IO Value := Runtime.attr m.model "lr" 0
 
+/-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
+def stepState_ (m : Adamax) : IO Value := Runtime.attr m.model "step_state_" 0
+
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
 def resident_ (m : Adamax) : IO Value := Runtime.attr m.model "resident_" 0
 
@@ -3940,7 +3973,7 @@ end Adamax
 
 /-- NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
 
-Make it with `NAdam.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `resident_`, `state`, `lrSchedule`. -/
+Make it with `NAdam.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `state`, `lrSchedule`. -/
 structure NAdam where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -4027,6 +4060,9 @@ def t (m : NAdam) : IO Value := Runtime.attr m.model "t" 0
 /-- The learning rate. (Python's `lr`, shape scalar.) -/
 def lr (m : NAdam) : IO Value := Runtime.attr m.model "lr" 0
 
+/-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
+def stepState_ (m : NAdam) : IO Value := Runtime.attr m.model "step_state_" 0
+
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
 def resident_ (m : NAdam) : IO Value := Runtime.attr m.model "resident_" 0
 
@@ -4071,7 +4107,7 @@ end NAdam
 
 /-- Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale.
 
-Make it with `GradScaler.new`. Methods: `scale`, `unscale_`, `step`, `update`, `getScale`, `getGrowthFactor`, `getBackoffFactor`, `getGrowthInterval`, `isEnabled`, `setGrowthFactor`, `setBackoffFactor`, `setGrowthInterval`, `stateDict`, `loadStateDict`. -/
+Make it with `GradScaler.new`. Methods: `scale`, `unscale_`, `step`, `update`, `getScale`, `getGrowthFactor`, `getBackoffFactor`, `getGrowthInterval`, `isEnabled`, `setGrowthFactor`, `setBackoffFactor`, `setGrowthInterval`, `stateDict`, `loadStateDict`. Fitted attributes: `_scale`, `_growthFactor`, `_backoffFactor`, `_growthInterval`, `_growthTracker`, `_enabled`. -/
 structure GradScaler where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -4161,6 +4197,24 @@ def stateDict (m : GradScaler) (kwargs : Kwargs := #[]) : IO Value := do
 /-- Python's `GradScaler.load_state_dict`: the core runs it and returns its output. -/
 def loadStateDict (m : GradScaler) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1011 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
+
+/-- The current scale (get_scale()). (Python's `_scale`, shape scalar.) -/
+def _scale (m : GradScaler) : IO Value := Runtime.attr m.model "_scale" 0
+
+/-- The current growth factor. (Python's `_growth_factor`, shape scalar.) -/
+def _growthFactor (m : GradScaler) : IO Value := Runtime.attr m.model "_growth_factor" 0
+
+/-- The current backoff factor. (Python's `_backoff_factor`, shape scalar.) -/
+def _backoffFactor (m : GradScaler) : IO Value := Runtime.attr m.model "_backoff_factor" 0
+
+/-- The current growth interval. (Python's `_growth_interval`, shape scalar.) -/
+def _growthInterval (m : GradScaler) : IO Value := Runtime.attr m.model "_growth_interval" 0
+
+/-- Consecutive steps without an inf or NaN gradient. (Python's `_growth_tracker`, shape scalar.) -/
+def _growthTracker (m : GradScaler) : IO Value := Runtime.attr m.model "_growth_tracker" 0
+
+/-- Whether the scaler is enabled. (Python's `_enabled`, shape scalar.) -/
+def _enabled (m : GradScaler) : IO Value := Runtime.attr m.model "_enabled" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : GradScaler) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
