@@ -32,7 +32,7 @@ else
 fi
 lib="$PWD/build/capi/lib$name.$ext"
 [ -f "$lib" ] || { echo "capi_smoke: $lib is missing: run tools/ops/capi_build.sh --target $target --mode $mode first"; exit 1; }
-cc -std=c11 -O1 -Wall -Wextra -I capi -o "build/capi/capi_smoke_$name" capi/tests/capi_smoke.c \
+cc -std=c11 -O1 -Wall -Wextra -I src/capi -o "build/capi/capi_smoke_$name" src/capi/tests/capi_smoke.c \
     -L build/capi -l"$name" -Wl,-rpath,"$PWD/build/capi" -lm
 # an empty environment (no Python, no Mojo needed at run time); a GPU column keeps the box's driver library path
 # (lane AUDIT-CAPIDEV: a CUDA / ROCm driver outside the loader cache is found only through it)
@@ -55,7 +55,7 @@ env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name" || estimator_rc=$?
 # r2_score / roc_curve fixture, RESULT handles, the generated function_conformance.h cases); prints
 # `function_smoke: PASS`. A binary of an earlier source is removed first, so a failed compile leaves nothing to run.
 rm -f "build/capi/function_smoke_$name"
-cc -std=c11 -O1 -Wall -Wextra -I capi -I capi/tests -o "build/capi/function_smoke_$name" capi/tests/function_smoke.c \
+cc -std=c11 -O1 -Wall -Wextra -I src/capi -I src/capi/tests -o "build/capi/function_smoke_$name" src/capi/tests/function_smoke.c \
     -L build/capi -l"$name" -Wl,-rpath,"$PWD/build/capi" -lm
 function_rc=0
 # (rt-classical) FUNCTION_SMOKE_TRACE=1: each generated case's index and function printed (line-buffered) before it

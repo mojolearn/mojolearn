@@ -303,15 +303,16 @@ def source_inventory(root):
     root = Path(root).resolve()
     paths = set()
     for name in SOURCE_DIRS:
-        directory = root / name
+        directory = root / "src" / name  # the Mojo import root (2026-12-09); names stay import-root-relative
         require(directory.is_dir(), f'missing source directory {directory}')
         paths.update(directory.rglob('*.mojo'))
     # autograd/common/decode_slab.mojo: in the training binding's closure; it was core/decode_slab.mojo (core move, 2026-11-28).
     for name in ('autograd/common/decode_slab.mojo', 'pixi.toml', 'pixi.lock', 'tools/training_cross_vendor_resume.py'):
-        path = root / name
+        path = root / "src" / name if name.endswith(".mojo") else root / name
         require(path.is_file(), f'missing source file {path}')
         paths.add(path)
-    return {str(path.relative_to(root)): sha_file(path) for path in sorted(paths)}
+    rels = {path: path.relative_to(root).as_posix() for path in paths}
+    return {(rel[len("src/"):] if rel.startswith("src/") else rel): sha_file(path) for path, rel in sorted(rels.items())}
 
 
 def snapshot(args):

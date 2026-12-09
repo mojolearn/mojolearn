@@ -13,12 +13,13 @@ mkdir -p "$OUT"
 B=/root/lb/base
 if [ ! -d "$B" ]; then git worktree add --detach "$B" 45464ced2 >/dev/null 2>&1 || { echo "cannot make the base worktree"; exit 2; }; fi
 MJ="pixi run -e default mojo"
-echo "== phase 1 build" ; $MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_int15_check.mojo -o "$OUT/int15_check" 2>&1 | tail -20
+echo "== phase 1 build" ; $MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/transformer/checks/transformer_int15_check.mojo -o "$OUT/int15_check" 2>&1 | tail -20
 "$OUT/int15_check" > "$OUT/int15_check.log" 2>&1; echo "phase 1 exit $?"; grep -E "failures|MOVED" "$OUT/int15_check.log" | head
-echo "== phase 2 build (sabotage)" ; $MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I . transformer/checks/transformer_int15_check.mojo -o "$OUT/int15_check_sab" 2>&1 | tail -20
+echo "== phase 2 build (sabotage)" ; $MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_LOWBIT_SABOTAGE=1 -I src -I . src/transformer/checks/transformer_int15_check.mojo -o "$OUT/int15_check_sab" 2>&1 | tail -20
 "$OUT/int15_check_sab" > "$OUT/int15_check_sab.log" 2>&1; echo "phase 2 exit $? (must be non-zero)"; grep -cE "^  profile .*MOVED" "$OUT/int15_check_sab.log" | sed 's/^/profile cases moved under sabotage: /'; grep -cE "^  default .*MOVED" "$OUT/int15_check_sab.log" | sed 's/^/default cases moved under sabotage (must be 0): /'; grep -E "failures" "$OUT/int15_check_sab.log"
 echo "== phase 3 default gate"
-$MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_check.mojo -o "$OUT/tcheck_branch" 2>&1 | tail -20
+$MJ build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . src/transformer/checks/transformer_check.mojo -o "$OUT/tcheck_branch" 2>&1 | tail -20
+# the base worktree is 45464ced2, from before the move under src/ (2026-12-09): its sources sit at its root
 pixi run -e default bash -c "cd $B && mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_check.mojo -o $OUT/tcheck_base" 2>&1 | tail -20
 MOJOLEARN_IDENTITY_TRACE="$OUT/card_branch.card" "$OUT/tcheck_branch" > "$OUT/tcheck_branch.log" 2>&1; echo "branch transformer_check exit $?"
 (cd "$B" && MOJOLEARN_IDENTITY_TRACE="$OUT/card_base.card" "$OUT/tcheck_base" > "$OUT/tcheck_base.log" 2>&1; echo "base transformer_check exit $?")

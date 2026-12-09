@@ -309,7 +309,7 @@ def _load_module(alias, path):
 try:
     mamba_corpus = _load_module(
         "mojolearn_mamba_corpus",
-        os.path.join(REPO, "checks", "native_tests", "fixtures", "mamba", "gen_corpus.py"))
+        os.path.join(REPO, "src", "checks", "native_tests", "fixtures", "mamba", "gen_corpus.py"))
 except Exception as e:                          # pragma: no cover
     raise SystemExit("speed_torch_seq: cannot import checks/native_tests/fixtures/mamba/gen_corpus.py "
                      "(needed for the hash spec and the reference scan): %s" % e)
@@ -1170,7 +1170,7 @@ def _crosscheck_llama(torch, dev, rows, consts, lane):
     try:
         xf_corpus = _load_module(
             "mojolearn_transformer_corpus",
-            os.path.join(REPO, "transformer", "corpus", "gen_corpus.py"))
+            os.path.join(REPO, "src", "transformer", "corpus", "gen_corpus.py"))
         undeterminize(torch)
     except Exception as e:
         note(lane, "torch", "crosscheck REFUSED: transformer/corpus/gen_corpus.py "

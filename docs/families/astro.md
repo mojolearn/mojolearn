@@ -1,12 +1,12 @@
 # The astro family: attitude, frames, geodesy and orbit propagation
 
 Lane nf-orbit, 2026-12-01 (plan group 1 of `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PLAN.md`: "Trajectory and orbit
-propagation" and "Coordinate and attitude mathematics"). Public module `mojolearn.astro`; Mojo sources `astro/`;
+propagation" and "Coordinate and attitude mathematics"). Public module `mojolearn.astro`; Mojo sources `src/astro/`;
 bindings `_mojolearn_x_astro` (GPU) and `_mojolearn_x_astro_host` (CPU column); door `bindings/astro_door.mojo`;
 verify lanes `tools/identity_lanes/astro_lanes.py`. Not yet compiled, measured or recorded.
 (2026-12-08, lane old-python-core: the bindings, the door and the old verify lanes are deleted with the old Python
-package; the family is reached through the C library (`capi/`, its schema entries in `core/schema/`) and verified by
-the core verify, its `identity.*astro*` lanes in `core/schema/verify_lanes.d/G7.json`.)
+package; the family is reached through the C library (`src/capi/`, its schema entries in `src/core/schema/`) and verified by
+the core verify, its `identity.*astro*` lanes in `src/core/schema/verify_lanes.d/G7.json`.)
 
 ## Methods
 
@@ -20,10 +20,10 @@ the core verify, its `identity.*astro*` lanes in `core/schema/verify_lanes.d/G7.
 | propagation | `propagate_orbits` (RK45, RK4, leapfrog, Yoshida 4; two-body, J2, drag, J2 + drag), `ballistic_trajectory` | `scipy.integrate.solve_ivp` (`t_eval`, `rtol`, `atol`, `max_step`, `first_step` for RK45) |
 
 Everything is float32 (data and arithmetic), every operation is a map over items (a rotation, a point, a pair of
-points, a body), and one body per operation (`astro/items.mojo`) is compiled into the device kernel
-(`astro/device.mojo`, one thread per item, one launch per call) and the host column (`astro/host/host.mojo`, chunks of
+points, a body), and one body per operation (`src/astro/items.mojo`) is compiled into the device kernel
+(`src/astro/device.mojo`, one thread per item, one launch per call) and the host column (`src/astro/host/host.mojo`, chunks of
 items across the host cores). Every product, quotient and transcendental goes through the pinned helpers
-(`astro/math.mojo`: pkpd's `pk_*` seams and checks/numerics.mojo's `identical_sin` / `identical_cos`); the family adds
+(`src/astro/math.mojo`: pkpd's `pk_*` seams and src/checks/numerics.mojo's `identical_sin` / `identical_cos`); the family adds
 the one portable `atan`, `atan2` and `asin` the tree lacked (Cephes single precision).
 
 GPU and CPU: every function has both columns. The propagators are the GPU-for-ensembles case of the plan (one thread
@@ -37,7 +37,7 @@ per body); the attitude, frame and geodesy maps are small per item but batched t
 | `matrix_to_quaternion` | SciPy's branch among (m00, m11, m22, trace) | the first largest wins (strict `>` in index order, NumPy argmax) |
 | `quaternion_to_euler` | gimbal lock | the middle angle within 1e-6 rad of its singular value (`<=`); the third angle is then 0 |
 | `quaternion_to_euler` | angle wrap | one add or subtract of 2 pi when strictly outside [-pi, pi] |
-| `atan2` (astro/math.mojo) | quadrants and axes | Cephes' rule: x == 0 by the sign of y, y == 0 by the sign of x, a signed zero counts as zero |
+| `atan2` (src/astro/math.mojo) | quadrants and axes | Cephes' rule: x == 0 by the sign of y, y == 0 by the sign of x, a signed zero counts as zero |
 | `ecef2geodetic` | iteration | a FIXED count of two Bowring refinements, no convergence test |
 | `vincenty_inverse` | convergence, coincident and equatorial pairs | stop at the first `|lambda - lambda_prev| <= tol` on float32 words; NaN after `max_iter`; sin(sigma) == 0 gives distance 0; cos^2(alpha) == 0 gives cos(2 sigma_m) = 0 |
 | `vincenty_direct` | convergence | stop at the first `|sigma - sigma_prev| <= tol`; NaN after `max_iter` |

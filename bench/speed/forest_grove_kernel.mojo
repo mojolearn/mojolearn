@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn.
 """Resident GPU scalar/vector-grove A/B with complete synthetic forests.
 
- tools/with_build_lock.sh pixi run mojo run -I . bench/speed/forest_grove_kernel.mojo
+ tools/with_build_lock.sh pixi run mojo run -I . -I src bench/speed/forest_grove_kernel.mojo
  Optional args: rows trees depth outputs repetitions (defaults1M,100,16,2,6).
  IDENTICAL adds -D MOJOLEARN_NUMERIC_IDENTICAL=1; no vector flag is required:
  this benchmark explicitly launches BOTH implementations in the same process.

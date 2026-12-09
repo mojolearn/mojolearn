@@ -13,8 +13,8 @@ import check_layering as lay  # noqa: E402
 
 
 def mod(root, rel, *imports):
-    """A Mojo module at `rel` importing the dotted modules `imports` at module scope."""
-    path = root / rel
+    """A Mojo module at `rel` (import-root-relative: written under src/) importing the dotted modules `imports`."""
+    path = root / "src" / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join("from %s import thing\n" % dotted for dotted in imports) + "\n\ndef body():\n    pass\n")
 

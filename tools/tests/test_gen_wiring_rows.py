@@ -23,7 +23,7 @@ NONE5 = ["", "", "", "", ""]
 
 
 def _schema(name):
-    return json.loads((ROOT / "core" / "schema" / name).read_text())
+    return json.loads((ROOT / "src" / "core" / "schema" / name).read_text())
 
 
 def _estimator(doc, name):
@@ -81,7 +81,7 @@ def test_g02_w2_arima_orders_carry_the_old_type_text():
     arima = _estimator(_schema("forecast.json"), "ARIMA")
     for name in ("order", "seasonal_order"):
         assert _param(arima, name)["element_type_text"] == "TypeError: ARIMA orders require native numeric scalars"
-    reader = (ROOT / "core" / "member_schema.mojo").read_text()
+    reader = (ROOT / "src" / "core" / "member_schema.mojo").read_text()
     assert "def _tree_elements(" in reader and "p.element_type_text.byte_length() > 0" in reader
 
 
@@ -89,10 +89,10 @@ def test_g02_w2_arima_orders_carry_the_old_type_text():
 
 
 def test_g05_w5_u8_block_is_text_only_when_marked():
-    run = (ROOT / "core" / "member_schema_run.mojo").read_text()
+    run = (ROOT / "src" / "core" / "member_schema_run.mojo").read_text()
     assert "(view.dtype == SCHEMA_DTYPE_TEXT and a.dtype_from_block)" in run
     assert "view.dtype == MEMBER_U8 and a.source == SCHEMA_ATTR_BLOCK and (a.dtype == SCHEMA_DTYPE_TEXT or a.dtype_from_block)" not in run
-    mm = (ROOT / "mixedmodels" / "mixedmodels_member.mojo").read_text()
+    mm = (ROOT / "src" / "mixedmodels" / "mixedmodels_member.mojo").read_text()
     assert "return _Groups(codes^, k, block^, _MM_DTYPE_TEXT, len(text))" in mm
 
 
@@ -112,11 +112,11 @@ def test_g06_w1_columns_is_a_bools_mask_hook():
     assert "bools_mask" in python_template.special_types([entry])["columns"]
     assert julia_template.special_types([p]) == [("columns", "array|None|integers|bools_mask")]
     assert matlab_template.value_type(p) == "array|None|integers|positions"  # (MATLAB is 1-based since leftovers-b: the value is marked a position)
-    header = (ROOT / "capi" / "mojolearn_core.h").read_text()
+    header = (ROOT / "src" / "capi" / "mojolearn_core.h").read_text()
     assert "#define MOJOLEARN_VALUE_BOOLS 128" in header
-    hooks = (ROOT / "x_prep" / "prep_schema_hooks.mojo").read_text()
+    hooks = (ROOT / "src" / "x_prep" / "prep_schema_hooks.mojo").read_text()
     assert "def rowtotal_columns_hook(" in hooks
-    member = (ROOT / "x_prep" / "prep_member.mojo").read_text()
+    member = (ROOT / "src" / "x_prep" / "prep_member.mojo").read_text()
     assert "column_mask_excl_words(src, d" in member and "column_indices_narrow_words(src, m, d" in member
 
 
@@ -130,11 +130,11 @@ def test_g08_w8_every_typed_kind_dtype_is_a_cast_source():
     for name in ("F16", "I16", "U16", "U64", "I8", "U32"):
         assert name in fgen.CAST_SOURCES and name in fgen.ARRAY_DTYPE_NAMES
     assert fgen.ARRAY_DTYPE_MASK["I16"] == 16384 and fgen.ARRAY_DTYPE_MASK["U64"] == 65536
-    call = (ROOT / "core" / "function_call.mojo").read_text()
+    call = (ROOT / "src" / "core" / "function_call.mojo").read_text()
     for word in ("comptime FUNCTION_DTYPE_I16 = 16384", "comptime FUNCTION_DTYPE_U16 = 32768",
                  "comptime FUNCTION_DTYPE_U64 = 65536", "def _cast_item_bytes("):
         assert word in call
-    astro = (ROOT / "core" / "schema" / "functions" / "astro.json").read_text()
+    astro = (ROOT / "src" / "core" / "schema" / "functions" / "astro.json").read_text()
     assert '"cast_from": ["F64", "I32", "I64", "U8", "I8", "U32"]' not in astro
 
 
@@ -154,7 +154,7 @@ def test_g08_w4_config_answers_the_ordered_dict():
     template = (OPS / "adapter_templates" / "python_template.py").read_text()
     runtime = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text()
     assert "_ordered_answer(%s, %r, {%s}, %r)" in template and "def _ordered_answer(" in runtime
-    hook = (ROOT / "training" / "schedule_schema.mojo").read_text()
+    hook = (ROOT / "src" / "training" / "schedule_schema.mojo").read_text()
     assert "def _tree_config(" in hook
 
 
@@ -166,10 +166,10 @@ def test_g11_w3_n_samples_seen_follows_the_seen_kind():
     a = [x for x in ss["attributes"] if x["name"] == "n_samples_seen_"][0]
     assert a["block"] == "FAMILY+6" and a["shape_block"] == "FAMILY+7" and a["dtype_from_block"] is True
     assert "refuse_unless_zero" not in a
-    member = (ROOT / "preprocessing" / "scaler_member.mojo").read_text()
+    member = (ROOT / "src" / "preprocessing" / "scaler_member.mojo").read_text()
     assert "comptime SCALER_BLOCK_SEEN_ANSWER = MEMBER_BLOCK_FAMILY + 6" in member
     assert "comptime SCALER_BLOCK_SEEN_SHAPE = MEMBER_BLOCK_FAMILY + 7" in member
-    run = (ROOT / "core" / "member_schema_run.mojo").read_text()
+    run = (ROOT / "src" / "core" / "member_schema_run.mojo").read_text()
     assert "if n == 1 and words[0] < 0.0:" in run
 
 
@@ -185,7 +185,7 @@ def test_g11_w7_state_arrays_carry_their_shape_blocks():
         for a in shaped:
             k = 0 if a["block"] == "FAMILY" else int(a["block"].split("+")[1])
             assert a["shape_block"] == "FAMILY+%d" % (96 + k)
-    member = (ROOT / "mamba" / "nn_block_member.mojo").read_text()
+    member = (ROOT / "src" / "mamba" / "nn_block_member.mojo").read_text()
     assert "comptime NNB_BLOCK_STATE_SHAPE = 96" in member and "def _state_piece_shape(" in member
 
 
@@ -221,7 +221,7 @@ def test_g12_w8_wavelet_packet_nodes():
     for name in ("get_level", "__getitem__"):
         assert "path" in [o["name"] for o in ms[name]["outputs"]]
     assert "node" in gen.PYTHON_ANSWERS and "nodes" in gen.PYTHON_ANSWERS
-    member = (ROOT / "signal" / "signal_member.mojo").read_text()
+    member = (ROOT / "src" / "signal" / "signal_member.mojo").read_text()
     assert "WP_BLOCK_LEVEL_PATHS = MEMBER_BLOCK_FAMILY + 6" in member and "WP_BLOCK_NODE_PATH = MEMBER_BLOCK_FAMILY + 7" in member
     runtime = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text()
     assert "def _wp_node(path, data):" in runtime and "class _Node:" in runtime
@@ -234,9 +234,9 @@ def test_g14_w10_make_scorer_keeps_unknown_keywords():
     ms = _estimator(_schema("scorer.json"), "make_scorer")
     assert ms["unknown_kept"] is True
     assert "unknown_kept" in gen.ESTIMATOR_KEYS
-    reader = (ROOT / "core" / "member_schema.mojo").read_text()
+    reader = (ROOT / "src" / "core" / "member_schema.mojo").read_text()
     assert "if at < 0 and e.unknown_kept:" in reader
-    spec = (ROOT / "model_selection" / "msel_scorer_spec.mojo").read_text()
+    spec = (ROOT / "src" / "model_selection" / "msel_scorer_spec.mojo").read_text()
     assert "if spec.unknown:" in spec and "native metric received an unexpected keyword argument" in spec
 
 
@@ -244,9 +244,9 @@ def test_g14_w10_make_scorer_keeps_unknown_keywords():
 
 
 def test_g17_w5_dict_scoring_is_one_nested_value():
-    reader = (ROOT / "core" / "member_schema.mojo").read_text()
+    reader = (ROOT / "src" / "core" / "member_schema.mojo").read_text()
     assert "if value.kind == _VALUE_TREE and p.scorer_multi:" in reader
-    admit = (ROOT / "model_selection" / "meta_admit_search.mojo").read_text()
+    admit = (ROOT / "src" / "model_selection" / "meta_admit_search.mojo").read_text()
     assert "if scoring.kind == _SCORING_TREE:" in admit and "elif scoring.kind == _SCORING_TREE:" in admit
 
 
@@ -261,7 +261,7 @@ def test_g08_w2_edge_conf_int_at_another_alpha():
     assert ci["conformance"]["verify"]["arrays"][0]["key"] == "params"
     method = fns["logistic_inference"]["result_class"]["methods"]["conf_int"]
     assert method["function"] == "logistic_conf_int" and method["arrays"] == ["params", "bse"]
-    entry = (ROOT / "survival" / "scorecard_fn_entry.mojo").read_text()
+    entry = (ROOT / "src" / "survival" / "scorecard_fn_entry.mojo").read_text()
     assert "comptime SC_FN_LOGISTIC_CONF_INT = 10" in entry and "sc_logit_conf_int(k, Float32(alpha)" in entry
     assert ";10 logistic_conf_int -" in entry
 
@@ -273,7 +273,7 @@ def test_g20_edge_predict_kept_after_set_params():
     agg = _estimator(_schema("hierarchy.json"), "AgglomerativeClustering")
     predict = [m for m in agg["methods"] if m["name"] == "predict"][0]
     assert predict["available_kept"] is True and "available_when" in predict
-    params = (ROOT / "core" / "member_host_params.mojo").read_text()
+    params = (ROOT / "src" / "core" / "member_host_params.mojo").read_text()
     assert "_keep_available(made.record, record)" in params and "def _keep_available(" in params
     gtext = (OPS / "gen_member_schema.py").read_text()
     assert 'out.append("    m%d.available_kept = True" % k)' in gtext
@@ -288,7 +288,7 @@ def test_g17_w2_cnn_weights_shapes():
     assert attrs["weights"]["item_shapes_from"] == "weight_shapes_"
     assert attrs["weight_shapes_"]["block"] == "FAMILY+8192" and attrs["weight_shapes_"]["dtype"] == "I64"
     assert "item_shapes_from" in gen.ATTRIBUTE_KEYS
-    member = (ROOT / "x_cnn" / "cnn_member.mojo").read_text()
+    member = (ROOT / "src" / "x_cnn" / "cnn_member.mojo").read_text()
     assert "comptime _BLOCK_SHAPES = MEMBER_BLOCK_FAMILY + 8192" in member
     template = (OPS / "adapter_templates" / "python_template.py").read_text()
     assert "shapes_from=%r" in template
@@ -318,9 +318,9 @@ def test_g12_w7_user_model_param_names():
     ms = {m["name"]: m for m in mcmc["methods"]}
     assert ms["get_samples"]["rename_block"] == "FAMILY+200" and ms["summary"]["rename_block"] == "FAMILY+200"
     assert "rename_block" in gen.METHOD_KEYS if hasattr(gen, "METHOD_KEYS") else True
-    hook = (ROOT / "bayes" / "bayes_schema.mojo").read_text()
+    hook = (ROOT / "src" / "bayes" / "bayes_schema.mojo").read_text()
     assert "param_names is not served" not in hook and "TypeError: UserModel: param_names must hold str names" in hook
-    member = (ROOT / "bayes" / "bayes_member.mojo").read_text()
+    member = (ROOT / "src" / "bayes" / "bayes_member.mojo").read_text()
     assert "comptime BAYES_B_RENAMES = 200" in member and "def _check_user_names(" in member
-    door = (ROOT / "core" / "member_host_door.mojo").read_text()
+    door = (ROOT / "src" / "core" / "member_host_door.mojo").read_text()
     assert "if method.rename_block >= 0:" in door

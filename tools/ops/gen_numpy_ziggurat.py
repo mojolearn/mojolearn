@@ -44,10 +44,11 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-PCG_FILE = ROOT / "randstreams/numpy_pcg64.mojo"
-TABLES_FILE = ROOT / "randstreams/numpy_ziggurat_tables.mojo"
-EXPECTED_FILE = ROOT / "checks/native_tests/recipe_data_expected.mojo"
-EXAMPLES_FILE = ROOT / "core/recipe_examples.mojo"
+SRC = ROOT / "src"  # the Mojo import root (2026-12-09): the files this writes and checks are under it
+PCG_FILE = SRC / "randstreams/numpy_pcg64.mojo"
+TABLES_FILE = SRC / "randstreams/numpy_ziggurat_tables.mojo"
+EXPECTED_FILE = SRC / "checks/native_tests/recipe_data_expected.mojo"
+EXAMPLES_FILE = SRC / "core/recipe_examples.mojo"
 TWO52 = float(2 ** 52)
 SEEDS = list(range(24))
 DRAWS = 40000
@@ -341,17 +342,17 @@ def stored_datas():
     fixture, carried over unchanged, and each must name a shipped recipe of core/recipe_examples.mojo)."""
     if not EXPECTED_FILE.exists():
         raise Disagree("%s is missing: its recipe data_sha256 values are a stored fixture, never regenerated from the "
-                       "old package" % EXPECTED_FILE.relative_to(ROOT))
+                       "old package" % EXPECTED_FILE.relative_to(SRC))
     text = EXPECTED_FILE.read_text()
     lists = {}
     for fn in ("expected_data_names", "expected_data_sha256"):
         m = re.search(r"def %s\(\) -> List\[String\]:\n\s*var t: List\[String\] = \[(.*)\]\n" % fn, text)
         if not m:
-            raise Disagree("%s has no %s list" % (EXPECTED_FILE.relative_to(ROOT), fn))
+            raise Disagree("%s has no %s list" % (EXPECTED_FILE.relative_to(SRC), fn))
         lists[fn] = re.findall(r'String\("([^"]*)"\)', m.group(1))
     names, shas = lists["expected_data_names"], lists["expected_data_sha256"]
     if len(names) != len(shas):
-        raise Disagree("%s: %d recipe names, %d data_sha256" % (EXPECTED_FILE.relative_to(ROOT), len(names), len(shas)))
+        raise Disagree("%s: %d recipe names, %d data_sha256" % (EXPECTED_FILE.relative_to(SRC), len(names), len(shas)))
     return list(zip(names, shas))
 
 
@@ -418,12 +419,12 @@ def main(argv=None):
     stale = [p for p, t in texts.items() if not p.exists() or p.read_text() != t]
     if args.check:
         for p in stale:
-            print("gen_numpy_ziggurat: stale %s" % p.relative_to(ROOT))
+            print("gen_numpy_ziggurat: stale %s" % p.relative_to(SRC))
         return 1 if stale else 0
     for p, t in texts.items():
         p.write_text(t)
     print("gen_numpy_ziggurat: proved on %d seeds x %d normals (NumPy %s, %s); wrote %s" % (
-        len(SEEDS), DRAWS, np.__version__, Path(source).name, ", ".join(str(p.relative_to(ROOT)) for p in texts)))
+        len(SEEDS), DRAWS, np.__version__, Path(source).name, ", ".join(str(p.relative_to(SRC)) for p in texts)))
     return 0
 
 

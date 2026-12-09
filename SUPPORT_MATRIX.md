@@ -26,7 +26,7 @@ CPython 3.10, 3.11, 3.12, 3.13 and 3.14 on both wheels.
 ## Language packages
 
 The core library, `libmojolearn_core`, serves 433 estimators and 540 functions through a C interface
-(`capi/mojolearn_core.h`). One library file serves one device and one numeric mode:
+(`src/capi/mojolearn_core.h`). One library file serves one device and one numeric mode:
 
 | Library | Device | Mode |
 |---|---|---|
@@ -37,13 +37,13 @@ The core library, `libmojolearn_core`, serves 433 estimators and 540 functions t
 
 | Language | Package | Minimum version |
 |---|---|---|
-| C | `capi/` | a C compiler |
+| C | `src/capi/` | a C compiler |
 | C++ | `cpp/` | C++17 |
 | R | `r/mojolearn` | R 4.0 |
 | Rust | `rust/` | Rust 1.77 |
 | Go | `go/mojolearn` | Go 1.21 |
 | Julia | `julia/Mojolearn.jl` | Julia 1.9 |
-| Mojo | `mojo_api/` | the Mojo toolchain the library is built with |
+| Mojo | `src/mojo_api/` | the Mojo toolchain the library is built with |
 | MATLAB and GNU Octave | `matlab/mojolearn` | Octave 7 |
 | Python over the C library | `python_capi/` | Python 3.10 |
 
@@ -134,7 +134,7 @@ Every name below is exported from `mojolearn` or one of its submodules.
 | Runtime | `numeric_mode`, `set_numeric_mode`, `vendor`, `gpu_arch` |
 
 Querywise and pairwise gradient boosting losses and ranking metrics that are
-not implemented are listed in [gbdt/NOT_IMPLEMENTED.tsv](gbdt/NOT_IMPLEMENTED.tsv).
+not implemented are listed in [src/gbdt/NOT_IMPLEMENTED.tsv](src/gbdt/NOT_IMPLEMENTED.tsv).
 Ordered multi-GPU training is described in
 [docs/multi_gpu/README.md](docs/multi_gpu/README.md), and live training across
 GPUs from different vendors in
@@ -161,7 +161,7 @@ engines are described in
 
 The table below lists every estimator and function that does not run on both
 devices. It is generated from the C library's manifest
-(`capi/mojolearn_api.json`, each entry's `devices`) by
+(`src/capi/mojolearn_api.json`, each entry's `devices`) by
 `tools/docs_facts.py --write`, and `python3 tools/docs_facts.py --check` fails
 when the table and the manifest disagree.
 

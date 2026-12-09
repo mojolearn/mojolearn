@@ -7,11 +7,11 @@ lanes and prints the same report; this page uses the Python command, `python -m 
 ## What the verifier runs
 
 The verifier runs LANES. There is one lane per public estimator and one per public function with a conformance
-case, plus lanes for the paths those do not reach (`core/schema/verify_lanes.d/`). Each lane runs a small fixed
+case, plus lanes for the paths those do not reach (`src/core/schema/verify_lanes.d/`). Each lane runs a small fixed
 input on the loaded library's column and takes a digest: an estimator lane digests the fitted state, a call or
 function lane the result it returns. The digest is compared with the lane's one recorded reference, which is the
 same on every column in `identical` mode. The lanes, their inputs and the references are compiled into the library
-(`core/verify_table.mojo`, generated from `core/schema/` and `core/verify_references/`), so the verifier needs no
+(`src/core/verify_table.mojo`, generated from `src/core/schema/` and `src/core/verify_references/`), so the verifier needs no
 download and no NumPy.
 
 A pass covers the lanes and their inputs; it does not prove every input, parameter combination or GPU generation.
@@ -108,7 +108,7 @@ References are recorded once per version, from the CPU column, and every GPU col
 ```sh
 pixi run capi-build                                          # the CPU library
 bash tools/record_identity_column.sh cpu-<host> OUT          # every lane; references recorded from this run
-# commit core/verify_references/, core/verify_references.json and core/verify_table*.mojo
+# commit src/core/verify_references/, src/core/verify_references.json and src/core/verify_table*.mojo
 bash tools/record_identity_column.sh nvidia-<gpu> OUT        # a GPU column, compared against them
 ```
 

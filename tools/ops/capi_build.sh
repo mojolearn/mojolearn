@@ -24,6 +24,8 @@
 #   3. lists the exported mojolearn_* symbols (nm -gU / nm -D --defined-only) and fails when one function
 #      capi/mojolearn_core.h declares is not exported; lists the linked libraries (otool -L / ldd) and fails on a
 #      libpython.
+#   Between 2 and 3 the build gates and stages below (PTX .rn PIN, NATIVE CUBIN, the read-backs and kernel audits, and
+#   last OWNED HOST MATH: tools/ops/host_math.py, switch MOJOLEARN_HOST_MATH_OWNED, docs/build/HOST_MATH.md).
 # One compile, serial by nature (one root, one link): the compiler parallelizes inside. Several columns and modes
 # are independent compiles: run them on different boxes (each GPU column on its own runner), not in this script.
 set -euo pipefail
@@ -147,12 +149,20 @@ if [ "$check" = 0 ] && [ "$mode" = identical ]; then
             || { echo "capi_build: REFUSING: no llvm-dis for the Metal identical AIR audit (set MOJOLEARN_LLVM_DIS; brew install llvm)" >&2; exit 2; } ;;
     esac
 fi
+# the OWNED HOST MATH stage's rename needs LIEF (a build tool: pixi.toml [feature.pkg.pypi-dependencies]): the Python
+# that has it is found (or the pkg environment installed once) BEFORE the compile, and an identical build without it is
+# refused here, not after hours of compiling. The -O0 compile check (--compile-check) builds no library and needs none.
+hm_py=python3
+if [ "$check" = 0 ] && [ "$mode" = identical ]; then
+    hm_py=$(python3 tools/ops/host_math.py require) \
+        || { echo "capi_build: REFUSING: no Python with LIEF for the OWNED HOST MATH stage (pixi install --locked -e pkg; or MOJOLEARN_HOST_MATH_PYTHON; tools/ops/host_math.py)" >&2; exit 2; }
+fi
 # The generated sources the closure imports, written before staging (lanes lm3 / lm3b, wired by wire-gen2): the
 # Unicode class and NFC tables of the tokenizers (gitignored, from the pinned unicodedata; tools/generated_sources.py
 # proves them) and the model catalog the core embeds (transformer/model_catalog_data.mojo, written by tools/ops/embed_model_catalog.py). Both
 # are serial by nature (one small file each, seconds): no cores are rented for them.
 if [ "$generate" = 1 ]; then
-    sh tokenizer/tools/gen_unicode_table.sh || { echo "capi_build: tokenizer/tools/gen_unicode_table.sh failed"; exit 1; }
+    sh src/tokenizer/tools/gen_unicode_table.sh || { echo "capi_build: src/tokenizer/tools/gen_unicode_table.sh failed"; exit 1; }
     python3 tools/ops/embed_model_catalog.py || { echo "capi_build: tools/ops/embed_model_catalog.py failed"; exit 1; }
 fi
 if [ "$split" = 1 ]; then
@@ -166,7 +176,8 @@ if [ "$split" = 1 ]; then
     # shellcheck disable=SC2086
     ${CC:-cc} -O2 $sel_flags -o "$out_dir/libmojolearn_select.$ext" adapters/select/mojolearn_select.c -ldl \
         && ${CC:-cc} -O2 -DMOJOLEARN_SELECT_MAIN -o "$out_dir/mojolearn_select" adapters/select/mojolearn_select.c -ldl \
-        && python3 tools/ops/capi_wheel.py columns "$out_dir" || { echo "capi_build: the selector or columns.json beside the split library failed"; exit 1; }
+        && python3 tools/ops/host_math.py audit "$out_dir/libmojolearn_select.$ext" > "$out_dir/libmojolearn_select.hostmath.json" \
+        && python3 tools/ops/capi_wheel.py columns "$out_dir" || { echo "capi_build: the selector (its OWNED HOST MATH audit included) or columns.json beside the split library failed"; exit 1; }
     echo "capi_build: PASS (split: $out_dir/libmojolearn_core*.$ext and its units, $out_dir/units.json)"
     exit 0
 fi
@@ -179,11 +190,14 @@ from pathlib import Path
 sys.path.insert(0, "packaging/native")
 import stage  # noqa: E402
 
-root = Path(".").resolve()
+# the Mojo import root (2026-12-09, the move under src/): the closure is staged import-root-relative, so the stage's
+# `-I .` is the import root as before
+root = Path("src").resolve()
 dest = Path(sys.argv[1])
-paths = stage.sources(root, sys.argv[2:], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"})
+repo = root.parent  # bench/ stays at the repository root: a second import root, staged beside core/ as before
+paths = stage.sources(root, sys.argv[2:], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"}, also=(repo,))
 for p in paths:
-    rel = p.relative_to(root)
+    rel = stage.rel_of(p, (root, repo))
     (dest / rel).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(p, dest / rel)
 print("capi_build: staged %d files; no adapter and no Python import in the closure" % len(paths))
@@ -209,14 +223,14 @@ pixi run bash -c 'cd "$1" && mojo build -j "$5" --emit shared-lib $4 -I . -o "$2
 # 2026-12-09; the old build_sets.sh pass): the driver JIT compiles the library's PTX with fmad on and may fuse a plain
 # mul feeding a plain add; tools/ops/ptx_contract.py gives every plain f32/f64 mul/add/sub its `.rn` spelling in place
 # (length-preserving; ptxas never contracts it), then refuses a library that still carries a plain float op or an
-# approximate instruction. It rewrites compiler output, which AGENTS.md "Wait for Mojo and Modular" otherwise forbids:
-# the decision is Andrew's (docs/NVIDIA_PTX_IDENTITY.md "The .rn pin"). With MOJOLEARN_PTX_RN_PIN=0 nothing is
+# approximate instruction. Andrew, 2026-12-09: "we need to ship ptx and we need everything to be bitwise identical so
+# do what is needed": this stage is part of the build (docs/NVIDIA_PTX_IDENTITY.md). With MOJOLEARN_PTX_RN_PIN=0 nothing is
 # rewritten and the AUDIT alone runs: an `identical` NVIDIA library whose PTX carries a contractable op then FAILS the
 # build here, never ships unprotected. `fast` libraries are never rewritten. The split build runs the same stage per
 # library in tools/ops/capi_split.py.
 if [ "$target" = sm_80 ] || [ "$target" = sm_89 ]; then
     if [ "$mode" = identical ]; then
-        if [ "${MOJOLEARN_PTX_RN_PIN:-1}" = 1 ]; then ptx_step=pin; else ptx_step=audit; fi
+        if [ "${MOJOLEARN_PTX_RN_PIN:-1}" != 0 ]; then ptx_step=pin; else ptx_step=audit; fi  # on unless 0, as ptx_contract.py and capi_split.py read it
         python3 tools/ops/ptx_contract.py "$ptx_step" --defines="$flags" "$out" > "$out_dir/$name.ptx.json" \
             || { echo "capi_build: REFUSING $out: identical PTX not pinned (stage PTX .rn PIN, step $ptx_step; tools/ops/ptx_contract.py; $out_dir/$name.ptx.json)"; exit 1; }
     fi
@@ -282,6 +296,24 @@ case "$target" in gfx*)
             || { echo "capi_build: REFUSING $out: identical AMD kernels carry an approximate instruction (tools/ops/hip_contract.py; $out_dir/$name.hip.json)"; exit 1; }
     fi ;;
 esac
+# STAGE "OWNED HOST MATH" (switch MOJOLEARN_HOST_MATH_OWNED, default 1 = on, as the old build ran it; lane host-math,
+# 2026-12-09; the old bindings/portable_math/stage.py): the CPU column's bits must not depend on the user's libm, so
+# libMojolearnMath (tools/ops/portable_math/portable_math.c) is built beside the library and every libm import of an
+# identical library is renamed to its owned entry point (tools/ops/host_math.py pin; a direct call, no wrapper), then
+# audited: an identical library that still imports a C99 math function, or depends on libm, FAILS here, with every
+# (library, symbol) pair named. It rewrites compiler output, which AGENTS.md "Wait for Mojo and Modular" otherwise
+# forbids: an authorized exception like the PTX .rn pin (docs/build/HOST_MATH.md). With MOJOLEARN_HOST_MATH_OWNED=0
+# nothing is built or renamed and the AUDIT alone runs. LAST of the gates: LIEF may move the dynamic tables, so every
+# byte-level pass above has run on the compiler's layout. `fast` libraries are neither renamed nor refused (the old
+# rule); tools/ops/capi_wheel.py pack renames the bundled Mojo runtime libraries the same way.
+if [ "$mode" = identical ]; then
+    if [ "${MOJOLEARN_HOST_MATH_OWNED:-1}" != 0 ]; then
+        "$hm_py" tools/ops/host_math.py helper "$out_dir" > "$out_dir/$name.libMojolearnMath.json" \
+            || { echo "capi_build: REFUSING $out: libMojolearnMath did not build (tools/ops/host_math.py helper; a C compiler: \$CC or cc)"; exit 1; }
+    fi
+    "$hm_py" tools/ops/host_math.py pin "$out" > "$out_dir/$name.hostmath.json" \
+        || { echo "capi_build: REFUSING $out: identical host code imports the platform's math (stage OWNED HOST MATH; tools/ops/host_math.py; $out_dir/$name.hostmath.json and the (library: symbol) pairs above)"; exit 1; }
+fi
 if [ "$ext" = dylib ]; then
     syms=$(nm -gU "$out" | awk '{print $NF}' | sed 's/^_//' | grep '^mojolearn_' | sort -u)
     libs=$(otool -L "$out")
@@ -294,7 +326,7 @@ printf '  %s\n' $syms
 echo "capi_build: linked libraries:"
 printf '%s\n' "$libs"
 status=0
-for f in $(sed -n 's/^int64_t[ \t]*\(mojolearn_[a-z_]*\)[ \t]*(.*/\1/p' capi/mojolearn_core.h); do
+for f in $(sed -n 's/^int64_t[ \t]*\(mojolearn_[a-z_]*\)[ \t]*(.*/\1/p' src/capi/mojolearn_core.h); do
     # a here-string, not `printf | grep -q`: under pipefail grep -q's early exit can SIGPIPE printf and read as "not
     # found" (the single library of 17b5d89640 built for 114 minutes and was failed here with the symbol exported)
     grep -qx -- "$f" <<< "$syms" || { echo "capi_build: $f (capi/mojolearn_core.h) is not exported"; status=1; }
@@ -311,6 +343,9 @@ if [ $status = 0 ]; then
     # shellcheck disable=SC2086
     ${CC:-cc} -O2 $sel_flags -o "build/capi/libmojolearn_select.$ext" adapters/select/mojolearn_select.c -ldl \
         || { echo "capi_build: adapters/select/mojolearn_select.c did not build"; status=1; }
+    # the selector ships beside every column: the OWNED HOST MATH audit (no C99 math import; pure Python, no LIEF)
+    python3 tools/ops/host_math.py audit "build/capi/libmojolearn_select.$ext" > "build/capi/libmojolearn_select.hostmath.json" \
+        || { echo "capi_build: build/capi/libmojolearn_select.$ext imports the platform's math (tools/ops/host_math.py)"; status=1; }
     # and the program form, run by the adapters that link the core when they are built (R configure, Rust build.rs,
     # Go's environment script, C++'s CMake): `mojolearn_select <libdir>` prints the library to link
     ${CC:-cc} -O2 -DMOJOLEARN_SELECT_MAIN -o build/capi/mojolearn_select adapters/select/mojolearn_select.c -ldl \

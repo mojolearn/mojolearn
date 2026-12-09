@@ -10,8 +10,10 @@ import pytest
 import generated_sources as gs
 
 REAL = json.loads((Path(__file__).resolve().parent / 'test_release_host_build_tokenizer_0857.json').read_text())
-TABLE = REAL['generated'][gs.UNICODE_TABLE].encode()
-INPUTS = {k: v.encode() for k, v in REAL['generator_inputs'].items()}
+# the 0.8.57 record predates the move under src/ (2026-12-09): its paths are the import-root-relative form of
+# generated_sources' repository paths
+TABLE = REAL['generated'][gs.UNICODE_TABLE[len('src/'):]].encode()
+INPUTS = {'src/' + k: v.encode() for k, v in REAL['generator_inputs'].items()}
 SHA = hashlib.sha256(TABLE).hexdigest()
 
 

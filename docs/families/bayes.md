@@ -30,10 +30,10 @@ themselves are identical, not only their distribution.
 | `summary(data, var_names)` | mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail, r_hat (ArviZ's columns without the HDI) | GPU and CPU |
 
 Where it runs: the samplers on the GPU for many chains at once (one chain per thread, the plan's "GPU for thousands
-at once") and on the host cores (one task per chain), from the same bodies (`bayes/samplers.mojo`,
-`bayes/models.mojo`). The diagnostics run on the GPU (one parameter per thread: the batch is the parameters) and
-on the host cores (one task per block of parameters) from one body over float64 words (`bayes/diagnostics.mojo`
-`diag_series`; `core/d64_words.mojo`: native doubles on the host, soft binary64 in the kernel, the same IEEE words);
+at once") and on the host cores (one task per chain), from the same bodies (`src/bayes/samplers.mojo`,
+`src/bayes/models.mojo`). The diagnostics run on the GPU (one parameter per thread: the batch is the parameters) and
+on the host cores (one task per block of parameters) from one body over float64 words (`src/bayes/diagnostics.mojo`
+`diag_series`; `src/core/d64_words.mojo`: native doubles on the host, soft binary64 in the kernel, the same IEEE words);
 `MCMC.summary` runs on the MCMC object's device.
 
 Not available, refused by name: `dense_mass=True`, `postprocess_fn`, model arguments to `run` (the built-in models
@@ -43,7 +43,7 @@ hold their data), a JAX PRNG key (an integer seed is taken), MCSE methods `media
 ## The hazard rows (pinned decisions)
 
 Every decision a floating value makes is taken on a pinned float32 word with a stated tie rule
-(`bayes/samplers.mojo` module docstring):
+(`src/bayes/samplers.mojo` module docstring):
 
 | Row | Decision | Pinned rule | Tie |
 |---|---|---|---|
@@ -59,24 +59,24 @@ Every decision a floating value makes is taken on a pinned float32 word with a s
 | H10 | diagnostics: rank normalization and quantiles | each draw's order-preserving 64-bit key, heap-sorted per parameter; a rank is the count of keys below plus at or below, halved | -0 and +0 are one value; tied draws share one average rank |
 | H11 | diagnostics: Geyer's sequences and min / max of two answers | word compares (false for NaN); NaN in either answer gives NaN | min / max keep the left answer on a tie |
 
-Random numbers: `bayes/stream.mojo`, the one adapter. A draw is a pure function of (seed, chain, iteration,
+Random numbers: `src/bayes/stream.mojo`, the one adapter. A draw is a pure function of (seed, chain, iteration,
 purpose, index) through the tree's Philox4x32-10 (counter = (iteration, block, chain, purpose), key = seed), mapped
 to float32 exactly (`neural_unit`) and to a normal by the tree's one Box-Muller body (`neural_normal_words`). So a
 chain's draws do not depend on how many chains run, on the launch geometry, or on the device: chain 0 of a 4-chain
 run equals chain 0 of a 2-chain run (a Python boundary test states it).
 
 Fold orders: every sum over parameters or rows folds term i into partial i mod 4 ascending, combined
-(p0 + p1) + (p2 + p3); a coefficient's gradient accumulates over the rows ascending (`bayes/common.mojo`,
-`bayes/models.mojo`). Products are pinned (`identical_mul`), transcendental functions are the portable ones
+(p0 + p1) + (p2 + p3); a coefficient's gradient accumulates over the rows ascending (`src/bayes/common.mojo`,
+`src/bayes/models.mojo`). Products are pinned (`identical_mul`), transcendental functions are the portable ones
 (`identical_exp`, `identical_log`, `identical_log1p`, `identical_sqrt`, `identical_sigmoid`, `identical_softplus`),
 and every result is flushed with `ftz`.
 
 ## Verification lanes
 
-The core verify's `identity.bayes-*` lanes (`core/schema/verify_lanes.d/G7.json`; the old
+The core verify's `identity.bayes-*` lanes (`src/core/schema/verify_lanes.d/G7.json`; the old
 `tools/identity_lanes/bayes.py` is deleted): `bayes-nuts` and `bayes-hmc-rwm` (both sides: the GPU column must equal the CPU
 column word for word) and `bayes-diagnostics` (one-sided, CPU). Light fixtures: 2 to 4 chains, 40 warmup iterations
-(one Stan window), 16 to 40 kept draws. Sabotage arms: `bayes/sabotage/*.patch` (rows in
+(one Stan window), 16 to 40 kept draws. Sabotage arms: `src/bayes/sabotage/*.patch` (rows in
 `tools/identity_lanes/coverage_sabotage.tsv`).
 
 ## The comparison to make when it is measured (not run here)
@@ -90,7 +90,7 @@ Correctness against the field's references, at pinned settings (not bit equality
   error (MCSE), and ArviZ's ess_bulk and r_hat; compare the mean tree depth and divergence counts.
 - **Stan (CmdStan 2.35)**, `adapt delta=0.8`, `max_depth=10`, `metric=diag_e`, the same models in Stan, 4 chains,
   1000 + 1000: the same comparisons; the warmup schedule matches Stan's windows exactly
-  (`bayes/schedule.mojo`), so the tuned step sizes should be of the same size.
+  (`src/bayes/schedule.mojo`), so the tuned step sizes should be of the same size.
 - **ArviZ 0.12** `rhat`, `ess` (bulk, tail, mean, sd, median), `mcse` (mean, sd) on stored draws: agreement to about
   1e-6 relative (ArviZ forms the autocovariance by FFT; ours lag by lag; the rank normalization uses AS241 in
   float64).
@@ -102,5 +102,5 @@ Correctness against the field's references, at pinned settings (not bit equality
 User models through a `mojolearn.ops` Program with the tree's autograd: the per-thread chain body cannot call the
 Program executor (a Program is a host-driven sequence of launches over Session tensors). It needs a batched-chain
 driver: positions of all chains as one (chains, d) tensor, each leapfrog step a forward and backward of the Program
-over it, the accept and tree decisions in small kernels between them. That is its own design; it can reuse `bayes/schedule.mojo`, the dual averaging and Welford
-bodies and the stream adapter `bayes/stream.mojo` unchanged.
+over it, the accept and tree decisions in small kernels between them. That is its own design; it can reuse `src/bayes/schedule.mojo`, the dual averaging and Welford
+bodies and the stream adapter `src/bayes/stream.mojo` unchanged.

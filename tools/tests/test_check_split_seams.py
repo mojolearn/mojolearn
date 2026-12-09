@@ -13,7 +13,8 @@ import check_split_seams as seams  # noqa: E402
 
 
 def put(root, rel, text):
-    path = root / rel
+    # a source module is import-root-relative and lives under src/ (2026-12-09); the unit map stays at tools/ops/
+    path = root / rel if rel.startswith("tools/") else root / "src" / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
 
@@ -193,7 +194,7 @@ def test_a_seam_named_count_that_is_no_seam_shares_an_id_freely(tmp_path):
 
 def test_a_docstring_that_quotes_a_compare_is_no_answer(tmp_path):
     tree(tmp_path, beta_answers=())
-    path = tmp_path / "fb/admit_beta.mojo"
+    path = tmp_path / "src/fb/admit_beta.mojo"
     path.write_text(path.read_text().replace(
         "def admit_beta_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:\n",
         "def admit_beta_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:\n"
@@ -206,7 +207,7 @@ def test_an_answer_handed_on_to_another_module_is_followed(tmp_path):
     # beta's answer module answers nothing itself and hands the seam to fc/admit_more.mojo's answer
     tree(tmp_path, beta_answers=())
     put(tmp_path, "fc/admit_more.mojo", answer_module("more_shape", "admit_more_answer", ("SEAM_B",)))
-    path = tmp_path / "fb/admit_beta.mojo"
+    path = tmp_path / "src/fb/admit_beta.mojo"
     text = "from fc.admit_more import admit_more_answer\n" + path.read_text()
     path.write_text(text.replace("    return False\n", "    return admit_more_answer(seam, aa, na, pp, np)\n"))
     problems = problems_of(tmp_path)
@@ -217,14 +218,14 @@ def test_an_answer_handed_on_to_another_module_is_followed(tmp_path):
 
 def test_a_seam_call_it_cannot_read_is_a_problem(tmp_path):
     tree(tmp_path)
-    path = tmp_path / "capi/split/front/core/seam_admit.mojo"
+    path = tmp_path / "src/capi/split/front/core/seam_admit.mojo"
     path.write_text(path.read_text() + "\n\ndef seam_odd() raises:\n    _ = split_unit_seam(SPLIT_UNIT_BETA)\n")
     assert any("cannot be read" in p and "seam_odd" in p for p in problems_of(tmp_path))
 
 
 def test_a_gate_whose_single_form_is_missing_is_a_problem(tmp_path):
     tree(tmp_path)
-    (tmp_path / "core/seam_admit.mojo").write_text("# no dispatch here\n")
+    (tmp_path / "src/core/seam_admit.mojo").write_text("# no dispatch here\n")
     assert any("has no function seam_admit_shape" in p for p in problems_of(tmp_path))
 
 

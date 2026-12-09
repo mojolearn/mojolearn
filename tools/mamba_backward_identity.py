@@ -16,12 +16,12 @@ import sys
 
 
 SOURCE_PATHS = (
-    "mamba/__init__.mojo", "mamba/checks", "mamba/impl",
-    "checks/native_tests/fixtures/mamba/gen_corpus.py", "checks/__init__.mojo",
-    "checks/numerics.mojo", "checks/kernel_matrix.mojo",
-    "checks/kernel_matrix_gemm.mojo",
-    "core/__init__.mojo", "core/identity_trace.mojo",
-    "gemm/__init__.mojo", "gemm/checks", "pixi.toml", "pixi.lock",
+    "src/mamba/__init__.mojo", "src/mamba/checks", "src/mamba/impl",
+    "src/checks/native_tests/fixtures/mamba/gen_corpus.py", "src/checks/__init__.mojo",
+    "src/checks/numerics.mojo", "src/checks/kernel_matrix.mojo",
+    "src/checks/kernel_matrix_gemm.mojo",
+    "src/core/__init__.mojo", "src/core/identity_trace.mojo",
+    "src/gemm/__init__.mojo", "src/gemm/checks", "pixi.toml", "pixi.lock",
     "tools/mamba_backward_certify.sh", "tools/mamba_backward_identity.py",
     "tools/mamba_gradient_oracle.py", "tools/with_identical_mode.sh",
     "tools/mamba3_backward_arithmetic.py", "tools/mamba3_join_diagnostics.py",

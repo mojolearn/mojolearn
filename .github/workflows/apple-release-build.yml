@@ -107,7 +107,8 @@ jobs:
           cache: true
           # one writer (the host library's job): every other macOS job restores the environment it saved
           cache-write: ${{ matrix.target == 'host' }}
-          environments: default
+          # pkg: LIEF for the OWNED HOST MATH stage of every identical library (tools/ops/host_math.py; lane host-math)
+          environments: default pkg
       - name: The machine
         run: |
           mkdir -p out
@@ -163,7 +164,8 @@ jobs:
           run-install: true
           cache: true
           cache-write: false
-          environments: default
+          # pkg: LIEF for the OWNED HOST MATH stage of the bundled runtime libraries (capi_wheel.py pack)
+          environments: default pkg
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: apple-lib-*

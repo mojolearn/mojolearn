@@ -37,7 +37,8 @@ from adapter_templates import names
 from adapter_templates import plan
 
 LANG = "mojo"
-OUT = "mojo_api/estimators_generated.mojo"
+# repository-relative (gen_adapters.py writes REPO / key): the Mojo adapter tree is under src/ since 2026-12-09
+OUT = "src/mojo_api/estimators_generated.mojo"
 
 # manifest value type -> (Mojo type, named-value helper of mojo_api/member.mojo)
 VALUE_TYPES = {
@@ -1466,7 +1467,7 @@ def construct_left(estimators, conformance):
     return left
 
 
-FUNCTIONS_OUT = "mojo_api/functions_generated.mojo"
+FUNCTIONS_OUT = "src/mojo_api/functions_generated.mojo"
 
 
 def mojo_constant(c):
@@ -1607,7 +1608,7 @@ def functions_text(plans):
 # straight-line code: the values, the arrays as typed list literals, the expectations), so no case data is parsed at
 # run time.
 
-FUNCTION_CASES_OUT = "mojo_api/function_conformance_generated.mojo"
+FUNCTION_CASES_OUT = "src/mojo_api/function_conformance_generated.mojo"
 MOJO_ARRAY = {"F32": ("Float32", "f32", "DType.float32"), "F64": ("Float64", "f64", "DType.float64"),
               "I32": ("Int32", "i32", None), "I64": ("Int64", "i64", None)}
 
@@ -2259,7 +2260,7 @@ def split_cases_text(conformance, estimators):
 
 #: ABI 12 (lane CORE-VERIFY): the Mojo adapter's verify (core-side: it calls the core verify directly, as the C library's
 #: mojolearn_verify_run does, and reads its RESULT through core/result_store.mojo)
-VERIFY_OUT = "mojo_api/verify_generated.mojo"
+VERIFY_OUT = "src/mojo_api/verify_generated.mojo"
 
 
 def verify_text(verify):

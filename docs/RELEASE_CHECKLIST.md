@@ -25,7 +25,7 @@ CHANGELOG entry (`## <version>`) first: the prose is the releaser's, and a missi
 
 | step | what it does |
 |---|---|
-| freeze-version | every version source (`capi/VERSION.txt`, `capi/mojolearn_api.json` `package_version`, the adapter's `__version__`) says `<version>` and `tools/ops/check_versions.py` finds every other place agreeing; else edited, the generators run (`tools/ops/gen_member_schema.py`, then `tools/ops/gen_adapters.py` for every language) and the Rust / Julia / R / C++ manifests set (`check_versions.py --write`) |
+| freeze-version | every version source (`src/capi/VERSION.txt`, `src/capi/mojolearn_api.json` `package_version`, the adapter's `__version__`) says `<version>` and `tools/ops/check_versions.py` finds every other place agreeing; else edited, the generators run (`tools/ops/gen_member_schema.py`, then `tools/ops/gen_adapters.py` for every language) and the Rust / Julia / R / C++ manifests set (`check_versions.py --write`) |
 | freeze-changelog | `CHANGELOG.md` has `## <version>` |
 | freeze-commit | the files above committed if they changed, pushed; HEAD frozen as the source commit (clean tree) |
 | native-checks | `.github/workflows/native-checks.yml` (suite=checks, the CPU column) on the free GitHub runners for the frozen commit (`tools/release_native_checks.py`): dispatched once, each rerun looks once; nothing is published with a failing or missing check (AGENTS.md "Correctness nets") |
@@ -49,7 +49,7 @@ orchestrator (`tools/cpu_central.sh up`, `tools/nvidia_central.sh up 1`, `tools/
 ## The release's one verification: the core verify on every device (2026-12-08)
 
 Andrew, 2026-12-08: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE" (AGENTS.md
-"The old Python-only code is not used"). The release's one verification is the core verify (`core/core_verify.mojo`,
+"The old Python-only code is not used"). The release's one verification is the core verify (`src/core/core_verify.mojo`,
 reached through the C library) on each device, and nothing else. Every column verifies the library the release ships,
 from the release build; nothing is built on this machine or on a gate box. The columns, the ledger and the box job are
 one module, `tools/release_core_columns.py`.
@@ -64,7 +64,7 @@ one module, `tools/release_core_columns.py`.
 
 - The CPU column (`build-linux`): a lane it reports OWED (no recorded reference) or DIFFERS HOLDS the release: record
   the references from that evidence document (`python3 tools/ops/gen_verify_table.py --record <core-verify.json>`),
-  commit `core/verify_references.json` and `core/verify_table.mojo`, `--refreeze` (every library compiles the
+  commit `src/core/verify_references.json` and `src/core/verify_table.mojo`, `--refreeze` (every library compiles the
   references in, so they must be the frozen source's own CPU digests). Nothing is rented before it passes.
 - The admission (`admit`): `tools/ops/core_verify_admit.py --version <v> --report cpu=... --report metal=... --report
   cuda=... --report ptx=... --report hip=... --out admit.json` (format `mojolearn.core-verify-admit.v1`: every

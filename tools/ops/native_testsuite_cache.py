@@ -119,7 +119,10 @@ class Sources:
 
     def __init__(self, repo: Path, roots: list[Path]):
         self.repo = repo
-        self.graph = check_sources.SourceGraph(repo)
+        # the Mojo import root (2026-12-09, the move under src/): imports resolve under it, and a file is keyed by its
+        # import-root-relative path, as before the move
+        self.src = repo / "src"
+        self.graph = check_sources.SourceGraph(self.src, also=(repo,))  # bench/ at the repository root (-I .)
         self.graph.parse_all(roots)
         self.memo: dict[Path, tuple[frozenset, tuple]] = {}
 
@@ -141,10 +144,11 @@ class Sources:
     def hashes(self, files) -> dict[str, str]:
         files = sorted(files)
         self.graph.hash_files(files)
-        return {str(p.relative_to(self.repo)): self.graph.hashes[p] for p in files}
+        return {str(p.relative_to(self.src) if p.is_relative_to(self.src) else p.relative_to(self.repo)): self.graph.hashes[p]
+                for p in files}
 
     def tree(self) -> str:
-        return key_of(self.hashes(Path(p).resolve() for p in bincache.tree_sources(self.repo)))
+        return key_of(self.hashes(Path(p).resolve() for p in bincache.tree_sources(self.src)))
 
 
 def toolchain_fields(repo: Path, flags: list[str]) -> dict | None:

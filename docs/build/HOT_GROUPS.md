@@ -9,9 +9,9 @@ compiler-limited groups selectively instead of a wholesale regroup.
 **A record, not a procedure.** The merged binding groups, the host and family-door groups and their build scripts
 that sections 1, 2 and 4 to 11 measure and split were deleted with the old Python package (`bindings/`, last held at
 216b2387dc); those sections stay as the measurements they were. Section 3, the guard split, describes files that
-exist: the guard modules `core/six_lane_experiment_guards.mojo` and `core/experiment_guards_<family>.mojo`, checked
+exist: the guard modules `src/core/six_lane_experiment_guards.mojo` and `src/core/experiment_guards_<family>.mojo`, checked
 by `tools/experiment_guards.py`. The product is now one C library built by `tools/ops/capi_build.sh` and split
-into compile units by `tools/ops/capi_split.py` (`capi/split/`); see docs/build/COMPILE_CLOSURES.md.
+into compile units by `tools/ops/capi_split.py` (`src/capi/split/`); see docs/build/COMPILE_CLOSURES.md.
 
 Scripts and raw outputs: `~/mojolearn-evidence/split-hot-groups-notes/` (collect_receipts.py, group_table.py,
 host_clusters.py, define_reach*.py, split_guards2.py, write_modules.py, edit_bindings.py, history_attrib2.py,
@@ -81,26 +81,26 @@ the big member, yet every change to the big member's 391 / 626 own files recompi
 
 ## 3. The guard split (implemented)
 
-`core/six_lane_experiment_guards.mojo` (476 body lines, 348 asserts, 142 TOMBSTONE lines) was in every group's
-closure through `checks/numerics.mojo` and changed in 204 commits since 2026-10-04. It is now nine modules:
+`src/core/six_lane_experiment_guards.mojo` (476 body lines, 348 asserts, 142 TOMBSTONE lines) was in every group's
+closure through `src/checks/numerics.mojo` and changed in 204 commits since 2026-10-04. It is now nine modules:
 
 | module | body lines | bindings that import it | Linux groups reached (of 11) | macOS groups (of 15) | guard commits since 10-04 now in it |
 |---|---:|---:|---:|---:|---:|
-| `core/six_lane_experiment_guards.mojo` (shared) | 70 | 81 (via `checks/numerics.mojo`) | 11 | 15 | 21 |
-| `core/experiment_guards_neural.mojo` | 235 | 19 | 4 | 5 | 54 |
-| `core/experiment_guards_cluster.mojo` | 60 | 15 | 3 | 4 | 32 |
-| `core/experiment_guards_linear.mojo` | 51 | 11 | 4 | 5 | 27 |
-| `core/experiment_guards_trees.mojo` | 42 | 9 | 2 | 3 | 30 |
-| `core/experiment_guards_decomposition.mojo` | 39 | 3 | 2 | 2 | 19 |
-| `core/experiment_guards_base.mojo` | 23 | 10 | 4 | 5 | 13 |
-| `core/experiment_guards_series.mojo` | 17 | 7 | 2 | 3 | 8 |
-| `core/experiment_guards_kernel.mojo` | 10 | 7 | 2 | 2 | 5 |
+| `src/core/six_lane_experiment_guards.mojo` (shared) | 70 | 81 (via `src/checks/numerics.mojo`) | 11 | 15 | 21 |
+| `src/core/experiment_guards_neural.mojo` | 235 | 19 | 4 | 5 | 54 |
+| `src/core/experiment_guards_cluster.mojo` | 60 | 15 | 3 | 4 | 32 |
+| `src/core/experiment_guards_linear.mojo` | 51 | 11 | 4 | 5 | 27 |
+| `src/core/experiment_guards_trees.mojo` | 42 | 9 | 2 | 3 | 30 |
+| `src/core/experiment_guards_decomposition.mojo` | 39 | 3 | 2 | 2 | 19 |
+| `src/core/experiment_guards_base.mojo` | 23 | 10 | 4 | 5 | 13 |
+| `src/core/experiment_guards_series.mojo` | 17 | 7 | 2 | 3 | 8 |
+| `src/core/experiment_guards_kernel.mojo` | 10 | 7 | 2 | 2 | 5 |
 
 - **Who imports what.** Each guard module exports `<FAMILY>_GUARDS_OK` and is a leaf (`std` imports only). The
   bindings that imported and asserted them were deleted with the old Python package. Since 2026-12-09 (lane
-  lost-mechanisms) the C library asserts them: `capi/mojolearn_core_capi.mojo` asserts every module's constant in
+  lost-mechanisms) the C library asserts them: `src/capi/mojolearn_core_capi.mojo` asserts every module's constant in
   `mojolearn_core_abi_version` (the single library and every split front), and each split unit root
-  (`capi/split/unit_*.mojo`) asserts the shared one and its families' in its `mjunit_*` entry, so a removed or illegal
+  (`src/capi/split/unit_*.mojo`) asserts the shared one and its families' in its `mjunit_*` entry, so a removed or illegal
   define is refused in every build, at compile time. `tools/experiment_guards.py roots` (merge check `guards`) fails
   when a module is asserted by no root. `tools/six_lane_grid.py` also reads them as files.
 - **Placement** (`split_guards2.py`; per entry in docs/build/guard_split.json): an entry whose defines are read in
@@ -116,13 +116,13 @@ closure through `checks/numerics.mojo` and changed in 204 commits since 2026-10-
   `tools/test_experiment_guards.py`): the 360 code lines appear exactly once (sorted-line sha256 b090fc25...ceb
   before and after), all 116 comment lines appear (sorted unique sha256 0f05de92...876 before and after), every
   module keeps the old relative order, 348 asserts before and after.
-- **Old references.** `docs/TOMBSTONES.md` entries cite `core/six_lane_experiment_guards.mojo:<line>`; those entries are
+- **Old references.** `docs/TOMBSTONES.md` entries cite `src/core/six_lane_experiment_guards.mojo:<line>`; those entries are
   permanent and are not rewritten. docs/build/guard_split.json maps every line of the pre-split file (9ee5208756)
   to its module. The procedure texts that name the old file (CLAUDE.md step 4 of "Deleting an experiment",
   docs/TOMBSTONES.md lines 17 and 28) are the owner's to update: a refusal now goes in the family module
   (`python3 tools/experiment_guards.py files` lists them), a cross-family one in the shared file.
 - **New refusals** go in the family module of the code they guard (`python3 tools/experiment_guards.py files` lists
-  them), a refusal shared across families in `core/six_lane_experiment_guards.mojo`.
+  them), a refusal shared across families in `src/core/six_lane_experiment_guards.mojo`.
 
 History, attributed line by line (`history_attrib2.py`: each commit's added lines, located in today's modules;
 31 commits whose lines were later rewritten are counted as shared): of 204 guard commits, 138 would have touched
@@ -200,7 +200,7 @@ reach:
   `_mojolearn_runtime_family_host` as `trees_native_call` and `family_native_call`. The classical door hands them the
   caller's own argument tuple (`PyObject_Call` of the entry, no Python frame), so the steps, their order, the contexts
   and the error mapping are the ones it ran before. Import setup retains the two entries in the classical connection
-  context (`bindings/mojolearn/_native_classical_bridge.py` `_classical_doors`); `core/classical_door_routes.mojo`
+  context (`bindings/mojolearn/_native_classical_bridge.py` `_classical_doors`); `src/core/classical_door_routes.mojo`
   (a leaf) names which operations go where, so `family_native` and `trees_public_native` left the classical compile.
 - The other entries moved as they were: the same function under the same name. The tokenizer host keeps a native
   refusal under every moved name (`runtime_classical_unavailable_c`, the 0.8.60 classical precedent), and
@@ -341,8 +341,8 @@ compiled calls, and nothing is looked up at run time that was not before.
 
 `classical_native_call` forwards a composition operation to `context["classical_composition_door"]` exactly as it
 forwards the tree and family operations; which operation is one is a range test on its leaf code
-(`core/classical_door_routes.mojo`); for the `trees_*` composition leaves it is run once, when the operation table
-is built, and stored in its `doors` column (`core/native_operation_codes.mojo`), which the classical door and the
+(`src/core/classical_door_routes.mojo`); for the `trees_*` composition leaves it is run once, when the operation table
+is built, and stored in its `doors` column (`src/core/native_operation_codes.mojo`), which the classical door and the
 composition door read on a call.
 IterativeImputer and RFE call `prep_composition_native_call`, resolved once at
 import (`bindings/mojolearn/_native_prep_encode_bridge.py` `connect_composition`). DART and RandomTreesEmbedding share
@@ -375,7 +375,7 @@ estimator-argument step and the cluster refusal are the text that ran in the one
 
 `classical_native_call` forwards a `family_*` operation to `context["classical_<family>_door"]` exactly as it forwards
 the tree and composition operations. The door of every operation is resolved once per process, when the operation
-table is filled, into its `doors` column (`core/native_operation_codes.mojo` `OP_DOOR_*`, `family_route_door`); a
+table is filled, into its `doors` column (`src/core/native_operation_codes.mojo` `OP_DOOR_*`, `family_route_door`); a
 call reads that one word, which replaces the route read and compares and the tree leaf's range tests. A `family_*`
 name the table does not hold goes to the door its prefix names, for that owner's own unknown-operation text.
 
@@ -404,9 +404,9 @@ character for character, under the same Python-visible entry names; only the rea
 | IsolationForest | `_mojolearn_svm`, `_mojolearn_svm_host` (kernel) | `_mojolearn_iforest` (`_mojolearn_native_trees`), `_mojolearn_iforest_host` (`_mojolearn_native_forest_host`), trees | as before: neither binding is a `darwin_metal1` member |
 | single linkage (AgglomerativeClustering's Boruvka route) | `_mojolearn_solver`, `_mojolearn_solver_host` (linalg) | `_mojolearn_linkage` (`_mojolearn_native_cluster`), `_mojolearn_linkage_host` (`_mojolearn_native_cluster_host`), cluster | as before |
 
-The host code moved with them: `isolation_forest/iforest_host_impl.mojo`, `iforest_host_binding_run.mojo`,
-`forest_io_host.mojo`, `iforest_binding_run.mojo` (out of `svm/`), `hierarchy/linkage_fit_host_impl.mojo` (out of
-`solver/`). The svm and solver host bindings' `_index` helpers are leaves both twins import
+The host code moved with them: `src/isolation_forest/iforest_host_impl.mojo`, `iforest_host_binding_run.mojo`,
+`forest_io_host.mojo`, `iforest_binding_run.mojo` (out of `src/svm/`), `src/hierarchy/linkage_fit_host_impl.mojo` (out of
+`src/solver/`). The svm and solver host bindings' `_index` helpers are leaves both twins import
 (`bindings/host_index_unpack.mojo`, `bindings/host_solver_index_unpack.mojo`). The entries are published under the same
 (tier, vendor) keys, and the process state they use is named SharedSlots (the resident forest stores, the entry and
 member tables, the solver DeviceContext slot the linkage launches on), so nothing is held per binary. The trees and
@@ -420,11 +420,11 @@ Lane binding-split-2 (2026-11-28) split `_mojolearn_estimators` and `_mojolearn_
 | PCA, TruncatedSVD (and the PCA / TruncatedSVD member entry) | `_mojolearn_estimators`, `_mojolearn_estimators_host` (linear) | `_mojolearn_decomp` (`_mojolearn_native_decomp`), `_mojolearn_decomp_host` (`_mojolearn_native_x_decomp_host`), decomp | as before: `darwin_metal1` members, as the estimators binding is |
 | DBSCAN, KernelDensity, the labeled-reference queries of DBSCAN and AgglomerativeClustering (and their member entries) | `_mojolearn_estimators`, `_mojolearn_estimators_host` (linear) | `_mojolearn_density` (`_mojolearn_native_cluster`), `_mojolearn_density_host` (`_mojolearn_native_cluster_host`), cluster | as before |
 
-The host bodies left `glm/estimators_host_impl.mojo` (which compiled every family's host body into each binding that
-imported one) for `decomposition/decomp_host_impl.mojo` and `dbscan/density_host_impl.mojo`; `_positive` for
-`core/estimators_host_positive.mojo`; the estimators host's `_index` for `bindings/host_estimators_index_unpack.mojo`.
+The host bodies left `src/glm/estimators_host_impl.mojo` (which compiled every family's host body into each binding that
+imported one) for `src/decomposition/decomp_host_impl.mojo` and `src/dbscan/density_host_impl.mojo`; `_positive` for
+`src/core/estimators_host_positive.mojo`; the estimators host's `_index` for `bindings/host_estimators_index_unpack.mojo`.
 Both new device bindings launch on the estimators binding's named DeviceContext slot
-("MojolearnEstimatorsContext*V3", `decomposition/mojolearn_decomp_run.mojo`, `dbscan/mojolearn_density_run.mojo`), and
+("MojolearnEstimatorsContext*V3", `src/decomposition/mojolearn_decomp_run.mojo`, `src/dbscan/mojolearn_density_run.mojo`), and
 `estimators_store_v1` is exported by the estimators and density bindings over the one named store. The estimators host
 binding's saved-model copies (the scalers' transforms, `cd_predict`, the kernel methods' predict and transforms) are
 deleted: the preprocessing, solver and kernel methods host bindings ship and serve the same entries. The decomp device
@@ -440,31 +440,31 @@ Lane binding-split-3 (2026-11-28) split `_mojolearn_metrics` and `_mojolearn_met
 Two bindings, not one: the spectral lanes never execute UMAP, and UMAP calls no entry of the spectral binding (its
 spectral start compiles the spectral kernels it needs into its own binary). The metrics bindings keep the cluster
 label-pair table (`_publish_cluster_ops`, the half of `_publish_umap_ops` that was not UMAP's) and `umap_numeric_mode` as
-a tier read-back alias. The resident store both members share (`metrics/metrics_store.mojo`) stays one named slot on
+a tier read-back alias. The resident store both members share (`src/metrics/metrics_store.mojo`) stays one named slot on
 the metrics DeviceContext slot ("MojolearnMetricsContext*V3"); both new device bindings publish it under the same
 (tier, vendor) key with the shared table's entry, so the second publication is the idempotent repeat
-`core/entry_table.mojo` accepts. The metrics host's `_index` is the leaf `bindings/host_metrics_index_unpack.mojo`; each
+`src/core/entry_table.mojo` accepts. The metrics host's `_index` is the leaf `bindings/host_metrics_index_unpack.mojo`; each
 host binding's sabotage probe answers for its own oracles.
 
 Lane metrics-split-1 (2026-11-28) took the estimators' score part out of the same two bindings:
 
 | entries | was | now (merged file, release family) | kernels' compile flags |
 |---|---|---|---|
-| `accuracy_score`, `accuracy_score_weighted`, `r2_score`, `r2_score_weighted` (the estimators' `score()`), the native R^2 table (`core/metrics_entry_table.mojo`) | `_mojolearn_metrics`, `_mojolearn_metrics_host` (metrics) | `_mojolearn_score` (`_mojolearn_native_score`), `_mojolearn_score_host` (`_mojolearn_native_score_host`), shared | the metrics binding's (a `darwin_metal1` member; the host column's `build_host_family.sh`) |
+| `accuracy_score`, `accuracy_score_weighted`, `r2_score`, `r2_score_weighted` (the estimators' `score()`), the native R^2 table (`src/core/metrics_entry_table.mojo`) | `_mojolearn_metrics`, `_mojolearn_metrics_host` (metrics) | `_mojolearn_score` (`_mojolearn_native_score`), `_mojolearn_score_host` (`_mojolearn_native_score_host`), shared | the metrics binding's (a `darwin_metal1` member; the host column's `build_host_family.sh`) |
 
 Every estimator family's hub imports `bindings/mojolearn/_metrics_common.py`, which connected the whole metrics binding
 for these four entries and the R^2 table it published; it now connects the score binding, and the metric functions'
 owner (`_metrics_door.py`) connects `_mojolearn_metrics` itself. The four Python entries are one body for both bindings
 on each column (`bindings/score_entries_pack.mojo`, `bindings/score_entries_host_pack.mojo`; `_want` is the leaf
 `bindings/metrics_params_unpack.mojo`); the metrics bindings still register them for `mojolearn.metrics`. The R^2 table
-is published by the score bindings only: `core/entry_table.mojo` refuses a second publication of a key with other
+is published by the score bindings only: `src/core/entry_table.mojo` refuses a second publication of a key with other
 endpoints, and its native readers (the x_linear fold scores, the sequence scores, the members, the search RUN) are
 estimator paths. The score device binding launches on the metrics DeviceContext slot ("MojolearnMetricsContext*V3").
 Its kernels' host-list bodies (`accuracy_score_host`, `accuracy_score_weighted_host`, `r2_score_host`,
-`r2_score_weighted_host`, `regression_error_host`) left `metrics/estimator.mojo` for `metrics/score_estimator.mojo`
-and the address loads left `metrics/mojolearn_metrics_run.mojo` for `metrics/metrics_loads_run.mojo`, so the device
+`r2_score_weighted_host`, `regression_error_host`) left `src/metrics/estimator.mojo` for `src/metrics/score_estimator.mojo`
+and the address loads left `src/metrics/mojolearn_metrics_run.mojo` for `src/metrics/metrics_loads_run.mojo`, so the device
 score binding's source closure holds no other metric's kernel. The score host binding still compiles
-`metrics/host/metrics_oracle.mojo` and `metrics/host/classification_oracle.mojo` whole (DOUBT: a host oracle edit
+`src/metrics/host/metrics_oracle.mojo` and `src/metrics/host/classification_oracle.mojo` whole (DOUBT: a host oracle edit
 rebuilds it).
 The metric programs the score runs (accuracy's COUNT tail and the R^2 programs) are `_mojolearn_x_metrics`, one
 program runner executed whole by every estimator's score: lane audit-8 (2026-11-28) moved `_mojolearn_x_metrics` and
@@ -490,7 +490,7 @@ x_trees glue operations (`x_trees_leaf_numbering`, `x_trees_onehot_leaves`, appl
 
 ## 11. The 2026-11-29 nlme split: one family in four units by width and objective
 
-Lane nlme-light-1 (nlme/unit_abi.mojo; inventory ~/mojolearn-evidence/briefs-20261129/nlme-light-1-work/instantiations.md).
+Lane nlme-light-1 (src/nlme/unit_abi.mojo; inventory ~/mojolearn-evidence/briefs-20261129/nlme-light-1-work/instantiations.md).
 `_mojolearn_native_nlme` (identical, every GPU target) and `_mojolearn_native_nlme_host` did not compile inside a 15 GiB
 runner: the weight is instantiation (third-order jets of up to 120 lanes, every PK closed form inlined at every
 subject pass), at three derivative widths, with both objective variants in every backend, and the GPU binary also
@@ -504,8 +504,8 @@ compiled the whole host column for `device='cpu'`.
 | `_mojolearn_nlme_ext_laplace` / `_host` | MKX Laplace fit | 39% |
 
 The backends take the objective variant as a compile-time parameter (`NlmeHost[K, L]`, `NlmeDevice[K, L]`), so a unit
-compiles only its own. The door's route (nlme/route_*.mojo) runs the base unit directly and the others through each
-unit's one-entry table (core/entry_table.mojo), records, request and result passed by address and moved by swap (the
-cross-image heap form of checks/cross_image_heap). `device='cpu'` on a GPU installation runs the host units (the
+compiles only its own. The door's route (src/nlme/route_*.mojo) runs the base unit directly and the others through each
+unit's one-entry table (src/core/entry_table.mojo), records, request and result passed by address and moved by swap (the
+cross-image heap form of src/checks/cross_image_heap). `device='cpu'` on a GPU installation runs the host units (the
 GPU binary compiles no host body). bindings/mojolearn/_pmx_estimator.py loads every unit at import. No group has a
 recorded peak; each plans at its tier's largest row in `tools/release_github_build.py` until a build records it.

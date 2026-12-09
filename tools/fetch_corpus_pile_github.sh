@@ -24,7 +24,7 @@
 # on Debian or Ubuntu, else python's zstandard module. POSIX sh only.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-DIR="$ROOT/training/corpus/pile_github"
+DIR="$ROOT/src/training/corpus/pile_github"
 REVISION="3be90335b66f24456a5d6659d9c8d208c0357119"
 URL="https://huggingface.co/datasets/monology/pile-uncopyrighted/resolve/$REVISION/val.jsonl.zst"
 SOURCE_BYTES=338045152

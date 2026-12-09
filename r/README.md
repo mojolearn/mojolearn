@@ -1,19 +1,19 @@
 # Mojolearn for R
 
 Mojolearn is beta. `r/mojolearn/` is an R source package that uses the Mojolearn core through its flat C API
-(`capi/mojolearn_core.h`, the interface version the wrappers were generated for: `.onLoad` refuses any other;
+(`src/capi/mojolearn_core.h`, the interface version the wrappers were generated for: `.onLoad` refuses any other;
 library `libmojolearn_core`) and nothing else: no Python, no `reticulate`,
 no `Rcpp`, nothing from the Python adapter (`bindings/`). It is built the way every non-Python adapter is
-(capi/README.md "ADDING A LANGUAGE"):
+(src/capi/README.md "ADDING A LANGUAGE"):
 
 - a small hand-written RUNTIME, generic over estimators: `R/model.R` (R values to the core's named values,
   labels to class codes and back, S3 dispatch, save / restore) and `src/mojolearn_glue.c` (the `.Call` entry
   points `ml_abi_check`, `ml_new_named`, `ml_method`, `ml_fit`, `ml_call`, `ml_attribute`, `ml_shape`,
   `ml_save`, `ml_restore`, `ml_is_live`, `ml_free`: no entry names an estimator);
-- WRAPPERS GENERATED from `capi/mojolearn_api.json` by `python3 tools/ops/gen_adapters.py --lang r`:
+- WRAPPERS GENERATED from `src/capi/mojolearn_api.json` by `python3 tools/ops/gen_adapters.py --lang r`:
   `R/estimators_generated.R` (one constructor per estimator with the Python signature's names, order and
   defaults, and the data the runtime reads), `NAMESPACE`, and the conformance cases
-  `tests/testthat/helper-conformance_generated.R`. Never edit them; edit `core/schema/*.json` and run
+  `tests/testthat/helper-conformance_generated.R`. Never edit them; edit `src/core/schema/*.json` and run
   `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py`.
 
 No R file holds a default, a choice list, a value check, a word position or where an attribute is stored:
@@ -75,14 +75,14 @@ int reaches the core as an exact int64 (a whole double above 2**53 too); one out
 vector of other than one element is a tuple where the parameter takes one (`feature_range = c(2, 3)`). An NA, any
 other vector or a matrix is refused in R (it is not one value the core takes).
 
-INPUT ADMISSION is the library's (capi/README.md "Admission", the Python doors' words). The R side checks R
+INPUT ADMISSION is the library's (src/capi/README.md "Admission", the Python doors' words). The R side checks R
 TYPES only (numeric or logical matrix, or a data frame / tibble of double, integer or logical columns; a Date,
 date-time, list or integer64 column refused naming it; numeric vectors) and hands a classifier's labels to the core as they are (text packed once
 into one UTF-8 buffer; an NA label is refused by the glue, a value the core cannot see in text): the core encodes
 every label, text and numbers alike. Tables (R/frames.R): a fit from named columns keeps
 the names in the R model (the core's schema has no feature names) and a later call with a named table is
 reordered to them by name, a missing / unseen / repeated name refused; outputs keep the input's row names; a core
-NaN refusal of an input holding R's NA says so. THE TABLE X (capi/mojolearn_core.h "A TABLE X"): a data frame with
+NaN refusal of an input holding R's NA says so. THE TABLE X (src/capi/mojolearn_core.h "A TABLE X"): a data frame with
 character or factor columns is passed as ONE borrowed `mojolearn_table` (`MOJOLEARN_X_TABLE`), column by column, never
 made a matrix: double columns by pointer (integer and logical ones as doubles, R's NA kept NaN), a factor by its
 integer codes with `MOJOLEARN_COLUMN_ONE_BASED` (NA_integer_ missing; no code shifted) and its levels, a character
@@ -99,15 +99,15 @@ The core's members take dense row-major float32 (header, "DTYPES"); R holds colu
 integers. Per call:
 
 - X is passed AS IT IS (`MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR`): the core casts it ONCE into
-  row-major float32 with the Python door's cast (core/member_host_door.mojo `member_host_cast` over
-  core/admitted_input.mojo `admitted_cast_f32`, split over the host's cores; values are ROUNDED to float32 there). An integer matrix is made double in R first so that an NA
+  row-major float32 with the Python door's cast (src/core/member_host_door.mojo `member_host_cast` over
+  src/core/admitted_input.mojo `admitted_cast_f32`, split over the host's cores; values are ROUNDED to float32 there). An integer matrix is made double in R first so that an NA
   stays NaN (one R copy, integer matrices only).
 - A regressor's y (a vector, or Ridge's matrix of targets) and the sample weights are passed as R's doubles: the
   core casts them once (ABI 6); a classifier's numeric labels as R's doubles (the core encodes them); its text
   labels' int32 codes without a copy (R integers are int32).
 - Every OUTPUT is allocated by the glue as the R matrix or vector it becomes (doubles for float outputs and labels,
   integers for cluster numbers and codes) and WRITTEN BY THE CORE in R's dtype and column-major layout (ABI 6,
-  core/member_convert.mojo, once, over the host's cores): a predict, a transform, a fit output (KMeans' training
+  src/core/member_convert.mojo, once, over the host's cores): a predict, a transform, a fit output (KMeans' training
   labels for `fit_predict` / `kmeans_fit`), and `attribute()` (`centers()`, `coef()`). No copy is made in the glue.
 - `mojolearn_save_state()` copies each block's bytes once into a raw vector (`mojolearn_member_export` per block).
 - Complex arrays: R has only complex128, so a complex64 result comes back widened exactly (no rounding is added by
@@ -143,7 +143,7 @@ R >= 4.0, a C compiler and `testthat` (>= 3). From the repository root (`REPO`):
 ```
 cd "$REPO"
 pixi run capi-build                      # build/capi/libmojolearn_core.dylib (.so on Linux)
-export MOJOLEARN_CAPI_DIR="$REPO/capi"
+export MOJOLEARN_CAPI_DIR="$REPO/src/capi"
 export MOJOLEARN_LIB_DIR="$REPO/build/capi"
 export MOJOLEARN_RUNTIME_LIB_DIR="$REPO/.pixi/envs/default/lib"   # libKGENCompilerRTShared, libAsyncRTMojoBindings
 R CMD INSTALL r/mojolearn
@@ -165,10 +165,10 @@ runtime libraries) and writes `src/Makevars` from `src/Makevars.in`: `-I$MOJOLEA
 A GPU column: build its library (`pixi run capi-build --target sm_89 --mode identical` on Linux, `--target
 metal` on macOS) and install with `MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical` (or
 `--with-mojolearn-lib-name=...`): every model of the package then runs on that GPU, in that numeric mode
-(`mojolearn_column()` says which; capi/README.md "The libraries").
+(`mojolearn_column()` says which; src/capi/README.md "The libraries").
 
 The tests (`r/mojolearn/tests/testthat/`): the scaler and KMeans cases of
-`core/tests/core_member_smoke.mojo` (same data, same expected values and tolerances), an exactly
+`src/core/tests/core_member_smoke.mojo` (same data, same expected values and tolerances), an exactly
 solvable LinearRegression system and a closed-form Ridge, two RandomForest sanity cases, a
 column-major / row-major case (a non-square, non-symmetric X), the core's own refusal text for a wrong
 column count at transform / predict (scaler, KMeans, LinearRegression), 1,000 models created and

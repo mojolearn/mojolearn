@@ -18,7 +18,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 OPS = ROOT / "tools" / "ops"
-G8 = ROOT / "core" / "schema" / "verify_lanes.d" / "G8.json"
+G8 = ROOT / "src" / "core" / "schema" / "verify_lanes.d" / "G8.json"
 
 
 def _table():

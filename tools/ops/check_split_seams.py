@@ -53,6 +53,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 
 UNITS = "tools/ops/capi_units.json"
+#: the Mojo import root under the checkout (2026-12-09, the move under src/): every module path below and in the unit
+#: map is relative to it; the map itself stays at <checkout>/tools/ops
+SRC = "src"
 FAMILIES = "core/member_families.mojo"
 FAMILY_MAP = "core/seam_family_map.mojo"
 FRONT_SPLIT = "capi/split/front"
@@ -204,7 +207,7 @@ def module_file(root, dotted):
 def read_unit(args):
     """One unit's answers: {seam name: [module that answers it]}, the ranges, and problems."""
     root, unit, rel = args
-    root = Path(root)
+    root = Path(root)  # the import root (check passes it)
     path = root / rel
     if not path.is_file():
         return unit, {}, [], ["unit %s: root %s does not exist" % (unit, rel)]
@@ -370,9 +373,10 @@ def single_dispatch(root, single_rel, fn):
 
 def check(root=REPO):
     """(problems, cells): cells are dicts {seam, id, unit, via, where, answered_by, families}."""
-    root = Path(root)
+    repo = Path(root)
+    root = repo / SRC
     ids, problems = seam_ids(root)
-    m = json.loads((root / UNITS).read_text())
+    m = json.loads((repo / UNITS).read_text())
     units = m["units"]
     unit_of_family = {}
     for u in units:
@@ -524,7 +528,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     problems, cells = check(REPO)
     if args.table:
-        ids, _ = seam_ids(REPO)
+        ids, _ = seam_ids(REPO / SRC)
         Path(args.table).write_text(table_text(cells, ids))
     for p in problems:
         print("SPLIT-SEAMS " + p)

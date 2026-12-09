@@ -29,7 +29,7 @@ SCRIPT = """#!/bin/sh
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$here"
-if false; then pixi run mojo build -j 2 --emit shared-lib -I . -I bindings bindings/_mojolearn_fake.mojo -o x; fi
+if false; then pixi run mojo build -j 2 --emit shared-lib -I src -I . -I bindings bindings/_mojolearn_fake.mojo -o x; fi
 [ -z "${BINCACHE_TEST_MARKER:-}" ] || echo ran >> "$BINCACHE_TEST_MARKER"
 : "${MOJOLEARN_BUILD_EXTRA_DEFINES:-}${MOJOLEARN_GEMM_ARM_TRIAL:-}${MOJOLEARN_COMPILE_JOBS:-2}"
 mkdir -p bindings/mojolearn/identical
@@ -42,14 +42,14 @@ echo built bindings/mojolearn/identical/_mojolearn_fake.so
 def make_repo(root):
     root = Path(root)
     (root / "bindings").mkdir(parents=True)
-    (root / "core").mkdir()
+    (root / "src" / "core").mkdir(parents=True)  # the Mojo import root (2026-12-09)
     (root / "bindings" / "build_fake.sh").write_text(SCRIPT)
     (root / "bindings" / "_mojolearn_fake.mojo").write_text(
         '"""A docstring that says\nfrom the kernel import nothing\n"""\n'
         "from std.os import getenv\nfrom core import (\n    a,\n    g,  # a module\n)\n")
-    (root / "core" / "a.mojo").write_text("from layout import TileTensor\nfn f(): pass\n")
-    (root / "core" / "g.mojo").write_text("fn g(): pass\n")
-    (root / "core" / "unrelated.mojo").write_text("fn u(): pass\n")
+    (root / "src" / "core" / "a.mojo").write_text("from layout import TileTensor\nfn f(): pass\n")
+    (root / "src" / "core" / "g.mojo").write_text("fn g(): pass\n")
+    (root / "src" / "core" / "unrelated.mojo").write_text("fn u(): pass\n")
     (root / "pixi.toml").write_text("[workspace]\n")
     (root / "pixi.lock").write_text(
         "      - conda: https://conda.modular.com/max/%s/mojo-compiler-1.0.0-release.conda\n" % PLAT)
@@ -71,27 +71,27 @@ class KeyTests(unittest.TestCase):
     def test_closure_follows_imports_and_parenthesized_names(self):
         src, rels = bc.source_digest(self.repo, self.repo / "bindings/build_fake.sh", [])
         self.assertEqual(src["scope"], "closure")
-        self.assertIn("core/a.mojo", rels)
-        self.assertIn("core/g.mojo", rels)          # from core import (a, g): both are modules
-        self.assertNotIn("core/unrelated.mojo", rels)
+        self.assertIn("src/core/a.mojo", rels)
+        self.assertIn("src/core/g.mojo", rels)          # from core import (a, g): both are modules
+        self.assertNotIn("src/core/unrelated.mojo", rels)
 
     def test_imported_symbol_does_not_alias_module_filename_case(self):
-        package = self.repo / "core"
+        package = self.repo / "src" / "core"
         (package / "__init__.mojo").write_text("from core.tape import Tape\n")
         (package / "tape.mojo").write_text("struct Tape: pass\n")
         entry = self.repo / "bindings/_mojolearn_fake.mojo"
         entry.write_text("from core import Tape\n")
         _, rels = bc.source_digest(self.repo, self.repo / "bindings/build_fake.sh", [])
-        self.assertIn("core/tape.mojo", rels)
-        self.assertNotIn("core/Tape.mojo", rels)
+        self.assertIn("src/core/tape.mojo", rels)
+        self.assertNotIn("src/core/Tape.mojo", rels)
         # This must also reject a mismatched directory on case-insensitive Macs.
-        self.assertFalse(bc.exact_source_file(self.repo / "Core/tape.mojo", self.repo))
+        self.assertFalse(bc.exact_source_file(self.repo / "src/Core/tape.mojo", self.repo))
 
     def test_each_input_moves_the_key(self):
         cases = {
             "toolchain": lambda: (self.repo / "pixi.lock").write_text(
                 "      - conda: https://conda.modular.com/max/%s/mojo-compiler-1.0.1-release.conda\n" % PLAT),
-            "imported source": lambda: (self.repo / "core/a.mojo").write_text("from layout import T\nfn f(): return\n"),
+            "imported source": lambda: (self.repo / "src/core/a.mojo").write_text("from layout import T\nfn f(): return\n"),
             "build script": lambda: (self.repo / "bindings/build_fake.sh").write_text(SCRIPT + "true\n"),
         }
         for name, mutate in cases.items():
@@ -150,7 +150,7 @@ class KeyTests(unittest.TestCase):
         env = {"MOJOLEARN_COMMIT": "abc", "MOJOLEARN_IDENTITY_VENDOR_LABEL": "x", "MOJOLEARN_BINCACHE": "1",
                "MOJOLEARN_SKIP_BUILD_GATE": "1", "HOME": "/elsewhere"}
         self.assertEqual(bc.key_of(fields(self.repo, env)), self.base)
-        (self.repo / "core/unrelated.mojo").write_text("fn u(): return 1\n")
+        (self.repo / "src/core/unrelated.mojo").write_text("fn u(): return 1\n")
         (self.repo / "README.md").write_text("docs\n")
         self.assertEqual(bc.key_of(fields(self.repo)), self.base)
 
@@ -166,21 +166,21 @@ class KeyTests(unittest.TestCase):
         self.assertNotEqual(bc.key_of(fields(self.repo)), k)
 
     def test_unresolvable_import_widens_the_v1_key_and_fails_the_closure_key(self):
-        (self.repo / "core/a.mojo").write_text("from nowhere.at_all import thing\n")
+        (self.repo / "src/core/a.mojo").write_text("from nowhere.at_all import thing\n")
         # v1 (kept verifiable): the whole tree.
         src, rels = bc.source_digest(self.repo, self.repo / "bindings/build_fake.sh", [])
         self.assertEqual(src["scope"], "tree")
-        self.assertIn("core/unrelated.mojo", rels)
+        self.assertIn("src/core/unrelated.mojo", rels)
         k = bc.key_of(bc.key_fields(self.repo, self.repo / "bindings/build_fake.sh", [], {}, "i",
                                     dev_arch="x", os_info=dict(OS), rule="v1"))
-        (self.repo / "core/unrelated.mojo").write_text("fn u(): return 2\n")
+        (self.repo / "src/core/unrelated.mojo").write_text("fn u(): return 2\n")
         self.assertNotEqual(bc.key_of(bc.key_fields(self.repo, self.repo / "bindings/build_fake.sh", [], {}, "i",
                                                     dev_arch="x", os_info=dict(OS), rule="v1")), k)
         # closure-v2: no fallback, a loud error naming the import and its file.
         with self.assertRaises(bc.UnresolvedImport) as caught:
             fields(self.repo)
         self.assertEqual(caught.exception.module, "nowhere.at_all")
-        self.assertEqual(caught.exception.importer, "core/a.mojo")
+        self.assertEqual(caught.exception.importer, "src/core/a.mojo")
         self.assertIn("nowhere.at_all", str(caught.exception))
 
     def test_unread_and_per_run_variables_do_not_move_the_key(self):
@@ -888,9 +888,9 @@ class ExplainSeedHotTests(unittest.TestCase):
         self.assertEqual(rows[-1][2], "hit")
         # an edit: explain names the changed closure file
         (self.repo / self.OUT).unlink()
-        (self.repo / "core/a.mojo").write_text("from layout import TileTensor\nfn f(): return\n")
+        (self.repo / "src/core/a.mojo").write_text("from layout import TileTensor\nfn f(): return\n")
         rc, line = self.explain(env)
-        self.assertTrue(line.startswith("compile: closure changed: core/a.mojo"), line)
+        self.assertTrue(line.startswith("compile: closure changed: src/core/a.mojo"), line)
 
     def test_hot_only_route_caches_on_the_box_without_a_map(self):
         hot = self.base / "hot"
@@ -907,7 +907,7 @@ class ExplainSeedHotTests(unittest.TestCase):
         self.assertEqual([r[2] for r in rows], ["miss+built-not-uploaded:no-slot", "hot-hit"])
 
     def test_explain_reports_an_unresolved_import_and_exits_3(self):
-        (self.repo / "core/a.mojo").write_text("from nowhere.at_all import thing\n")
+        (self.repo / "src/core/a.mojo").write_text("from nowhere.at_all import thing\n")
         rc, line = self.explain(self.env(MOJOLEARN_BINCACHE_DIR=str(self.base / "c")))
         self.assertEqual(rc, 3)
         self.assertIn("nowhere.at_all", line)

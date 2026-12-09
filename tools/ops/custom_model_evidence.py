@@ -433,7 +433,7 @@ def cmd_run(args):
         d.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     path = str(ROOT / "python_capi") + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-    env.update(MOJOLEARN_CAPI_DIR=str(ROOT / "capi"), MOJOLEARN_LIB_DIR=str(libdir),
+    env.update(MOJOLEARN_CAPI_DIR=str(ROOT / "src" / "capi"), MOJOLEARN_LIB_DIR=str(libdir),
                MOJOLEARN_RUNTIME_LIB_DIR=str(rtdir), MOJOLEARN_LIB_NAME=libname, PYTHONPATH=path,
                MOJOLEARN_EVIDENCE_MODELS_DIR=str(models_dir))
     if er.run_cmd([sys.executable, "-c", "import numpy"], out / "logs" / "numpy.log", env) != 0:

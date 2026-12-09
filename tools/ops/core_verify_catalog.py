@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CATALOG = ROOT / "transformer" / "model_catalog.json"
+CATALOG = ROOT / "src" / "transformer" / "model_catalog.json"  # under the import root src/ (2026-12-09)
 
 
 def catalog_input(check, spec):

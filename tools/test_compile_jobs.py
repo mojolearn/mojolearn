@@ -64,7 +64,7 @@ def tooling_lines():
 
 def test_the_scan_reaches_beyond_tools_and_bindings():
     rels = {rel for rel, _ in tooling_files()}
-    for rel in ("tools/native_only_smoke.py", "ensemble/bench/rf_candidate_sweep.py",
+    for rel in ("tools/native_only_smoke.py", "src/ensemble/bench/rf_candidate_sweep.py",
                 "packaging/native/validate.sh", ".github/workflows/native-only-smoke.yml", "pixi.toml"):
         assert rel in rels, rel
     assert not any(TOOLING_SKIP.search(rel) for rel in rels)
@@ -157,7 +157,7 @@ def test_units_side_by_side_on_rented_hosts_one_on_the_laptop():
     # (the leg bodies that sourced tools/units_side_by_side.sh, and tools/six_lane_grid_prebuild.py, built the old
     # Python package's bindings and were deleted in lane old-python-tools, 2026-12-08; the helper, sourced by nothing
     # after them, went in old-python-core r4 C1)
-    for rel in ("tools/native_only_smoke.py", "ensemble/bench/rf_candidate_sweep.py"):
+    for rel in ("tools/native_only_smoke.py", "src/ensemble/bench/rf_candidate_sweep.py"):
         text = (ROOT / rel).read_text()
         assert "build_sizing" in text and 'sys.platform == "darwin"' in text.replace("'", '"'), rel
 

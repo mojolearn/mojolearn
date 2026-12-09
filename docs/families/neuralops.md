@@ -1,10 +1,10 @@
 # neuralops: graph layers, a molecular message-passing network, neural operators (lane nf-neural-ops, 2026-12-01)
 
-`mojolearn.neuralops`. Code: `neuralops/` (body, fold, program, host and device runners, checks, sabotage),
-`pde/neuralops_spectral.mojo` (the spectral convolution's mode bodies, beside the PDE family's spectral solvers),
-`chem/neuralops_features.mojo` (the network's atom and bond features over the chem family's graph record),
+`mojolearn.neuralops`. Code: `src/neuralops/` (body, fold, program, host and device runners, checks, sabotage),
+`src/pde/neuralops_spectral.mojo` (the spectral convolution's mode bodies, beside the PDE family's spectral solvers),
+`src/chem/neuralops_features.mojo` (the network's atom and bond features over the chem family's graph record),
 `bindings/neuralops_door.mojo` (deleted with the old Python package, 2026-12-08: the family is reached through the C
-library, `capi/`). Nothing here has been compiled or run yet.
+library, `src/capi/`). Nothing here has been compiled or run yet.
 
 ## Methods
 
@@ -19,7 +19,7 @@ library, `capi/`). Nothing here has been compiled or run yet.
 | `spectral_conv2d`, `spectral_conv2d_backward` | FNO spectral convolution, 2-D (two corner mode blocks) | neuraloperator `SpectralConv` (n_modes=(m1, m2)), FNO2d's weights1 / weights2 stacked: (in, out, 2 m1, m2, 2) |
 | `deeponet`, `deeponet_backward` | unstacked DeepONet, branch last layer linear, trunk all activated, scalar bias | DeepXDE `DeepONet` |
 
-Every method has a device path and a host path from one body: the program of `neuralops/no_plan.mojo` runs step by
+Every method has a device path and a host path from one body: the program of `src/neuralops/no_plan.mojo` runs step by
 step, each step's elements through `no_step_point` (one GPU thread per element; the host splits the elements across
 its cores). Nothing is CPU only. The graph views (CSR by target and by source) are built by the program's own steps
 on the running column (round 2): the edge list with the self-loop rule, a bitonic sort per view (key: row, neighbour,
@@ -28,8 +28,8 @@ in UNPACK, only to refuse an index outside the graph.
 
 ## One body with `mojolearn.GCNConv` and `mojolearn.SAGEConv` (round 2)
 
-Compared by reading `python/mojolearn/_cnn_graph.py`, `x_cnn/graph_layer_run.mojo` (`gcn_graph_run`,
-`gcn_forward_host_run`, `sage_forward_host_run`) and `x_cnn/ops.mojo` (`spmm_at`, `gcn_deg_at`, `gcn_norm_at`):
+Compared by reading `python/mojolearn/_cnn_graph.py`, `src/x_cnn/graph_layer_run.mojo` (`gcn_graph_run`,
+`gcn_forward_host_run`, `sage_forward_host_run`) and `src/x_cnn/ops.mojo` (`spmm_at`, `gcn_deg_at`, `gcn_norm_at`):
 
 | | x_cnn GCNConv / SAGEConv | neuralops gcn_conv / sage_conv (round 1) | now |
 |---|---|---|---|
@@ -42,15 +42,15 @@ Compared by reading `python/mojolearn/_cnn_graph.py`, `x_cnn/graph_layer_run.moj
 | SAGE options | aggr sum / mean / max, normalize, project, root_weight | mean, root only | the same algorithm for the default options; x_cnn keeps max, L2 normalize and project |
 | activation | none | none | the same |
 
-Same algorithm: x_cnn's spmm / degree / norm bodies now CALL `neuralops/no_graph_fold.mojo`; the serial loops that
+Same algorithm: x_cnn's spmm / degree / norm bodies now CALL `src/neuralops/no_graph_fold.mojo`; the serial loops that
 stood there are deleted. Bits of x_cnn change only for a graph row of more than 128 slots (the contract's tree past
 the first leaf); the lane fixtures' rows hold at most four. The boundary test
 `test_one_body_with_the_layer_classes` asserts equal words for the forward of both classes. Different, kept under
 distinct names: SAGE's max aggregation, L2 normalisation and projection (x_cnn only). NOT unified (owed): the
-backward compositions (x_cnn's go through autograd/graph_tape.mojo; the order in which the tape adds the root and
+backward compositions (x_cnn's go through src/autograd/graph_tape.mojo; the order in which the tape adds the root and
 neighbour terms of dx was not verified against this family's), ops.Session's `nn_conv` / `dmpnn`
-(autograd/gnn_edge.mojo, the Exec tape world) against this family's edge network, and the neural family's GRU / LSTM
-bodies against `neuralops/no_cells.mojo`.
+(src/autograd/gnn_edge.mojo, the Exec tape world) against this family's edge network, and the neural family's GRU / LSTM
+bodies against `src/neuralops/no_cells.mojo`.
 
 ## The spectral convolution's backward
 
@@ -65,10 +65,10 @@ dx = Re of the unscaled inverse DFT of dX (zero above the modes). The native che
 | row | where | rule |
 |---|---|---|
 | products | every body | `identical_mul`, every sum and product flushed (`ftz`): no fused multiply-add anywhere |
-| reductions | `neuralops/no_fold.mojo` `NoFold` | the pinned GEMM contract's fold by its own helpers: leaves of `contract_leaf_size(k)` (one ordered chain up to 128 terms), the balanced tree above; dots by `rtf_mul_add`; terms in the stated order (channels ascending; graph rows in CSR slot order; batch and node rows ascending) |
-| graph views | `neuralops/no_graph_build.mojo` | bitonic sort on (row, neighbour, edge id), unique keys; binary search per row |
-| GRU / LSTM | `neuralops/no_cells.mojo` | PyTorch's gate order and formulas, portable sigmoid / tanh, every product pinned |
-| neighbourhood order | `neuralops/no_plan.mojo` `_csr` | two stable counting passes: a row's slots in ascending (neighbour, edge id) |
+| reductions | `src/neuralops/no_fold.mojo` `NoFold` | the pinned GEMM contract's fold by its own helpers: leaves of `contract_leaf_size(k)` (one ordered chain up to 128 terms), the balanced tree above; dots by `rtf_mul_add`; terms in the stated order (channels ascending; graph rows in CSR slot order; batch and node rows ascending) |
+| graph views | `src/neuralops/no_graph_build.mojo` | bitonic sort on (row, neighbour, edge id), unique keys; binary search per row |
+| GRU / LSTM | `src/neuralops/no_cells.mojo` | PyTorch's gate order and formulas, portable sigmoid / tanh, every product pinned |
+| neighbourhood order | `src/neuralops/no_plan.mojo` `_csr` | two stable counting passes: a row's slots in ascending (neighbour, edge id) |
 | self loops | `no_graph_build` | GCN: one per node, an existing loop keeps its weight (the last in edge order), others 1 or 2 (`improved`); GAT: existing removed, one per node; SAGE, GIN, MPNN: as given |
 | ReLU | `no_act`, `no_act_back` | y > 0 keeps v; the backward passes g where the OUTPUT is > 0 (nothing at 0) |
 | leaky ReLU (GAT) | `no_leaky`, `no_edge_softmax_back_point` | s > 0 the identity; the backward reads the stored score (slope >= 0 is refused otherwise) |

@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).parents[1]
-MOJO = ROOT / 'xtrees/trees_boost_run.mojo'
+MOJO = ROOT / 'src/xtrees/trees_boost_run.mojo'
 
 
 def _mojo_threshold():

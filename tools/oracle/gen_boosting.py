@@ -147,7 +147,7 @@ def gen_ada():
 def gpu_table():
     # The GPU rows live in the core, gbdt/gbdt_auto_rate_table.mojo `_gpu_row` (lane PYW, wave 6, moved them there
     # unchanged from ensemble._GPU_AUTO_LEARNING_RATE): read as the same {(target, use_best, bfa): (A, B, C, D)}.
-    text = (ROOT / "gbdt" / "gbdt_auto_rate_table.mojo").read_text()
+    text = (ROOT / "src" / "gbdt" / "gbdt_auto_rate_table.mojo").read_text()
     body = text.split("\ndef _gpu_row(", 1)[1].split("\ndef ", 1)[0]
     rows = re.findall(r'_key\("(\w+)", (True|False), (True|False)\):\s+return _row\(([^)]*)\)', body)
     if not rows:

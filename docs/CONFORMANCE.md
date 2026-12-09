@@ -3,7 +3,7 @@
 A conformance bundle packages the core verify's lanes so another implementation can compare itself with
 Mojolearn without running Mojo: each lane's input bytes, its recorded reference digest, the producing run's digest,
 the profile an implementation must match and a SHA-256 manifest. The bundle bodies are the core's
-(`core/verify_conformance.mojo`); every adapter reaches them through the C library.
+(`src/core/verify_conformance.mojo`); every adapter reaches them through the C library.
 
 ```sh
 python -m mojolearn conformance export BUNDLE_DIR

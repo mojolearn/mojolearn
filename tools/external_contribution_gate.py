@@ -27,20 +27,21 @@ SHA = re.compile(r"[0-9a-f]{40}\Z")
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 MAX_FILES = 500
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
+# repository-relative paths, as a pull request names its files (the sources are under src/ since 2026-12-09)
 EXACT_OPTIMIZATIONS = {
-    "gemm/gemm.mojo": "matrix", "gemm/gram_splitk.mojo": "matrix",
-    "neighbors/checks/pinned_distance_tile.mojo": "knn",
-    "neighbors/impl/detail/knn_brute_force.mojo": "knn",
-    "neighbors/impl/detail/fused_l2_knn.mojo": "knn",
-    "umap/optimizer.mojo": "umap", "umap/optimizer_fast.mojo": "umap",
-    "spectral/umap_spectral_init.mojo": "umap", "umap/spectral_init_dense.mojo": "umap", "umap/transform.mojo": "umap",
+    "src/gemm/gemm.mojo": "matrix", "src/gemm/gram_splitk.mojo": "matrix",
+    "src/neighbors/checks/pinned_distance_tile.mojo": "knn",
+    "src/neighbors/impl/detail/knn_brute_force.mojo": "knn",
+    "src/neighbors/impl/detail/fused_l2_knn.mojo": "knn",
+    "src/umap/optimizer.mojo": "umap", "src/umap/optimizer_fast.mojo": "umap",
+    "src/spectral/umap_spectral_init.mojo": "umap", "src/umap/spectral_init_dense.mojo": "umap", "src/umap/transform.mojo": "umap",
 }
-IMPLEMENTATION_PREFIXES = {"mamba/impl/": "mamba", "transformer/impl/": "transformer"}
+IMPLEMENTATION_PREFIXES = {"src/mamba/impl/": "mamba", "src/transformer/impl/": "transformer"}
 RECIPES = {
-    "matrix": ["gemm/gemm_identity_check.mojo", "bench/linalg_price_main.mojo"],
-    "knn": ["neighbors/checks/knn_identity_check.mojo", "bench/identity_price_main.mojo"],
-    "umap": ["umap/checks/identity_check.mojo", "umap/checks/identity_broader_check.mojo",
-             "umap/checks/transform_check.mojo", "tools/umap_transform_quality_check.py"],
+    "matrix": ["src/gemm/gemm_identity_check.mojo", "bench/linalg_price_main.mojo"],
+    "knn": ["src/neighbors/checks/knn_identity_check.mojo", "bench/identity_price_main.mojo"],
+    "umap": ["src/umap/checks/identity_check.mojo", "src/umap/checks/identity_broader_check.mojo",
+             "src/umap/checks/transform_check.mojo", "tools/umap_transform_quality_check.py"],
     # (the old Python package's surface tests, test_mamba_surface.py and test_transformer_surface.py, went with it,
     # old-python-core r3; their behaviour is the core verify's mamba and transformer lanes)
     "mamba": ["tools/mamba_backward_certify.sh"],
@@ -244,7 +245,7 @@ def cpu_checks(args):
             for path in root.rglob("*"):
                 if path.is_symlink():
                     raise ValueError("Candidate checked source tree contains a symlink")
-        for name in ("CITATION.cff", "capi/VERSION.txt", "python_capi/pyproject.toml",
+        for name in ("CITATION.cff", "src/capi/VERSION.txt", "python_capi/pyproject.toml",
                      "python_capi/mojolearn_diagnostics.py"):
             candidate_file(candidate, name)
         # (The old Python package's static gates, bindings/wheel_ci.py versions / pins / inventory, went with that

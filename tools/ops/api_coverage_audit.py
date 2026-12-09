@@ -138,8 +138,15 @@ WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 
 # ---- reading
 
+def at(root, rel):
+    """`rel` under the tree: import-root-relative names (the sources, under root/src since 2026-12-09) first, then
+    repository-relative ones (tools/identity_lanes, tools/ops)."""
+    path = root / "src" / rel
+    return path if path.exists() else root / rel
+
+
 def read_text(root, rel):
-    path = root / rel
+    path = at(root, rel)
     try:
         return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -150,7 +157,7 @@ def module_file(root, module):
     """The .mojo file of a dotted module (a/b.mojo, or a/b/__init__.mojo), relative to the root, or None."""
     rel = module.replace(".", "/")
     for cand in (rel + ".mojo", rel + "/__init__.mojo"):
-        if (root / cand).is_file():
+        if (root / "src" / cand).is_file():
             return cand
     return None
 
@@ -370,7 +377,7 @@ def table_routes(index):
 def function_schema(root):
     """path -> {table, host, device} from core/schema/functions/*.json (`entry`)."""
     out = {}
-    for path in sorted((root / FUNCTION_SCHEMA_DIR).glob("*.json")):
+    for path in sorted(at(root, FUNCTION_SCHEMA_DIR).glob("*.json")):
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -391,7 +398,7 @@ def body_ref(root, index, text):
         return None, None
     parts = text.split()
     rel = parts[0]
-    if not (root / rel).is_file():
+    if not at(root, rel).is_file():
         return None, None
     line = index.def_line(rel, parts[1]) if len(parts) > 1 else 0
     return "%s:%d" % (rel, line or 1), rel
@@ -436,7 +443,7 @@ def extra_lanes(root):
     """class name -> [lane names] of core/schema/verify_lanes.json."""
     out = {}
     try:
-        doc = json.loads((root / VERIFY_LANES).read_text(encoding="utf-8"))
+        doc = json.loads(at(root, VERIFY_LANES).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return out
     for lane in doc.get("lanes", []):
@@ -714,7 +721,7 @@ def worker_count(jobs):
 
 def build_context(root):
     index = ModuleIndex(root)
-    manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
+    manifest = json.loads(at(root, MANIFEST).read_text(encoding="utf-8"))
     coverage, _lane_names = verify_coverage(root)
     families, served, _numbers = family_routes(root, index)
     family_files = family_body_files(root, index, families, served)
@@ -751,7 +758,7 @@ def build_context(root):
             continue
         for v in values:
             rel, _, line = v.rpartition(":")
-            info = index.load(rel) if rel and (root / rel).is_file() else None
+            info = index.load(rel) if rel and at(root, rel).is_file() else None
             lines = info["lines"] if info else []
             if line.isdigit() and 1 <= int(line) <= len(lines) and is_column_guard(info, lines[int(line) - 1]):
                 route_gpu_ok.add(v)

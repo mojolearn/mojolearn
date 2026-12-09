@@ -76,7 +76,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L01 — Linear Gram row partition
 
-- Callers: Ridge, RidgeClassifier, RidgeCV, LDA/QDA. Source area: `x_linear/fast_gram.mojo`.
+- Callers: Ridge, RidgeClassifier, RidgeCV, LDA/QDA. Source area: `src/x_linear/fast_gram.mojo`.
 - A: Current row chunks.
 - B: Smaller row chunks in the existing partial-Gram grid.
 - Why it might help: More independent threadgroups for narrow Grams, at the cost of scratch and final-fold work.
@@ -85,7 +85,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L02 — Linear sufficient-statistic reduction
 
-- Callers: Ridge and multi-output linear models. Source area: `x_linear/fast_gram.mojo`.
+- Callers: Ridge and multi-output linear models. Source area: `src/x_linear/fast_gram.mojo`.
 - A: Serial chunk-partial fold.
 - B: Striped or pairwise chunk-partial reduction.
 - Why it might help: Reduce dependent accumulation latency while retaining centered statistics.
@@ -94,7 +94,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L03 — ElasticNetCV device work granularity
 
-- Callers: LassoCV and ElasticNetCV. Source area: `x_linear/enetcv_fast.mojo`.
+- Callers: LassoCV and ElasticNetCV. Source area: `src/x_linear/enetcv_fast.mojo`.
 - A: Current residual/prediction schedule.
 - B: Alternative row work grouping for the same alpha/fold path.
 - Why it might help: Improve occupancy without changing regularization search or stopping tolerance.
@@ -103,7 +103,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L04 — Huber gradient/loss work grouping
 
-- Callers: HuberRegressor. Source area: `x_linear/huber_fast.mojo`.
+- Callers: HuberRegressor. Source area: `src/x_linear/huber_fast.mojo`.
 - A: Current gradient and loss row chunks.
 - B: Smaller bounded partial chunks or fused existing output work.
 - Why it might help: Shorten long serial chains and reduce repeated row traffic.
@@ -112,7 +112,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L05 — Multiclass logistic gradient schedule
 
-- Callers: LogisticRegression and linear classification. Source area: `glm/impl/qn/fast_xtdz.mojo`.
+- Callers: LogisticRegression and linear classification. Source area: `src/glm/impl/qn/fast_xtdz.mojo`.
 - A: Current X-transpose times residual geometry.
 - B: Alternative row/chunk geometry for the same FP32 product.
 - Why it might help: Balance output parallelism against repeated residual reads.
@@ -121,7 +121,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L06 — SMO gradient row reuse
 
-- Callers: SVC, SVR and OneClassSVM where caller applies. Source area: `svm/impl/fast_update_f.mojo`.
+- Callers: SVC, SVR and OneClassSVM where caller applies. Source area: `src/svm/impl/fast_update_f.mojo`.
 - A: Current fused row update.
 - B: Reuse feature loads or independent row work within the fused update.
 - Why it might help: Reduce repeated kernel-vector memory work without reducing working set or iteration budget.
@@ -130,7 +130,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L07 — PCA covariance work granularity
 
-- Callers: PCA and covariance consumers. Source area: `decomposition/`.
+- Callers: PCA and covariance consumers. Source area: `src/decomposition/`.
 - A: Current covariance partial schedule.
 - B: Alternative bounded centered-covariance chunks.
 - Why it might help: Increase parallelism while retaining the numerically safer centered formulation.
@@ -139,7 +139,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L08 — Decomposition tiled product geometry
 
-- Callers: NMF, FactorAnalysis, PLS, ALS, SVD and least squares callers. Source area: `x_decomp/fast_gemm.mojo`.
+- Callers: NMF, FactorAnalysis, PLS, ALS, SVD and least squares callers. Source area: `src/x_decomp/fast_gemm.mojo`.
 - A: Existing tiled product geometry.
 - B: Alternative slab depth or microtile on the same product route.
 - Why it might help: Trade shared-memory reuse against occupancy; preserve transpose and tail handling.
@@ -148,7 +148,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L09 — TSQR panel reduction schedule
 
-- Callers: QR, randomized SVD, least squares. Source area: `x_decomp/fast_qr.mojo`.
+- Callers: QR, randomized SVD, least squares. Source area: `src/x_decomp/fast_qr.mojo`.
 - A: Current norm/update launch geometry.
 - B: Alternative panel row grouping using existing supported kernels.
 - Why it might help: Reduce launch or reduction latency with unchanged rank and iteration policy.
@@ -157,7 +157,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L10 — NMF update memory traffic
 
-- Callers: NMF. Source area: `x_decomp/`.
+- Callers: NMF. Source area: `src/x_decomp/`.
 - A: Separate existing update passes.
 - B: Fuse elementwise multiply/divide and nonnegative write where outputs permit.
 - Why it might help: Remove a materialized intermediate without changing solver objective.
@@ -166,7 +166,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L11 — Gaussian-process prediction batching
 
-- Callers: GaussianProcessRegressor and GaussianProcessClassifier. Source area: `gaussian_process/`.
+- Callers: GaussianProcessRegressor and GaussianProcessClassifier. Source area: `src/gaussian_process/`.
 - A: Current prediction/variance tile schedule.
 - B: Alternative bounded query batch or row tile.
 - Why it might help: Amortize launch and kernel reads while bounding workspace.
@@ -175,7 +175,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L12 — Random-feature and kernel output work
 
-- Callers: RBFSampler, Nystroem and KernelRidge. Source area: `kernel_methods/`.
+- Callers: RBFSampler, Nystroem and KernelRidge. Source area: `src/kernel_methods/`.
 - A: Current kernel/projection epilogue.
 - B: Coalesced or fused projection epilogue with unchanged random draws.
 - Why it might help: Save row traffic in reusable classical feature maps.
@@ -184,7 +184,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G01 — Exact nearest-neighbor distance geometry
 
-- Callers: NearestNeighbors, KNeighborsClassifier and KNeighborsRegressor. Source area: `neighbors/impl/detail/fast_mma_knn.mojo`.
+- Callers: NearestNeighbors, KNeighborsClassifier and KNeighborsRegressor. Source area: `src/neighbors/impl/detail/fast_mma_knn.mojo`.
 - A: Current MMA query/index tile.
 - B: Alternative hardware-sized query/index tile.
 - Why it might help: Change operand reuse and partial-distance pressure without reducing the index.
@@ -193,7 +193,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G02 — Streaming top-k merge granularity
 
-- Callers: Exact nearest-neighbor callers. Source area: `neighbors/impl/detail/fast_topk_knn.mojo`.
+- Callers: Exact nearest-neighbor callers. Source area: `src/neighbors/impl/detail/fast_topk_knn.mojo`.
 - A: Current candidate chunk/merge schedule.
 - B: Bounded alternative candidate merge grouping.
 - Why it might help: Trade scratch writes for merge work without dropping candidates.
@@ -202,7 +202,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G03 — DBSCAN epsilon-neighborhood schedule
 
-- Callers: DBSCAN. Source area: `dbscan/impl/neighbors/fast_mma_eps.mojo`.
+- Callers: DBSCAN. Source area: `src/dbscan/impl/neighbors/fast_mma_eps.mojo`.
 - A: Current pairwise tile schedule.
 - B: Alternative row tile for complete epsilon neighborhoods.
 - Why it might help: Reuse distance operands while retaining every edge that passes epsilon.
@@ -211,7 +211,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G04 — HDBSCAN core-distance schedule
 
-- Callers: HDBSCAN. Source area: `hdbscan/impl/detail/fast_apple.mojo`.
+- Callers: HDBSCAN. Source area: `src/hdbscan/impl/detail/fast_apple.mojo`.
 - A: Current core-distance/query grouping.
 - B: Alternative bounded core-distance work grouping.
 - Why it might help: Increase occupancy without pruning neighbors or altering min_samples.
@@ -220,7 +220,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G05 — KMeans assignment work grouping
 
-- Callers: KMeans and KMeans-based consumers. Source area: `cluster/`.
+- Callers: KMeans and KMeans-based consumers. Source area: `src/cluster/`.
 - A: Current assignment tile.
 - B: Alternative query/centroid tiling of exhaustive assignment.
 - Why it might help: Improve centroid reuse without changing starts or distance semantics.
@@ -229,7 +229,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G06 — KMeans center partial chunks
 
-- Callers: KMeans. Source area: `cluster/`.
+- Callers: KMeans. Source area: `src/cluster/`.
 - A: Current center partial granularity.
 - B: Alternative row chunks for center accumulation.
 - Why it might help: Balance occupancy, contention and scratch fold work.
@@ -238,7 +238,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G07 — MiniBatchKMeans resident schedule
 
-- Callers: MiniBatchKMeans. Source area: `x_cluster/minibatch_fast.mojo`.
+- Callers: MiniBatchKMeans. Source area: `src/x_cluster/minibatch_fast.mojo`.
 - A: Current resident mini-batch launch geometry.
 - B: Alternative block/chunk grouping preserving every batch and stopping observation.
 - Why it might help: Reduce idle lanes and launch work without reducing iterations or samples.
@@ -247,7 +247,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G08 — GMM expectation row scheduling
 
-- Callers: GaussianMixture. Source area: `mixture/`.
+- Callers: GaussianMixture. Source area: `src/mixture/`.
 - A: Current E-step launch/chunk schedule.
 - B: Alternative bounded row/component tile.
 - Why it might help: Reuse component parameters while retaining stable logsumexp.
@@ -256,7 +256,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G09 — IVF query work partition
 
-- Callers: IVFIndex and applicable ANN callers. Source area: `ivf/impl/neighbors/ivf_flat/fast_ivf_scan.mojo`.
+- Callers: IVFIndex and applicable ANN callers. Source area: `src/ivf/impl/neighbors/ivf_flat/fast_ivf_scan.mojo`.
 - A: Current scan task size.
 - B: Alternative bounded list/query task chunk.
 - Why it might help: Balance skewed inverted lists without changing nprobe or candidate set.
@@ -265,7 +265,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G10 — UMAP optimizer edge grouping
 
-- Callers: UMAP. Source area: `umap/optimizer_fast.mojo`.
+- Callers: UMAP. Source area: `src/umap/optimizer_fast.mojo`.
 - A: Current edge launch work.
 - B: Alternative edge block size or reuse within existing seeded schedule.
 - Why it might help: Change occupancy without skipping edges or negative samples.
@@ -274,7 +274,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G11 — Spectral and LLE local product schedule
 
-- Callers: SpectralEmbedding, SpectralClustering, LLE and related manifold callers. Source area: `x_neighbors/`.
+- Callers: SpectralEmbedding, SpectralClustering, LLE and related manifold callers. Source area: `src/x_neighbors/`.
 - A: Current local solve/product schedule.
 - B: Alternative bounded row or eigensolver work grouping.
 - Why it might help: Reduce serial work while preserving graph and solver convergence settings.
@@ -283,7 +283,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G12 — MeanShift neighborhood row grouping
 
-- Callers: MeanShift. Source area: `x_cluster/meanshift_fast.mojo`.
+- Callers: MeanShift. Source area: `src/x_cluster/meanshift_fast.mojo`.
 - A: Current neighborhood tile.
 - B: Alternative complete pairwise neighborhood tile.
 - Why it might help: Improve load reuse without bandwidth approximation or seed subsampling.
@@ -292,7 +292,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-T01 — Boosting histogram row chunks
 
-- Callers: GradientBoosting and CatBoost-style trees. Source area: `gbdt/`.
+- Callers: GradientBoosting and CatBoost-style trees. Source area: `src/gbdt/`.
 - A: Current histogram row chunk.
 - B: Alternative bounded row chunk.
 - Why it might help: Balance histogram scratch traffic and available independent groups.
@@ -301,7 +301,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-T02 — Boosting histogram feature grouping
 
-- Callers: Symmetric and applicable depthwise boosting. Source area: `gbdt/`.
+- Callers: Symmetric and applicable depthwise boosting. Source area: `src/gbdt/`.
 - A: Current features per task.
 - B: Alternative contiguous feature group.
 - Why it might help: Reuse row/bin loads without changing bins or selected features.
@@ -310,7 +310,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-T03 — Binarization launch geometry
 
-- Callers: Boosted-tree fit and prediction. Source area: `gbdt/gpu_data/`.
+- Callers: Boosted-tree fit and prediction. Source area: `src/gbdt/gpu_data/`.
 - A: Current binarization work grouping.
 - B: Alternative coalesced row/feature launch.
 - Why it might help: Reduce launch overhead and improve sequential input reads.
@@ -319,7 +319,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-T04 — Tree row-partition schedule
 
-- Callers: Depthwise/lossguide/symmetric boosting where applicable. Source area: `gbdt/`.
+- Callers: Depthwise/lossguide/symmetric boosting where applicable. Source area: `src/gbdt/`.
 - A: Current partition launch geometry.
 - B: Alternative bounded partition block.
 - Why it might help: Reduce scattered read/write overhead while preserving membership.
@@ -328,7 +328,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-T05 — Split-score reduction schedule
 
-- Callers: Boosted-tree split selection. Source area: `gbdt/`.
+- Callers: Boosted-tree split selection. Source area: `src/gbdt/`.
 - A: Current split-candidate grouping.
 - B: Alternative cooperative or grouped score reduction.
 - Why it might help: Expose more independent score work without reducing candidates.
@@ -337,7 +337,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-T06 — Leaf estimation partial chunks
 
-- Callers: Boosted-tree regression/classification/ranking. Source area: `gbdt/methods/leaves_estimation/`.
+- Callers: Boosted-tree regression/classification/ranking. Source area: `src/gbdt/methods/leaves_estimation/`.
 - A: Current leaf-statistic chunk.
 - B: Alternative bounded row/leaf grouping.
 - Why it might help: Reduce contention and long partial sums at fixed leaf solver settings.
@@ -346,7 +346,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-T07 — Boosted-tree prediction grouping
 
-- Callers: Boosted-tree predict and predict_proba. Source area: `gbdt/models/`.
+- Callers: Boosted-tree predict and predict_proba. Source area: `src/gbdt/models/`.
 - A: Current row/tree launch layout.
 - B: Alternative rows or trees per block with same tree order.
 - Why it might help: Improve model reuse and output traffic.
@@ -355,7 +355,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-T08 — RandomForest traversal geometry
 
-- Callers: RandomForestClassifier and RandomForestRegressor. Source area: `ensemble/`.
+- Callers: RandomForestClassifier and RandomForestRegressor. Source area: `src/ensemble/`.
 - A: Current traversal launch.
 - B: Alternative contiguous query grouping.
 - Why it might help: Reuse node cache lines without pruning trees.
@@ -364,7 +364,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-T09 — ExtraTrees training work grouping
 
-- Callers: ExtraTreesClassifier and ExtraTreesRegressor. Source area: `extratrees/`.
+- Callers: ExtraTreesClassifier and ExtraTreesRegressor. Source area: `src/extratrees/`.
 - A: Current training histogram/work chunks.
 - B: Alternative bounded row or feature grouping.
 - Why it might help: Improve parallelism without changing sampled thresholds or feature sets.
@@ -373,7 +373,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-T10 — IsolationForest score grouping
 
-- Callers: IsolationForest. Source area: `isolation_forest/`.
+- Callers: IsolationForest. Source area: `src/isolation_forest/`.
 - A: Current score traversal launch.
 - B: Alternative bounded query grouping.
 - Why it might help: Amortize node traffic with unchanged tree ensemble and correction.
@@ -382,7 +382,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-T11 — TreeSHAP query scheduling
 
-- Callers: TreeExplainer and classical tree explainers. Source area: `xtrees/shap_device.mojo`.
+- Callers: TreeExplainer and classical tree explainers. Source area: `src/xtrees/shap_device.mojo`.
 - A: Current query/feature work layout.
 - B: Alternative adjacent-row or block grouping.
 - Why it might help: Reuse model data while computing all contributions.
@@ -391,7 +391,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-T12 — Categorical CTR preprocessing schedule
 
-- Callers: Categorical boosted-tree fit and inference. Source area: `gbdt/ctrs/`.
+- Callers: Categorical boosted-tree fit and inference. Source area: `src/gbdt/ctrs/`.
 - A: Current CTR/count task grouping.
 - B: Alternative bounded row/category chunks.
 - Why it might help: Improve occupancy without changing category ordering or smoothing.
@@ -400,7 +400,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P01 — Scaler reduction independent accumulators
 
-- Callers: StandardScaler, PowerTransformer and class-statistic consumers. Source area: `x_prep/fastred.mojo`.
+- Callers: StandardScaler, PowerTransformer and class-statistic consumers. Source area: `src/x_prep/fastred.mojo`.
 - A: One running accumulation chain per lane.
 - B: Two independent accumulators over the same observations.
 - Why it might help: Hide load/add dependency latency without approximating statistics.
@@ -409,7 +409,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P02 — MaxAbs row tiling
 
-- Callers: MaxAbsScaler. Source area: `x_prep/fastmaxabs.mojo`.
+- Callers: MaxAbsScaler. Source area: `src/x_prep/fastmaxabs.mojo`.
 - A: Current row tile.
 - B: Half-sized row tiles with unchanged feature grouping.
 - Why it might help: Expose more work on narrow inputs at the cost of partial-fold traffic.
@@ -418,7 +418,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P03 — Categorical Naive Bayes count grouping
 
-- Callers: CategoricalNB. Source area: `x_prep/fastnb.mojo`.
+- Callers: CategoricalNB. Source area: `src/x_prep/fastnb.mojo`.
 - A: Current categorical atomic launch.
 - B: Alternative threads per block.
 - Why it might help: Change occupancy and atomic contention without changing integer counts.
@@ -427,7 +427,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P04 — Sparse Naive Bayes row grouping
 
-- Callers: MultinomialNB, BernoulliNB and ComplementNB where admitted. Source area: `x_prep/fastnb_csr.mojo`.
+- Callers: MultinomialNB, BernoulliNB and ComplementNB where admitted. Source area: `src/x_prep/fastnb_csr.mojo`.
 - A: Current CSR rows per block.
 - B: Half-sized CSR row group.
 - Why it might help: Bound row-search and shared-metadata pressure on skewed sparse rows.
@@ -436,7 +436,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P05 — Target-encoding work grouping
 
-- Callers: TargetEncoder. Source area: `x_prep/fastprep2.mojo`.
+- Callers: TargetEncoder. Source area: `src/x_prep/fastprep2.mojo`.
 - A: Current category/fold row tile.
 - B: Alternative cooperative group size for existing sums.
 - Why it might help: Reduce long row reductions while preserving cross-fitting and leakage rules.
@@ -445,7 +445,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P06 — Iterative-imputer convergence fold
 
-- Callers: IterativeImputer. Source area: `x_prep/fastprep2.mojo`.
+- Callers: IterativeImputer. Source area: `src/x_prep/fastprep2.mojo`.
 - A: Current row-sum/max work grouping.
 - B: Alternative convergence reduction work grouping.
 - Why it might help: Reduce reduction latency without changing tolerance or observation frequency.
@@ -454,7 +454,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P07 — Feature-selection row tile
 
-- Callers: f_regression, r_regression and f_classif selectors. Source area: `x_prep/select_fast.mojo`.
+- Callers: f_regression, r_regression and f_classif selectors. Source area: `src/x_prep/select_fast.mojo`.
 - A: Current observations per lane.
 - B: Half as many observations per lane.
 - Why it might help: Trade increased grid parallelism against partial scratch/fold cost.
@@ -463,7 +463,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P08 — Regression metric independent accumulators
 
-- Callers: Regression metrics and scoring callers. Source area: `x_metrics/reg_epi.mojo`.
+- Callers: Regression metrics and scoring callers. Source area: `src/x_metrics/reg_epi.mojo`.
 - A: Current serial output/statistic fold.
 - B: Independent accumulators or grouped partial work over same rows.
 - Why it might help: Shorten dependency chains in metric reduction.
@@ -472,7 +472,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P09 — Ranking metric prefix work grouping
 
-- Callers: ROC/PR/AUC and ranking metric callers. Source area: `x_metrics/ranking.mojo`.
+- Callers: ROC/PR/AUC and ranking metric callers. Source area: `src/x_metrics/ranking.mojo`.
 - A: Current ranking chunk/work schedule.
 - B: Alternative bounded work grouping with stable equal-score groups.
 - Why it might help: Improve occupancy without dropping thresholds or changing ties.
@@ -481,7 +481,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P10 — Resampling gather tile geometry
 
-- Callers: bootstrap, permutation_test and resample. Source area: `resample/gather_fast.mojo`.
+- Callers: bootstrap, permutation_test and resample. Source area: `src/resample/gather_fast.mojo`.
 - A: Current gathered row/column tile.
 - B: Alternative fixed hardware-sized tile.
 - Why it might help: Coalesce wide rows and improve narrow-row occupancy; same drawn indices.
@@ -490,7 +490,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P11 — Stationarity series reduction schedule
 
-- Callers: AutoARIMA differencing selection and KPSS. Source area: `tsa/impl/select_d_fast.mojo`.
+- Callers: AutoARIMA differencing selection and KPSS. Source area: `src/tsa/impl/select_d_fast.mojo`.
 - A: Current series reduction group.
 - B: Alternative supported per-series group width.
 - Why it might help: Reduce serial per-series work without changing tested orders or significance.
@@ -499,7 +499,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P12 — Batched ARIMA likelihood work grouping
 
-- Callers: ARIMA and AutoARIMA. Source area: `arima/impl/batched_kalman.mojo`.
+- Callers: ARIMA and AutoARIMA. Source area: `src/arima/impl/batched_kalman.mojo`.
 - A: Current batch launch geometry.
 - B: Alternative series-per-block or block width using existing recurrence.
 - Why it might help: Increase independent-series occupancy while preserving full recurrence and optimizer settings.
@@ -508,7 +508,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G13 — KDE stable score work grouping
 
-- Callers: KernelDensity. Source area: `kde/`.
+- Callers: KernelDensity. Source area: `src/kde/`.
 - A: Current query/train tile.
 - B: Alternative bounded query grouping preserving stable logsumexp.
 - Why it might help: Reuse training data while keeping every density contribution.
@@ -517,7 +517,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-G14 — Agglomerative graph/MST work grouping
 
-- Callers: AgglomerativeClustering. Source area: `hierarchy/`.
+- Callers: AgglomerativeClustering. Source area: `src/hierarchy/`.
 - A: Current edge or row scheduling.
 - B: Alternative bounded complete edge work grouping.
 - Why it might help: Balance independent distance or Boruvka work without dropping edges.
@@ -526,7 +526,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L13 — Robust covariance C-step scheduling
 
-- Callers: MinCovDet and EllipticEnvelope. Source area: `x_decomp/mcd_fast.mojo`.
+- Callers: MinCovDet and EllipticEnvelope. Source area: `src/x_decomp/mcd_fast.mojo`.
 - A: Current per-trial work grouping.
 - B: Alternative row or independent-trial schedule.
 - Why it might help: Reuse covariance factors and balance active trials without reducing starts or C steps.
@@ -535,7 +535,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-L14 — SGD linear update work grouping
 
-- Callers: SGDClassifier, SGDRegressor and applicable linear SGD callers. Source area: `glm/`.
+- Callers: SGDClassifier, SGDRegressor and applicable linear SGD callers. Source area: `src/glm/`.
 - A: Current gradient/prediction launch geometry.
 - B: Alternative feature or row grouping preserving exact training examples and epoch order.
 - Why it might help: Improve occupancy or load reuse without reducing epochs or changing learning-rate policy.
@@ -544,7 +544,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P13 — Gaussian Naive Bayes class-statistic chains
 
-- Callers: GaussianNB and applicable class-statistic callers. Source area: `x_prep/fastred.mojo`.
+- Callers: GaussianNB and applicable class-statistic callers. Source area: `src/x_prep/fastred.mojo`.
 - A: Single per-lane statistic chain.
 - B: Independent class-filtered accumulation chains.
 - Why it might help: Shorten dependent sums while retaining every class observation and centered variance.
@@ -553,7 +553,7 @@ Use board tools for future board updates; this source-only branch changes no boa
 
 ### AFCL-P14 — Holt-Winters series launch geometry
 
-- Callers: HoltWinters and applicable ETS forecasting callers. Source area: `holtwinters/`.
+- Callers: HoltWinters and applicable ETS forecasting callers. Source area: `src/holtwinters/`.
 - A: Current series block width.
 - B: Alternative independent-series block width.
 - Why it might help: Amortize scheduling without modifying serial recurrence, season length or optimizer work.

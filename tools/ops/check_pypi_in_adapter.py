@@ -57,7 +57,7 @@ REASONED = (
     ("pixi.lock", "generated from pixi.toml"),
     ("CHANGELOG.md", "release history prose"),
     ("experiments/*", "removed code kept as patches; never built or run"),
-    ("training/corpus/*", "third-party text corpus (a word, not the tool)"),
+    ("src/training/corpus/*", "third-party text corpus (a word, not the tool)"),
     ("tools/ops/check_pypi_in_adapter.py", "this check"),
     # the C library's release and wheel (the Python adapter's publication since the old package was deleted)
     ("tools/release_capi.py", "the C library's release driver: --publish testpypi|pypi dispatches "

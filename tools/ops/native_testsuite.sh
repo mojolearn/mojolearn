@@ -92,7 +92,7 @@ compile_unit() {
         log="$TS_OUT/logs/build-ts-group-$id.log"; dst="$TS_BIN/tsg/group_$id"; src="$TS_GEN/ts_group_$id.mojo"
     else
         log="$TS_OUT/logs/build-ts-$id.log"; dst="$TS_BIN/ts/$id"
-        src="checks/native_tests/$id.mojo"; [ -f "$src" ] || src="checks/$id.mojo"
+        src="src/checks/native_tests/$id.mojo"; [ -f "$src" ] || src="src/checks/$id.mojo"
         [ -f "$src" ] || src="tests/native/$id.mojo"   # adapter-side native checks (lane SPLIT, 2026-12-05)
     fi
     tm="$log.time"
@@ -108,9 +108,9 @@ compile_unit() {
         return 0
     fi
     if [ -x /usr/bin/time ]; then
-        /usr/bin/time -v -o "$tm" pixi run mojo build $TS_FLAGS -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
+        /usr/bin/time -v -o "$tm" pixi run mojo build $TS_FLAGS -I src -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
     else
-        pixi run mojo build $TS_FLAGS -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
+        pixi run mojo build $TS_FLAGS -I src -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
     fi
     rc=$?
     # the lookup's lines (the miss report: the nearest stored key and the first differing field) stay in the log
@@ -130,7 +130,7 @@ case "$cmd" in
 is)
     # checks/native_tests/<name>.mojo, or a standalone check at the top of checks/ (lane ts-b9, 2026-11-22), or an
     # adapter-side native check in tests/native/ (lane SPLIT, 2026-12-05)
-    for f in "checks/native_tests/${2:?is <name>}.mojo" "checks/$2.mojo" "tests/native/$2.mojo"; do
+    for f in "src/checks/native_tests/${2:?is <name>}.mojo" "src/checks/$2.mojo" "tests/native/$2.mojo"; do
         head -n 2 "$f" 2> /dev/null | sed -n 2p | grep -qE '^# native-check:( (cpu|gpu))+[[:space:]]*$' && exit 0
     done
     exit 1 ;;
@@ -238,9 +238,9 @@ one)
     worst=0
     for name in "${names[@]}"; do
         src=""
-        for f in "checks/native_tests/$name.mojo" "checks/$name.mojo" "tests/native/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
+        for f in "src/checks/native_tests/$name.mojo" "src/checks/$name.mojo" "tests/native/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
         [ -n "$src" ] || { echo "no TestSuite file named $name"; worst=2; continue; }
-        if ! pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_DEFINES $extra $TS_TARGET -I . -o "$work/$name" "$src" > "$work/build-$name.log" 2>&1; then
+        if ! pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_DEFINES $extra $TS_TARGET -I src -I . -o "$work/$name" "$src" > "$work/build-$name.log" 2>&1; then
             echo "$name: compile failed ($work/build-$name.log)"; grep -m 5 -A 6 'error' "$work/build-$name.log"; worst=1; continue
         fi
         pixi run "$work/$name" || worst=1

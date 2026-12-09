@@ -35,9 +35,10 @@ if str(HERE) not in sys.path:
 from adapter_templates import names  # noqa: E402
 from adapter_templates import plan  # noqa: E402
 
-MANIFEST = REPO / "capi" / "mojolearn_api.json"
-CONFORMANCE = REPO / "capi" / "tests" / "conformance.json"
-FUNCTION_CONFORMANCE = REPO / "capi" / "tests" / "function_conformance.json"
+SRC = REPO / "src"  # the Mojo import root (2026-12-09, the move under src/)
+MANIFEST = SRC / "capi" / "mojolearn_api.json"
+CONFORMANCE = SRC / "capi" / "tests" / "conformance.json"
+FUNCTION_CONFORMANCE = SRC / "capi" / "tests" / "function_conformance.json"
 
 
 def template_of(lang):

@@ -2598,11 +2598,11 @@ const FUNCTION_CASES = Any[
    cases = Any[]),
   (path = "lm_corpus.prepare", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: prepare() got an unexpected keyword argument 'bogus'", refusal = (param = "vocab_size", value = 0, stage = "", text = "ValueError: mojolearn: vocab_size must be a positive int"),
    cases = Any[
-    (source = "bindings/lm_corpus_public_native_door.mojo:76-82 (`_positive`: vocab_size below 1)", values = Pair{Symbol,Any}[Symbol("corpus") => "checks/oracle_fixtures/tokenizer_lm1/corpus.txt", Symbol("vocab_size") => 0], arrays = Pair{Symbol,Any}[],
+    (source = "bindings/lm_corpus_public_native_door.mojo:76-82 (`_positive`: vocab_size below 1)", values = Pair{Symbol,Any}[Symbol("corpus") => "src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt", Symbol("vocab_size") => 0], arrays = Pair{Symbol,Any}[],
       expect = Any[], refusal = "ValueError: mojolearn: vocab_size must be a positive int"),
-    (source = "bindings/lm_corpus_public_native_door.mojo:179-180 (vocab='bytes')", values = Pair{Symbol,Any}[Symbol("corpus") => "checks/oracle_fixtures/tokenizer_lm1/corpus.txt", Symbol("vocab") => "bytes"], arrays = Pair{Symbol,Any}[],
+    (source = "bindings/lm_corpus_public_native_door.mojo:179-180 (vocab='bytes')", values = Pair{Symbol,Any}[Symbol("corpus") => "src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt", Symbol("vocab") => "bytes"], arrays = Pair{Symbol,Any}[],
       expect = Any[], refusal = "ValueError: mojolearn: byte training has no vocabulary to prepare; use the byte schedule instead of lm_corpus.prepare"),
-    (source = "checks/oracle_fixtures/tokenizer_lm1 (the committed vocabulary over the committed corpus; the cache under build/)", values = Pair{Symbol,Any}[Symbol("corpus") => "checks/oracle_fixtures/tokenizer_lm1/corpus.txt", Symbol("vocab") => "checks/oracle_fixtures/tokenizer_lm1/ranks.tsv", Symbol("cache_dir") => "build/capi/lm1-cache"], arrays = Pair{Symbol,Any}[],
+    (source = "checks/oracle_fixtures/tokenizer_lm1 (the committed vocabulary over the committed corpus; the cache under build/)", values = Pair{Symbol,Any}[Symbol("corpus") => "src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt", Symbol("vocab") => "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv", Symbol("cache_dir") => "build/capi/lm1-cache"], arrays = Pair{Symbol,Any}[],
       expect = Any[], refusal = nothing),]),
   (path = "lm_corpus.require_vocabulary", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: require_vocabulary() got an unexpected keyword argument 'bogus'", refusal = (param = "tokenizer", value = 3, stage = "", text = "TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported"),
    cases = Any[
@@ -2610,7 +2610,7 @@ const FUNCTION_CASES = Any[
       expect = Any[], refusal = "TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported"),]),
   (path = "lm_corpus.tokenizer_for", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: tokenizer_for() got an unexpected keyword argument 'bogus'", refusal = (param = "vocabulary", value = 3, stage = "", text = "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary"),
    cases = Any[
-    (source = "bindings/lm_corpus_public_native_door.mojo:650-653 and :526-530: the rank file loads, then a record without a vocabulary identity is refused", values = Pair{Symbol,Any}[Symbol("model") => "{}", Symbol("vocabulary") => "checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"], arrays = Pair{Symbol,Any}[],
+    (source = "bindings/lm_corpus_public_native_door.mojo:650-653 and :526-530: the rank file loads, then a record without a vocabulary identity is refused", values = Pair{Symbol,Any}[Symbol("model") => "{}", Symbol("vocabulary") => "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"], arrays = Pair{Symbol,Any}[],
       expect = Any[], refusal = "ValueError: mojolearn: this model carries no vocabulary identity (a byte model, or trained without lm_corpus); there is nothing to check a tokenizer against"),]),
   (path = "models.plan_for", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: plan_for() got an unexpected keyword argument 'bogus'", refusal = (param = "config", value = 3, stage = "", text = "TypeError: model metadata requires an exact dictionary"),
    cases = Any[

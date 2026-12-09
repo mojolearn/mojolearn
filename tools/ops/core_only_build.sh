@@ -8,7 +8,8 @@
 # every library directory of the repository outside bindings/ (the adapter), tests/, bench/, experiments/, tools/,
 # python/, packaging/ and docs/; checks/ is the core's own test tree.
 #
-# What this does, for each ROOT (default core/tests/core_member_smoke.mojo, the Mojo-only member test):
+# What this does, for each ROOT (relative to the import root src/; default core/tests/core_member_smoke.mojo, the
+# Mojo-only member test):
 #   1. stages the ROOT's import closure, and nothing else, into a fresh directory with the same paths
 #      (packaging/native/stage.py `sources`: the native distribution's own closure reader; it REFUSES a closure file
 #      that imports Python (`python`, `std.python`) or a module of the adapter (`bindings.*`)), so the staged tree
@@ -37,14 +38,15 @@ from pathlib import Path
 sys.path.insert(0, "packaging/native")
 import stage  # noqa: E402
 
-root = Path(".").resolve()
+root = Path("src").resolve()  # the Mojo import root (2026-12-09): each ROOT is import-root-relative, as the stage is
 dest = Path(sys.argv[1])
-paths = stage.sources(root, sys.argv[2:])
+repo = root.parent  # bench/ (imported by a few checks) stays at the repository root: a second import root
+paths = stage.sources(root, sys.argv[2:], also=(repo,))
 for p in paths:
-    rel = p.relative_to(root)
+    rel = stage.rel_of(p, (root, repo))
     (dest / rel).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(p, dest / rel)
-tops = sorted({p.relative_to(root).parts[0] for p in paths})
+tops = sorted({stage.rel_of(p, (root, repo)).parts[0] for p in paths})
 print("core_only_build: staged %d files (%s); no adapter and no Python import in the closure" % (len(paths), ", ".join(tops)))
 PY
 [ $stage_only = 1 ] && exit 0

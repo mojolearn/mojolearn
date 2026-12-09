@@ -13,14 +13,14 @@ Lane nf-particle-hmm, 2026-12-01 (plan group 1, `~/CascadeProjects/mlsys/FUTURE_
 | `BearingsOnly` | Gordon, Salmond and Smith (1993) | (parameter set) | constant-velocity target, bearings from a fixed sensor |
 
 The data path is float32. Every product is the pinned product, every `exp`, `log`, `sqrt`, `cos`, `sin` the
-portable Cephes form of `checks/numerics.mojo`, and `atan2` is the family's own Cephes `atanf` in the same
-arithmetic (`seqmc/arith.mojo`). Every sum is the pairwise tree in one stated order (`seqmc/arith.mojo` `tree_sum`,
-`seqmc/reduce.mojo` `level_body`), the same in a device thread, across the device's level launches and on the host
+portable Cephes form of `src/checks/numerics.mojo`, and `atan2` is the family's own Cephes `atanf` in the same
+arithmetic (`src/seqmc/arith.mojo`). Every sum is the pairwise tree in one stated order (`src/seqmc/arith.mojo` `tree_sum`,
+`src/seqmc/reduce.mojo` `level_body`), the same in a device thread, across the device's level launches and on the host
 cores, independent of the thread or task count. The one scan (the resampling's prefix sums) is a blocked scan with a
 constant chunk of 256.
 
-Random numbers come from the Philox-4x32-10 block of `core/philox.mojo` (the forests' stream) through one adapter,
-`seqmc/streams.mojo`: draw `i` of stream `s` is a pure function of (seed, s, i). It moves to lane nf-randstreams'
+Random numbers come from the Philox-4x32-10 block of `src/core/philox.mojo` (the forests' stream) through one adapter,
+`src/seqmc/streams.mojo`: draw `i` of stream `s` is a pure function of (seed, s, i). It moves to lane nf-randstreams'
 public interface when that lands (only that file changes).
 
 ## Pinned decisions (rows for the paper's hazards table)

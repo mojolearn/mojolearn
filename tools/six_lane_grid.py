@@ -33,9 +33,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 
 CONTROLS_DIR = ROOT / 'experiments/six_lane_integration/grid_controls'
-GUARDS = ROOT / 'core/six_lane_experiment_guards.mojo'
+GUARDS = ROOT / 'src/core/six_lane_experiment_guards.mojo'
 import experiment_guards  # noqa: E402  (the shared file + core/experiment_guards_<family>.mojo, split 2026-11-04)
-GUARD_FILES = [ROOT / rel for rel in experiment_guards.guard_files(ROOT)]
+GUARD_FILES = [ROOT / 'src' / rel for rel in experiment_guards.guard_files(ROOT)]  # import-root-relative names
 OUT_DIR = ROOT / 'experiments/six_lane_integration/grid'
 PHASE2_DIR = ROOT / 'experiments/six_lane_integration/grid-phase2'
 CAP = 16

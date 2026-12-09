@@ -27,8 +27,8 @@ Each card lists the **implemented mechanism**, which can be narrower than the or
 
 Halve both existing Gram row partitions: 8192 to 4096 and 2048 to 1024. Existing tile-pair selection is unchanged. Workspace sizing and both Gram entry points consume the same chunk calculation.
 
-- Implementation files: [x_linear/fast_gram.mojo](../x_linear/fast_gram.mojo).
-- Caller files: [x_linear/ridge_grid.mojo](../x_linear/ridge_grid.mojo); [x_linear/device.mojo](../x_linear/device.mojo); [x_linear/ard_grid.mojo](../x_linear/ard_grid.mojo); [x_prep/device.mojo](../x_prep/device.mojo).
+- Implementation files: [x_linear/fast_gram.mojo](../src/x_linear/fast_gram.mojo).
+- Caller files: [x_linear/ridge_grid.mojo](../src/x_linear/ridge_grid.mojo); [x_linear/device.mojo](../src/x_linear/device.mojo); [x_linear/ard_grid.mojo](../src/x_linear/ard_grid.mojo); [x_prep/device.mojo](../src/x_prep/device.mojo).
 - Affected callers: Ridge; RidgeClassifier; RidgeCV; Lars; LassoLars; BayesianRidge; ARDRegression; LinearDiscriminantAnalysis; QuadraticDiscriminantAnalysis; other classical x_prep Gram stages using fast_sym_gram_into.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_L01`; B environment: none.
@@ -40,8 +40,8 @@ Halve both existing Gram row partitions: 8192 to 4096 and 2048 to 1024. Existing
 
 Fold chunk means, Gram entries and X-transpose-Y entries with four FP32 striped accumulators and a fixed pairwise finish instead of one dependent serial accumulator.
 
-- Implementation files: [x_linear/fast_gram.mojo](../x_linear/fast_gram.mojo).
-- Caller files: [x_linear/ridge_grid.mojo](../x_linear/ridge_grid.mojo); [x_linear/device.mojo](../x_linear/device.mojo); [x_linear/ard_grid.mojo](../x_linear/ard_grid.mojo); [x_prep/device.mojo](../x_prep/device.mojo).
+- Implementation files: [x_linear/fast_gram.mojo](../src/x_linear/fast_gram.mojo).
+- Caller files: [x_linear/ridge_grid.mojo](../src/x_linear/ridge_grid.mojo); [x_linear/device.mojo](../src/x_linear/device.mojo); [x_linear/ard_grid.mojo](../src/x_linear/ard_grid.mojo); [x_prep/device.mojo](../src/x_prep/device.mojo).
 - Affected callers: Ridge; RidgeClassifier; RidgeCV; Lars; LassoLars; BayesianRidge; ARDRegression; LinearDiscriminantAnalysis; QuadraticDiscriminantAnalysis; other classical x_prep Gram stages using fast_sym_gram_into.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_L02`; B environment: none.
@@ -53,8 +53,8 @@ Fold chunk means, Gram entries and X-transpose-Y entries with four FP32 striped 
 
 Predict two held-out rows per thread at a time, reusing every path coefficient across the two complete ascending feature chains. Preserve the existing MSE block fold and every alpha/fold.
 
-- Implementation files: [x_linear/enetcv_fast.mojo](../x_linear/enetcv_fast.mojo).
-- Caller files: [x_linear/device.mojo](../x_linear/device.mojo).
+- Implementation files: [x_linear/enetcv_fast.mojo](../src/x_linear/enetcv_fast.mojo).
+- Caller files: [x_linear/device.mojo](../src/x_linear/device.mojo).
 - Affected callers: LassoCV; ElasticNetCV.
 - A defines: none; A environment: `MOJOLEARN_X_LINEAR_ENETCV_FAST=1`.
 - B defines: `MOJOLEARN_AFCL_L03`; B environment: `MOJOLEARN_X_LINEAR_ENETCV_FAST=1`.
@@ -66,8 +66,8 @@ Predict two held-out rows per thread at a time, reusing every path coefficient a
 
 Use 256-row loss/gradient partials in the resident Huber solver instead of its default 512-row partials; scratch and witness launch counts follow the existing HF_FOLD-derived helpers.
 
-- Implementation files: [x_linear/huber_fast.mojo](../x_linear/huber_fast.mojo).
-- Caller files: [x_linear/device.mojo](../x_linear/device.mojo).
+- Implementation files: [x_linear/huber_fast.mojo](../src/x_linear/huber_fast.mojo).
+- Caller files: [x_linear/device.mojo](../src/x_linear/device.mojo).
 - Affected callers: HuberRegressor.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_L04`; B environment: none.
@@ -79,8 +79,8 @@ Use 256-row loss/gradient partials in the resident Huber solver instead of its d
 
 Use nominal 1024-row chunks and at most 512 gradient partials instead of 2048 rows and 256 partials. Workspace and launch planning share the new constants.
 
-- Implementation files: [glm/impl/qn/fast_xtdz.mojo](../glm/impl/qn/fast_xtdz.mojo).
-- Caller files: [glm/impl/qn/glm_base.mojo](../glm/impl/qn/glm_base.mojo); [glm/estimator.mojo](../glm/estimator.mojo).
+- Implementation files: [glm/impl/qn/fast_xtdz.mojo](../src/glm/impl/qn/fast_xtdz.mojo).
+- Caller files: [glm/impl/qn/glm_base.mojo](../src/glm/impl/qn/glm_base.mojo); [glm/estimator.mojo](../src/glm/estimator.mojo).
 - Affected callers: LogisticRegression binary and multinomial QN paths; LinearSVC QN paths; LinearSVR QN paths; QN squared/absolute regression callers using the same gradient product.
 - A defines: `MOJOLEARN_QN_FAST_COALESCED_OFF`; A environment: none.
 - B defines: `MOJOLEARN_QN_FAST_COALESCED_OFF`, `MOJOLEARN_AFCL_L05`; B environment: none.
@@ -92,8 +92,8 @@ Use nominal 1024-row chunks and at most 512 gradient partials instead of 2048 ro
 
 Increase moved-row shared staging from 3072 to 4096 FP32 feature words. Kernel-row and alpha updates retain their complete ascending order.
 
-- Implementation files: [svm/impl/fast_update_f.mojo](../svm/impl/fast_update_f.mojo).
-- Caller files: [svm/impl/smosolver.mojo](../svm/impl/smosolver.mojo).
+- Implementation files: [svm/impl/fast_update_f.mojo](../src/svm/impl/fast_update_f.mojo).
+- Caller files: [svm/impl/smosolver.mojo](../src/svm/impl/smosolver.mojo).
 - Affected callers: SVC; SVR; OneClassSVM through the same SMO fused update when applicable.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_L06`; B environment: none.
@@ -105,8 +105,8 @@ Increase moved-row shared staging from 3072 to 4096 FP32 feature words. Kernel-r
 
 Partition the existing compensated centered covariance into nominal 2048-row partials, then compensate the partial fold and divide once by n-1. Means and input restoration contract are retained.
 
-- Implementation files: [decomposition/impl/linalg/detail/pca.mojo](../decomposition/impl/linalg/detail/pca.mojo).
-- Caller files: [decomposition/impl/linalg/detail/pca.mojo](../decomposition/impl/linalg/detail/pca.mojo); [decomposition/estimator.mojo](../decomposition/estimator.mojo).
+- Implementation files: [decomposition/impl/linalg/detail/pca.mojo](../src/decomposition/impl/linalg/detail/pca.mojo).
+- Caller files: [decomposition/impl/linalg/detail/pca.mojo](../src/decomposition/impl/linalg/detail/pca.mojo); [decomposition/estimator.mojo](../src/decomposition/estimator.mojo).
 - Affected callers: PCA covariance-eigendecomposition route; direct compute_covariance consumers.
 - A defines: `MOJOLEARN_PCA_FAST_COMPENSATED_COV`; A environment: none.
 - B defines: `MOJOLEARN_PCA_FAST_COMPENSATED_COV`, `MOJOLEARN_AFCL_L07`; B environment: none.
@@ -118,8 +118,8 @@ Partition the existing compensated centered covariance into nominal 2048-row par
 
 Increase the tiled product's K slab depth from 16 to 32, retaining the 32x32 output tile, 2x2 thread microtile, transpose handling and complete partial-K coverage.
 
-- Implementation files: [x_decomp/fast_gemm.mojo](../x_decomp/fast_gemm.mojo).
-- Caller files: [x_decomp/device.mojo](../x_decomp/device.mojo); [x_decomp/kit_device.mojo](../x_decomp/kit_device.mojo); [x_decomp/resident.mojo](../x_decomp/resident.mojo); [x_decomp/nmf_dev.mojo](../x_decomp/nmf_dev.mojo).
+- Implementation files: [x_decomp/fast_gemm.mojo](../src/x_decomp/fast_gemm.mojo).
+- Caller files: [x_decomp/device.mojo](../src/x_decomp/device.mojo); [x_decomp/kit_device.mojo](../src/x_decomp/kit_device.mojo); [x_decomp/resident.mojo](../src/x_decomp/resident.mojo); [x_decomp/nmf_dev.mojo](../src/x_decomp/nmf_dev.mojo).
 - Affected callers: NMF; FactorAnalysis; PLSRegression; PLSCanonical; CCA; ALS; randomized SVD; least squares; other classical callers of x_decomp launch_gemm / DKit.mm.
 - A defines: `MOJOLEARN_DECOMP_FAST_GEMM_TILED`; A environment: none.
 - B defines: `MOJOLEARN_DECOMP_FAST_GEMM_TILED`, `MOJOLEARN_AFCL_L08`; B environment: none.
@@ -131,8 +131,8 @@ Increase the tiled product's K slab depth from 16 to 32, retaining the 32x32 out
 
 Use 128-row reflector-product partials instead of 256-row partials; preserve the scaled norm reduction, signs, complete reflector sequence and existing finish/update kernels.
 
-- Implementation files: [x_decomp/fast_qr.mojo](../x_decomp/fast_qr.mojo).
-- Caller files: [x_decomp/device.mojo](../x_decomp/device.mojo); [x_decomp/kit_device.mojo](../x_decomp/kit_device.mojo); [bindings/mojolearn/linalg_fast.py](../bindings/mojolearn/linalg_fast.py).
+- Implementation files: [x_decomp/fast_qr.mojo](../src/x_decomp/fast_qr.mojo).
+- Caller files: [x_decomp/device.mojo](../src/x_decomp/device.mojo); [x_decomp/kit_device.mojo](../src/x_decomp/kit_device.mojo); [bindings/mojolearn/linalg_fast.py](../bindings/mojolearn/linalg_fast.py).
 - Affected callers: QR through DevExec.geqrf/orgqr; randomized SVD when this QR route is selected; least squares when this QR route is selected; classical decomposition callers selecting the grid Householder route.
 - A defines: `MOJOLEARN_QR_FAST_DEV`; A environment: none.
 - B defines: `MOJOLEARN_QR_FAST_DEV`, `MOJOLEARN_AFCL_L09`; B environment: none.
@@ -144,8 +144,8 @@ Use 128-row reflector-product partials instead of 256-row partials; preserve the
 
 Specialize OP_MUZ dispatch and process four independent coalesced output stripes per thread using the existing ew_cell(OP_MUZ) arithmetic and broadcast indices.
 
-- Implementation files: [x_decomp/device.mojo](../x_decomp/device.mojo).
-- Caller files: [x_decomp/kit_device.mojo](../x_decomp/kit_device.mojo); [x_decomp/nmf_dev.mojo](../x_decomp/nmf_dev.mojo).
+- Implementation files: [x_decomp/device.mojo](../src/x_decomp/device.mojo).
+- Caller files: [x_decomp/kit_device.mojo](../src/x_decomp/kit_device.mojo); [x_decomp/nmf_dev.mojo](../src/x_decomp/nmf_dev.mojo).
 - Affected callers: NMF solver=mu, beta_loss=frobenius; fit and transform.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_L10`; B environment: none.
@@ -157,8 +157,8 @@ Specialize OP_MUZ dispatch and process four independent coalesced output stripes
 
 Use 128-query variance threadgroups in place of the default 256, preserving the complete ascending training-axis sum per query and all variance/std/clamp/probability work.
 
-- Implementation files: [gaussian_process/afcl_prediction.mojo](../gaussian_process/afcl_prediction.mojo); [gaussian_process/checks/kernels.mojo](../gaussian_process/checks/kernels.mojo); [gaussian_process/gpc_device_var.mojo](../gaussian_process/gpc_device_var.mojo).
-- Caller files: [gaussian_process/estimator.mojo](../gaussian_process/estimator.mojo); [gaussian_process/classifier.mojo](../gaussian_process/classifier.mojo); [gaussian_process/gpc_ovr.mojo](../gaussian_process/gpc_ovr.mojo).
+- Implementation files: [gaussian_process/afcl_prediction.mojo](../src/gaussian_process/afcl_prediction.mojo); [gaussian_process/checks/kernels.mojo](../src/gaussian_process/checks/kernels.mojo); [gaussian_process/gpc_device_var.mojo](../src/gaussian_process/gpc_device_var.mojo).
+- Caller files: [gaussian_process/estimator.mojo](../src/gaussian_process/estimator.mojo); [gaussian_process/classifier.mojo](../src/gaussian_process/classifier.mojo); [gaussian_process/gpc_ovr.mojo](../src/gaussian_process/gpc_ovr.mojo).
 - Affected callers: GaussianProcessRegressor variance/std prediction; GaussianProcessClassifier binary/OVR latent variance and predictive probability.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_L11`; B environment: none.
@@ -170,8 +170,8 @@ Use 128-query variance threadgroups in place of the default 256, preserving the 
 
 Each thread applies the same random offset to one component in four consecutive rows; keep the same add/cos/multiply sequence, random draws and projected values.
 
-- Implementation files: [kernel_methods/checks/random_features.mojo](../kernel_methods/checks/random_features.mojo).
-- Caller files: [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo); [kernel_methods/rbf_resident.mojo](../kernel_methods/rbf_resident.mojo).
+- Implementation files: [kernel_methods/checks/random_features.mojo](../src/kernel_methods/checks/random_features.mojo).
+- Caller files: [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo); [kernel_methods/rbf_resident.mojo](../src/kernel_methods/rbf_resident.mojo).
 - Affected callers: RBFSampler transform with a separate projection epilogue; RBFSampler resident fit_transform including its staged pipeline.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_L12`; B environment: none.
@@ -183,8 +183,8 @@ Each thread applies the same random offset to one component in four consecutive 
 
 Select each C-step trial's support with 128 threads rather than 256; all eight radix passes and the ascending-index tie scan remain. Initial and iterative support selection use the same geometry.
 
-- Implementation files: [x_decomp/mcd_fast.mojo](../x_decomp/mcd_fast.mojo).
-- Caller files: [x_decomp/kit_device.mojo](../x_decomp/kit_device.mojo); [x_decomp/mcd_fast.mojo](../x_decomp/mcd_fast.mojo).
+- Implementation files: [x_decomp/mcd_fast.mojo](../src/x_decomp/mcd_fast.mojo).
+- Caller files: [x_decomp/kit_device.mojo](../src/x_decomp/kit_device.mojo); [x_decomp/mcd_fast.mojo](../src/x_decomp/mcd_fast.mojo).
 - Affected callers: MinCovDet; EllipticEnvelope.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_L13`; B environment: none.
@@ -196,8 +196,8 @@ Select each C-step trial's support with 128 threads rather than 256; all eight r
 
 Schedule independent minibatch prediction/loss rows in 128-thread blocks instead of 256-thread blocks; witness capacity, offsets and launch count use the same new row-grid helper.
 
-- Implementation files: [x_linear/device.mojo](../x_linear/device.mojo).
-- Caller files: [bindings/mojolearn/_expansion_linear.py](../bindings/mojolearn/_expansion_linear.py); [x_linear/device.mojo](../x_linear/device.mojo); [x_linear/sgd.mojo](../x_linear/sgd.mojo).
+- Implementation files: [x_linear/device.mojo](../src/x_linear/device.mojo).
+- Caller files: [bindings/mojolearn/_expansion_linear.py](../bindings/mojolearn/_expansion_linear.py); [x_linear/device.mojo](../src/x_linear/device.mojo); [x_linear/sgd.mojo](../src/x_linear/sgd.mojo).
 - Affected callers: SGDClassifier; SGDRegressor; Perceptron/PassiveAggressiveClassifier/PassiveAggressiveRegressor when using the separate minibatch row kernel; SGDOneClassSVM when using the separate minibatch row kernel.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_L14`; B environment: none.
@@ -211,7 +211,7 @@ Schedule independent minibatch prediction/loss rows in 128-thread blocks instead
 
 MQ_SG changes 8 to 4; complete 32-lane groups halve per-block query ownership while retaining matrix tile, all index slices and top-k state. Launch and query-grid geometry share MQ_TPB/MQ_SG.
 
-- Implementation files: [neighbors/impl/detail/fast_mma_knn.mojo](../neighbors/impl/detail/fast_mma_knn.mojo).
+- Implementation files: [neighbors/impl/detail/fast_mma_knn.mojo](../src/neighbors/impl/detail/fast_mma_knn.mojo).
 - Affected callers: fast_mma_knn -> fast_mma_partial_kernel / fast_mma_bigd_kernel; NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor and classical exact-neighbor consumers.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_G01`; B environment: none.
@@ -224,7 +224,7 @@ MQ_SG changes 8 to 4; complete 32-lane groups halve per-block query ownership wh
 
 FKT_T changes 64 to 128 candidate rows per shared tile, amortizing staging barriers at a 16 KiB feature tile plus norms for the widest existing admitted row. Every candidate is still inserted into the per-slice top-k and all slices merge.
 
-- Implementation files: [neighbors/impl/detail/fast_topk_knn.mojo](../neighbors/impl/detail/fast_topk_knn.mojo).
+- Implementation files: [neighbors/impl/detail/fast_topk_knn.mojo](../src/neighbors/impl/detail/fast_topk_knn.mojo).
 - Affected callers: fast_topk_knn -> fast_topk_partial_kernel -> fast_topk_merge_kernel; NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor on the scalar fused route.
 - A defines: `MOJOLEARN_KNN_FAST_MMA_OFF`; A environment: none.
 - B defines: `MOJOLEARN_KNN_FAST_MMA_OFF`, `MOJOLEARN_AFCL_G02`; B environment: none.
@@ -237,7 +237,7 @@ FKT_T changes 64 to 128 candidate rows per shared tile, amortizing staging barri
 
 ME_SG changes 8 to 4 complete SIMD groups per threadgroup, halving query ownership and exposing more blocks. Staged index tile, candidate coverage and exact epsilon-boundary fallback remain.
 
-- Implementation files: [dbscan/impl/neighbors/fast_mma_eps.mojo](../dbscan/impl/neighbors/fast_mma_eps.mojo).
+- Implementation files: [dbscan/impl/neighbors/fast_mma_eps.mojo](../src/dbscan/impl/neighbors/fast_mma_eps.mojo).
 - Affected callers: fast_mma_eps_neighborhood -> _launch_eps -> fast_mma_eps_kernel; DBSCAN.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_G03`; B environment: none.
@@ -250,7 +250,7 @@ ME_SG changes 8 to 4 complete SIMD groups per threadgroup, halving query ownersh
 
 CT_TILE changes 64 to 32 reference rows per shared tile, reducing its widest threadgroup storage from 16 KiB to 8 KiB while visiting every reference and retaining the same register top-k.
 
-- Implementation files: [hdbscan/impl/detail/fast_apple.mojo](../hdbscan/impl/detail/fast_apple.mojo); [hdbscan/impl/detail/core_tile.mojo](../hdbscan/impl/detail/core_tile.mojo).
+- Implementation files: [hdbscan/impl/detail/fast_apple.mojo](../src/hdbscan/impl/detail/fast_apple.mojo); [hdbscan/impl/detail/core_tile.mojo](../src/hdbscan/impl/detail/core_tile.mojo).
 - Affected callers: core_tile_applies -> core_tile_kernel; HDBSCAN core-distance construction with MOJOLEARN_HDB_CORE_TILE.
 - A defines: `MOJOLEARN_HDB_CORE_TILE`; A environment: none.
 - B defines: `MOJOLEARN_HDB_CORE_TILE`, `MOJOLEARN_AFCL_G04`; B environment: none.
@@ -262,7 +262,7 @@ CT_TILE changes 64 to 32 reference rows per shared tile, reducing its widest thr
 
 FUSED_NORMAL_TR changes 16 to 8 and FUSED_SKINNY_TR changes 8 to 4. Existing policy launch constants and footprint computations use the new row count; centroid column threads, feature tiles, alignment selection and exhaustive traversal stay fixed.
 
-- Implementation files: [cluster/impl/distance/fused_distance_nn/simt_kernel.mojo](../cluster/impl/distance/fused_distance_nn/simt_kernel.mojo).
+- Implementation files: [cluster/impl/distance/fused_distance_nn/simt_kernel.mojo](../src/cluster/impl/distance/fused_distance_nn/simt_kernel.mojo).
 - Affected callers: cluster/impl/detail/min_cluster_distance_compute.mojo::_launch_fused and gated counterpart; KMeans; KMeans initialization/quantizer consumers including GaussianMixture, IVF and spectral clustering where that caller is used.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_G05`; B environment: none.
@@ -274,7 +274,7 @@ FUSED_NORMAL_TR changes 16 to 8 and FUSED_SKINNY_TR changes 8 to 4. Existing pol
 
 BLOCK_ACC_ROWS selects 128 with the new control; A retains the existing setting (256 with the listed overrides absent). This increases independent per-feature accumulation work and partial-table size while retaining Int32 sums and scale policy.
 
-- Implementation files: [cluster/checks/reduce_by_key.mojo](../cluster/checks/reduce_by_key.mojo).
+- Implementation files: [cluster/checks/reduce_by_key.mojo](../src/cluster/checks/reduce_by_key.mojo).
 - Affected callers: launch_accumulate_centroid_sums_blocked / launch_accumulate_weight_per_cluster_blocked and gated twins; KMeans and consumers using its blocked accumulation route.
 - A defines: `MOJOLEARN_EXPERIMENTAL_KMEANS_BLOCK_ACC`; A environment: none.
 - B defines: `MOJOLEARN_EXPERIMENTAL_KMEANS_BLOCK_ACC`, `MOJOLEARN_AFCL_G06`; B environment: none.
@@ -287,7 +287,7 @@ BLOCK_ACC_ROWS selects 128 with the new control; A retains the existing setting 
 
 MBF_TPB changes 256 to 128 and MBF_CH follows it. Four SIMD groups per block reduce resource footprint and increase independent groups; equality of chunk and block width preserves the existing compacted sum one-thread-per-row contract.
 
-- Implementation files: [x_cluster/minibatch_fast.mojo](../x_cluster/minibatch_fast.mojo).
+- Implementation files: [x_cluster/minibatch_fast.mojo](../src/x_cluster/minibatch_fast.mojo).
 - Affected callers: MiniBatchKMeans resident mini-batch path; _mbf_assign_kernel / row-group assignment, compacted center sum, finish and reassignment kernels.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_G07`; B environment: none.
@@ -300,7 +300,7 @@ MBF_TPB changes 256 to 128 and MBF_CH follows it. Four SIMD groups per block red
 
 FE_TPB changes 256 to 128 on the fused path; GMM_ROW_TPB changes 128 to 64 for ordinary row kernels. Per-row component/feature traversal, stable logsumexp, refusal behavior and likelihood reduction policy remain.
 
-- Implementation files: [mixture/checks/estep.mojo](../mixture/checks/estep.mojo).
+- Implementation files: [mixture/checks/estep.mojo](../src/mixture/checks/estep.mojo).
 - Affected callers: gmm_e_step / fast_estep_kernel; mixture/estimator.mojo fit, predict, predict_proba, score and score_samples callers through GMM_ROW_TPB defaults.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_G08`; B environment: none.
@@ -312,7 +312,7 @@ FE_TPB changes 256 to 128 on the fused path; GMM_ROW_TPB changes 128 to 64 for o
 
 FIVF_QPB changes 4 to 2 SIMD-owned queries per block. Narrow/wide shared query tiles shrink from 4/32 KiB to 2/16 KiB; the feature cap explicitly stays at its baseline 2048 instead of expanding with the smaller block.
 
-- Implementation files: [ivf/impl/neighbors/ivf_flat/fast_ivf_scan.mojo](../ivf/impl/neighbors/ivf_flat/fast_ivf_scan.mojo).
+- Implementation files: [ivf/impl/neighbors/ivf_flat/fast_ivf_scan.mojo](../src/ivf/impl/neighbors/ivf_flat/fast_ivf_scan.mojo).
 - Affected callers: ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo -> fast_ivf_scan_kernel; IVFIndex and ANN callers using batched IVF-Flat scan.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_G09`; B environment: none.
@@ -325,7 +325,7 @@ FIVF_QPB changes 4 to 2 SIMD-owned queries per block. Narrow/wide shared query t
 
 FAST_OPT_TPB changes 128 to 64 head rows per block. Each head still owns all its ordered edges, unchanged epoch snapshot and counter-derived negatives; dense and sparse FAST launchers import the same width.
 
-- Implementation files: [umap/optimizer_fast.mojo](../umap/optimizer_fast.mojo).
+- Implementation files: [umap/optimizer_fast.mojo](../src/umap/optimizer_fast.mojo).
 - Affected callers: optimize_layout_fast; umap/sparse_optimizer.mojo FAST epoch launcher including umap_jacobi_epoch_fused_kernel; UMAP.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_G10`; B environment: none.
@@ -337,7 +337,7 @@ FAST_OPT_TPB changes 128 to 64 head rows per block. Each head still owns all its
 
 FL_SPMV_ROWS_PER_TG changes 8 to 4 complete SIMD-owned CSR rows. Existing 32-lane partition and row fold stay fixed, while shorter block lifetime can reduce scheduling effects of degree skew.
 
-- Implementation files: [spectral/impl/sparse/solver/detail/lanczos.mojo](../spectral/impl/sparse/solver/detail/lanczos.mojo).
+- Implementation files: [spectral/impl/sparse/solver/detail/lanczos.mojo](../src/spectral/impl/sparse/solver/detail/lanczos.mojo).
 - Affected callers: _spmv_fast -> fl_spmv_warp_kernel; SpectralEmbedding / SpectralClustering Lanczos and restart callers.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_G11`; B environment: none.
@@ -350,7 +350,7 @@ FL_SPMV_ROWS_PER_TG changes 8 to 4 complete SIMD-owned CSR rows. Existing 32-lan
 
 MSG_T changes 256 to 512 while MSG_TPB stays 256. Two strided input-row passes amortize center staging and halve partial-table/final-fold work; the existing loop visits every row and handles ragged tails.
 
-- Implementation files: [x_cluster/meanshift_fast.mojo](../x_cluster/meanshift_fast.mojo).
+- Implementation files: [x_cluster/meanshift_fast.mojo](../src/x_cluster/meanshift_fast.mojo).
 - Affected callers: _msg_part_kernel -> _msg_finish_kernel; x_cluster/device_ops.mojo::DeviceOps.meanshift grid route / MeanShift.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_G12`; B environment: none.
@@ -363,7 +363,7 @@ MSG_T changes 256 to 512 while MSG_TPB stays 256. Two strided input-row passes a
 
 KDE2_QM changes 4 to 2 queries per thread. The query tile changes 64 to 32 rows; per-thread distance accumulators and shared query/reduction pages shrink. The existing query-grid-based chunk planner follows the new tile, retains every train contribution and uses the same stable max-rescaled logsumexp.
 
-- Implementation files: [kde/impl/neighbors/kernel_density.mojo](../kde/impl/neighbors/kernel_density.mojo).
+- Implementation files: [kde/impl/neighbors/kernel_density.mojo](../src/kde/impl/neighbors/kernel_density.mojo).
 - Affected callers: kde2_dimtile_kernel -> kde2_score_samples_fast_apple / kde2_score_samples_fast_apple_to_host; KernelDensity score_samples and score, including resident scoring callers.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_G13`; B environment: none.
@@ -376,7 +376,7 @@ KDE2_QM changes 4 to 2 queries per thread. The query tile changes 64 to 32 rows;
 
 MB_T changes 128 to 64 reference rows per shared/prefetched tile, retaining complete 32-row MMA admission groups. Operand/metadata shared pages and prefetch registers halve; full candidate traversal, scalar exact recomputation, lower-bound filter and value/index tie ordering remain.
 
-- Implementation files: [hierarchy/impl/cluster/detail/fast_mma_boruvka.mojo](../hierarchy/impl/cluster/detail/fast_mma_boruvka.mojo).
+- Implementation files: [hierarchy/impl/cluster/detail/fast_mma_boruvka.mojo](../src/hierarchy/impl/cluster/detail/fast_mma_boruvka.mojo).
 - Affected callers: MmaBoruvka.enqueue -> fb_mma_nearest_kernel; hierarchy/impl/cluster/detail/fast_boruvka.mojo::fast_euclidean_mst; AgglomerativeClustering supported single-linkage Euclidean pairwise route; HDBSCAN mutual-reachability callers using MmaBoruvka, including optional device-round route when enabled equally in both arms.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_G14`; B environment: none.
@@ -391,7 +391,7 @@ MB_T changes 128 to 64 reference rows per shared/prefetched tile, retaining comp
 
 QH_MIN_ITEMS_PER_BLOCK is 4096 with T01 instead of 8192. The same constant feeds host replica selection and per-partition active-block limits; all rows keep their existing quantization and bin destinations.
 
-- Implementation files: [gbdt/apple_fast_classical.mojo](../gbdt/apple_fast_classical.mojo); [gbdt/methods/greedy_subsets_searcher/kernel/hist_quantized_shared.mojo](../gbdt/methods/greedy_subsets_searcher/kernel/hist_quantized_shared.mojo); [gbdt/methods/greedy_subsets_searcher/quantized_hist_launcher.mojo](../gbdt/methods/greedy_subsets_searcher/quantized_hist_launcher.mojo).
+- Implementation files: [gbdt/apple_fast_classical.mojo](../src/gbdt/apple_fast_classical.mojo); [gbdt/methods/greedy_subsets_searcher/kernel/hist_quantized_shared.mojo](../src/gbdt/methods/greedy_subsets_searcher/kernel/hist_quantized_shared.mojo); [gbdt/methods/greedy_subsets_searcher/quantized_hist_launcher.mojo](../src/gbdt/methods/greedy_subsets_searcher/quantized_hist_launcher.mojo).
 - Affected callers: GradientBoosting/CatBoost-style Depthwise fit; GradientBoosting/CatBoost-style Lossguide fit.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_T01`; B environment: none.
@@ -403,7 +403,7 @@ QH_MIN_ITEMS_PER_BLOCK is 4096 with T01 instead of 8192. The same constant feeds
 
 QH_GROUP_FEATURES becomes eight; shared allocation, whole compressed-index-word count, feature offsets, skip-bin vector width and launcher group count derive from it. This reduces the per-group histogram to 16 KiB.
 
-- Implementation files: [gbdt/apple_fast_classical.mojo](../gbdt/apple_fast_classical.mojo); [gbdt/methods/greedy_subsets_searcher/kernel/hist_quantized_shared.mojo](../gbdt/methods/greedy_subsets_searcher/kernel/hist_quantized_shared.mojo); [gbdt/methods/greedy_subsets_searcher/quantized_hist_launcher.mojo](../gbdt/methods/greedy_subsets_searcher/quantized_hist_launcher.mojo).
+- Implementation files: [gbdt/apple_fast_classical.mojo](../src/gbdt/apple_fast_classical.mojo); [gbdt/methods/greedy_subsets_searcher/kernel/hist_quantized_shared.mojo](../src/gbdt/methods/greedy_subsets_searcher/kernel/hist_quantized_shared.mojo); [gbdt/methods/greedy_subsets_searcher/quantized_hist_launcher.mojo](../src/gbdt/methods/greedy_subsets_searcher/quantized_hist_launcher.mojo).
 - Affected callers: GradientBoosting/CatBoost-style Depthwise fit; GradientBoosting/CatBoost-style Lossguide fit.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_T02`; B environment: none.
@@ -415,7 +415,7 @@ QH_GROUP_FEATURES becomes eight; shared allocation, whole compressed-index-word 
 
 BINARIZE_BLOCK_SIZE becomes 512 instead of 1024, keeping eight documents per thread. Imported launcher constants and in-kernel row strides use the same geometry; all 256 border slots remain loadable.
 
-- Implementation files: [gbdt/apple_fast_classical.mojo](../gbdt/apple_fast_classical.mojo); [gbdt/gpu_data/kernel/binarize.mojo](../gbdt/gpu_data/kernel/binarize.mojo).
+- Implementation files: [gbdt/apple_fast_classical.mojo](../src/gbdt/apple_fast_classical.mojo); [gbdt/gpu_data/kernel/binarize.mojo](../src/gbdt/gpu_data/kernel/binarize.mojo).
 - Affected callers: Boosted-tree fit quantization; Boosted-tree resident prediction quantization.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_T03`; B environment: none.
@@ -427,7 +427,7 @@ BINARIZE_BLOCK_SIZE becomes 512 instead of 1024, keeping eight documents per thr
 
 SPLIT_BLOCK_SIZE becomes 128 instead of 256. Bin-update, partition-offset/size and associated fused winner/bin launches inherit the four-SIMD-group width and matching grids/shared-array sizing.
 
-- Implementation files: [gbdt/apple_fast_classical.mojo](../gbdt/apple_fast_classical.mojo); [gbdt/methods/pointwise_optimization_subsets.mojo](../gbdt/methods/pointwise_optimization_subsets.mojo).
+- Implementation files: [gbdt/apple_fast_classical.mojo](../src/gbdt/apple_fast_classical.mojo); [gbdt/methods/pointwise_optimization_subsets.mojo](../src/gbdt/methods/pointwise_optimization_subsets.mojo).
 - Affected callers: Symmetric boosted-tree structure search; Ordered symmetric structure-search callers of pointwise optimization subsets.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_T04`; B environment: none.
@@ -439,7 +439,7 @@ SPLIT_BLOCK_SIZE becomes 128 instead of 256. Bin-update, partition-offset/size a
 
 Inside existing cooperative _fold_block, a lane folds four adjacent candidate records before stepping by block_width*4, instead of one strided record. The same _record_less comparator, all candidates, shared winner reduction and descriptor writes remain.
 
-- Implementation files: [gbdt/apple_fast_classical.mojo](../gbdt/apple_fast_classical.mojo); [gbdt/methods/kernel/pointwise_split_resolve.mojo](../gbdt/methods/kernel/pointwise_split_resolve.mojo).
+- Implementation files: [gbdt/apple_fast_classical.mojo](../src/gbdt/apple_fast_classical.mojo); [gbdt/methods/kernel/pointwise_split_resolve.mojo](../src/gbdt/methods/kernel/pointwise_split_resolve.mojo).
 - Affected callers: Symmetric/ordered boosted-tree fused split search.
 - A defines: `MOJOLEARN_SYM_RESOLVE_BLOCK`; A environment: none.
 - B defines: `MOJOLEARN_SYM_RESOLVE_BLOCK`, `MOJOLEARN_AFCL_T05`; B environment: none.
@@ -451,7 +451,7 @@ Inside existing cooperative _fold_block, a lane folds four adjacent candidate re
 
 _afcl_leaf_stats_sm maps the hardware-derived statistic scheduling budget to ceil(sm/2). Both scratch sizing and all one-/two-stat gathered/non-gathered leaf-statistic launches use the same budget; remaining solver/work kernels use the original sm.
 
-- Implementation files: [gbdt/apple_fast_classical.mojo](../gbdt/apple_fast_classical.mojo); [gbdt/methods/leaves_estimation/apple_fast_est.mojo](../gbdt/methods/leaves_estimation/apple_fast_est.mojo).
+- Implementation files: [gbdt/apple_fast_classical.mojo](../src/gbdt/apple_fast_classical.mojo); [gbdt/methods/leaves_estimation/apple_fast_est.mojo](../src/gbdt/methods/leaves_estimation/apple_fast_est.mojo).
 - Affected callers: Apple fast pointwise boosted-tree leaf estimation; Weighted/unweighted regression and binary-classification objectives admitted by apple_est_handles.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_T06`; B environment: none.
@@ -463,7 +463,7 @@ _afcl_leaf_stats_sm maps the hardware-derived statistic scheduling budget to cei
 
 Resident oblivious model application uses AFCL_PREDICT_BLOCK=128 instead of 256 for both ceil-divided row grids and launches, including ordinary per-tree/four-tree and packed all-tree applications. Existing bounded grid stride covers every row.
 
-- Implementation files: [gbdt/apple_fast_classical.mojo](../gbdt/apple_fast_classical.mojo); [gbdt/resident_model.mojo](../gbdt/resident_model.mojo).
+- Implementation files: [gbdt/apple_fast_classical.mojo](../src/gbdt/apple_fast_classical.mojo); [gbdt/resident_model.mojo](../src/gbdt/resident_model.mojo).
 - Affected callers: Resident GradientBoosting/CatBoost-style predict; Resident boosted-tree predict_proba/link callers.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_T07`; B environment: none.
@@ -475,7 +475,7 @@ Resident oblivious model application uses AFCL_PREDICT_BLOCK=128 instead of 256 
 
 RF_INPUT specializations use 64 instead of 128 threads per traversal group. Ordered and row-owned groves use matching ceil-divided grids; lane-owned groves use two rather than four rows, with matching shared row staging and partial-buffer layouts. Logical 32-tree grove reductions are retained.
 
-- Implementation files: [ensemble/forest_inference.mojo](../ensemble/forest_inference.mojo).
+- Implementation files: [ensemble/forest_inference.mojo](../src/ensemble/forest_inference.mojo).
 - Affected callers: RandomForestClassifier GPU inference; RandomForestRegressor GPU inference.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_T08`; B environment: none.
@@ -487,7 +487,7 @@ RF_INPUT specializations use 64 instead of 128 threads per traversal group. Orde
 
 ET_FEATURE_TILE is eight instead of sixteen for tiled range searches and tiled regression-score kernels, including their ceil-divided feature grids. Selected feature slots and RNG/threshold assignment do not change.
 
-- Implementation files: [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../extratrees/impl/decisiontree/batched_levelalgo/builder.mojo).
+- Implementation files: [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../src/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo).
 - Affected callers: ExtraTreesClassifier fit; ExtraTreesRegressor fit; RandomTreesEmbedding or other ExtraTrees-builder callers reaching tiled range search.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_T09`; B environment: none.
@@ -499,7 +499,7 @@ ET_FEATURE_TILE is eight instead of sixteen for tiled range searches and tiled r
 
 IF_PATH_TPB defaults to 128 instead of 256; IFLaunchKnobs.default and existing path/score launchers consume it, preserving per-row traversal and correction arithmetic.
 
-- Implementation files: [isolation_forest/impl/isolation_tree_builder.mojo](../isolation_forest/impl/isolation_tree_builder.mojo).
+- Implementation files: [isolation_forest/impl/isolation_tree_builder.mojo](../src/isolation_forest/impl/isolation_tree_builder.mojo).
 - Affected callers: IsolationForest score_samples; IsolationForest decision_function/predict; IsolationForest path_lengths and fit-time contamination scoring using default launch knobs.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_T10`; B environment: none.
@@ -511,7 +511,7 @@ IF_PATH_TPB defaults to 128 instead of 256; IFLaunchKnobs.default and existing p
 
 QUERY_TPB=64 instead of 128 is used by query grids for direct tree units, table row units, decision-word table row units and final contribution fold. Preparation and table construction retain TPB=128.
 
-- Implementation files: [xtrees/shap_device.mojo](../xtrees/shap_device.mojo).
+- Implementation files: [xtrees/shap_device.mojo](../src/xtrees/shap_device.mojo).
 - Affected callers: GPU TreeExplainer/TreeSHAP values for classical tree models.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_T11`; B environment: none.
@@ -523,7 +523,7 @@ QUERY_TPB=64 instead of 128 is used by query grids for direct tree units, table 
 
 CTR_BLOCK_SIZE=128 instead of 256 changes the existing elementwise/calculation launchers and their matching per-thread row strides. CTR_DOCS_PER_THREAD stays four.
 
-- Implementation files: [gbdt/apple_fast_classical.mojo](../gbdt/apple_fast_classical.mojo); [gbdt/ctrs/kernel/ctr_calcers.mojo](../gbdt/ctrs/kernel/ctr_calcers.mojo).
+- Implementation files: [gbdt/apple_fast_classical.mojo](../src/gbdt/apple_fast_classical.mojo); [gbdt/ctrs/kernel/ctr_calcers.mojo](../src/gbdt/ctrs/kernel/ctr_calcers.mojo).
 - Affected callers: Categorical boosted-tree CTR preparation; Categorical boosted-tree inference/preparation callers actually using ctr_calcers launchers.
 - A defines: none; A environment: none.
 - B defines: `MOJOLEARN_AFCL_T12`; B environment: none.
@@ -537,7 +537,7 @@ CTR_BLOCK_SIZE=128 instead of 256 changes the existing elementwise/calculation l
 
 Two independent per-lane FP32 sums in the two-pass col_stats path; two independent Welford chains followed by existing Chan merge in the current SI_ONEPASS/fused-transform cs_tile path.
 
-- Implementation files: [x_prep/fastred.mojo](../x_prep/fastred.mojo); [x_prep/fastpt.mojo](../x_prep/fastpt.mojo).
+- Implementation files: [x_prep/fastred.mojo](../src/x_prep/fastred.mojo); [x_prep/fastpt.mojo](../src/x_prep/fastpt.mojo).
 - Affected callers: SimpleImputer and PowerTransformer column-statistic consumers; any OP_COL_STATS caller including scaler programs..
 - A defines: none; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_AFCL_P01`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -549,7 +549,7 @@ Two independent per-lane FP32 sums in the two-pass col_stats path; two independe
 
 MaxAbs direct-fit row chunks 1024/128 become 512/64; feature-width policy is untouched.
 
-- Implementation files: [x_prep/fastmaxabs.mojo](../x_prep/fastmaxabs.mojo).
+- Implementation files: [x_prep/fastmaxabs.mojo](../src/x_prep/fastmaxabs.mojo).
 - Affected callers: MaxAbsScaler direct FAST fit..
 - A defines: none; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_AFCL_P02`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -561,7 +561,7 @@ MaxAbs direct-fit row chunks 1024/128 become 512/64; feature-width policy is unt
 
 Categorical count launch uses 64 threads instead of 128; final integer-count conversion launch is unchanged.
 
-- Implementation files: [x_prep/fastnb.mojo](../x_prep/fastnb.mojo); [x_prep/device.mojo](../x_prep/device.mojo).
+- Implementation files: [x_prep/fastnb.mojo](../src/x_prep/fastnb.mojo); [x_prep/device.mojo](../src/x_prep/device.mojo).
 - Affected callers: CategoricalNB unweighted categorical atomic count path..
 - A defines: `MOJOLEARN_NB_CAT_ATOMIC`; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_NB_CAT_ATOMIC`, `MOJOLEARN_AFCL_P03`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -573,7 +573,7 @@ Categorical count launch uses 64 threads instead of 128; final integer-count con
 
 CSR histogram groups contain 32 rows instead of 64; the 256-thread block and all nonzero processing remain.
 
-- Implementation files: [x_prep/fastnb_csr.mojo](../x_prep/fastnb_csr.mojo).
+- Implementation files: [x_prep/fastnb_csr.mojo](../src/x_prep/fastnb_csr.mojo).
 - Affected callers: MultinomialNB and ComplementNB CSR count fitting..
 - A defines: none; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_AFCL_P04`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -585,7 +585,7 @@ CSR histogram groups contain 32 rows instead of 64; the 256-thread block and all
 
 TargetEncoder global/category folds use independent TE_TGR=128 rather than shared TGR=256, including scratch, strides, tree fold and launch size.
 
-- Implementation files: [x_prep/fastprep2.mojo](../x_prep/fastprep2.mojo).
+- Implementation files: [x_prep/fastprep2.mojo](../src/x_prep/fastprep2.mojo).
 - Affected callers: TargetEncoder global and gathered-category fold stages..
 - A defines: none; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_AFCL_P05`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -597,7 +597,7 @@ TargetEncoder global/category folds use independent TE_TGR=128 rather than share
 
 Existing imputer row-max convergence reduction uses 512 rather than 256 lanes, with matching shared array, stride and launch.
 
-- Implementation files: [x_prep/fastprep2.mojo](../x_prep/fastprep2.mojo).
+- Implementation files: [x_prep/fastprep2.mojo](../src/x_prep/fastprep2.mojo).
 - Affected callers: IterativeImputer II_CONV when precomputed row sums exist..
 - A defines: none; A environment: `MOJOLEARN_NUMERIC_MODE=fast`, `MOJOLEARN_X_PREP_FAST_II_CONV=1`.
 - B defines: `MOJOLEARN_AFCL_P06`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`, `MOJOLEARN_X_PREP_FAST_II_CONV=1`.
@@ -609,7 +609,7 @@ Existing imputer row-max convergence reduction uses 512 rather than 256 lanes, w
 
 Feature statistic row tiles use RPT=32 rather than 64, RT=256 rather than 512, retaining the 32-column by 8-row-lane block.
 
-- Implementation files: [x_prep/select_fast.mojo](../x_prep/select_fast.mojo).
+- Implementation files: [x_prep/select_fast.mojo](../src/x_prep/select_fast.mojo).
 - Affected callers: f_regression, r_regression, f_classif and applicable selectors..
 - A defines: none; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_AFCL_P07`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -621,7 +621,7 @@ Feature statistic row tiles use RPT=32 rather than 64, RT=256 rather than 512, r
 
 Two independent software-binary64 accumulation chains in uniform and weighted multioutput regression score averaging.
 
-- Implementation files: [x_metrics/reg_epi.mojo](../x_metrics/reg_epi.mojo).
+- Implementation files: [x_metrics/reg_epi.mojo](../src/x_metrics/reg_epi.mojo).
 - Affected callers: Regression metric KIND_AVG epilogues for multiple outputs..
 - A defines: none; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_AFCL_P08`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -633,7 +633,7 @@ Two independent software-binary64 accumulation chains in uniform and weighted mu
 
 Weighted/unweighted curve-prefix chunk size 1024 becomes 512 in the planner and emitted stage parameters.
 
-- Implementation files: [x_metrics/plan.mojo](../x_metrics/plan.mojo).
+- Implementation files: [x_metrics/plan.mojo](../src/x_metrics/plan.mojo).
 - Affected callers: ROC/PR/AUC curve callers and weighted-percentile consumers of CURVE_CHUNK..
 - A defines: none; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_AFCL_P09`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -645,7 +645,7 @@ Weighted/unweighted curve-prefix chunk size 1024 becomes 512 in the planner and 
 
 Grouped resample gather tile 32 features by 8 rows becomes 16 features by 16 rows, retaining 256 threads.
 
-- Implementation files: [resample/gather_fast.mojo](../resample/gather_fast.mojo); [resample/estimator.mojo](../resample/estimator.mojo).
+- Implementation files: [resample/gather_fast.mojo](../src/resample/gather_fast.mojo); [resample/estimator.mojo](../src/resample/estimator.mojo).
 - Affected callers: Public float32 resample GPU grouped-gather path..
 - A defines: `MOJOLEARN_RESAMPLE_FAST_GATHER`, `MOJOLEARN_RESAMPLE_FAST_WAIT_PAIR`, `MOJOLEARN_RESAMPLE_FAST_TILED_GATHER`; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_RESAMPLE_FAST_GATHER`, `MOJOLEARN_RESAMPLE_FAST_WAIT_PAIR`, `MOJOLEARN_RESAMPLE_FAST_TILED_GATHER`, `MOJOLEARN_AFCL_P10`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -657,7 +657,7 @@ Grouped resample gather tile 32 features by 8 rows becomes 16 features by 16 row
 
 Two independent per-thread chains for series sums/squared sums followed by the existing STATS_TPB block reduction.
 
-- Implementation files: [tsa/impl/timeSeries/stationarity.mojo](../tsa/impl/timeSeries/stationarity.mojo).
+- Implementation files: [tsa/impl/timeSeries/stationarity.mojo](../src/tsa/impl/timeSeries/stationarity.mojo).
 - Affected callers: KPSS and AutoARIMA differencing selection using series_sum_kernel..
 - A defines: none; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_AFCL_P11`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -669,7 +669,7 @@ Two independent per-thread chains for series sums/squared sums followed by the e
 
 Kalman series block default 32 becomes 64; propagated through public likelihood/forecast helpers, packed likelihood, optimizer and retained-evaluation workspace entrances.
 
-- Implementation files: [arima/impl/batched_kalman.mojo](../arima/impl/batched_kalman.mojo); [arima/impl/batched_arima.mojo](../arima/impl/batched_arima.mojo); [arima/impl/fast_eval_ws.mojo](../arima/impl/fast_eval_ws.mojo); [arima/estimator.mojo](../arima/estimator.mojo).
+- Implementation files: [arima/impl/batched_kalman.mojo](../src/arima/impl/batched_kalman.mojo); [arima/impl/batched_arima.mojo](../src/arima/impl/batched_arima.mojo); [arima/impl/fast_eval_ws.mojo](../src/arima/impl/fast_eval_ws.mojo); [arima/estimator.mojo](../src/arima/estimator.mojo).
 - Affected callers: ARIMA and AutoARIMA scalar-lane Kalman evaluation/forecast routes..
 - A defines: none; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_AFCL_P12`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -681,7 +681,7 @@ Kalman series block default 32 becomes 64; propagated through public likelihood/
 
 Two independent per-lane chains for unweighted class-filtered sums and centered squared deviations; existing count and reduction tree remain.
 
-- Implementation files: [x_prep/fastred.mojo](../x_prep/fastred.mojo).
+- Implementation files: [x_prep/fastred.mojo](../src/x_prep/fastred.mojo).
 - Affected callers: GaussianNB and unweighted OP_CLASS_STATS consumers..
 - A defines: none; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_AFCL_P13`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -693,7 +693,7 @@ Two independent per-lane chains for unweighted class-filtered sums and centered 
 
 Default optimizer group width HW_OPTIM_TPB changes 128 to 64; existing callers continue using the shared default.
 
-- Implementation files: [holtwinters/impl/internal/hw_utils.mojo](../holtwinters/impl/internal/hw_utils.mojo).
+- Implementation files: [holtwinters/impl/internal/hw_utils.mojo](../src/holtwinters/impl/internal/hw_utils.mojo).
 - Affected callers: HoltWinters fitting and applicable optimizer/evaluation helpers that use HW_OPTIM_TPB..
 - A defines: none; A environment: `MOJOLEARN_NUMERIC_MODE=fast`.
 - B defines: `MOJOLEARN_AFCL_P14`; B environment: `MOJOLEARN_NUMERIC_MODE=fast`.
@@ -725,80 +725,80 @@ The following 60 manifests predate AFCL. Each manifest contains its precise arm 
 | ID and arm manifest | Experiment | Scope | Implementation and experiment files | Recorded status |
 | --- | --- | --- | --- | --- |
 | [F01](../experiments/performance_ideas/F01/manifest.json) | Actual PCA caller GEMM geometry | fast; apple | [experiments/performance_ideas/F01/caller.py](../experiments/performance_ideas/F01/caller.py); [experiments/performance_ideas/apple_fast/pair.py](../experiments/performance_ideas/apple_fast/pair.py); [experiments/apple_fast/gemm/scoped_dispatch.mojo](../experiments/apple_fast/gemm/scoped_dispatch.mojo) | `source_ready` |
-| [F02](../experiments/performance_ideas/F02/manifest.json) | Share GEMM infrastructure through independent fused and unfused caller adapters | fast; apple | [experiments/apple_fast/gemm/scoped_dispatch.mojo](../experiments/apple_fast/gemm/scoped_dispatch.mojo); [x_decomp/lu_fast_mma.mojo](../x_decomp/lu_fast_mma.mojo); [experiments/performance_ideas/F02/caller.py](../experiments/performance_ideas/F02/caller.py); [cholesky/checks/fast_trsm.mojo](../cholesky/checks/fast_trsm.mojo); [bindings/_mojolearn_gp.mojo](../bindings/_mojolearn_gp.mojo); [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [core/gemm.mojo](../core/gemm.mojo); [gemm/checks/gemm_identical.mojo](../gemm/checks/gemm_identical.mojo); [bindings/_mojolearn_scoped_gemm_probe.mojo](../bindings/_mojolearn_scoped_gemm_probe.mojo) | `source_ready` |
+| [F02](../experiments/performance_ideas/F02/manifest.json) | Share GEMM infrastructure through independent fused and unfused caller adapters | fast; apple | [experiments/apple_fast/gemm/scoped_dispatch.mojo](../experiments/apple_fast/gemm/scoped_dispatch.mojo); [x_decomp/lu_fast_mma.mojo](../src/x_decomp/lu_fast_mma.mojo); [experiments/performance_ideas/F02/caller.py](../experiments/performance_ideas/F02/caller.py); [cholesky/checks/fast_trsm.mojo](../src/cholesky/checks/fast_trsm.mojo); [bindings/_mojolearn_gp.mojo](../bindings/_mojolearn_gp.mojo); [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [core/gemm.mojo](../src/core/gemm.mojo); [gemm/checks/gemm_identical.mojo](../src/gemm/checks/gemm_identical.mojo); [bindings/_mojolearn_scoped_gemm_probe.mojo](../bindings/_mojolearn_scoped_gemm_probe.mojo) | `source_ready` |
 | [F03](../experiments/performance_ideas/F03/manifest.json) | Actual LM bounded resident session versus stateless calls | fast; apple; existing neural or training scope | [experiments/performance_ideas/F03/caller.py](../experiments/performance_ideas/F03/caller.py); [experiments/performance_ideas/apple_fast/lm_task.py](../experiments/performance_ideas/apple_fast/lm_task.py); [bindings/_mojolearn_byte_lm.mojo](../bindings/_mojolearn_byte_lm.mojo) | `source_ready` |
-| [F04](../experiments/performance_ideas/F04/manifest.json) | Pair independent gather completions with owned buffers | fast; apple | [resample/estimator.mojo](../resample/estimator.mojo); [experiments/performance_ideas/F04/caller.py](../experiments/performance_ideas/F04/caller.py) | `source_ready` |
+| [F04](../experiments/performance_ideas/F04/manifest.json) | Pair independent gather completions with owned buffers | fast; apple | [resample/estimator.mojo](../src/resample/estimator.mojo); [experiments/performance_ideas/F04/caller.py](../experiments/performance_ideas/F04/caller.py) | `source_ready` |
 | [F05](../experiments/performance_ideas/F05/manifest.json) | Narrow softmax at full optimizer and line-search caller | fast; apple | [experiments/performance_ideas/F05/caller.py](../experiments/performance_ideas/F05/caller.py); [experiments/apple_fast/gemm/softmax_narrow.mojo](../experiments/apple_fast/gemm/softmax_narrow.mojo) | `source_ready` |
-| [F06](../experiments/performance_ideas/F06/manifest.json) | Independent MCD batch bounds, active-candidate compaction and exact-support covariance reuse | fast; apple | [x_decomp/mcd_bmma.mojo](../x_decomp/mcd_bmma.mojo); [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [experiments/performance_ideas/F06/caller.py](../experiments/performance_ideas/F06/caller.py); [x_decomp/mcd_fast.mojo](../x_decomp/mcd_fast.mojo); [x_decomp/mcd_experiments.mojo](../x_decomp/mcd_experiments.mojo); [experiments/performance_ideas/F06/native_check.mojo](../experiments/performance_ideas/F06/native_check.mojo) | `source_ready` |
-| [F07](../experiments/performance_ideas/F07/manifest.json) | FLASH and true GQA caller qualification with reach counters | fast; apple; existing neural or training scope | [transformer/impl/llama/afn_apple_fast.mojo](../transformer/impl/llama/afn_apple_fast.mojo); [bindings/_mojolearn_transformer.mojo](../bindings/_mojolearn_transformer.mojo); [experiments/performance_ideas/F07/caller.py](../experiments/performance_ideas/F07/caller.py) | `source_ready` |
-| [F08](../experiments/performance_ideas/F08/manifest.json) | Independent LM backward fusion and view A/B training task | fast; apple; existing neural or training scope | [experiments/performance_ideas/F08/caller.py](../experiments/performance_ideas/F08/caller.py); [experiments/performance_ideas/apple_fast/lm_task.py](../experiments/performance_ideas/apple_fast/lm_task.py); [training/byte_lm_afn.mojo](../training/byte_lm_afn.mojo); [training/byte_lm_afn_grad.mojo](../training/byte_lm_afn_grad.mojo) | `source_ready` |
-| [F09](../experiments/performance_ideas/F09/manifest.json) | Memory-bounded LM head in a fixed actual SGD task | fast; apple; existing neural or training scope | [experiments/performance_ideas/F09/caller.py](../experiments/performance_ideas/F09/caller.py); [training/chunked_lm_head_v2.mojo](../training/chunked_lm_head_v2.mojo); [training/afn_optim.mojo](../training/afn_optim.mojo) | `source_ready` |
-| [F10](../experiments/performance_ideas/F10/manifest.json) | Independent SSD MMA and Mamba fusion caller arms | fast; apple; existing neural or training scope | [experiments/performance_ideas/F10/caller.py](../experiments/performance_ideas/F10/caller.py); [mamba/impl/modules/afn_ssd_mma.mojo](../mamba/impl/modules/afn_ssd_mma.mojo); [mamba/impl/modeling/afn_mamba1_fused.mojo](../mamba/impl/modeling/afn_mamba1_fused.mojo) | `source_ready` |
-| [F11](../experiments/performance_ideas/F11/manifest.json) | Apple FAST opt-in TSQR norm and grid scheduling | fast; apple | [x_decomp/tsqr_device.mojo](../x_decomp/tsqr_device.mojo); [experiments/performance_ideas/F11/caller.py](../experiments/performance_ideas/F11/caller.py); [decomposition/impl/linalg/detail/pca.mojo](../decomposition/impl/linalg/detail/pca.mojo); [bindings/_mojolearn_estimators.mojo](../bindings/_mojolearn_estimators.mojo) | `source_ready` |
-| [F12](../experiments/performance_ideas/F12/manifest.json) | Qualify resident boosting partition and leaf-input reuse | fast; apple | [experiments/performance_ideas/F12/caller.py](../experiments/performance_ideas/F12/caller.py); [gbdt/methods/sym_iter_fast.mojo](../gbdt/methods/sym_iter_fast.mojo); [gbdt/methods/leaves_estimation/apple_fast_est.mojo](../gbdt/methods/leaves_estimation/apple_fast_est.mojo); [gbdt/methods/ordered_fast_switches.mojo](../gbdt/methods/ordered_fast_switches.mojo); [gbdt/methods/pointwise_scores_calcer.mojo](../gbdt/methods/pointwise_scores_calcer.mojo); [gbdt/methods/pointwise_kernels.mojo](../gbdt/methods/pointwise_kernels.mojo); [gbdt/methods/kernel/compute_point_hist2_loop.mojo](../gbdt/methods/kernel/compute_point_hist2_loop.mojo) | `source_ready` |
-| [F13](../experiments/performance_ideas/F13/manifest.json) | FAST-only shared row forest layout at divergent public callers | fast; apple | [ensemble/forest_inference.mojo](../ensemble/forest_inference.mojo); [experiments/performance_ideas/F13/caller.py](../experiments/performance_ideas/F13/caller.py); [xtrees/shap_device.mojo](../xtrees/shap_device.mojo); [bindings/_mojolearn_trees.mojo](../bindings/_mojolearn_trees.mojo); [bindings/_mojolearn_x_trees.mojo](../bindings/_mojolearn_x_trees.mojo) | `source_ready` |
-| [F14](../experiments/performance_ideas/F14/manifest.json) | Compare exact grouped query rows and fixed-probe bounded IVF list tasks | fast; apple | [neighbors/impl/detail/fast_topk_knn.mojo](../neighbors/impl/detail/fast_topk_knn.mojo); [experiments/performance_ideas/F14/caller.py](../experiments/performance_ideas/F14/caller.py); [ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo](../ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo); [ivf/impl/neighbors/ivf_flat/ivf_balanced_tasks.mojo](../ivf/impl/neighbors/ivf_flat/ivf_balanced_tasks.mojo); [experiments/performance_ideas/F14/ann_caller.py](../experiments/performance_ideas/F14/ann_caller.py) | `source_ready` |
-| [F15](../experiments/performance_ideas/F15/manifest.json) | Independent mini-batch labeling and bounded stopping work | fast; apple | [x_cluster/minibatch_fast.mojo](../x_cluster/minibatch_fast.mojo); [experiments/performance_ideas/F15/caller.py](../experiments/performance_ideas/F15/caller.py); [dbscan/estimator.mojo](../dbscan/estimator.mojo); [hdbscan/impl/detail/fast_apple.mojo](../hdbscan/impl/detail/fast_apple.mojo) | `source_ready` |
-| [F16](../experiments/performance_ideas/F16/manifest.json) | Integrate compensated production Kalman tail with independent gradient prerequisite | fast; apple | [arima/impl/fast_eval_ws.mojo](../arima/impl/fast_eval_ws.mojo); [arima/impl/fast_eval_df.mojo](../arima/impl/fast_eval_df.mojo); [arima/checks/product_df_quality_check.mojo](../arima/checks/product_df_quality_check.mojo); [experiments/performance_ideas/F16/caller.py](../experiments/performance_ideas/F16/caller.py); [experiments/performance_ideas/apple_fast/arima_task.py](../experiments/performance_ideas/apple_fast/arima_task.py) | `source_ready` |
-| [F17](../experiments/performance_ideas/F17/manifest.json) | Actual panel search A/B for stacked candidates and held evaluation state | fast; apple | [experiments/performance_ideas/F17/caller.py](../experiments/performance_ideas/F17/caller.py); [experiments/performance_ideas/apple_fast/arima_task.py](../experiments/performance_ideas/apple_fast/arima_task.py); [arima/impl/batched_arima.mojo](../arima/impl/batched_arima.mojo); [arima/impl/fast_eval_ws.mojo](../arima/impl/fast_eval_ws.mojo) | `source_ready` |
-| [F18](../experiments/performance_ideas/F18/manifest.json) | Resident KDE immutable input ownership and direct preparation | fast; apple | [kde/resident_fit.mojo](../kde/resident_fit.mojo); [bindings/mojolearn/density.py](../bindings/mojolearn/density.py); [bindings/_mojolearn_estimators.mojo](../bindings/_mojolearn_estimators.mojo); [experiments/performance_ideas/F18/caller.py](../experiments/performance_ideas/F18/caller.py) | `source_ready` |
-| [F19](../experiments/performance_ideas/F19/manifest.json) | Coalesced tiled gather with GPU-generated indices and direct owned outputs | fast; apple | [resample/gather_fast.mojo](../resample/gather_fast.mojo); [resample/estimator.mojo](../resample/estimator.mojo); [experiments/performance_ideas/F19/caller.py](../experiments/performance_ideas/F19/caller.py); [experiments/performance_ideas/F04/caller.py](../experiments/performance_ideas/F04/caller.py); [bindings/_mojolearn_resample.mojo](../bindings/_mojolearn_resample.mojo); [bindings/mojolearn/resample.py](../bindings/mojolearn/resample.py) | `source_ready` |
-| [F20](../experiments/performance_ideas/F20/manifest.json) | Task-level optimizer fusion and FAST blocked LayerNorm qualification | fast; apple; existing neural or training scope | [sequence/layernorm.mojo](../sequence/layernorm.mojo); [training/afn_optim.mojo](../training/afn_optim.mojo); [experiments/performance_ideas/F20/caller.py](../experiments/performance_ideas/F20/caller.py) | `source_ready` |
+| [F06](../experiments/performance_ideas/F06/manifest.json) | Independent MCD batch bounds, active-candidate compaction and exact-support covariance reuse | fast; apple | [x_decomp/mcd_bmma.mojo](../src/x_decomp/mcd_bmma.mojo); [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [experiments/performance_ideas/F06/caller.py](../experiments/performance_ideas/F06/caller.py); [x_decomp/mcd_fast.mojo](../src/x_decomp/mcd_fast.mojo); [x_decomp/mcd_experiments.mojo](../src/x_decomp/mcd_experiments.mojo); [experiments/performance_ideas/F06/native_check.mojo](../experiments/performance_ideas/F06/native_check.mojo) | `source_ready` |
+| [F07](../experiments/performance_ideas/F07/manifest.json) | FLASH and true GQA caller qualification with reach counters | fast; apple; existing neural or training scope | [transformer/impl/llama/afn_apple_fast.mojo](../src/transformer/impl/llama/afn_apple_fast.mojo); [bindings/_mojolearn_transformer.mojo](../bindings/_mojolearn_transformer.mojo); [experiments/performance_ideas/F07/caller.py](../experiments/performance_ideas/F07/caller.py) | `source_ready` |
+| [F08](../experiments/performance_ideas/F08/manifest.json) | Independent LM backward fusion and view A/B training task | fast; apple; existing neural or training scope | [experiments/performance_ideas/F08/caller.py](../experiments/performance_ideas/F08/caller.py); [experiments/performance_ideas/apple_fast/lm_task.py](../experiments/performance_ideas/apple_fast/lm_task.py); [training/byte_lm_afn.mojo](../src/training/byte_lm_afn.mojo); [training/byte_lm_afn_grad.mojo](../src/training/byte_lm_afn_grad.mojo) | `source_ready` |
+| [F09](../experiments/performance_ideas/F09/manifest.json) | Memory-bounded LM head in a fixed actual SGD task | fast; apple; existing neural or training scope | [experiments/performance_ideas/F09/caller.py](../experiments/performance_ideas/F09/caller.py); [training/chunked_lm_head_v2.mojo](../src/training/chunked_lm_head_v2.mojo); [training/afn_optim.mojo](../src/training/afn_optim.mojo) | `source_ready` |
+| [F10](../experiments/performance_ideas/F10/manifest.json) | Independent SSD MMA and Mamba fusion caller arms | fast; apple; existing neural or training scope | [experiments/performance_ideas/F10/caller.py](../experiments/performance_ideas/F10/caller.py); [mamba/impl/modules/afn_ssd_mma.mojo](../src/mamba/impl/modules/afn_ssd_mma.mojo); [mamba/impl/modeling/afn_mamba1_fused.mojo](../src/mamba/impl/modeling/afn_mamba1_fused.mojo) | `source_ready` |
+| [F11](../experiments/performance_ideas/F11/manifest.json) | Apple FAST opt-in TSQR norm and grid scheduling | fast; apple | [x_decomp/tsqr_device.mojo](../src/x_decomp/tsqr_device.mojo); [experiments/performance_ideas/F11/caller.py](../experiments/performance_ideas/F11/caller.py); [decomposition/impl/linalg/detail/pca.mojo](../src/decomposition/impl/linalg/detail/pca.mojo); [bindings/_mojolearn_estimators.mojo](../bindings/_mojolearn_estimators.mojo) | `source_ready` |
+| [F12](../experiments/performance_ideas/F12/manifest.json) | Qualify resident boosting partition and leaf-input reuse | fast; apple | [experiments/performance_ideas/F12/caller.py](../experiments/performance_ideas/F12/caller.py); [gbdt/methods/sym_iter_fast.mojo](../src/gbdt/methods/sym_iter_fast.mojo); [gbdt/methods/leaves_estimation/apple_fast_est.mojo](../src/gbdt/methods/leaves_estimation/apple_fast_est.mojo); [gbdt/methods/ordered_fast_switches.mojo](../src/gbdt/methods/ordered_fast_switches.mojo); [gbdt/methods/pointwise_scores_calcer.mojo](../src/gbdt/methods/pointwise_scores_calcer.mojo); [gbdt/methods/pointwise_kernels.mojo](../src/gbdt/methods/pointwise_kernels.mojo); [gbdt/methods/kernel/compute_point_hist2_loop.mojo](../src/gbdt/methods/kernel/compute_point_hist2_loop.mojo) | `source_ready` |
+| [F13](../experiments/performance_ideas/F13/manifest.json) | FAST-only shared row forest layout at divergent public callers | fast; apple | [ensemble/forest_inference.mojo](../src/ensemble/forest_inference.mojo); [experiments/performance_ideas/F13/caller.py](../experiments/performance_ideas/F13/caller.py); [xtrees/shap_device.mojo](../src/xtrees/shap_device.mojo); [bindings/_mojolearn_trees.mojo](../bindings/_mojolearn_trees.mojo); [bindings/_mojolearn_x_trees.mojo](../bindings/_mojolearn_x_trees.mojo) | `source_ready` |
+| [F14](../experiments/performance_ideas/F14/manifest.json) | Compare exact grouped query rows and fixed-probe bounded IVF list tasks | fast; apple | [neighbors/impl/detail/fast_topk_knn.mojo](../src/neighbors/impl/detail/fast_topk_knn.mojo); [experiments/performance_ideas/F14/caller.py](../experiments/performance_ideas/F14/caller.py); [ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo](../src/ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo); [ivf/impl/neighbors/ivf_flat/ivf_balanced_tasks.mojo](../src/ivf/impl/neighbors/ivf_flat/ivf_balanced_tasks.mojo); [experiments/performance_ideas/F14/ann_caller.py](../experiments/performance_ideas/F14/ann_caller.py) | `source_ready` |
+| [F15](../experiments/performance_ideas/F15/manifest.json) | Independent mini-batch labeling and bounded stopping work | fast; apple | [x_cluster/minibatch_fast.mojo](../src/x_cluster/minibatch_fast.mojo); [experiments/performance_ideas/F15/caller.py](../experiments/performance_ideas/F15/caller.py); [dbscan/estimator.mojo](../src/dbscan/estimator.mojo); [hdbscan/impl/detail/fast_apple.mojo](../src/hdbscan/impl/detail/fast_apple.mojo) | `source_ready` |
+| [F16](../experiments/performance_ideas/F16/manifest.json) | Integrate compensated production Kalman tail with independent gradient prerequisite | fast; apple | [arima/impl/fast_eval_ws.mojo](../src/arima/impl/fast_eval_ws.mojo); [arima/impl/fast_eval_df.mojo](../src/arima/impl/fast_eval_df.mojo); [arima/checks/product_df_quality_check.mojo](../src/arima/checks/product_df_quality_check.mojo); [experiments/performance_ideas/F16/caller.py](../experiments/performance_ideas/F16/caller.py); [experiments/performance_ideas/apple_fast/arima_task.py](../experiments/performance_ideas/apple_fast/arima_task.py) | `source_ready` |
+| [F17](../experiments/performance_ideas/F17/manifest.json) | Actual panel search A/B for stacked candidates and held evaluation state | fast; apple | [experiments/performance_ideas/F17/caller.py](../experiments/performance_ideas/F17/caller.py); [experiments/performance_ideas/apple_fast/arima_task.py](../experiments/performance_ideas/apple_fast/arima_task.py); [arima/impl/batched_arima.mojo](../src/arima/impl/batched_arima.mojo); [arima/impl/fast_eval_ws.mojo](../src/arima/impl/fast_eval_ws.mojo) | `source_ready` |
+| [F18](../experiments/performance_ideas/F18/manifest.json) | Resident KDE immutable input ownership and direct preparation | fast; apple | [kde/resident_fit.mojo](../src/kde/resident_fit.mojo); [bindings/mojolearn/density.py](../bindings/mojolearn/density.py); [bindings/_mojolearn_estimators.mojo](../bindings/_mojolearn_estimators.mojo); [experiments/performance_ideas/F18/caller.py](../experiments/performance_ideas/F18/caller.py) | `source_ready` |
+| [F19](../experiments/performance_ideas/F19/manifest.json) | Coalesced tiled gather with GPU-generated indices and direct owned outputs | fast; apple | [resample/gather_fast.mojo](../src/resample/gather_fast.mojo); [resample/estimator.mojo](../src/resample/estimator.mojo); [experiments/performance_ideas/F19/caller.py](../experiments/performance_ideas/F19/caller.py); [experiments/performance_ideas/F04/caller.py](../experiments/performance_ideas/F04/caller.py); [bindings/_mojolearn_resample.mojo](../bindings/_mojolearn_resample.mojo); [bindings/mojolearn/resample.py](../bindings/mojolearn/resample.py) | `source_ready` |
+| [F20](../experiments/performance_ideas/F20/manifest.json) | Task-level optimizer fusion and FAST blocked LayerNorm qualification | fast; apple; existing neural or training scope | [sequence/layernorm.mojo](../src/sequence/layernorm.mojo); [training/afn_optim.mojo](../src/training/afn_optim.mojo); [experiments/performance_ideas/F20/caller.py](../experiments/performance_ideas/F20/caller.py) | `source_ready` |
 
 ### Shared IDENTICAL cards
 
 | ID and arm manifest | Experiment | Scope | Implementation and experiment files | Recorded status |
 | --- | --- | --- | --- | --- |
-| [I01](../experiments/performance_ideas/I01/manifest.json) | Attribute existing GEMM schedules | identical; nvidia, amd, apple | [gemm/experiments/profile_check.mojo](../gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../gemm/checks/gemm_identical.mojo); [gemm/experiments/profile_campaign.py](../gemm/experiments/profile_campaign.py) | `build_passed` |
-| [I02](../experiments/performance_ideas/I02/manifest.json) | Bound session GEMM scratch retention | identical; nvidia, amd, apple | [gemm/experiments/bounded_workspace.mojo](../gemm/experiments/bounded_workspace.mojo); [gemm/experiments/bounded_workspace_check.mojo](../gemm/experiments/bounded_workspace_check.mojo); [gemm/experiments/native_build.py](../gemm/experiments/native_build.py) | `build_passed` |
-| [I03](../experiments/performance_ideas/I03/manifest.json) | Batch independent products on separate grid jobs | identical; nvidia, amd, apple | [gemm/experiments/grouped_jobs.mojo](../gemm/experiments/grouped_jobs.mojo); [gemm/experiments/grouped_jobs_check.mojo](../gemm/experiments/grouped_jobs_check.mojo); [gemm/experiments/native_build.py](../gemm/experiments/native_build.py) | `build_passed` |
-| [I04](../experiments/performance_ideas/I04/manifest.json) | Qualify a coherently shared opt-in 64-element IDENTICAL leaf version | identical; nvidia, amd, apple | [gemm/contract.mojo](../gemm/contract.mojo); [gemm/experiments/fold_profile_probe.mojo](../gemm/experiments/fold_profile_probe.mojo); [gemm/experiments/profile_check.mojo](../gemm/experiments/profile_check.mojo); [gemm/experiments/profile_identity_check.mojo](../gemm/experiments/profile_identity_check.mojo); [gemm/experiments/native_build.py](../gemm/experiments/native_build.py) | `build_passed` |
-| [I05](../experiments/performance_ideas/I05/manifest.json) | Fuse bias after the explicit rounded product seam | identical; nvidia, amd, apple | [gemm/experiments/rounded_epilogue.mojo](../gemm/experiments/rounded_epilogue.mojo); [gemm/experiments/rounded_epilogue_check.mojo](../gemm/experiments/rounded_epilogue_check.mojo); [gemm/experiments/native_build.py](../gemm/experiments/native_build.py) | `build_passed` |
-| [I06](../experiments/performance_ideas/I06/manifest.json) | qualify attention KV grid reuse across GQA tails | identical; nvidia, amd, apple; existing neural or training scope | [experiments/performance_ideas/I06/check.mojo](../experiments/performance_ideas/I06/check.mojo); [transformer/impl/llama/fused_attention.mojo](../transformer/impl/llama/fused_attention.mojo) | `source_ready` |
+| [I01](../experiments/performance_ideas/I01/manifest.json) | Attribute existing GEMM schedules | identical; nvidia, amd, apple | [gemm/experiments/profile_check.mojo](../src/gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../src/gemm/checks/gemm_identical.mojo); [gemm/experiments/profile_campaign.py](../src/gemm/experiments/profile_campaign.py) | `build_passed` |
+| [I02](../experiments/performance_ideas/I02/manifest.json) | Bound session GEMM scratch retention | identical; nvidia, amd, apple | [gemm/experiments/bounded_workspace.mojo](../src/gemm/experiments/bounded_workspace.mojo); [gemm/experiments/bounded_workspace_check.mojo](../src/gemm/experiments/bounded_workspace_check.mojo); [gemm/experiments/native_build.py](../src/gemm/experiments/native_build.py) | `build_passed` |
+| [I03](../experiments/performance_ideas/I03/manifest.json) | Batch independent products on separate grid jobs | identical; nvidia, amd, apple | [gemm/experiments/grouped_jobs.mojo](../src/gemm/experiments/grouped_jobs.mojo); [gemm/experiments/grouped_jobs_check.mojo](../src/gemm/experiments/grouped_jobs_check.mojo); [gemm/experiments/native_build.py](../src/gemm/experiments/native_build.py) | `build_passed` |
+| [I04](../experiments/performance_ideas/I04/manifest.json) | Qualify a coherently shared opt-in 64-element IDENTICAL leaf version | identical; nvidia, amd, apple | [gemm/contract.mojo](../src/gemm/contract.mojo); [gemm/experiments/fold_profile_probe.mojo](../src/gemm/experiments/fold_profile_probe.mojo); [gemm/experiments/profile_check.mojo](../src/gemm/experiments/profile_check.mojo); [gemm/experiments/profile_identity_check.mojo](../src/gemm/experiments/profile_identity_check.mojo); [gemm/experiments/native_build.py](../src/gemm/experiments/native_build.py) | `build_passed` |
+| [I05](../experiments/performance_ideas/I05/manifest.json) | Fuse bias after the explicit rounded product seam | identical; nvidia, amd, apple | [gemm/experiments/rounded_epilogue.mojo](../src/gemm/experiments/rounded_epilogue.mojo); [gemm/experiments/rounded_epilogue_check.mojo](../src/gemm/experiments/rounded_epilogue_check.mojo); [gemm/experiments/native_build.py](../src/gemm/experiments/native_build.py) | `build_passed` |
+| [I06](../experiments/performance_ideas/I06/manifest.json) | qualify attention KV grid reuse across GQA tails | identical; nvidia, amd, apple; existing neural or training scope | [experiments/performance_ideas/I06/check.mojo](../experiments/performance_ideas/I06/check.mojo); [transformer/impl/llama/fused_attention.mojo](../src/transformer/impl/llama/fused_attention.mojo) | `source_ready` |
 | [I07](../experiments/performance_ideas/I07/manifest.json) | exercise retained and recomputed attention backward lifetimes | identical; nvidia, amd, apple; existing neural or training scope | [experiments/performance_ideas/I07/check.mojo](../experiments/performance_ideas/I07/check.mojo); [experiments/performance_ideas/I07/state_cost.mojo](../experiments/performance_ideas/I07/state_cost.mojo) | `source_ready` |
-| [I08](../experiments/performance_ideas/I08/manifest.json) | attribute SSD tile reuse on multiple state cases and chunk tails | identical; nvidia, amd, apple; existing neural or training scope | [experiments/performance_ideas/I08/check.mojo](../experiments/performance_ideas/I08/check.mojo); [mamba/impl/modules/ssd_minimal.mojo](../mamba/impl/modules/ssd_minimal.mojo); [experiments/performance_ideas/I08/backward_check.mojo](../experiments/performance_ideas/I08/backward_check.mojo); [mamba/impl/modules/mamba2_prefill_backward.mojo](../mamba/impl/modules/mamba2_prefill_backward.mojo) | `source_ready` |
+| [I08](../experiments/performance_ideas/I08/manifest.json) | attribute SSD tile reuse on multiple state cases and chunk tails | identical; nvidia, amd, apple; existing neural or training scope | [experiments/performance_ideas/I08/check.mojo](../experiments/performance_ideas/I08/check.mojo); [mamba/impl/modules/ssd_minimal.mojo](../src/mamba/impl/modules/ssd_minimal.mojo); [experiments/performance_ideas/I08/backward_check.mojo](../experiments/performance_ideas/I08/backward_check.mojo); [mamba/impl/modules/mamba2_prefill_backward.mojo](../src/mamba/impl/modules/mamba2_prefill_backward.mojo) | `source_ready` |
 | [I09](../experiments/performance_ideas/I09/manifest.json) | gate token-parallel recurrence on prefix and decode boundaries | identical; nvidia, amd, apple; existing neural or training scope | [experiments/performance_ideas/I09/check.mojo](../experiments/performance_ideas/I09/check.mojo) | `source_ready` |
-| [I10](../experiments/performance_ideas/I10/manifest.json) | reduce ordered training status from per-tile contributions | identical; nvidia, amd, apple; existing neural or training scope | [experiments/performance_ideas/I10/check.mojo](../experiments/performance_ideas/I10/check.mojo); [training/checks/optimizer.mojo](../training/checks/optimizer.mojo); [training/byte_lm.mojo](../training/byte_lm.mojo) | `source_ready` |
+| [I10](../experiments/performance_ideas/I10/manifest.json) | reduce ordered training status from per-tile contributions | identical; nvidia, amd, apple; existing neural or training scope | [experiments/performance_ideas/I10/check.mojo](../experiments/performance_ideas/I10/check.mojo); [training/checks/optimizer.mojo](../src/training/checks/optimizer.mojo); [training/byte_lm.mojo](../src/training/byte_lm.mojo) | `source_ready` |
 | [I11](../experiments/performance_ideas/I11/manifest.json) | qualify canonical radix embedding updates under skew and vocabulary reuse | identical; nvidia, amd, apple; existing neural or training scope | [experiments/performance_ideas/I11/check.mojo](../experiments/performance_ideas/I11/check.mojo) | `source_ready` |
-| [I12](../experiments/performance_ideas/I12/manifest.json) | gate solver pass fusion on accepted iterates and refusal semantics | identical; nvidia, amd, apple | [experiments/performance_ideas/I12/check.mojo](../experiments/performance_ideas/I12/check.mojo); [glm/impl/qn/glm_base.mojo](../glm/impl/qn/glm_base.mojo); [glm/impl/qn/qn_linesearch.mojo](../glm/impl/qn/qn_linesearch.mojo); [experiments/performance_ideas/I12/trials_check.mojo](../experiments/performance_ideas/I12/trials_check.mojo); [experiments/performance_ideas/I12/sgd_check.mojo](../experiments/performance_ideas/I12/sgd_check.mojo); [x_linear/device.mojo](../x_linear/device.mojo); [x_linear/sgd.mojo](../x_linear/sgd.mojo) | `source_ready` |
-| [I13](../experiments/performance_ideas/I13/manifest.json) | implement compact degree buckets for bounded RBC stable merges | identical; nvidia, amd, apple | [experiments/performance_ideas/I13/check.mojo](../experiments/performance_ideas/I13/check.mojo); [neighbors/checks/ball_cover_canonical_order.mojo](../neighbors/checks/ball_cover_canonical_order.mojo); [neighbors/checks/rbc_canonical_merge_check.mojo](../neighbors/checks/rbc_canonical_merge_check.mojo) | `source_ready` |
+| [I12](../experiments/performance_ideas/I12/manifest.json) | gate solver pass fusion on accepted iterates and refusal semantics | identical; nvidia, amd, apple | [experiments/performance_ideas/I12/check.mojo](../experiments/performance_ideas/I12/check.mojo); [glm/impl/qn/glm_base.mojo](../src/glm/impl/qn/glm_base.mojo); [glm/impl/qn/qn_linesearch.mojo](../src/glm/impl/qn/qn_linesearch.mojo); [experiments/performance_ideas/I12/trials_check.mojo](../experiments/performance_ideas/I12/trials_check.mojo); [experiments/performance_ideas/I12/sgd_check.mojo](../experiments/performance_ideas/I12/sgd_check.mojo); [x_linear/device.mojo](../src/x_linear/device.mojo); [x_linear/sgd.mojo](../src/x_linear/sgd.mojo) | `source_ready` |
+| [I13](../experiments/performance_ideas/I13/manifest.json) | implement compact degree buckets for bounded RBC stable merges | identical; nvidia, amd, apple | [experiments/performance_ideas/I13/check.mojo](../experiments/performance_ideas/I13/check.mojo); [neighbors/checks/ball_cover_canonical_order.mojo](../src/neighbors/checks/ball_cover_canonical_order.mojo); [neighbors/checks/rbc_canonical_merge_check.mojo](../src/neighbors/checks/rbc_canonical_merge_check.mojo) | `source_ready` |
 | [I14](../experiments/performance_ideas/I14/manifest.json) | qualify gated convergence at first fixed point on graph topologies | identical; nvidia, amd, apple | [experiments/performance_ideas/I14/check.mojo](../experiments/performance_ideas/I14/check.mojo); [experiments/performance_ideas/I14/hdbscan_stages.mojo](../experiments/performance_ideas/I14/hdbscan_stages.mojo) | `source_ready` |
-| [I15](../experiments/performance_ideas/I15/manifest.json) | qualify streaming exact neighbor merge at ties and batch tails | identical; nvidia, amd, apple | [experiments/performance_ideas/I15/check.mojo](../experiments/performance_ideas/I15/check.mojo); [neighbors/impl/detail/knn_brute_force.mojo](../neighbors/impl/detail/knn_brute_force.mojo); [experiments/performance_ideas/I15/certified_caller.mojo](../experiments/performance_ideas/I15/certified_caller.mojo) | `source_ready` |
-| [I16](../experiments/performance_ideas/I16/manifest.json) | attribute IVF grouped and staged scans under skewed list occupancy | identical; nvidia, amd, apple | [experiments/performance_ideas/I16/check.mojo](../experiments/performance_ideas/I16/check.mojo); [ivf/impl/neighbors/ivf_flat/ivf_balanced_tasks.mojo](../ivf/impl/neighbors/ivf_flat/ivf_balanced_tasks.mojo); [ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo](../ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo) | `source_ready` |
-| [I17](../experiments/performance_ideas/I17/manifest.json) | qualify loss-guide frontier retention at varying live leaf capacities | identical; nvidia, amd, apple | [experiments/performance_ideas/I17/check.mojo](../experiments/performance_ideas/I17/check.mojo); [gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo](../gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo); [experiments/performance_ideas/I17/caller_check.mojo](../experiments/performance_ideas/I17/caller_check.mojo) | `source_ready` |
-| [I18](../experiments/performance_ideas/I18/manifest.json) | Retain bounded exact forest histograms and subtract compatible siblings | identical; nvidia, amd, apple | [experiments/performance_ideas/I18/check.mojo](../experiments/performance_ideas/I18/check.mojo); [ensemble/decisiontree/batched_levelalgo/exact_histogram_subtract.mojo](../ensemble/decisiontree/batched_levelalgo/exact_histogram_subtract.mojo); [ensemble/decisiontree/batched_levelalgo/retained_count_histograms.mojo](../ensemble/decisiontree/batched_levelalgo/retained_count_histograms.mojo); [ensemble/decisiontree/batched_levelalgo/builder.mojo](../ensemble/decisiontree/batched_levelalgo/builder.mojo); [experiments/performance_ideas/I18/forest_check.mojo](../experiments/performance_ideas/I18/forest_check.mojo) | `source_ready` |
-| [I19](../experiments/performance_ideas/I19/manifest.json) | qualify reusable stable radix scratch and bounded key widths | identical; nvidia, amd, apple | [experiments/performance_ideas/I19/check.mojo](../experiments/performance_ideas/I19/check.mojo); [experiments/performance_ideas/I19/ragged_float.mojo](../experiments/performance_ideas/I19/ragged_float.mojo); [experiments/performance_ideas/I19/float_check.mojo](../experiments/performance_ideas/I19/float_check.mojo); [x_prep/ragged_quantile.mojo](../x_prep/ragged_quantile.mojo); [experiments/performance_ideas/I19/quantile_check.mojo](../experiments/performance_ideas/I19/quantile_check.mojo); [x_prep/ragged_categories.mojo](../x_prep/ragged_categories.mojo); [x_prep/ragged_select.mojo](../x_prep/ragged_select.mojo); [core/stable_radix_digits.mojo](../core/stable_radix_digits.mojo); [experiments/performance_ideas/I19/categories_check.mojo](../experiments/performance_ideas/I19/categories_check.mojo); [experiments/performance_ideas/I19/select_check.mojo](../experiments/performance_ideas/I19/select_check.mojo) | `source_ready` |
-| [I20](../experiments/performance_ideas/I20/manifest.json) | Retain bounded source-owned KDE partial storage under the existing chunked fold | identical; nvidia, amd, apple | [experiments/performance_ideas/I20/check.mojo](../experiments/performance_ideas/I20/check.mojo); [kde/impl/chunk_workspace.mojo](../kde/impl/chunk_workspace.mojo); [kde/impl/neighbors/kernel_density.mojo](../kde/impl/neighbors/kernel_density.mojo); [kde/resident_fit.mojo](../kde/resident_fit.mojo); [kde/checks/reused_workspace_check.mojo](../kde/checks/reused_workspace_check.mojo) | `build_passed` |
-| [I21](../experiments/performance_ideas/I21/manifest.json) | gate fused GMM components on complete EM state and likelihood | identical; nvidia, amd, apple | [experiments/performance_ideas/I21/check.mojo](../experiments/performance_ideas/I21/check.mojo); [mixture/checks/estep.mojo](../mixture/checks/estep.mojo); [experiments/performance_ideas/I21/component_check.mojo](../experiments/performance_ideas/I21/component_check.mojo); [mixture/checks/mstep.mojo](../mixture/checks/mstep.mojo) | `source_ready` |
-| [I22](../experiments/performance_ideas/I22/manifest.json) | qualify blocked TSQR factors and retained reflector applies across tails | identical; nvidia, amd, apple | [experiments/performance_ideas/I22/check.mojo](../experiments/performance_ideas/I22/check.mojo); [x_decomp/tsqr_device.mojo](../x_decomp/tsqr_device.mojo); [experiments/performance_ideas/I22/reuse_check.mojo](../experiments/performance_ideas/I22/reuse_check.mojo); [experiments/performance_ideas/I22/campaign.py](../experiments/performance_ideas/I22/campaign.py) | `source_ready` |
-| [I23](../experiments/performance_ideas/I23/manifest.json) | qualify independent time-series fits and batch-gradient selection state | identical; nvidia, amd, apple | [experiments/performance_ideas/I23/check.mojo](../experiments/performance_ideas/I23/check.mojo); [arima/impl/batched_arima.mojo](../arima/impl/batched_arima.mojo) | `source_ready` |
-| [I24](../experiments/performance_ideas/I24/manifest.json) | fuse resident confusion and PRF input counts in one device pass | identical; nvidia, amd, apple | [experiments/performance_ideas/I24/check.mojo](../experiments/performance_ideas/I24/check.mojo); [metrics/impl/classification_joint.mojo](../metrics/impl/classification_joint.mojo) | `source_ready` |
+| [I15](../experiments/performance_ideas/I15/manifest.json) | qualify streaming exact neighbor merge at ties and batch tails | identical; nvidia, amd, apple | [experiments/performance_ideas/I15/check.mojo](../experiments/performance_ideas/I15/check.mojo); [neighbors/impl/detail/knn_brute_force.mojo](../src/neighbors/impl/detail/knn_brute_force.mojo); [experiments/performance_ideas/I15/certified_caller.mojo](../experiments/performance_ideas/I15/certified_caller.mojo) | `source_ready` |
+| [I16](../experiments/performance_ideas/I16/manifest.json) | attribute IVF grouped and staged scans under skewed list occupancy | identical; nvidia, amd, apple | [experiments/performance_ideas/I16/check.mojo](../experiments/performance_ideas/I16/check.mojo); [ivf/impl/neighbors/ivf_flat/ivf_balanced_tasks.mojo](../src/ivf/impl/neighbors/ivf_flat/ivf_balanced_tasks.mojo); [ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo](../src/ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo) | `source_ready` |
+| [I17](../experiments/performance_ideas/I17/manifest.json) | qualify loss-guide frontier retention at varying live leaf capacities | identical; nvidia, amd, apple | [experiments/performance_ideas/I17/check.mojo](../experiments/performance_ideas/I17/check.mojo); [gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo](../src/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo); [experiments/performance_ideas/I17/caller_check.mojo](../experiments/performance_ideas/I17/caller_check.mojo) | `source_ready` |
+| [I18](../experiments/performance_ideas/I18/manifest.json) | Retain bounded exact forest histograms and subtract compatible siblings | identical; nvidia, amd, apple | [experiments/performance_ideas/I18/check.mojo](../experiments/performance_ideas/I18/check.mojo); [ensemble/decisiontree/batched_levelalgo/exact_histogram_subtract.mojo](../src/ensemble/decisiontree/batched_levelalgo/exact_histogram_subtract.mojo); [ensemble/decisiontree/batched_levelalgo/retained_count_histograms.mojo](../src/ensemble/decisiontree/batched_levelalgo/retained_count_histograms.mojo); [ensemble/decisiontree/batched_levelalgo/builder.mojo](../src/ensemble/decisiontree/batched_levelalgo/builder.mojo); [experiments/performance_ideas/I18/forest_check.mojo](../experiments/performance_ideas/I18/forest_check.mojo) | `source_ready` |
+| [I19](../experiments/performance_ideas/I19/manifest.json) | qualify reusable stable radix scratch and bounded key widths | identical; nvidia, amd, apple | [experiments/performance_ideas/I19/check.mojo](../experiments/performance_ideas/I19/check.mojo); [experiments/performance_ideas/I19/ragged_float.mojo](../experiments/performance_ideas/I19/ragged_float.mojo); [experiments/performance_ideas/I19/float_check.mojo](../experiments/performance_ideas/I19/float_check.mojo); [x_prep/ragged_quantile.mojo](../src/x_prep/ragged_quantile.mojo); [experiments/performance_ideas/I19/quantile_check.mojo](../experiments/performance_ideas/I19/quantile_check.mojo); [x_prep/ragged_categories.mojo](../src/x_prep/ragged_categories.mojo); [x_prep/ragged_select.mojo](../src/x_prep/ragged_select.mojo); [core/stable_radix_digits.mojo](../src/core/stable_radix_digits.mojo); [experiments/performance_ideas/I19/categories_check.mojo](../experiments/performance_ideas/I19/categories_check.mojo); [experiments/performance_ideas/I19/select_check.mojo](../experiments/performance_ideas/I19/select_check.mojo) | `source_ready` |
+| [I20](../experiments/performance_ideas/I20/manifest.json) | Retain bounded source-owned KDE partial storage under the existing chunked fold | identical; nvidia, amd, apple | [experiments/performance_ideas/I20/check.mojo](../experiments/performance_ideas/I20/check.mojo); [kde/impl/chunk_workspace.mojo](../src/kde/impl/chunk_workspace.mojo); [kde/impl/neighbors/kernel_density.mojo](../src/kde/impl/neighbors/kernel_density.mojo); [kde/resident_fit.mojo](../src/kde/resident_fit.mojo); [kde/checks/reused_workspace_check.mojo](../src/kde/checks/reused_workspace_check.mojo) | `build_passed` |
+| [I21](../experiments/performance_ideas/I21/manifest.json) | gate fused GMM components on complete EM state and likelihood | identical; nvidia, amd, apple | [experiments/performance_ideas/I21/check.mojo](../experiments/performance_ideas/I21/check.mojo); [mixture/checks/estep.mojo](../src/mixture/checks/estep.mojo); [experiments/performance_ideas/I21/component_check.mojo](../experiments/performance_ideas/I21/component_check.mojo); [mixture/checks/mstep.mojo](../src/mixture/checks/mstep.mojo) | `source_ready` |
+| [I22](../experiments/performance_ideas/I22/manifest.json) | qualify blocked TSQR factors and retained reflector applies across tails | identical; nvidia, amd, apple | [experiments/performance_ideas/I22/check.mojo](../experiments/performance_ideas/I22/check.mojo); [x_decomp/tsqr_device.mojo](../src/x_decomp/tsqr_device.mojo); [experiments/performance_ideas/I22/reuse_check.mojo](../experiments/performance_ideas/I22/reuse_check.mojo); [experiments/performance_ideas/I22/campaign.py](../experiments/performance_ideas/I22/campaign.py) | `source_ready` |
+| [I23](../experiments/performance_ideas/I23/manifest.json) | qualify independent time-series fits and batch-gradient selection state | identical; nvidia, amd, apple | [experiments/performance_ideas/I23/check.mojo](../experiments/performance_ideas/I23/check.mojo); [arima/impl/batched_arima.mojo](../src/arima/impl/batched_arima.mojo) | `source_ready` |
+| [I24](../experiments/performance_ideas/I24/manifest.json) | fuse resident confusion and PRF input counts in one device pass | identical; nvidia, amd, apple | [experiments/performance_ideas/I24/check.mojo](../experiments/performance_ideas/I24/check.mojo); [metrics/impl/classification_joint.mojo](../src/metrics/impl/classification_joint.mojo) | `source_ready` |
 
 ### AMD IDENTICAL cards
 
 | ID and arm manifest | Experiment | Scope | Implementation and experiment files | Recorded status |
 | --- | --- | --- | --- | --- |
-| [A01](../experiments/performance_ideas/A01/manifest.json) | Isolate AMD smaller MFMA and band routing | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../gemm/checks/gemm_identical.mojo) | `source_ready` |
-| [A02](../experiments/performance_ideas/A02/manifest.json) | Compare production one/two-page staging and bounded one/two/four-plane resource controls | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../gemm/checks/gemm_identical.mojo); [experiments/performance_ideas/A02/check.mojo](../experiments/performance_ideas/A02/check.mojo); [gemm/experiments/bounded_staging.mojo](../gemm/experiments/bounded_staging.mojo); [gemm/experiments/bounded_staging_check.mojo](../gemm/experiments/bounded_staging_check.mojo) | `build_passed` |
-| [A03](../experiments/performance_ideas/A03/manifest.json) | Vary vector-aligned LDS operand strides | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../gemm/checks/gemm_identical.mojo) | `source_ready` |
-| [A04](../experiments/performance_ideas/A04/manifest.json) | Pair independent logical groups with supported XOR membership | identical; nvidia, amd, apple | [gemm/experiments/subwave_membership.mojo](../gemm/experiments/subwave_membership.mojo); [gemm/experiments/native_build.py](../gemm/experiments/native_build.py) | `build_passed` |
-| [A05](../experiments/performance_ideas/A05/manifest.json) | Halve the packed body row accumulator live range | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../gemm/checks/gemm_identical.mojo) | `source_ready` |
-| [A06](../experiments/performance_ideas/A06/manifest.json) | Qualify AMD exact fused low-dimensional neighbor selection | identical; nvidia, amd, apple | [experiments/performance_ideas/A06/check.mojo](../experiments/performance_ideas/A06/check.mojo); [neighbors/checks/fused_slot_merge_check.mojo](../neighbors/checks/fused_slot_merge_check.mojo); [neighbors/estimator.mojo](../neighbors/estimator.mojo); [gemm/experiments/native_build.py](../gemm/experiments/native_build.py) | `build_passed` |
-| [A07](../experiments/performance_ideas/A07/manifest.json) | Qualify bounded degree graph and exact integer node histogram tasks | identical; nvidia, amd, apple | [experiments/performance_ideas/A07/check.mojo](../experiments/performance_ideas/A07/check.mojo); [experiments/performance_ideas/A07/histogram_check.mojo](../experiments/performance_ideas/A07/histogram_check.mojo); [experiments/performance_ideas/A07/histogram_tasks.mojo](../experiments/performance_ideas/A07/histogram_tasks.mojo); [experiments/performance_ideas/N07/streamed_histogram.mojo](../experiments/performance_ideas/N07/streamed_histogram.mojo); [gemm/experiments/profile_campaign.py](../gemm/experiments/profile_campaign.py); [neighbors/checks/ball_cover_canonical_order.mojo](../neighbors/checks/ball_cover_canonical_order.mojo); [ensemble/decisiontree/batched_levelalgo/builder.mojo](../ensemble/decisiontree/batched_levelalgo/builder.mojo); [experiments/performance_ideas/A07/production_check.mojo](../experiments/performance_ideas/A07/production_check.mojo) | `source_ready` |
-| [A08](../experiments/performance_ideas/A08/manifest.json) | Requalify promoted 256-row accumulation with fit interactions | identical; nvidia, amd, apple | [experiments/performance_ideas/A08/check.mojo](../experiments/performance_ideas/A08/check.mojo); [gemm/experiments/profile_campaign.py](../gemm/experiments/profile_campaign.py); [cluster/checks/reduce_by_key.mojo](../cluster/checks/reduce_by_key.mojo); [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo) | `build_passed` |
+| [A01](../experiments/performance_ideas/A01/manifest.json) | Isolate AMD smaller MFMA and band routing | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../src/gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../src/gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../src/gemm/checks/gemm_identical.mojo) | `source_ready` |
+| [A02](../experiments/performance_ideas/A02/manifest.json) | Compare production one/two-page staging and bounded one/two/four-plane resource controls | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../src/gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../src/gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../src/gemm/checks/gemm_identical.mojo); [experiments/performance_ideas/A02/check.mojo](../experiments/performance_ideas/A02/check.mojo); [gemm/experiments/bounded_staging.mojo](../src/gemm/experiments/bounded_staging.mojo); [gemm/experiments/bounded_staging_check.mojo](../src/gemm/experiments/bounded_staging_check.mojo) | `build_passed` |
+| [A03](../experiments/performance_ideas/A03/manifest.json) | Vary vector-aligned LDS operand strides | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../src/gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../src/gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../src/gemm/checks/gemm_identical.mojo) | `source_ready` |
+| [A04](../experiments/performance_ideas/A04/manifest.json) | Pair independent logical groups with supported XOR membership | identical; nvidia, amd, apple | [gemm/experiments/subwave_membership.mojo](../src/gemm/experiments/subwave_membership.mojo); [gemm/experiments/native_build.py](../src/gemm/experiments/native_build.py) | `build_passed` |
+| [A05](../experiments/performance_ideas/A05/manifest.json) | Halve the packed body row accumulator live range | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../src/gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../src/gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../src/gemm/checks/gemm_identical.mojo) | `source_ready` |
+| [A06](../experiments/performance_ideas/A06/manifest.json) | Qualify AMD exact fused low-dimensional neighbor selection | identical; nvidia, amd, apple | [experiments/performance_ideas/A06/check.mojo](../experiments/performance_ideas/A06/check.mojo); [neighbors/checks/fused_slot_merge_check.mojo](../src/neighbors/checks/fused_slot_merge_check.mojo); [neighbors/estimator.mojo](../src/neighbors/estimator.mojo); [gemm/experiments/native_build.py](../src/gemm/experiments/native_build.py) | `build_passed` |
+| [A07](../experiments/performance_ideas/A07/manifest.json) | Qualify bounded degree graph and exact integer node histogram tasks | identical; nvidia, amd, apple | [experiments/performance_ideas/A07/check.mojo](../experiments/performance_ideas/A07/check.mojo); [experiments/performance_ideas/A07/histogram_check.mojo](../experiments/performance_ideas/A07/histogram_check.mojo); [experiments/performance_ideas/A07/histogram_tasks.mojo](../experiments/performance_ideas/A07/histogram_tasks.mojo); [experiments/performance_ideas/N07/streamed_histogram.mojo](../experiments/performance_ideas/N07/streamed_histogram.mojo); [gemm/experiments/profile_campaign.py](../src/gemm/experiments/profile_campaign.py); [neighbors/checks/ball_cover_canonical_order.mojo](../src/neighbors/checks/ball_cover_canonical_order.mojo); [ensemble/decisiontree/batched_levelalgo/builder.mojo](../src/ensemble/decisiontree/batched_levelalgo/builder.mojo); [experiments/performance_ideas/A07/production_check.mojo](../experiments/performance_ideas/A07/production_check.mojo) | `source_ready` |
+| [A08](../experiments/performance_ideas/A08/manifest.json) | Requalify promoted 256-row accumulation with fit interactions | identical; nvidia, amd, apple | [experiments/performance_ideas/A08/check.mojo](../experiments/performance_ideas/A08/check.mojo); [gemm/experiments/profile_campaign.py](../src/gemm/experiments/profile_campaign.py); [cluster/checks/reduce_by_key.mojo](../src/cluster/checks/reduce_by_key.mojo); [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo) | `build_passed` |
 
 ### NVIDIA IDENTICAL cards
 
 | ID and arm manifest | Experiment | Scope | Implementation and experiment files | Recorded status |
 | --- | --- | --- | --- | --- |
-| [N01](../experiments/performance_ideas/N01/manifest.json) | Isolate packed64 body tiles and their interaction | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../gemm/checks/gemm_identical.mojo) | `source_ready` |
-| [N02](../experiments/performance_ideas/N02/manifest.json) | Prove and dispatch a two-level logical fold stack | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../gemm/checks/gemm_identical.mojo) | `build_passed` |
-| [N03](../experiments/performance_ideas/N03/manifest.json) | Pipeline supported asynchronous operand loads with explicit completion | identical; nvidia | [gemm/experiments/async_operand_pipeline.mojo](../gemm/experiments/async_operand_pipeline.mojo); [gemm/experiments/async_operand_pipeline_check.mojo](../gemm/experiments/async_operand_pipeline_check.mojo); [gemm/experiments/async_api_probe.mojo](../gemm/experiments/async_api_probe.mojo); [gemm/experiments/native_build.py](../gemm/experiments/native_build.py) | `build_passed` |
-| [N04](../experiments/performance_ideas/N04/manifest.json) | Separate contiguous and gather staging with counted caller passes | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../gemm/checks/gemm_identical.mojo) | `source_ready` |
-| [N05](../experiments/performance_ideas/N05/manifest.json) | Batch compatible launches with fixed-address changing inputs | identical; nvidia, amd, apple | [gemm/experiments/grouped_jobs.mojo](../gemm/experiments/grouped_jobs.mojo); [gemm/experiments/changing_batch_check.mojo](../gemm/experiments/changing_batch_check.mojo); [gemm/experiments/native_build.py](../gemm/experiments/native_build.py) | `build_passed` |
-| [N06](../experiments/performance_ideas/N06/manifest.json) | Keep compact feature gradients in registers without query barriers | identical; nvidia, amd, apple; existing neural or training scope | [experiments/performance_ideas/N06/compact_grad.mojo](../experiments/performance_ideas/N06/compact_grad.mojo); [experiments/performance_ideas/N06/check.mojo](../experiments/performance_ideas/N06/check.mojo); [transformer/impl/llama/attention_v2.mojo](../transformer/impl/llama/attention_v2.mojo); [gemm/experiments/native_build.py](../gemm/experiments/native_build.py) | `build_passed` |
-| [N07](../experiments/performance_ideas/N07/manifest.json) | Stream bounded feature chunks with exact private integer histograms | identical; nvidia, amd, apple | [experiments/performance_ideas/N07/streamed_histogram.mojo](../experiments/performance_ideas/N07/streamed_histogram.mojo); [experiments/performance_ideas/N07/check.mojo](../experiments/performance_ideas/N07/check.mojo); [gemm/experiments/native_build.py](../gemm/experiments/native_build.py); [ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo](../ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo); [experiments/performance_ideas/N07/production_check.mojo](../experiments/performance_ideas/N07/production_check.mojo) | `source_ready` |
-| [N08](../experiments/performance_ideas/N08/manifest.json) | Fuse canonical radius distance decisions into device CSR scan/fill | identical; nvidia, amd, apple | [experiments/performance_ideas/N08/fused_threshold.mojo](../experiments/performance_ideas/N08/fused_threshold.mojo); [experiments/performance_ideas/N08/check.mojo](../experiments/performance_ideas/N08/check.mojo); [gemm/experiments/native_build.py](../gemm/experiments/native_build.py) | `build_passed` |
+| [N01](../experiments/performance_ideas/N01/manifest.json) | Isolate packed64 body tiles and their interaction | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../src/gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../src/gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../src/gemm/checks/gemm_identical.mojo) | `source_ready` |
+| [N02](../experiments/performance_ideas/N02/manifest.json) | Prove and dispatch a two-level logical fold stack | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../src/gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../src/gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../src/gemm/checks/gemm_identical.mojo) | `build_passed` |
+| [N03](../experiments/performance_ideas/N03/manifest.json) | Pipeline supported asynchronous operand loads with explicit completion | identical; nvidia | [gemm/experiments/async_operand_pipeline.mojo](../src/gemm/experiments/async_operand_pipeline.mojo); [gemm/experiments/async_operand_pipeline_check.mojo](../src/gemm/experiments/async_operand_pipeline_check.mojo); [gemm/experiments/async_api_probe.mojo](../src/gemm/experiments/async_api_probe.mojo); [gemm/experiments/native_build.py](../src/gemm/experiments/native_build.py) | `build_passed` |
+| [N04](../experiments/performance_ideas/N04/manifest.json) | Separate contiguous and gather staging with counted caller passes | identical; nvidia, amd, apple | [gemm/experiments/profile_campaign.py](../src/gemm/experiments/profile_campaign.py); [gemm/experiments/profile_check.mojo](../src/gemm/experiments/profile_check.mojo); [gemm/checks/gemm_identical.mojo](../src/gemm/checks/gemm_identical.mojo) | `source_ready` |
+| [N05](../experiments/performance_ideas/N05/manifest.json) | Batch compatible launches with fixed-address changing inputs | identical; nvidia, amd, apple | [gemm/experiments/grouped_jobs.mojo](../src/gemm/experiments/grouped_jobs.mojo); [gemm/experiments/changing_batch_check.mojo](../src/gemm/experiments/changing_batch_check.mojo); [gemm/experiments/native_build.py](../src/gemm/experiments/native_build.py) | `build_passed` |
+| [N06](../experiments/performance_ideas/N06/manifest.json) | Keep compact feature gradients in registers without query barriers | identical; nvidia, amd, apple; existing neural or training scope | [experiments/performance_ideas/N06/compact_grad.mojo](../experiments/performance_ideas/N06/compact_grad.mojo); [experiments/performance_ideas/N06/check.mojo](../experiments/performance_ideas/N06/check.mojo); [transformer/impl/llama/attention_v2.mojo](../src/transformer/impl/llama/attention_v2.mojo); [gemm/experiments/native_build.py](../src/gemm/experiments/native_build.py) | `build_passed` |
+| [N07](../experiments/performance_ideas/N07/manifest.json) | Stream bounded feature chunks with exact private integer histograms | identical; nvidia, amd, apple | [experiments/performance_ideas/N07/streamed_histogram.mojo](../experiments/performance_ideas/N07/streamed_histogram.mojo); [experiments/performance_ideas/N07/check.mojo](../experiments/performance_ideas/N07/check.mojo); [gemm/experiments/native_build.py](../src/gemm/experiments/native_build.py); [ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo](../src/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo); [experiments/performance_ideas/N07/production_check.mojo](../experiments/performance_ideas/N07/production_check.mojo) | `source_ready` |
+| [N08](../experiments/performance_ideas/N08/manifest.json) | Fuse canonical radius distance decisions into device CSR scan/fill | identical; nvidia, amd, apple | [experiments/performance_ideas/N08/fused_threshold.mojo](../experiments/performance_ideas/N08/fused_threshold.mojo); [experiments/performance_ideas/N08/check.mojo](../experiments/performance_ideas/N08/check.mojo); [gemm/experiments/native_build.py](../src/gemm/experiments/native_build.py) | `build_passed` |
 
 ## Existing IDENTICAL candidate families and recipes
 
@@ -810,44 +810,44 @@ Group definitions: [docs/identical/original-handoff-coverage.json](../docs/ident
 
 | Group | Family | Recipe IDs in identical_candidate_recipes.json | Controls | Source files | Recorded disposition |
 | --- | --- | --- | --- | --- | --- |
-| `kmeans_convergence_chunk` | cluster | `kmeans_convergence_chunk/1`, `kmeans_convergence_chunk/2`, `kmeans_convergence_chunk/4`, `kmeans_convergence_chunk/16`, `kmeans_convergence_chunk/32` | `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_1`, `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_2`, `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_4`, `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_16`, `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_32` | [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `kmeans_accumulator_rows` | cluster | `kmeans_accumulator_rows/256`, `kmeans_accumulator_rows/4096` | `MOJOLEARN_IDN_KMEANS_ACC_ROWS_256`, `MOJOLEARN_IDN_KMEANS_ACC_ROWS_4096` | [cluster/checks/reduce_by_key.mojo](../cluster/checks/reduce_by_key.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `gmm_estep_stack` | cluster | `gmm_estep_stack/1` | `MOJOLEARN_IDN_GMM_ESTEP_STACK` | [mixture/checks/estep.mojo](../mixture/checks/estep.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `dbscan_cc_chunk` | cluster | `dbscan_cc_chunk/4`, `dbscan_cc_chunk/16`, `dbscan_cc_chunk/32` | `MOJOLEARN_IDN_DBSCAN_CC_CHUNK4`, `MOJOLEARN_IDN_DBSCAN_CC_CHUNK16`, `MOJOLEARN_IDN_DBSCAN_CC_CHUNK32` | [dbscan/impl/sparse/detail/csr.mojo](../dbscan/impl/sparse/detail/csr.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `dbscan_cc_split` | cluster | `dbscan_cc_split/4`, `dbscan_cc_split/8`, `dbscan_cc_split/16` | `MOJOLEARN_IDN_DBSCAN_CC_SPLIT4`, `MOJOLEARN_IDN_DBSCAN_CC_SPLIT8`, `MOJOLEARN_IDN_DBSCAN_CC_SPLIT16` | [dbscan/impl/sparse/detail/csr.mojo](../dbscan/impl/sparse/detail/csr.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `mst_scan_lanes` | cluster | `mst_scan_lanes/64`, `mst_scan_lanes/128`, `mst_scan_lanes/256` | `MOJOLEARN_IDN_MST_SCAN_LANES` | [hierarchy/impl/sparse/solver/detail/mst_kernels.mojo](../hierarchy/impl/sparse/solver/detail/mst_kernels.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `dendrogram_hook_chunk` | cluster | `dendrogram_hook_chunk/2`, `dendrogram_hook_chunk/8` | `MOJOLEARN_IDN_DENDRO_HOOK_CHUNK` | [hierarchy/impl/cluster/detail/dendrogram_device.mojo](../hierarchy/impl/cluster/detail/dendrogram_device.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `hdbscan_sparse_threshold` | cluster | `hdbscan_sparse_threshold/4096`, `hdbscan_sparse_threshold/16384` | `MOJOLEARN_IDN_HDB_SPARSE_MIN_ROWS` | [hdbscan/impl/cluster/detail/single_linkage.mojo](../hdbscan/impl/cluster/detail/single_linkage.mojo); [hdbscan/impl/detail/idn_switches.mojo](../hdbscan/impl/detail/idn_switches.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `single_linkage_sparse_mst` | cluster | `single_linkage_sparse_mst/4096` | `MOJOLEARN_IDN_SL_SPARSE_MST`, `MOJOLEARN_IDN_SL_SPARSE_MIN_ROWS` | [hierarchy/impl/cluster/detail/single_linkage.mojo](../hierarchy/impl/cluster/detail/single_linkage.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `affinity_convergence_chunk` | cluster | `affinity_convergence_chunk/4`, `affinity_convergence_chunk/16`, `affinity_convergence_chunk/32` | `MOJOLEARN_IDN_AP_CONV_CHUNK4`, `MOJOLEARN_IDN_AP_CONV_CHUNK16`, `MOJOLEARN_IDN_AP_CONV_CHUNK32` | [x_cluster/device_ops.mojo](../x_cluster/device_ops.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `minibatch_group_size` | cluster | `minibatch_group_size/8`, `minibatch_group_size/32`, `minibatch_group_size/64` | `MOJOLEARN_IDN_MINIBATCH_GROUP8`, `MOJOLEARN_IDN_MINIBATCH_GROUP32`, `MOJOLEARN_IDN_MINIBATCH_GROUP64` | [x_cluster/minibatch.mojo](../x_cluster/minibatch.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `eigh_block_width` | decomp | `eigh_block_width/8`, `eigh_block_width/32` | `MOJOLEARN_IDN_EIGH_BLOCK_B8`, `MOJOLEARN_IDN_EIGH_BLOCK_B32` | [x_decomp/rr_block.mojo](../x_decomp/rr_block.mojo) | BLOCK_FAMILY_QUARANTINED_DEFAULT_DISABLED |
-| `eigh_block_threshold` | decomp | `eigh_block_threshold/128` | `MOJOLEARN_IDN_EIGH_BLOCK_MIN128` | [x_decomp/rr_block.mojo](../x_decomp/rr_block.mojo) | BLOCK_FAMILY_QUARANTINED_DEFAULT_DISABLED |
-| `eigh_small_limit` | decomp | `eigh_small_limit/64`, `eigh_small_limit/128` | `MOJOLEARN_IDN_EIGH_SMALL_N64`, `MOJOLEARN_IDN_EIGH_SMALL_N128` | [x_decomp/device.mojo](../x_decomp/device.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `rf_sorted_bootstrap` | forests | `rf_sorted_bootstrap/1` | `MOJOLEARN_IDN_RF_ROWS_SORTED` | [ensemble/randomforest.mojo](../ensemble/randomforest.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `rf_device_level_loop` | forests | `rf_device_level_loop/1`, `rf_device_level_loop/2`, `rf_device_level_loop/4`, `rf_device_level_loop/8` | `MOJOLEARN_IDN_RF_DEVICE_LOOP`, `MOJOLEARN_IDN_RF_DEVICE_LOOP_K1`, `MOJOLEARN_IDN_RF_DEVICE_LOOP_K2`, `MOJOLEARN_IDN_RF_DEVICE_LOOP_K8` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../ensemble/decisiontree/batched_levelalgo/builder.mojo); [ensemble/decisiontree/batched_levelalgo/kernels/level_loop_kernels.mojo](../ensemble/decisiontree/batched_levelalgo/kernels/level_loop_kernels.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `extra_trees_u16_bins` | forests | `extra_trees_u16_bins/1` | `MOJOLEARN_IDN_ET_BINNED_U16` | [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../extratrees/impl/decisiontree/batched_levelalgo/builder.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `gbdt_apply_wide` | gbdt | `gbdt_apply_wide/1` | `MOJOLEARN_IDN_GBDT_APPLY_WIDE` | [gbdt/models/kernel/add_bin_values.mojo](../gbdt/models/kernel/add_bin_values.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `gbdt_ctr_borders_device` | gbdt | `gbdt_ctr_borders_device/1` | `MOJOLEARN_IDN_GBDT_CTR_BORDERS_DEVICE` | [gbdt/ctrs/ctr_binarization.mojo](../gbdt/ctrs/ctr_binarization.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `gp_gradient_rows4` | kernel-gp | `gp_gradient_rows4/4` | `MOJOLEARN_IDN_GP_GRAD_ROWS4` | [gaussian_process/gp_grad_items.mojo](../gaussian_process/gp_grad_items.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `nystroem_device_rr_stop` | kernel-gp | `nystroem_device_rr_stop/2`, `nystroem_device_rr_stop/4` | `MOJOLEARN_IDN_NYS_RR_DEV_STOP`, `MOJOLEARN_IDN_NYS_RR_DEV_STOP_B4` | [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `rbf_direct_cell` | kernel-gp | `rbf_direct_cell/16`, `rbf_direct_cell/64` | `MOJOLEARN_IDN_KM_RBF_CELL`, `MOJOLEARN_IDN_KM_RBF_CELL_D16` | [kernel_methods/checks/kernel_matrix.mojo](../kernel_methods/checks/kernel_matrix.mojo); [kernel_methods/host/km_host_oracle.mojo](../kernel_methods/host/km_host_oracle.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `gram_cd_column_limit` | linear | `gram_cd_column_limit/128`, `gram_cd_column_limit/256` | `MOJOLEARN_CD_IDN_GRAM_COLS_128`, `MOJOLEARN_CD_IDN_GRAM_COLS_256` | [solver/impl/cd_gram_rule.mojo](../solver/impl/cd_gram_rule.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `qn_tiled_multinomial_all` | linear | `qn_tiled_multinomial_all/1` | `MOJOLEARN_QN_TILED_MULTI_ALL` | [glm/impl/qn/qn_tiled_rule.mojo](../glm/impl/qn/qn_tiled_rule.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `qn_device_convergence` | linear | `qn_device_convergence/2`, `qn_device_convergence/4`, `qn_device_convergence/8` | `MOJOLEARN_QN_IDN_DCONV`, `MOJOLEARN_QN_IDN_DCONV_POLL_2`, `MOJOLEARN_QN_IDN_DCONV_POLL_8` | [glm/impl/qn/glm_base.mojo](../glm/impl/qn/glm_base.mojo); [glm/impl/qn/qn_dconv.mojo](../glm/impl/qn/qn_dconv.mojo); [glm/impl/qn/qn_solvers.mojo](../glm/impl/qn/qn_solvers.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `mamba3_parallel_angle` | lm | `mamba3_parallel_angle/32`, `mamba3_parallel_angle/64`, `mamba3_parallel_angle/128` | `MOJOLEARN_IDN_M3_ANGLE_PARALLEL`, `MOJOLEARN_IDN_M3_ANGLE_BLOCK_32`, `MOJOLEARN_IDN_M3_ANGLE_BLOCK_128` | [mamba/checks/mamba3_oracle.mojo](../mamba/checks/mamba3_oracle.mojo); [mamba/host/gen/mamba3_siso.mojo](../mamba/host/gen/mamba3_siso.mojo); [mamba/impl/ops/mamba3_siso.mojo](../mamba/impl/ops/mamba3_siso.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `gemm_group_slack` | lm | `gemm_group_slack/2`, `gemm_group_slack/8` | `MOJOLEARN_IDN_GEMM_GROUP_SLACK_2`, `MOJOLEARN_IDN_GEMM_GROUP_SLACK_8` | [gemm/checks/gemm_identical.mojo](../gemm/checks/gemm_identical.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `gemm_group_s` | lm | `gemm_group_s/half`, `gemm_group_s/x2` | `MOJOLEARN_IDN_GEMM_GROUP_S_HALF`, `MOJOLEARN_IDN_GEMM_GROUP_S_X2` | [gemm/checks/gemm_identical.mojo](../gemm/checks/gemm_identical.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `gemm_group_tiles_body` | lm | `gemm_group_tiles_body/1` | `MOJOLEARN_IDN_GEMM_GROUP_TILES_BODY` | [gemm/checks/gemm_identical.mojo](../gemm/checks/gemm_identical.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `ocsvm_chunk256` | neighbors | `ocsvm_chunk256/256` | `MOJOLEARN_IDN_OCSVM_CHUNK256` | [x_neighbors/ocsvm_dev.mojo](../x_neighbors/ocsvm_dev.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `cross_entropy_fold256` | neural | `cross_entropy_fold256/256` | `MOJOLEARN_IDN_XENT_FOLD_BLOCK_256` | [x_cnn/ops.mojo](../x_cnn/ops.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `lda_gram_rowtile` | prep-metrics | `lda_gram_rowtile/1` | `MOJOLEARN_IDN_GRAM_ROWTILE` | [x_prep/gram_blocked.mojo](../x_prep/gram_blocked.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `lda_qda_gram_rows` | prep-metrics | `lda_qda_gram_rows/512`, `lda_qda_gram_rows/8192` | `MOJOLEARN_IDN_GRAM_ROWS_512`, `MOJOLEARN_IDN_GRAM_ROWS_8192` | [x_prep/gram_blocked.mojo](../x_prep/gram_blocked.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `lda_qda_rr_min` | prep-metrics | `lda_qda_rr_min/8`, `lda_qda_rr_min/16`, `lda_qda_rr_min/48`, `lda_qda_rr_min/96` | `MOJOLEARN_IDN_RR_MIN_8`, `MOJOLEARN_IDN_RR_MIN_16`, `MOJOLEARN_IDN_RR_MIN_48`, `MOJOLEARN_IDN_RR_MIN_96` | [x_prep/host/rr_eigh_host.mojo](../x_prep/host/rr_eigh_host.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `xty_tile_rows` | shared | `xty_tile_rows/64`, `xty_tile_rows/1024` | `MOJOLEARN_IDN_XTY_TILE_64`, `MOJOLEARN_IDN_XTY_TILE_1024` | [core/host_tile_fold.mojo](../core/host_tile_fold.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `kmeans_convergence_chunk` | cluster | `kmeans_convergence_chunk/1`, `kmeans_convergence_chunk/2`, `kmeans_convergence_chunk/4`, `kmeans_convergence_chunk/16`, `kmeans_convergence_chunk/32` | `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_1`, `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_2`, `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_4`, `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_16`, `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_32` | [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `kmeans_accumulator_rows` | cluster | `kmeans_accumulator_rows/256`, `kmeans_accumulator_rows/4096` | `MOJOLEARN_IDN_KMEANS_ACC_ROWS_256`, `MOJOLEARN_IDN_KMEANS_ACC_ROWS_4096` | [cluster/checks/reduce_by_key.mojo](../src/cluster/checks/reduce_by_key.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `gmm_estep_stack` | cluster | `gmm_estep_stack/1` | `MOJOLEARN_IDN_GMM_ESTEP_STACK` | [mixture/checks/estep.mojo](../src/mixture/checks/estep.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `dbscan_cc_chunk` | cluster | `dbscan_cc_chunk/4`, `dbscan_cc_chunk/16`, `dbscan_cc_chunk/32` | `MOJOLEARN_IDN_DBSCAN_CC_CHUNK4`, `MOJOLEARN_IDN_DBSCAN_CC_CHUNK16`, `MOJOLEARN_IDN_DBSCAN_CC_CHUNK32` | [dbscan/impl/sparse/detail/csr.mojo](../src/dbscan/impl/sparse/detail/csr.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `dbscan_cc_split` | cluster | `dbscan_cc_split/4`, `dbscan_cc_split/8`, `dbscan_cc_split/16` | `MOJOLEARN_IDN_DBSCAN_CC_SPLIT4`, `MOJOLEARN_IDN_DBSCAN_CC_SPLIT8`, `MOJOLEARN_IDN_DBSCAN_CC_SPLIT16` | [dbscan/impl/sparse/detail/csr.mojo](../src/dbscan/impl/sparse/detail/csr.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `mst_scan_lanes` | cluster | `mst_scan_lanes/64`, `mst_scan_lanes/128`, `mst_scan_lanes/256` | `MOJOLEARN_IDN_MST_SCAN_LANES` | [hierarchy/impl/sparse/solver/detail/mst_kernels.mojo](../src/hierarchy/impl/sparse/solver/detail/mst_kernels.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `dendrogram_hook_chunk` | cluster | `dendrogram_hook_chunk/2`, `dendrogram_hook_chunk/8` | `MOJOLEARN_IDN_DENDRO_HOOK_CHUNK` | [hierarchy/impl/cluster/detail/dendrogram_device.mojo](../src/hierarchy/impl/cluster/detail/dendrogram_device.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `hdbscan_sparse_threshold` | cluster | `hdbscan_sparse_threshold/4096`, `hdbscan_sparse_threshold/16384` | `MOJOLEARN_IDN_HDB_SPARSE_MIN_ROWS` | [hdbscan/impl/cluster/detail/single_linkage.mojo](../src/hdbscan/impl/cluster/detail/single_linkage.mojo); [hdbscan/impl/detail/idn_switches.mojo](../src/hdbscan/impl/detail/idn_switches.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `single_linkage_sparse_mst` | cluster | `single_linkage_sparse_mst/4096` | `MOJOLEARN_IDN_SL_SPARSE_MST`, `MOJOLEARN_IDN_SL_SPARSE_MIN_ROWS` | [hierarchy/impl/cluster/detail/single_linkage.mojo](../src/hierarchy/impl/cluster/detail/single_linkage.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `affinity_convergence_chunk` | cluster | `affinity_convergence_chunk/4`, `affinity_convergence_chunk/16`, `affinity_convergence_chunk/32` | `MOJOLEARN_IDN_AP_CONV_CHUNK4`, `MOJOLEARN_IDN_AP_CONV_CHUNK16`, `MOJOLEARN_IDN_AP_CONV_CHUNK32` | [x_cluster/device_ops.mojo](../src/x_cluster/device_ops.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `minibatch_group_size` | cluster | `minibatch_group_size/8`, `minibatch_group_size/32`, `minibatch_group_size/64` | `MOJOLEARN_IDN_MINIBATCH_GROUP8`, `MOJOLEARN_IDN_MINIBATCH_GROUP32`, `MOJOLEARN_IDN_MINIBATCH_GROUP64` | [x_cluster/minibatch.mojo](../src/x_cluster/minibatch.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `eigh_block_width` | decomp | `eigh_block_width/8`, `eigh_block_width/32` | `MOJOLEARN_IDN_EIGH_BLOCK_B8`, `MOJOLEARN_IDN_EIGH_BLOCK_B32` | [x_decomp/rr_block.mojo](../src/x_decomp/rr_block.mojo) | BLOCK_FAMILY_QUARANTINED_DEFAULT_DISABLED |
+| `eigh_block_threshold` | decomp | `eigh_block_threshold/128` | `MOJOLEARN_IDN_EIGH_BLOCK_MIN128` | [x_decomp/rr_block.mojo](../src/x_decomp/rr_block.mojo) | BLOCK_FAMILY_QUARANTINED_DEFAULT_DISABLED |
+| `eigh_small_limit` | decomp | `eigh_small_limit/64`, `eigh_small_limit/128` | `MOJOLEARN_IDN_EIGH_SMALL_N64`, `MOJOLEARN_IDN_EIGH_SMALL_N128` | [x_decomp/device.mojo](../src/x_decomp/device.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `rf_sorted_bootstrap` | forests | `rf_sorted_bootstrap/1` | `MOJOLEARN_IDN_RF_ROWS_SORTED` | [ensemble/randomforest.mojo](../src/ensemble/randomforest.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `rf_device_level_loop` | forests | `rf_device_level_loop/1`, `rf_device_level_loop/2`, `rf_device_level_loop/4`, `rf_device_level_loop/8` | `MOJOLEARN_IDN_RF_DEVICE_LOOP`, `MOJOLEARN_IDN_RF_DEVICE_LOOP_K1`, `MOJOLEARN_IDN_RF_DEVICE_LOOP_K2`, `MOJOLEARN_IDN_RF_DEVICE_LOOP_K8` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../src/ensemble/decisiontree/batched_levelalgo/builder.mojo); [ensemble/decisiontree/batched_levelalgo/kernels/level_loop_kernels.mojo](../src/ensemble/decisiontree/batched_levelalgo/kernels/level_loop_kernels.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `extra_trees_u16_bins` | forests | `extra_trees_u16_bins/1` | `MOJOLEARN_IDN_ET_BINNED_U16` | [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../src/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `gbdt_apply_wide` | gbdt | `gbdt_apply_wide/1` | `MOJOLEARN_IDN_GBDT_APPLY_WIDE` | [gbdt/models/kernel/add_bin_values.mojo](../src/gbdt/models/kernel/add_bin_values.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `gbdt_ctr_borders_device` | gbdt | `gbdt_ctr_borders_device/1` | `MOJOLEARN_IDN_GBDT_CTR_BORDERS_DEVICE` | [gbdt/ctrs/ctr_binarization.mojo](../src/gbdt/ctrs/ctr_binarization.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `gp_gradient_rows4` | kernel-gp | `gp_gradient_rows4/4` | `MOJOLEARN_IDN_GP_GRAD_ROWS4` | [gaussian_process/gp_grad_items.mojo](../src/gaussian_process/gp_grad_items.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `nystroem_device_rr_stop` | kernel-gp | `nystroem_device_rr_stop/2`, `nystroem_device_rr_stop/4` | `MOJOLEARN_IDN_NYS_RR_DEV_STOP`, `MOJOLEARN_IDN_NYS_RR_DEV_STOP_B4` | [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `rbf_direct_cell` | kernel-gp | `rbf_direct_cell/16`, `rbf_direct_cell/64` | `MOJOLEARN_IDN_KM_RBF_CELL`, `MOJOLEARN_IDN_KM_RBF_CELL_D16` | [kernel_methods/checks/kernel_matrix.mojo](../src/kernel_methods/checks/kernel_matrix.mojo); [kernel_methods/host/km_host_oracle.mojo](../src/kernel_methods/host/km_host_oracle.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `gram_cd_column_limit` | linear | `gram_cd_column_limit/128`, `gram_cd_column_limit/256` | `MOJOLEARN_CD_IDN_GRAM_COLS_128`, `MOJOLEARN_CD_IDN_GRAM_COLS_256` | [solver/impl/cd_gram_rule.mojo](../src/solver/impl/cd_gram_rule.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `qn_tiled_multinomial_all` | linear | `qn_tiled_multinomial_all/1` | `MOJOLEARN_QN_TILED_MULTI_ALL` | [glm/impl/qn/qn_tiled_rule.mojo](../src/glm/impl/qn/qn_tiled_rule.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `qn_device_convergence` | linear | `qn_device_convergence/2`, `qn_device_convergence/4`, `qn_device_convergence/8` | `MOJOLEARN_QN_IDN_DCONV`, `MOJOLEARN_QN_IDN_DCONV_POLL_2`, `MOJOLEARN_QN_IDN_DCONV_POLL_8` | [glm/impl/qn/glm_base.mojo](../src/glm/impl/qn/glm_base.mojo); [glm/impl/qn/qn_dconv.mojo](../src/glm/impl/qn/qn_dconv.mojo); [glm/impl/qn/qn_solvers.mojo](../src/glm/impl/qn/qn_solvers.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `mamba3_parallel_angle` | lm | `mamba3_parallel_angle/32`, `mamba3_parallel_angle/64`, `mamba3_parallel_angle/128` | `MOJOLEARN_IDN_M3_ANGLE_PARALLEL`, `MOJOLEARN_IDN_M3_ANGLE_BLOCK_32`, `MOJOLEARN_IDN_M3_ANGLE_BLOCK_128` | [mamba/checks/mamba3_oracle.mojo](../src/mamba/checks/mamba3_oracle.mojo); [mamba/host/gen/mamba3_siso.mojo](../src/mamba/host/gen/mamba3_siso.mojo); [mamba/impl/ops/mamba3_siso.mojo](../src/mamba/impl/ops/mamba3_siso.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `gemm_group_slack` | lm | `gemm_group_slack/2`, `gemm_group_slack/8` | `MOJOLEARN_IDN_GEMM_GROUP_SLACK_2`, `MOJOLEARN_IDN_GEMM_GROUP_SLACK_8` | [gemm/checks/gemm_identical.mojo](../src/gemm/checks/gemm_identical.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `gemm_group_s` | lm | `gemm_group_s/half`, `gemm_group_s/x2` | `MOJOLEARN_IDN_GEMM_GROUP_S_HALF`, `MOJOLEARN_IDN_GEMM_GROUP_S_X2` | [gemm/checks/gemm_identical.mojo](../src/gemm/checks/gemm_identical.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `gemm_group_tiles_body` | lm | `gemm_group_tiles_body/1` | `MOJOLEARN_IDN_GEMM_GROUP_TILES_BODY` | [gemm/checks/gemm_identical.mojo](../src/gemm/checks/gemm_identical.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `ocsvm_chunk256` | neighbors | `ocsvm_chunk256/256` | `MOJOLEARN_IDN_OCSVM_CHUNK256` | [x_neighbors/ocsvm_dev.mojo](../src/x_neighbors/ocsvm_dev.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `cross_entropy_fold256` | neural | `cross_entropy_fold256/256` | `MOJOLEARN_IDN_XENT_FOLD_BLOCK_256` | [x_cnn/ops.mojo](../src/x_cnn/ops.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `lda_gram_rowtile` | prep-metrics | `lda_gram_rowtile/1` | `MOJOLEARN_IDN_GRAM_ROWTILE` | [x_prep/gram_blocked.mojo](../src/x_prep/gram_blocked.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `lda_qda_gram_rows` | prep-metrics | `lda_qda_gram_rows/512`, `lda_qda_gram_rows/8192` | `MOJOLEARN_IDN_GRAM_ROWS_512`, `MOJOLEARN_IDN_GRAM_ROWS_8192` | [x_prep/gram_blocked.mojo](../src/x_prep/gram_blocked.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `lda_qda_rr_min` | prep-metrics | `lda_qda_rr_min/8`, `lda_qda_rr_min/16`, `lda_qda_rr_min/48`, `lda_qda_rr_min/96` | `MOJOLEARN_IDN_RR_MIN_8`, `MOJOLEARN_IDN_RR_MIN_16`, `MOJOLEARN_IDN_RR_MIN_48`, `MOJOLEARN_IDN_RR_MIN_96` | [x_prep/host/rr_eigh_host.mojo](../src/x_prep/host/rr_eigh_host.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `xty_tile_rows` | shared | `xty_tile_rows/64`, `xty_tile_rows/1024` | `MOJOLEARN_IDN_XTY_TILE_64`, `MOJOLEARN_IDN_XTY_TILE_1024` | [core/host_tile_fold.mojo](../src/core/host_tile_fold.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
 | `device_f64_narrowing` | shared | `device_f64_narrowing/1` | `MOJOLEARN_IDN_HPDEV_CAST_F64` | [bindings/_mojolearn.mojo](../bindings/_mojolearn.mojo); [bindings/hotpath_device.mojo](../bindings/hotpath_device.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `arima_parallel_start_ls` | timeseries | `arima_parallel_start_ls/256`, `arima_parallel_start_ls/2048` | `MOJOLEARN_IDN_X0_PAR_LS`, `MOJOLEARN_IDN_X0_PAR_LS_MIN256` | [arima/impl/idn_arma_ls.mojo](../arima/impl/idn_arma_ls.mojo); [arima/impl/idn_ls_math.mojo](../arima/impl/idn_ls_math.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
-| `eigh_block_reenable` | decomp | `eigh_block_reenable/1` | `MOJOLEARN_IDN_EIGH_BLOCK_ON` | [tools/identical_wave_eigh_block_refusal.mojo](../tools/identical_wave_eigh_block_refusal.mojo); [x_decomp/rr_block.mojo](../x_decomp/rr_block.mojo) | DISABLED_AFTER_OBSERVED_CONVERGENCE_FAILURE |
+| `arima_parallel_start_ls` | timeseries | `arima_parallel_start_ls/256`, `arima_parallel_start_ls/2048` | `MOJOLEARN_IDN_X0_PAR_LS`, `MOJOLEARN_IDN_X0_PAR_LS_MIN256` | [arima/impl/idn_arma_ls.mojo](../src/arima/impl/idn_arma_ls.mojo); [arima/impl/idn_ls_math.mojo](../src/arima/impl/idn_ls_math.mojo) | NOT_QUALIFIED_LEAVE_DISABLED |
+| `eigh_block_reenable` | decomp | `eigh_block_reenable/1` | `MOJOLEARN_IDN_EIGH_BLOCK_ON` | [tools/identical_wave_eigh_block_refusal.mojo](../tools/identical_wave_eigh_block_refusal.mojo); [x_decomp/rr_block.mojo](../src/x_decomp/rr_block.mojo) | DISABLED_AFTER_OBSERVED_CONVERGENCE_FAILURE |
 
 Full explicit A/B definitions: [tools/identical_candidate_recipes.json](../tools/identical_candidate_recipes.json). Candidate groups are not blanket claims of current route coverage; recipes may require nondefault settings or additional caller evidence.
 
@@ -869,8 +869,8 @@ Record file: [docs/identical/optimization-ledger.json](../docs/identical/optimiz
 
 | Candidate | Control | Implementation recorded by ledger | Recorded status |
 | --- | --- | --- | --- |
-| RF fused partition / DART | `MOJOLEARN_IDN_RF_FUSED_PARTITION_OFF` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../ensemble/decisiontree/batched_levelalgo/builder.mojo) | PENDING_QUALITY_AND_SPEED |
-| Block Jacobi eigensolver | none | [x_decomp/rr_block.mojo](../x_decomp/rr_block.mojo) | DISABLED_BY_DEFAULT |
+| RF fused partition / DART | `MOJOLEARN_IDN_RF_FUSED_PARTITION_OFF` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../src/ensemble/decisiontree/batched_levelalgo/builder.mojo) | PENDING_QUALITY_AND_SPEED |
+| Block Jacobi eigensolver | none | [x_decomp/rr_block.mojo](../src/x_decomp/rr_block.mojo) | DISABLED_BY_DEFAULT |
 | Shared IDENTICAL callpath | none | [experiments/identical_callpath](../experiments/identical_callpath) | EXPERIMENT_NOT_FULL_ESTIMATOR_INTEGRATION |
 | Combined-source NVIDIA PTX qualification | none | [tools/nvidia_baseline_gpu_batch.py](../tools/nvidia_baseline_gpu_batch.py); [tools/nvidia_baseline_qualification.py](../tools/nvidia_baseline_qualification.py); [bindings/mojolearn/ptx_admission.py](../bindings/mojolearn/ptx_admission.py) | REQUIRES_NEW_COMBINED_SOURCE_QUALIFICATION |
 | CNN/SGD correctness and launch bounds | none | See the linked record | TARGETED_BITS_PASS_SPEED_PENDING |
@@ -1883,113 +1883,113 @@ Inventory file: [docs/identical/toggle-inventory.json](../docs/identical/toggle-
 
 | Control name | Recorded source files |
 | --- | --- |
-| `MOJOLEARN_IDN_ADAPT_BWD_BOUNDED_OFF` | [x_cnn/ops.mojo](../x_cnn/ops.mojo) |
-| `MOJOLEARN_IDN_ADAPT_M_OFF` | [x_cnn/device.mojo](../x_cnn/device.mojo) |
-| `MOJOLEARN_IDN_ADA_SESSION_OFF` | [xtrees/api.mojo](../xtrees/api.mojo) |
-| `MOJOLEARN_IDN_AF_RESIDENT_OFF` | [sequence/opt_resident.mojo](../sequence/opt_resident.mojo) |
-| `MOJOLEARN_IDN_ALL_OFF` | [arima/impl/batched_kalman.mojo](../arima/impl/batched_kalman.mojo); [arima/impl/fast_lbfgs_async.mojo](../arima/impl/fast_lbfgs_async.mojo); [arima/impl/fast_order_search.mojo](../arima/impl/fast_order_search.mojo); [arima/impl/fast_order_state.mojo](../arima/impl/fast_order_state.mojo); [arima/impl/idn_ls_math.mojo](../arima/impl/idn_ls_math.mojo); [bindings/_mojolearn.mojo](../bindings/_mojolearn.mojo); [bindings/_mojolearn_arima_host.mojo](../bindings/_mojolearn_arima_host.mojo); [bindings/_mojolearn_embedding.mojo](../bindings/_mojolearn_embedding.mojo); [bindings/hotpath_device.mojo](../bindings/hotpath_device.mojo); [cholesky/estimator.mojo](../cholesky/estimator.mojo); [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo); [core/ctx_key.mojo](../core/ctx_key.mojo); [core/host_tile_fold.mojo](../core/host_tile_fold.mojo); [core/xtdz_coalesced.mojo](../core/xtdz_coalesced.mojo); [dbscan/estimator.mojo](../dbscan/estimator.mojo); [dbscan/impl/dbscan.mojo](../dbscan/impl/dbscan.mojo); [dbscan/impl/runner.mojo](../dbscan/impl/runner.mojo); [dbscan/impl/sparse/detail/csr.mojo](../dbscan/impl/sparse/detail/csr.mojo); [decomposition/estimator.mojo](../decomposition/estimator.mojo); [decomposition/mean_switch.mojo](../decomposition/mean_switch.mojo); [decomposition/pca_rr_switch.mojo](../decomposition/pca_rr_switch.mojo); [ensemble/decisiontree/batched_levelalgo/builder.mojo](../ensemble/decisiontree/batched_levelalgo/builder.mojo); [ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo](../ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo); [ensemble/decisiontree/batched_levelalgo/quantiles.mojo](../ensemble/decisiontree/batched_levelalgo/quantiles.mojo); [ensemble/host/rf_oracle.mojo](../ensemble/host/rf_oracle.mojo); [ensemble/oob_device.mojo](../ensemble/oob_device.mojo); [ensemble/randomforest.mojo](../ensemble/randomforest.mojo); [ensemble/weighted_bootstrap_device.mojo](../ensemble/weighted_bootstrap_device.mojo); [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../extratrees/impl/decisiontree/batched_levelalgo/builder.mojo); [gaussian_process/estimator.mojo](../gaussian_process/estimator.mojo); [gaussian_process/gp_grad_items.mojo](../gaussian_process/gp_grad_items.mojo); [gaussian_process/gpc_ovr.mojo](../gaussian_process/gpc_ovr.mojo); [gaussian_process/gpr_resident.mojo](../gaussian_process/gpr_resident.mojo); [gbdt/ctrs/ctr_binarization.mojo](../gbdt/ctrs/ctr_binarization.mojo); [gbdt/data/pairs.mojo](../gbdt/data/pairs.mojo); [gbdt/gpu_util/kernel/bootstrap.mojo](../gbdt/gpu_util/kernel/bootstrap.mojo); [gbdt/grid_creator/binarization.mojo](../gbdt/grid_creator/binarization.mojo); [gbdt/methods/doc_parallel_boosting.mojo](../gbdt/methods/doc_parallel_boosting.mojo); [gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo](../gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo); [gbdt/methods/leaves_estimation/leaves_estimation.mojo](../gbdt/methods/leaves_estimation/leaves_estimation.mojo); [gbdt/methods/leaves_estimation/pointwise_oracle.mojo](../gbdt/methods/leaves_estimation/pointwise_oracle.mojo); [gbdt/models/add_non_symmetric_tree_doc_parallel.mojo](../gbdt/models/add_non_symmetric_tree_doc_parallel.mojo); [gbdt/models/kernel/add_bin_values.mojo](../gbdt/models/kernel/add_bin_values.mojo); [gbdt/targets/kernel/yeti_rank.mojo](../gbdt/targets/kernel/yeti_rank.mojo); [gbdt/train.mojo](../gbdt/train.mojo); [glm/estimator.mojo](../glm/estimator.mojo); [glm/impl/qn/glm_base.mojo](../glm/impl/qn/glm_base.mojo); [glm/impl/qn/qn_tiled_rule.mojo](../glm/impl/qn/qn_tiled_rule.mojo); [hdbscan/impl/cluster/detail/sparse_mr_mst.mojo](../hdbscan/impl/cluster/detail/sparse_mr_mst.mojo); [hdbscan/impl/detail/idn_switches.mojo](../hdbscan/impl/detail/idn_switches.mojo); [hierarchy/impl/cluster/detail/dendrogram_device.mojo](../hierarchy/impl/cluster/detail/dendrogram_device.mojo); [hierarchy/impl/cluster/detail/single_linkage.mojo](../hierarchy/impl/cluster/detail/single_linkage.mojo); [hierarchy/impl/sparse/solver/detail/mst_kernels.mojo](../hierarchy/impl/sparse/solver/detail/mst_kernels.mojo); [holtwinters/estimator.mojo](../holtwinters/estimator.mojo); [isolation_forest/impl/isolation_forest.mojo](../isolation_forest/impl/isolation_forest.mojo); [ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo](../ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo); [ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo](../ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo); [kde/impl/neighbors/kernel_density.mojo](../kde/impl/neighbors/kernel_density.mojo); [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo); [kernel_methods/host/km_host_oracle.mojo](../kernel_methods/host/km_host_oracle.mojo); [mamba/host/gen/mamba3_siso.mojo](../mamba/host/gen/mamba3_siso.mojo); [mamba/impl/modules/afn_defines.mojo](../mamba/impl/modules/afn_defines.mojo); [mamba/impl/modules/idn_gemm_ws.mojo](../mamba/impl/modules/idn_gemm_ws.mojo); [mamba/impl/ops/mamba3_siso.mojo](../mamba/impl/ops/mamba3_siso.mojo); [metrics/impl/stats/detail/sf_epilogue_core.mojo](../metrics/impl/stats/detail/sf_epilogue_core.mojo); [metrics/impl/stats/detail/trustworthiness_score.mojo](../metrics/impl/stats/detail/trustworthiness_score.mojo); [mixture/chol_order.mojo](../mixture/chol_order.mojo); [mixture/estimator.mojo](../mixture/estimator.mojo); [mixture/nk_order.mojo](../mixture/nk_order.mojo); [neighbors/impl/knn/knn.mojo](../neighbors/impl/knn/knn.mojo); [neighbors/impl/selection/knn.mojo](../neighbors/impl/selection/knn.mojo); [sequence/exec_device.mojo](../sequence/exec_device.mojo); [sequence/layernorm.mojo](../sequence/layernorm.mojo); [sequence/moe_reg.mojo](../sequence/moe_reg.mojo); [sequence/opt_resident.mojo](../sequence/opt_resident.mojo); [sequence/prophet.mojo](../sequence/prophet.mojo); [solver/impl/cd_gram_rule.mojo](../solver/impl/cd_gram_rule.mojo); [spectral/impl/labels_device.mojo](../spectral/impl/labels_device.mojo); [spectral/impl/preprocessing/detail/fast_graph.mojo](../spectral/impl/preprocessing/detail/fast_graph.mojo); [spectral/impl/sparse/linalg/detail/laplacian.mojo](../spectral/impl/sparse/linalg/detail/laplacian.mojo); [spectral/impl/sparse/linalg/detail/symmetrize.mojo](../spectral/impl/sparse/linalg/detail/symmetrize.mojo); [spectral/impl/sparse/solver/detail/lanczos.mojo](../spectral/impl/sparse/solver/detail/lanczos.mojo); [spectral/spmv_order.mojo](../spectral/spmv_order.mojo); [svm/impl/distance/kernel_matrices.mojo](../svm/impl/distance/kernel_matrices.mojo); [svm/impl/smosolver.mojo](../svm/impl/smosolver.mojo); [training/dev_tensors.mojo](../training/dev_tensors.mojo); [training/estimator.mojo](../training/estimator.mojo); [training/samba_ops.mojo](../training/samba_ops.mojo); [transformer/impl/llama/fused_attention.mojo](../transformer/impl/llama/fused_attention.mojo); [transformer/impl/llama/modeling_llama.mojo](../transformer/impl/llama/modeling_llama.mojo); [tsa/impl/select_d_fast.mojo](../tsa/impl/select_d_fast.mojo); [tsa/impl/timeSeries/stationarity.mojo](../tsa/impl/timeSeries/stationarity.mojo); [umap/optimizer_identical_device.mojo](../umap/optimizer_identical_device.mojo); [x_ann/tsne_core.mojo](../x_ann/tsne_core.mojo); [x_cluster/bisect.mojo](../x_cluster/bisect.mojo); [x_cluster/bodies.mojo](../x_cluster/bodies.mojo); [x_cluster/device_ops.mojo](../x_cluster/device_ops.mojo); [x_cluster/device_post.mojo](../x_cluster/device_post.mojo); [x_cluster/minibatch.mojo](../x_cluster/minibatch.mojo); [x_cnn/device.mojo](../x_cnn/device.mojo); [x_cnn/ops.mojo](../x_cnn/ops.mojo); [x_decomp/api.mojo](../x_decomp/api.mojo); [x_decomp/device.mojo](../x_decomp/device.mojo); [x_decomp/lu_fast.mojo](../x_decomp/lu_fast.mojo); [x_decomp/resident.mojo](../x_decomp/resident.mojo); [x_decomp/rr_block.mojo](../x_decomp/rr_block.mojo); [x_decomp/tsqr_device.mojo](../x_decomp/tsqr_device.mojo); [x_linear/device.mojo](../x_linear/device.mojo); [x_linear/finite_device.mojo](../x_linear/finite_device.mojo); [x_linear/glm_ydom.mojo](../x_linear/glm_ydom.mojo); [x_metrics/cls_epi.mojo](../x_metrics/cls_epi.mojo); [x_neighbors/items.mojo](../x_neighbors/items.mojo); [x_neighbors/iter_device.mojo](../x_neighbors/iter_device.mojo); [x_neighbors/ocsvm_dev.mojo](../x_neighbors/ocsvm_dev.mojo); [x_neighbors/ocsvm_init.mojo](../x_neighbors/ocsvm_init.mojo); [x_neighbors/svgp_ff.mojo](../x_neighbors/svgp_ff.mojo); [x_prep/blocked.mojo](../x_prep/blocked.mojo); [x_prep/fam2.mojo](../x_prep/fam2.mojo); [x_prep/fastnb.mojo](../x_prep/fastnb.mojo); [x_prep/fastnb_csr.mojo](../x_prep/fastnb_csr.mojo); [x_prep/gram_blocked.mojo](../x_prep/gram_blocked.mojo); [x_prep/host/rr_eigh_host.mojo](../x_prep/host/rr_eigh_host.mojo); [x_prep/label_fast.mojo](../x_prep/label_fast.mojo); [x_prep/prep3.mojo](../x_prep/prep3.mojo); [x_prep/pt_blocked.mojo](../x_prep/pt_blocked.mojo); [x_prep/select_blocked.mojo](../x_prep/select_blocked.mojo); [xtrees/agnostic_device.mojo](../xtrees/agnostic_device.mojo); [xtrees/api.mojo](../xtrees/api.mojo); [xtrees/dart_device.mojo](../xtrees/dart_device.mojo); [xtrees/dart_units.mojo](../xtrees/dart_units.mojo); [xtrees/shap_device.mojo](../xtrees/shap_device.mojo) |
-| `MOJOLEARN_IDN_AP_CONV_CHUNK16` | [x_cluster/device_ops.mojo](../x_cluster/device_ops.mojo) |
-| `MOJOLEARN_IDN_AP_CONV_CHUNK32` | [x_cluster/device_ops.mojo](../x_cluster/device_ops.mojo) |
-| `MOJOLEARN_IDN_AP_CONV_CHUNK4` | [x_cluster/device_ops.mojo](../x_cluster/device_ops.mojo) |
-| `MOJOLEARN_IDN_AP_DEVICE_CONV_OFF` | [x_cluster/device_ops.mojo](../x_cluster/device_ops.mojo) |
-| `MOJOLEARN_IDN_AP_R_TOP2_OFF` | [x_cluster/device_ops.mojo](../x_cluster/device_ops.mojo) |
-| `MOJOLEARN_IDN_ARIMA_ASYNC_OFF` | [arima/impl/fast_lbfgs_async.mojo](../arima/impl/fast_lbfgs_async.mojo) |
-| `MOJOLEARN_IDN_ARIMA_EVAL_WS_EXOG_OFF` | [arima/impl/batched_kalman.mojo](../arima/impl/batched_kalman.mojo) |
-| `MOJOLEARN_IDN_ARIMA_EVAL_WS_OFF` | [arima/impl/batched_kalman.mojo](../arima/impl/batched_kalman.mojo); [bindings/_mojolearn_arima_host.mojo](../bindings/_mojolearn_arima_host.mojo) |
-| `MOJOLEARN_IDN_ARIMA_FUSED_TAIL_OFF` | [arima/impl/fast_eval_ws.mojo](../arima/impl/fast_eval_ws.mojo) |
-| `MOJOLEARN_IDN_ARIMA_IC_DEVICE_OFF` | [arima/impl/fast_order_search.mojo](../arima/impl/fast_order_search.mojo); [bindings/_mojolearn_arima_host.mojo](../bindings/_mojolearn_arima_host.mojo) |
-| `MOJOLEARN_IDN_ARIMA_LLONLY_OFF` | [arima/impl/batched_kalman.mojo](../arima/impl/batched_kalman.mojo); [bindings/_mojolearn_arima_host.mojo](../bindings/_mojolearn_arima_host.mojo) |
-| `MOJOLEARN_IDN_ARIMA_ORDER_BATCH_OFF` | [arima/impl/fast_order_state.mojo](../arima/impl/fast_order_state.mojo); [bindings/_mojolearn_arima_host.mojo](../bindings/_mojolearn_arima_host.mojo) |
-| `MOJOLEARN_IDN_ARIMA_ORDER_CAP_OFF` | [arima/impl/fast_order_search.mojo](../arima/impl/fast_order_search.mojo) |
-| `MOJOLEARN_IDN_ARIMA_ORDER_DEVICE_OFF` | [arima/impl/fast_order_search.mojo](../arima/impl/fast_order_search.mojo); [bindings/_mojolearn_arima_host.mojo](../bindings/_mojolearn_arima_host.mojo) |
-| `MOJOLEARN_IDN_ARIMA_ORDER_SEASONAL_OFF` | [arima/impl/fast_order_search.mojo](../arima/impl/fast_order_search.mojo) |
-| `MOJOLEARN_IDN_ATTN_SCAN_CACHE_OFF` | [transformer/impl/llama/fused_attention.mojo](../transformer/impl/llama/fused_attention.mojo) |
-| `MOJOLEARN_IDN_ATTN_SCRATCH_CACHE_OFF` | [transformer/impl/llama/fused_attention.mojo](../transformer/impl/llama/fused_attention.mojo) |
-| `MOJOLEARN_IDN_AVGPOOL_BWD_TILE_OFF` | [x_cnn/ops.mojo](../x_cnn/ops.mojo) |
-| `MOJOLEARN_IDN_BGMM_MOMENTS_POOL_OFF` | [x_cluster/device_ops.mojo](../x_cluster/device_ops.mojo) |
-| `MOJOLEARN_IDN_BGMM_NK_LEVELS_OFF` | [x_cluster/bodies.mojo](../x_cluster/bodies.mojo) |
-| `MOJOLEARN_IDN_BISECT_DEVICE_SCORES_OFF` | [x_cluster/bisect.mojo](../x_cluster/bisect.mojo) |
-| `MOJOLEARN_IDN_CACHE_CTX_KEY_OFF` | [core/ctx_key.mojo](../core/ctx_key.mojo) |
-| `MOJOLEARN_IDN_CD_RESIDENT_OFF` | [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [x_decomp/resident.mojo](../x_decomp/resident.mojo) |
-| `MOJOLEARN_IDN_CE_PIPE_UP_OFF` | [training/estimator.mojo](../training/estimator.mojo) |
-| `MOJOLEARN_IDN_CLASS_ONEPASS_OFF` | [x_prep/blocked.mojo](../x_prep/blocked.mojo) |
-| `MOJOLEARN_IDN_CLS_EPI_OFF` | [x_metrics/cls_epi.mojo](../x_metrics/cls_epi.mojo); [x_metrics/units.mojo](../x_metrics/units.mojo) |
-| `MOJOLEARN_IDN_CNN_EPOCH_DEV_OFF` | [x_cnn/ops.mojo](../x_cnn/ops.mojo) |
-| `MOJOLEARN_IDN_CODE_RESIDENT_OFF` | [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [x_decomp/resident.mojo](../x_decomp/resident.mojo) |
-| `MOJOLEARN_IDN_DART_DEVICE_OFF` | [xtrees/dart_device.mojo](../xtrees/dart_device.mojo); [xtrees/dart_host.mojo](../xtrees/dart_host.mojo); [xtrees/dart_units.mojo](../xtrees/dart_units.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_BORDER_NEEDS_DEVICE_OFF` | [dbscan/impl/runner.mojo](../dbscan/impl/runner.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_CC_CHUNK16` | [dbscan/impl/sparse/detail/csr.mojo](../dbscan/impl/sparse/detail/csr.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_CC_CHUNK32` | [dbscan/impl/sparse/detail/csr.mojo](../dbscan/impl/sparse/detail/csr.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_CC_CHUNK4` | [dbscan/impl/sparse/detail/csr.mojo](../dbscan/impl/sparse/detail/csr.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_CC_GATED_OFF` | [dbscan/impl/sparse/detail/csr.mojo](../dbscan/impl/sparse/detail/csr.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_CC_SHORTCUT_OFF` | [dbscan/impl/sparse/detail/csr.mojo](../dbscan/impl/sparse/detail/csr.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_CC_SPLIT16` | [dbscan/impl/sparse/detail/csr.mojo](../dbscan/impl/sparse/detail/csr.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_CC_SPLIT4` | [dbscan/impl/sparse/detail/csr.mojo](../dbscan/impl/sparse/detail/csr.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_CC_SPLIT8` | [dbscan/impl/sparse/detail/csr.mojo](../dbscan/impl/sparse/detail/csr.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_COSINE_DEVICE_OFF` | [dbscan/estimator.mojo](../dbscan/estimator.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_DIRECT_OUT_OFF` | [dbscan/estimator.mojo](../dbscan/estimator.mojo); [dbscan/impl/dbscan.mojo](../dbscan/impl/dbscan.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_KEEP_COUNTS_OFF` | [dbscan/impl/runner.mojo](../dbscan/impl/runner.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_RBC_DEAD_READS_OFF` | [dbscan/impl/runner.mojo](../dbscan/impl/runner.mojo) |
-| `MOJOLEARN_IDN_DBSCAN_RBC_ONE_BATCH_OFF` | [dbscan/impl/dbscan.mojo](../dbscan/impl/dbscan.mojo) |
-| `MOJOLEARN_IDN_DECOMP_MEAN_LAUNCH_OFF` | [decomposition/estimator.mojo](../decomposition/estimator.mojo); [decomposition/mean_switch.mojo](../decomposition/mean_switch.mojo) |
-| `MOJOLEARN_IDN_DENDRO_HOOK_CHUNK` | [hierarchy/impl/cluster/detail/dendrogram_device.mojo](../hierarchy/impl/cluster/detail/dendrogram_device.mojo) |
-| `MOJOLEARN_IDN_DENDRO_HOOK_CHUNK_OFF` | [hierarchy/impl/cluster/detail/dendrogram_device.mojo](../hierarchy/impl/cluster/detail/dendrogram_device.mojo) |
-| `MOJOLEARN_IDN_DENDRO_RADIX_SORT_OFF` | [hierarchy/impl/cluster/detail/dendrogram_device.mojo](../hierarchy/impl/cluster/detail/dendrogram_device.mojo) |
-| `MOJOLEARN_IDN_DENDRO_UNION_OFF` | [hierarchy/impl/cluster/detail/dendrogram_device.mojo](../hierarchy/impl/cluster/detail/dendrogram_device.mojo) |
-| `MOJOLEARN_IDN_EIGH_BLOCK_B32` | [x_decomp/rr_block.mojo](../x_decomp/rr_block.mojo) |
-| `MOJOLEARN_IDN_EIGH_BLOCK_B8` | [x_decomp/rr_block.mojo](../x_decomp/rr_block.mojo) |
-| `MOJOLEARN_IDN_EIGH_BLOCK_MIN128` | [x_decomp/rr_block.mojo](../x_decomp/rr_block.mojo) |
-| `MOJOLEARN_IDN_EIGH_BLOCK_OFF` | [x_decomp/rr_block.mojo](../x_decomp/rr_block.mojo) |
-| `MOJOLEARN_IDN_EIGH_BLOCK_ON` | [x_decomp/rr_block.mojo](../x_decomp/rr_block.mojo) |
-| `MOJOLEARN_IDN_EIGH_RESIDENT_OFF` | [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [x_decomp/resident.mojo](../x_decomp/resident.mojo) |
-| `MOJOLEARN_IDN_EIGH_SMALL_N128` | [x_decomp/device.mojo](../x_decomp/device.mojo) |
-| `MOJOLEARN_IDN_EIGH_SMALL_N64` | [x_decomp/device.mojo](../x_decomp/device.mojo) |
-| `MOJOLEARN_IDN_EIGH_SMALL_OFF` | [x_decomp/device.mojo](../x_decomp/device.mojo) |
-| `MOJOLEARN_IDN_ET_BINNED_U16` | [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../extratrees/impl/decisiontree/batched_levelalgo/builder.mojo) |
-| `MOJOLEARN_IDN_ET_PART_ROWS_OFF` | [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../extratrees/impl/decisiontree/batched_levelalgo/builder.mojo) |
-| `MOJOLEARN_IDN_ET_RESCUE_DEVICE_OFF` | [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../extratrees/impl/decisiontree/batched_levelalgo/builder.mojo) |
-| `MOJOLEARN_IDN_ET_STAGE_LIVE_OFF` | [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../extratrees/impl/decisiontree/batched_levelalgo/builder.mojo) |
-| `MOJOLEARN_IDN_ET_TILED_SEARCH_OFF` | [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../extratrees/impl/decisiontree/batched_levelalgo/builder.mojo) |
-| `MOJOLEARN_IDN_GATES_OFF` | [cholesky/estimator.mojo](../cholesky/estimator.mojo); [sequence/moe_reg.mojo](../sequence/moe_reg.mojo); [x_decomp/lu_fast.mojo](../x_decomp/lu_fast.mojo); [x_decomp/resident.mojo](../x_decomp/resident.mojo); [x_neighbors/iter_device.mojo](../x_neighbors/iter_device.mojo); [x_prep/prep3.mojo](../x_prep/prep3.mojo); [xtrees/shap_device.mojo](../xtrees/shap_device.mojo) |
-| `MOJOLEARN_IDN_GBDT_APPLY_WIDE` | [gbdt/models/kernel/add_bin_values.mojo](../gbdt/models/kernel/add_bin_values.mojo) |
-| `MOJOLEARN_IDN_GBDT_BOOT_SEEDS_DEVICE_OFF` | [gbdt/gpu_util/kernel/bootstrap.mojo](../gbdt/gpu_util/kernel/bootstrap.mojo) |
-| `MOJOLEARN_IDN_GBDT_CTR_BORDERS_DEVICE` | [gbdt/ctrs/ctr_binarization.mojo](../gbdt/ctrs/ctr_binarization.mojo) |
-| `MOJOLEARN_IDN_GBDT_CTR_FREQ_DEVICE_OFF` | [gbdt/train.mojo](../gbdt/train.mojo) |
-| `MOJOLEARN_IDN_GBDT_CTR_PERM_BATCH_OFF` | [gbdt/methods/doc_parallel_boosting.mojo](../gbdt/methods/doc_parallel_boosting.mojo) |
-| `MOJOLEARN_IDN_GBDT_EST_ONE_STEP_DEVICE_OFF` | [gbdt/methods/leaves_estimation/leaves_estimation.mojo](../gbdt/methods/leaves_estimation/leaves_estimation.mojo) |
-| `MOJOLEARN_IDN_GBDT_MULTI_HESS_ONE_WAIT_OFF` | [gbdt/methods/leaves_estimation/pointwise_oracle.mojo](../gbdt/methods/leaves_estimation/pointwise_oracle.mojo) |
-| `MOJOLEARN_IDN_GBDT_NS_PREDICT_PACKED_OFF` | [gbdt/models/add_non_symmetric_tree_doc_parallel.mojo](../gbdt/models/add_non_symmetric_tree_doc_parallel.mojo) |
-| `MOJOLEARN_IDN_GBDT_NS_SCALE_DEVICE_OFF` | [gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo](../gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo) |
-| `MOJOLEARN_IDN_GBDT_ORDERED_RMSE_DEVICE_GRID_OFF` | [gbdt/grid_creator/binarization.mojo](../gbdt/grid_creator/binarization.mojo) |
-| `MOJOLEARN_IDN_GBDT_PAIRLOGIT_GROUP_OFF` | [gbdt/data/pairs.mojo](../gbdt/data/pairs.mojo) |
-| `MOJOLEARN_IDN_GBDT_PREDICT_FOUR_OFF` | [gbdt/models/kernel/add_bin_values.mojo](../gbdt/models/kernel/add_bin_values.mojo) |
-| `MOJOLEARN_IDN_GBDT_YETI_BLOCK_AMD_OFF` | [gbdt/targets/kernel/yeti_rank.mojo](../gbdt/targets/kernel/yeti_rank.mojo) |
-| `MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF` | [mixture/chol_order.mojo](../mixture/chol_order.mojo) |
-| `MOJOLEARN_IDN_GMM_INIT_DEVICE_OFF` | [mixture/estimator.mojo](../mixture/estimator.mojo) |
-| `MOJOLEARN_IDN_GMM_NK_LEVELS_OFF` | [mixture/nk_order.mojo](../mixture/nk_order.mojo) |
-| `MOJOLEARN_IDN_GMM_ONE_DRAIN_OFF` | [mixture/estimator.mojo](../mixture/estimator.mojo) |
-| `MOJOLEARN_IDN_GMM_PROBA_DEVICE_OFF` | [mixture/estimator.mojo](../mixture/estimator.mojo) |
-| `MOJOLEARN_IDN_GMM_SCORE_DEVICE_OFF` | [mixture/estimator.mojo](../mixture/estimator.mojo) |
-| `MOJOLEARN_IDN_GPC_NEWTON_LOGDET_OFF` | [gaussian_process/gpc_ovr.mojo](../gaussian_process/gpc_ovr.mojo) |
-| `MOJOLEARN_IDN_GPC_OVR_OFF` | [bindings/_mojolearn_gp.mojo](../bindings/_mojolearn_gp.mojo); [gaussian_process/gpc_ovr.mojo](../gaussian_process/gpc_ovr.mojo) |
-| `MOJOLEARN_IDN_GPR_PTR_OFF` | [gaussian_process/gpr_resident.mojo](../gaussian_process/gpr_resident.mojo) |
-| `MOJOLEARN_IDN_GP_BULK_DOWNLOAD_OFF` | [gaussian_process/estimator.mojo](../gaussian_process/estimator.mojo) |
-| `MOJOLEARN_IDN_GP_GRAD_ROWFOLD_OFF` | [gaussian_process/gp_grad_items.mojo](../gaussian_process/gp_grad_items.mojo) |
-| `MOJOLEARN_IDN_GP_GRAD_ROWS4` | [gaussian_process/gp_grad_items.mojo](../gaussian_process/gp_grad_items.mojo) |
-| `MOJOLEARN_IDN_GP_PREDICT_LAZY_L_OFF` | [gaussian_process/estimator.mojo](../gaussian_process/estimator.mojo) |
-| `MOJOLEARN_IDN_GRAM_BLOCKED_OFF` | [x_prep/gram_blocked.mojo](../x_prep/gram_blocked.mojo) |
-| `MOJOLEARN_IDN_GRAM_ROWS_512` | [x_prep/gram_blocked.mojo](../x_prep/gram_blocked.mojo) |
-| `MOJOLEARN_IDN_GRAM_ROWS_8192` | [x_prep/gram_blocked.mojo](../x_prep/gram_blocked.mojo) |
-| `MOJOLEARN_IDN_GRAM_ROWTILE` | [x_prep/gram_blocked.mojo](../x_prep/gram_blocked.mojo) |
-| `MOJOLEARN_IDN_GRAPH_M_OFF` | [x_cnn/device.mojo](../x_cnn/device.mojo) |
-| `MOJOLEARN_IDN_GROUP_M_OFF` | [x_cnn/device.mojo](../x_cnn/device.mojo) |
-| `MOJOLEARN_IDN_HDB_CONDENSE_TWO_READS_OFF` | [hdbscan/impl/detail/idn_switches.mojo](../hdbscan/impl/detail/idn_switches.mojo) |
-| `MOJOLEARN_IDN_HDB_MR_FUSED_GUARD_OFF` | [hdbscan/impl/detail/idn_switches.mojo](../hdbscan/impl/detail/idn_switches.mojo) |
-| `MOJOLEARN_IDN_HDB_ONE_SYNC_OFF` | [hdbscan/impl/detail/idn_switches.mojo](../hdbscan/impl/detail/idn_switches.mojo) |
-| `MOJOLEARN_IDN_HDB_PREDICT_DEVICE_CAST_OFF` | [hdbscan/impl/detail/idn_switches.mojo](../hdbscan/impl/detail/idn_switches.mojo) |
-| `MOJOLEARN_IDN_HDB_SELECT_ONE_READ_OFF` | [hdbscan/impl/detail/idn_switches.mojo](../hdbscan/impl/detail/idn_switches.mojo) |
-| `MOJOLEARN_IDN_HDB_SOFT_LEAN_OFF` | [hdbscan/impl/detail/idn_switches.mojo](../hdbscan/impl/detail/idn_switches.mojo) |
-| `MOJOLEARN_IDN_HDB_SPARSE_MIN_ROWS` | [hdbscan/impl/cluster/detail/single_linkage.mojo](../hdbscan/impl/cluster/detail/single_linkage.mojo); [hdbscan/impl/detail/idn_switches.mojo](../hdbscan/impl/detail/idn_switches.mojo) |
+| `MOJOLEARN_IDN_ADAPT_BWD_BOUNDED_OFF` | [x_cnn/ops.mojo](../src/x_cnn/ops.mojo) |
+| `MOJOLEARN_IDN_ADAPT_M_OFF` | [x_cnn/device.mojo](../src/x_cnn/device.mojo) |
+| `MOJOLEARN_IDN_ADA_SESSION_OFF` | [xtrees/api.mojo](../src/xtrees/api.mojo) |
+| `MOJOLEARN_IDN_AF_RESIDENT_OFF` | [sequence/opt_resident.mojo](../src/sequence/opt_resident.mojo) |
+| `MOJOLEARN_IDN_ALL_OFF` | [arima/impl/batched_kalman.mojo](../src/arima/impl/batched_kalman.mojo); [arima/impl/fast_lbfgs_async.mojo](../src/arima/impl/fast_lbfgs_async.mojo); [arima/impl/fast_order_search.mojo](../src/arima/impl/fast_order_search.mojo); [arima/impl/fast_order_state.mojo](../src/arima/impl/fast_order_state.mojo); [arima/impl/idn_ls_math.mojo](../src/arima/impl/idn_ls_math.mojo); [bindings/_mojolearn.mojo](../bindings/_mojolearn.mojo); [bindings/_mojolearn_arima_host.mojo](../bindings/_mojolearn_arima_host.mojo); [bindings/_mojolearn_embedding.mojo](../bindings/_mojolearn_embedding.mojo); [bindings/hotpath_device.mojo](../bindings/hotpath_device.mojo); [cholesky/estimator.mojo](../src/cholesky/estimator.mojo); [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo); [core/ctx_key.mojo](../src/core/ctx_key.mojo); [core/host_tile_fold.mojo](../src/core/host_tile_fold.mojo); [core/xtdz_coalesced.mojo](../src/core/xtdz_coalesced.mojo); [dbscan/estimator.mojo](../src/dbscan/estimator.mojo); [dbscan/impl/dbscan.mojo](../src/dbscan/impl/dbscan.mojo); [dbscan/impl/runner.mojo](../src/dbscan/impl/runner.mojo); [dbscan/impl/sparse/detail/csr.mojo](../src/dbscan/impl/sparse/detail/csr.mojo); [decomposition/estimator.mojo](../src/decomposition/estimator.mojo); [decomposition/mean_switch.mojo](../src/decomposition/mean_switch.mojo); [decomposition/pca_rr_switch.mojo](../src/decomposition/pca_rr_switch.mojo); [ensemble/decisiontree/batched_levelalgo/builder.mojo](../src/ensemble/decisiontree/batched_levelalgo/builder.mojo); [ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo](../src/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo); [ensemble/decisiontree/batched_levelalgo/quantiles.mojo](../src/ensemble/decisiontree/batched_levelalgo/quantiles.mojo); [ensemble/host/rf_oracle.mojo](../src/ensemble/host/rf_oracle.mojo); [ensemble/oob_device.mojo](../src/ensemble/oob_device.mojo); [ensemble/randomforest.mojo](../src/ensemble/randomforest.mojo); [ensemble/weighted_bootstrap_device.mojo](../src/ensemble/weighted_bootstrap_device.mojo); [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../src/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo); [gaussian_process/estimator.mojo](../src/gaussian_process/estimator.mojo); [gaussian_process/gp_grad_items.mojo](../src/gaussian_process/gp_grad_items.mojo); [gaussian_process/gpc_ovr.mojo](../src/gaussian_process/gpc_ovr.mojo); [gaussian_process/gpr_resident.mojo](../src/gaussian_process/gpr_resident.mojo); [gbdt/ctrs/ctr_binarization.mojo](../src/gbdt/ctrs/ctr_binarization.mojo); [gbdt/data/pairs.mojo](../src/gbdt/data/pairs.mojo); [gbdt/gpu_util/kernel/bootstrap.mojo](../src/gbdt/gpu_util/kernel/bootstrap.mojo); [gbdt/grid_creator/binarization.mojo](../src/gbdt/grid_creator/binarization.mojo); [gbdt/methods/doc_parallel_boosting.mojo](../src/gbdt/methods/doc_parallel_boosting.mojo); [gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo](../src/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo); [gbdt/methods/leaves_estimation/leaves_estimation.mojo](../src/gbdt/methods/leaves_estimation/leaves_estimation.mojo); [gbdt/methods/leaves_estimation/pointwise_oracle.mojo](../src/gbdt/methods/leaves_estimation/pointwise_oracle.mojo); [gbdt/models/add_non_symmetric_tree_doc_parallel.mojo](../src/gbdt/models/add_non_symmetric_tree_doc_parallel.mojo); [gbdt/models/kernel/add_bin_values.mojo](../src/gbdt/models/kernel/add_bin_values.mojo); [gbdt/targets/kernel/yeti_rank.mojo](../src/gbdt/targets/kernel/yeti_rank.mojo); [gbdt/train.mojo](../src/gbdt/train.mojo); [glm/estimator.mojo](../src/glm/estimator.mojo); [glm/impl/qn/glm_base.mojo](../src/glm/impl/qn/glm_base.mojo); [glm/impl/qn/qn_tiled_rule.mojo](../src/glm/impl/qn/qn_tiled_rule.mojo); [hdbscan/impl/cluster/detail/sparse_mr_mst.mojo](../src/hdbscan/impl/cluster/detail/sparse_mr_mst.mojo); [hdbscan/impl/detail/idn_switches.mojo](../src/hdbscan/impl/detail/idn_switches.mojo); [hierarchy/impl/cluster/detail/dendrogram_device.mojo](../src/hierarchy/impl/cluster/detail/dendrogram_device.mojo); [hierarchy/impl/cluster/detail/single_linkage.mojo](../src/hierarchy/impl/cluster/detail/single_linkage.mojo); [hierarchy/impl/sparse/solver/detail/mst_kernels.mojo](../src/hierarchy/impl/sparse/solver/detail/mst_kernels.mojo); [holtwinters/estimator.mojo](../src/holtwinters/estimator.mojo); [isolation_forest/impl/isolation_forest.mojo](../src/isolation_forest/impl/isolation_forest.mojo); [ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo](../src/ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo); [ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo](../src/ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo); [kde/impl/neighbors/kernel_density.mojo](../src/kde/impl/neighbors/kernel_density.mojo); [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo); [kernel_methods/host/km_host_oracle.mojo](../src/kernel_methods/host/km_host_oracle.mojo); [mamba/host/gen/mamba3_siso.mojo](../src/mamba/host/gen/mamba3_siso.mojo); [mamba/impl/modules/afn_defines.mojo](../src/mamba/impl/modules/afn_defines.mojo); [mamba/impl/modules/idn_gemm_ws.mojo](../src/mamba/impl/modules/idn_gemm_ws.mojo); [mamba/impl/ops/mamba3_siso.mojo](../src/mamba/impl/ops/mamba3_siso.mojo); [metrics/impl/stats/detail/sf_epilogue_core.mojo](../src/metrics/impl/stats/detail/sf_epilogue_core.mojo); [metrics/impl/stats/detail/trustworthiness_score.mojo](../src/metrics/impl/stats/detail/trustworthiness_score.mojo); [mixture/chol_order.mojo](../src/mixture/chol_order.mojo); [mixture/estimator.mojo](../src/mixture/estimator.mojo); [mixture/nk_order.mojo](../src/mixture/nk_order.mojo); [neighbors/impl/knn/knn.mojo](../src/neighbors/impl/knn/knn.mojo); [neighbors/impl/selection/knn.mojo](../src/neighbors/impl/selection/knn.mojo); [sequence/exec_device.mojo](../src/sequence/exec_device.mojo); [sequence/layernorm.mojo](../src/sequence/layernorm.mojo); [sequence/moe_reg.mojo](../src/sequence/moe_reg.mojo); [sequence/opt_resident.mojo](../src/sequence/opt_resident.mojo); [sequence/prophet.mojo](../src/sequence/prophet.mojo); [solver/impl/cd_gram_rule.mojo](../src/solver/impl/cd_gram_rule.mojo); [spectral/impl/labels_device.mojo](../src/spectral/impl/labels_device.mojo); [spectral/impl/preprocessing/detail/fast_graph.mojo](../src/spectral/impl/preprocessing/detail/fast_graph.mojo); [spectral/impl/sparse/linalg/detail/laplacian.mojo](../src/spectral/impl/sparse/linalg/detail/laplacian.mojo); [spectral/impl/sparse/linalg/detail/symmetrize.mojo](../src/spectral/impl/sparse/linalg/detail/symmetrize.mojo); [spectral/impl/sparse/solver/detail/lanczos.mojo](../src/spectral/impl/sparse/solver/detail/lanczos.mojo); [spectral/spmv_order.mojo](../src/spectral/spmv_order.mojo); [svm/impl/distance/kernel_matrices.mojo](../src/svm/impl/distance/kernel_matrices.mojo); [svm/impl/smosolver.mojo](../src/svm/impl/smosolver.mojo); [training/dev_tensors.mojo](../src/training/dev_tensors.mojo); [training/estimator.mojo](../src/training/estimator.mojo); [training/samba_ops.mojo](../src/training/samba_ops.mojo); [transformer/impl/llama/fused_attention.mojo](../src/transformer/impl/llama/fused_attention.mojo); [transformer/impl/llama/modeling_llama.mojo](../src/transformer/impl/llama/modeling_llama.mojo); [tsa/impl/select_d_fast.mojo](../src/tsa/impl/select_d_fast.mojo); [tsa/impl/timeSeries/stationarity.mojo](../src/tsa/impl/timeSeries/stationarity.mojo); [umap/optimizer_identical_device.mojo](../src/umap/optimizer_identical_device.mojo); [x_ann/tsne_core.mojo](../src/x_ann/tsne_core.mojo); [x_cluster/bisect.mojo](../src/x_cluster/bisect.mojo); [x_cluster/bodies.mojo](../src/x_cluster/bodies.mojo); [x_cluster/device_ops.mojo](../src/x_cluster/device_ops.mojo); [x_cluster/device_post.mojo](../src/x_cluster/device_post.mojo); [x_cluster/minibatch.mojo](../src/x_cluster/minibatch.mojo); [x_cnn/device.mojo](../src/x_cnn/device.mojo); [x_cnn/ops.mojo](../src/x_cnn/ops.mojo); [x_decomp/api.mojo](../src/x_decomp/api.mojo); [x_decomp/device.mojo](../src/x_decomp/device.mojo); [x_decomp/lu_fast.mojo](../src/x_decomp/lu_fast.mojo); [x_decomp/resident.mojo](../src/x_decomp/resident.mojo); [x_decomp/rr_block.mojo](../src/x_decomp/rr_block.mojo); [x_decomp/tsqr_device.mojo](../src/x_decomp/tsqr_device.mojo); [x_linear/device.mojo](../src/x_linear/device.mojo); [x_linear/finite_device.mojo](../src/x_linear/finite_device.mojo); [x_linear/glm_ydom.mojo](../src/x_linear/glm_ydom.mojo); [x_metrics/cls_epi.mojo](../src/x_metrics/cls_epi.mojo); [x_neighbors/items.mojo](../src/x_neighbors/items.mojo); [x_neighbors/iter_device.mojo](../src/x_neighbors/iter_device.mojo); [x_neighbors/ocsvm_dev.mojo](../src/x_neighbors/ocsvm_dev.mojo); [x_neighbors/ocsvm_init.mojo](../src/x_neighbors/ocsvm_init.mojo); [x_neighbors/svgp_ff.mojo](../src/x_neighbors/svgp_ff.mojo); [x_prep/blocked.mojo](../src/x_prep/blocked.mojo); [x_prep/fam2.mojo](../src/x_prep/fam2.mojo); [x_prep/fastnb.mojo](../src/x_prep/fastnb.mojo); [x_prep/fastnb_csr.mojo](../src/x_prep/fastnb_csr.mojo); [x_prep/gram_blocked.mojo](../src/x_prep/gram_blocked.mojo); [x_prep/host/rr_eigh_host.mojo](../src/x_prep/host/rr_eigh_host.mojo); [x_prep/label_fast.mojo](../src/x_prep/label_fast.mojo); [x_prep/prep3.mojo](../src/x_prep/prep3.mojo); [x_prep/pt_blocked.mojo](../src/x_prep/pt_blocked.mojo); [x_prep/select_blocked.mojo](../src/x_prep/select_blocked.mojo); [xtrees/agnostic_device.mojo](../src/xtrees/agnostic_device.mojo); [xtrees/api.mojo](../src/xtrees/api.mojo); [xtrees/dart_device.mojo](../src/xtrees/dart_device.mojo); [xtrees/dart_units.mojo](../src/xtrees/dart_units.mojo); [xtrees/shap_device.mojo](../src/xtrees/shap_device.mojo) |
+| `MOJOLEARN_IDN_AP_CONV_CHUNK16` | [x_cluster/device_ops.mojo](../src/x_cluster/device_ops.mojo) |
+| `MOJOLEARN_IDN_AP_CONV_CHUNK32` | [x_cluster/device_ops.mojo](../src/x_cluster/device_ops.mojo) |
+| `MOJOLEARN_IDN_AP_CONV_CHUNK4` | [x_cluster/device_ops.mojo](../src/x_cluster/device_ops.mojo) |
+| `MOJOLEARN_IDN_AP_DEVICE_CONV_OFF` | [x_cluster/device_ops.mojo](../src/x_cluster/device_ops.mojo) |
+| `MOJOLEARN_IDN_AP_R_TOP2_OFF` | [x_cluster/device_ops.mojo](../src/x_cluster/device_ops.mojo) |
+| `MOJOLEARN_IDN_ARIMA_ASYNC_OFF` | [arima/impl/fast_lbfgs_async.mojo](../src/arima/impl/fast_lbfgs_async.mojo) |
+| `MOJOLEARN_IDN_ARIMA_EVAL_WS_EXOG_OFF` | [arima/impl/batched_kalman.mojo](../src/arima/impl/batched_kalman.mojo) |
+| `MOJOLEARN_IDN_ARIMA_EVAL_WS_OFF` | [arima/impl/batched_kalman.mojo](../src/arima/impl/batched_kalman.mojo); [bindings/_mojolearn_arima_host.mojo](../bindings/_mojolearn_arima_host.mojo) |
+| `MOJOLEARN_IDN_ARIMA_FUSED_TAIL_OFF` | [arima/impl/fast_eval_ws.mojo](../src/arima/impl/fast_eval_ws.mojo) |
+| `MOJOLEARN_IDN_ARIMA_IC_DEVICE_OFF` | [arima/impl/fast_order_search.mojo](../src/arima/impl/fast_order_search.mojo); [bindings/_mojolearn_arima_host.mojo](../bindings/_mojolearn_arima_host.mojo) |
+| `MOJOLEARN_IDN_ARIMA_LLONLY_OFF` | [arima/impl/batched_kalman.mojo](../src/arima/impl/batched_kalman.mojo); [bindings/_mojolearn_arima_host.mojo](../bindings/_mojolearn_arima_host.mojo) |
+| `MOJOLEARN_IDN_ARIMA_ORDER_BATCH_OFF` | [arima/impl/fast_order_state.mojo](../src/arima/impl/fast_order_state.mojo); [bindings/_mojolearn_arima_host.mojo](../bindings/_mojolearn_arima_host.mojo) |
+| `MOJOLEARN_IDN_ARIMA_ORDER_CAP_OFF` | [arima/impl/fast_order_search.mojo](../src/arima/impl/fast_order_search.mojo) |
+| `MOJOLEARN_IDN_ARIMA_ORDER_DEVICE_OFF` | [arima/impl/fast_order_search.mojo](../src/arima/impl/fast_order_search.mojo); [bindings/_mojolearn_arima_host.mojo](../bindings/_mojolearn_arima_host.mojo) |
+| `MOJOLEARN_IDN_ARIMA_ORDER_SEASONAL_OFF` | [arima/impl/fast_order_search.mojo](../src/arima/impl/fast_order_search.mojo) |
+| `MOJOLEARN_IDN_ATTN_SCAN_CACHE_OFF` | [transformer/impl/llama/fused_attention.mojo](../src/transformer/impl/llama/fused_attention.mojo) |
+| `MOJOLEARN_IDN_ATTN_SCRATCH_CACHE_OFF` | [transformer/impl/llama/fused_attention.mojo](../src/transformer/impl/llama/fused_attention.mojo) |
+| `MOJOLEARN_IDN_AVGPOOL_BWD_TILE_OFF` | [x_cnn/ops.mojo](../src/x_cnn/ops.mojo) |
+| `MOJOLEARN_IDN_BGMM_MOMENTS_POOL_OFF` | [x_cluster/device_ops.mojo](../src/x_cluster/device_ops.mojo) |
+| `MOJOLEARN_IDN_BGMM_NK_LEVELS_OFF` | [x_cluster/bodies.mojo](../src/x_cluster/bodies.mojo) |
+| `MOJOLEARN_IDN_BISECT_DEVICE_SCORES_OFF` | [x_cluster/bisect.mojo](../src/x_cluster/bisect.mojo) |
+| `MOJOLEARN_IDN_CACHE_CTX_KEY_OFF` | [core/ctx_key.mojo](../src/core/ctx_key.mojo) |
+| `MOJOLEARN_IDN_CD_RESIDENT_OFF` | [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [x_decomp/resident.mojo](../src/x_decomp/resident.mojo) |
+| `MOJOLEARN_IDN_CE_PIPE_UP_OFF` | [training/estimator.mojo](../src/training/estimator.mojo) |
+| `MOJOLEARN_IDN_CLASS_ONEPASS_OFF` | [x_prep/blocked.mojo](../src/x_prep/blocked.mojo) |
+| `MOJOLEARN_IDN_CLS_EPI_OFF` | [x_metrics/cls_epi.mojo](../src/x_metrics/cls_epi.mojo); [x_metrics/units.mojo](../src/x_metrics/units.mojo) |
+| `MOJOLEARN_IDN_CNN_EPOCH_DEV_OFF` | [x_cnn/ops.mojo](../src/x_cnn/ops.mojo) |
+| `MOJOLEARN_IDN_CODE_RESIDENT_OFF` | [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [x_decomp/resident.mojo](../src/x_decomp/resident.mojo) |
+| `MOJOLEARN_IDN_DART_DEVICE_OFF` | [xtrees/dart_device.mojo](../src/xtrees/dart_device.mojo); [xtrees/dart_host.mojo](../src/xtrees/dart_host.mojo); [xtrees/dart_units.mojo](../src/xtrees/dart_units.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_BORDER_NEEDS_DEVICE_OFF` | [dbscan/impl/runner.mojo](../src/dbscan/impl/runner.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_CC_CHUNK16` | [dbscan/impl/sparse/detail/csr.mojo](../src/dbscan/impl/sparse/detail/csr.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_CC_CHUNK32` | [dbscan/impl/sparse/detail/csr.mojo](../src/dbscan/impl/sparse/detail/csr.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_CC_CHUNK4` | [dbscan/impl/sparse/detail/csr.mojo](../src/dbscan/impl/sparse/detail/csr.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_CC_GATED_OFF` | [dbscan/impl/sparse/detail/csr.mojo](../src/dbscan/impl/sparse/detail/csr.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_CC_SHORTCUT_OFF` | [dbscan/impl/sparse/detail/csr.mojo](../src/dbscan/impl/sparse/detail/csr.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_CC_SPLIT16` | [dbscan/impl/sparse/detail/csr.mojo](../src/dbscan/impl/sparse/detail/csr.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_CC_SPLIT4` | [dbscan/impl/sparse/detail/csr.mojo](../src/dbscan/impl/sparse/detail/csr.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_CC_SPLIT8` | [dbscan/impl/sparse/detail/csr.mojo](../src/dbscan/impl/sparse/detail/csr.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_COSINE_DEVICE_OFF` | [dbscan/estimator.mojo](../src/dbscan/estimator.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_DIRECT_OUT_OFF` | [dbscan/estimator.mojo](../src/dbscan/estimator.mojo); [dbscan/impl/dbscan.mojo](../src/dbscan/impl/dbscan.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_KEEP_COUNTS_OFF` | [dbscan/impl/runner.mojo](../src/dbscan/impl/runner.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_RBC_DEAD_READS_OFF` | [dbscan/impl/runner.mojo](../src/dbscan/impl/runner.mojo) |
+| `MOJOLEARN_IDN_DBSCAN_RBC_ONE_BATCH_OFF` | [dbscan/impl/dbscan.mojo](../src/dbscan/impl/dbscan.mojo) |
+| `MOJOLEARN_IDN_DECOMP_MEAN_LAUNCH_OFF` | [decomposition/estimator.mojo](../src/decomposition/estimator.mojo); [decomposition/mean_switch.mojo](../src/decomposition/mean_switch.mojo) |
+| `MOJOLEARN_IDN_DENDRO_HOOK_CHUNK` | [hierarchy/impl/cluster/detail/dendrogram_device.mojo](../src/hierarchy/impl/cluster/detail/dendrogram_device.mojo) |
+| `MOJOLEARN_IDN_DENDRO_HOOK_CHUNK_OFF` | [hierarchy/impl/cluster/detail/dendrogram_device.mojo](../src/hierarchy/impl/cluster/detail/dendrogram_device.mojo) |
+| `MOJOLEARN_IDN_DENDRO_RADIX_SORT_OFF` | [hierarchy/impl/cluster/detail/dendrogram_device.mojo](../src/hierarchy/impl/cluster/detail/dendrogram_device.mojo) |
+| `MOJOLEARN_IDN_DENDRO_UNION_OFF` | [hierarchy/impl/cluster/detail/dendrogram_device.mojo](../src/hierarchy/impl/cluster/detail/dendrogram_device.mojo) |
+| `MOJOLEARN_IDN_EIGH_BLOCK_B32` | [x_decomp/rr_block.mojo](../src/x_decomp/rr_block.mojo) |
+| `MOJOLEARN_IDN_EIGH_BLOCK_B8` | [x_decomp/rr_block.mojo](../src/x_decomp/rr_block.mojo) |
+| `MOJOLEARN_IDN_EIGH_BLOCK_MIN128` | [x_decomp/rr_block.mojo](../src/x_decomp/rr_block.mojo) |
+| `MOJOLEARN_IDN_EIGH_BLOCK_OFF` | [x_decomp/rr_block.mojo](../src/x_decomp/rr_block.mojo) |
+| `MOJOLEARN_IDN_EIGH_BLOCK_ON` | [x_decomp/rr_block.mojo](../src/x_decomp/rr_block.mojo) |
+| `MOJOLEARN_IDN_EIGH_RESIDENT_OFF` | [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [x_decomp/resident.mojo](../src/x_decomp/resident.mojo) |
+| `MOJOLEARN_IDN_EIGH_SMALL_N128` | [x_decomp/device.mojo](../src/x_decomp/device.mojo) |
+| `MOJOLEARN_IDN_EIGH_SMALL_N64` | [x_decomp/device.mojo](../src/x_decomp/device.mojo) |
+| `MOJOLEARN_IDN_EIGH_SMALL_OFF` | [x_decomp/device.mojo](../src/x_decomp/device.mojo) |
+| `MOJOLEARN_IDN_ET_BINNED_U16` | [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../src/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo) |
+| `MOJOLEARN_IDN_ET_PART_ROWS_OFF` | [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../src/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo) |
+| `MOJOLEARN_IDN_ET_RESCUE_DEVICE_OFF` | [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../src/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo) |
+| `MOJOLEARN_IDN_ET_STAGE_LIVE_OFF` | [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../src/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo) |
+| `MOJOLEARN_IDN_ET_TILED_SEARCH_OFF` | [extratrees/impl/decisiontree/batched_levelalgo/builder.mojo](../src/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo) |
+| `MOJOLEARN_IDN_GATES_OFF` | [cholesky/estimator.mojo](../src/cholesky/estimator.mojo); [sequence/moe_reg.mojo](../src/sequence/moe_reg.mojo); [x_decomp/lu_fast.mojo](../src/x_decomp/lu_fast.mojo); [x_decomp/resident.mojo](../src/x_decomp/resident.mojo); [x_neighbors/iter_device.mojo](../src/x_neighbors/iter_device.mojo); [x_prep/prep3.mojo](../src/x_prep/prep3.mojo); [xtrees/shap_device.mojo](../src/xtrees/shap_device.mojo) |
+| `MOJOLEARN_IDN_GBDT_APPLY_WIDE` | [gbdt/models/kernel/add_bin_values.mojo](../src/gbdt/models/kernel/add_bin_values.mojo) |
+| `MOJOLEARN_IDN_GBDT_BOOT_SEEDS_DEVICE_OFF` | [gbdt/gpu_util/kernel/bootstrap.mojo](../src/gbdt/gpu_util/kernel/bootstrap.mojo) |
+| `MOJOLEARN_IDN_GBDT_CTR_BORDERS_DEVICE` | [gbdt/ctrs/ctr_binarization.mojo](../src/gbdt/ctrs/ctr_binarization.mojo) |
+| `MOJOLEARN_IDN_GBDT_CTR_FREQ_DEVICE_OFF` | [gbdt/train.mojo](../src/gbdt/train.mojo) |
+| `MOJOLEARN_IDN_GBDT_CTR_PERM_BATCH_OFF` | [gbdt/methods/doc_parallel_boosting.mojo](../src/gbdt/methods/doc_parallel_boosting.mojo) |
+| `MOJOLEARN_IDN_GBDT_EST_ONE_STEP_DEVICE_OFF` | [gbdt/methods/leaves_estimation/leaves_estimation.mojo](../src/gbdt/methods/leaves_estimation/leaves_estimation.mojo) |
+| `MOJOLEARN_IDN_GBDT_MULTI_HESS_ONE_WAIT_OFF` | [gbdt/methods/leaves_estimation/pointwise_oracle.mojo](../src/gbdt/methods/leaves_estimation/pointwise_oracle.mojo) |
+| `MOJOLEARN_IDN_GBDT_NS_PREDICT_PACKED_OFF` | [gbdt/models/add_non_symmetric_tree_doc_parallel.mojo](../src/gbdt/models/add_non_symmetric_tree_doc_parallel.mojo) |
+| `MOJOLEARN_IDN_GBDT_NS_SCALE_DEVICE_OFF` | [gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo](../src/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo) |
+| `MOJOLEARN_IDN_GBDT_ORDERED_RMSE_DEVICE_GRID_OFF` | [gbdt/grid_creator/binarization.mojo](../src/gbdt/grid_creator/binarization.mojo) |
+| `MOJOLEARN_IDN_GBDT_PAIRLOGIT_GROUP_OFF` | [gbdt/data/pairs.mojo](../src/gbdt/data/pairs.mojo) |
+| `MOJOLEARN_IDN_GBDT_PREDICT_FOUR_OFF` | [gbdt/models/kernel/add_bin_values.mojo](../src/gbdt/models/kernel/add_bin_values.mojo) |
+| `MOJOLEARN_IDN_GBDT_YETI_BLOCK_AMD_OFF` | [gbdt/targets/kernel/yeti_rank.mojo](../src/gbdt/targets/kernel/yeti_rank.mojo) |
+| `MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF` | [mixture/chol_order.mojo](../src/mixture/chol_order.mojo) |
+| `MOJOLEARN_IDN_GMM_INIT_DEVICE_OFF` | [mixture/estimator.mojo](../src/mixture/estimator.mojo) |
+| `MOJOLEARN_IDN_GMM_NK_LEVELS_OFF` | [mixture/nk_order.mojo](../src/mixture/nk_order.mojo) |
+| `MOJOLEARN_IDN_GMM_ONE_DRAIN_OFF` | [mixture/estimator.mojo](../src/mixture/estimator.mojo) |
+| `MOJOLEARN_IDN_GMM_PROBA_DEVICE_OFF` | [mixture/estimator.mojo](../src/mixture/estimator.mojo) |
+| `MOJOLEARN_IDN_GMM_SCORE_DEVICE_OFF` | [mixture/estimator.mojo](../src/mixture/estimator.mojo) |
+| `MOJOLEARN_IDN_GPC_NEWTON_LOGDET_OFF` | [gaussian_process/gpc_ovr.mojo](../src/gaussian_process/gpc_ovr.mojo) |
+| `MOJOLEARN_IDN_GPC_OVR_OFF` | [bindings/_mojolearn_gp.mojo](../bindings/_mojolearn_gp.mojo); [gaussian_process/gpc_ovr.mojo](../src/gaussian_process/gpc_ovr.mojo) |
+| `MOJOLEARN_IDN_GPR_PTR_OFF` | [gaussian_process/gpr_resident.mojo](../src/gaussian_process/gpr_resident.mojo) |
+| `MOJOLEARN_IDN_GP_BULK_DOWNLOAD_OFF` | [gaussian_process/estimator.mojo](../src/gaussian_process/estimator.mojo) |
+| `MOJOLEARN_IDN_GP_GRAD_ROWFOLD_OFF` | [gaussian_process/gp_grad_items.mojo](../src/gaussian_process/gp_grad_items.mojo) |
+| `MOJOLEARN_IDN_GP_GRAD_ROWS4` | [gaussian_process/gp_grad_items.mojo](../src/gaussian_process/gp_grad_items.mojo) |
+| `MOJOLEARN_IDN_GP_PREDICT_LAZY_L_OFF` | [gaussian_process/estimator.mojo](../src/gaussian_process/estimator.mojo) |
+| `MOJOLEARN_IDN_GRAM_BLOCKED_OFF` | [x_prep/gram_blocked.mojo](../src/x_prep/gram_blocked.mojo) |
+| `MOJOLEARN_IDN_GRAM_ROWS_512` | [x_prep/gram_blocked.mojo](../src/x_prep/gram_blocked.mojo) |
+| `MOJOLEARN_IDN_GRAM_ROWS_8192` | [x_prep/gram_blocked.mojo](../src/x_prep/gram_blocked.mojo) |
+| `MOJOLEARN_IDN_GRAM_ROWTILE` | [x_prep/gram_blocked.mojo](../src/x_prep/gram_blocked.mojo) |
+| `MOJOLEARN_IDN_GRAPH_M_OFF` | [x_cnn/device.mojo](../src/x_cnn/device.mojo) |
+| `MOJOLEARN_IDN_GROUP_M_OFF` | [x_cnn/device.mojo](../src/x_cnn/device.mojo) |
+| `MOJOLEARN_IDN_HDB_CONDENSE_TWO_READS_OFF` | [hdbscan/impl/detail/idn_switches.mojo](../src/hdbscan/impl/detail/idn_switches.mojo) |
+| `MOJOLEARN_IDN_HDB_MR_FUSED_GUARD_OFF` | [hdbscan/impl/detail/idn_switches.mojo](../src/hdbscan/impl/detail/idn_switches.mojo) |
+| `MOJOLEARN_IDN_HDB_ONE_SYNC_OFF` | [hdbscan/impl/detail/idn_switches.mojo](../src/hdbscan/impl/detail/idn_switches.mojo) |
+| `MOJOLEARN_IDN_HDB_PREDICT_DEVICE_CAST_OFF` | [hdbscan/impl/detail/idn_switches.mojo](../src/hdbscan/impl/detail/idn_switches.mojo) |
+| `MOJOLEARN_IDN_HDB_SELECT_ONE_READ_OFF` | [hdbscan/impl/detail/idn_switches.mojo](../src/hdbscan/impl/detail/idn_switches.mojo) |
+| `MOJOLEARN_IDN_HDB_SOFT_LEAN_OFF` | [hdbscan/impl/detail/idn_switches.mojo](../src/hdbscan/impl/detail/idn_switches.mojo) |
+| `MOJOLEARN_IDN_HDB_SPARSE_MIN_ROWS` | [hdbscan/impl/cluster/detail/single_linkage.mojo](../src/hdbscan/impl/cluster/detail/single_linkage.mojo); [hdbscan/impl/detail/idn_switches.mojo](../src/hdbscan/impl/detail/idn_switches.mojo) |
 | `MOJOLEARN_IDN_HPDEV_` | [bindings/_mojolearn.mojo](../bindings/_mojolearn.mojo) |
 | `MOJOLEARN_IDN_HPDEV_CAST_F64` | [bindings/_mojolearn.mojo](../bindings/_mojolearn.mojo); [bindings/hotpath_device.mojo](../bindings/hotpath_device.mojo) |
 | `MOJOLEARN_IDN_HPDEV_ELEM_OFF` | [bindings/hotpath_device.mojo](../bindings/hotpath_device.mojo) |
@@ -1997,158 +1997,158 @@ Inventory file: [docs/identical/toggle-inventory.json](../docs/identical/toggle-
 | `MOJOLEARN_IDN_HPDEV_INIT_OFF` | [bindings/hotpath_device.mojo](../bindings/hotpath_device.mojo) |
 | `MOJOLEARN_IDN_HPDEV_LABELS_OFF` | [bindings/hotpath_device.mojo](../bindings/hotpath_device.mojo) |
 | `MOJOLEARN_IDN_HPDEV_REDUCE_OFF` | [bindings/hotpath_device.mojo](../bindings/hotpath_device.mojo) |
-| `MOJOLEARN_IDN_HW_FIT_DIRECT_OFF` | [holtwinters/estimator.mojo](../holtwinters/estimator.mojo) |
-| `MOJOLEARN_IDN_HW_FORECAST_DIRECT_OFF` | [holtwinters/estimator.mojo](../holtwinters/estimator.mojo) |
-| `MOJOLEARN_IDN_IF_EPILOGUE_DEVICE_OFF` | [isolation_forest/impl/isolation_forest.mojo](../isolation_forest/impl/isolation_forest.mojo) |
-| `MOJOLEARN_IDN_IF_QUERY_DEVICE_OFF` | [isolation_forest/impl/isolation_forest.mojo](../isolation_forest/impl/isolation_forest.mojo) |
-| `MOJOLEARN_IDN_IF_RESIDENT_OFF` | [isolation_forest/impl/isolation_forest.mojo](../isolation_forest/impl/isolation_forest.mojo) |
-| `MOJOLEARN_IDN_IVF_DEVICE_SCALE_OFF` | [ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo](../ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo) |
-| `MOJOLEARN_IDN_IVF_DEVICE_SQRT_OFF` | [ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo](../ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo) |
-| `MOJOLEARN_IDN_KALMAN_RD_OFF` | [arima/impl/batched_kalman.mojo](../arima/impl/batched_kalman.mojo) |
-| `MOJOLEARN_IDN_KDE_CHUNK_LSE_OFF` | [kde/impl/neighbors/kernel_density.mojo](../kde/impl/neighbors/kernel_density.mojo) |
-| `MOJOLEARN_IDN_KMEANS_BLOCK_ACC_AMD_OFF` | [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo) |
-| `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_1` | [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo) |
-| `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_16` | [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo) |
-| `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_2` | [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo) |
-| `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_32` | [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo) |
-| `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_4` | [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo) |
-| `MOJOLEARN_IDN_KMEANS_DEVICE_CONV_OFF` | [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo) |
-| `MOJOLEARN_IDN_KMEANS_FOLD_STORE_OFF` | [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo) |
-| `MOJOLEARN_IDN_KMEANS_INCR_INIT_OFF` | [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo) |
-| `MOJOLEARN_IDN_KMEANS_INIT_PSI_DEVICE_OFF` | [cluster/impl/detail/kmeans.mojo](../cluster/impl/detail/kmeans.mojo) |
-| `MOJOLEARN_IDN_KM_BULK_DOWNLOAD_OFF` | [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo) |
-| `MOJOLEARN_IDN_KM_PTR_IN_OFF` | [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo) |
-| `MOJOLEARN_IDN_KM_RBF_CELL` | [kernel_methods/host/km_host_oracle.mojo](../kernel_methods/host/km_host_oracle.mojo) |
-| `MOJOLEARN_IDN_KM_RBF_CELL_D16` | [kernel_methods/host/km_host_oracle.mojo](../kernel_methods/host/km_host_oracle.mojo) |
-| `MOJOLEARN_IDN_KNN_DEVICE_WEIGHTS_OFF` | [neighbors/impl/selection/knn.mojo](../neighbors/impl/selection/knn.mojo) |
-| `MOJOLEARN_IDN_KNN_DIRECT_RELABEL_OFF` | [neighbors/impl/selection/knn.mojo](../neighbors/impl/selection/knn.mojo) |
-| `MOJOLEARN_IDN_KNN_VOTE_CACHE_OFF` | [neighbors/impl/knn/knn.mojo](../neighbors/impl/knn/knn.mojo) |
-| `MOJOLEARN_IDN_KPSS_ONE_WAIT_OFF` | [tsa/estimator.mojo](../tsa/estimator.mojo); [tsa/impl/select_d_fast.mojo](../tsa/impl/select_d_fast.mojo) |
-| `MOJOLEARN_IDN_KPSS_SCAN_OFF` | [tsa/impl/timeSeries/stationarity.mojo](../tsa/impl/timeSeries/stationarity.mojo) |
-| `MOJOLEARN_IDN_KRR_DEV_SCALE_OFF` | [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo) |
-| `MOJOLEARN_IDN_KRR_PTR_IN_OFF` | [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo) |
-| `MOJOLEARN_IDN_LABEL_INV_OFF` | [x_prep/fam2.mojo](../x_prep/fam2.mojo) |
-| `MOJOLEARN_IDN_LABEL_OFF` | [x_prep/label_fast.mojo](../x_prep/label_fast.mojo) |
-| `MOJOLEARN_IDN_LANCZOS_POOL_OFF` | [spectral/impl/sparse/solver/detail/lanczos.mojo](../spectral/impl/sparse/solver/detail/lanczos.mojo) |
-| `MOJOLEARN_IDN_LAYER_DEV_IO_OFF` | [x_cnn/device.mojo](../x_cnn/device.mojo) |
-| `MOJOLEARN_IDN_LLAMA_REFUSE_BATCH_OFF` | [transformer/impl/llama/modeling_llama.mojo](../transformer/impl/llama/modeling_llama.mojo) |
-| `MOJOLEARN_IDN_LLE_DEV_F0_OFF` | [x_decomp/api.mojo](../x_decomp/api.mojo) |
-| `MOJOLEARN_IDN_LP_RESIDENT_OFF` | [x_neighbors/iter_device.mojo](../x_neighbors/iter_device.mojo) |
-| `MOJOLEARN_IDN_LU_GESV_OFF` | [x_decomp/api.mojo](../x_decomp/api.mojo) |
-| `MOJOLEARN_IDN_LU_RESIDENT_OFF` | [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [x_decomp/resident.mojo](../x_decomp/resident.mojo) |
-| `MOJOLEARN_IDN_M3_ANGLE_BLOCK_128` | [mamba/host/gen/mamba3_siso.mojo](../mamba/host/gen/mamba3_siso.mojo); [mamba/impl/ops/mamba3_siso.mojo](../mamba/impl/ops/mamba3_siso.mojo) |
-| `MOJOLEARN_IDN_M3_ANGLE_BLOCK_32` | [mamba/host/gen/mamba3_siso.mojo](../mamba/host/gen/mamba3_siso.mojo); [mamba/impl/ops/mamba3_siso.mojo](../mamba/impl/ops/mamba3_siso.mojo) |
-| `MOJOLEARN_IDN_M3_ANGLE_PARALLEL` | [mamba/host/gen/mamba3_siso.mojo](../mamba/host/gen/mamba3_siso.mojo); [mamba/impl/ops/mamba3_siso.mojo](../mamba/impl/ops/mamba3_siso.mojo) |
-| `MOJOLEARN_IDN_M3_SESSION_STAGE_REUSE_OFF` | [mamba/impl/modules/afn_defines.mojo](../mamba/impl/modules/afn_defines.mojo) |
-| `MOJOLEARN_IDN_MAMBA3_REPORTS_ON_REQUEST_OFF` | [mamba/impl/modules/afn_defines.mojo](../mamba/impl/modules/afn_defines.mojo) |
-| `MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF` | [mamba/impl/modules/afn_defines.mojo](../mamba/impl/modules/afn_defines.mojo) |
-| `MOJOLEARN_IDN_MAMBA_ARENA_OFF` | [mamba/impl/modules/afn_defines.mojo](../mamba/impl/modules/afn_defines.mojo) |
-| `MOJOLEARN_IDN_MAMBA_DEVICE_REFUSAL_OFF` | [mamba/impl/modules/afn_defines.mojo](../mamba/impl/modules/afn_defines.mojo) |
-| `MOJOLEARN_IDN_MAMBA_GEMM_WS_OFF` | [mamba/impl/modules/idn_gemm_ws.mojo](../mamba/impl/modules/idn_gemm_ws.mojo) |
-| `MOJOLEARN_IDN_MAXIMIZE_DEV_OFF` | [training/estimator.mojo](../training/estimator.mojo) |
-| `MOJOLEARN_IDN_METRIC_EPI_OFF` | [metrics/impl/stats/detail/sf_epilogue_core.mojo](../metrics/impl/stats/detail/sf_epilogue_core.mojo) |
-| `MOJOLEARN_IDN_MINIBATCH_GROUP32` | [x_cluster/minibatch.mojo](../x_cluster/minibatch.mojo) |
-| `MOJOLEARN_IDN_MINIBATCH_GROUP64` | [x_cluster/minibatch.mojo](../x_cluster/minibatch.mojo) |
-| `MOJOLEARN_IDN_MINIBATCH_GROUP8` | [x_cluster/minibatch.mojo](../x_cluster/minibatch.mojo) |
-| `MOJOLEARN_IDN_MINIBATCH_GROUP_OFF` | [x_cluster/minibatch.mojo](../x_cluster/minibatch.mojo) |
-| `MOJOLEARN_IDN_MST_LABEL_JUMP_OFF` | [hierarchy/impl/sparse/solver/detail/mst_kernels.mojo](../hierarchy/impl/sparse/solver/detail/mst_kernels.mojo) |
-| `MOJOLEARN_IDN_MST_PAR_COMPACT_OFF` | [hierarchy/impl/sparse/solver/detail/mst_kernels.mojo](../hierarchy/impl/sparse/solver/detail/mst_kernels.mojo) |
-| `MOJOLEARN_IDN_MST_ROUNDS_DEVICE_OFF` | [hierarchy/impl/sparse/solver/detail/mst_kernels.mojo](../hierarchy/impl/sparse/solver/detail/mst_kernels.mojo) |
-| `MOJOLEARN_IDN_MST_SCAN_LANES` | [hierarchy/impl/sparse/solver/detail/mst_kernels.mojo](../hierarchy/impl/sparse/solver/detail/mst_kernels.mojo) |
-| `MOJOLEARN_IDN_NB_CAT_ATOMIC_OFF` | [x_prep/fastnb.mojo](../x_prep/fastnb.mojo) |
-| `MOJOLEARN_IDN_NB_CSR_DENSE_OFF` | [x_prep/blocked.mojo](../x_prep/blocked.mojo) |
-| `MOJOLEARN_IDN_NB_CSR_OFF` | [bindings/_mojolearn_x_prep.mojo](../bindings/_mojolearn_x_prep.mojo); [x_prep/fastnb_csr.mojo](../x_prep/fastnb_csr.mojo) |
-| `MOJOLEARN_IDN_NB_ONEPASS_OFF` | [x_prep/blocked.mojo](../x_prep/blocked.mojo) |
-| `MOJOLEARN_IDN_NC_CHUNKED_OFF` | [x_neighbors/items.mojo](../x_neighbors/items.mojo) |
-| `MOJOLEARN_IDN_NYS_DEV_BASIS_OFF` | [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo) |
-| `MOJOLEARN_IDN_NYS_DEV_ORDER_OFF` | [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo) |
-| `MOJOLEARN_IDN_NYS_FIT_PTR_IN_OFF` | [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo) |
-| `MOJOLEARN_IDN_NYS_RR_DEV_STOP` | [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo) |
-| `MOJOLEARN_IDN_NYS_RR_DEV_STOP_B4` | [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo) |
-| `MOJOLEARN_IDN_NYS_RR_EIGH_OFF` | [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo); [kernel_methods/host/km_host_oracle.mojo](../kernel_methods/host/km_host_oracle.mojo) |
-| `MOJOLEARN_IDN_OCSVM_2L` | [x_neighbors/ocsvm_dev.mojo](../x_neighbors/ocsvm_dev.mojo) |
-| `MOJOLEARN_IDN_OCSVM_2L_OFF` | [x_neighbors/ocsvm_dev.mojo](../x_neighbors/ocsvm_dev.mojo) |
-| `MOJOLEARN_IDN_OCSVM_CHUNK256` | [x_neighbors/ocsvm_dev.mojo](../x_neighbors/ocsvm_dev.mojo) |
-| `MOJOLEARN_IDN_OCSVM_DEV_INIT_OFF` | [x_neighbors/ocsvm_init.mojo](../x_neighbors/ocsvm_init.mojo) |
-| `MOJOLEARN_IDN_OCSVM_RES` | [x_neighbors/ocsvm_dev.mojo](../x_neighbors/ocsvm_dev.mojo) |
-| `MOJOLEARN_IDN_OCSVM_RES_OFF` | [x_neighbors/ocsvm_dev.mojo](../x_neighbors/ocsvm_dev.mojo) |
-| `MOJOLEARN_IDN_OLS_ONE_ENTRY_OFF` | [x_decomp/api.mojo](../x_decomp/api.mojo) |
-| `MOJOLEARN_IDN_OPTICS_FUSED_STEP_OFF` | [x_cluster/device_post.mojo](../x_cluster/device_post.mojo) |
-| `MOJOLEARN_IDN_OPT_PARAMS_RESIDENT_OFF` | [training/estimator.mojo](../training/estimator.mojo) |
-| `MOJOLEARN_IDN_OPT_PIPE_DOWN_OFF` | [sequence/opt_resident.mojo](../sequence/opt_resident.mojo) |
-| `MOJOLEARN_IDN_OPT_SCRATCH_POOL_OFF` | [training/estimator.mojo](../training/estimator.mojo) |
-| `MOJOLEARN_IDN_OPT_ZERO_OPEN_OFF` | [sequence/opt_resident.mojo](../sequence/opt_resident.mojo) |
-| `MOJOLEARN_IDN_PAD_BWD_BOUNDED_OFF` | [x_cnn/ops.mojo](../x_cnn/ops.mojo) |
-| `MOJOLEARN_IDN_PAD_M_OFF` | [x_cnn/device.mojo](../x_cnn/device.mojo) |
-| `MOJOLEARN_IDN_PARTIAL_CODES_OFF` | [x_prep/fam2.mojo](../x_prep/fam2.mojo) |
-| `MOJOLEARN_IDN_PERM_DRAW_OFF` | [x_prep/fam2.mojo](../x_prep/fam2.mojo) |
-| `MOJOLEARN_IDN_PIN_WEIGHTS_OFF` | [x_cnn/device.mojo](../x_cnn/device.mojo) |
-| `MOJOLEARN_IDN_PROPHET_COOP_OFF` | [sequence/prophet.mojo](../sequence/prophet.mojo); [sequence/prophet_coop.mojo](../sequence/prophet_coop.mojo) |
-| `MOJOLEARN_IDN_PT_BLOCKED_OFF` | [x_prep/pt_blocked.mojo](../x_prep/pt_blocked.mojo) |
-| `MOJOLEARN_IDN_QR_R_DIRECT_OFF` | [x_decomp/device.mojo](../x_decomp/device.mojo) |
-| `MOJOLEARN_IDN_QR_R_RESIDENT_OFF` | [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [x_decomp/resident.mojo](../x_decomp/resident.mojo) |
-| `MOJOLEARN_IDN_RAND_RESIDENT_OFF` | [x_decomp/api.mojo](../x_decomp/api.mojo) |
-| `MOJOLEARN_IDN_RBF_FUSED_OFF` | [kernel_methods/estimator.mojo](../kernel_methods/estimator.mojo); [kernel_methods/host/km_host_oracle.mojo](../kernel_methods/host/km_host_oracle.mojo) |
-| `MOJOLEARN_IDN_RES_MOVES_OFF` | [x_decomp/api.mojo](../x_decomp/api.mojo) |
-| `MOJOLEARN_IDN_RF_COLS40_OFF` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../ensemble/decisiontree/batched_levelalgo/builder.mojo) |
-| `MOJOLEARN_IDN_RF_DEVICE_LOOP` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../ensemble/decisiontree/batched_levelalgo/builder.mojo); [ensemble/decisiontree/batched_levelalgo/kernels/level_loop_kernels.mojo](../ensemble/decisiontree/batched_levelalgo/kernels/level_loop_kernels.mojo) |
-| `MOJOLEARN_IDN_RF_DEVICE_LOOP_K1` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../ensemble/decisiontree/batched_levelalgo/builder.mojo) |
-| `MOJOLEARN_IDN_RF_DEVICE_LOOP_K2` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../ensemble/decisiontree/batched_levelalgo/builder.mojo) |
-| `MOJOLEARN_IDN_RF_DEVICE_LOOP_K8` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../ensemble/decisiontree/batched_levelalgo/builder.mojo) |
-| `MOJOLEARN_IDN_RF_FUSED_PARTITION_OFF` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../ensemble/decisiontree/batched_levelalgo/builder.mojo) |
-| `MOJOLEARN_IDN_RF_HIST_COLUMNS4_AMD_OFF` | [ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo](../ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo) |
-| `MOJOLEARN_IDN_RF_HIST_SIMD_AGG_OFF` | [ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo](../ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo) |
-| `MOJOLEARN_IDN_RF_HIST_ZERO_OFF` | [ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo](../ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo) |
-| `MOJOLEARN_IDN_RF_OOB_DEVICE_OFF` | [ensemble/oob_device.mojo](../ensemble/oob_device.mojo) |
-| `MOJOLEARN_IDN_RF_QBIN_DEVICE_OFF` | [ensemble/decisiontree/batched_levelalgo/quantiles.mojo](../ensemble/decisiontree/batched_levelalgo/quantiles.mojo); [ensemble/host/rf_oracle.mojo](../ensemble/host/rf_oracle.mojo) |
-| `MOJOLEARN_IDN_RF_ROWS_SORTED` | [ensemble/randomforest.mojo](../ensemble/randomforest.mojo) |
-| `MOJOLEARN_IDN_RF_SAMPLE_PER_NODE_OFF` | [ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo](../ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo) |
-| `MOJOLEARN_IDN_RF_WEIGHTED_BOOTSTRAP_DEVICE_OFF` | [ensemble/host/rf_oracle.mojo](../ensemble/host/rf_oracle.mojo); [ensemble/weighted_bootstrap_device.mojo](../ensemble/weighted_bootstrap_device.mojo) |
-| `MOJOLEARN_IDN_RF_WEIGHT_ROWS_DEVICE_OFF` | [ensemble/randomforest.mojo](../ensemble/randomforest.mojo) |
-| `MOJOLEARN_IDN_RR_EIGH_OFF` | [x_prep/device.mojo](../x_prep/device.mojo); [x_prep/host/rr_eigh_host.mojo](../x_prep/host/rr_eigh_host.mojo) |
-| `MOJOLEARN_IDN_RR_MIN_16` | [x_prep/host/rr_eigh_host.mojo](../x_prep/host/rr_eigh_host.mojo) |
-| `MOJOLEARN_IDN_RR_MIN_48` | [x_prep/host/rr_eigh_host.mojo](../x_prep/host/rr_eigh_host.mojo) |
-| `MOJOLEARN_IDN_RR_MIN_8` | [x_prep/host/rr_eigh_host.mojo](../x_prep/host/rr_eigh_host.mojo) |
-| `MOJOLEARN_IDN_RR_MIN_96` | [x_prep/host/rr_eigh_host.mojo](../x_prep/host/rr_eigh_host.mojo) |
-| `MOJOLEARN_IDN_SAMBA_DEV_REFUSE_OFF` | [training/samba_ops.mojo](../training/samba_ops.mojo) |
-| `MOJOLEARN_IDN_SELECT_BLOCKED_OFF` | [x_prep/select_blocked.mojo](../x_prep/select_blocked.mojo) |
-| `MOJOLEARN_IDN_SELECT_D_OFF` | [tsa/impl/auto_arima.mojo](../tsa/impl/auto_arima.mojo); [tsa/impl/select_d_fast.mojo](../tsa/impl/select_d_fast.mojo) |
-| `MOJOLEARN_IDN_SEQ_PIPE_DOWN_OFF` | [sequence/exec_device.mojo](../sequence/exec_device.mojo) |
-| `MOJOLEARN_IDN_SEQ_PIPE_UP_OFF` | [sequence/exec_device.mojo](../sequence/exec_device.mojo) |
-| `MOJOLEARN_IDN_SHAP_DEVICE_MODEL` | [xtrees/agnostic.mojo](../xtrees/agnostic.mojo); [xtrees/agnostic_device.mojo](../xtrees/agnostic_device.mojo); [xtrees/api.mojo](../xtrees/api.mojo) |
-| `MOJOLEARN_IDN_SHAP_DEVICE_MODEL_OFF` | [xtrees/agnostic_device.mojo](../xtrees/agnostic_device.mojo); [xtrees/api.mojo](../xtrees/api.mojo) |
-| `MOJOLEARN_IDN_SL_SPARSE_MIN_ROWS` | [hierarchy/impl/cluster/detail/single_linkage.mojo](../hierarchy/impl/cluster/detail/single_linkage.mojo) |
-| `MOJOLEARN_IDN_SL_SPARSE_MST` | [hierarchy/impl/cluster/detail/single_linkage.mojo](../hierarchy/impl/cluster/detail/single_linkage.mojo) |
-| `MOJOLEARN_IDN_SMR_RADIX_RANK_OFF` | [hdbscan/impl/cluster/detail/sparse_mr_mst.mojo](../hdbscan/impl/cluster/detail/sparse_mr_mst.mojo) |
-| `MOJOLEARN_IDN_SPECTRAL_GRAPH_DEVICE_OFF` | [spectral/impl/preprocessing/detail/fast_graph.mojo](../spectral/impl/preprocessing/detail/fast_graph.mojo) |
-| `MOJOLEARN_IDN_SPECTRAL_LABELS_DEVICE_OFF` | [spectral/impl/labels_device.mojo](../spectral/impl/labels_device.mojo) |
-| `MOJOLEARN_IDN_SPECTRAL_LAP_DEVICE_OFF` | [spectral/impl/sparse/linalg/detail/laplacian.mojo](../spectral/impl/sparse/linalg/detail/laplacian.mojo) |
-| `MOJOLEARN_IDN_SPECTRAL_VECS_DEVICE_OFF` | [spectral/impl/sparse/solver/detail/lanczos.mojo](../spectral/impl/sparse/solver/detail/lanczos.mojo) |
-| `MOJOLEARN_IDN_SPMV_LANES_OFF` | [spectral/spmv_order.mojo](../spectral/spmv_order.mojo) |
-| `MOJOLEARN_IDN_STATS_BLOCKED_OFF` | [x_prep/blocked.mojo](../x_prep/blocked.mojo) |
-| `MOJOLEARN_IDN_SVD_RESIDENT_OFF` | [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [x_decomp/resident.mojo](../x_decomp/resident.mojo) |
-| `MOJOLEARN_IDN_SVGP_DOT2_OFF` | [x_neighbors/svgp_ff.mojo](../x_neighbors/svgp_ff.mojo) |
-| `MOJOLEARN_IDN_SYMMETRIZE_SORTED_OFF` | [spectral/impl/sparse/linalg/detail/symmetrize.mojo](../spectral/impl/sparse/linalg/detail/symmetrize.mojo) |
-| `MOJOLEARN_IDN_TRAIN_DEV_TENSORS_OFF` | [training/dev_tensors.mojo](../training/dev_tensors.mojo) |
-| `MOJOLEARN_IDN_TREE_SHAPE_NATIVE_OFF` | [xtrees/api.mojo](../xtrees/api.mojo) |
-| `MOJOLEARN_IDN_TRUST_DEV_OFF` | [metrics/impl/stats/detail/trustworthiness_score.mojo](../metrics/impl/stats/detail/trustworthiness_score.mojo) |
-| `MOJOLEARN_IDN_TSNE_LANE_FOLD_OFF` | [x_ann/tsne_core.mojo](../x_ann/tsne_core.mojo) |
-| `MOJOLEARN_IDN_TSQR_GRID_OFF` | [x_decomp/tsqr_device.mojo](../x_decomp/tsqr_device.mojo) |
-| `MOJOLEARN_IDN_TSQR_NORM_OFF` | [x_decomp/tsqr_device.mojo](../x_decomp/tsqr_device.mojo) |
-| `MOJOLEARN_IDN_UMAP_DEVICE_CSR_OFF` | [umap/optimizer_identical_device.mojo](../umap/optimizer_identical_device.mojo) |
-| `MOJOLEARN_IDN_WDRAW_OFF` | [x_prep/fam2.mojo](../x_prep/fam2.mojo) |
-| `MOJOLEARN_IDN_WPICK_OFF` | [x_prep/fam2.mojo](../x_prep/fam2.mojo) |
-| `MOJOLEARN_IDN_X0_PAR_LS` | [arima/impl/idn_arma_ls.mojo](../arima/impl/idn_arma_ls.mojo); [arima/impl/idn_ls_math.mojo](../arima/impl/idn_ls_math.mojo) |
-| `MOJOLEARN_IDN_X0_PAR_LS_MIN256` | [arima/impl/idn_ls_math.mojo](../arima/impl/idn_ls_math.mojo) |
-| `MOJOLEARN_IDN_XD_SWEEP_OFF` | [x_decomp/device.mojo](../x_decomp/device.mojo) |
-| `MOJOLEARN_IDN_XENT_DEV_FOLD_OFF` | [x_cnn/ops.mojo](../x_cnn/ops.mojo) |
-| `MOJOLEARN_IDN_XENT_FOLD_BLOCK_256` | [x_cnn/ops.mojo](../x_cnn/ops.mojo) |
-| `MOJOLEARN_IDN_XN_KNN_LEAN_OFF` | [x_neighbors/iter_device.mojo](../x_neighbors/iter_device.mojo) |
-| `MOJOLEARN_IDN_XN_KNN_PRUNE_OFF` | [x_neighbors/iter_device.mojo](../x_neighbors/iter_device.mojo) |
-| `MOJOLEARN_IDN_XN_UNIT_DEV_OFF` | [x_neighbors/ocsvm_init.mojo](../x_neighbors/ocsvm_init.mojo) |
-| `MOJOLEARN_IDN_XTY_TILED_OFF` | [core/host_tile_fold.mojo](../core/host_tile_fold.mojo); [core/xtdz_coalesced.mojo](../core/xtdz_coalesced.mojo) |
-| `MOJOLEARN_IDN_XTY_TILE_1024` | [core/host_tile_fold.mojo](../core/host_tile_fold.mojo) |
-| `MOJOLEARN_IDN_XTY_TILE_64` | [core/host_tile_fold.mojo](../core/host_tile_fold.mojo) |
+| `MOJOLEARN_IDN_HW_FIT_DIRECT_OFF` | [holtwinters/estimator.mojo](../src/holtwinters/estimator.mojo) |
+| `MOJOLEARN_IDN_HW_FORECAST_DIRECT_OFF` | [holtwinters/estimator.mojo](../src/holtwinters/estimator.mojo) |
+| `MOJOLEARN_IDN_IF_EPILOGUE_DEVICE_OFF` | [isolation_forest/impl/isolation_forest.mojo](../src/isolation_forest/impl/isolation_forest.mojo) |
+| `MOJOLEARN_IDN_IF_QUERY_DEVICE_OFF` | [isolation_forest/impl/isolation_forest.mojo](../src/isolation_forest/impl/isolation_forest.mojo) |
+| `MOJOLEARN_IDN_IF_RESIDENT_OFF` | [isolation_forest/impl/isolation_forest.mojo](../src/isolation_forest/impl/isolation_forest.mojo) |
+| `MOJOLEARN_IDN_IVF_DEVICE_SCALE_OFF` | [ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo](../src/ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo) |
+| `MOJOLEARN_IDN_IVF_DEVICE_SQRT_OFF` | [ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo](../src/ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo) |
+| `MOJOLEARN_IDN_KALMAN_RD_OFF` | [arima/impl/batched_kalman.mojo](../src/arima/impl/batched_kalman.mojo) |
+| `MOJOLEARN_IDN_KDE_CHUNK_LSE_OFF` | [kde/impl/neighbors/kernel_density.mojo](../src/kde/impl/neighbors/kernel_density.mojo) |
+| `MOJOLEARN_IDN_KMEANS_BLOCK_ACC_AMD_OFF` | [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo) |
+| `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_1` | [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo) |
+| `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_16` | [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo) |
+| `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_2` | [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo) |
+| `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_32` | [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo) |
+| `MOJOLEARN_IDN_KMEANS_CONV_CHUNK_4` | [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo) |
+| `MOJOLEARN_IDN_KMEANS_DEVICE_CONV_OFF` | [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo) |
+| `MOJOLEARN_IDN_KMEANS_FOLD_STORE_OFF` | [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo) |
+| `MOJOLEARN_IDN_KMEANS_INCR_INIT_OFF` | [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo) |
+| `MOJOLEARN_IDN_KMEANS_INIT_PSI_DEVICE_OFF` | [cluster/impl/detail/kmeans.mojo](../src/cluster/impl/detail/kmeans.mojo) |
+| `MOJOLEARN_IDN_KM_BULK_DOWNLOAD_OFF` | [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo) |
+| `MOJOLEARN_IDN_KM_PTR_IN_OFF` | [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo) |
+| `MOJOLEARN_IDN_KM_RBF_CELL` | [kernel_methods/host/km_host_oracle.mojo](../src/kernel_methods/host/km_host_oracle.mojo) |
+| `MOJOLEARN_IDN_KM_RBF_CELL_D16` | [kernel_methods/host/km_host_oracle.mojo](../src/kernel_methods/host/km_host_oracle.mojo) |
+| `MOJOLEARN_IDN_KNN_DEVICE_WEIGHTS_OFF` | [neighbors/impl/selection/knn.mojo](../src/neighbors/impl/selection/knn.mojo) |
+| `MOJOLEARN_IDN_KNN_DIRECT_RELABEL_OFF` | [neighbors/impl/selection/knn.mojo](../src/neighbors/impl/selection/knn.mojo) |
+| `MOJOLEARN_IDN_KNN_VOTE_CACHE_OFF` | [neighbors/impl/knn/knn.mojo](../src/neighbors/impl/knn/knn.mojo) |
+| `MOJOLEARN_IDN_KPSS_ONE_WAIT_OFF` | [tsa/estimator.mojo](../src/tsa/estimator.mojo); [tsa/impl/select_d_fast.mojo](../src/tsa/impl/select_d_fast.mojo) |
+| `MOJOLEARN_IDN_KPSS_SCAN_OFF` | [tsa/impl/timeSeries/stationarity.mojo](../src/tsa/impl/timeSeries/stationarity.mojo) |
+| `MOJOLEARN_IDN_KRR_DEV_SCALE_OFF` | [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo) |
+| `MOJOLEARN_IDN_KRR_PTR_IN_OFF` | [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo) |
+| `MOJOLEARN_IDN_LABEL_INV_OFF` | [x_prep/fam2.mojo](../src/x_prep/fam2.mojo) |
+| `MOJOLEARN_IDN_LABEL_OFF` | [x_prep/label_fast.mojo](../src/x_prep/label_fast.mojo) |
+| `MOJOLEARN_IDN_LANCZOS_POOL_OFF` | [spectral/impl/sparse/solver/detail/lanczos.mojo](../src/spectral/impl/sparse/solver/detail/lanczos.mojo) |
+| `MOJOLEARN_IDN_LAYER_DEV_IO_OFF` | [x_cnn/device.mojo](../src/x_cnn/device.mojo) |
+| `MOJOLEARN_IDN_LLAMA_REFUSE_BATCH_OFF` | [transformer/impl/llama/modeling_llama.mojo](../src/transformer/impl/llama/modeling_llama.mojo) |
+| `MOJOLEARN_IDN_LLE_DEV_F0_OFF` | [x_decomp/api.mojo](../src/x_decomp/api.mojo) |
+| `MOJOLEARN_IDN_LP_RESIDENT_OFF` | [x_neighbors/iter_device.mojo](../src/x_neighbors/iter_device.mojo) |
+| `MOJOLEARN_IDN_LU_GESV_OFF` | [x_decomp/api.mojo](../src/x_decomp/api.mojo) |
+| `MOJOLEARN_IDN_LU_RESIDENT_OFF` | [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [x_decomp/resident.mojo](../src/x_decomp/resident.mojo) |
+| `MOJOLEARN_IDN_M3_ANGLE_BLOCK_128` | [mamba/host/gen/mamba3_siso.mojo](../src/mamba/host/gen/mamba3_siso.mojo); [mamba/impl/ops/mamba3_siso.mojo](../src/mamba/impl/ops/mamba3_siso.mojo) |
+| `MOJOLEARN_IDN_M3_ANGLE_BLOCK_32` | [mamba/host/gen/mamba3_siso.mojo](../src/mamba/host/gen/mamba3_siso.mojo); [mamba/impl/ops/mamba3_siso.mojo](../src/mamba/impl/ops/mamba3_siso.mojo) |
+| `MOJOLEARN_IDN_M3_ANGLE_PARALLEL` | [mamba/host/gen/mamba3_siso.mojo](../src/mamba/host/gen/mamba3_siso.mojo); [mamba/impl/ops/mamba3_siso.mojo](../src/mamba/impl/ops/mamba3_siso.mojo) |
+| `MOJOLEARN_IDN_M3_SESSION_STAGE_REUSE_OFF` | [mamba/impl/modules/afn_defines.mojo](../src/mamba/impl/modules/afn_defines.mojo) |
+| `MOJOLEARN_IDN_MAMBA3_REPORTS_ON_REQUEST_OFF` | [mamba/impl/modules/afn_defines.mojo](../src/mamba/impl/modules/afn_defines.mojo) |
+| `MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF` | [mamba/impl/modules/afn_defines.mojo](../src/mamba/impl/modules/afn_defines.mojo) |
+| `MOJOLEARN_IDN_MAMBA_ARENA_OFF` | [mamba/impl/modules/afn_defines.mojo](../src/mamba/impl/modules/afn_defines.mojo) |
+| `MOJOLEARN_IDN_MAMBA_DEVICE_REFUSAL_OFF` | [mamba/impl/modules/afn_defines.mojo](../src/mamba/impl/modules/afn_defines.mojo) |
+| `MOJOLEARN_IDN_MAMBA_GEMM_WS_OFF` | [mamba/impl/modules/idn_gemm_ws.mojo](../src/mamba/impl/modules/idn_gemm_ws.mojo) |
+| `MOJOLEARN_IDN_MAXIMIZE_DEV_OFF` | [training/estimator.mojo](../src/training/estimator.mojo) |
+| `MOJOLEARN_IDN_METRIC_EPI_OFF` | [metrics/impl/stats/detail/sf_epilogue_core.mojo](../src/metrics/impl/stats/detail/sf_epilogue_core.mojo) |
+| `MOJOLEARN_IDN_MINIBATCH_GROUP32` | [x_cluster/minibatch.mojo](../src/x_cluster/minibatch.mojo) |
+| `MOJOLEARN_IDN_MINIBATCH_GROUP64` | [x_cluster/minibatch.mojo](../src/x_cluster/minibatch.mojo) |
+| `MOJOLEARN_IDN_MINIBATCH_GROUP8` | [x_cluster/minibatch.mojo](../src/x_cluster/minibatch.mojo) |
+| `MOJOLEARN_IDN_MINIBATCH_GROUP_OFF` | [x_cluster/minibatch.mojo](../src/x_cluster/minibatch.mojo) |
+| `MOJOLEARN_IDN_MST_LABEL_JUMP_OFF` | [hierarchy/impl/sparse/solver/detail/mst_kernels.mojo](../src/hierarchy/impl/sparse/solver/detail/mst_kernels.mojo) |
+| `MOJOLEARN_IDN_MST_PAR_COMPACT_OFF` | [hierarchy/impl/sparse/solver/detail/mst_kernels.mojo](../src/hierarchy/impl/sparse/solver/detail/mst_kernels.mojo) |
+| `MOJOLEARN_IDN_MST_ROUNDS_DEVICE_OFF` | [hierarchy/impl/sparse/solver/detail/mst_kernels.mojo](../src/hierarchy/impl/sparse/solver/detail/mst_kernels.mojo) |
+| `MOJOLEARN_IDN_MST_SCAN_LANES` | [hierarchy/impl/sparse/solver/detail/mst_kernels.mojo](../src/hierarchy/impl/sparse/solver/detail/mst_kernels.mojo) |
+| `MOJOLEARN_IDN_NB_CAT_ATOMIC_OFF` | [x_prep/fastnb.mojo](../src/x_prep/fastnb.mojo) |
+| `MOJOLEARN_IDN_NB_CSR_DENSE_OFF` | [x_prep/blocked.mojo](../src/x_prep/blocked.mojo) |
+| `MOJOLEARN_IDN_NB_CSR_OFF` | [bindings/_mojolearn_x_prep.mojo](../bindings/_mojolearn_x_prep.mojo); [x_prep/fastnb_csr.mojo](../src/x_prep/fastnb_csr.mojo) |
+| `MOJOLEARN_IDN_NB_ONEPASS_OFF` | [x_prep/blocked.mojo](../src/x_prep/blocked.mojo) |
+| `MOJOLEARN_IDN_NC_CHUNKED_OFF` | [x_neighbors/items.mojo](../src/x_neighbors/items.mojo) |
+| `MOJOLEARN_IDN_NYS_DEV_BASIS_OFF` | [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo) |
+| `MOJOLEARN_IDN_NYS_DEV_ORDER_OFF` | [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo) |
+| `MOJOLEARN_IDN_NYS_FIT_PTR_IN_OFF` | [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo) |
+| `MOJOLEARN_IDN_NYS_RR_DEV_STOP` | [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo) |
+| `MOJOLEARN_IDN_NYS_RR_DEV_STOP_B4` | [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo) |
+| `MOJOLEARN_IDN_NYS_RR_EIGH_OFF` | [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo); [kernel_methods/host/km_host_oracle.mojo](../src/kernel_methods/host/km_host_oracle.mojo) |
+| `MOJOLEARN_IDN_OCSVM_2L` | [x_neighbors/ocsvm_dev.mojo](../src/x_neighbors/ocsvm_dev.mojo) |
+| `MOJOLEARN_IDN_OCSVM_2L_OFF` | [x_neighbors/ocsvm_dev.mojo](../src/x_neighbors/ocsvm_dev.mojo) |
+| `MOJOLEARN_IDN_OCSVM_CHUNK256` | [x_neighbors/ocsvm_dev.mojo](../src/x_neighbors/ocsvm_dev.mojo) |
+| `MOJOLEARN_IDN_OCSVM_DEV_INIT_OFF` | [x_neighbors/ocsvm_init.mojo](../src/x_neighbors/ocsvm_init.mojo) |
+| `MOJOLEARN_IDN_OCSVM_RES` | [x_neighbors/ocsvm_dev.mojo](../src/x_neighbors/ocsvm_dev.mojo) |
+| `MOJOLEARN_IDN_OCSVM_RES_OFF` | [x_neighbors/ocsvm_dev.mojo](../src/x_neighbors/ocsvm_dev.mojo) |
+| `MOJOLEARN_IDN_OLS_ONE_ENTRY_OFF` | [x_decomp/api.mojo](../src/x_decomp/api.mojo) |
+| `MOJOLEARN_IDN_OPTICS_FUSED_STEP_OFF` | [x_cluster/device_post.mojo](../src/x_cluster/device_post.mojo) |
+| `MOJOLEARN_IDN_OPT_PARAMS_RESIDENT_OFF` | [training/estimator.mojo](../src/training/estimator.mojo) |
+| `MOJOLEARN_IDN_OPT_PIPE_DOWN_OFF` | [sequence/opt_resident.mojo](../src/sequence/opt_resident.mojo) |
+| `MOJOLEARN_IDN_OPT_SCRATCH_POOL_OFF` | [training/estimator.mojo](../src/training/estimator.mojo) |
+| `MOJOLEARN_IDN_OPT_ZERO_OPEN_OFF` | [sequence/opt_resident.mojo](../src/sequence/opt_resident.mojo) |
+| `MOJOLEARN_IDN_PAD_BWD_BOUNDED_OFF` | [x_cnn/ops.mojo](../src/x_cnn/ops.mojo) |
+| `MOJOLEARN_IDN_PAD_M_OFF` | [x_cnn/device.mojo](../src/x_cnn/device.mojo) |
+| `MOJOLEARN_IDN_PARTIAL_CODES_OFF` | [x_prep/fam2.mojo](../src/x_prep/fam2.mojo) |
+| `MOJOLEARN_IDN_PERM_DRAW_OFF` | [x_prep/fam2.mojo](../src/x_prep/fam2.mojo) |
+| `MOJOLEARN_IDN_PIN_WEIGHTS_OFF` | [x_cnn/device.mojo](../src/x_cnn/device.mojo) |
+| `MOJOLEARN_IDN_PROPHET_COOP_OFF` | [sequence/prophet.mojo](../src/sequence/prophet.mojo); [sequence/prophet_coop.mojo](../src/sequence/prophet_coop.mojo) |
+| `MOJOLEARN_IDN_PT_BLOCKED_OFF` | [x_prep/pt_blocked.mojo](../src/x_prep/pt_blocked.mojo) |
+| `MOJOLEARN_IDN_QR_R_DIRECT_OFF` | [x_decomp/device.mojo](../src/x_decomp/device.mojo) |
+| `MOJOLEARN_IDN_QR_R_RESIDENT_OFF` | [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [x_decomp/resident.mojo](../src/x_decomp/resident.mojo) |
+| `MOJOLEARN_IDN_RAND_RESIDENT_OFF` | [x_decomp/api.mojo](../src/x_decomp/api.mojo) |
+| `MOJOLEARN_IDN_RBF_FUSED_OFF` | [kernel_methods/estimator.mojo](../src/kernel_methods/estimator.mojo); [kernel_methods/host/km_host_oracle.mojo](../src/kernel_methods/host/km_host_oracle.mojo) |
+| `MOJOLEARN_IDN_RES_MOVES_OFF` | [x_decomp/api.mojo](../src/x_decomp/api.mojo) |
+| `MOJOLEARN_IDN_RF_COLS40_OFF` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../src/ensemble/decisiontree/batched_levelalgo/builder.mojo) |
+| `MOJOLEARN_IDN_RF_DEVICE_LOOP` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../src/ensemble/decisiontree/batched_levelalgo/builder.mojo); [ensemble/decisiontree/batched_levelalgo/kernels/level_loop_kernels.mojo](../src/ensemble/decisiontree/batched_levelalgo/kernels/level_loop_kernels.mojo) |
+| `MOJOLEARN_IDN_RF_DEVICE_LOOP_K1` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../src/ensemble/decisiontree/batched_levelalgo/builder.mojo) |
+| `MOJOLEARN_IDN_RF_DEVICE_LOOP_K2` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../src/ensemble/decisiontree/batched_levelalgo/builder.mojo) |
+| `MOJOLEARN_IDN_RF_DEVICE_LOOP_K8` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../src/ensemble/decisiontree/batched_levelalgo/builder.mojo) |
+| `MOJOLEARN_IDN_RF_FUSED_PARTITION_OFF` | [ensemble/decisiontree/batched_levelalgo/builder.mojo](../src/ensemble/decisiontree/batched_levelalgo/builder.mojo) |
+| `MOJOLEARN_IDN_RF_HIST_COLUMNS4_AMD_OFF` | [ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo](../src/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo) |
+| `MOJOLEARN_IDN_RF_HIST_SIMD_AGG_OFF` | [ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo](../src/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo) |
+| `MOJOLEARN_IDN_RF_HIST_ZERO_OFF` | [ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo](../src/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo) |
+| `MOJOLEARN_IDN_RF_OOB_DEVICE_OFF` | [ensemble/oob_device.mojo](../src/ensemble/oob_device.mojo) |
+| `MOJOLEARN_IDN_RF_QBIN_DEVICE_OFF` | [ensemble/decisiontree/batched_levelalgo/quantiles.mojo](../src/ensemble/decisiontree/batched_levelalgo/quantiles.mojo); [ensemble/host/rf_oracle.mojo](../src/ensemble/host/rf_oracle.mojo) |
+| `MOJOLEARN_IDN_RF_ROWS_SORTED` | [ensemble/randomforest.mojo](../src/ensemble/randomforest.mojo) |
+| `MOJOLEARN_IDN_RF_SAMPLE_PER_NODE_OFF` | [ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo](../src/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo) |
+| `MOJOLEARN_IDN_RF_WEIGHTED_BOOTSTRAP_DEVICE_OFF` | [ensemble/host/rf_oracle.mojo](../src/ensemble/host/rf_oracle.mojo); [ensemble/weighted_bootstrap_device.mojo](../src/ensemble/weighted_bootstrap_device.mojo) |
+| `MOJOLEARN_IDN_RF_WEIGHT_ROWS_DEVICE_OFF` | [ensemble/randomforest.mojo](../src/ensemble/randomforest.mojo) |
+| `MOJOLEARN_IDN_RR_EIGH_OFF` | [x_prep/device.mojo](../src/x_prep/device.mojo); [x_prep/host/rr_eigh_host.mojo](../src/x_prep/host/rr_eigh_host.mojo) |
+| `MOJOLEARN_IDN_RR_MIN_16` | [x_prep/host/rr_eigh_host.mojo](../src/x_prep/host/rr_eigh_host.mojo) |
+| `MOJOLEARN_IDN_RR_MIN_48` | [x_prep/host/rr_eigh_host.mojo](../src/x_prep/host/rr_eigh_host.mojo) |
+| `MOJOLEARN_IDN_RR_MIN_8` | [x_prep/host/rr_eigh_host.mojo](../src/x_prep/host/rr_eigh_host.mojo) |
+| `MOJOLEARN_IDN_RR_MIN_96` | [x_prep/host/rr_eigh_host.mojo](../src/x_prep/host/rr_eigh_host.mojo) |
+| `MOJOLEARN_IDN_SAMBA_DEV_REFUSE_OFF` | [training/samba_ops.mojo](../src/training/samba_ops.mojo) |
+| `MOJOLEARN_IDN_SELECT_BLOCKED_OFF` | [x_prep/select_blocked.mojo](../src/x_prep/select_blocked.mojo) |
+| `MOJOLEARN_IDN_SELECT_D_OFF` | [tsa/impl/auto_arima.mojo](../src/tsa/impl/auto_arima.mojo); [tsa/impl/select_d_fast.mojo](../src/tsa/impl/select_d_fast.mojo) |
+| `MOJOLEARN_IDN_SEQ_PIPE_DOWN_OFF` | [sequence/exec_device.mojo](../src/sequence/exec_device.mojo) |
+| `MOJOLEARN_IDN_SEQ_PIPE_UP_OFF` | [sequence/exec_device.mojo](../src/sequence/exec_device.mojo) |
+| `MOJOLEARN_IDN_SHAP_DEVICE_MODEL` | [xtrees/agnostic.mojo](../src/xtrees/agnostic.mojo); [xtrees/agnostic_device.mojo](../src/xtrees/agnostic_device.mojo); [xtrees/api.mojo](../src/xtrees/api.mojo) |
+| `MOJOLEARN_IDN_SHAP_DEVICE_MODEL_OFF` | [xtrees/agnostic_device.mojo](../src/xtrees/agnostic_device.mojo); [xtrees/api.mojo](../src/xtrees/api.mojo) |
+| `MOJOLEARN_IDN_SL_SPARSE_MIN_ROWS` | [hierarchy/impl/cluster/detail/single_linkage.mojo](../src/hierarchy/impl/cluster/detail/single_linkage.mojo) |
+| `MOJOLEARN_IDN_SL_SPARSE_MST` | [hierarchy/impl/cluster/detail/single_linkage.mojo](../src/hierarchy/impl/cluster/detail/single_linkage.mojo) |
+| `MOJOLEARN_IDN_SMR_RADIX_RANK_OFF` | [hdbscan/impl/cluster/detail/sparse_mr_mst.mojo](../src/hdbscan/impl/cluster/detail/sparse_mr_mst.mojo) |
+| `MOJOLEARN_IDN_SPECTRAL_GRAPH_DEVICE_OFF` | [spectral/impl/preprocessing/detail/fast_graph.mojo](../src/spectral/impl/preprocessing/detail/fast_graph.mojo) |
+| `MOJOLEARN_IDN_SPECTRAL_LABELS_DEVICE_OFF` | [spectral/impl/labels_device.mojo](../src/spectral/impl/labels_device.mojo) |
+| `MOJOLEARN_IDN_SPECTRAL_LAP_DEVICE_OFF` | [spectral/impl/sparse/linalg/detail/laplacian.mojo](../src/spectral/impl/sparse/linalg/detail/laplacian.mojo) |
+| `MOJOLEARN_IDN_SPECTRAL_VECS_DEVICE_OFF` | [spectral/impl/sparse/solver/detail/lanczos.mojo](../src/spectral/impl/sparse/solver/detail/lanczos.mojo) |
+| `MOJOLEARN_IDN_SPMV_LANES_OFF` | [spectral/spmv_order.mojo](../src/spectral/spmv_order.mojo) |
+| `MOJOLEARN_IDN_STATS_BLOCKED_OFF` | [x_prep/blocked.mojo](../src/x_prep/blocked.mojo) |
+| `MOJOLEARN_IDN_SVD_RESIDENT_OFF` | [bindings/_mojolearn_x_decomp.mojo](../bindings/_mojolearn_x_decomp.mojo); [x_decomp/resident.mojo](../src/x_decomp/resident.mojo) |
+| `MOJOLEARN_IDN_SVGP_DOT2_OFF` | [x_neighbors/svgp_ff.mojo](../src/x_neighbors/svgp_ff.mojo) |
+| `MOJOLEARN_IDN_SYMMETRIZE_SORTED_OFF` | [spectral/impl/sparse/linalg/detail/symmetrize.mojo](../src/spectral/impl/sparse/linalg/detail/symmetrize.mojo) |
+| `MOJOLEARN_IDN_TRAIN_DEV_TENSORS_OFF` | [training/dev_tensors.mojo](../src/training/dev_tensors.mojo) |
+| `MOJOLEARN_IDN_TREE_SHAPE_NATIVE_OFF` | [xtrees/api.mojo](../src/xtrees/api.mojo) |
+| `MOJOLEARN_IDN_TRUST_DEV_OFF` | [metrics/impl/stats/detail/trustworthiness_score.mojo](../src/metrics/impl/stats/detail/trustworthiness_score.mojo) |
+| `MOJOLEARN_IDN_TSNE_LANE_FOLD_OFF` | [x_ann/tsne_core.mojo](../src/x_ann/tsne_core.mojo) |
+| `MOJOLEARN_IDN_TSQR_GRID_OFF` | [x_decomp/tsqr_device.mojo](../src/x_decomp/tsqr_device.mojo) |
+| `MOJOLEARN_IDN_TSQR_NORM_OFF` | [x_decomp/tsqr_device.mojo](../src/x_decomp/tsqr_device.mojo) |
+| `MOJOLEARN_IDN_UMAP_DEVICE_CSR_OFF` | [umap/optimizer_identical_device.mojo](../src/umap/optimizer_identical_device.mojo) |
+| `MOJOLEARN_IDN_WDRAW_OFF` | [x_prep/fam2.mojo](../src/x_prep/fam2.mojo) |
+| `MOJOLEARN_IDN_WPICK_OFF` | [x_prep/fam2.mojo](../src/x_prep/fam2.mojo) |
+| `MOJOLEARN_IDN_X0_PAR_LS` | [arima/impl/idn_arma_ls.mojo](../src/arima/impl/idn_arma_ls.mojo); [arima/impl/idn_ls_math.mojo](../src/arima/impl/idn_ls_math.mojo) |
+| `MOJOLEARN_IDN_X0_PAR_LS_MIN256` | [arima/impl/idn_ls_math.mojo](../src/arima/impl/idn_ls_math.mojo) |
+| `MOJOLEARN_IDN_XD_SWEEP_OFF` | [x_decomp/device.mojo](../src/x_decomp/device.mojo) |
+| `MOJOLEARN_IDN_XENT_DEV_FOLD_OFF` | [x_cnn/ops.mojo](../src/x_cnn/ops.mojo) |
+| `MOJOLEARN_IDN_XENT_FOLD_BLOCK_256` | [x_cnn/ops.mojo](../src/x_cnn/ops.mojo) |
+| `MOJOLEARN_IDN_XN_KNN_LEAN_OFF` | [x_neighbors/iter_device.mojo](../src/x_neighbors/iter_device.mojo) |
+| `MOJOLEARN_IDN_XN_KNN_PRUNE_OFF` | [x_neighbors/iter_device.mojo](../src/x_neighbors/iter_device.mojo) |
+| `MOJOLEARN_IDN_XN_UNIT_DEV_OFF` | [x_neighbors/ocsvm_init.mojo](../src/x_neighbors/ocsvm_init.mojo) |
+| `MOJOLEARN_IDN_XTY_TILED_OFF` | [core/host_tile_fold.mojo](../src/core/host_tile_fold.mojo); [core/xtdz_coalesced.mojo](../src/core/xtdz_coalesced.mojo) |
+| `MOJOLEARN_IDN_XTY_TILE_1024` | [core/host_tile_fold.mojo](../src/core/host_tile_fold.mojo) |
+| `MOJOLEARN_IDN_XTY_TILE_64` | [core/host_tile_fold.mojo](../src/core/host_tile_fold.mojo) |
 
 ## Other existing A B drivers and records
 

@@ -12,7 +12,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def _tracked():
     out = subprocess.run(["git", "-C", ROOT, "ls-files"], capture_output=True, text=True, check=True)
-    return out.stdout.splitlines()
+    # a path under src/ (the Mojo import root, 2026-12-09) is taken import-root-relative: the top-level `checks`
+    # package is src/checks, and a nested one is <area>/checks below it
+    return [p[len("src/"):] if p.startswith("src/") else p for p in out.stdout.splitlines()]
 
 
 def test_every_nested_checks_directory_is_a_mojo_package():

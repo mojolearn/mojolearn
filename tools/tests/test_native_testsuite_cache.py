@@ -27,17 +27,18 @@ ENV = {"PATH": os.environ.get("PATH", "")}
 
 
 def _tree(root: Path) -> Path:
-    """Two checks (ta, tb) importing one shared module and one module of their own; plan: one group each."""
+    """Two checks (ta, tb) importing one shared module and one module of their own; plan: one group each. The sources
+    are under src/ (the Mojo import root, 2026-12-09); the toolchain and the gen dir stay at the repository root."""
     files = {
-        "checks/__init__.mojo": "",
-        "checks/native_tests/__init__.mojo": "",
-        "core/__init__.mojo": "",
-        "core/shared.mojo": "def shared() -> Int:\n    return 1\n",
-        "core/only_a.mojo": "def a() -> Int:\n    return 2\n",
-        "core/only_b.mojo": "def b() -> Int:\n    return 3\n",
-        "checks/native_tests/ta.mojo": "# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu\n"
+        "src/checks/__init__.mojo": "",
+        "src/checks/native_tests/__init__.mojo": "",
+        "src/core/__init__.mojo": "",
+        "src/core/shared.mojo": "def shared() -> Int:\n    return 1\n",
+        "src/core/only_a.mojo": "def a() -> Int:\n    return 2\n",
+        "src/core/only_b.mojo": "def b() -> Int:\n    return 3\n",
+        "src/checks/native_tests/ta.mojo": "# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu\n"
                                        "from core.shared import shared\nfrom core.only_a import a\n",
-        "checks/native_tests/tb.mojo": "# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu\n"
+        "src/checks/native_tests/tb.mojo": "# SPDX-License-Identifier: Apache-2.0\n# native-check: cpu\n"
                                        "from core.shared import shared\nfrom core.only_b import b\n",
         "build/tsgen/plan.txt": "group 0 ta\ngroup 1 tb\n",
         "build/tsgen/ts_group_0.mojo": "# driver 0\n",
@@ -71,10 +72,10 @@ def test_one_key_per_planned_unit_and_the_same_keys_in_another_checkout(tmp_path
 def test_a_source_edit_changes_only_the_keys_of_the_programs_that_import_it(tmp_path):
     _tree(tmp_path)
     before = _keys(tmp_path)
-    (tmp_path / "core/only_a.mojo").write_text("def a() -> Int:\n    return 20\n")
+    (tmp_path / "src/core/only_a.mojo").write_text("def a() -> Int:\n    return 20\n")
     after = _keys(tmp_path)
     assert after["group 0"] != before["group 0"] and after["group 1"] == before["group 1"]
-    (tmp_path / "core/shared.mojo").write_text("def shared() -> Int:\n    return 10\n")
+    (tmp_path / "src/core/shared.mojo").write_text("def shared() -> Int:\n    return 10\n")
     shared = _keys(tmp_path)
     assert shared["group 0"] != after["group 0"] and shared["group 1"] != after["group 1"]
 

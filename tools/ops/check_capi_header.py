@@ -372,6 +372,9 @@ def main():
     except (OSError, subprocess.CalledProcessError) as e:
         print("check_capi_header: git failed: %s" % e, file=sys.stderr)
         return 2
+    # every file this check reads is a source under the Mojo import root (2026-12-09, the move under src/); the
+    # names above and in the messages stay import-root-relative
+    root = os.path.join(root, "src")
     texts = {}
     for key, rel in list(SOURCES.items()) + [("header", HEADER), ("library", LIBRARY)]:
         if key == "library" and not os.path.exists(os.path.join(root, rel)):

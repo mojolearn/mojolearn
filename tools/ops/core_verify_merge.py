@@ -38,6 +38,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src"  # the Mojo import root (2026-12-09): the generated verify tables
 EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
 COUNT_KEYS = ("matched", "differs", "owed", "refused", "not_on_column", "unstable")
 EXIT_VERIFIED, EXIT_MISMATCH, EXIT_CANNOT_RUN, EXIT_NO_REFERENCE = 0, 1, 4, 5
@@ -63,7 +64,7 @@ def read_int(path, default=None):
         return default
 
 
-def index_counts(root=ROOT):
+def index_counts(root=SRC):
     """audit verify-parts (2026-12-09): the index's lane count and each unit's (core/verify_table.mojo
     VERIFY_LANE_COUNT, VERIFY_TABLE_UNITS; core/verify_table_<unit>.mojo VERIFY_<UNIT>_LANE_COUNT), the generated
     tables of the tree the column runs from: the coverage a merged column is held to."""

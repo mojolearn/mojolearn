@@ -31,7 +31,7 @@ growth algorithm -- so a lgbm arm beside the symmetric pair compares
 different algorithms and is excluded from it. LightGBM remains the
 comparator for the FOREST pairs below.
 | `mojolearn-et-gpu` | the cuML-design ExtraTrees implementation | `SkRandomForestAlgorithm`'s parameter shape |
-| `mojolearn-rf-gpu` | the cuML RandomForest implementation (`ensemble/`, quantile splits, with-replacement bootstrap) | `SkRandomForestAlgorithm`'s parameter shape |
+| `mojolearn-rf-gpu` | the cuML RandomForest implementation (`src/ensemble/`, quantile splits, with-replacement bootstrap) | `SkRandomForestAlgorithm`'s parameter shape |
 | `skrf` | gbm-bench's own sklearn RandomForest arm | (theirs, untouched) |
 | `skl-et-cpu` | sklearn ExtraTrees (ADDED; like-for-like ET comparator) | |
 | `lgbm-et-cpu` | LightGBM `boosting_type='rf'` + `extra_trees=true` (ADDED) | |
@@ -39,7 +39,7 @@ comparator for the FOREST pairs below.
 
 `mojolearn-rf-gpu` landed 2026-08-22: `bindings/mojolearn/randomforest.py`
 over the NEW `_mojolearn_rf` extension (`bindings/_mojolearn_rf.mojo`,
-built by `bindings/build_rf.sh`), the first Python caller of `ensemble/`'s
+built by `bindings/build_rf.sh`), the first Python caller of `src/ensemble/`'s
 with-replacement `RowSampler`. Every difference between a mojolearn arm and
 the arm it mirrors is in
 `PARITY_NOTES` in `gbm_bench/mojolearn_algorithm.py` — including the RMSE

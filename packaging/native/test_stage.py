@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from stage import ROOT, namespace, sources, stage
+from stage import ROOT, SRC, namespace, sources, stage
 
 
 class NativePackagingTests(unittest.TestCase):
@@ -54,7 +54,7 @@ class NativePackagingTests(unittest.TestCase):
             self.assertIn('comptime NATIVE_PACKAGE = True',
                           (package / 'core/package_profile.mojo').read_text())
             self.assertIn('comptime NATIVE_PACKAGE = False',
-                          (ROOT / 'core/package_profile.mojo').read_text())
+                          (SRC / 'core/package_profile.mojo').read_text())
             with self.assertRaises(FileExistsError):
                 stage(ROOT, destination)
 

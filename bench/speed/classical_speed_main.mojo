@@ -4,7 +4,7 @@
 """How fast our FAST path is on the classical lanes: ONE driver, ONE lane per run.
 
     MOJOLEARN_SPEED_LANE=kmeans \\
-        tools/with_build_lock.sh pixi run mojo run -I . bench/speed/classical_speed_main.mojo
+        tools/with_build_lock.sh pixi run mojo run -I . -I src bench/speed/classical_speed_main.mojo
 
 This is the FAST arm and only the FAST arm. It is built WITHOUT
 `-D MOJOLEARN_NUMERIC_IDENTICAL=1`, which is what an NVIDIA user who
@@ -100,7 +100,7 @@ fixture is a Mojo builder with no Python twin, so re-spelling it in numpy
 would be inventing a second fixture that drifts. Instead:
 
     MOJOLEARN_SPEED_DUMP=/tmp/speedfix MOJOLEARN_SPEED_LANE=kde \\
-        pixi run mojo run -I . bench/speed/classical_speed_main.mojo
+        pixi run mojo run -I . -I src bench/speed/classical_speed_main.mojo
 
 writes `/tmp/speedfix/kde.fixture`: every input array as one hex word per
 line (float32 by its BITS, because `String(Float32)` does not round trip in

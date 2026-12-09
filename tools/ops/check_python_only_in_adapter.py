@@ -66,10 +66,10 @@ PYOBJ_RE = re.compile(r"\bPythonObject\b")
 #: The adapter trees as module prefixes (the import-direction finding).
 ADAPTER_DOTTED_RE = re.compile(r"^(?:bindings|providers\.python)(?:\.|$)")
 #: The C library tree: core-side, imported by nothing outside it (the import-direction finding).
-CAPI_PREFIX = "capi/"
+CAPI_PREFIX = "src/capi/"  # repository-relative (git ls-files): the sources are under src/ (2026-12-09)
 CAPI_DOTTED_RE = re.compile(r"^capi(?:\.|$)")
 #: The Mojo adapter tree: core-side, imported by nothing outside it (the import-direction finding).
-MOJO_API_PREFIX = "mojo_api/"
+MOJO_API_PREFIX = "src/mojo_api/"  # repository-relative, as CAPI_PREFIX
 MOJO_API_DOTTED_RE = re.compile(r"^mojo_api(?:\.|$)")
 FROM_STMT_RE = re.compile(r"^[ \t]*from[ \t]+([A-Za-z_][\w.]*)[ \t]+import\b[ \t]*\(?([^\n#]*)")
 IMPORT_STMT_RE = re.compile(r"^[ \t]*import[ \t]+([A-Za-z_][\w.]*(?:[ \t]+as[ \t]+\w+)?"

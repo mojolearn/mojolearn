@@ -58,6 +58,9 @@ import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk: `impor
 DATA = "tools/ops/layering.json"
 UNITS = "tools/ops/capi_units.json"
 FRONT_SPLIT = "capi/split/front/"
+#: the Mojo import root under the checkout (2026-12-09, the move under src/): the walk, every module path of the data
+#: and the unit map, and every printed path are relative to it; the data and the map stay at <checkout>/tools/ops
+SRC = "src"
 RULES = ("a", "b", "c", "d", "leaf", "map")
 SERIAL_BELOW = 64  # a BFS level smaller than this is parsed in this process
 
@@ -456,7 +459,7 @@ def load(root, data_path=None, units_path=None, classes=()):
     root = Path(root).resolve()
     data = json.loads(Path(data_path or root / DATA).read_text())
     units = json.loads(Path(units_path or root / UNITS).read_text())
-    return Layering(root, data, units, classes)
+    return Layering(root / SRC, data, units, classes)
 
 
 def check(root, data_path=None, units_path=None, classes=(), workers=1):
@@ -526,11 +529,11 @@ def write_classes(root, tsv, data_path=None):
     rows = {}
     for row in data.get("family_in_core", []):
         rel = module_path(row["module"])
-        if (root / rel).is_file() and top_of(rel) in floor:
+        if (root / SRC / rel).is_file() and top_of(rel) in floor:
             rows[rel] = {"module": rel, "family": row.get("family", ""), "reason": row.get("reason", "")}
     for row in read_classes(tsv):
         rel = row["module"]
-        if (root / rel).is_file() and top_of(rel) in floor:
+        if (root / SRC / rel).is_file() and top_of(rel) in floor:
             rows[rel] = {"module": rel, "family": group_of.get(row["dir"], row["dir"]), "reason": row["reason"]}
     block = '"family_in_core": [\n' + ",\n".join("  " + json.dumps(rows[k]) for k in sorted(rows)) + "\n ]\n}\n"
     at = text.rfind('"family_in_core"')

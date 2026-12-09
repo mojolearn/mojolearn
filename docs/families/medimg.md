@@ -2,7 +2,7 @@
 
 Lane nf-medimg, 2026-12-01 (plan group 3, `FUTURE_FAMILIES_PLAN.md`: "Segmentation metrics and classical
 segmentation", "Image registration"). Public module `mojolearn.medimg`, bindings `_mojolearn_x_medimg` (GPU) and
-`_mojolearn_x_medimg_host` (CPU column), one table "mojolearn.medimg.v1" (`medimg/plan.mojo`). Every method runs
+`_mojolearn_x_medimg_host` (CPU column), one table "mojolearn.medimg.v1" (`src/medimg/plan.mojo`). Every method runs
 on the device and on the host column from the same bodies; the CPU column is the host column.
 
 ## Methods
@@ -36,7 +36,7 @@ on the device and on the host column from the same bodies; the CPU column is the
 | registration | summation and update | sums per voxel in voxel order, 64-lane fixed tree, chunks in order; the p-sized step algebra in pinned float32 on the host for every column, portable sin / cos; fixed schedule: every iteration runs, no stopping test |
 | registration | valid points | `0 <= c <= n - 1` on every axis of the mapped coordinate |
 | demons | update threshold | zero below ITK's denominator threshold 1e-9 or outside the moving image |
-| interpolation | spline weights, boundary | the image family's gather body and its modes (`image/resample_body.mojo`) |
+| interpolation | spline weights, boundary | the image family's gather body and its modes (`src/image/resample_body.mojo`) |
 
 No random numbers are used.
 

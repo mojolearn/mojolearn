@@ -74,7 +74,7 @@ def make_release(tmp, version="0.9.2", commit=COMMIT, staged=False, docs=None):
     steps["publish"] = dict(status="owed", line="not yet", at="t")
     return E.Context(version=version, commit=commit, tooling_commit=commit, date="2026-12-08", rel=rel,
                      columns=reports, admit=admit, ledger=ledger, references=refs,
-                     references_ref=commit + ":core/verify_references.json", staged=stage,
+                     references_ref=commit + ":src/core/verify_references.json", staged=stage,
                      published=sorted(wheels), wheels=wheels, steps=steps, audit=rel / "audit.json",
                      sums=rel / "SHA256SUMS", logs=[rel / "logs"], box_tags=["capi-gate-nv-1"])
 
@@ -122,7 +122,7 @@ def test_the_references_summary_and_the_steps(tmp_path):
     E.write_set(make_release(tmp_path), root)
     refs = json.loads((root / E.EVIDENCE_DIR / "core-verify" / "references.json").read_text())
     assert refs["lanes"] == 3 and refs["lanes_by_kind"] == {"estimator": 2, "function": 1}
-    assert refs["references"]["ref"] == COMMIT + ":core/verify_references.json"
+    assert refs["references"]["ref"] == COMMIT + ":src/core/verify_references.json"
     steps = json.loads((root / E.EVIDENCE_DIR / "steps.json").read_text())["steps"]
     assert sorted(steps) == ["admit", "build-linux", "candidate"]       # an owed step is not recorded as done
 

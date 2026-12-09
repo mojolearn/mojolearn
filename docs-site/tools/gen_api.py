@@ -1,7 +1,7 @@
 """Write the API reference pages (api/*.rst) from the documented package's __all__.
 
 The documented package is the shipped Python adapter over the core's C library (`mojolearn_capi`, built from
-`python_capi/` and generated from the manifest `capi/mojolearn_api.json`; the release publishes it as `mojolearn`).
+`python_capi/` and generated from the manifest `src/capi/mojolearn_api.json`; the release publishes it as `mojolearn`).
 The pages name it `mojolearn`. The old Python package is never imported.
 
 Every public name lands on exactly one family page or is listed in api_exclude.txt
@@ -18,6 +18,7 @@ import types
 ADAPTER = "mojolearn_capi"   # the shipped adapter's import name until the release publishes it as `mojolearn`
 DOCUMENTED = "mojolearn"     # the name the pages, autodoc and the guides use
 _REPO = pathlib.Path(__file__).resolve().parents[2]
+_SRC = _REPO / "src"  # the Mojo sources (the import root)
 
 # (slug, title, intro, public modules of the adapter, manifest families (capi/mojolearn_api.json "family"),
 #  extra names). Extra names are matched first, over every family; then the public modules holding the object;
@@ -187,7 +188,7 @@ def _index():
         if isinstance(obj, types.ModuleType):
             walk(obj, [n])
     families = {}
-    manifest = _REPO / "capi" / "mojolearn_api.json"
+    manifest = _SRC / "capi" / "mojolearn_api.json"
     if manifest.exists():
         for e in json.loads(manifest.read_text()).get("estimators", ()):
             if isinstance(e, dict) and e.get("name") and e.get("family"):

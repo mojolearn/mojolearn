@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Self-tests of the citation template (tools/ops/adapter_templates/citation_template.py): one source
-(capi/citation.json) gives every copy, a marked block keeps the text around it, a file without markers is refused,
+(src/capi/citation.json) gives every copy, a marked block keeps the text around it, a file without markers is refused,
 and the tree is in step with the source. No R, no Julia, no build.
 
     python3 -m pytest -q tools/tests/test_gen_template_citation.py
@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
 from adapter_templates import citation_template as ct  # noqa: E402
 
-FILES = ["CITATION.cff", "capi/citation.json"] + list(ct.MARKED_MD)
+FILES = ["CITATION.cff", "src/capi/citation.json"] + list(ct.MARKED_MD)
 
 
 def copy_tree(tmp_path):
@@ -37,13 +37,13 @@ def test_tree_in_step_with_source():
 
 def test_one_edit_changes_every_copy(tmp_path):
     repo = copy_tree(tmp_path)
-    src = repo / "capi" / "citation.json"
+    src = repo / "src" / "capi" / "citation.json"
     c = json.loads(src.read_text())
     c["title"], c["doi"] = "A New Title", "10.5281/zenodo.1"
     src.write_text(json.dumps(c))
     files = ct.render(repo=repo)
     assert set(files) == {"r/mojolearn/inst/CITATION", "julia/Mojolearn.jl/CITATION.bib", "CITATION.cff",
-                          "core/citation_words.mojo",
+                          "src/core/citation_words.mojo",
                           *ct.MARKED_MD}
     for rel, text in files.items():
         assert "10.5281/zenodo.1" in text and "A New Title" in text, rel
@@ -61,14 +61,14 @@ def test_marked_block_keeps_surrounding_text(tmp_path):
 
 def test_missing_markers_refused(tmp_path):
     repo = copy_tree(tmp_path)
-    (repo / "capi" / "README.md").write_text("# no markers here\n")
+    (repo / "src" / "capi" / "README.md").write_text("# no markers here\n")
     with pytest.raises(ct.CitationError):
         ct.render(repo=repo)
 
 
 def test_missing_field_refused(tmp_path):
     repo = copy_tree(tmp_path)
-    src = repo / "capi" / "citation.json"
+    src = repo / "src" / "capi" / "citation.json"
     c = json.loads(src.read_text())
     del c["doi"]
     src.write_text(json.dumps(c))

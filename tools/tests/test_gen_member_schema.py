@@ -1312,12 +1312,13 @@ def test_pass3_constant_manifest_form():
 
 def test_pass3_constant_rows(tmp_path, monkeypatch):
     # lane P3-W1-AUDIT: a dict constant built from rows another schema file holds ("rows": one source)
-    (tmp_path / "core" / "schema" / "imports").mkdir(parents=True)
-    (tmp_path / "core" / "schema" / "imports" / "t.json").write_text(
+    (tmp_path / "src" / "core" / "schema" / "imports").mkdir(parents=True)
+    (tmp_path / "src" / "core" / "schema" / "imports" / "t.json").write_text(
         '{"families": [{"model_type": "a", "tokenizer": "bpe", "note": "n1", "refused": true},'
         ' {"model_type": "b", "tokenizer": "sp", "note": "n2"}]}')
     monkeypatch.setattr(gen, "REPO", tmp_path)
-    monkeypatch.setattr(gen, "SCHEMA_DIR", tmp_path / "core" / "schema")
+    monkeypatch.setattr(gen, "SRC", tmp_path / "src", raising=False)  # the Mojo import root (2026-12-09)
+    monkeypatch.setattr(gen, "SCHEMA_DIR", tmp_path / "src" / "core" / "schema")
     rows = {"file": "imports/t.json", "list": "families", "key": "model_type", "fields": ["tokenizer", "note"]}
     c = {"module": "m", "name": "F", "python": "bindings/mojolearn/m/c.py", "doc": "d.", "omitted": "the plan",
          "rows": rows}
@@ -1675,18 +1676,19 @@ def test_w2_model_formats_and_core_first(tmp_path, monkeypatch):
                        '        if saved != "LinearRegression" and saved != "Ridge":\n'
                        '            raise _not_held(saved, tag)\n')
     monkeypatch.setattr(gen, "ARCHIVE_ENTRY", archive)
-    # the save / load bodies of the family units (<family>/archive_unit_<unit>.mojo under REPO, lane split-seams-b)
+    # the save / load bodies of the family units (<family>/archive_unit_<unit>.mojo under SRC = REPO/src, lane split-seams-b)
     # and the meta archive are read too: the fixture's own tree, never the repository's (lane leftovers-tools,
     # 2026-12-09: the test read the real units' classes once the bodies moved there)
     monkeypatch.setattr(gen, "REPO", tmp_path)
+    monkeypatch.setattr(gen, "SRC", tmp_path / "src", raising=False)  # the Mojo import root (2026-12-09)
     monkeypatch.setattr(gen, "META_ARCHIVE", tmp_path / "absent_meta_archive.mojo")
     formats = gen.model_formats()
     assert formats["KMeans"] == (True, "mojolearn-kmeans-1") and formats["Ridge"] == (True, "mojolearn-linear-2")
     assert "GaussianProcessRegressor" not in formats
     assert "PCA" not in formats
     # a family unit's save and load bodies serve their classes with their tags, like the entry's own
-    (tmp_path / "decomposition").mkdir()
-    (tmp_path / "decomposition" / "archive_unit_linalg.mojo").write_text(
+    (tmp_path / "src" / "decomposition").mkdir(parents=True)
+    (tmp_path / "src" / "decomposition" / "archive_unit_linalg.mojo").write_text(
         'def archive_save_unit_linalg(plan, record, state, name: String) raises -> List[Int]:\n'
         '    if name == "PCA":\n'
         '        return archive_save_pca(plan, record, state)\n'
@@ -1719,6 +1721,7 @@ def test_public_layout_and_admit_docs(tmp_path, monkeypatch):
     monkeypatch.setattr(gen, "PUBLIC_MODULES_FILE", layout_dir / "public_modules.json")
     monkeypatch.setattr(gen, "ADMIT_DOCS_FILE", layout_dir / "admit_param_docs.json")
     monkeypatch.setattr(gen, "REPO", tmp_path)
+    monkeypatch.setattr(gen, "SRC", tmp_path, raising=False)  # the layout files' messages are relative to the source root
     monkeypatch.setattr(gen, "_LAYOUT_TABLES", {})
     assert gen.public_layout() == {} and gen.admit_param_doc({"name": "S"}, {"name": "run"}, "k") == ""
     (layout_dir / "public_modules.json").write_text(json.dumps({"source": "s", "modules": {"KMeans": ["cluster"]}}))
@@ -1905,7 +1908,7 @@ def test_the_committed_manifest_carries_the_repository_model_formats():
     moved or a tag changed without regenerating the manifest fails here, as gen_member_schema.py --check does."""
     formats = gen.model_formats()
     assert formats, "no save body found in the repository"
-    manifest = json.loads((ROOT / "capi" / "mojolearn_api.json").read_text())
+    manifest = json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text())
     entries = {e["name"]: e for e in manifest["estimators"]}
     for name, (served, tag) in sorted(formats.items()):
         if name in entries and served:

@@ -415,7 +415,7 @@ def modules_source_sha256(lane, repo):
     h = hashlib.sha256()
     for rel in module_files(lane):
         h.update(rel.encode() + b"\0")
-        with open(os.path.join(repo, rel), "rb") as fh:
+        with open(os.path.join(repo, "src", rel), "rb") as fh:  # REL is import-root-relative (src/, 2026-12-09)
             h.update(fh.read())
         h.update(b"\0")
     return h.hexdigest()

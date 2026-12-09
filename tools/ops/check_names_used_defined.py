@@ -51,7 +51,8 @@ seen). Names starting `__mlir` are MLIR escapes and always resolve.
 Usage:
   python3 tools/ops/check_names_used_defined.py [ROOT] [--kinds acdef] [--base FILE] [--stats] [--learn DIR]
           [--jobs N] [--files F ...]
-ROOT defaults to the repository holding this file. Files are `git ls-files '*.mojo'` when ROOT is a git
+ROOT defaults to the repository holding this file; modules resolve under its import root ROOT/src first. Files are
+`git ls-files '*.mojo'` when ROOT is a git
 checkout, else every .mojo under ROOT. --kinds defaults to abcdef. With --base, findings of kinds a, c, d,
 e and f that are in FILE (lines compared without their line number) are not printed and do not fail; rc is
 1 when any other finding of the selected kinds is printed, else 0. Kind b never fails. Work is split per file over --jobs workers (default:
@@ -62,6 +63,14 @@ import os
 import re
 import subprocess
 import sys
+
+#: The Mojo import root, relative to ROOT (2026-12-09, the move under src/). Files keep their repository paths
+#: inside the tool; a file under it is PRINTED import-root-relative (`core/x.mojo`), as the base file lists it.
+SRC = 'src'
+
+
+def shown(path):
+    return path[len(SRC) + 1:] if path.startswith(SRC + '/') else path
 
 # ---------------------------------------------------------------------------------------------- lexing
 
@@ -622,7 +631,9 @@ def module_files(module, importer, known):
     else:
         parts = module.split('.')
         d = os.path.dirname(importer)
-        bases = [''] + ([d + '/'] if d else [])
+        # the import root src/ first (2026-12-09, the move under src/: the build's `-I src`), then the repository
+        # root (experiments/, bench/, tests/ import their own trees), then the importer's directory
+        bases = [SRC + '/', ''] + ([d + '/'] if d else [])
     out = []
     for b in bases:
         stem = b + '/'.join(parts)
@@ -976,9 +987,9 @@ def build_closure(root, parsed, known):
     and of every native check file (checks/ and checks/native_tests/ files whose second line is
     `# native-check: ...`, as tools/ops/native_checks_report.py lists them). A finding outside it is marked:
     no build compiles that file (it is still a break of that file)."""
-    roots = [f for f in known if f == 'capi/mojolearn_core_capi.mojo']
+    roots = [f for f in known if f == SRC + '/capi/mojolearn_core_capi.mojo']
     for f in known:
-        if re.match(r'^checks/(native_tests/)?[^/]*\.mojo$', f):
+        if re.match(r'^' + SRC + r'/checks/(native_tests/)?[^/]*\.mojo$', f):
             try:
                 with open(os.path.join(root, f), encoding='utf-8', errors='replace') as fh:
                     fh.readline()
@@ -1054,7 +1065,7 @@ def main(argv=None):
         pyre = re.compile(r'^[ \t]*(from|import)[ \t]+((std\.)?python|providers\.python)([.\s]|$)|PythonObject', re.M)
         sel = []
         for f in files:
-            if not f.startswith(a.learn.rstrip('/') + '/'):
+            if not shown(f).startswith(a.learn.rstrip('/') + '/'):
                 continue
             with open(os.path.join(root, f), encoding='utf-8', errors='replace') as fh:
                 if pyre.search(fh.read()):
@@ -1091,7 +1102,7 @@ def main(argv=None):
         for ln, kind, name, det in sorted(out):
             if kind not in a.kinds:
                 continue
-            line = '%s:%d: %s %s %s%s' % (path, ln, kind, name, det,
+            line = '%s:%d: %s %s %s%s' % (shown(path), ln, kind, name, det,
                                           '' if path in closure or kind == 'b' else ' [no build compiles this file]')
             if kind == 'b':
                 b_files += 1

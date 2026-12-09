@@ -29,8 +29,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-MANIFEST = REPO / "capi" / "mojolearn_api.json"
-LAYOUT_DIR = REPO / "core" / "schema" / "layout"
+MANIFEST = REPO / "src" / "capi" / "mojolearn_api.json"
+LAYOUT_DIR = REPO / "src" / "core" / "schema" / "layout"
 MODULES_OUT = LAYOUT_DIR / "public_modules.json"
 DOCS_OUT = LAYOUT_DIR / "admit_param_docs.json"
 

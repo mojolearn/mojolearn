@@ -2,19 +2,19 @@
 
 Plan group 2 of `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PLAN.md`: linear and quadratic programming and general
 minimizers. Public module `mojolearn.optimize`; bindings `_mojolearn_x_optimize` (GPU) and
-`_mojolearn_x_optimize_host` (CPU column); one table "mojolearn.optimize.v1" (`optimize/words.mojo`).
+`_mojolearn_x_optimize_host` (CPU column); one table "mojolearn.optimize.v1" (`src/optimize/words.mojo`).
 
 ## Methods
 
 | public name | reference | method | columns |
 |---|---|---|---|
-| `solve_qp(P, q, A, l, u, **settings)` | `osqp.OSQP().setup(...).solve()` (osqp 0.6 settings and defaults) | ADMM with Ruiz scaling and adaptive rho; the reduced KKT matrix by a dense Cholesky (`pmx/words.mojo`), factored once per rho | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`optimize/qp_body.mojo`) |
-| `linprog(..., method='pdlp')` | Google's PDLP / cuPDLP (option names of OR-tools' PDLP) | restarted average PDHG, Ruiz scaling, constant step from a norm bound, primal weight smoothing | GPU and CPU, same body (`optimize/lp_body.mojo`) |
-| `linprog(..., method='simplex')` | `scipy.optimize.linprog` (its arguments and OptimizeResult) | two-phase revised simplex, explicit B^-1, Bland's rule, float64 | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`optimize/simplex_body.mojo`, binary64 words of `core/d64_words.mojo`: native on the host, soft in the kernel) |
-| `minimize(fun, x0, args, method='L-BFGS-B')` | `scipy.optimize.minimize` | L-BFGS (two-loop recursion) with a backtracking Armijo line search; bounds refused | GPU and CPU, same body (`optimize/min_body.mojo`) |
+| `solve_qp(P, q, A, l, u, **settings)` | `osqp.OSQP().setup(...).solve()` (osqp 0.6 settings and defaults) | ADMM with Ruiz scaling and adaptive rho; the reduced KKT matrix by a dense Cholesky (`src/pmx/words.mojo`), factored once per rho | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`src/optimize/qp_body.mojo`) |
+| `linprog(..., method='pdlp')` | Google's PDLP / cuPDLP (option names of OR-tools' PDLP) | restarted average PDHG, Ruiz scaling, constant step from a norm bound, primal weight smoothing | GPU and CPU, same body (`src/optimize/lp_body.mojo`) |
+| `linprog(..., method='simplex')` | `scipy.optimize.linprog` (its arguments and OptimizeResult) | two-phase revised simplex, explicit B^-1, Bland's rule, float64 | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`src/optimize/simplex_body.mojo`, binary64 words of `src/core/d64_words.mojo`: native on the host, soft in the kernel) |
+| `minimize(fun, x0, args, method='L-BFGS-B')` | `scipy.optimize.minimize` | L-BFGS (two-loop recursion) with a backtracking Armijo line search; bounds refused | GPU and CPU, same body (`src/optimize/min_body.mojo`) |
 | `minimize(..., method='Nelder-Mead')` | scipy's Nelder-Mead (`adaptive=False`) | reflection 1, expansion 2, contraction 1/2, shrink 1/2 | GPU and CPU, same body |
 
-`minimize` takes a BUILT-IN objective family by name (`optimize/objective_body.mojo`: rosenbrock, quadratic,
+`minimize` takes a BUILT-IN objective family by name (`src/optimize/objective_body.mojo`: rosenbrock, quadratic,
 least_squares, logistic); a Python callable is refused, never called. Every array argument may carry a leading batch
 axis; an argument without it is shared by the batch (stride 0). QP, PDLP and the minimizers compute in float32; the
 simplex method in float64.
@@ -44,7 +44,7 @@ simplex method in float64.
 | M5 | Nelder-Mead centroid | the n best vertices summed ascending, times 1/n |
 
 Every product is the pinned `_nd_mul` (never fused), every sum an ascending fold, square root, exp and log the
-certified seams of `checks/numerics.mojo`. Bits change: none against older code (the family is new); the device and
+certified seams of `src/checks/numerics.mojo`. Bits change: none against older code (the family is new); the device and
 host columns write the same words by construction (one body, the same folds).
 
 Growth of a one-bit difference (the plan's column): "flips a decision" for every row above. Bland's rule makes the
@@ -70,10 +70,10 @@ simplex vertex a pure function of the data and the words (no pricing heuristic r
 - Portfolio construction (scope item 4): mean-variance with constraints and minimum variance (a door that forms
   P = Sigma, q = -lambda mu, A = [1'; I; constraint rows] and calls `OPT_OP_QP`), risk parity (a new body: Newton on
   the risk-budget equations, one thread per portfolio), Black-Litterman (closed form: one small Cholesky solve per
-  portfolio, `optimize/linalg_body.mojo`), Ledoit-Wolf shrinkage (a new body: the sample covariance and the
+  portfolio, `src/optimize/linalg_body.mojo`), Ledoit-Wolf shrinkage (a new body: the sample covariance and the
   shrinkage intensity as ascending folds; scikit-learn's `ledoit_wolf` names).
 - `minimize` over a `mojolearn.ops` Program (value and gradient by the program's native vjp): an adapter file
-  `optimize/program_objective.mojo` behind the same `opt_objective` interface once the ops Program exposes a
+  `src/optimize/program_objective.mojo` behind the same `opt_objective` interface once the ops Program exposes a
   native, GIL-free value-and-gradient entry to another family.
 - L-BFGS-B bounds (the generalized Cauchy point and subspace minimization), trust-region and SLSQP minimizers.
 - Block forms of one large QP / LP (a block of threads per problem) for single big problems.

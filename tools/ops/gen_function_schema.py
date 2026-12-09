@@ -60,12 +60,13 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-FUNCTION_DIR = REPO / "core" / "schema" / "functions"
-MOJO_OUT = REPO / "core" / "function_schema_table.mojo"
-C_OUT = REPO / "capi" / "mojolearn_functions.h"
-CONFORMANCE_OUT = REPO / "capi" / "tests" / "function_conformance.json"
-CASES_DIR = REPO / "capi" / "tests"
-CASES_OUT = REPO / "capi" / "tests" / "function_conformance.h"
+SRC = REPO / "src"  # the Mojo import root (2026-12-09): the schema, the outputs and the refs it reads are under it
+FUNCTION_DIR = SRC / "core" / "schema" / "functions"
+MOJO_OUT = SRC / "core" / "function_schema_table.mojo"
+C_OUT = SRC / "capi" / "mojolearn_functions.h"
+CONFORMANCE_OUT = SRC / "capi" / "tests" / "function_conformance.json"
+CASES_DIR = SRC / "capi" / "tests"
+CASES_OUT = SRC / "capi" / "tests" / "function_conformance.h"
 
 # ---- RULE ZERO: the allow-lists (spec 4.3 with F0's call layout)
 
@@ -724,7 +725,7 @@ def check_function(gen, f):
         fx = f["fixture"]
         if not isinstance(fx, str) or not re.match(r"^checks/oracle_fixtures/[A-Za-z0-9_./-]+$", fx):
             gen.problem(where, "fixture is the oracle fixture's path, checks/oracle_fixtures/<family>/<name>.oracle")
-        elif not (REPO / fx).exists():
+        elif not (SRC / fx).exists():
             gen.problem(where, "fixture %s does not exist (leave \"fixture\" out: the case owes one)" % fx)
     if "conformance" in f:
         check_conformance(gen, f, where)
@@ -847,7 +848,7 @@ def _imports(path):
     """The repo files a .mojo file imports from (`from a.b import ...` -> a/b.mojo), one level."""
     out = []
     for m in re.finditer(r"^from ([a-z_][a-z0-9_.]*) import", path.read_text(), re.M):
-        cand = REPO / (m.group(1).replace(".", "/") + ".mojo")
+        cand = SRC / (m.group(1).replace(".", "/") + ".mojo")
         if cand.exists():
             out.append(cand)
     return out
@@ -858,7 +859,7 @@ def entry_facts(refs, table):
     ABI comptime holds `table`, read from the entry files and the files they import from; None when none holds it."""
     files = []
     for rel in refs:
-        path = REPO / rel
+        path = SRC / rel
         if path.exists() and path not in files:
             files.append(path)
             files += [p for p in _imports(path) if p not in files]
@@ -3281,11 +3282,11 @@ def main():
         if args.check:
             if old != text:
                 print("FUNCTIONS %s differs from core/schema/functions/*.json: run python3 "
-                      "tools/ops/gen_function_schema.py" % path.relative_to(REPO))
+                      "tools/ops/gen_function_schema.py" % path.relative_to(SRC))
                 differ += 1
         elif old != text:
             path.write_text(text)
-            print("gen_function_schema: wrote %s" % path.relative_to(REPO))
+            print("gen_function_schema: wrote %s" % path.relative_to(SRC))
     print("gen_function_schema: %d functions, %d files differ, %d command-line problems" % (len(functions), differ,
                                                                                           len(drift)))
     return 1 if differ or drift else 0

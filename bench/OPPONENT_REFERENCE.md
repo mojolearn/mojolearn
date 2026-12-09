@@ -349,7 +349,7 @@ identical-vs-opponent row; the rest measure launch overhead.
 kNN and UMAP, cuML 26.08.00, cupy 14.2.0, CUDA runtime 12.9, 2026-09-09,
 worktree branch lane/knn-identical,
 `bench/results/knn/2026-09-09-h100-identical-defaults/ref/summary.json` and
-`umap/` (7 rounds). "request" includes host transfers, "device" excludes
+`src/umap/` (7 rounds). "request" includes host transfers, "device" excludes
 them. k=10 and k=15 are separate rows; do not substitute one for the other.
 
 | index | queries | k | cuML brute NearestNeighbors request | cuML device | Historical Sep10 request | Historical Sep10 device | historical request ratio |
@@ -816,7 +816,7 @@ structural attempts to stop materializing the `n_query x n_train` log-kernel
 matrix were built, gated bit-for-bit and MEASURED SLOWER than the matrix they
 delete: a fully fused pass (109.8 ms against 36.9 ms of device entry at
 d = 220) and a train-major matrix layout (the serial fold 37.74 ms against
-9.48 ms). Both stay as opt-in arms with their numbers; `kde/README.md` carries
+9.48 ms). Both stay as opt-in arms with their numbers; `src/kde/README.md` carries
 the stage split that explains them, including that the matrix WRITE is only
 ~1.5 ms of the 36.9 ms device entry while the per-cell distance arithmetic is
 25.0 ms.
@@ -1581,12 +1581,12 @@ The greedy searcher's binary, half-byte and hist_2 5-/6-bit histogram kernels
 peeled a partition's head and tail with a loop that gave threads at or past
 128 or 256 of a 512-thread block no trip, so part of the block skipped a
 threadgroup barrier that only the 64-lane AMD column issues
-(`gbdt/methods/greedy_subsets_searcher/kernel/lane_sync.mojo`). Taxi and
+(`src/gbdt/methods/greedy_subsets_searcher/kernel/lane_sync.mojo`). Taxi and
 Istella-S have low-cardinality columns that land in those kernels; the
 128-border float fixtures do not. Verified on a Hot Aisle MI300X (VF, gfx942,
 8 cores, ROCm 6.4.1 userland on a 7.2.4 host) with the same source built with
 and without the fix: identity_break 36/36 gbdt cells equal to the H100 with it
-(32/36, `ties` MOVED, without); `checks/gbdt_sub_byte_identity_check.py` 16/16
+(32/36, `ties` MOVED, without); `src/checks/gbdt_sub_byte_identity_check.py` 16/16
 with it (0/16 without, and restoring one kernel file at a time failed exactly
 that file's fixtures); taxi 1M symmetric hash 90c3558501933f47 in 10 of 10
 rounds with logloss 0.525735 / AUC 0.619460, equal to the H100 cell of the same
@@ -1602,8 +1602,8 @@ histogram launchers split each part's documents `multiplier` ways (a count
 derived from the column's multiprocessor count) and every document block
 added its partial histogram into the same float cell in completion order,
 so the cells jittered and a near-tied split could flip. In the deterministic
-and identical tiers the multiplier is now 1 (`checks/kernel_matrix.mojo::pointwise_doc_split_for`),
-gated by `checks/pointwise_identical_multiplier_check.mojo` (896 grids,
+and identical tiers the multiplier is now 1 (`src/checks/kernel_matrix.mojo::pointwise_doc_split_for`),
+gated by `src/checks/pointwise_identical_multiplier_check.mojo` (896 grids,
 55,290 cells bit-equal; it fails with the old multiplier). Verified on an
 H100 (three fits in one process trace-identical on Istella 1M and two
 synthetic fixtures), on a Hot Aisle MI300X (the check, and pointwise and
@@ -2492,7 +2492,7 @@ quality by 0.018 AUC.
 
 THE DECODE BUG THIS EXPOSED, and the refusal that caught it.
 `bench/speed/forest_speed_arm.py` cannot fit criteo on our arm at all as the
-loader first shipped: `gbdt/train.mojo:1231` refuses by name,
+loader first shipped: `src/gbdt/train.mojo:1231` refuses by name,
 
     cat_features column 13 is not densely coded: category 1 is absent from 0..621909
 
@@ -2556,7 +2556,7 @@ The bands do not overlap, a 2.1% separation, quality hashes identical
 
 THIS IS NOT REPORTED AS A 2634 RESULT, because the run never observed whether
 the branch under test executed. 2634 gates on
-`len(dependent_configs) > 0 and ctr_prep_wanted` (`gbdt/train.mojo`), where
+`len(dependent_configs) > 0 and ctr_prep_wanted` (`src/gbdt/train.mojo`), where
 `dependent_configs` holds only PERMUTATION-DEPENDENT CTR types. Nothing in the
 logs records `dependent_configs`, the target borders or the binarized target,
 so if that list is empty on criteo then NEITHER build built the prep and the
@@ -2570,7 +2570,7 @@ marker from the fit, then re-run this A/B. The purpose-built probe
 density refusal -- so it has never priced 2634 either.
 
 **HALF OF THAT IS NOW DONE (2026-09-12, lane harness-honesty): THE MARKER
-EXISTS, THE RE-RUN IS STILL OWED.** `gbdt/train.mojo` prints, once per fit
+EXISTS, THE RE-RUN IS STILL OWED.** `src/gbdt/train.mojo` prints, once per fit
 under `MOJOLEARN_CTR_TRACE=1`, every term of the gate and what the prep
 produced:
 

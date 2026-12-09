@@ -689,7 +689,7 @@ def probe(binary, lane):
     if declared is None:
         raise SystemExit(
             "classical_ladder_arm: %s printed no FLADDER-PROBE line. Build it "
-            "with `pixi run mojo build -I . -o <path> "
+            "with `pixi run mojo build -I . -I src -o <path> "
             "bench/speed/classical_ladder_main.mojo` first.\nstderr:\n%s"
             % (binary, proc.stderr))
     if declared != LADDER[lane]:

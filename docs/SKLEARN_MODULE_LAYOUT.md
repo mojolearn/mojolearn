@@ -2,7 +2,7 @@
 
 `from sklearn.<module> import <Name>` becomes `from mojolearn.<module> import <Name>`.
 The public submodules each estimator is importable from are schema data,
-`core/schema/layout/public_modules.json`; `tools/ops/gen_member_schema.py` carries them into
+`src/core/schema/layout/public_modules.json`; `tools/ops/gen_member_schema.py` carries them into
 the manifest's `"modules"` and `tools/ops/gen_adapters.py` into the Python adapter, which
 registers every submodule at import. Among them are the scikit-learn modules below:
 

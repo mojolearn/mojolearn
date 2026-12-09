@@ -97,14 +97,14 @@ fresh_worktree() {
 }
 
 echo "publish_sites: $( [ "$DRY" = 1 ] && echo DRY RUN, no deploy || echo build and deploy ); logs in $LOGS"
-step fetch-mojolearn fresh_worktree "$ML_REPO" "$ML_WT" docs-site python_capi capi
+step fetch-mojolearn fresh_worktree "$ML_REPO" "$ML_WT" docs-site python_capi src/capi
 step fetch-org fresh_worktree "$ORG_REPO" "$ORG_WT"
 ML_SHA="$(git -C "$ML_WT" rev-parse HEAD)"
 ORG_SHA="$(git -C "$ORG_WT" rev-parse HEAD)"
 echo "   mojolearn     origin/main $ML_SHA"
 echo "   mojolearn.org origin/main $ORG_SHA"
 
-REPO_VERSION="$(git -C "$ML_WT" show "$ML_SHA:capi/VERSION.txt" 2>/dev/null | tr -d '[:space:]')"
+REPO_VERSION="$(git -C "$ML_WT" show "$ML_SHA:src/capi/VERSION.txt" 2>/dev/null | tr -d '[:space:]')"
 if [ -n "$WHEEL_DIR" ]; then
   # The one version of the mojolearn / mojolearn-core wheels in the directory (file names keep a +local part).
   VERSIONS="$(find "$WHEEL_DIR" -maxdepth 1 -name '*.whl' -exec basename {} \; \

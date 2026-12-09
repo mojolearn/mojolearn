@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adapter_templates import go_template, mojo_template, r_template  # noqa: E402
 
 CASES = ROOT / "tests/xlang_identity/cases/cases.json"
-MANIFEST = ROOT / "capi/mojolearn_api.json"
+MANIFEST = ROOT / "src/capi/mojolearn_api.json"  # under the import root src/ (2026-12-09)
 BASE = ROOT / "tests/xlang_identity"
 OUTS = {
     "c": BASE / "c/cases_generated.h",
@@ -375,7 +375,7 @@ def mojo_text(spec, estimators):
     arrays = spec["arrays"]
     used = sorted({c["estimator"] for c in spec["cases"]})
     L = ["# SPDX-License-Identifier: Apache-2.0", "# %s" % HEADER,
-         "# Imported by tests/xlang_identity/mojo/run_cases.mojo (built with -I . -I tests/xlang_identity/mojo).", "",
+         "# Imported by tests/xlang_identity/mojo/run_cases.mojo (built with -I src -I . -I tests/xlang_identity/mojo).", "",
          "from mojo_api.member import Value",
          "from mojo_api.estimators_generated import %s" % ", ".join(used),
          "from xl_io import read_f32, read_i32, put", "",

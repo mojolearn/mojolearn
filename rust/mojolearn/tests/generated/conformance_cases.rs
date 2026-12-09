@@ -6208,9 +6208,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "vocab_size", value: CaseValue::Int(0), stage: "", text: "ValueError: mojolearn: vocab_size must be a positive int" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/lm_corpus_public_native_door.mojo:76-82 (`_positive`: vocab_size below 1)", values: &[("corpus", CaseValue::Str("checks/oracle_fixtures/tokenizer_lm1/corpus.txt")), ("vocab_size", CaseValue::Int(0))], arrays: &[], expect: &[], refusal: Some("ValueError: mojolearn: vocab_size must be a positive int") },
-            FnCase { source: "bindings/lm_corpus_public_native_door.mojo:179-180 (vocab='bytes')", values: &[("corpus", CaseValue::Str("checks/oracle_fixtures/tokenizer_lm1/corpus.txt")), ("vocab", CaseValue::Str("bytes"))], arrays: &[], expect: &[], refusal: Some("ValueError: mojolearn: byte training has no vocabulary to prepare; use the byte schedule instead of lm_corpus.prepare") },
-            FnCase { source: "checks/oracle_fixtures/tokenizer_lm1 (the committed vocabulary over the committed corpus; the cache under build/)", values: &[("corpus", CaseValue::Str("checks/oracle_fixtures/tokenizer_lm1/corpus.txt")), ("vocab", CaseValue::Str("checks/oracle_fixtures/tokenizer_lm1/ranks.tsv")), ("cache_dir", CaseValue::Str("build/capi/lm1-cache"))], arrays: &[], expect: &[], refusal: None },
+            FnCase { source: "bindings/lm_corpus_public_native_door.mojo:76-82 (`_positive`: vocab_size below 1)", values: &[("corpus", CaseValue::Str("src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt")), ("vocab_size", CaseValue::Int(0))], arrays: &[], expect: &[], refusal: Some("ValueError: mojolearn: vocab_size must be a positive int") },
+            FnCase { source: "bindings/lm_corpus_public_native_door.mojo:179-180 (vocab='bytes')", values: &[("corpus", CaseValue::Str("src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt")), ("vocab", CaseValue::Str("bytes"))], arrays: &[], expect: &[], refusal: Some("ValueError: mojolearn: byte training has no vocabulary to prepare; use the byte schedule instead of lm_corpus.prepare") },
+            FnCase { source: "checks/oracle_fixtures/tokenizer_lm1 (the committed vocabulary over the committed corpus; the cache under build/)", values: &[("corpus", CaseValue::Str("src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt")), ("vocab", CaseValue::Str("src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv")), ("cache_dir", CaseValue::Str("build/capi/lm1-cache"))], arrays: &[], expect: &[], refusal: None },
         ],
     },
     FunctionCase {
@@ -6234,7 +6234,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "vocabulary", value: CaseValue::Int(3), stage: "", text: "TypeError: vocabulary must be a rank file path, an (encoder_json, vocab_bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/lm_corpus_public_native_door.mojo:650-653 and :526-530: the rank file loads, then a record without a vocabulary identity is refused", values: &[("model", CaseValue::Str("{}")), ("vocabulary", CaseValue::Str("checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"))], arrays: &[], expect: &[], refusal: Some("ValueError: mojolearn: this model carries no vocabulary identity (a byte model, or trained without lm_corpus); there is nothing to check a tokenizer against") },
+            FnCase { source: "bindings/lm_corpus_public_native_door.mojo:650-653 and :526-530: the rank file loads, then a record without a vocabulary identity is refused", values: &[("model", CaseValue::Str("{}")), ("vocabulary", CaseValue::Str("src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"))], arrays: &[], expect: &[], refusal: Some("ValueError: mojolearn: this model carries no vocabulary identity (a byte model, or trained without lm_corpus); there is nothing to check a tokenizer against") },
         ],
     },
     FunctionCase {

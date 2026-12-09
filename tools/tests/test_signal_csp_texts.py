@@ -11,10 +11,10 @@ import re
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-TEXTS = ROOT / "checks" / "oracle_fixtures" / "signal_csp_refusal_texts.json"
-SCHEMA = ROOT / "core" / "schema" / "csp.json"
-MEMBER = ROOT / "signal" / "csp_member.mojo"
-CSP_SOURCE = ROOT / "signal" / "csp.mojo"
+TEXTS = ROOT / "src" / "checks" / "oracle_fixtures" / "signal_csp_refusal_texts.json"
+SCHEMA = ROOT / "src" / "core" / "schema" / "csp.json"
+MEMBER = ROOT / "src" / "signal" / "csp_member.mojo"
+CSP_SOURCE = ROOT / "src" / "signal" / "csp.mojo"
 
 
 def _captured():

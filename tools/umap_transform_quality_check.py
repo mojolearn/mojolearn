@@ -148,7 +148,7 @@ def main():
     parser.add_argument("--mode", choices=("fast", "identical"), required=True)
     parser.add_argument("--device", required=True, help="Actual device reported by the main operator")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--source-root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--source-root", type=Path, default=Path(__file__).resolve().parents[1] / "src")
     parser.add_argument("--profile", choices=("baseline", "expanded"), default="baseline",
                         help="Expanded adds larger held-out fixtures, seeds and parameter settings")
     args = parser.parse_args()

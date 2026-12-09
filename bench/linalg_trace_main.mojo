@@ -44,7 +44,7 @@ as an INPUT to a cross-vendor identity claim it puts a float multiply
 upstream of the thing being measured. A power-of-two divisor removes it.
 
     MOJOLEARN_IDENTITY_TRACE=/tmp/gram.card MOJOLEARN_LINALG_ARM=gram \\
-        pixi run mojo run -I . bench/linalg_trace_main.mojo
+        pixi run mojo run -I . -I src bench/linalg_trace_main.mojo
 
 `tools/check_linalg_column_invariance.sh` runs the three arms across the
 APPLE, NVIDIA and AMD comptime columns and diffs the cards.

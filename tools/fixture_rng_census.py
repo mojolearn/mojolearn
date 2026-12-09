@@ -30,6 +30,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+#: the Mojo import root (2026-12-09): a file under it is named import-root-relative (GATE, CANONICAL, the gate's
+#: imports, NOT_RNG); a file outside it keeps its repository path
+SRC_DIR = "src"
 GATE = "checks/fixture_rng_gate.mojo"
 CANONICAL = "checks/fixture_rng.mojo"
 
@@ -74,6 +77,8 @@ def definitions(root: Path) -> set[tuple[str, str]]:
             if not f.endswith(".mojo"):
                 continue
             rel = os.path.relpath(os.path.join(dirpath, f), root).replace(os.sep, "/")
+            if rel.startswith(SRC_DIR + "/"):
+                rel = rel[len(SRC_DIR) + 1:]
             if rel.startswith(SKIP_PREFIXES) or rel in (GATE, CANONICAL):
                 continue
             with open(os.path.join(dirpath, f), errors="replace") as fh:
@@ -86,7 +91,7 @@ def definitions(root: Path) -> set[tuple[str, str]]:
 
 def gated(root: Path) -> set[tuple[str, str]]:
     out = set()
-    text = (root / GATE).read_text()
+    text = (root / SRC_DIR / GATE).read_text()
     for line in text.splitlines():
         m = IMPORT_RE.match(line)
         if m:
@@ -121,15 +126,15 @@ def self_test() -> int:
     guards nothing."""
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        (tmp / "checks").mkdir()
-        shutil.copy(ROOT / GATE, tmp / GATE)
+        (tmp / SRC_DIR / "checks").mkdir(parents=True)
+        shutil.copy(ROOT / SRC_DIR / GATE, tmp / SRC_DIR / GATE)
         for f, n in sorted(gated(ROOT)) + sorted(NOT_RNG):
-            p = tmp / f
+            p = tmp / SRC_DIR / f if (ROOT / SRC_DIR / f).is_file() else tmp / f
             p.parent.mkdir(parents=True, exist_ok=True)
             with open(p, "a") as fh:
                 fh.write(f"def {n}(x: UInt64) -> UInt64:\n    return x\n")
         clean = census(tmp)
-        (tmp / "checks" / "planted_new_copy.mojo").write_text(
+        (tmp / SRC_DIR / "checks" / "planted_new_copy.mojo").write_text(
             "def splitmix(x: UInt64) -> UInt64:\n    return x\n"
         )
         planted = census(tmp)

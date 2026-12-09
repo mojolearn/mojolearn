@@ -10,6 +10,9 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+#: The Mojo import root (2026-12-09, the move under src/): every source path below, the entry points of
+#: entrypoints.txt and the staged package's layout are relative to it, as the imports are.
+SRC = ROOT / "src"
 sys.path.insert(0, str(ROOT / "tools"))
 from bincache import EXTERNAL_TOP, parse_imports, resolve  # noqa: E402
 
@@ -20,13 +23,29 @@ from bincache import EXTERNAL_TOP, parse_imports, resolve  # noqa: E402
 ADAPTER_TOPS = ("capi",)
 
 
-def sources(root, entries, adapter_tops=None, generated=()):
+def rel_of(path, roots):
+    """`path` relative to the first of `roots` that holds it (a staged tree keeps that layout: `core/...` from the
+    import root src/, `bench/...` from the repository root beside it, as the one flat tree had them)."""
+    for base in roots:
+        try:
+            return path.relative_to(base)
+        except ValueError:
+            continue
+    raise ValueError(f"{path} is outside the source roots {[str(r) for r in roots]}")
+
+
+def sources(root, entries, adapter_tops=None, generated=(), also=()):
     """Resolve every local import, including parent initializers and conditional imports.
 
+    `root` is the Mojo import root (the checkout's src/ since 2026-12-09); `entries` are relative to it.
+    `also`: further import roots searched after `root`, as a compile's later `-I` (the repository root, for the few
+    checks under src/ that import bench/, which stays at the repository root). Place a returned path in a stage with
+    `rel_of(path, (root,) + tuple(also))`.
     `generated`: dotted module prefixes the caller writes into its stage itself, after this walk (the split build's
     core/split_unit_map and core/split_hooks_<unit>: never committed). An import of one is not followed and is not
     an unresolved import; every other missing module is still refused."""
     generated = tuple(generated)
+    roots = tuple(Path(r).resolve() for r in (root,) + tuple(also))
     # `adapter_tops`: the top-level trees this closure may not reach (default ADAPTER_TOPS). The C API library's own
     # build passes the set without "capi": capi/ is the root being built there, and may import core but no adapter.
     if adapter_tops is None:
@@ -35,7 +54,7 @@ def sources(root, entries, adapter_tops=None, generated=()):
     seen = set()
     while pending:
         path = pending.pop().resolve()
-        path.relative_to(root)  # refuse a dependency outside the source tree
+        rel = rel_of(path, roots)  # refuse a dependency outside the source roots
         if path in seen:
             continue
         seen.add(path)
@@ -43,13 +62,13 @@ def sources(root, entries, adapter_tops=None, generated=()):
             if generated and module.startswith(generated):
                 continue
             if module == "python" or module.startswith(("python.", "std.python")):
-                raise ValueError(f"Python runtime dependency in {path.relative_to(root)}: {module}")
+                raise ValueError(f"Python runtime dependency in {rel}: {module}")
             if module == "std" and "python" in names:
-                raise ValueError(f"Python runtime dependency in {path.relative_to(root)}: std.python")
+                raise ValueError(f"Python runtime dependency in {rel}: std.python")
             # A native closure never reaches an adapter tree (lane SPLIT, 2026-12-05): a native distribution that
             # reached it would carry adapter code.
             if module.split(".")[0] in adapter_tops:
-                raise ValueError(f"adapter dependency in {path.relative_to(root)}: {module}")
+                raise ValueError(f"adapter dependency in {rel}: {module}")
             # bincache's conservative resolver can return a parent initializer
             # even when the final module is absent. A distributor must refuse
             # that case rather than emit a package with a broken import.
@@ -60,20 +79,21 @@ def sources(root, entries, adapter_tops=None, generated=()):
                     base = base.parent
                 candidates = [base.joinpath(*module.lstrip(".").split("."))]
             else:
-                candidates = [base.joinpath(*module.split(".")) for base in (root, path.parent)]
+                candidates = [base.joinpath(*module.split(".")) for base in roots + (path.parent,)]
             if module.split(".")[0] not in EXTERNAL_TOP and not any(
                 candidate.is_dir() or candidate.with_suffix(".mojo").is_file() for candidate in candidates
             ):
-                raise ValueError(f"unresolved import in {path.relative_to(root)}: {module}")
-            found = resolve(module, names, path, [root])
+                raise ValueError(f"unresolved import in {rel}: {module}")
+            found = resolve(module, names, path, list(roots))
             if found is None:
-                raise ValueError(f"unresolved import in {path.relative_to(root)}: {module}")
+                raise ValueError(f"unresolved import in {rel}: {module}")
             pending.extend(found - seen)
         # An entry point can have parent packages even if nothing imports it.
-        for parent in path.relative_to(root).parents:
+        home = next(base for base in roots if path.is_relative_to(base))
+        for parent in rel.parents:
             if parent == Path("."):
                 continue
-            init = root / parent / "__init__.mojo"
+            init = home / parent / "__init__.mojo"
             if init.is_file() and init not in seen:
                 pending.append(init)
     return sorted(seen)
@@ -120,12 +140,16 @@ def namespace(text, path, local_roots):
 
 
 def stage(root, destination):
+    # `root` is the repository; the sources are read from its import root, root/src (entrypoints.txt lists
+    # import-root-relative modules).
+    src = root / "src"
     # Refuse an existing directory: stale sources must never enter a new artifact.
     destination.mkdir(parents=True, exist_ok=False)
     entries = [line.strip() for line in (root / "packaging/native/entrypoints.txt").read_text().splitlines()
                if line.strip() and not line.lstrip().startswith("#")]
-    paths = sources(root, entries)
-    local_roots = {path.relative_to(root).parts[0] for path in paths}
+    roots = (src, root)  # bench/ (imported by a few checks) stays at the repository root
+    paths = sources(src, entries, also=(root,))
+    local_roots = {rel_of(path, roots).parts[0] for path in paths}
     records = []
     package = destination / "mojolearn"
     package.mkdir()
@@ -137,7 +161,7 @@ def stage(root, destination):
         'from .checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST\n'
     )
     for path in paths:
-        rel = path.relative_to(root)
+        rel = rel_of(path, roots)
         original = path.read_text()
         relocated = namespace(original, rel, local_roots)
         if rel == Path("core/package_profile.mojo"):

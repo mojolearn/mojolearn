@@ -388,7 +388,9 @@ def script_plan(repo, script, args):
         if (repo / ref).is_file():
             shells.append(repo / ref)
     joined = text.replace("\\\n", " ")
-    roots, incs = [], {repo}
+    # the import roots: src/ (the Mojo import root, 2026-12-09) and the repository root (bench/ stays there and a few
+    # src/ modules import bench.*); a module resolves against both, as the compile line's -I roots do
+    roots, incs = [], {repo / "src", repo}
     for line in joined.splitlines():
         s = line.strip()
         if s.startswith("#") or "mojo build" not in s:
@@ -539,10 +541,10 @@ ALWAYS_KEYED_ENV = ("MOJOLEARN_BUILD_PIXI_ENV",)
 #: Build-time generated sources -> (generator directory, tracked pin). The same
 #: table as tools/generated_sources.py GENERATED/GENERATOR_DIRS (a test holds
 #: them equal); repeated here so this file stays stdlib-only on a box overlay.
-GENERATED_SOURCES = {"tokenizer/impl/unicode_table_generated.mojo":
-                     ("tokenizer/tools", "tokenizer/impl/unicode_class.mojo"),
-                     "core/archive_unicode_names_generated.mojo":
-                     ("tools/gen_archive_unicode.py", "core/native_archive_unicode_names.mojo")}
+GENERATED_SOURCES = {"src/tokenizer/impl/unicode_table_generated.mojo":
+                     ("src/tokenizer/tools", "src/tokenizer/impl/unicode_class.mojo"),
+                     "src/core/archive_unicode_names_generated.mojo":
+                     ("tools/gen_archive_unicode.py", "src/core/native_archive_unicode_names.mojo")}
 _DIR_REF_RE = re.compile(r"\)\"?/([\w.-]+\.(?:sh|py))\b")
 _VAR_RE = re.compile(r"MOJOLEARN_(?:[A-Za-z0-9_]|\$\{?[A-Za-z_]\w*\}?|\$\([^)]*\))*")
 _GENERATOR_SKIP = (".pyc", ".pyo", ".swp", ".swo", ".tmp", ".orig", ".rej", "~")
@@ -785,7 +787,7 @@ _REVISION_TREES = {}
 
 def revision_tree(root, revision):
     """A temporary directory holding the build inputs of one committed revision
-    (every .mojo file, tokenizer/, tools/, pixi.toml, pixi.lock), extracted
+    (every .mojo file, src/tokenizer/, tools/, pixi.toml, pixi.lock), extracted
     once per process from `git archive`; never a checkout. Verifiers of
     closure-v2 keys recompute source/inputs from it."""
     memo = (str(Path(root).resolve()), revision)
@@ -798,7 +800,7 @@ def revision_tree(root, revision):
         for member in archive:
             name = member.name
             if member.isfile() and ".." not in name.split("/") and (
-                    name.endswith(".mojo") or name.startswith(("tokenizer/", "tools/"))
+                    name.endswith(".mojo") or name.startswith(("src/tokenizer/", "tools/"))
                     or name in ("pixi.toml", "pixi.lock")):
                 archive.extract(member, dest, filter="data")
     err = proc.stderr.read().decode(errors="replace")
@@ -1513,7 +1515,7 @@ def local_inputs(repo, script):
     """sha256 over every shell or Python file the build script names on a
     line that is not a comment, followed through the shell files it names
     (so a script pulls in the builder and the generator the builder runs),
-    plus the whole directory of any generator under tokenizer/tools/, whose
+    plus the whole directory of any generator under src/tokenizer/tools/, whose
     output is compiled in. Wider than the R2 key's `tools/*.sh` references on
     purpose: a script, helper or generator named by ANY path is keyed,
     whatever the spelling of the call."""
@@ -1537,8 +1539,8 @@ def local_inputs(repo, script):
                         cand = cand.resolve()
                         if cand.is_relative_to(repo):
                             todo.append(cand)
-                            if (repo / "tokenizer" / "tools") in cand.parents:
-                                files.update(p.resolve() for p in (repo / "tokenizer" / "tools").rglob("*")
+                            if (repo / "src" / "tokenizer" / "tools") in cand.parents:
+                                files.update(p.resolve() for p in (repo / "src" / "tokenizer" / "tools").rglob("*")
                                              if p.is_file())
     h = hashlib.sha256()
     rels = sorted(os.path.relpath(p, repo) for p in files)
@@ -1973,7 +1975,7 @@ def cmd_build(argv, environ=None):
             print("BINCACHE skipped %s (not in this shard)" % me)
             return 0
     source_root = Path(script).resolve().parent.parent
-    if (source_root / "core/native_archive_unicode_names.mojo").is_file():
+    if (source_root / "src/core/native_archive_unicode_names.mojo").is_file():
         # A cache hit skips the compiler script, so prepare generated inputs
         # before cache admission too. The shared preparer reuses exact verified
         # bytes, serializes writers per output and retains complete evidence.

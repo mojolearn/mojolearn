@@ -5,7 +5,7 @@
 at a size a user would actually run.
 
     MOJOLEARN_LADDER_LANE=gmm \\
-        pixi run mojo build -I . -o build/classical_ladder \\
+        pixi run mojo build -I . -I src -o build/classical_ladder \\
         bench/speed/classical_ladder_main.mojo
 
 ONE LANE PER INVOCATION. There is no all-lanes mode and there will not be

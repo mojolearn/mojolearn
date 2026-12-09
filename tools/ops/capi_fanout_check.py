@@ -220,14 +220,15 @@ def main():
     args = ap.parse_args()
 
     repo = Path(".").resolve()
-    if not (repo / ROOT_MODULE).is_file():
+    src = repo / "src"  # the Mojo import root (2026-12-09): ROOT_MODULE and the staged tree are relative to it
+    if not (src / ROOT_MODULE).is_file():
         sys.exit("capi_fanout_check: run it in the checkout (no %s here)" % ROOT_MODULE)
     out_dir = Path(args.out or ("build/capi_fanout/" + args.target)).resolve()
 
     flags = subprocess.run(["bash", "tools/ops/capi_build.sh", "--target", args.target, "--mode", args.mode,
                             "--print-flags"], check=True, capture_output=True, text=True).stdout.split()
     # the generated sources capi_build.sh writes before it stages (serial by nature: two small files, seconds)
-    subprocess.run(["sh", "tokenizer/tools/gen_unicode_table.sh"], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["sh", "src/tokenizer/tools/gen_unicode_table.sh"], check=True, stdout=subprocess.DEVNULL)
     subprocess.run([sys.executable, "tools/ops/embed_model_catalog.py"], check=True, stdout=subprocess.DEVNULL)
 
     sys.path.insert(0, str(repo / "packaging" / "native"))
@@ -235,9 +236,9 @@ def main():
 
     tree = Path(tempfile.mkdtemp(prefix="capi_fanout_"))
     try:
-        paths = stage.sources(repo, [ROOT_MODULE], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"})
+        paths = stage.sources(src, [ROOT_MODULE], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"}, also=(repo,))
         for p in paths:
-            rel = p.relative_to(repo)
+            rel = stage.rel_of(p, (src, repo))
             (tree / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(p, tree / rel)
         units, closure, hubs = units_to_depth(tree, tree / ROOT_MODULE, args.depth, args.hub_fraction)

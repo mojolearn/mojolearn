@@ -18,6 +18,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"  # the Mojo import root (2026-12-09): the modules below resolve against it
 ROOTS = ("transformer.session_native_dispatch", "transformer.transformer_block_session", "core.native_descriptor_abi",
          "core.native_descriptor_call", "training.native_primitive_dispatch",
          "mamba.native_state_dispatch", "transformer.native_lm_resident_dispatch",
@@ -44,7 +45,8 @@ def unbuilt_generated(problems, root=ROOT):
         from generated_sources import GENERATED
     finally:
         sys.path.pop(0)
-    registered = {rel[:-len(".mojo")].replace("/", "."): rel for rel in GENERATED}
+    # GENERATED names repository paths (src/...); a module name is import-root-relative
+    registered = {rel[len("src/"):-len(".mojo")].replace("/", "."): rel for rel in GENERATED if rel.startswith("src/")}
     return [(chain, reason) for chain, reason in problems
             if reason == "unresolved local dependency" and chain[-1] in registered
             and not (root / registered[chain[-1]]).exists()
@@ -64,7 +66,7 @@ def local_file(root, module):
     return None
 
 
-def audit(root=ROOT, roots=ROOTS, *, require_native_only=False):
+def audit(root=SRC, roots=ROOTS, *, require_native_only=False):
     queue = [(module, (module,)) for module in roots]
     seen, violations = set(), []
     while queue:

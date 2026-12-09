@@ -18,7 +18,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
-from support import ROOT, LIBRARY_MODE, LIBRARY_TARGET, card as load_card
+from support import ROOT, LIBRARY_MODE, LIBRARY_TARGET, card as load_card, source_path
 import capi_ab_arm
 
 
@@ -53,8 +53,8 @@ def main():
     for check in card.get('variant_native_checks',{}).get(a.variant,card.get('native_checks',[])):
         destination=a.output/check['name']
         # the C library's own column flags with the candidate's defines (capi_build.sh --print-flags)
-        command=['pixi','run','mojo','build','-j','1',*capi_ab_arm.column_flags(candidate,target=LIBRARY_TARGET,mode=LIBRARY_MODE),'-I','.']
-        command.extend([check['source'],'-o',str(destination)])
+        command=['pixi','run','mojo','build','-j','1',*capi_ab_arm.column_flags(candidate,target=LIBRARY_TARGET,mode=LIBRARY_MODE),'-I','.','-I','src']
+        command.extend([source_path(check['source']),'-o',str(destination)])
         with destination.with_suffix('.build.log').open('x') as stream:
             rc=subprocess.run(['bash',str(capi_ab_arm.SLOT)]+command,cwd=ROOT,env=capi_ab_arm.build_env(LIBRARY_MODE),stdout=stream,stderr=subprocess.STDOUT).returncode
         if rc or not destination.is_file():raise RuntimeError('native prerequisite build failed rc='+str(rc)+' log='+str(destination.with_suffix('.build.log')))

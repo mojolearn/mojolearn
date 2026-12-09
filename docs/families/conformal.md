@@ -31,7 +31,7 @@ n_confidence_levels)` as uint8 0 / 1 (the package's Array has no bool dtype; `.a
 The host cores, float64, every installation; `device="gpu"` is refused by name (the plan row is a CPU method; the
 cost is the user's model). Every lane is one-sided (missing its GPU side). Row-independent loops (scores, bounds,
 sets, label coding, fold placement, metrics) run across the cores through `host_parallelize`; sorts are the
-parallel stable sort `core/host_sort64.mojo`; CV+ ranks each test row in its own task. Adaptive conformal inference
+parallel stable sort `src/core/host_sort64.mojo`; CV+ ranks each test row in its own task. Adaptive conformal inference
 is sequential by nature (each step's level reads the previous step's miss); its residual sort is parallel and each
 step reads a Fenwick tree in O(log n). The wrappers' fold models are fitted one after another, each fit running
 across the cores inside the estimator.
@@ -92,8 +92,8 @@ explicitly to MAPIE as index pairs from `conformal_folds`, RAPS with `size_raps`
 `np.quantile(..., method="higher")` level `ceil((n + 1) c) / n` rounds to another index (report those rows). Cost:
 the conformal step alone (the estimator excluded) at n = 10^4 .. 10^6 calibration rows.
 
-## Verification lanes (the core verify, core/schema/verify_lanes.d/G7.json; the old tools/identity_lanes/conformal.py and bindings/lane_tests/conformal.json are deleted)
+## Verification lanes (the core verify, src/core/schema/verify_lanes.d/G7.json; the old tools/identity_lanes/conformal.py and bindings/lane_tests/conformal.json are deleted)
 
 `fn-conformal-split-regression`, `fn-conformal-split-classification`, `fn-conformal-cross`, `fn-conformal-cqr`,
 `fn-conformal-aci` (conformal), `fn-conformal-split-estimators` (conformal + linear). Sabotage patches:
-`conformal/sabotage/*.patch` (rows in `tools/identity_lanes/coverage_sabotage.tsv`).
+`src/conformal/sabotage/*.patch` (rows in `tools/identity_lanes/coverage_sabotage.tsv`).

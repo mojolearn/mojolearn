@@ -17,7 +17,7 @@ logits = model.logits(ids, lengths=[32, 5, 17])  # ragged, right-padded rows; pa
 
 There is no new arithmetic. The CPU forward calls the host FP32 oracles that
 the Metal, CUDA and HIP kernels are gated against bit for bit, in the order
-`training/byte_lm.mojo::_byte_forward_loss` launches those kernels.
+`src/training/byte_lm.mojo::_byte_forward_loss` launches those kernels.
 
 | stage | CPU (this path) | GPU kernel it mirrors |
 |---|---|---|
@@ -29,7 +29,7 @@ the Metal, CUDA and HIP kernels are gated against bit for bit, in the order
 That composition is a prediction until the gate below runs on a CPU.
 
 The threaded path (DEVIATIONS 2616 and 2640) computes the same numbers through
-host kernels in `training/byte_lm_host_kernels.mojo`. Each kernel performs the
+host kernels in `src/training/byte_lm_host_kernels.mojo`. Each kernel performs the
 operations its oracle performs, on the same operands, in the same order for
 every output value, and changes only what surrounds that arithmetic. There is no
 allocation per GEMM cell. Operands are flushed and packed once per call. The
@@ -70,7 +70,7 @@ order, inside the GEMM kernel on the threaded path. The verify run on that build
 must find a mismatch.
 
 Two Mojo programs check the kernels where the verify's lanes cannot reach.
-`training/checks/byte_lm_host_kernels_check.mojo` compares every kernel with
+`src/training/checks/byte_lm_host_kernels_check.mojo` compares every kernel with
 its oracle by bits. It covers GEMM shapes with scalar tails, eight-chain groups
 and two or three leaves, rows split across calls, and the reversed fold. It
 exercises the deferred flush's fallback both forced and triggered by planted
@@ -78,7 +78,7 @@ subnormal accumulators, with a self test that the plants would expose a missing
 flush. It checks the free-shape maximum against both scalar folds on 20000
 planted rows (signed zeros, subnormals, infinities, quiet and signaling NaNs),
 and RMS norm, RoPE, whole blocks at head_dim 8 and 6 and the loss at vocab 256
-and 300. `training/checks/byte_lm_host_exp_check.mojo` compares the lane-wise
+and 300. `src/training/checks/byte_lm_host_exp_check.mojo` compares the lane-wise
 exponential and SiLU with the scalar seams on all 4294967296 Float32 bit
 patterns. The lanes pass NaNs through by an integer select, as the scalar seams return
 signaling NaNs unchanged.
@@ -92,6 +92,6 @@ rows come only from a report that names the CPU. Locally, from the repository
 root (the checks build on their own; no library is needed):
 
 ```sh
-pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/byte_lm_host_kernels_check.mojo -o kernels_check && ./kernels_check
-pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/byte_lm_host_exp_check.mojo -o exp_check && ./exp_check
+pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src src/training/checks/byte_lm_host_kernels_check.mojo -o kernels_check && ./kernels_check
+pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src src/training/checks/byte_lm_host_exp_check.mojo -o exp_check && ./exp_check
 ```

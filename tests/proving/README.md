@@ -96,10 +96,10 @@ shards). Their two `_OFF` build arms (`MOJOLEARN_MSEL_MEMBER_UNITS_OFF`, `MOJOLE
   `checks/native_tests/iforest_forest_export.mojo`, `checks/native_tests/causal_owner.mojo`,
   `checks/native_tests/fitted_digest_suite.mojo`, `checks/forest_inference_model.mojo`,
   `checks/device_context_concurrent_repro.mojo`, `tests/boundary/forest_export_protocol.mojo`, native checks
-  `transport_frame`, `msel_helpers_entry`, `prep_entry_table`: `pixi run mojo run -I . <file>` on the CPU box.
+  `transport_frame`, `msel_helpers_entry`, `prep_entry_table`: `pixi run mojo run -I src -I . <file>` on the CPU box (a file above under src/ is named relative to src/: run it as src/<file>).
 - GBDT host vs device (byte-for-byte model text): `pixi run check-native-gpu gbdt_tree_ctr_host_check`,
   `ordered_ctr_device_check`, `gbdt_ordered_ctr_host_check`, `gbdt_tree_ctr_check`; host checks
-  `pixi run mojo run -I . gbdt/checks/<name>_host_check.mojo` for every family (gbdt-host-par rounds 1-4),
+  `pixi run mojo run -I src -I . src/gbdt/checks/<name>_host_check.mojo` for every family (gbdt-host-par rounds 1-4),
   `gbdt/checks/category_map_check_main.mojo`, `combination_map_check_main.mojo`, `tree_ctr_check_main.mojo`,
   `checks/model_io_check.mojo`, `checks/ctr_apply_check.mojo`, `core/host_parallel_check.mojo`,
   `training/checks/byte_lm_optimizer_bits_check.mojo`; the nested-parallel reproducer of gbdt-host-par round 2.

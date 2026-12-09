@@ -50,7 +50,7 @@ Two mechanisms, because the lanes divide into two kinds.
    first edit. Instead the Mojo driver dumps its inputs:
 
        MOJOLEARN_SPEED_DUMP=/tmp/speedfix MOJOLEARN_SPEED_LANE=kde \\
-           pixi run mojo run -I . bench/speed/classical_speed_main.mojo
+           pixi run mojo run -I src -I . bench/speed/classical_speed_main.mojo
 
    and this file reads `/tmp/speedfix/<lane>.fixture`. Floats travel as their
    BITS, never as decimals, because `String(Float32)` does not round trip in
@@ -337,7 +337,7 @@ class Fixture:
         if not os.path.exists(self.path):
             raise RuntimeError(
                 "no fixture dump at %s. Run: MOJOLEARN_SPEED_DUMP=%s "
-                "MOJOLEARN_SPEED_LANE=%s pixi run mojo run -j 1 -I . "
+                "MOJOLEARN_SPEED_LANE=%s pixi run mojo run -j 1 -I src -I . "
                 "bench/speed/classical_speed_main.mojo" % (self.path, d, lane))
         self.params = {}
         self.arrays = {}

@@ -23,6 +23,8 @@ THE ALLOW LIST (tools/identity_math_lint_allow.txt): one line per (file, enclosi
 on every backend for the values it sees, or feeds only an integer/layout decision), SAFE-NOT-SHIPPED (in no
 product binding). Unlisted sites fail; allow lines that match nothing are printed as STALE (and fail, so the list
 never outlives the code). sqrt is in NAMES: it is correctly rounded on the host and Apple but not on NVIDIA/AMD.
+sincos, fmod and remainder (audit of lane host-math, 2026-12-09): host calls that lower to the machine's libm, which
+the OWNED HOST MATH audit (tools/ops/host_math.py) refuses in a built library; the lint catches them before a build.
 
 THE MODE POLICY TABLE (checks/mode_policy.mojo, 2026-11-19). The seams of checks/numerics.mojo keep the stdlib under
 the table's math row: `comptime if not ROW_VENDOR_MATH:` is the exact arm, the code after it the vendor's. The row is
@@ -46,7 +48,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ALLOW = "tools/identity_math_lint_allow.txt"
 NAMES = ("sqrt", "rsqrt", "cbrt", "exp", "exp2", "expm1", "log", "log2", "log10", "log1p", "pow", "tanh", "sinh",
          "cosh", "atanh", "asinh", "acosh", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "erf", "erfc",
-         "erfinv", "lgamma", "tgamma", "hypot")
+         "erfinv", "lgamma", "tgamma", "hypot", "sincos", "fmod", "remainder")
 CLASSES = ("SAFE-FAST", "SAFE-ROW", "SAFE-EXACT", "SAFE-NOT-SHIPPED")
 POLICY_MODULE = "checks/mode_policy.mojo"
 #: Row names of the mode policy table, by bit of MODE_POLICY_MASK (checks/mode_policy.mojo).
@@ -57,6 +59,16 @@ _IMPORT = re.compile(r"^[ \t]*from[ \t]+(?:std\.)?math[ \t]+import[ \t]+(\([^)]*
 _QUALIFIED = re.compile(r"^[ \t]*import[ \t]+(?:std\.)?math\b", re.M)
 _DEF = re.compile(r"^[ \t]*def[ \t]+(\w+)")
 _ALLOW_LINE = re.compile(r"^([^:#\s]+):(\w+):(\w+)\s+#\s*(SAFE-[A-Z-]+):\s*\S")
+
+
+#: the Mojo import root (2026-12-09): a file under src/ is named import-root-relative (`core/x.mojo`), as the allow list
+#: and the messages name it; a file outside it keeps its repository path
+SRC_PREFIX = "src/"
+
+
+def import_rel(path):
+    """PATH (repository-relative) as this tool names it: import-root-relative under src/, else unchanged."""
+    return path[len(SRC_PREFIX):] if path.startswith(SRC_PREFIX) else path
 
 
 def in_scope(path):
@@ -146,7 +158,7 @@ def _scan_one(job):
 def load(root, commit):
     if commit:
         names = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", commit], cwd=root, text=True).split("\n")
-        names = [n for n in names if in_scope(n)]
+        names = [n for n in names if in_scope(import_rel(n))]
         # one `git cat-file --batch` for every blob (a process per file costs seconds on ~3,700 files)
         batch = subprocess.run(["git", "cat-file", "--batch"], cwd=root, check=True, capture_output=True,
                                input="".join(f"{commit}:{n}\n" for n in names).encode()).stdout
@@ -157,11 +169,11 @@ def load(root, commit):
             texts.append(batch[header_end + 1:header_end + 1 + size].decode("utf8", "replace"))
             pos = header_end + 1 + size + 1
         allow = subprocess.run(["git", "show", f"{commit}:{ALLOW}"], cwd=root, capture_output=True).stdout.decode()
-        return list(zip(names, texts)), allow
+        return list(zip(map(import_rel, names), texts)), allow
     names = [n for n in subprocess.check_output(["git", "ls-files", "*.mojo"], cwd=root, text=True).split("\n")
-             if in_scope(n)]
+             if in_scope(import_rel(n))]
     allow_path = Path(root) / ALLOW
-    return ([(n, (Path(root) / n).read_text(errors="replace")) for n in names],
+    return ([(import_rel(n), (Path(root) / n).read_text(errors="replace")) for n in names],
             allow_path.read_text() if allow_path.exists() else "")
 
 

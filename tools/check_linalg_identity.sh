@@ -48,17 +48,17 @@ set -e
 cd "$(dirname "$0")/.."
 
 # Identity files first, then the algorithm suites they must not have broken.
-FILES="gemm/gemm_identity_check.mojo
-core/column_stats_identity_check.mojo
-checks/gram_splitk_check.mojo
-decomposition/checks/jacobi_check.mojo
-decomposition/checks/pca_check.mojo
-glm/checks/ols_check.mojo
-glm/checks/ridge_check.mojo
-glm/checks/logistic_check.mojo
-decomposition/pca_main.mojo
-decomposition/jacobi_main.mojo
-glm/ols_main.mojo"
+FILES="src/gemm/gemm_identity_check.mojo
+src/core/column_stats_identity_check.mojo
+src/checks/gram_splitk_check.mojo
+src/decomposition/checks/jacobi_check.mojo
+src/decomposition/checks/pca_check.mojo
+src/glm/checks/ols_check.mojo
+src/glm/checks/ridge_check.mojo
+src/glm/checks/logistic_check.mojo
+src/decomposition/pca_main.mojo
+src/decomposition/jacobi_main.mojo
+src/glm/ols_main.mojo"
 
 run_all() {
     fail=0
@@ -68,7 +68,7 @@ run_all() {
             continue
         fi
         echo "  -- $f"
-        out=$(pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} ${MOJOLEARN_MOJO_DEFINES:-} -I . "$f" 2>&1) || fail=1
+        out=$(pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} ${MOJOLEARN_MOJO_DEFINES:-} -I src -I . "$f" 2>&1) || fail=1
         echo "$out" | grep -E "^check_|^== |^Unhandled|error:" || true
         if [ "$fail" -ne 0 ]; then
             echo "FAILED: $f"

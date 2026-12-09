@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "checks" / "fixtures" / "sequence"
+OUT = ROOT / "src" / "checks" / "fixtures" / "sequence"
 
 
 def garch_sim(n=1500, seed=0):

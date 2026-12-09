@@ -31,13 +31,15 @@ import sys
 import tarfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# the Mojo import root (2026-12-09): ROOTS_FILE and the roots it lists are relative to it
+SRC_DIR = "src"
 ROOTS_FILE = "checks/native_tests/fixtures/PACKS.txt"
 STAMP = ".pack-sha256"
 SKIP_DIRS = {"__pycache__"}
 
 
 def roots(repo: str = REPO) -> list[str]:
-    path = os.path.join(repo, ROOTS_FILE)
+    path = os.path.join(repo, SRC_DIR, ROOTS_FILE)
     with open(path, encoding="utf-8") as fh:
         return [line.strip().rstrip("/") for line in fh if line.strip() and not line.startswith("#")]
 
@@ -51,7 +53,7 @@ def _sha256_file(path: str) -> str:
 
 
 def _case_dirs(repo: str, root: str, all_roots: list[str]) -> list[str]:
-    base = os.path.join(repo, root)
+    base = os.path.join(repo, SRC_DIR, root)
     out = []
     for name in sorted(os.listdir(base)):
         full = os.path.join(base, name)
@@ -160,7 +162,7 @@ def pack(repo: str = REPO, only: list[str] | None = None) -> int:
         root = root.rstrip("/")
         if root not in all_roots:
             raise SystemExit(f"fixture_packs: {root} is not listed in {ROOTS_FILE}")
-        jobs += [(os.path.join(repo, root), case) for case in _case_dirs(repo, root, all_roots)]
+        jobs += [(os.path.join(repo, SRC_DIR, root), case) for case in _case_dirs(repo, root, all_roots)]
     done = _each(_pack_case, jobs)
     print(f"fixture_packs: packed {len(done)} cases, {sum(count for _, count in done)} members")
     return 0
@@ -169,7 +171,7 @@ def pack(repo: str = REPO, only: list[str] | None = None) -> int:
 def _archives(repo: str) -> list[tuple[str, str]]:
     jobs = []
     for root in roots(repo):
-        base = os.path.join(repo, root)
+        base = os.path.join(repo, SRC_DIR, root)
         if os.path.isdir(base):
             jobs += [(base, name) for name in sorted(os.listdir(base)) if name.endswith(".tar")]
     return jobs
@@ -186,7 +188,7 @@ def unpack(repo: str = REPO, quiet: bool = False) -> int:
 def ensure(repo: str = REPO) -> None:
     """Called by Python readers before they open a fixture case directory. A tree with no pack-roots file (a test's
     scratch copy of a few tools) has no packs: nothing to do."""
-    if os.path.isfile(os.path.join(repo, ROOTS_FILE)):
+    if os.path.isfile(os.path.join(repo, SRC_DIR, ROOTS_FILE)):
         unpack(repo, quiet=True)
 
 

@@ -15,7 +15,7 @@ def body(source,name):
 
 def test_host_transport_keeps_numerical_calls():
     # (The comparison against the old package's host binding went with that binding.)
-    new=(ROOT/'gemm/host/linalg_native.mojo').read_text()
+    new=(ROOT/'src/gemm/host/linalg_native.mojo').read_text()
     for name in NAMES:
         assert re.findall(r'\b\w+_host_run\([^\n]+',body(new,name+'_native')),name
     _,violations=audit(ROOT,('gemm.host.linalg_dispatch',))
@@ -23,6 +23,6 @@ def test_host_transport_keeps_numerical_calls():
 
 
 def test_host_and_device_have_identical_transport_contract():
-    device=(ROOT/'gemm/linalg_dispatch.mojo').read_text()
-    host=(ROOT/'gemm/host/linalg_dispatch.mojo').read_text()
+    device=(ROOT/'src/gemm/linalg_dispatch.mojo').read_text()
+    host=(ROOT/'src/gemm/host/linalg_dispatch.mojo').read_text()
     assert host==device.replace('from gemm.linalg_native import','from gemm.host.linalg_native import').replace('from gemm.linalg_fused_run import','from gemm.host.linalg_fused_run import').replace('MojolearnLinalgNativeTable','MojolearnLinalgHostNativeTable')

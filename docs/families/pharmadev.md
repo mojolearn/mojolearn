@@ -12,7 +12,7 @@ pharmacometrics). Public module: `mojolearn.pharmadev`.
 
 ## Pinned decisions (the family's rows of the paper's hazards table)
 
-Non-compartmental analysis (`pharmadev/nca_bodies.mojo`):
+Non-compartmental analysis (`src/pharmadev/nca_bodies.mojo`):
 
 - Tmax tie: the first time of the largest concentration (`first_tmax=True`; `>` on the stored words), or the last
   (`>=`).
@@ -24,11 +24,11 @@ Non-compartmental analysis (`pharmadev/nca_bodies.mojo`):
   the stored words). Sums folded from the last sample backwards, means first.
 - Missing samples (NaN) skipped; negative or infinite concentrations and non-increasing times refused.
 
-Bioequivalence (`pharmadev/be_bodies.mojo`): every sum over subjects is a pairwise tree fold in float64; logarithms
-and exponentials through the portable float64 seams; t quantile and tails from `pharmadev/be_tails.mojo` (core/tails64.mojo over float64 words, on the host and in the kernel). The decision
+Bioequivalence (`src/pharmadev/be_bodies.mojo`): every sum over subjects is a pairwise tree fold in float64; logarithms
+and exponentials through the portable float64 seams; t quantile and tails from `src/pharmadev/be_tails.mojo` (src/core/tails64.mojo over float64 words, on the host and in the kernel). The decision
 `bioequivalent` is the log-scale interval inside [log theta1, log theta2], both bounds inclusive.
 
-Dose-response (`pharmadev/drc_bodies.mojo`), Levenberg-Marquardt with MINPACK's scaled damping:
+Dose-response (`src/pharmadev/drc_bodies.mojo`), Levenberg-Marquardt with MINPACK's scaled damping:
 
 - Start: the pinned self-starter (log-logistic: c = min y, d = max y, b and e from the logit line over x > 0 with the
   range widened 1 %; Emax: the mean responses at the smallest and largest dose, log ED50 the midpoint of the log
@@ -39,11 +39,11 @@ Dose-response (`pharmadev/drc_bodies.mojo`), Levenberg-Marquardt with MINPACK's 
 - Stop: relative RSS decrease <= rel_tol (converged), lambda > 1e10 (stationary), or max_it Jacobians.
 - Positive parameters (e, f, ED50) fitted on the log scale; standard errors by the delta method from the undamped QR.
 
-PBPK (`pharmadev/pbpk_bodies.mojo`): the model is a native parameterized system: the rate matrix is built per
+PBPK (`src/pharmadev/pbpk_bodies.mojo`): the model is a native parameterized system: the rate matrix is built per
 subject from the physiology (entries formed in one fixed order; the cardiac output folded over the flows ascending;
 every arterial outflow returns to the venous blood, so mass balance holds by construction) and handed to the pkpd
-family's dosing engine (`pkpd/engine.mojo pk_subject_run`, called, not copied), whose BDF / RK45 step control,
-accept-reject test, event handling and steady-state test are pinned there (`pkpd/ode_bodies.mojo`). The saturable
+family's dosing engine (`src/pkpd/engine.mojo pk_subject_run`, called, not copied), whose BDF / RK45 step control,
+accept-reject test, event handling and steady-state test are pinned there (`src/pkpd/ode_bodies.mojo`). The saturable
 hepatic term is the engine's Michaelis-Menten term on the unbound liver concentration. One-bit growth: stays small;
 step control can flip (a rejected step), which the pinned controller keeps the same on every column.
 

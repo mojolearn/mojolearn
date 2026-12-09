@@ -26,7 +26,7 @@ The upgrade integration and compilation remain owned by the orchestrator.
   The formerly blocked 28 fixtures still await full compilation/execution.
   No issue was filed; old diagnostics and reproduction sources remain.
 - **DeadArgumentElimination `surveyUse`: fixed upstream.**
-  `dbscan/checks/compiler_repro_dead_arg_elim.mojo` compiles on the new
+  `src/dbscan/checks/compiler_repro_dead_arg_elim.mojo` compiles on the new
   toolchain; the old abort (134) remains preserved. Existing
   [Modular issue #7164](https://github.com/modular/modular/issues/7164) was
   closed as completed on 2026-10-14. This does not establish DBSCAN runtime
@@ -85,7 +85,7 @@ subset, the group mask `match_any` returns:
   but we do not know whether it lowers to a per-distinct-value loop; its cost on a 256-bin key is the question.
   A documented cost model, or a native lowering, would let us decide.
 
-**Where.** `gbdt/methods/greedy_subsets_searcher/kernel/hist_2_one_byte_8bit.mojo` (`h8_add_point_wave`), and the
+**Where.** `src/gbdt/methods/greedy_subsets_searcher/kernel/hist_2_one_byte_8bit.mojo` (`h8_add_point_wave`), and the
 same pattern in RF class-count histograms and categorical/CTR counters (low-cardinality bins).
 
 **Meanwhile.** One atomic per lane. The whole-wave-only aggregation we tried (`MOJOLEARN_TREES_HIST_WARP_AGG`:
@@ -238,7 +238,7 @@ original shutdown failure and unaffected accepted evidence remain retained.
 
 **What we see.** Binaries built with `--target-accelerator sm_120` (RunPod RTX 5090, driver 580.178.04) return wrong
 values for one lane of a SIMD local whose lanes are each written under their own `if` inside a `comptime for`. The same
-source is right on sm_89, gfx942, Apple and under JIT on the same GPU (first seen 2026-09-14 in `core/gram_splitk.mojo`).
+source is right on sm_89, gfx942, Apple and under JIT on the same GPU (first seen 2026-09-14 in `src/core/gram_splitk.mojo`).
 On 2026-10-23 it changed the tree structure of every Ordered-boosting GBDT fit (5 identity lanes: 8-leaf trees where every
 other column grows 64) while the PTX fused-op census for sm_89 vs sm_120 was identical, which points past the PTX at the
 sm_120 back end.
@@ -306,7 +306,7 @@ release ships one set of host bytes; the old release's host-composition step wen
 
 ## Linux x86-64 host build drops a floating-point compare that selects the k-means++ seeding (2026-10-31, cpu-identity-0863)
 
-**What we see.** `cluster/host/kmeans_oracle.mojo::host_fit_main` chose its seeding with
+**What we see.** `src/cluster/host/kmeans_oracle.mojo::host_fit_main` chose its seeding with
 `elif init == INIT_KMEANS_PLUS_PLUS and oversampling_factor != 0.0: host_init_scalable(...) else: host_kmeans_plus_plus(...)`.
 In the Linux x86-64 builds of the merged CPU host library `_mojolearn_native_forest_host.so` (mojo-1.0.0 /
 max-core-26.5.0, `--target-cpu x86-64-v3`, release 0.8.63 on the GitHub runners and the same source rebuilt on a RunPod
@@ -355,7 +355,7 @@ the group imports (docs/build/COMPILE_CLOSURES.md):
 
 The two slowest host groups read 1.3-1.7x the files of the fastest but take 6-15x as long and sit
 next to the runner's memory limit; a single whole-set host compile passed 40 GB in 0.8.59. Forty
-files (`core/device_plan.mojo`, the experiment guards, the shared kernels) are in every one of the
+files (`src/core/device_plan.mojo`, the experiment guards, the shared kernels) are in every one of the
 9 Linux groups and are recompiled, and their generics re-instantiated, by each of the 9 compiles
 of every leg, because no compiled form of a module survives one `mojo build`.
 
@@ -369,7 +369,7 @@ overlap (docs/build/COMPILE_CLOSURES.md). Neither removes the per-group cost of 
 
 ## Mojo 1.2 no longer unrolls or if-converts a trip-count-4 loop branching on its induction variable (NVPTX) (2026-11-16, sqrt-comptime-step)
 
-**What we see.** `portable_sqrtf` (`checks/numerics.mojo`, source unchanged since 0.8.55) ends in a four-candidate
+**What we see.** `portable_sqrtf` (`src/checks/numerics.mojo`, source unchanged since 0.8.55) ends in a four-candidate
 correction, `for k in range(4): if k == 0: cb = yb - 1 elif k == 1: ... else: cb = yb + 2`, then a residual compare.
 Mojo 1.0.0 fully unrolled it and lowered the chain to `selp` (1,604 sites in 395 kernels of 0.8.55). Mojo 1.2.0 (2016d0cd)
 emits a rotated loop with `setp`/`bra` chains (0 `selp`, 1,054 branch-form sites). In
@@ -470,3 +470,17 @@ enqueue; a stream this process never captures cannot change state between enqueu
 `ctx.enqueue_function[kernel](...)` (function lookup or compile cache, argument packing) and whether a function
 compiled once (`ctx.compile_function[kernel]()`) and enqueued with its handle skips that work; and whether dropping a
 `DeviceBuffer` frees it in stream order (so a free after enqueued work needs no `synchronize`).
+
+## Supply or pin the host math library the runtime links (2026-12-09, host-math; NOT SENT)
+
+**What.** The Mojo runtime libraries a Mojo shared library loads and ships (libKGENCompilerRTShared,
+libAsyncRTRuntimeGlobals, libAsyncRTMojoBindings, ...) import C99 math from the machine's libm (`log10` when the
+runtime formats a float; `sqrt` since MAX 26.7). libm's transcendental functions differ in the last bit between glibc
+versions, musl and Apple's libSystem, so host bits of a library built with Mojo can depend on the user's machine.
+
+**Ask.** A way to supply or pin the host math library the runtime links (a build option naming the library, or runtime
+libraries that call no platform libm), so a library built with Mojo gives the same host bits on every machine.
+
+**Meanwhile.** The build renames those imports to an owned library shipped beside the runtime (stage OWNED HOST MATH,
+switch `MOJOLEARN_HOST_MATH_OWNED`; tools/ops/host_math.py, docs/build/HOST_MATH.md), an authorized exception to
+"do not rewrite toolchain output", deleted when this ships.

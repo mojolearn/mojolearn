@@ -186,7 +186,7 @@ def test_g08_w2_result_class_methods_in_the_spec():
 
 
 def test_index_base_flag_is_in_the_header():
-    header = (ROOT / "capi" / "mojolearn_core.h").read_text()
+    header = (ROOT / "src" / "capi" / "mojolearn_core.h").read_text()
     assert "#define MOJOLEARN_VALUE_BASE1 512" in header
     assert "int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);" in header
 

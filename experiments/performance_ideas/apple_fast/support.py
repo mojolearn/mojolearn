@@ -18,6 +18,14 @@ CALLERS = Path(__file__).resolve().parent / 'callers'
 # adapter through MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME. The old per-family bindings, their
 # `<family>_numeric_mode()` / `<family>_vendor()` probes and their reach counters are gone with the old package.
 LIBRARY_TARGET, LIBRARY_MODE = 'metal', 'fast'
+# The Mojo sources live under src/ (the import root); a card names a native check either repository-relative
+# (experiments/...) or import-root-relative (arima/checks/...). This gives the repository-relative path.
+SRC_DIRNAME = 'src'
+
+
+def source_path(source, root=ROOT):
+    """A card's native-check source as a path relative to the repository `root`."""
+    return source if (Path(root) / source).exists() else f'{SRC_DIRNAME}/{source}'
 
 
 def card(idea):

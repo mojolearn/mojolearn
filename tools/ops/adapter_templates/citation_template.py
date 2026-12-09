@@ -24,7 +24,9 @@ from pathlib import Path
 
 LANG = "citation"
 REPO = Path(__file__).resolve().parents[3]
-SOURCE = "capi/citation.json"
+SOURCE = "capi/citation.json"  # as the generated text names it (import-root-relative)
+#: the repository-relative paths of the sources under the import root src/ (2026-12-09, the move under src/)
+SOURCE_PATH = "src/" + SOURCE
 GENERATOR = "tools/ops/gen_adapters.py --lang citation, from %s" % SOURCE
 
 MD_BEGIN = "<!-- generated citation (%s; do not edit) -->" % GENERATOR
@@ -34,7 +36,7 @@ CFF_END = "# end generated citation"
 #: the README's DOI badge line: its own marked block (the paper's concept DOI, from capi/citation.json like every copy)
 BADGE_BEGIN = "<!-- generated DOI badge (%s; do not edit) -->" % GENERATOR
 BADGE_END = "<!-- end generated DOI badge -->"
-MARKED_MD = ("README.md", "docs-site/community/citing.md", "matlab/README.md", "capi/README.md", "lean/README.md")
+MARKED_MD = ("README.md", "docs-site/community/citing.md", "matlab/README.md", "src/capi/README.md", "lean/README.md")
 
 
 class CitationError(ValueError):
@@ -42,7 +44,7 @@ class CitationError(ValueError):
 
 
 def load(repo=REPO):
-    c = json.loads((Path(repo) / SOURCE).read_text())
+    c = json.loads((Path(repo) / SOURCE_PATH).read_text())
     for key in ("title", "authors", "year", "publisher", "doi", "pdf", "homepage", "repository", "software_doi"):
         if not c.get(key):
             raise CitationError("%s: %r is missing or empty" % (SOURCE, key))
@@ -137,7 +139,7 @@ def md_blocks(c):
         "lean/README.md": [
             "Homepage: <%s>. To cite Mojolearn, cite the paper: %s. `CITATION.cff` at the top of the repository has "
             "the same in machine-readable form." % (c["homepage"], paper_md(c))],
-        "capi/README.md": [
+        "src/capi/README.md": [
             "Homepage: <%s>. To cite Mojolearn, cite the paper: %s. `CITATION.cff` at the top of the repository has "
             "the same in machine-readable form." % (c["homepage"], paper_md(c))],
     }
@@ -158,7 +160,7 @@ def replace_block(rel, text, begin, end, inner):
     return "\n".join(lines[:starts[0] + 1] + inner + lines[ends[0]:])
 
 
-CORE_WORDS = "core/citation_words.mojo"
+CORE_WORDS = "src/core/citation_words.mojo"  # repository-relative: gen_adapters.py writes REPO / key
 #: the mark the core puts the library's version at (core/citation_text.mojo replaces each one)
 VERSION_MARK = "@VERSION@"
 
