@@ -160,8 +160,13 @@ from core.member_route_rule import (
 # lane dev-cpu (2026-12-09; decided item 8): device='cpu' asked of a GPU library is served by forwarding the C call to
 # the CPU column's library beside it, and every later call of the state it made (core/column_forward.mojo; `_fwd`)
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_CPU_FORWARD_MARK, member_route_column_name
+# lane dev-cpu-audit (B6, MODE forwarding): numeric_mode='identical' asked of a fast GPU library is served the same way,
+# by this column's identical library beside it (core/column_forward.mojo target COLUMN_FORWARD_IDENTICAL)
+from core.member_route_rule import MEMBER_ROUTE_IDENTICAL_FORWARD_MARK
 from core.device_route import DEVICE_CPU, DEVICE_GPU
 from core.column_forward import (
+    COLUMN_FORWARD_CPU_LIBRARY, COLUMN_FORWARD_IDENTICAL_LIBRARY, COLUMN_FORWARD_IDENTICAL, column_forward_target,
+    column_forward_identical_available,
     column_forward_owned, column_forward_entry, column_forward_available, column_forward_named_cpu,
     column_call2, column_call3, column_call4, column_call5, column_call6, column_call7, column_call8, column_call9,
     column_call10, column_call11, column_call13, column_call20, column_call21, column_call23, column_call27,
@@ -393,10 +398,13 @@ comptime _FW_NOTICE = 45
 comptime _FW_FUNCTION_CALL = 46
 
 
-def _fwd(which: Int, name: StaticString) raises -> Int:
-    """The CPU column's library's entry `name` (forwarded entry `which`): resolved once per process, then one load;
-    refused in words when the library is not beside this one (core/column_forward.mojo)."""
-    return column_forward_entry(which, name, CAPI_ABI_VERSION)
+def _fwd(which: Int, name: StaticString, library: Int = COLUMN_FORWARD_CPU_LIBRARY) raises -> Int:
+    """The entry `name` (forwarded entry `which`) of the library a forwarded call goes to: the one that made a state
+    whose word is `library` (core/column_forward.mojo `column_forward_target`: the CPU column's library, or, in a fast
+    GPU library, this column's identical one; COLUMN_FORWARD_IDENTICAL_LIBRARY for a call asked for `identical`),
+    the CPU column's for every other call. Resolved once per process, then one load; refused in words when the
+    library is not beside this one."""
+    return column_forward_entry(which, name, CAPI_ABI_VERSION, column_forward_target(library))
 
 
 def _cpu_marked(text: String) -> Bool:
@@ -408,11 +416,30 @@ def _cpu_marked(text: String) -> Bool:
     return text.find(MEMBER_ROUTE_CPU_FORWARD_MARK) >= 0
 
 
+def _identical_marked(text: String) -> Bool:
+    """Lane dev-cpu-audit (MODE forwarding): a refusal of THIS FAST GPU library's route asked for
+    numeric_mode='identical' (core/member_route_rule.mojo MEMBER_ROUTE_IDENTICAL_FORWARD_MARK, possibly inside another
+    refusal's words): the call is forwarded to this column's identical library. Refusal path only; False at compile
+    time in the CPU library and in an identical library."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST or MEMBER_ROUTE_MODE != 0:
+        return False
+    return text.find(MEMBER_ROUTE_IDENTICAL_FORWARD_MARK) >= 0
+
+
+#: `_nested_column` / `_construction_column` answers: no forwarded state, every one the CPU column's, both columns
+#: (refused), every one this column's identical library's (a fast library: forwarded there)
+comptime _NESTED_NONE = 0
+comptime _NESTED_CPU = 1
+comptime _NESTED_BOTH = 2
+comptime _NESTED_IDENTICAL = 3
+
+
 def _nested_column(n: Int, kinds: Int, integers: Int, handles: Int) -> Int:
-    """The column of a construction's nested estimator handles (ESTIMATOR / ESTIMATOR_LIST values), read on its
-    REFUSAL only in a GPU library: 0 none of the CPU column's (or the CPU library: never forwards), 1 every one a CPU
-    state (forward the construction), 2 both a CPU state and another (refused naming both columns). A scan of the
-    call's values and their handles (a few), never on the success path."""
+    """The library of a construction's nested estimator handles (ESTIMATOR / ESTIMATOR_LIST values), read on its
+    REFUSAL only in a GPU library: _NESTED_NONE none of a library this one forwards to (or the CPU library: never
+    forwards), _NESTED_CPU every one a CPU state, _NESTED_IDENTICAL every one a state of this column's identical
+    library (a fast library), _NESTED_BOTH a forwarded state beside another library's (refused naming both). A scan
+    of the call's values and their handles (a few), never on the success path."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return 0
     if n <= 0 or kinds == 0 or integers == 0:
@@ -420,6 +447,7 @@ def _nested_column(n: Int, kinds: Int, integers: Int, handles: Int) -> Int:
     var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
     var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
     var cpu = 0
+    var identical = 0
     var other = 0
     for i in range(n):  # small-loop(the construction's values, refusal path only)
         var kind = Int(kind_words[i])
@@ -438,34 +466,47 @@ def _nested_column(n: Int, kinds: Int, integers: Int, handles: Int) -> Int:
             if h <= 0 or h == Int64(SCHEMA_HANDLE_DROP) or h == Int64(SCHEMA_HANDLE_PASSTHROUGH):
                 continue
             try:
-                if column_forward_owned(member_state_find(Int(h))[].library):
-                    cpu += 1
-                else:
+                var word = member_state_find(Int(h))[].library
+                if not column_forward_owned(word):
                     other += 1
+                elif column_forward_target(word) == COLUMN_FORWARD_IDENTICAL:
+                    identical += 1
+                else:
+                    cpu += 1
             except:
                 other += 1  # a freed or made-up handle: the reader's own refusal stands
-    if cpu == 0:
-        return 0
-    return 1 if other == 0 else 2
+    if cpu == 0 and identical == 0:
+        return _NESTED_NONE
+    if other != 0 or (cpu != 0 and identical != 0):
+        return _NESTED_BOTH
+    return _NESTED_CPU if cpu != 0 else _NESTED_IDENTICAL
 
 
-def _state_cpu(state: Int) -> Bool:
-    """Whether `state` is a CPU state (made by the CPU column's library) in a GPU library: one lookup, read only where
-    a call's values were REFUSED before its state was read (a set_params / method_for / grid whose nested estimators
-    are CPU states). False in the CPU library."""
+def _state_library(state: Int) -> Int:
+    """The library word of `state` when a GPU library forwards its calls (a CPU state, or in a fast library a state of
+    this column's identical library), else -1 (this library's own, a stale handle, or the CPU library): one lookup,
+    read only where a call's values were REFUSED before its state was read (a set_params / method_for / grid whose
+    nested estimators are forwarded states) and on a deferred splitter free."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return False
+        return -1
     try:
-        return column_forward_owned(member_state_find(state)[].library)
+        var word = member_state_find(state)[].library
+        return word if column_forward_owned(word) else -1
     except:
-        return False
+        return -1
+
+
+def _nested_library(nested: Int) -> Int:
+    """The forward word of a `_nested_column` / `_construction_column` answer (_NESTED_CPU or _NESTED_IDENTICAL)."""
+    return COLUMN_FORWARD_IDENTICAL_LIBRARY if nested == _NESTED_IDENTICAL else COLUMN_FORWARD_CPU_LIBRARY
 
 
 def _both_columns(what: String) -> String:
-    """The refusal of a construction holding estimators of both columns (`_nested_column` 2)."""
+    """The refusal of a construction holding estimators of two libraries (`_nested_column` _NESTED_BOTH)."""
     return ("ValueError: mojolearn core: " + what + " holds estimators made with device='cpu' (the CPU column's "
-        + "library) and estimators of this " + member_route_column_name() + " library; the estimators one "
-        + "estimator holds run in one library: make them all with device='cpu', or none")
+        + "library) or numeric_mode='identical' (this column's identical library) beside estimators of another "
+        + "library (this " + member_route_column_name() + " library's); the estimators one estimator holds run in "
+        + "one library: make them all with the same device and numeric_mode")
 
 
 def _refused(var text: String) -> Int:
@@ -902,6 +943,15 @@ def mojolearn_member_route_check(family: Int, device: Int, mode: Int) abi("C") -
             return column_call3(_fwd(_FW_ROUTE_CHECK, "mojolearn_member_route_check"), family, device, mode)
         except error:
             return _refused(String(error))
+    comptime if not MEMBER_ROUTE_COLUMN_HOST and MEMBER_ROUTE_MODE == 0:
+        if mode == 1:
+            # lane dev-cpu-audit: numeric_mode='identical' asked of a fast GPU library is answered by this column's
+            # identical library beside it (served there; one compare)
+            try:
+                return column_call3(_fwd(_FW_ROUTE_CHECK, "mojolearn_member_route_check",
+                                         COLUMN_FORWARD_IDENTICAL_LIBRARY), family, device, mode)
+            except error:
+                return _refused(String(error))
     var refusal = member_route_refusal(family, MEMBER_ROUTE_KIND_ANY, device, mode, -1)
     if refusal.byte_length() > 0:
         return _refused(refusal^)
@@ -932,12 +982,15 @@ def mojolearn_member_new(family: Int, params: Int, n_params: Int, device: Int, s
         return CAPI_OK
     except error:
         var text = String(error)
-        if _cpu_marked(text):
+        var to = _marked_library(text)
+        if to != 0:
             # lane dev-cpu-audit: a kind that runs on the CPU column only (LanguageModelInference, HostGBDT: their
             # route / NEW answer the device='cpu' words) asked of this GPU library with device None: the CPU library
-            # makes it, as the old package did on the host images beside a GPU set (refusal path only)
+            # makes it, as the old package did on the host images beside a GPU set; numeric_mode='identical' in the
+            # params of a fast library: this column's identical library (refusal path only)
             try:
-                return column_call5(_fwd(_FW_NEW, "mojolearn_member_new"), family, params, n_params, device, state)
+                return column_call5(_fwd(_FW_NEW, "mojolearn_member_new", to), family, params, n_params, device,
+                                    state)
             except problem:
                 return _refused(String(problem))
         return _refused(text^)
@@ -957,7 +1010,7 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
             except:
                 owner = -1
             if column_forward_owned(owner):
-                return column_call2(_fwd(_FW_FREE, "mojolearn_member_free"), family, state)
+                return column_call2(_fwd(_FW_FREE, "mojolearn_member_free", owner), family, state)
         _free(family, state)
         return CAPI_OK
     except error:
@@ -994,7 +1047,13 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
             _ = len(cpu_mask)
         _put(devices, devices_mask)
     if modes != 0:
-        _put(modes, member_route_modes_mask() if served else 0)
+        var modes_mask = member_route_modes_mask() if served else 0
+        comptime if not MEMBER_ROUTE_COLUMN_HOST and MEMBER_ROUTE_MODE == 0:
+            if served and column_forward_identical_available(CAPI_ABI_VERSION):
+                # lane dev-cpu-audit: a fast GPU library with this column's identical library beside it serves
+                # numeric_mode='identical' too (forwarded there). Once per capability question
+                modes_mask |= 1 << 1  # MOJOLEARN_MODE_IDENTICAL
+        _put(modes, modes_mask)
     if mask == 0:
         return CAPI_OK
     try:
@@ -1007,7 +1066,8 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
             return CAPI_OK
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call5(_fwd(_FW_CAPABILITIES, "mojolearn_member_capabilities"), family, state, mask, devices,
+            return column_call5(_fwd(_FW_CAPABILITIES, "mojolearn_member_capabilities", entry[].library), family, state,
+                                mask, devices,
                                 modes)
         var call = MemberCall(entry[].plan.route, entry[].state)
         var answered = member_call(entry[].plan.member, MEMBER_OP_CAPABILITIES, call)
@@ -1041,7 +1101,7 @@ def _member_digest_locked(family: Int, state: Int, buf: Int, cap: Int, length: I
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call5(_fwd(_FW_DIGEST, "mojolearn_member_digest"), family, state, buf, cap, length)
+            return column_call5(_fwd(_FW_DIGEST, "mojolearn_member_digest", entry[].library), family, state, buf, cap, length)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var digest = member_digest_hex(entry[].plan, entry[].record, entry[].state)
         # *length first (the text buffer protocol, as every ABI 9+ text entry: lane AUDIT-W2-CAPI), then the copy (a
@@ -1072,7 +1132,7 @@ def _member_training_digest_locked(family: Int, state: Int, buf: Int, cap: Int, 
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call5(_fwd(_FW_TRAINING_DIGEST, "mojolearn_member_training_digest"), family, state, buf,
+            return column_call5(_fwd(_FW_TRAINING_DIGEST, "mojolearn_member_training_digest", entry[].library), family, state, buf,
                                 cap, length)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var digest = member_training_digest_hex(entry[].plan, entry[].record, entry[].state)
@@ -1095,7 +1155,7 @@ def mojolearn_member_used(family: Int, state: Int, device: Int, vendor: Int, mod
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call5(_fwd(_FW_USED, "mojolearn_member_used"), family, state, device, vendor, mode)
+            return column_call5(_fwd(_FW_USED, "mojolearn_member_used", entry[].library), family, state, device, vendor, mode)
         var used = member_used(entry[].plan.route)
         if device != 0:
             _put(device, used.device)
@@ -1172,7 +1232,7 @@ def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's fit (one compare)
-            return column_call27(_fwd(_FW_FIT, "mojolearn_member_fit"), family, state, x, rows, cols, x_dtype, y,
+            return column_call27(_fwd(_FW_FIT, "mojolearn_member_fit", entry[].library), family, state, x, rows, cols, x_dtype, y,
                                  y_rows, y_cols, y_dtype, weights, weights_len, weights_dtype, classes, flags,
                                  fit_output, dst, dst_rows, dst_cols, dst_dtype, n_keywords, keywords, kinds, numbers,
                                  integers, texts, tuples)
@@ -1320,7 +1380,7 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's call (one compare)
-            return column_call20(_fwd(_FW_CALL, "mojolearn_member_call"), family, state, op, x, rows, cols, x_dtype, y,
+            return column_call20(_fwd(_FW_CALL, "mojolearn_member_call", entry[].library), family, state, op, x, rows, cols, x_dtype, y,
                                  y_rows, y_cols, y_dtype, weights, weights_len, weights_dtype, dst, dst_rows, dst_cols,
                                  dst_dtype, flags, value)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
@@ -2022,7 +2082,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         if column_forward_owned(entry[].library):
             # lane dev-cpu: a CPU state's call, whole, through the CPU library's mojolearn_member_call_named (its own
             # minted groups and folds are its own; this call's lists stay empty). One compare
-            return column_call36(_fwd(_FW_CALL_NAMED, "mojolearn_member_call_named"), family, state, op, x, rows, cols,
+            return column_call36(_fwd(_FW_CALL_NAMED, "mojolearn_member_call_named", entry[].library), family, state, op, x, rows, cols,
                                  x_dtype, y, y_rows, y_cols, y_dtype, weights, weights_len, weights_dtype, n_keywords,
                                  keywords, kinds, numbers, integers, texts, tuples, handles, n_arrays, array_keys,
                                  arrays, ranks, shapes, array_dtypes, n_dst, dsts, dst_ranks, dst_shapes, dst_dtypes,
@@ -2420,7 +2480,7 @@ def _member_outputs_locked(family: Int, state: Int, op: Int, flags: Int, rows: I
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's sizing (one compare)
-            return column_call10(_fwd(_FW_OUTPUTS, "mojolearn_member_outputs"), family, state, op, flags, rows,
+            return column_call10(_fwd(_FW_OUTPUTS, "mojolearn_member_outputs", entry[].library), family, state, op, flags, rows,
                                  features, targets, out_rows, out_cols, out_dtype)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         if fit_ask:
@@ -2479,7 +2539,7 @@ def _member_output_form_locked(family: Int, state: Int, op: Int, flags: Int, row
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's form (one compare)
-            return column_call9(_fwd(_FW_OUTPUT_FORM, "mojolearn_member_output_form"), family, state, op, flags, rows,
+            return column_call9(_fwd(_FW_OUTPUT_FORM, "mojolearn_member_output_form", entry[].library), family, state, op, flags, rows,
                                 features, targets, y_dtype, form)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var x_rows = rows
@@ -2551,7 +2611,7 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
         fields &= ~CAPI_CALL_NOTICES
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's form (one compare)
-            return column_call9(_fwd(_FW_OUTPUT_FORM_X, "mojolearn_member_output_form_x"), family, state, op, flags, x,
+            return column_call9(_fwd(_FW_OUTPUT_FORM_X, "mojolearn_member_output_form_x", entry[].library), family, state, op, flags, x,
                                 x_dtype, targets, y_dtype, form)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var query = (fields & CAPI_QUERY_MASK)
@@ -2611,7 +2671,7 @@ def _member_list_counts_locked(family: Int, state: Int, op: Int, flags: Int, cou
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's counts (one compare)
-            return column_call7(_fwd(_FW_LIST_COUNTS, "mojolearn_member_list_counts"), family, state, op, flags, counts,
+            return column_call7(_fwd(_FW_LIST_COUNTS, "mojolearn_member_list_counts", entry[].library), family, state, op, flags, counts,
                                 cap, t)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var query = (flags & ~CAPI_CALL_NOTICES) & CAPI_QUERY_MASK
@@ -2708,7 +2768,7 @@ def _member_export_locked(family: Int, state: Int, block: Int, flags: Int, dst: 
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's export (one compare)
-            return column_call11(_fwd(_FW_EXPORT, "mojolearn_member_export"), family, state, block, flags, dst,
+            return column_call11(_fwd(_FW_EXPORT, "mojolearn_member_export", entry[].library), family, state, block, flags, dst,
                                  dst_bytes, rows, cols, dtype, name, count)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         # lane SFIX-CORE: THE FITTED SHAPE travels with the blocks (core/member_abi.mojo MEMBER_BLOCK_FITTED_SHAPE): a
@@ -2768,7 +2828,7 @@ def _member_import_locked(family: Int, state: Int, block: Int, flags: Int, src: 
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's import (one compare)
-            return column_call9(_fwd(_FW_IMPORT, "mojolearn_member_import"), family, state, block, flags, src, rows,
+            return column_call9(_fwd(_FW_IMPORT, "mojolearn_member_import", entry[].library), family, state, block, flags, src, rows,
                                 cols, dtype, classes)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         if block == MEMBER_BLOCK_FITTED_SHAPE:
@@ -2827,7 +2887,7 @@ def _member_labels_restore_locked(family: Int, state: Int, labels: Int, count: I
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's labels (one compare)
-            return column_call5(_fwd(_FW_LABELS_RESTORE, "mojolearn_member_labels_restore"), family, state, labels,
+            return column_call5(_fwd(_FW_LABELS_RESTORE, "mojolearn_member_labels_restore", entry[].library), family, state, labels,
                                 count, dtype)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         # the classes_ a save read (float64 or int64 words), given back to the imported classifier (lane AUDIT-ADMIT),
@@ -2862,7 +2922,7 @@ def _model_save_locked(family: Int, state: Int, buf: Int, cap: Int, length: Int,
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's model file (one compare)
-            return column_call5(_fwd(_FW_MODEL_SAVE, "mojolearn_model_save"), family, state, buf, cap, length)
+            return column_call5(_fwd(_FW_MODEL_SAVE, "mojolearn_model_save", entry[].library), family, state, buf, cap, length)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var n = meta_model_save_into(entry[].plan, entry[].record, entry[].state, buf, cap)
         if length != 0:
@@ -2901,23 +2961,39 @@ def mojolearn_model_load(bytes: Int, length: Int, device: Int, family: Int, stat
         return CAPI_OK
     except error:
         var text = String(error)
-        if _cpu_marked(text):
-            # lane dev-cpu: the saved model asks device='cpu' (its own setting, device DEFAULT): the CPU library loads it
-            return _forward_load(_FW_MODEL_LOAD, bytes, length, device, 0, family, state)
+        var to = _marked_library(text)
+        if to != 0:
+            # lane dev-cpu: the saved model asks device='cpu' (its own setting, device DEFAULT): the CPU library loads
+            # it; lane dev-cpu-audit: its own numeric_mode 'identical' in a fast library: this column's identical one
+            return _forward_load(_FW_MODEL_LOAD, bytes, length, device, 0, family, state, to)
         return _refused(text^)
 
 
-def _forward_load(which: Int, bytes: Int, length: Int, device: Int, expected: Int, family: Int, state: Int) -> Int:
+def _marked_library(text: String) -> Int:
+    """The forward word a refusal's words name (refusal path only): COLUMN_FORWARD_CPU_LIBRARY for the device='cpu'
+    words (`_cpu_marked`), COLUMN_FORWARD_IDENTICAL_LIBRARY for the numeric_mode='identical' words of a fast library
+    (`_identical_marked`), 0 for any other refusal (refused as before)."""
+    if _cpu_marked(text):
+        return COLUMN_FORWARD_CPU_LIBRARY
+    if _identical_marked(text):
+        return COLUMN_FORWARD_IDENTICAL_LIBRARY
+    return 0
+
+
+def _forward_load(which: Int, bytes: Int, length: Int, device: Int, expected: Int, family: Int, state: Int,
+                  library: Int = COLUMN_FORWARD_CPU_LIBRARY) -> Int:
     """Lane dev-cpu: a load a GPU library forwards to the CPU column's library (mojolearn_model_load, or
-    mojolearn_state_load / _model_load_as with `expected`), the caller's words unchanged. Once per load."""
+    mojolearn_state_load / _model_load_as with `expected`), the caller's words unchanged; lane dev-cpu-audit: or to
+    this column's identical library (`library` COLUMN_FORWARD_IDENTICAL_LIBRARY). Once per load."""
     try:
         if which == _FW_MODEL_LOAD:
-            return column_call5(_fwd(_FW_MODEL_LOAD, "mojolearn_model_load"), bytes, length, device, family, state)
-        if which == _FW_STATE_LOAD:
-            return column_call6(_fwd(_FW_STATE_LOAD, "mojolearn_state_load"), bytes, length, device, expected, family,
+            return column_call5(_fwd(_FW_MODEL_LOAD, "mojolearn_model_load", library), bytes, length, device, family,
                                 state)
-        return column_call6(_fwd(_FW_MODEL_LOAD_AS, "mojolearn_model_load_as"), bytes, length, device, expected,
-                            family, state)
+        if which == _FW_STATE_LOAD:
+            return column_call6(_fwd(_FW_STATE_LOAD, "mojolearn_state_load", library), bytes, length, device, expected,
+                                family, state)
+        return column_call6(_fwd(_FW_MODEL_LOAD_AS, "mojolearn_model_load_as", library), bytes, length, device,
+                            expected, family, state)
     except error:
         return _refused(String(error))
 
@@ -2944,7 +3020,7 @@ def _state_save_locked(family: Int, state: Int, buf: Int, cap: Int, length: Int,
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's blob (one compare)
-            return column_call5(_fwd(_FW_STATE_SAVE, "mojolearn_state_save"), family, state, buf, cap, length)
+            return column_call5(_fwd(_FW_STATE_SAVE, "mojolearn_state_save", entry[].library), family, state, buf, cap, length)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var n = meta_state_save_into(entry[].plan, entry[].record, entry[].state, buf, cap, CAPI_ABI_VERSION)
         if length != 0:
@@ -2979,9 +3055,11 @@ def mojolearn_state_load(bytes: Int, length: Int, device: Int, expected: Int, fa
         return CAPI_OK
     except error:
         var text = String(error)
-        if _cpu_marked(text):
-            # lane dev-cpu: the blob's own device setting is 'cpu' (pickle of a device='cpu' state): the CPU library
-            return _forward_load(_FW_STATE_LOAD, bytes, length, device, expected, family, state)
+        var to = _marked_library(text)
+        if to != 0:
+            # lane dev-cpu: the blob's own device setting is 'cpu' (pickle of a device='cpu' state): the CPU library;
+            # lane dev-cpu-audit: its numeric_mode 'identical' in a fast library: this column's identical library
+            return _forward_load(_FW_STATE_LOAD, bytes, length, device, expected, family, state, to)
         return _refused(text^)
 
 
@@ -3007,9 +3085,11 @@ def mojolearn_model_load_as(bytes: Int, length: Int, device: Int, expected: Int,
         return CAPI_OK
     except error:
         var text = String(error)
-        if _cpu_marked(text):
-            # lane dev-cpu: the saved model's own device setting is 'cpu': the CPU library loads it
-            return _forward_load(_FW_MODEL_LOAD_AS, bytes, length, device, expected, family, state)
+        var to = _marked_library(text)
+        if to != 0:
+            # lane dev-cpu: the saved model's own device setting is 'cpu': the CPU library loads it (lane
+            # dev-cpu-audit: its numeric_mode 'identical' in a fast library: this column's identical library)
+            return _forward_load(_FW_MODEL_LOAD_AS, bytes, length, device, expected, family, state, to)
         return _refused(text^)
 
 
@@ -3081,7 +3161,7 @@ def _member_shape_locked(family: Int, state: Int, features: Int, outputs: Int, c
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's shape (one compare)
-            return column_call5(_fwd(_FW_SHAPE, "mojolearn_member_shape"), family, state, features, outputs, classes)
+            return column_call5(_fwd(_FW_SHAPE, "mojolearn_member_shape", entry[].library), family, state, features, outputs, classes)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         ref plan = entry[].plan
         var made = entry[].state
@@ -3261,11 +3341,14 @@ def _folds_splitter(var folds: SchemaValue, mut made_states: List[Int]) raises -
 def _free_made(handle: Int):
     """(W6) Free one `_IterableCV` state a FOLD_PAIRS value made; never raises (a state already gone is left)."""
     try:
-        if not MEMBER_ROUTE_COLUMN_HOST and _state_cpu(handle):
-            # lane dev-cpu: a splitter the CPU column's library made (a forwarded call's RESULT owned it): freed there.
-            # One lookup per such free in a GPU library, never on a call's success path
-            _ = column_call2(_fwd(_FW_FREE, "mojolearn_member_free"), MEMBER_FAMILY_SPLIT, handle)
-            return
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var owner = _state_library(handle)
+            if owner >= 0:
+                # lane dev-cpu: a splitter the CPU column's library made (a forwarded call's RESULT owned it): freed
+                # there (lane dev-cpu-audit: or this column's identical library's). One lookup per such free in a GPU
+                # library (one per folds splitter, never per row)
+                _ = column_call2(_fwd(_FW_FREE, "mojolearn_member_free", owner), MEMBER_FAMILY_SPLIT, handle)
+                return
         member_state_free(MEMBER_FAMILY_SPLIT, handle)
     except:
         pass
@@ -3922,6 +4005,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
 #: lane dev-cpu: `_new_named`'s answer to a caller that forwards the construction itself (`forward` -1: new_with_block,
 #: which forwards its whole call): this construction belongs to the CPU column's library. Never a C return word.
 comptime _FORWARD_WHOLE = -1
+#: lane dev-cpu-audit: the same, for this column's identical library (numeric_mode='identical' in a fast library)
+comptime _FORWARD_WHOLE_IDENTICAL = -2
 
 
 def _host_only(devices: Int) -> Bool:
@@ -3948,9 +4033,13 @@ def _construction_column(text: String, name: Int, n: Int, keys: Int, kinds: Int,
     """Lane dev-cpu: whether a construction a GPU library REFUSED with `text` belongs to the CPU column's library: 1
     when its route was asked for device='cpu' (`_cpu_marked`, the named device), the class runs on the CPU column only
     (`_host_only_class`), or every nested estimator it names is a CPU state (`_nested_column`); 2 when it names
-    estimators of both columns; 0 otherwise. Refusal path only."""
+    estimators of both columns; 0 otherwise. Refusal path only. Lane dev-cpu-audit: _NESTED_IDENTICAL when a fast
+    library's route was asked for numeric_mode='identical' (`_identical_marked`) or every nested estimator is a state
+    of this column's identical library."""
     if _cpu_marked(text) or column_forward_named_cpu(n, keys, kinds, texts) or _host_only_class(name):
-        return 1
+        return _NESTED_CPU
+    if _identical_marked(text):
+        return _NESTED_IDENTICAL
     return _nested_column(n, kinds, integers, handles)
 
 
@@ -3961,17 +4050,18 @@ def _new_named_forward(forward: Int, what: String, name: Int, n: Int, keys: Int,
     library when it belongs there (`_construction_column`; `forward` the entry, or _FORWARD_WHOLE for a caller that
     forwards its own call), refused naming both columns, else refused in its own words as before."""
     var column = _construction_column(text, name, n, keys, kinds, integers, texts, handles)
-    if column == 2:
+    if column == _NESTED_BOTH:
         return _refused(_both_columns(what))
-    if column == 1:
+    if column == _NESTED_CPU or column == _NESTED_IDENTICAL:
+        var to = _nested_library(column)
         if forward == _FORWARD_WHOLE:
-            return _FORWARD_WHOLE
+            return _FORWARD_WHOLE if column == _NESTED_CPU else _FORWARD_WHOLE_IDENTICAL
         try:
             if forward == _FW_NEW_NAMED:
-                return column_call10(_fwd(_FW_NEW_NAMED, "mojolearn_estimator_new_named"), name, n, keys, kinds,
+                return column_call10(_fwd(_FW_NEW_NAMED, "mojolearn_estimator_new_named", to), name, n, keys, kinds,
                                      numbers, integers, texts, tuples, family, state)
-            return column_call11(_fwd(_FW_NEW_WITH_HANDLES, "mojolearn_estimator_new_with_handles"), name, n, keys,
-                                 kinds, numbers, integers, texts, tuples, handles, family, state)
+            return column_call11(_fwd(_FW_NEW_WITH_HANDLES, "mojolearn_estimator_new_with_handles", to), name, n,
+                                 keys, kinds, numbers, integers, texts, tuples, handles, family, state)
         except error:
             return _refused(String(error))
     return _refused(text^)
@@ -4094,12 +4184,14 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
     var rc = _new_named(name, n, keys, kinds, numbers, integers, texts, tuples, handles, True, family, state,
                         "mojolearn_estimator_new_with_block", _FORWARD_WHOLE, lock)
     lock.give()  # which each take it under the new state's rule (`_call_named_body`, mojolearn_member_fit)
-    if rc == _FORWARD_WHOLE:
+    if rc == _FORWARD_WHOLE or rc == _FORWARD_WHOLE_IDENTICAL:
         # lane dev-cpu: device='cpu' (or CPU nested estimators) on a GPU library: the whole one-call construction, its
-        # deliveries and its fit run in the CPU column's library beside it
+        # deliveries and its fit run in the CPU column's library beside it (lane dev-cpu-audit: numeric_mode=
+        # 'identical' in a fast library: in this column's identical library)
+        var to = COLUMN_FORWARD_CPU_LIBRARY if rc == _FORWARD_WHOLE else COLUMN_FORWARD_IDENTICAL_LIBRARY
         try:
-            return column_call21(_fwd(_FW_NEW_WITH_BLOCK, "mojolearn_estimator_new_with_block"), name, n, keys, kinds,
-                                 numbers, integers, texts, tuples, handles, n_arrays, array_keys, arrays, ranks,
+            return column_call21(_fwd(_FW_NEW_WITH_BLOCK, "mojolearn_estimator_new_with_block", to), name, n, keys,
+                                 kinds, numbers, integers, texts, tuples, handles, n_arrays, array_keys, arrays, ranks,
                                  shapes, array_dtypes, x, rows, cols, x_dtype, family, state)
         except error:
             return _refused(String(error))
@@ -4278,7 +4370,7 @@ def _estimator_attribute_locked(estimator: Int, state: Int, attribute: Int, dst:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
         var entry = _entry(e.family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's attribute (one compare)
-            return column_call9(_fwd(_FW_ATTRIBUTE, "mojolearn_estimator_attribute"), estimator, state, attribute, dst,
+            return column_call9(_fwd(_FW_ATTRIBUTE, "mojolearn_estimator_attribute", entry[].library), estimator, state, attribute, dst,
                                 dst_bytes, dst_dtype, rows, cols, dtype)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         # `attr`, never `read` (AGENTS.md part 6, 2026-12-06: the parser still claims the word). Interface version 14
@@ -4393,7 +4485,7 @@ def mojolearn_estimator_index_base(state: Int, base: Int) abi("C") -> Int:
     try:
         var entry = member_state_find(state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call2(_fwd(_FW_INDEX_BASE, "mojolearn_estimator_index_base"), state, base)
+            return column_call2(_fwd(_FW_INDEX_BASE, "mojolearn_estimator_index_base", entry[].library), state, base)
         entry[].index_base = base
         return CAPI_OK
     except error:
@@ -4471,7 +4563,7 @@ def _estimator_attribute_items_locked(estimator: Int, state: Int, attribute: Int
         var which = _attribute_index(e, attribute)
         var entry = _entry(e.family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call4(_fwd(_FW_ATTRIBUTE_ITEMS, "mojolearn_estimator_attribute_items"), estimator, state,
+            return column_call4(_fwd(_FW_ATTRIBUTE_ITEMS, "mojolearn_estimator_attribute_items", entry[].library), estimator, state,
                                 attribute, items)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         _put(items, schema_attribute_items(entry[].plan, entry[].record, entry[].state, e, which))
@@ -4504,7 +4596,7 @@ def _estimator_attribute_form_locked(estimator: Int, state: Int, attribute: Int,
         var which = schema_attribute_find(e, wanted)
         var entry = _entry(e.family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call4(_fwd(_FW_ATTRIBUTE_FORM, "mojolearn_estimator_attribute_form"), estimator, state,
+            return column_call4(_fwd(_FW_ATTRIBUTE_FORM, "mojolearn_estimator_attribute_form", entry[].library), estimator, state,
                                 attribute, form)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var answer: List[Int]
@@ -4560,7 +4652,7 @@ def _estimator_attribute_item_locked(estimator: Int, state: Int, attribute: Int,
         var which = _attribute_index(e, attribute)
         var entry = _entry(e.family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call10(_fwd(_FW_ATTRIBUTE_ITEM, "mojolearn_estimator_attribute_item"), estimator, state,
+            return column_call10(_fwd(_FW_ATTRIBUTE_ITEM, "mojolearn_estimator_attribute_item", entry[].library), estimator, state,
                                  attribute, item, dst, dst_bytes, dst_dtype, rows, cols, dtype)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var attr = schema_attribute_item(entry[].plan, entry[].record, entry[].state, e, which, item)
@@ -4602,7 +4694,7 @@ def _estimator_attribute_shape_locked(estimator: Int, state: Int, attribute: Int
         var which = _attribute_index(e, attribute)
         var entry = _entry(e.family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call5(_fwd(_FW_ATTRIBUTE_SHAPE, "mojolearn_estimator_attribute_shape"), estimator, state,
+            return column_call5(_fwd(_FW_ATTRIBUTE_SHAPE, "mojolearn_estimator_attribute_shape", entry[].library), estimator, state,
                                 attribute, rank, extents)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var shape = schema_attribute_shape(entry[].plan, entry[].record, entry[].state, e, which)
@@ -4640,7 +4732,7 @@ def _estimator_attribute_shape_n_locked(estimator: Int, state: Int, attribute: I
         var which = _attribute_index(e, attribute)
         var entry = _entry(e.family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call6(_fwd(_FW_ATTRIBUTE_SHAPE_N, "mojolearn_estimator_attribute_shape_n"), estimator, state,
+            return column_call6(_fwd(_FW_ATTRIBUTE_SHAPE_N, "mojolearn_estimator_attribute_shape_n", entry[].library), estimator, state,
                                 attribute, rank, extents, capacity)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var shape = schema_attribute_shape(entry[].plan, entry[].record, entry[].state, e, which)
@@ -4726,7 +4818,7 @@ def _estimator_result_locked(state: Int, name: Int, result: Int, mut lock: Proce
     try:
         var entry = _entry_here(state, "mojolearn_estimator_result")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call3(_fwd(_FW_RESULT, "mojolearn_estimator_result"), state, name, result)
+            return column_call3(_fwd(_FW_RESULT, "mojolearn_estimator_result", entry[].library), state, name, result)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         if not entry[].record.named():
             raise Error("ValueError: mojolearn core C API: mojolearn_estimator_result reads the schema: the state was "
@@ -4847,7 +4939,7 @@ def _estimator_clone_locked(state: Int, family: Int, clone: Int, mut lock: Proce
     try:
         var entry = _entry_here(state, "mojolearn_estimator_clone")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's clone is a CPU state (one compare)
-            return column_call3(_fwd(_FW_CLONE, "mojolearn_estimator_clone"), state, family, clone)
+            return column_call3(_fwd(_FW_CLONE, "mojolearn_estimator_clone", entry[].library), state, family, clone)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         # lane thin4-core: the body is core/member_state_ops.mojo `member_state_clone` (moved; the Mojo API's
         # Member.clone calls it too, META and causal / parallel / conformal / explainer states included)
@@ -4880,7 +4972,7 @@ def _estimator_class_locked(state: Int, buf: Int, cap: Int, length: Int, mut loc
     try:
         var entry = _entry_here(state, "mojolearn_estimator_class")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call4(_fwd(_FW_CLASS, "mojolearn_estimator_class"), state, buf, cap, length)
+            return column_call4(_fwd(_FW_CLASS, "mojolearn_estimator_class", entry[].library), state, buf, cap, length)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var name = member_host_class(entry[].record)
         if length != 0:
@@ -4948,11 +5040,13 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
     if given.refusal.byte_length() > 0:
         if not MEMBER_ROUTE_COLUMN_HOST and _nested_column(n, kinds, integers, handles) != 0:
             # lane dev-cpu: nested estimators made with device='cpu' (refusal path only): a CPU state takes them in
-            # the CPU library; this library's own state cannot hold them (both columns named)
-            if _state_cpu(state):
+            # the CPU library; this library's own state cannot hold them (both columns named). Lane dev-cpu-audit: or
+            # this column's identical library's state its identical estimators (the state's own library answers)
+            var owner = _state_library(state)
+            if owner >= 0:
                 try:
-                    return column_call9(_fwd(_FW_SET_PARAMS, "mojolearn_estimator_set_params"), state, n, keys, kinds,
-                                        numbers, integers, texts, tuples, handles)
+                    return column_call9(_fwd(_FW_SET_PARAMS, "mojolearn_estimator_set_params", owner), state, n, keys,
+                                        kinds, numbers, integers, texts, tuples, handles)
                 except error:
                     return _refused(String(error))
             return _refused(_both_columns("this estimator (set_params)"))
@@ -4962,7 +5056,7 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
         if column_forward_owned(entry[].library):
             # lane dev-cpu: a CPU state's set_params, whole, in the CPU library (one compare); the folds splitters this
             # library's decoding made go now (the CPU library makes its own)
-            var address = _fwd(_FW_SET_PARAMS, "mojolearn_estimator_set_params")  # first: a refusal frees them once
+            var address = _fwd(_FW_SET_PARAMS, "mojolearn_estimator_set_params", entry[].library)  # first: a refusal frees them once
             _free_made_all(given)
             return column_call9(address, state, n, keys, kinds, numbers, integers, texts, tuples, handles)
         # the process lock: the state's rule, and always for a META state (its admission is made again: the nested
@@ -5017,7 +5111,7 @@ def _estimator_param_names_locked(state: Int, deep: Int, buf: Int, cap: Int, len
     try:
         var entry = _entry_here(state, "mojolearn_estimator_param_names")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call6(_fwd(_FW_PARAM_NAMES, "mojolearn_estimator_param_names"), state, deep, buf, cap, length,
+            return column_call6(_fwd(_FW_PARAM_NAMES, "mojolearn_estimator_param_names", entry[].library), state, deep, buf, cap, length,
                                 count)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var names = member_host_param_names(entry[].record, deep != 0)
@@ -5073,11 +5167,14 @@ def mojolearn_estimator_new_framework(framework: Int, model: Int, mode: Int, n: 
     except error:
         _free_made_all(given)  # (lane wiring-core) a refusal before the ownership: the splitter goes, once
         var text = String(error)
-        if _construction_column(text, 0, n, keys, kinds, integers, texts, handles) == 1:
+        var column = _construction_column(text, 0, n, keys, kinds, integers, texts, handles)
+        if column == _NESTED_CPU or column == _NESTED_IDENTICAL:
             # lane dev-cpu: parsnip's engine asked with device='cpu' of a GPU library: the CPU library makes it
-            # (refusal path only)
+            # (lane dev-cpu-audit: numeric_mode='identical' of a fast library: this column's identical library;
+            # refusal path only)
             try:
-                return column_call13(_fwd(_FW_NEW_FRAMEWORK, "mojolearn_estimator_new_framework"), framework, model,
+                return column_call13(_fwd(_FW_NEW_FRAMEWORK, "mojolearn_estimator_new_framework",
+                                          _nested_library(column)), framework, model,
                                      mode, n, keys, kinds, numbers, integers, texts, tuples, handles, family, state)
             except problem:
                 return _refused(String(problem))
@@ -5106,18 +5203,20 @@ def _estimator_method_for_locked(state: Int, method: Int, n: Int, keys: Int, kin
     var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
                          "mojolearn_estimator_method_for")
     if given.refusal.byte_length() > 0:
-        if not MEMBER_ROUTE_COLUMN_HOST and _nested_column(n, kinds, integers, handles) != 0 and _state_cpu(state):
-            # lane dev-cpu: a CPU state's call naming CPU estimators (refusal path only): the CPU library answers
+        var owner = _state_library(state) if _nested_column(n, kinds, integers, handles) != _NESTED_NONE else -1
+        if owner >= 0:
+            # lane dev-cpu: a CPU state's call naming CPU estimators (refusal path only): the CPU library answers (lane
+            # dev-cpu-audit: the state's own library, the identical one too)
             try:
-                return column_call11(_fwd(_FW_METHOD_FOR, "mojolearn_estimator_method_for"), state, method, n, keys,
-                                     kinds, numbers, integers, texts, tuples, handles, chosen)
+                return column_call11(_fwd(_FW_METHOD_FOR, "mojolearn_estimator_method_for", owner), state, method, n,
+                                     keys, kinds, numbers, integers, texts, tuples, handles, chosen)
             except error:
                 return _refused(String(error))
         return _named_refusal(given)
     try:
         var entry = _entry_here(state, "mojolearn_estimator_method_for")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            var address = _fwd(_FW_METHOD_FOR, "mojolearn_estimator_method_for")  # first: a refusal frees them once
+            var address = _fwd(_FW_METHOD_FOR, "mojolearn_estimator_method_for", entry[].library)  # first: a refusal frees them once
             _free_made_all(given)  # this library's decoding's folds splitters (none for most calls)
             return column_call11(address, state, method, n, keys, kinds, numbers, integers, texts, tuples, handles,
                                  chosen)
@@ -5164,7 +5263,7 @@ def _estimator_get_param_locked(state: Int, key: Int, kind: Int, number: Int, in
     try:
         var entry = _entry_here(state, "mojolearn_estimator_get_param")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call9(_fwd(_FW_GET_PARAM, "mojolearn_estimator_get_param"), state, key, kind, number,
+            return column_call9(_fwd(_FW_GET_PARAM, "mojolearn_estimator_get_param", entry[].library), state, key, kind, number,
                                 integer, text_buf, text_cap, text_length, handle)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var value = _param_value(entry, key)
@@ -5266,7 +5365,7 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
     try:
         var entry = _entry_here(state, "mojolearn_estimator_get_param_items")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call10(_fwd(_FW_GET_PARAM_ITEMS, "mojolearn_estimator_get_param_items"), state, key, numbers,
+            return column_call10(_fwd(_FW_GET_PARAM_ITEMS, "mojolearn_estimator_get_param_items", entry[].library), state, key, numbers,
                                  numbers_cap, integers, integers_cap, texts_buf, texts_cap, count, texts_length)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var value = _param_value(entry, key)
@@ -5341,7 +5440,7 @@ def _estimator_get_param_times_locked(state: Int, key: Int, unit: Int, unit_coun
     try:
         var entry = _entry_here(state, "mojolearn_estimator_get_param_times")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call8(_fwd(_FW_GET_PARAM_TIMES, "mojolearn_estimator_get_param_times"), state, key, unit,
+            return column_call8(_fwd(_FW_GET_PARAM_TIMES, "mojolearn_estimator_get_param_times", entry[].library), state, key, unit,
                                 unit_count, flags, ticks, ticks_cap, count)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         var value = _param_value(entry, key)
@@ -5396,15 +5495,17 @@ def _estimator_grid_locked(state: Int, grid: Int, key: Int, n: Int, kinds: Int, 
         var given = _c_named(n, 0, kinds, numbers, integers, texts, tuples, handles, True, order,
                              "mojolearn_estimator_grid")
         if given.refusal.byte_length() > 0:
-            if not MEMBER_ROUTE_COLUMN_HOST and _nested_column(n, kinds, integers, handles) != 0 and _state_cpu(state):
+            var owner = _state_library(state) if _nested_column(n, kinds, integers, handles) != _NESTED_NONE else -1
+            if owner >= 0:
                 # lane dev-cpu: a CPU search's candidates made with device='cpu' (refusal path only): the CPU library's
-                return column_call10(_fwd(_FW_GRID, "mojolearn_estimator_grid"), state, grid, key, n, kinds, numbers,
-                                     integers, texts, tuples, handles)
+                # (lane dev-cpu-audit: the search state's own library, the identical one too)
+                return column_call10(_fwd(_FW_GRID, "mojolearn_estimator_grid", owner), state, grid, key, n, kinds,
+                                     numbers, integers, texts, tuples, handles)
             return _named_refusal(given)
         try:
             var entry = _entry_here(state, "mojolearn_estimator_grid")
             if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's grid (one compare)
-                var address = _fwd(_FW_GRID, "mojolearn_estimator_grid")  # first: a refusal here frees them once below
+                var address = _fwd(_FW_GRID, "mojolearn_estimator_grid", entry[].library)  # first: a refusal frees them once
                 _free_made_all(given)  # this library's decoding's folds splitters (the CPU library makes its own)
                 return column_call10(address, state, grid, key, n, kinds, numbers, integers, texts, tuples, handles)
             lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
@@ -5438,7 +5539,7 @@ def _estimator_folds_locked(state: Int, fold: Int, train: Int, n_train: Int, tes
     try:
         var entry = _entry_here(state, "mojolearn_estimator_folds")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call6(_fwd(_FW_FOLDS, "mojolearn_estimator_folds"), state, fold, train, n_train, test, n_test)
+            return column_call6(_fwd(_FW_FOLDS, "mojolearn_estimator_folds", entry[].library), state, fold, train, n_train, test, n_test)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         member_host_folds(entry[].record, fold, train, n_train, test, n_test)
         return CAPI_OK
@@ -5464,7 +5565,7 @@ def _estimator_notice_locked(family: Int, state: Int, index: Int, buf: Int, cap:
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's notices (one compare)
-            return column_call8(_fwd(_FW_NOTICE, "mojolearn_estimator_notice"), family, state, index, buf, cap, length,
+            return column_call8(_fwd(_FW_NOTICE, "mojolearn_estimator_notice", entry[].library), family, state, index, buf, cap, length,
                                 category, count)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
         if len(entry[].record.call_notice_texts) > 0:
@@ -5854,12 +5955,13 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
                              "mojolearn_function_call", function=function)
         if named.refusal.byte_length() > 0:
             var nested = _nested_column(n, kinds, integers, handles)  # lane dev-cpu: refusal path only
-            if nested == 1:
+            if nested == _NESTED_CPU or nested == _NESTED_IDENTICAL:
                 # estimators made with device='cpu' handed to a function (cross_val_score(est), ...): the CPU library
+                # (lane dev-cpu-audit: made with numeric_mode='identical' in a fast library: the identical library)
                 return _forward_function(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                          array_keys, arrays, ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes,
-                                         dst_dtypes, values, n_values, result)
-            if nested == 2:
+                                         dst_dtypes, values, n_values, result, _nested_library(nested))
+            if nested == _NESTED_BOTH:
                 return _refused(_both_columns("this function call"))
             return _named_refusal(named)
         var handle = 0
@@ -5897,6 +5999,12 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
             return _forward_function(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                      array_keys, arrays, ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes,
                                      dst_dtypes, values, n_values, result)
+        if _identical_marked(text):
+            # lane dev-cpu-audit: numeric_mode='identical' asked of this fast library's function, or a function with no
+            # fast kernel (core/function_route.mojo): this column's identical library runs the call (refusal path only)
+            return _forward_function(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                     array_keys, arrays, ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes,
+                                     dst_dtypes, values, n_values, result, COLUMN_FORWARD_IDENTICAL_LIBRARY)
         return _refused(text^)
 
 
@@ -5915,12 +6023,14 @@ def _function_host_only(function: Int) -> Bool:
 def _forward_function(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
                       tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int, shapes: Int,
                       dtypes: Int, n_dst: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int, values: Int,
-                      n_values: Int, result: Int) -> Int:
+                      n_values: Int, result: Int, library: Int = COLUMN_FORWARD_CPU_LIBRARY) -> Int:
     """Lane dev-cpu: a function call a GPU library forwards whole to the CPU column's library (the caller's words; the
     function id is the same in both: the open checked the schema hash). Its RESULT is kept in the one process-wide
-    store, read and freed through either library. Once per such call."""
+    store, read and freed through either library. Once per such call. Lane dev-cpu-audit: `library`
+    COLUMN_FORWARD_IDENTICAL_LIBRARY forwards it to this column's identical library instead."""
     try:
-        return column_call23(_fwd(_FW_FUNCTION_CALL, "mojolearn_function_call"), function, n, keys, kinds, numbers,
+        return column_call23(_fwd(_FW_FUNCTION_CALL, "mojolearn_function_call", library), function, n, keys, kinds,
+                             numbers,
                              integers, texts, tuples, handles, n_arrays, array_keys, arrays, ranks, shapes, dtypes,
                              n_dst, dsts, dst_ranks, dst_shapes, dst_dtypes, values, n_values, result)
     except error:

@@ -7394,8 +7394,10 @@ def column_cases(e):
     mode = next((p for p in e["params"] if p["type"] == "mode"), None)
     if mode is not None and not ("_alias" in e and mode["name"] in e["_alias"]["fixed"]):
         out["mode"] = {"param": mode["name"], "stage": mode["stage"],
-                       "on_fast": {"value": "identical",
-                                   "text": core_text(ROUTE_RULE, "MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT")}}
+                       # lane dev-cpu-audit (2026-12-09): numeric_mode='identical' on a fast library is SERVED (its C
+                       # entries forward to this column's identical library beside it, core/column_forward.mojo): no
+                       # refusal text; a runner constructs with it and expects success when that library is beside
+                       "on_fast": {"value": "identical", "served": True, "text": ""}}
     return out
 
 

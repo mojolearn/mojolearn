@@ -67,7 +67,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.device_route import DEVICE_CPU
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
-    MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT, member_route_column_name,
+    MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT, MEMBER_ROUTE_IDENTICAL_FORWARD_MARK, member_route_column_name,
 )
 from core.member_schema import schema_words_staged_on
 from core.member_schema_types import SchemaValue
@@ -116,9 +116,11 @@ def _column_refusal(layout: FunctionLayout) -> String:
     if MEMBER_ROUTE_MODE == 0 and layout.modes != 0 and (layout.modes & 1) == 0:
         # lane fast-refusals (WIRING (1), applied by lane wire5-core): a FUNCTION whose schema modes lack "fast", asked
         # of a fast library: no fast kernel exists (MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT speaks of a model worded
-        # 'identical', which a function has not)
-        return ("NotImplementedError: mojolearn core: " + layout.path + " has no fast kernel; it runs in the identical "
-            + "library (libmojolearn_core_<target>_identical)")
+        # 'identical', which a function has not). Lane dev-cpu-audit (2026-12-09): the words carry
+        # MEMBER_ROUTE_IDENTICAL_FORWARD_MARK, so the fast library's mojolearn_function_call forwards the call to this
+        # column's identical library beside it (served, as the old package ran it from the identical set)
+        return ("NotImplementedError: mojolearn core: " + layout.path + " has no fast kernel; "
+            + MEMBER_ROUTE_IDENTICAL_FORWARD_MARK)
     return String("")
 
 

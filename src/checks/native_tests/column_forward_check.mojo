@@ -12,6 +12,8 @@ and the decisions the C root forwards by (core/column_forward.mojo, core/member_
   - THE NAMED DEVICE: a call's named values asking device='cpu' are seen by a GPU library only
     (`column_forward_named_cpu`); 'gpu', another key and positional values are not.
   - A forwarded entry number out of range is refused in words, before any library is opened.
+  - THE IDENTICAL TARGET (lane dev-cpu-audit): a fast GPU library forwards its column's identical library's states
+    there, and its route's numeric_mode='identical' words carry MEMBER_ROUTE_IDENTICAL_FORWARD_MARK.
 
 The forward itself (two libraries in one process, the state made by the CPU library and called through the GPU one)
 is the C smoke's to show on a box with both libraries installed side by side (RUN OWED, the orchestrator's): a native
@@ -23,10 +25,17 @@ from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_CPU_FORWARD_TEXT, MEMBER_ROUTE_CPU_FORWARD_MARK,
     member_route_device_refusal,
 )
+from core.member_route_rule import (
+    MEMBER_ROUTE_MODE, MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT, MEMBER_ROUTE_IDENTICAL_FORWARD_MARK,
+    member_route_mode_refusal,
+)
 from core.member_state_table import MEMBER_STATE_LIBRARY
 from core.column_forward import (
     COLUMN_FORWARD_CPU_LIBRARY, COLUMN_FORWARD_SLOTS, column_forward_owned, column_forward_named_cpu,
     column_forward_entry,
+)
+from core.column_forward import (
+    COLUMN_FORWARD_IDENTICAL_LIBRARY, COLUMN_FORWARD_CPU, COLUMN_FORWARD_IDENTICAL, column_forward_target,
 )
 from checks.native_tests.testsuite_cases import require as _require
 
@@ -67,6 +76,23 @@ def test_owner() raises:
     else:
         _require(column_forward_owned(COLUMN_FORWARD_CPU_LIBRARY), "a GPU library forwards a CPU state")
         _require(not column_forward_owned(-1), "an unknown word is not forwarded")
+
+
+def test_identical_target() raises:
+    """Lane dev-cpu-audit (MODE forwarding): a fast GPU library forwards a state of its column's identical library
+    there, and its route answers numeric_mode='identical' in words that carry the C root's mark; every other library
+    never forwards to an identical library."""
+    _require(String(MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT).find(String(MEMBER_ROUTE_IDENTICAL_FORWARD_MARK)) >= 0,
+             "the C root's identical marker is part of the route's words")
+    _require(column_forward_target(COLUMN_FORWARD_CPU_LIBRARY) == COLUMN_FORWARD_CPU, "a CPU state goes to the CPU")
+    comptime if not MEMBER_ROUTE_COLUMN_HOST and MEMBER_ROUTE_MODE == 0:
+        _require(column_forward_owned(COLUMN_FORWARD_IDENTICAL_LIBRARY), "a fast library forwards an identical state")
+        _require(column_forward_target(COLUMN_FORWARD_IDENTICAL_LIBRARY) == COLUMN_FORWARD_IDENTICAL,
+                 "an identical state goes to the identical library")
+        _require(member_route_mode_refusal(1).find(String(MEMBER_ROUTE_IDENTICAL_FORWARD_MARK)) >= 0,
+                 "a fast library's route answers 'identical' with the forward words")
+    else:
+        _require(member_route_mode_refusal(1).byte_length() == 0, "an identical library serves 'identical'")
 
 
 def test_named_device() raises:
