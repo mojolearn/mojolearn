@@ -128,6 +128,7 @@ from core.verify_types import VerifyCall, VERIFY_FILL_RAMP, VERIFY_FILL_NN3_RAMP
 from core.member_schema_types import SchemaArray
 from core.member_abi import MEMBER_U8
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
+from core.member_schema_types import SCHEMA_VALUE_ARRAY  # audit verify-parts (W1): `_fit_keyword_value`
 from core.verify_batch_shards import batch_source_light_write
 # lane core-asks: a fit from a BatchSource of the lane fixture's rows (VerifyLane.source_batch)
 from core.verify_batch_shards import batch_source_rows_write
@@ -1885,6 +1886,106 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
     return _CallDone(made^, kept^, path.copy())
 
 
+def _fit_keyword_value(a: VerifyArray, at: Int) raises -> SchemaValue:
+    """A fit call's array other than X, y and sample_weight as the NAMED VALUE the C caller sends it with
+    mojolearn_member_fit (python_capi `_with_inputs`, decoded by capi/mojolearn_core_capi.mojo's named values): an
+    integer array (partial_fit's `classes`, `lengths`) the INTEGERS form (float64 views and the exact int64 words: a
+    vector NUMBERS, a matrix ARRAY of its columns); any other an ARRAY of float64 (a vector: 0 columns; rank 3 or more
+    in the X_STEPS form: rows its leading axis, cols the rest). `at`: the bytes' address. Once per such array."""
+    var rank = len(a.shape)
+    var count = 1
+    for d in range(rank):  # small-loop(the array's extents)
+        count *= Int(a.shape[d])
+    var columns = 0
+    if rank >= 2:
+        columns = count // max(Int(a.shape[0]), 1)
+    var views = List[Float64](capacity=count)
+    if a.dtype == MEMBER_I32 or a.dtype == MEMBER_I64:
+        var exact = List[Int64](capacity=count)
+        for k in range(count):  # small-loop(one keyword array's elements, once per call)
+            var v = (Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[k]) if a.dtype == MEMBER_I32
+                     else MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[k])
+            exact.append(v)
+            views.append(Float64(v))
+        var whole: SchemaValue
+        if columns == 0:
+            whole = SchemaValue(views^)
+        else:
+            whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, columns, List[String]())
+        whole.exact = exact^
+        return whole^
+    if a.dtype != MEMBER_F32 and a.dtype != MEMBER_F64:
+        raise Error("RuntimeError: " + _WORDS + "the fit's keyword array '" + a.key + "' has dtype " + String(a.dtype)
+            + ": a fit keyword array is float32, float64, int32 or int64")
+    for k in range(count):  # small-loop(one keyword array's elements, once per call)
+        views.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[k]) if a.dtype == MEMBER_F32
+                     else MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[k])
+    return SchemaValue(SCHEMA_VALUE_ARRAY, views^, columns, List[String]())
+
+
+def _run_fit_call(t_entry: MemberStatePtr, op: Int, keys: List[String], values: List[SchemaValue],
+                  arrays: List[VerifyArray], mut tampered: Bool, bump: Int, name: String) raises -> _CallDone:
+    """WIRING fix-classical W1 (applied and corrected by audit verify-parts, 2026-12-09): a lane's FIT or PARTIAL_FIT
+    call as the C library's mojolearn_member_fit runs it for an adapter (python_capi `_fit`): "X" call.x (rank 1 one
+    row; rank 3 n x t*f with t steps), "y" call.y AS GIVEN with MEMBER_CLASSES_GIVEN (rank 2 marked MEMBER_Y_MATRIX:
+    the core routes labels / targets by the method's schema inputs), "sample_weight" call.weights, and every other
+    array ("classes", a forecaster's "exog", ...) a NAMED VALUE beside the call's keywords (`_fit_keyword_value`:
+    partial_fit's classes the exact INTEGERS form the C decode makes for core/member_partial_classes.mojo; was in the
+    lane's W1 text "an array block", which mojolearn_member_fit has not); then the core's fit steps
+    (`member_state_fit`, operation 0 or MEMBER_OP_PARTIAL_FIT). `tampered` False: the first float32 word of the first
+    float32 array moves by `bump` (a copy of that one array). Once per such verify call."""
+    var call = MemberCall(t_entry[].plan.route, t_entry[].state)
+    var fkeys = keys.copy()
+    var fvalues = values.copy()
+    var bumped = List[UInt8]()
+    var bumped_at = -1
+    if not tampered:
+        for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
+            if arrays[j].dtype == MEMBER_F32 and len(arrays[j].bytes) >= 4:
+                bumped = arrays[j].bytes.copy()
+                _bump_bytes(bumped, 4, bump, MEMBER_F32)
+                bumped_at = j
+                tampered = True
+                break
+    var x_rows = 0
+    var x_cols = 0
+    for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
+        ref a = arrays[j]
+        var at = Int(bumped.unsafe_ptr()) if j == bumped_at else Int(a.bytes.unsafe_ptr())
+        var rank = len(a.shape)
+        if a.dtype < 0 or rank < 1:
+            continue  # an absent optional array: not given
+        var rows = Int(a.shape[0])
+        var cols = Int(a.shape[1]) if rank >= 2 else 1
+        if a.key == "X":
+            var t = 0
+            if rank == 3:
+                t = cols
+                cols = t * Int(a.shape[2])
+            if rank == 1:
+                rows = 1
+                cols = Int(a.shape[0])
+            call.x = _view(at, rows, cols, a.dtype)
+            call.x.steps = t
+            x_rows = rows
+            x_cols = cols
+        elif a.key == "y" and rank <= 2:
+            call.y = _view(at, rows, cols, a.dtype | (MEMBER_Y_MATRIX if rank == 2 else 0))
+            call.classes = MEMBER_CLASSES_GIVEN  # y as the caller holds it, routed by the core (capi ABI 14)
+        elif a.key == "sample_weight" and rank == 1:
+            call.weights = _view(at, rows, 1, a.dtype)
+        else:
+            fkeys.append(a.key.copy())
+            fvalues.append(_fit_keyword_value(a, at))
+    call.flags = 0
+    call.fit_output = 0
+    member_state_fit(t_entry, call, MEMBER_OP_PARTIAL_FIT if op == MEMBER_OP_PARTIAL_FIT else 0, x_rows, x_cols,
+                     fkeys, fvalues)
+    _ = len(bumped)  # read through the fit's views: alive past the fit (AGENTS.md part 6)
+    _ = len(arrays)
+    return _CallDone(List[Int](), List[ResultArray](), name.copy())
+
+
 def _run_method(target: Int, method_name: String, keys: List[String], values: List[SchemaValue],
                 arrays: List[VerifyArray], mut tampered: Bool, bump: Int = 1, any_dtype: Bool = False,
                 keep_inout: Bool = False) raises -> _CallDone:
@@ -1900,6 +2001,12 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
     if m < 0:
         raise Error("RuntimeError: " + _WORDS + e.name + " has no method " + method_name)
     ref method = e.methods[m]
+    if ((method.op == MEMBER_OP_FIT or method.op == MEMBER_OP_PARTIAL_FIT) and method.fit_output == 0
+            and method.query < 0 and len(method.arrays) == 0):
+        # WIRING fix-classical W1 (applied by audit verify-parts, 2026-12-09; 21 lanes refused "has no method of
+        # operation 3"): a lane's plain "fit" (with sample_weight, a y, a forecaster's exog) or "partial_fit" (with
+        # classes) is the C library's mojolearn_member_fit, never a method call. Two compares for every other call
+        return _run_fit_call(t_entry, method.op, keys, values, arrays, tampered, bump, e.name + "." + method_name)
     var bufs = List[List[UInt8]]()
     var ptrs = List[Int]()
     var ranks = List[Int64]()
