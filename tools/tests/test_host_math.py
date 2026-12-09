@@ -185,7 +185,29 @@ def test_an_unreadable_library_is_a_refusal_not_a_crash():
 
 @pytest.fixture
 def no_nm(monkeypatch):
+    # nm read the image and found nothing beyond this file's own read (the byte-written images are not for nm)
+    monkeypatch.setattr(hm, "nm_undefined", lambda path, fmt: set())
+
+
+def test_a_library_of_which_no_import_is_read_is_refused():
+    # an empty read is a parse that saw nothing (a stripped table), never a pass; the helper alone imports nothing
+    assert hm.audit_bytes("libmojolearn_core.so", elf([], ["mojolearn_fit"]))[1] == [
+        "libmojolearn_core.so: no undefined symbol read (a stripped or unreadable symbol table proves nothing)"]
+    assert hm.audit_shipped({"libKGENCompilerRTShared.so": macho([], ["KGEN_x"])}) == [
+        "libKGENCompilerRTShared.so: no undefined symbol read (a stripped or unreadable symbol table proves nothing)"]
+
+
+def test_a_missing_nm_is_a_refusal(tmp_path, monkeypatch):
     monkeypatch.setattr(hm, "nm_undefined", lambda path, fmt: None)
+    lib = tmp_path / "libmojolearn_core.so"
+    lib.write_bytes(elf(["memcpy"], ["mojolearn_fit"], ["libc.so.6"]))
+    assert any("nm could not read" in p for p in hm.audit_file(lib)[1])
+
+
+def test_a_shipped_library_the_audit_cannot_read_is_refused():
+    problems = hm.audit_shipped({"libAsyncRTMojoBindings.so": b"not an image", "columns.json": b"{}"})
+    assert problems == ["libAsyncRTMojoBindings.so: named as a shared library, but not an ELF or Mach-O image this "
+                        "audit reads"]
 
 
 def test_the_switch_is_on_unless_zero(monkeypatch):

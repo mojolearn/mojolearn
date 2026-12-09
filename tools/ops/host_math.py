@@ -96,6 +96,8 @@ HELPER_NAMES = frozenset(HELPER.values())
 #: the Mach-O load command the stage adds: the helper always ships in the same directory as what loads it
 MACHO_HELPER_LOAD = "@loader_path/libMojolearnMath.dylib"
 LIBM = re.compile(r"^lib(?:m|mvec)(?:[.-]|$)", re.I)
+#: a file name of a shared library (lib/foo.so, lib/foo.so.6, lib/foo.dylib)
+SHARED_NAME = re.compile(r"\.(?:so(?:\.[0-9.]+)?|dylib)$")
 #: a `fast` core library or split unit of the C library (tools/ops/capi_build.sh names it ..._<target>_fast.<ext>)
 FAST = re.compile(r"_(?:metal|sm_[0-9]+[a-z]*|gfx[0-9a-f]+)_fast\.(?:so|dylib)$")
 #: an image's own import of the dynamic-linker helper on older macOS targets: not math, allowed in the helper
@@ -257,12 +259,18 @@ def nm_undefined(path, fmt):
 def audit_bytes(name, data, extra_undefined=None):
     """One library's audit: (row, problems). `row` records what it imports; `problems` are refusal lines, one per
     (library, symbol) pair, empty for a `fast` library (recorded in the row, not refused) and for a non-binary.
-    `extra_undefined`: a second read of the undefined symbols (nm), joined to this file's own."""
+    `extra_undefined`: a second read of the undefined symbols (nm), joined to this file's own.
+    A library (not the helper) of which no undefined symbol is read is REFUSED: every shared library the build makes or
+    bundles imports at least its C runtime, so an empty read is a parse that saw nothing (a stripped or unusual table),
+    never a pass (audit of lane host-math, 2026-12-09)."""
     fmt, undefined, defined = symbols(data)
     if fmt is None:
         return None, []
     if extra_undefined:
         undefined = undefined | set(extra_undefined)
+    if not undefined and name not in HELPER_NAMES:
+        return ({"file": name, "format": fmt, "sha256": sha(data), "error": "no undefined symbol read"},
+                ["%s: no undefined symbol read (a stripped or unreadable symbol table proves nothing)" % name])
     deps = needed(fmt, data)
     bad = sorted(undefined & MATH_SYMBOLS)
     bad_deps = sorted(d for d in deps if LIBM.match(d.rsplit("/", 1)[-1]))
@@ -309,8 +317,12 @@ def audit_file(path):
     extra = nm_undefined(path, fmt)
     row, problems = audit_bytes(path.name, data, extra)
     row["nm"] = "unavailable" if extra is None else "read"
+    if extra is None:
+        # the second read is part of the audit on disk: a missing or failing nm is a refusal, never a quiet pass
+        # (audit of lane host-math; the box bootstrap installs binutils, macOS has the Xcode nm)
+        problems.append("%s: nm could not read its undefined symbols (no nm or llvm-nm on PATH, or it failed)" % path.name)
     if path.name not in HELPER_NAMES and not FAST.search(path.name):
-        problems += helper_problems(path.name, path.parent / HELPER[fmt], row["owned_imports"])
+        problems += helper_problems(path.name, path.parent / HELPER[fmt], row.get("owned_imports", []))
     return row, problems
 
 
@@ -328,6 +340,9 @@ def audit_shipped(shipped):
     platform's wheels, {basename: bytes}. Refusal lines, one per (library, symbol) pair."""
     items = sorted((n, d) for n, d in shipped.items() if binary_format(d) is not None)
     problems = ["%s: a bundled platform math library" % n for n in sorted(shipped) if LIBM.match(n)]
+    # a shipped file named as a shared library that this audit cannot read is refused, never skipped
+    problems += ["%s: named as a shared library, but not an ELF or Mach-O image this audit reads" % n
+                 for n in sorted(shipped) if SHARED_NAME.search(n) and binary_format(shipped[n]) is None]
     if not items:
         return problems
     workers = max(1, min(len(items), cores()))
