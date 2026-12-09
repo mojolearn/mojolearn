@@ -251,6 +251,7 @@ from core.member_schema_run import schema_feature_names_read, SCHEMA_FEATURE_NAM
 # lane core-labels-out (rows 4-9, 24): the presented forms
 from core.member_present import MEMBER_Y_MATRIX, member_present_attribute, PRESENT_TEXTS
 from core.member_present import member_present_take_y_matrix  # lane old-python-core r3 MY
+from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_present_entry import member_present_output, member_present_output_into, PRESENT_CALL_RESULT
 from core.member_result import member_result_form, member_result_text_labels
 # lane core-state (rows 15, 19, 21, 28, 29, 31): the state blob, the class-checked load, clone, the one-call
@@ -353,11 +354,26 @@ struct _StridedHeld(Movable):
     var x: List[UInt64]
     var y: List[UInt64]
     var weights: List[UInt64]
+    # lane doors-data D1: the caller's own label dtype of a y converted at admission (bool, int8 / int16, uint8 / 16 /
+    # 32 / 64, float16 -> int64 / float64 for the encoder), kept by a successful fit as the record's y_dtype so
+    # classes_ and predict answer in it (`_keep_label_source`); -1 for every other y
+    var y_source: Int
 
     def __init__(out self):
         self.x = List[UInt64]()
         self.y = List[UInt64]()
         self.weights = List[UInt64]()
+        self.y_source = -1
+
+
+def _keep_label_source(entry: MemberStatePtr, held: _StridedHeld):
+    """lane doors-data D1 (the deleted door gp_labels_native_door.mojo:246; scikit-learn's classes_ = np.unique(y)
+    keeps y's dtype): after a successful fit given a y the core converted from a label dtype beyond the four core
+    reals, the record's y_dtype names the caller's dtype (core/member_present.mojo `member_present_label_dtype`), so a
+    classifier's classes_ and predict are written in it by the one decode. Two compares per fit; nothing else changes
+    (the encoder and the member see the int64 / float64 y as before)."""
+    if held.y_source >= 0 and entry[].record.y_dtype >= 0:
+        entry[].record.y_dtype = held.y_source
 
 
 def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld) raises:
@@ -385,8 +401,11 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         call.x.steps = steps
     if (call.y.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.y.data != 0:
         var given = (mask & MEMBER_Y_AS_GIVEN) != 0
+        var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.y.data)[1])  # word 1: dtype
         var a = admission_array(call.y.data, ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS,
                                 ADMIT_RANK_1_OR_2, "y", True, False, held.y)
+        if a.copied and source != (a.dtype & 255) and member_present_keeps_label_dtype(source):
+            held.y_source = source  # lane doors-data D1: one compare chain per strided y
         call.y = MemberMatrix(a.address, a.rows, a.cols, a.dtype | (MEMBER_Y_MATRIX if a.rank == 2 else 0))
         if a.rows == 0:
             call.y.data = a.address if a.address != 0 else 1  # a given empty y stays given (decision (o))
@@ -757,6 +776,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         # admission, the member FIT or PARTIAL_FIT with the lifetime rule, what the fit changed kept in the entry
         member_state_fit(entry, call, operation, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols), fit.keys,
                          fit.values)
+        _keep_label_source(entry, strided)  # lane doors-data D1: two compares
         var noticed = False
         if operation != MEMBER_OP_PARTIAL_FIT:
             _feature_names_after_fit(entry, fit_names, names_mode)
@@ -1659,6 +1679,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 call.classes = MEMBER_CLASSES_GIVEN
             member_state_fit(entry, call, MEMBER_OP_FIT, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols),
                              named.keys, named.values)
+            _keep_label_source(entry, strided)  # lane doors-data D1: two compares
             _feature_names_after_fit(entry, feature_names, names_mode)
             _ = len(strided.x)  # read through call's views during the fit
             _ = len(strided.y)
@@ -1688,6 +1709,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 call.classes = MEMBER_CLASSES_GIVEN  # interface version 14 (core-labels-out W1): routed by the core
             member_state_fit(entry, call, MEMBER_OP_FIT, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols),
                              named.keys, named.values)
+            _keep_label_source(entry, strided)  # lane doors-data D1: two compares
             _feature_names_after_fit(entry, feature_names, names_mode)
             _ = len(strided.x)
             _ = len(strided.y)
@@ -1723,6 +1745,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 sparse_fitted.y_matrix = sparse_y_matrix
                 sparse_fitted.y_dtype = sparse_y_word
                 entry[].record.keep_fit(sparse_fitted)
+                _keep_label_source(entry, strided)  # lane doors-data D1: two compares
                 if sparse_y_column:
                     member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
                     if notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
@@ -1758,6 +1781,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 fitted.y_matrix = y_matrix
                 fitted.y_dtype = y_word
                 entry[].record.keep_fit(fitted)
+                _keep_label_source(entry, strided)  # lane doors-data D1: two compares
                 if y_column:
                     member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
                     if notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED

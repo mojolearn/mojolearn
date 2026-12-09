@@ -700,13 +700,30 @@ comptime MEMBER_DATETIME_NS = 15  # int64 nanoseconds since 1970 (numpy datetime
 #: The dtype part of a dtype WORD (the bits above it: MEMBER_LAYOUT_COLUMN_MAJOR 256, the ARRAY_INOUT 512 and
 #: MEMBER_LAYOUT_SPARSE 1024 layout bits)
 comptime MEMBER_DTYPE_MASK = 255
+# lane doors-data (D1, the deleted door gp_labels_native_door.mojo:246 kept a classifier's label dtype): the label
+# dtypes a classifier's classes_ and predict answer in as the fit's y had them. The same numbers as capi
+# MOJOLEARN_DTYPE_F16 6, _BOOL 16, _I16 17, _U16 18, _U64 19 (core/admission_array.mojo ADMIT_DTYPE_*): an output
+# dst of these dtypes is written by the label decode and the one output converter (core/member_convert.mojo)
+comptime MEMBER_F16 = 6
+comptime MEMBER_BOOL = 16
+comptime MEMBER_I16 = 17
+comptime MEMBER_U16 = 18
+comptime MEMBER_U64 = 19
+
+
+@always_inline
+def member_keeps_label_dtype(d: Int) -> Bool:
+    """A label dtype beyond the four core reals that a classifier's classes_ and predict answer in (lane doors-data
+    D1): bool, int8, int16, uint8, uint16, uint32, uint64, float16. A compare chain, once per fit or sizing call."""
+    return (d == MEMBER_BOOL or d == MEMBER_I8 or d == MEMBER_I16 or d == MEMBER_U8 or d == MEMBER_U16
+            or d == MEMBER_U32 or d == MEMBER_U64 or d == MEMBER_F16)
 
 
 @always_inline
 def member_dtype_bytes(dtype: Int) -> Int:
-    """The bytes of one element of a MEMBER dtype code (its layout bits ignored): U8 / I8 / TEXT 1, F16 / BF16 2,
-    F32 / I32 / U32 4, F64 / I64 / C64 / DATETIME_NS 8, C128 16; 0 for one with no element bytes (ESTIMATOR, NONE,
-    the reserved 8). Once per view per call."""
+    """The bytes of one element of a MEMBER dtype code (its layout bits ignored): U8 / I8 / TEXT / BOOL 1, F16 / BF16 /
+    I16 / U16 2, F32 / I32 / U32 4, F64 / I64 / C64 / DATETIME_NS / U64 8, C128 16; 0 for one with no element bytes
+    (ESTIMATOR, NONE, the reserved 8). Once per view per call."""
     var code = dtype & MEMBER_DTYPE_MASK
     if code == MEMBER_F32 or code == MEMBER_I32 or code == MEMBER_U32:
         return 4
@@ -716,6 +733,12 @@ def member_dtype_bytes(dtype: Int) -> Int:
         return 1
     if code == 6 or code == MEMBER_BF16:
         return 2
+    if code == MEMBER_BOOL:
+        return 1
+    if code == MEMBER_I16 or code == MEMBER_U16:
+        return 2
+    if code == MEMBER_U64:
+        return 8
     if code == MEMBER_C128:
         return 16
     return 0

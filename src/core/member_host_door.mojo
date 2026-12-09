@@ -113,6 +113,7 @@ from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
+from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.result_store import ResultArray
 from core.member_abi import (
@@ -589,7 +590,10 @@ def _out_open(dst: MemberMatrix, labels: Bool, said: Int) raises -> _Out:
             native = MEMBER_F32 if dtype == MEMBER_F64 else MEMBER_I32
     elif not column_major:
         return sink^  # the member writes the caller's dst itself (every caller before ABI 6)
-    if dtype != MEMBER_F32 and dtype != MEMBER_F64 and dtype != MEMBER_I32 and dtype != MEMBER_I64:
+    if dtype != MEMBER_F32 and dtype != MEMBER_F64 and dtype != MEMBER_I32 and dtype != MEMBER_I64 and not (
+            labels and member_present_keeps_label_dtype(dtype)):
+        # (lane doors-data D1: class labels are also written in the label dtype of the fit's y, bool .. float16, by
+        # the one decode `_out_close` runs; one more Bool test only for a dtype that was refused here before)
         raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, not dtype "
             + String(dtype))
     if dst.stride != dst.cols or dst.offset != 0:

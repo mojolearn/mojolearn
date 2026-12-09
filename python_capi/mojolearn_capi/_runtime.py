@@ -168,13 +168,18 @@ LENT_MIN_ELEMENTS = 64
 # element size and the numpy / buffer forms of each dtype word. BF16 has no numpy dtype: its elements travel as their
 # raw 16-bit words (uint16), never converted here (a conversion would be computation)
 _ITEM = {DTYPE_F32: 4, DTYPE_F64: 8, DTYPE_I32: 4, DTYPE_I64: 8, DTYPE_U8: 1, DTYPE_BF16: 2, DTYPE_U32: 4, DTYPE_I8: 1,
-         DTYPE_C64: 8, DTYPE_C128: 16, DTYPE_DATETIME_NS: 8, DTYPE_F16: 2}
+         DTYPE_C64: 8, DTYPE_C128: 16, DTYPE_DATETIME_NS: 8, DTYPE_F16: 2,
+         # lane doors-data D1: a classifier's classes_ / predict in its labels' dtype (the core decides and writes it)
+         _W["DTYPE_BOOL"]: 1, _W["DTYPE_I16"]: 2, _W["DTYPE_U16"]: 2, _W["DTYPE_U64"]: 8}
 # (adapters4, G4-4 / G5-2: float16 as numpy's float16, "<f2"; before, a float16 answer was given a float64 buffer)
+# (uint16 has no entry of its own: its "<u2" is BF16's, which `_empty` lays it out as)
 _TYPESTR = {DTYPE_F32: "<f4", DTYPE_F64: "<f8", DTYPE_I32: "<i4", DTYPE_I64: "<i8", DTYPE_U8: "|u1", DTYPE_BF16: "<u2",
-            DTYPE_U32: "<u4", DTYPE_I8: "|i1", DTYPE_C64: "<c8", DTYPE_C128: "<c16", DTYPE_F16: "<f2"}
+            DTYPE_U32: "<u4", DTYPE_I8: "|i1", DTYPE_C64: "<c8", DTYPE_C128: "<c16", DTYPE_F16: "<f2",
+            _W["DTYPE_BOOL"]: "|b1", _W["DTYPE_I16"]: "<i2", _W["DTYPE_U64"]: "<u8"}
 # (no memoryview format for the complex words: without numpy a complex output is its (re, im) pairs, `_empty`)
 _FORMAT = {DTYPE_F32: "f", DTYPE_F64: "d", DTYPE_I32: "i", DTYPE_I64: "q", DTYPE_U8: "B", DTYPE_BF16: "H",
-           DTYPE_U32: "I", DTYPE_I8: "b", DTYPE_F16: "e"}
+           DTYPE_U32: "I", DTYPE_I8: "b", DTYPE_F16: "e", _W["DTYPE_BOOL"]: "?", _W["DTYPE_I16"]: "h",
+           _W["DTYPE_U64"]: "Q"}
 # an __array_interface__ typestr (native little-endian forms) -> the core's dtype word: the four core reals (the X /
 # y / weights rule), and every dtype a function array, an output dst or a given X may carry
 _TYPECODE = {"<f4": DTYPE_F32, "<f8": DTYPE_F64, "<i4": DTYPE_I32, "<i8": DTYPE_I64}
@@ -2044,6 +2049,8 @@ def _empty(code, shape):
     bytearray (zero-filled by Python)."""
     if code == DTYPE_DATETIME_NS:
         code = DTYPE_I64  # nanoseconds as int64 words (numpy: viewed as datetime64[ns] by the caller of _empty)
+    if code == _W["DTYPE_U16"]:
+        code = DTYPE_BF16  # uint16 labels (lane doors-data D1): the same "<u2" words
     if code == DTYPE_TEXT or code not in _TYPESTR:
         code = DTYPE_F64
     if _np is not None:

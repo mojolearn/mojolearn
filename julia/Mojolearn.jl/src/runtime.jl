@@ -3349,6 +3349,11 @@ function _io_type(code::Integer)
     # adapters4 (genfix4 G4-4 / genfix5 G5-1, G5-2): a float16 model's outputs, attributes and RESULT fields as Float16
     # (before, _type answered UInt8 for it)
     code == _DTYPE_F16 && return Float16
+    # lane doors-data D1: a classifier's classes_ / predict in its labels' own dtype (the core decides and writes it)
+    code == _DTYPE_BOOL && return Bool
+    code == _DTYPE_I16 && return Int16
+    code == _DTYPE_U16 && return UInt16
+    code == _DTYPE_U64 && return UInt64
     return _type(code)
 end
 

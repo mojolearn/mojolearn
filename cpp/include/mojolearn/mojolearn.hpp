@@ -289,10 +289,15 @@ inline std::int64_t element_size(std::int64_t dtype) noexcept {
     case MOJOLEARN_DTYPE_U8:
     case MOJOLEARN_DTYPE_I8:
     case MOJOLEARN_DTYPE_TEXT:
+    case MOJOLEARN_DTYPE_BOOL:  // lane doors-data D1: a classifier's predict / classes_ in its labels' dtype
         return 1;
     case MOJOLEARN_DTYPE_F16:
     case MOJOLEARN_DTYPE_BF16:
+    case MOJOLEARN_DTYPE_I16:
+    case MOJOLEARN_DTYPE_U16:
         return 2;
+    case MOJOLEARN_DTYPE_U64:
+        return 8;
     default:
         return 0;
     }
