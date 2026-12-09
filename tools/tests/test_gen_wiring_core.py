@@ -96,7 +96,10 @@ def test_g05_w2_dict_data_and_g08_w3_bunch_and_g02_w11():
                  outputs=[{"name": "r", "kind": "array"}],
                  python_dict_data={"array": "data", "names": "var_names"})
     text = functions_text(f)
-    assert "_per_key(" in text and "_chains(data)" in text and "_unchain(" in text
+    # lane thin5-core (D3): the core loops the dict's keys and folds / unfolds the parameter axes; the wrapper only marks
+    # the array "per_key" so a dict goes as its named items
+    assert "_per_key(" not in text and "_chains(" not in text and "_unchain(" not in text
+    assert "'data': 'per_key'" in text
     g = function(name="ks", outputs=[{"name": "statistic", "kind": "data"}, {"name": "pvalue", "kind": "data"}],
                  python_bunch={"name": "KstestResult", "tuple": ["statistic", "pvalue"]}, python_kwargs_ignored=True)
     text = functions_text(g)

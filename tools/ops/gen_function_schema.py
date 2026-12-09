@@ -117,8 +117,10 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  # lane wiring-core (parity-main G02 W11; manifest only): Python's def takes **kwargs it ignores
                  # (sparse_encode); the template adds `**_ignored`, sent nowhere
                  "python_kwargs_ignored",
-                 # lane wiring-core (parity-main G05 W2; manifest only): {"array": <the data array>, "names": <the
-                 # names param>}: a dict of arrays is one call per key; a (chain, draw[, *shape]) array squeezed
+                 # lane wiring-core (parity-main G05 W2): {"array": <the data array>, "names": <the names param>}: a
+                 # dict of arrays is one call per key. Lane thin5-core (D3): read by the CORE (FunctionLayout.per_key /
+                 # per_key_names; was python_capi `_per_key`); the squeeze of a (chain, draw[, *shape]) array is the
+                 # array's "fold_tail" and its outputs' "tail_of"
                  "python_dict_data",
                  # lane wiring-core (parity-main G08 W3; manifest only): {"name": <class>, "tuple": [outputs]}: scipy's
                  # tuple-bunch result (ks_2samp's KstestResult); lane old-python-core r2 F4: an optional "methods"
@@ -181,6 +183,9 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # N3); a note (documentation)
               "extents_pack", "sparse", "list", "named", "any_rank", "same_rows", "min_items", "max_items", "min_text",
               "none_positional", "part_of", "note",
+              # lane thin5-core (D3; was python_capi `_chains`): a "[a,b] or [a,b,c]" array taken at ANY rank 2 .. 8,
+              # its axes past the second folded into c (their product; 1 for rank 2) (FunctionArraySpec.fold_tail)
+              "fold_tail",
               # lane wire-gen2 (p1b2 W-TUPLE; manifest only): this array is item `item` of the Python tuple argument
               # `param` (eval_set=(X_eval, y_eval[, group_id]))
               "python_tuple",
@@ -272,6 +277,9 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # SN-1); an ARRAY output of another array's full shape (audit-p3-f3a S-SHAPE-OF); the position mark of
                # decision (m)
                "entry", "list", "per_item", "sparse", "count_axis", "bound_plus", "shape_of", "positions",
+               # lane thin5-core (D3; was python_capi `_unchain`): a "[c]" array output answered in the shape of a
+               # "fold_tail" array's axes past the second (a scalar for a rank-2 array) (FunctionOutputSpec.tail_of)
+               "tail_of",
                # audit-p3-f1b THE ONE LIST row 2 (W2-CORE's FunctionOutputSpec notice_bits / _categories / _texts): the
                # notices an I64 "result" word's bits stand for, left on the RESULT ("notices", "notice_categories")
                "notices",
@@ -512,6 +520,17 @@ def check_function(gen, f):
         gen.problem(where, "params, arrays and outputs are lists")
         return False
     e = as_estimator(f)
+    if "python_dict_data" in f:
+        # lane thin5-core (D3): the core loops the dict's keys (FunctionLayout.per_key): the array a plain one of the
+        # function, the names param (if any) one of its params
+        dd = f["python_dict_data"]
+        array_names = [a.get("name") for a in f["arrays"] if isinstance(a, dict)]
+        param_names = [p.get("name") for p in f["params"] if isinstance(p, dict)]
+        if (not isinstance(dd, dict) or not set(dd) <= {"array", "names"} or dd.get("array") not in array_names
+                or (dd.get("names") is not None and dd["names"] not in param_names)):
+            gen.problem(where, "python_dict_data is {\"array\": <an array of the function>, \"names\": <a param of it>}")
+        elif any(isinstance(a, dict) and a.get("name") == dd["array"] and a.get("list") for a in f["arrays"]):
+            gen.problem(where, "python_dict_data's array is a plain array (the core sends each key's array as it)")
     for key in ("c_pending", "mismatch_text"):
         if key in f:
             gen.check_text(f[key], "%s %s" % (where, key), e, SURFACE_PLACEHOLDERS if key == "mismatch_text" else ())
@@ -1086,6 +1105,11 @@ def check_array(gen, f, a, w, req):
             gen.problem(w, "sparse is {\"rule\": \"kernel\" | \"densify\"} (a CSR descriptor is taken as given)")
     if "any_rank" in a and a["any_rank"] is not True:
         gen.problem(w, "any_rank takes true")
+    if "fold_tail" in a:
+        fold_dims = shape_dims(a["shape"]) if isinstance(a.get("shape"), str) else None
+        if a["fold_tail"] is not True or fold_dims is None or fold_dims[0] != RANK_2_OR_3 or a.get("list"):
+            gen.problem(w, "fold_tail takes true, on a plain \"[a,b] or [a,b,c]\" array (its axes past the second "
+                           "fold into c)")
     if a.get("any_rank") and not a.get("list") and not ("rank_pack" in a and "extents_pack" in a):
         # p3-f3a N9 as W2-CORE fixed it: a plain any-rank array keeps its declared shape (its symbols bind when the given
         # rank equals it) and hands the entry its rank and extents (FunctionArraySpec.any_rank, rank_slot, extents_slot)
@@ -1260,6 +1284,13 @@ def check_output(gen, f, o, w, req, outs):
                 or not isinstance(df.get("int"), int) or isinstance(df.get("int"), bool) or df["int"] < 0):
             gen.problem(w, "dtype_follows is {\"array\": <an array of the function>, \"int\": <the int word the entry "
                            "reads the dtype from>}, on an array output")
+    if "tail_of" in o:
+        # lane thin5-core (D3): a "[c]" array output laid out in a fold_tail array's axes past the second
+        folds = [x for x in f["arrays"] if isinstance(x, dict) and x.get("name") == o["tail_of"] and x.get("fold_tail")]
+        tail_dims = shape_dims(o.get("shape")) if isinstance(o.get("shape"), str) else None
+        if (not folds or kind != "array" or tail_dims is None or tail_dims[0] != 1
+                or tail_dims[1] != [shape_dims(folds[0]["shape"])[1][2]]):
+            gen.problem(w, "tail_of names a fold_tail array, on an array output of shape \"[c]\" (c its folded axis)")
     if "shape_of" in o:
         # audit-p3-f3a S-SHAPE-OF: an ARRAY output of that array's full shape, any rank
         if o["shape_of"] not in [x.get("name") for x in f["arrays"] if isinstance(x, dict)] or kind != "array" \
@@ -2020,7 +2051,7 @@ def manifest_output(gen, f, o):
         out["fields_by_key"] = o["per_item"]
     elif "per_item" in o:
         out["per_item"] = o["per_item"]
-    for key in ("count_axis", "shape_of"):
+    for key in ("count_axis", "shape_of", "tail_of"):  # (lane thin5-core: tail_of, the core's layout)
         if key in o:
             out[key] = o[key]
     if "dtype_follows" in o:
@@ -2064,6 +2095,10 @@ def manifest_array(a):
            "order": a.get("order", "C")}
     if a.get("any_rank"):
         out["any_rank"] = True
+    if a.get("fold_tail"):
+        # lane thin5-core (D3): any rank 2 .. 8, the core folds the axes past the second (an adapter passes it as held)
+        out["fold_tail"] = True
+        out["rank"] = "any"
     if a.get("list"):
         out["list"] = True
         out["named"] = bool(a.get("named"))
@@ -2289,6 +2324,8 @@ def layout_lines(gen, i, f, abi, texts):
             # p3-f3a N9 (W2-CORE's FunctionArraySpec.any_rank): a list's items carry their shape block; a plain array
             # binds its declared shape's symbols only when the given rank equals it
             out.append("    %s.any_rank = True" % v)
+        if a.get("fold_tail"):
+            out.append("    %s.fold_tail = True" % v)  # lane thin5-core (D3; FunctionArraySpec.fold_tail)
         if a.get("list"):
             # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; FunctionArraySpec, W2-CORE)
             out.append("    %s.list = True" % v)
@@ -2376,6 +2413,9 @@ def layout_lines(gen, i, f, abi, texts):
         if "shape_of" in o:
             # audit-p3-f3a S-SHAPE-OF (FunctionOutputSpec.shape_of: the array's index)
             out.append("    %s.shape_of = %d" % (v, [a["name"] for a in f["arrays"]].index(o["shape_of"])))
+        if "tail_of" in o:
+            # lane thin5-core (D3; FunctionOutputSpec.tail_of: the fold_tail array's index)
+            out.append("    %s.tail_of = %d" % (v, [a["name"] for a in f["arrays"]].index(o["tail_of"])))
         if "dtype_follows" in o:
             # lane wire6 (fast-kernels2 W2; FunctionOutputSpec.dtype_follows / dtype_word)
             out.append("    %s.dtype_follows = %d" % (v, [a["name"] for a in f["arrays"]].index(
@@ -2476,6 +2516,13 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.process_state = True")  # lane fnfix: FUNCTION_PROCESS_STATE in describe's *flags
     if "sizes" in f:
         out.append("    lay.sizes_slot = %d" % f["sizes"]["address"])
+    if isinstance(f.get("python_dict_data"), dict):
+        # lane thin5-core (D3; was python_capi `_per_key`): a dict of arrays given for this array is ONE CALL PER KEY,
+        # looped by the core (core/function_call.mojo `_per_key_call`), its names param selecting keys
+        # (FunctionLayout.per_key / per_key_names)
+        dd = f["python_dict_data"]
+        out.append("    lay.per_key = %d" % [a["name"] for a in f["arrays"]].index(dd["array"]))
+        out.append("    lay.per_key_names = String(%s)" % json.dumps(dd.get("names") or ""))
     for c in f.get("aux_keys", []):
         out.append("    lay.aux_keys_index.append(%d)" % c["address"])
         out.append("    lay.aux_keys_slot.append(%d)" % c["keys"]["address"])

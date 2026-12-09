@@ -1985,6 +1985,14 @@ int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index,
  *   - THE ARRAY LIST: an array the function takes as a list of arrays (train_test_split's *arrays, bootstrap's, the
  *     low-bit tensors) is given by repeating its key once per item, in order; each item is admitted as any array (its
  *     own rank, shape and dtype). Its per-item outputs are RESULT fields "<list>_<output>_<i>".
+ *   - A DICT OF ARRAYS (lane thin5-core; bayes.rhat / ess / mcse / summary's data): an array the function's schema
+ *     marks "python_dict_data" may be given as named items "<array>.<key>" (one per key, in the dict's order): ONE CALL
+ *     PER KEY made by the core, the keys selected by the names param (var_names: a name or a list of names, in its order;
+ *     none every key), a name not given refused in words. The answer is the RESULT only (no dst; every output rank -1):
+ *     field "<key>" for a function of one output, "<key>.<output>" otherwise.
+ *   - FOLDED TAIL: a "[a,b] or [a,b,c]" array marked fold_tail (the bayes draws) takes any rank 2 .. 8, its axes past
+ *     the second folded into c; its "tail_of" outputs are answered in those axes' shape (rank 0, one value, for a rank-2
+ *     array): mojolearn_function_outputs gives that rank and extents.
  *   - ENTRY-MADE RESULTS: a function whose outputs only its entry can shape (linalg's, astro's, the survival tables)
  *     answers every output in the RESULT (*result; mojolearn_function_outputs answers rank -1 for it: read the rank
  *     and extents from the RESULT with mojolearn_result_shape).

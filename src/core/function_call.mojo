@@ -108,6 +108,7 @@ from core.member_schema import (
 )
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_DEVICE, SCHEMA_ESTIMATOR,
+    SCHEMA_VALUE_NONE,  # lane thin5-core (D3): a per-key call's var_names None
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
 )
 from core.result_store import (
@@ -123,7 +124,9 @@ from core.admission_table import table_block_refusal, TABLE_X
 from core.member_param_tree import member_param_json_texts, tree_digest_structure, SCHEMA_VALUE_TREE
 # lane adapters-thin (rows 2, 20): the nested function outputs (`_nest_outputs`)
 from core.result_store import ResultNesting
+from core.result_store import result_release  # lane thin5-core (D3): a dict key's own RESULT, moved then released
 from core.member_result import member_result_list_by
+from core.member_result import member_result_reshape  # lane thin5-core (D3): a tail_of output's layout
 # lane thin2-core (THE RESULT CONTAINERS, rows 16-17, 32): the (family, handle) rows and the text forms (`_nest_outputs`)
 from core.member_abi import MEMBER_BOOL
 from core.member_result import member_result_text_value, member_result_state_rows
@@ -349,6 +352,10 @@ struct FunctionArraySpec(Copyable, Movable):
     var min_items: Int
     var max_items: Int
     var min_text: String
+    # lane thin5-core (D3; was python_capi `_chains`), "fold_tail": a FUNCTION_RANK_2_OR_3 array taken at ANY rank 2 ..
+    # FUNCTION_RANK_MAX: a, b its first two extents and c the product of the rest (1 for rank 2); the entry reads the
+    # same row-major bytes as (a, b, c)
+    var fold_tail: Bool
 
     def __init__(out self, var name: String, dtypes: Int, cast: Int, rank: Int, slot: Int):
         self.name = name^
@@ -383,6 +390,7 @@ struct FunctionArraySpec(Copyable, Movable):
         self.min_items = 1
         self.max_items = -1
         self.min_text = String("")
+        self.fold_tail = False
 
 
 struct FunctionOutputSpec(Copyable, Movable):
@@ -428,6 +436,9 @@ struct FunctionOutputSpec(Copyable, Movable):
     var per_item: Int
     # audit-p3-f3a S-SHAPE-OF, "shape_of": an ARRAY output of that array's full shape, any rank (-1 none)
     var shape_of: Int
+    # lane thin5-core (D3; was python_capi `_unchain`), "tail_of": a "[c]" ARRAY output answered in the shape of a
+    # `fold_tail` array's axes past the second (its index; rank 0, a number, for a rank-2 array). -1 none
+    var tail_of: Int
     # audit-p3-f1b THE ONE LIST row 2: an I64 result-word output's notice bits, each set bit one notice on the RESULT
     var notice_bits: List[Int]
     var notice_categories: List[Int]
@@ -493,6 +504,7 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.bound_mul2 = 1
         self.per_item = -1
         self.shape_of = -1
+        self.tail_of = -1
         self.notice_bits = List[Int]()
         self.notice_categories = List[Int]()
         self.notice_texts = List[String]()
@@ -599,6 +611,11 @@ struct FunctionLayout(Movable):
     # lane fnfix, "process_state": the function reads or writes process state (FUNCTION_PROCESS_STATE above); read once
     # per describe, never on the call path
     var process_state: Bool
+    # lane thin5-core (D3; was python_capi `_per_key`; schema "python_dict_data"): the index of the array a DICT of
+    # arrays may be given for (its items keyed "<array>.<key>"): ONE CALL PER KEY, looped by the core (`_per_key_call`),
+    # `per_key_names` the param selecting the keys in its order (None: every key, as given). -1 none
+    var per_key: Int
+    var per_key_names: String
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -640,6 +657,8 @@ struct FunctionLayout(Movable):
         self.dim_select_first = List[Int]()
         self.dim_select_second = List[Int]()
         self.process_state = False
+        self.per_key = -1
+        self.per_key_names = String("")
 
 
 struct FunctionRoute(Copyable, Movable):
@@ -862,6 +881,8 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
                 or (layout.arrays[i].extents_slot >= 0
                     and layout.arrays[i].extents_slot + FUNCTION_RANK_MAX > layout.ints)):
             raise Error(what + "packs the shape of array " + layout.arrays[i].name + " outside its ints")
+        if layout.arrays[i].fold_tail and (layout.arrays[i].rank != FUNCTION_RANK_2_OR_3 or layout.arrays[i].list):
+            raise Error(what + "folds the tail of array " + layout.arrays[i].name + ", which is no \"[a,b] or [a,b,c]\"")
         if layout.arrays[i].list and (layout.arrays[i].min_items < 0 or (layout.arrays[i].max_items >= 0
                                       and layout.arrays[i].max_items < layout.arrays[i].min_items)):
             raise Error(what + "gives the list " + layout.arrays[i].name + " an item range it cannot have")
@@ -896,6 +917,9 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
             raise Error(what + "gives output " + o.name + " the items of an array that is no list")
         if o.shape_of >= len(layout.arrays) or (o.shape_of >= 0 and o.kind != FUNCTION_OUTPUT_ARRAY):
             raise Error(what + "sizes output " + o.name + " as an array it does not have")
+        if o.tail_of >= len(layout.arrays) or (o.tail_of >= 0 and (o.kind != FUNCTION_OUTPUT_ARRAY or o.rank != 1
+                                                                    or not layout.arrays[o.tail_of].fold_tail)):
+            raise Error(what + "lays output " + o.name + " out in the tail of an array that folds none")
         var on_frame = not slotless and (o.kind == FUNCTION_OUTPUT_SCALAR
                                          or (o.hidden and o.kind != FUNCTION_OUTPUT_DATA))
         if on_frame:
@@ -915,6 +939,11 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
                 raise Error(what + "counts " + o.name + " from an output that holds no count")
     if frame > FUNCTION_SCRATCH_WORDS:
         raise Error(what + "needs " + String(frame) + " frame words (at most " + String(FUNCTION_SCRATCH_WORDS) + ")")
+    if layout.per_key >= len(layout.arrays) or (layout.per_key >= 0 and layout.arrays[layout.per_key].list):
+        raise Error(what + "loops a dict of arrays over an array it does not have, or a list")
+    if layout.per_key >= 0 and len(scalars) > 0 and not layout.result_object:
+        # (a per-key call answers every key in the RESULT; a visible scalar would need the caller's values, one per key)
+        raise Error(what + "loops a dict of arrays but answers a scalar outside its RESULT")
     for i in range(len(layout.dim_slots)):  # small-loop(the function's shape symbols)
         if layout.dim_slots[i] >= layout.ints:
             raise Error(what + "packs dim " + layout.dims[i] + " outside its ints")
@@ -1277,7 +1306,8 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
         elif spec.rank == FUNCTION_RANK_1_OR_2:
             wrong = rank != 1 and rank != 2
         elif spec.rank == FUNCTION_RANK_2_OR_3:
-            wrong = rank != 2 and rank != 3
+            # (lane thin5-core: a fold_tail array takes every rank 2 .. 8)
+            wrong = rank < 2 if spec.fold_tail else (rank != 2 and rank != 3)
         elif spec.rank == FUNCTION_RANK_LEAD:
             wrong = rank < 1  # "[n,...]" (audit doors-data I)
         else:
@@ -1293,7 +1323,12 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
             # audit-p3-f6a N5: (a, b) of a rank-2 view and its third symbol 1; a rank-3 view binds all three
             _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, v.rows)
             _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, v.extent(1))
-            _bind(dims, bound_by, plan, view_of, arrays, i, spec.axes[0], v.extent(2) if rank == 3 else 1)
+            # lane thin5-core (D3; was python_capi `_chains`): a fold_tail array's axes past the second fold into the
+            # third symbol, their product (1 for rank 2): the same row-major bytes, read as (a, b, c)
+            var tail = 1
+            for axis in range(2, rank):  # small-loop(the array's axes past the second: at most 6)
+                tail *= v.extent(axis)
+            _bind(dims, bound_by, plan, view_of, arrays, i, spec.axes[0], tail)
             continue
         if spec.rank == FUNCTION_RANK_LEAD:
             _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, v.rows)  # "[n,...]": its first axis only
@@ -1756,6 +1791,23 @@ def function_output_shape_of(plan: FunctionPlan, which: Int, view_of: List[Int],
     return shape^
 
 
+def function_output_tail(plan: FunctionPlan, which: Int, view_of: List[Int], arrays: List[FunctionView]) -> List[Int]:
+    """A "tail_of" output's shape (lane thin5-core, D3; was python_capi `_unchain`): [rank, extent 0 .. rank - 1] of the
+    fold_tail array's axes past the second (rank 0 for a rank-2 array: one number; a rank-3 array's [1, c], the plain
+    form). Empty when the output has none or the array is not given (the plain "[c]" form then). Same element count as
+    the plain form, so the bytes are the same. No read of data."""
+    ref o = plan.layout.outputs[which]
+    var shape = List[Int]()
+    if o.tail_of < 0 or view_of[o.tail_of] < 0:
+        return shape^
+    var v = arrays[view_of[o.tail_of]]
+    var rank = max(v.rank - 2, 0)
+    shape.append(rank)
+    for axis in range(2, 2 + rank):  # small-loop(the array's axes past the second: at most 6)
+        shape.append(v.extent(axis))
+    return shape^
+
+
 def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView], words: List[Float64],
                 view_of: List[Int], arrays: List[FunctionView]) raises:
     """The caller's dsts: at most one per visible output, given only for an ARRAY output that exists in this call
@@ -1794,7 +1846,20 @@ def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView], w
                     + "of " + lay.arrays[o.shape_of].name + " (rank " + String(full[0]) + "); the dst is rank "
                     + String(dsts[k].rank) + " (mojolearn_function_outputs gives its extents)")
             continue
+        var tail = function_output_tail(plan, plan.visible[k], view_of, arrays)
         var shape = function_output_shape(plan, plan.visible[k], dims)
+        if len(tail) > 0:
+            # lane thin5-core (D3): a tail_of output's dst has the fold_tail array's axes past the second (rank 0: one
+            # element), row-major; the same c elements as the plain form
+            var same_t = dsts[k].rank == tail[0] and ((dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
+                                                      or tail[0] <= 1)
+            for axis in range(tail[0] if same_t else 0):  # small-loop(the tail's axes: at most 6)
+                same_t = same_t and dsts[k].extent(axis) == tail[1 + axis]
+            if not same_t or dsts[k].data == 0:
+                raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name + "' has the "
+                    + "shape of " + lay.arrays[o.tail_of].name + "'s axes past the second (rank " + String(tail[0])
+                    + "); the dst is rank " + String(dsts[k].rank) + " (mojolearn_function_outputs gives its extents)")
+            shape = (dsts[k].rows, dsts[k].cols)  # (checked above: the extents are the tail's)
         if o.rank > 2:
             # lane RECONCILE (ABI 9 ranks): a rank > 2 output's dst gives the same rank and every extent, row-major
             var same = dsts[k].rank == o.rank and (dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
@@ -1929,6 +1994,18 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
     the STRIDED bit is a `mojolearn_strided` descriptor, admitted first (`_strided_views`: layout and the element
     types only a descriptor carries; the function's own dtype rules then apply as to any array). One bit test per array
     for every other call."""
+    if plan.layout.per_key >= 0 and function_per_key_given(plan, array_keys):
+        # lane thin5-core (D3; was python_capi `_per_key`): a DICT of arrays, one call per key (one compare for every
+        # other function). `_per_key_call` calls `_function_call_one`, never this function (AGENTS.md part 6: no
+        # mutual recursion)
+        return _per_key_call(plan, keys, values, array_keys, arrays, dsts, present)
+    return _function_call_one(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+
+
+def _function_call_one(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+                       arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
+                       n_values: Int, present: Int) raises -> Int:
+    """`function_call_body` for one array per argument (the body before lane thin5-core, unchanged)."""
     if plan.params.tree_params and _tree_structure_given(plan.params, keys, values):
         # lane adapters-thin (row 6): digest(value)'s value given as ONE TREE (every adapter's tree packer) made the
         # structure text here (core/member_param_tree.mojo `tree_digest_structure`), the text the nine adapter encoders
@@ -1938,7 +2015,7 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             if structured[k].kind == SCHEMA_VALUE_TREE and _param_tree_structure(plan.params, keys[k]):
                 var text = tree_digest_structure(structured[k])
                 structured[k] = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text^)
-        return function_call_body(plan, keys, structured, array_keys, arrays, dsts, values_out, n_values, present)
+        return _function_call_one(plan, keys, structured, array_keys, arrays, dsts, values_out, n_values, present)
     if plan.params.tree_params and _json_given(plan.params, keys):
         # lane core-params W8 (row 11): a value given to a "json_text" param made its JSON text by the core's one writer
         # (core/member_param_tree.mojo `member_param_json_texts`, the estimators' too). Lane care-spine: the values
@@ -1948,6 +2025,113 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
         member_param_json_texts(plan.params, keys, json_values)
         return _function_call_arrays(plan, keys, json_values, array_keys, arrays, dsts, values_out, n_values, present)
     return _function_call_arrays(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+
+
+def function_per_key_given(plan: FunctionPlan, array_keys: List[String]) -> Bool:
+    """Some array key of the call is "<array>.<key>" of the function's `per_key` array: a DICT of arrays given for it
+    (lane thin5-core, D3). The caller tests `per_key >= 0` first. A pass over the call's few array keys."""
+    var prefix = plan.layout.arrays[plan.layout.per_key].name + "."
+    for i in range(len(array_keys)):  # small-loop(the call's array keys)
+        if array_keys[i].startswith(prefix):
+            return True
+    return False
+
+
+def _per_key_call(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+                  arrays: List[FunctionView], dsts: List[FunctionView], present: Int) raises -> Int:
+    """THE DICT OF ARRAYS (lane thin5-core, D3; was python_capi `_per_key`, origin/main's bayes diagnostics): the
+    `per_key` array given as named items "<array>.<key>" is ONE CALL PER KEY of this same body, each with that item as
+    the array; `per_key_names` (var_names: one name or a list of names; None or absent: every key in the given order)
+    selects the keys in its order, a name not among them refused in origin/main's words. The answer is ONE RESULT: a
+    function of one visible output answers field "<key>" per key (Python's {key: answer}), any other function
+    "<key>.<output>" (a mapping per key). No dst: every answer goes to the RESULT (`mojolearn_function_outputs` answers
+    rank -1). Serial by nature: each key's call is the whole function, which splits its own work across the cores.
+    Once per such call; the keys' answers MOVE into the one RESULT (no element copied)."""
+    ref lay = plan.layout
+    for k in range(len(dsts)):  # small-loop(the caller's dsts)
+        if dsts[k].given():
+            raise Error("ValueError: mojolearn core C API: " + lay.name + "() given a dict of arrays answers in the "
+                + "result, one field per key; pass no dst")
+    var data = lay.arrays[lay.per_key].name.copy()
+    var prefix = data + "."
+    # the dict's keys in the order given, and every other array of the call
+    var given_names = List[String]()
+    var given_at = List[Int]()
+    for i in range(len(array_keys)):  # small-loop(the call's array keys)
+        if array_keys[i].startswith(prefix):
+            given_names.append(String(array_keys[i][byte=prefix.byte_length():]))
+            given_at.append(i)
+        elif array_keys[i] == data:
+            raise Error("TypeError: " + lay.path + ": " + data + " is given both as one array and as a dict of arrays")
+    # the selection (var_names) and the values every key's call gets (all but it)
+    var inner_keys = List[String]()
+    var inner_values = List[SchemaValue]()
+    var selected = List[String]()
+    var selecting = False
+    for k in range(len(keys)):  # small-loop(the call's named values)
+        if lay.per_key_names.byte_length() > 0 and keys[k] == lay.per_key_names:
+            if values[k].kind == SCHEMA_VALUE_TEXT:
+                selecting = True
+                if len(values[k].texts) > 0:
+                    for t in range(len(values[k].texts)):  # small-loop(the selected names)
+                        selected.append(values[k].texts[t].copy())
+                else:
+                    selected.append(values[k].text.copy())
+            elif values[k].kind != SCHEMA_VALUE_NONE:
+                raise Error("TypeError: " + lay.path + ": " + lay.per_key_names + " is a name or a list of names")
+            continue
+        inner_keys.append(keys[k].copy())
+        inner_values.append(values[k].copy())
+    if not selecting:
+        selected = given_names.copy()
+    var pick = List[Int](capacity=len(selected))
+    for s in range(len(selected)):  # small-loop(the selected names)
+        var found = -1
+        for g in range(len(given_names)):  # small-loop(the dict's keys)
+            if given_names[g] == selected[s]:
+                found = g
+                break
+        if found < 0:
+            raise Error("ValueError: " + lay.path + ": " + lay.per_key_names + " names " + selected[s]
+                + ", which is not in the data")
+        pick.append(found)
+    var one_output = len(plan.visible) == 1 and not lay.result_object
+    var joined = List[ResultArray]()
+    for s in range(len(pick)):  # driver-loop: over the dict's selected keys (each call the whole function)
+        var item = given_at[pick[s]]
+        var inner_akeys = List[String]()
+        var inner_arrays = List[FunctionView]()
+        for i in range(len(array_keys)):  # small-loop(the call's arrays)
+            if i == item:
+                inner_akeys.append(data.copy())
+                inner_arrays.append(arrays[i])
+            elif not array_keys[i].startswith(prefix):
+                inner_akeys.append(array_keys[i].copy())
+                inner_arrays.append(arrays[i])
+        var no_dsts = List[FunctionView]()
+        var handle = _function_call_one(plan, inner_keys, inner_values, inner_akeys, inner_arrays, no_dsts, 0, 0,
+                                        present)
+        if handle == 0:
+            continue
+        var fields = List[ResultArray]()
+        try:
+            var kept_at = result_at(handle)
+            swap(fields, kept_at[].arrays)
+        except error:
+            result_release(handle)
+            raise error^
+        result_release(handle)
+        for f in range(len(fields)):  # small-loop(one key's answer fields)
+            if fields[f].name.startswith("@") or fields[f].name == "notices" or fields[f].name == "notice_categories":
+                continue  # (a key's own nesting / notices are not this RESULT's)
+            var name = selected[s].copy() if one_output else selected[s] + "." + fields[f].name
+            var moved = ResultArray(String(""), 0, 0, 0, 0, List[UInt8]())
+            swap(moved, fields[f])  # (the key's field moves: its bytes are not copied)
+            moved.name = name^
+            joined.append(moved^)
+    if len(joined) == 0:
+        return 0
+    return result_mint(plan.id, joined^)
 
 
 def _param_tree_structure(e: SchemaEstimator, key: String) -> Bool:
@@ -2034,7 +2218,7 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
             elif spec.rank == FUNCTION_RANK_1_OR_2:
                 ndims = ADMIT_RANK_1_OR_2
             elif spec.rank == FUNCTION_RANK_2_OR_3:
-                ndims = 12
+                ndims = 508 if spec.fold_tail else 12  # (lane thin5-core: a fold_tail array, ranks 2 .. 8)
             elif spec.rank == FUNCTION_RANK_LEAD:
                 ndims = 510  # "[n,...]": ranks 1 .. 8 (audit doors-data I)
             elif spec.rank >= 0 and spec.rank <= FUNCTION_RANK_MAX:
@@ -2622,6 +2806,15 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                     field.shape.append(counted)
                 else:
                     field.shape.append(function_output_extent(plan, i, dims, axis))
+        if o.tail_of >= 0:
+            # lane thin5-core (D3; was python_capi `_unchain`): laid out in the fold_tail array's axes past the second
+            # (rank 0 for a rank-2 array); the bytes are not moved. One compare for every other output
+            var tail = function_output_tail(plan, i, view_of, arrays)
+            if len(tail) > 0:
+                var tail_dims = List[Int](capacity=tail[0])
+                for axis in range(tail[0]):  # small-loop(the tail's axes: at most 6)
+                    tail_dims.append(tail[1 + axis])
+                member_result_reshape(field, tail_dims^)
         kept.append(field^)
     _ = len(buffers)
     _ = len(item_buffers)

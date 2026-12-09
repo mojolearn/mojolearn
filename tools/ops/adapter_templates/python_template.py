@@ -1475,12 +1475,10 @@ def method_lines(e, m):
         call = "_state_dict_out(%s, %r, %r)" % (call, sd.get("text"), tuple(sd.get("arrays") or ()))
     # (Deleted, lane thin4-core D1 g: `self._ragged_out`; the core answers "python_ragged_output" as the list of
     # tuples, core/member_result.mojo `member_result_cut_by`: the slot reads the nesting, flat=True)
-    # lane parity-wiring round 2: an output container (plan.container_of: Session.shape a tuple of ints) and Python's
-    # answer form of the call (the manifest's "python_answer": self / None / a dict of ints / shaped draws)
-    outs_c = [o for o in m.get("outputs", []) if o.get("container_form")]
-    if len(m.get("outputs", [])) == 1 and outs_c:
-        cf = outs_c[0]["container_form"]
-        call = "_contain(%s, %r, %r, %r)" % (call, cf["container"], tuple(cf["item_types"]), cf["rows"])
+    # (Deleted, lane thin5-core D3: the `_contain` wrap of a method output's container, Session.shape a tuple of ints;
+    # the core answers it nested, core/member_container_result.mojo `member_result_container`, SchemaMethod
+    # .container_output.) Python's answer form of the call (the manifest's "python_answer": self / None / a dict of ints
+    # / shaped draws)
     # (lane adapters-thin, row 1: THE LIST FORM is the core's: a fit of several outputs answers MOJOLEARN_CALL_FORM_LIST
     # and `_apply` reads the list from the RESULT; `self._split_outputs` is deleted)
     # (lane runtime-decisions: the rows x (t * o) answer of a staged method comes at rank 3 from the core, schema
@@ -2798,6 +2796,10 @@ def function_lines(f, def_name=None):
     # ARRAY LISTs ("list" / "named"), the list / per-item outputs and the sparse outputs
     dtypes = {a["name"]: tuple(a["dtypes"]) for a in f["arrays"] if a.get("dtypes")}
     lists = {a["name"]: ("named" if a.get("named") else "list") for a in f["arrays"] if a.get("list")}
+    dd = f.get("python_dict_data") if isinstance(f.get("python_dict_data"), dict) else None
+    if dd:
+        # lane thin5-core (D3; was the `_per_key` wrapper): a dict of arrays goes as named items, the core loops the keys
+        lists[dd["array"]] = "per_key"
     list_outputs = {}
     for o in f["outputs"]:
         if o["fields_by_key"]:
@@ -2935,18 +2937,10 @@ def function_lines(f, def_name=None):
         # default), and the caller's own object is the answer when the result is undefined (the NaN)
         values = [(n, "_number_or(%s, %s)" % (expr, dflt), dflt) if n == ur else (n, expr, dflt)
                   for n, expr, dflt in values]
-    dd = f.get("python_dict_data") if isinstance(f.get("python_dict_data"), dict) else None
-    if dd:
-        # lane wiring-core (parity-main G05 W2, "python_dict_data"): a dict of arrays is one call per key (its
-        # var_names selecting keys, in their order; a name not in it refused), answered as a dict; a (chain, draw)
-        # array a float and a (chain, draw, *shape) one its answer in that shape (`_chains` / `_unchain`: layout only)
-        arr, names = dd["array"], dd["names"]
-        others = [s.split("=")[0].lstrip("*") for s in args if s != "*" and not s.startswith("**")]
-        others = [n for n in others if n not in (arr, names)]
-        pre.append("    if isinstance(%s, dict):" % arr)
-        pre.append("        return _per_key(%s, %s, %s, %r, {%s})" % (
-            def_name or f["name"], arr, names, f["path"], ", ".join("%r: %s" % (n, n) for n in others)))
-        pre.append("    %s, _dshape = _chains(%s)" % (arr, arr))
+    # (Deleted, lane thin5-core D3: the "python_dict_data" wrapper's `_per_key` / `_chains` / `_unchain`. The core
+    # loops a dict of arrays' keys (core/function_call.mojo `_per_key_call`, var_names its selection; the dict goes as
+    # named items: `lists` "per_key" above), folds a (chain, draw, *shape) array ("fold_tail") and answers in the
+    # parameter shape ("tail_of"))
     # lane parity-wiring (the manifest's "returns_param", parity-main G19 W1): the call, then the argument given as that
     # param (parallel_classical.fit_* return the fitted estimator, the same object; the core fitted its state in place)
     call_form = ("    _function_call(%s, (%s%s), (%s%s)%s)\n    return " + f["returns_param"]
@@ -2956,7 +2950,6 @@ def function_lines(f, def_name=None):
                  # schema names stands in for it (the caller's own object). Was `_undefined_as`, a NaN test
                  ("    _r = _function_call(%s, (%s%s), (%s%s)%s)\n    return " + ur + " if _r is None else _r")
                  if ur else
-                 "    return _unchain(_function_call(%s, (%s%s), (%s%s)%s), _dshape)" if dd else
                  # lane leftovers-b (parity-main G03 W8, "python_class"): the JSON answer as that estimator, made by
                  # name from its fields (models.plan_for answers a ModelPlan); layout only
                  ("    return _as_class(_function_call(%s, (%s%s), (%s%s)%s), " + repr(f["python_class"]) + ")")
@@ -3016,8 +3009,7 @@ def functions_py(plans):
             # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
             "from ._runtime import _shards_flat  # noqa: F401",
             # lane wiring-core: a number param's undefined answer; an argument laid out by the manifest's forms
-            "from ._runtime import _number_or, _arg_form, _numbers_items  # noqa: F401",
-            "from ._runtime import _per_key, _chains, _unchain  # noqa: F401", "",
+            "from ._runtime import _number_or, _arg_form, _numbers_items  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     out += default_name_lines(plans, True)
