@@ -433,24 +433,8 @@ static int64_t lm1_function(const char *path, const char *output, int64_t n, con
 static void lm1_corpus(void) {
     /* the cache under build/capi (the core makes the directories; a rerun finds its cache and re-hashes it) */
     const char *dir = LM1_CACHE;
-    {
-        const char *keys[2] = {"corpus", "vocab_size"};
-        int64_t kinds[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_INT};
-        double numbers[2] = {0.0, 0.0};
-        int64_t integers[2] = {0, 0};
-        const char *texts[2] = {LM1_CORPUS, NULL};
-        int64_t h = 0;
-        REFUSED(lm1_function("lm_corpus.prepare", "corpus", 2, keys, kinds, numbers, integers, texts, &h),
-                "prepare(vocab_size=0)");
-        EXPECT_TEXT("ValueError: mojolearn: vocab_size must be a positive int");
-        const char *bkeys[2] = {"corpus", "vocab"};
-        int64_t bkinds[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT};
-        const char *btexts[2] = {LM1_CORPUS, "bytes"};
-        REFUSED(lm1_function("lm_corpus.prepare", "corpus", 2, bkeys, bkinds, numbers, integers, btexts, &h),
-                "prepare(vocab='bytes')");
-        EXPECT_TEXT("ValueError: mojolearn: byte training has no vocabulary to prepare; use the byte schedule instead "
-                    "of lm_corpus.prepare");
-    }
+    /* (lane csmoke-b: prepare(vocab_size=0) and prepare(vocab='bytes') are refused in the shared cases,
+       capi/tests/function_conformance_lm1.json cases 0 and 1: the same values, the same words) */
     const char *keys[3] = {"corpus", "vocab", "cache_dir"};
     int64_t kinds[3] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT};
     double numbers[3] = {0.0, 0.0, 0.0};
