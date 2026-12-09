@@ -4244,6 +4244,17 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
     cfg.f1 = c[SEQ_C_F1]
     cfg.f2 = c[SEQ_C_F2]
     cfg.eps = c[SEQ_C_EPS]
+    # rt4 round 2 (2026-12-08; smoke 3347bc5613 seq_dtypes :212/:236, NaN loss and probabilities at the defaults): the
+    # float16 model rounds every optimizer word to float16, as PyTorch's half-precision optimizers compute (`denom.add_
+    # (eps)` in float16, seq_wide.mojo `_opt_body`); an eps below half float16's smallest subnormal (2^-25: the
+    # default 1e-8) rounds to 0 and a zero gradient divides 0 by 0. PyTorch does not rescue it (it returns NaN); the
+    # product refuses it in words naming the alternatives. sgd and lion read no eps. Once per compile change (this
+    # config is built once per program or compile change), nothing per step
+    if (slot[].wide == WIDE_F16 and opt != WIDE_OPT_SGD and opt != 7 and cfg.eps > 0.0
+            and cfg.eps.cast[DType.float16]() == Float16(0)):
+        raise Error("ValueError: Sequential(dtype='float16').fit: eps=" + String(cfg.eps) + " rounds to 0 in float16, "
+            + "so the optimizer divides by zero and the loss becomes NaN; compile with eps >= 6e-8 (for example "
+            + "eps=1e-4), or train in float32 (call .to(dtype='float32') first)")
     cfg.wd = c[SEQ_C_WD]
     cfg.sched = sched
     cfg.step_size = Int(c[SEQ_C_STEP_SIZE])
