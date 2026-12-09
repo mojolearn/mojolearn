@@ -3,7 +3,7 @@
 """Loading the benchmark fixtures, shared by every driver in this directory.
 
 Both arms of every comparison read the SAME bytes off disk, and these are the
-functions the Mojo side reads them with. `sklearn_arm.py` takes the same
+functions the Mojo side reads them with. `bench/extratrees/sklearn_arm.py` takes the same
 subset the same way on the scikit-learn side.
 
 Nothing here is timed and nothing here is an implementation -- it is fixture handling, in

@@ -3,14 +3,16 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """GPU busy fraction and dispatch profile for one extratrees fit.
 
-    python3 extratrees/bench/profile_et_metal.py /tmp/et_profile.trace
+    python3 bench/extratrees/profile_et_metal.py /tmp/et_profile.trace
+
+(Moved from src/extratrees/bench/ by lane src-no-python, 2026-12-09: no Python under src/.)
 
 Reads a Metal System Trace recorded over `build/et_fit_once` and answers the
 one question DEVIATIONS 212/213 left open: at the shipped size, is the
 device BUSY (the kernels are the floor) or IDLE between dispatches (the cost
 is host-side submission)?
 
-The XML parser is the RF lane's technique (`ensemble/bench/profile_metal.py`
+The XML parser is the RF lane's technique (`bench/ensemble/profile_metal.py`
 -- that file is another lane's working copy, so the technique is reused in
 this lane's own file rather than by editing theirs): Instruments interns its
 strings (first occurrence carries id=, later rows carry ref= with no text),
