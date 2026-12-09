@@ -2539,8 +2539,9 @@ def _free_made(lane: VerifyLane, handle: Int):
     if handle == 0:
         return
     try:
-        var index = _class_index(_lane_index(lane))
-        member_state_free(schema_estimator_ref(index)[].family, handle)
+        # lane smoke-rest: the state's own family (a HostForest state is a RandomForest* / ExtraTrees* one, as
+        # `_estimator_digest` reads it); the class's schema family refused the free and leaked the state
+        member_state_free(member_state_find(handle)[].family, handle)
     except:
         pass  # the lane's own outcome is the one reported
 

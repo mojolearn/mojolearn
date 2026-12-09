@@ -349,12 +349,18 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
                 pass
             raise error^
     if e.family != MEMBER_FAMILY_ENSEMBLE:
+        # lane smoke-rest (smoke 17b5d89640: the HostForest lane "state N is not a live ExtraTrees state"): the state's
+        # OWN family, as core/verify_run.mojo `_estimator_digest` reads it (rt4): a construction by name may mint
+        # another class's state (HostForest's RandomForest* / ExtraTrees* state, ensemble/host_forest_admit.mojo
+        # decision (k)), which the class's schema family refused here and could not free. One table read per
+        # construction
+        var own = member_state_find(handle)[].family
         try:
-            var minted = member_state_at(e.family, handle)
+            var minted = member_state_at(own, handle)
             member_host_spec_nested_fit(minted[].record, values)
         except error:
             try:
-                member_state_free(e.family, handle)
+                member_state_free(own, handle)
             except:
                 pass  # the specification's refusal is the one reported
             raise error^
