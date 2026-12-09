@@ -559,6 +559,8 @@ PYTHON_ONLY_KEYS = {
                         "language constructs the named Sum / Product itself",
     "python_list": "Python takes this ARRAY LIST as ONE positional list (the old signature f(data, *, ...)), not as "
                    "*args; every other language passes the list as it always does",
+    "python_value_object": "Python's == and hash() of an immutable SPEC record by its parameters (a config); other "
+                           "languages compare the parameters they read back",
 }
 
 

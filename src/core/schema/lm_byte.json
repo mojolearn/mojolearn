@@ -8,6 +8,7 @@
       "name": "ByteLanguageModelConfig",
       "kind": 2,
       "role": "spec",
+      "python_value_object": true,
       "python": "bindings/mojolearn/_byte_lm_config.py",
       "doc": "Dimensions of the decoder language model: batch, sequence, layers, vocabulary.",
       "signature": ["batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2"],

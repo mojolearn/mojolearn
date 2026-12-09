@@ -2183,6 +2183,19 @@ def class_lines(e):
         out += ["", "    def %s(self, other):" % op,
                 '        """self %s other: %s(self, other)."""' % ({"__add__": "+", "__mul__": "*"}.get(op, op), cls),
                 "        return %s(self, other)" % cls]
+    if isinstance(e.get("python_value_object"), str):
+        # lane deleted-api-audit (the manifest's "python_value_object": the parent class's name): an immutable SPEC
+        # record compared and hashed by its parameters, one value with its aliases (the old ByteLanguageModelConfig.
+        # __eq__ / __hash__, bindings/mojolearn/_byte_lm_config.py:90-94 at e8b04101e1^); read once per comparison
+        out += ["", "    _VALUE_OF = %r" % e["python_value_object"], "",
+                "    def __eq__(self, other):",
+                '        """Equal when other is the same record with the same parameters."""',
+                "        if getattr(type(other), '_VALUE_OF', None) != self._VALUE_OF:",
+                "            return NotImplemented",
+                "        return self.get_params(deep=False) == other.get_params(deep=False)", "",
+                "    def __hash__(self):",
+                '        """The hash of the parameters (the record is immutable)."""',
+                "        return hash((self._VALUE_OF,) + tuple(sorted(self.get_params(deep=False).items())))"]
     if e["model_file_stated"] is False and any(m["name"] == "state_dict" for m in e["offered_methods"]) and any(
             m["name"] == "load_state_dict" for m in e["offered_methods"]):
         # lane adapt2 (nn2b2): pickling of a class with no model file, Python's: its get_params(), then its

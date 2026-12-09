@@ -473,6 +473,10 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a 
                   # audit-p3-m-gp R2-4: a SPEC value Python spells as an operator ("Kernel.__add__"): no class whose
                   # signature could be read
                   "python_operator",
+                  # lane deleted-api-audit: an immutable SPEC record Python compares and hashes by its parameters (the
+                  # old ByteLanguageModelConfig.__eq__ / __hash__, bindings/mojolearn/_byte_lm_config.py:90-94 at
+                  # e8b04101e1^): true
+                  "python_value_object",
                   # W1C-CORE's (M-MANI SN3): the aux array a transformer's member reads lent in call.eval_x
                   # ("eval_x"; SchemaEstimator.aux_eval_x)
                   "aux_slot",
@@ -2395,6 +2399,8 @@ def check_estimator(e, file_doc):
                                    or e.get("role") != "spec"):
         problem(where, "python_operator is \"<Class>.__<op>__\", the operator a SPEC value is spelled with "
                        "(audit-p3-m-gp R2-4)")
+    if "python_value_object" in e and (e["python_value_object"] is not True or e.get("role") != "spec"):
+        problem(where, "python_value_object takes true, on a SPEC class (lane deleted-api-audit)")
     if "added_at_import" in e:
         added = e["added_at_import"]
         if not isinstance(added, list) or not all(a in names for a in added):
@@ -6497,6 +6503,10 @@ def manifest_estimators(estimators):
         entry["modules"] = estimator_modules(e, layout)
         if e["role"] == "spec" and operators.get(e["_family_name"]):
             entry["python_operators"] = dict(sorted(operators[e["_family_name"]].items()))
+        if e.get("python_value_object") is True:
+            # lane deleted-api-audit: Python compares and hashes it by its parameters, as one value with its aliases
+            # (LanguageModelConfig is ByteLanguageModelConfig): "python_value_object" the parent class's name
+            entry["python_value_object"] = e["_alias"]["of"] if "_alias" in e else e["name"]
         served, tag = formats.get(e["name"], (False, None))
         if not served and isinstance(e.get("model_file"), str):
             # lane wire-gen2 (nn2a2 W5): a class whose file the schema names (Sequential's MLCKPT01)
