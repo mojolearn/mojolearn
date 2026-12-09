@@ -199,6 +199,23 @@ def test_python_order_methods_are_offered():
             "(y === nothing ? Y : y), nothing, kwargs)") in text
 
 
+def test_self_from_a_non_fit_and_rows_of_three_are_offered():
+    """thin6-g2b (the 99 of the 393 old head refusals still refused by another rule): the model from an operation that
+    is not a fit is `_apply`'s :self call; a rows output of three axes ([n,t,f]) is written at the core's rank. A rows
+    output of four axes stays refused."""
+    add = method("add", inputs=(), form="self", op="TRANSFORM", outputs=[])
+    assert jt.julia_method_reason(add) is None
+    assert jt.julia_call(add) == ":self"
+    text = estimators_text(manifest([estimator(methods=[fit(), method("predict"), add])]))
+    assert "call = :self" in text
+    forward = method("forward", op="TRANSFORM")
+    forward["output"]["shape"] = "[n,t,f]"
+    assert jt.julia_method_reason(forward) is None
+    four = method("forward", op="TRANSFORM")
+    four["output"]["shape"] = "[n,t,f,g]"
+    assert "the runtime writes a vector or a matrix" in jt.julia_method_reason(four)
+
+
 def test_attributes_none_positions_compose_model_file():
     attrs = [{"name": "coef_", "shape": "[d]", "rank": 1}, {"name": "best_", "none": True, "shape": ""},
              {"name": "support_", "shape": "[k]", "rank": 1, "positions": True},

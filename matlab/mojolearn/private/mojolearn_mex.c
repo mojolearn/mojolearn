@@ -39,10 +39,11 @@
  *
  * THREADS (capi/mojolearn_core.h "THREADS"): MATLAB and Octave call a MEX function from their one interpreter thread,
  * one call at a time (a thread-based pool cannot run MEX functions; a process-based pool is another process with its own
- * library), so every rule the header leaves to the caller holds by construction: one state is used by one thread, and
- * the ONE PROCESS-WIDE ADAPTER LOCK the header asks for every kind without MOJOLEARN_GIL_FREE and every function is that
- * one thread itself. mojolearn_model_save's sizing and copy calls are made back to back inside one command, the one
- * operation of the state the header asks for. This file holds no lock and starts no thread.
+ * library), so every rule the header leaves to the caller holds by construction: one state is used by one thread. The
+ * PROCESS-WIDE LOCK is the core's (core/process_lock.mojo): the core takes it itself for every call that names a state
+ * of a kind without MOJOLEARN_GIL_FREE, every function call, every load, a meta-estimator's construction and the
+ * verify. mojolearn_model_save's sizing and copy calls are made back to back inside one command, the one operation of
+ * the state the header asks for. This file holds no lock and starts no thread.
  *
  * COST: every command is one public call: one or two core calls (an output's size, then the call) and the allocation of
  * its MATLAB result. Nothing here loops over the data except the boundary copies listed in duty 3.
@@ -122,7 +123,7 @@
     X(model_format) X(estimator_describe) X(estimator_method) X(estimator_attribute_form) X(estimator_attribute)       \
     X(estimator_new_with_handles) X(estimator_new_with_block) X(member_call_named) X(estimator_method_output)          \
     X(estimator_attribute_items) X(estimator_attribute_item) X(estimator_result) X(estimator_clone)                     \
-    X(estimator_class) X(estimator_model_format) X(estimator_set_params) X(estimator_get_param)                         \
+    X(estimator_class) X(estimator_set_params) X(estimator_get_param)                                                \
     X(estimator_get_param_items) X(estimator_notice) X(function_find) X(function_describe) X(function_output)          \
     X(device_word)                                                                                                      \
     X(function_outputs) X(function_output_dtypes) X(function_call) X(result_get) X(result_shape) X(result_count)       \
@@ -207,8 +208,50 @@ static void ml_error_id(const char *text, char *id, size_t cap) {
     }
 }
 
+static mxArray *ml_str(const char *s, size_t n);                    /* below */
+static mxArray *ml_call_matlab(mxArray *in[], int nin, const char *name);  /* below */
+
+/* A field name MATLAB takes (a letter, then letters, digits or '_'; at most 63) */
+static int ml_field_name_ok(const char *s) {
+    size_t n = 0;
+    if (!((s[0] >= 'A' && s[0] <= 'Z') || (s[0] >= 'a' && s[0] <= 'z'))) return 0;
+    for (; s[n] != '\0'; n++) {
+        char c = s[n];
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return 0;
+    }
+    return n <= 63;
+}
+
+/* A refusal's FIELD LINES (core/refusal_fields.mojo): one "\n@<name>: <value>" line per named value after the message
+ * (an import refusal's `source`). `text` is cut at the first of them (the message stays the core's words) and each
+ * becomes a field of the returned 1 x 1 struct; NULL when the refusal has none. On the refusal path only. */
+static mxArray *ml_refusal_fields(char *text) {
+    char *at = strstr(text, "\n@");
+    if (at == NULL) return NULL;
+    *at = '\0';
+    mxArray *st = mxCreateStructMatrix(1, 1, 0, NULL);
+    char *line = at + 1;
+    while (line != NULL && *line != '\0') {  /* (the refusal's few field lines) */
+        char *next = strchr(line, '\n');
+        if (next != NULL) *next++ = '\0';
+        char *sep = strstr(line, ": ");
+        if (line[0] == '@' && sep != NULL) {
+            *sep = '\0';
+            if (ml_field_name_ok(line + 1)) {
+                int k = mxGetFieldNumber(st, line + 1);
+                if (k < 0) k = mxAddField(st, line + 1);
+                if (k >= 0) mxSetFieldByNumber(st, 0, k, ml_str(sep + 2, strlen(sep + 2)));
+            }
+        }
+        line = next;
+    }
+    return st;
+}
+
 /* The calling thread's refusal text, read at once (the header: before this thread's next call that may refuse), then
- * `result` and every handle this command holds freed, then the error raised. */
+ * `result` and every handle this command holds freed, then the error raised. A refusal with field lines is raised as a
+ * mojolearn.Error (+mojolearn/Error.m: an MException whose `Fields` struct holds them, `err.Fields.source`); the
+ * message is the text before them either way. */
 static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) {
     int64_t len = ml_core_last_error(NULL, 0);
     char *text = NULL;
@@ -224,7 +267,13 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
     }
     char id[80];
     ml_error_id(text, id, sizeof id);
-    mexErrMsgIdAndTxt(id, "%s", text);
+    mxArray *fields = ml_refusal_fields(text);
+    if (fields != NULL) {
+        mxArray *in[3] = {mxCreateString(id), ml_str(text, strlen(text)), fields};
+        mxArray *err = ml_call_matlab(in, 3, "mojolearn.Error");
+        if (err != NULL) mexCallMATLAB(0, NULL, 1, &err, "throw");  /* (leaves the MEX with that error) */
+    }
+    mexErrMsgIdAndTxt(id, "%s", text);  /* (no field, or mojolearn.Error could not be made: the message alone) */
 }
 
 static void ml_raise_core(const char *what, int64_t rc) { ml_raise_core_freeing(what, rc, 0); }
@@ -2926,9 +2975,9 @@ static void cmd_call_rich(ML_ARGS) {
         char **all = (char **)mxMalloc(sizeof(char *) * (count > 0 ? (size_t)count : 1));
         int64_t kept = 0;
         for (int64_t k = 0; k < count; k++) {
-            char *name = ml_result_name_at(result, k);
-            if (!strcmp(name, "notices") || !strcmp(name, "notice_categories")) continue;
-            all[kept++] = name;
+            /* (ABI 15, lane adapters-thin K1: the core's public names leave out the notices' fields; thin6-g2b: the
+             * "notices" / "notice_categories" name filter here is deleted, as ml_result_public filters none) */
+            all[kept++] = ml_result_name_at(result, k);
         }
         plhs[2] = mxCreateCellMatrix(1, (mwSize)kept);
         plhs[3] = mxCreateCellMatrix(1, (mwSize)kept);
@@ -3255,8 +3304,8 @@ static void cmd_attribute_raw(ML_ARGS) {
     plhs[0] = ml_raw_item(est, state, attribute, -1);
 }
 
-/* 'attribute_states', handle, name -> [handles (int64 column), families, classes (cell), notice_texts,
- * notice_categories]: a HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) as NEW states the caller owns
+/* 'attribute_states', handle, name[, estimator] -> [handles (int64 column), families, classes (cell), notice_texts,
+ * notice_categories, listed (the core's STATES form: a list; thin6-g2b)]: a HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) as NEW states the caller owns
  * (Model.m adopts each at once), or a meta-estimator's RESULT attribute (cv_results_, best_params_: then a struct
  * {ml_fields: names, values}) with the warnings its RESULT carries (Model.m raises them). */
 static void cmd_attribute_states(ML_ARGS) {
@@ -3287,6 +3336,16 @@ static void cmd_attribute_states(ML_ARGS) {
             if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         }
         for (int64_t i = 0; i < n; i++) ml_hold_state(families[i], handles[i]);
+        int listed = 0;
+        if (nlhs > 5) {
+            /* thin6-g2b: one state or a list of them is the core's PRESENTED form (STATE / STATES,
+             * mojolearn_estimator_attribute_form), as R reads it (glue ml_attribute_states); the generated "lists" of
+             * the MATLAB schema data is no longer read. prhs[3]: the estimator's class */
+            int64_t form[6] = {0, 0, 0, 0, 0, 0};
+            const char *est = nrhs > 3 ? ml_text(prhs[3], "estimator") : "";
+            ML_CHECK("attribute_form", ml_estimator_attribute_form(est, state, attribute, form));
+            listed = form[0] == MOJOLEARN_PRESENT_STATES;
+        }
         mxArray *nt = NULL, *nc = NULL;
         ml_result_notices(result, &nt, &nc);
         ml_result_release(result);
@@ -3306,8 +3365,10 @@ static void cmd_attribute_states(ML_ARGS) {
             }
             mxSetCell(plhs[2], (mwIndex)i, ml_cstr(cls));
         }
+        if (nlhs > 5) plhs[5] = mxCreateLogicalScalar(listed);
         return;
     }
+    if (nlhs > 5) plhs[5] = mxCreateLogicalScalar(0);
     if (rc != 0 && rc != 1) ml_raise_core_freeing("result_get", rc, result);
     /* a RESULT attribute (every field by name) */
     mxArray *names = NULL, *values = NULL, *nt = NULL, *nc = NULL;
@@ -3565,18 +3626,8 @@ static void cmd_model_format(ML_ARGS) {
     plhs[0] = ml_str(buf, (size_t)len);
 }
 
-/* 'estimator_model_format', estimator -> the format tag its save writes ('' none: save_state's blocks). */
-static void cmd_estimator_model_format(ML_ARGS) {
-    (void)nlhs;
-    ML_NEED(2);
-    ml_load();
-    char *name = ml_text(prhs[1], "estimator");
-    int64_t len = 0;
-    ML_CHECK("estimator_model_format", ml_estimator_model_format(name, NULL, 0, &len));
-    char *buf = (char *)mxMalloc((size_t)len + 1);
-    ML_CHECK("estimator_model_format", ml_estimator_model_format(name, buf, len + 1, &len));
-    plhs[0] = ml_str(buf, (size_t)len);
-}
+/* (thin6-g2b: 'estimator_model_format', the format tag a class saves, is deleted: no caller since thin6-g2 deleted the
+ * adapter's model-file refusal; the core refuses a save or load of a class without model files in its words) */
 
 /* 'digest' / 'training_digest', handle, family -> 64 lowercase hex digits. */
 static void cmd_digest(ML_ARGS) {
@@ -4097,15 +4148,18 @@ static const ml_entry ml_commands[] = {
     {"loaded", cmd_loaded, 1}, {"check_abi", cmd_check_abi, 0}, {"new", cmd_new, 2}, {"new_block", cmd_new_block, 3},
     {"free", cmd_free, 0}, {"describe", cmd_describe, 1}, {"method", cmd_method, 1},
     {"method_outputs", cmd_method_outputs, 3}, {"fit", cmd_fit, 1}, {"call", cmd_call, 1},
-    {"call_named", cmd_call_named, 6}, {"call_rich", cmd_call_rich, 6}, {"notices", cmd_notices, 2},
+    /* (thin6-g2b: the room of each command is the most outputs it can set: call_named's 7th (the RESULT's form),
+     * call_rich's 7th (the held arrays), function_call's 5th (the formed RESULT), attribute_states' 6th (listed); the
+     * table said 6 / 6 / 4 / 5, so mexFunction refused the call Model.m makes with that many outputs) */
+    {"call_named", cmd_call_named, 7}, {"call_rich", cmd_call_rich, 7}, {"notices", cmd_notices, 2},
     {"attribute", cmd_attribute, 1}, {"attribute_raw", cmd_attribute_raw, 1},
-    {"attribute_states", cmd_attribute_states, 5}, {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
+    {"attribute_states", cmd_attribute_states, 6}, {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
     {"index_base", cmd_index_base, 0},
     {"set_params", cmd_set_params, 0}, {"get_param", cmd_get_param, 1}, {"model_save", cmd_model_save, 1},
     {"model_load", cmd_model_load, 2}, {"model_format", cmd_model_format, 1},
-    {"estimator_model_format", cmd_estimator_model_format, 1}, {"digest", cmd_digest, 1}, {"used", cmd_used, 1},
+    {"digest", cmd_digest, 1}, {"used", cmd_used, 1},
     {"state_save", cmd_state_save, 1}, {"state_load", cmd_state_load, 2},
-    {"function_find", cmd_function_find, 1}, {"function_call", cmd_function_call, 4},
+    {"function_find", cmd_function_find, 1}, {"function_call", cmd_function_call, 5},
     {"verify", cmd_verify, 2}, {"table_describe", cmd_table_describe, 1},
 };
 

@@ -360,6 +360,9 @@ err = expect_error(@() mojolearn.Model.make('KMeans', {'bogus_parameter', 1}), .
                    'got an unexpected keyword argument ''bogus_parameter''');
 check(strcmp(err.identifier, 'mojolearn:TypeError'), 'identifier %s, not mojolearn:TypeError', err.identifier);
 check(strncmp(err.message, 'TypeError: ', 11), 'the message does not start with the class word: %s', err.message);
+% a refusal's field lines (core/refusal_fields.mojo) are raised as a mojolearn.Error's Fields (the gateway's builder)
+e = mojolearn.Error('mojolearn:UnsupportedModel', 'UnsupportedModel: no reader', struct('source', '/m/a.onnx'));
+check(isa(e, 'MException') && strcmp(e.Fields.source, '/m/a.onnx'), 'mojolearn.Error does not carry its fields');
 end
 
 function test_free_once()
@@ -676,7 +679,16 @@ else
     other = 'cpu';
     text = d.on_gpu;
 end
-if strcmp(d.stage, 'construct')
+if ~strcmp(column.device, 'cpu') && d.on_gpu_served
+    % device='cpu' on a GPU library is SERVED (core/column_forward.mojo: the CPU column's library beside it answers):
+    % the model is made, and fitted where the device is read at the fit
+    m = make_case(c, {d.param, other});
+    if ~strcmp(d.stage, 'construct')
+        [X, y] = case_xy(c, fx);
+        m = case_fit(c, m, X, y, {});
+        check(m.IsFitted, 'device=''cpu'' on a GPU library: the fit did not run');
+    end
+elseif strcmp(d.stage, 'construct')
     expect_error(@() make_case(c, {d.param, other}), text);
 else
     [X, y] = case_xy(c, fx);
@@ -1261,7 +1273,8 @@ for k = 1:numel(R.E)  % driver-loop: over the estimator records (once per sessio
     c.device = [];
     if isa(dev, 'containers.Map')
         c.device = struct('param', g(dev, 'param', ''), 'stage', g(dev, 'stage', ''), ...
-                          'on_cpu', g(g(dev, 'on_cpu', []), 'text', ''), 'on_gpu', g(g(dev, 'on_gpu', []), 'text', ''));
+                          'on_cpu', g(g(dev, 'on_cpu', []), 'text', ''), 'on_gpu', g(g(dev, 'on_gpu', []), 'text', ''), ...
+                          'on_gpu_served', isequal(g(g(dev, 'on_gpu', []), 'served', false), true));
     end
     md = g(e, 'mode', []);
     c.mode = [];

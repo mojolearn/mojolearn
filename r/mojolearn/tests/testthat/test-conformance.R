@@ -264,7 +264,15 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
       other <- if (identical(col$device, "cpu")) "gpu" else "cpu"
       text <- if (identical(col$device, "cpu")) case$device$on_cpu else case$device$on_gpu
       bad <- case_params(case, stats::setNames(list(other), case$device$param))
-      if (identical(case$device$stage, "construct")) {
+      if (!identical(col$device, "cpu") && isTRUE(case$device$on_gpu_served)) {
+        # device='cpu' on a GPU library is SERVED (core/column_forward.mojo: the CPU column's library beside it
+        # answers): the model is made, and fitted where the device is read at the fit
+        made <- mojolearn:::.ml_model(est, bad)
+        expect_s3_class(made, "mojolearn_model")
+        if (!identical(case$device$stage, "construct")) {
+          expect_s3_class(case_fit(case, made, X, y), "mojolearn_model")
+        }
+      } else if (identical(case$device$stage, "construct")) {
         expect_error(mojolearn:::.ml_model(est, bad), text, fixed = TRUE)
       } else {
         expect_error(case_fit(case, mojolearn:::.ml_model(est, bad), X, y), text, fixed = TRUE)

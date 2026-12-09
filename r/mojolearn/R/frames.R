@@ -51,8 +51,11 @@
       has_na <- vapply(inputs, function(v) (is.numeric(v) || is.logical(v)) && any(is.na(v) & !is.nan(v)),
                        logical(1))
       if (any(has_na)) {
-        msg <- sprintf("%s [R: %s hold%s NA, which reaches the core as NaN; remove or impute those rows first, for example with simple_imputer()]",
-                       msg, paste(names(inputs)[has_na], collapse = " and "), if (sum(has_na) == 1L) "s" else "")
+        note <- sprintf(" [R: %s hold%s NA, which reaches the core as NaN; remove or impute those rows first, for example with simple_imputer()]",
+                        paste(names(inputs)[has_na], collapse = " and "), if (sum(has_na) == 1L) "s" else "")
+        # (the note ends the message: before the refusal's field lines, if it has any)
+        at <- regexpr("\n@", msg, fixed = TRUE)
+        msg <- if (at > 0L) paste0(substring(msg, 1L, at - 1L), note, substring(msg, at)) else paste0(msg, note)
       }
     }
     stop(.ml_condition(msg, e))
@@ -63,10 +66,21 @@
 # existing Python package's refusal and a colon): the R error carries that word as its first condition class, then
 # "mojolearn_error", so tryCatch(..., ValueError = ) catches what Python's `except ValueError` catches. The message is
 # the core's text unchanged. Built only on a refusal (the tryCatch costs nothing on success); one per public call.
+# A refusal's FIELD LINES (core/refusal_fields.mojo: one "\n@<name>: <value>" line per named value after the message,
+# an import refusal's `source`) are taken off the message and offered as fields of the condition (`e$source`).
 .ml_condition <- function(msg, e = NULL) {
   if (inherits(e, "mojolearn_error") && identical(msg, conditionMessage(e))) return(e)
+  fields <- list()
+  at <- regexpr("\n@", msg, fixed = TRUE)
+  if (at > 0L) {
+    for (line in strsplit(substring(msg, at + 1L), "\n", fixed = TRUE)[[1L]]) {  # (the refusal's few field lines)
+      sep <- regexpr(": ", line, fixed = TRUE)
+      if (startsWith(line, "@") && sep > 0L) fields[[substring(line, 2L, sep - 1L)]] <- substring(line, sep + 2L)
+    }
+    msg <- substring(msg, 1L, at - 1L)
+  }
   word <- regmatches(msg, regexpr("^[A-Z][A-Za-z0-9]*(Error|Exception|Warning|Interrupt)(?=: )", msg, perl = TRUE))
-  structure(class = c(word, "mojolearn_error", "error", "condition"), list(message = msg, call = NULL))
+  structure(class = c(word, "mojolearn_error", "error", "condition"), c(list(message = msg, call = NULL), fields))
 }
 
 # One core call whose refusal is raised with its exception class (`.ml_condition`).

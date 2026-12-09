@@ -171,7 +171,8 @@ for e in _RECORDS["E"]  # driver-loop: over the estimator records (once, at load
                   targets = Int(get(e, "targets", 0)), digest = get(e, "digest", false) === true,
                   fit_form = get(e, "fit_form", "xy"), gpu_only = get(e, "gpu_only", false) === true,
                   device = dev === nothing ? nothing : (param = dev["param"], stage = dev["stage"],
-                                                        on_cpu = dev["on_cpu"]["text"], on_gpu = dev["on_gpu"]["text"]),
+                                                        on_cpu = dev["on_cpu"]["text"], on_gpu = dev["on_gpu"]["text"],
+                                                        on_gpu_served = get(dev["on_gpu"], "served", false) === true),
                   mode = md === nothing ? nothing : (param = md["param"], stage = md["stage"],
                                                      on_fast = md["on_fast"]["text"])))
 end
@@ -621,7 +622,16 @@ end
             other = COLUMN.device === :cpu ? "gpu" : "cpu"
             text = COLUMN.device === :cpu ? case.device.on_cpu : case.device.on_gpu
             bad = params_of(case, key => other)
-            if case.device.stage == "construct"
+            if COLUMN.device !== :cpu && case.device.on_gpu_served
+                # device='cpu' on a GPU library is SERVED (core/column_forward.mojo: the CPU column's library beside
+                # it answers): the model is made, and fitted where the device is read at the fit
+                m = model_of(est, bad)
+                @test m isa Estimator
+                if case.device.stage != "construct"
+                    case_fit!(case, m)
+                    @test m.fitted
+                end
+            elseif case.device.stage == "construct"
                 @test refuses(() -> model_of(est, bad), text)
             else
                 @test refuses(() -> case_fit!(case, model_of(est, bad)), text)
@@ -683,6 +693,11 @@ end
     @test e.kind === :ValueError
     @test sprint(showerror, e) == "ValueError: n_clusters=0 should be >= 1"
     @test MojolearnError("no class word").kind === :Error
+    # a refusal's field lines (core/refusal_fields.mojo): off the message, offered as fields
+    f = MojolearnError("UnsupportedModel: no reader\n  line two\n@source: /m/a.onnx")
+    @test f.kind === :UnsupportedModel && f.text == "UnsupportedModel: no reader\n  line two"
+    @test f.source == "/m/a.onnx" && f.fields == Dict("source" => "/m/a.onnx")
+    @test isempty(e.fields)
     @test_throws MojolearnError KMeans(n_clusters = 2, bogus_name = 1)   # the core's TypeError words
     err = try
         KMeans(n_clusters = 2, bogus_name = 1)
@@ -920,24 +935,6 @@ end
     @test_throws MojolearnError load_model(LinearRegression, bytes)
     @test_throws MojolearnError model_format(UInt8[0x6e, 0x6f, 0x74])
     @test_throws MojolearnError save_model(KMeans(n_clusters = 2))     # unfitted: the Python save's refusal
-end
-
-@testset "the one process-wide lock (ABI 10, decision (b)) for a kind without MOJOLEARN_GIL_FREE" begin
-    X = XS
-    km = KMeans(n_clusters = 2, random_state = 7)
-    if Mojolearn._gil_free(km)
-        @info "KMeans is MOJOLEARN_GIL_FREE in this library: its calls take its own lock, not the process lock"
-        @test true
-    else
-        # another task holding the one lock holds this call back, whatever the family (no lock per family)
-        lock(Mojolearn._PROCESS_LOCK)
-        t = @async fit!(km, X)
-        sleep(0.2)
-        @test !istaskdone(t)
-        unlock(Mojolearn._PROCESS_LOCK)
-        wait(t)
-        @test istaskdone(t) && km.fitted
-    end
 end
 
 @testset "values: INTEGERS, TEXTS; arrays: rank 3, sparse; functions: text labels" begin

@@ -117,7 +117,6 @@ const _VALUE_CALLABLE = Int64(14)
 const _OP_FIT = Int64(3)
 const _OP_PARTIAL_FIT = Int64(11)
 const _CAN_NOTICES = Int64(134217728)
-const _GIL_FREE = Int64(268435456)
 const _OUTPUT_KIND_SCALAR = Int64(0)
 const _OUTPUT_KIND_ARRAY = Int64(1)
 const _RANK_MAX = 8
@@ -289,23 +288,16 @@ const _COLUMN = Ref((device = :cpu, vendor = :cpu, numeric_mode = :identical))
 #     any thread, any time: no lock;
 #   - CONSTRUCTION and FREE (mojolearn_estimator_new_with_handles, mojolearn_member_free): any thread at once (the
 #     core's state table takes its own lock): no lock, so a finalizer frees at once and never waits;
-#   - a call that NAMES A STATE of a kind without MOJOLEARN_GIL_FREE (fit, call, outputs, attributes, parameters,
-#     digests, used, export / import, model save, clone, result, notices): ONE PROCESS-WIDE LOCK (`_PROCESS_LOCK`, the
-#     header's decision (b): the core's registries such a kind touches are process-wide, so a lock per family would not
-#     protect them), held once per public call; it also keeps one state to one thread at a time. The core's device lock
-#     (one per GPU device, inside the core's entries) protects a device's context only, so this lock stays;
-#   - mojolearn_model_load: a construction that runs the member's NEW and IMPORT; the kind is known only after it, so it
-#     takes the process-wide lock (a kind without MOJOLEARN_GIL_FREE needs it; once per load);
+#   - the PROCESS-WIDE LOCK is the core's (core/process_lock.mojo): the core takes it itself for every call naming a
+#     state of a kind without MOJOLEARN_GIL_FREE, every function call, every load, a meta-estimator's construction and
+#     the verify. This runtime takes no process-wide lock and decides nothing about it;
 #   - ONE STATE FROM ONE THREAD AT A TIME (the header: "the caller's to prevent (a mutex per state handle in the
-#     adapter)"): a call that names the state of a GIL_FREE kind holds the model's own lock (`state_lock`), once per
-#     public call, so two tasks on one model wait for each other and different models run at once; close(model) takes
-#     the same lock as a call (it waits for a call in flight); a finalizer takes none (it runs on an unreachable model);
-#   - FUNCTIONS (mojolearn_function_call / _outputs): the same process-wide lock unless the function's describe flags
-#     carry MOJOLEARN_GIL_FREE;
+#     adapter)"): every call that names a model's state holds the model's own lock (`state_lock`), once per public
+#     call, so two tasks on one model wait for each other and different models run at once; close(model) takes the
+#     same lock as a call (it waits for a call in flight); a finalizer takes none (it runs on an unreachable model);
 #   - RESULT reads and frees: any thread (a result is read and freed by the call that made it);
 #   - LEFT TO THE CALLER (documented): a nested model is not freed or fitted by another task while a construction reads
 #     it (the header's words for a nested handle).
-const _PROCESS_LOCK = ReentrantLock()
 # Set by an atexit hook (__init__): Julia runs its atexit hooks, then every pending finalizer, then the C exit (the
 # libraries' own teardown). A finalizer at exit frees nothing: the process ends and takes the core's table with it, and
 # no C call is made into a runtime that may be shutting down.
@@ -400,14 +392,44 @@ end
     MojolearnError <: Exception
 
 A refusal of the Mojolearn core: `kind` is the Python-style class word its text starts with (`:ValueError`,
-`:TypeError`, `:AttributeError`, `:NotImplementedError`, ...), `text` the core's full text, which `showerror` prints.
+`:TypeError`, `:AttributeError`, `:NotImplementedError`, ...), `text` the core's message, which `showerror` prints,
+and `fields` the named values the refusal carries besides it (an import refusal's `source`, the path it was given),
+also read as properties: `e.source`.
 """
 struct MojolearnError <: Exception
     kind::Symbol
     text::String
+    fields::Dict{String,String}
 end
-MojolearnError(text::AbstractString) = MojolearnError(_error_kind(text), String(text))
+MojolearnError(kind::Symbol, text::AbstractString) = MojolearnError(kind, String(text), Dict{String,String}())
+function MojolearnError(text::AbstractString)
+    message, fields = _refusal_fields(String(text))
+    return MojolearnError(_error_kind(message), message, fields)
+end
 Base.showerror(io::IO, e::MojolearnError) = print(io, e.text)
+function Base.getproperty(e::MojolearnError, s::Symbol)
+    (s === :kind || s === :text || s === :fields) && return getfield(e, s)
+    f = getfield(e, :fields)
+    haskey(f, String(s)) || throw(ArgumentError("this refusal carries no field $s"))
+    return f[String(s)]
+end
+Base.propertynames(e::MojolearnError, private::Bool = false) =
+    (:kind, :text, :fields, (Symbol(k) for k in keys(getfield(e, :fields)))...)
+
+# A refusal's FIELD LINES (core/refusal_fields.mojo): the text after the message is one "\n@<name>: <value>" line per
+# named value; the message is the text before the first of them, unchanged. Read on the refusal path only.
+function _refusal_fields(text::String)
+    fields = Dict{String,String}()
+    at = findfirst("\n@", text)
+    at === nothing && return text, fields
+    for line in split(text[nextind(text, first(at)):end], '\n')
+        startswith(line, "@") || continue
+        sep = findfirst(": ", line)
+        sep === nothing && continue
+        fields[String(line[2:prevind(line, first(sep))])] = String(line[nextind(line, last(sep)):end])
+    end
+    return text[1:prevind(text, first(at))], fields
+end
 
 function _error_kind(text::AbstractString)
     m = match(r"^([A-Za-z_][A-Za-z0-9_]*): ", text)
@@ -466,7 +488,7 @@ mutable struct Estimator{N} <: AbstractEstimator
     session::UInt64
     params::Vector{Pair{Symbol,Any}}            # the values given at construction (and set_params!)
     fitted::Bool
-    state_lock::ReentrantLock                   # one task on the state at a time, for a GIL_FREE kind ("THREADS")
+    state_lock::ReentrantLock                   # one task on the state at a time ("THREADS")
     # a ParameterGrid / ParameterSampler's grid entries in the order its TREE value laid them out (`_pack_tree!`): the
     # core answers a candidate as the POSITION of its value in each entry's list, the values stay with the caller.
     # (ABI 14, lane adapters2: the labels' dtype, the fit's y form and the text classes_ the runtime kept are gone: the
@@ -564,7 +586,6 @@ end
 Base.show(io::IO, t::MojolearnTensor) = print(io, "MojolearnTensor(", t.id, ")")
 
 _estimator_name(::Estimator{N}) where {N} = String(N)
-@inline _gil_free(m::Estimator) = (m.mask & _GIL_FREE) != 0
 
 @inline function _locked(f, lk::ReentrantLock)
     lock(lk)
@@ -575,9 +596,9 @@ _estimator_name(::Estimator{N}) where {N} = String(N)
     end
 end
 
-# A call that names the model's state: under the one process-wide lock, or, for a MOJOLEARN_GIL_FREE kind, under the
-# model's own lock (one state from one thread at a time; "THREADS").
-@inline _serially(f, m::Estimator) = _locked(f, _gil_free(m) ? getfield(m, :state_lock) : _PROCESS_LOCK)
+# A call that names the model's state: under the model's own lock (one state from one thread at a time; "THREADS").
+# The process-wide lock is the core's (core/process_lock.mojo).
+@inline _serially(f, m::Estimator) = _locked(f, getfield(m, :state_lock))
 
 # The live handle of a model, or a refusal in words.
 function _live(m::Estimator)
@@ -1234,15 +1255,13 @@ function _digest_call(f, value, source::String, structure::String, items::String
     return _function_call(f, NamedTuple(), NamedTuple(), kwargs; tree = (structure, items, value))
 end
 
-# The kind's capability mask names the state and is not a schema read, and the kind's GIL_FREE bit is what is being
-# read: under the process-wide lock (once per construction, clone, load and set_params!).
+# The kind's capability mask (its MOJOLEARN_CAN_NOTICES bit is read by the calls): a metadata read the core takes no
+# lock for (core/process_lock.mojo), once per construction, clone, load and set_params!.
 function _read_mask!(m::Estimator)
     mask = Ref{Int64}(0)
-    _locked(_PROCESS_LOCK) do
-        rc = ccall(_fp_member_capabilities[], Int64, (Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
-                   m.family, m.handle, mask, C_NULL, C_NULL)
-        _check("member_capabilities", rc)
-    end
+    rc = ccall(_fp_member_capabilities[], Int64, (Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+               m.family, m.handle, mask, C_NULL, C_NULL)
+    _check("member_capabilities", rc)
     m.mask = mask[]
     return m
 end
@@ -1721,7 +1740,8 @@ mutable struct _Method
     query::Int64
     refused::Union{Nothing,String}  # the core's words when it did not describe the method
     # lane W2-GEN (generated from the manifest, offer.call_form): :result (every output kept in a RESULT, n_dst 0),
-    # :names (op NAMES: the RESULT's TEXT field "names"), :core (the form the core's method answer gives)
+    # :names (op NAMES: the RESULT's TEXT field "names"), :core (the form the core's method answer gives), :self (the
+    # model from an operation that is not a fit, thin6-g2b)
     call::Symbol
     outputs::Vector{String}         # the outputs in Python's tuple order (a RESULT's fields reordered so)
     position_params::Vector{String} # the keywords that are positions (thin6-g2: `positions`, the outputs `_from0`
@@ -2264,6 +2284,12 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     # a y the C method does not read (KMeans.score(X, y=None): Python ignores it) is not sent
     ya = y === nothing || !_has(s.inputs, _INPUT.y) ? _NO_ARR : _y_arg(y)
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
+    if s.call === :self
+        # thin6-g2b (julia_template.py `self_call`): the model from an operation that is not a fit (Sequential.add and
+        # its layer verbs, a module's load_state_dict): the call (a RESULT the core keeps read and freed), then the model
+        _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true)
+        return m
+    end
     if s.sparse_out && xa.dtype == _LAYOUT_SPARSE
         # lane wire-gen2 (C60 "output" "same" / "csr"): the answer kept in a RESULT, returned in X's sparse form
         return _sparse_answer(X, _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true))
@@ -2647,8 +2673,8 @@ function _state_attribute(m::Estimator, h::Int64, name::AbstractString)
     hs = handles isa AbstractArray ? Int64.(vec(handles)) : Int64[handles]
     fs = families isa AbstractArray ? Int64.(vec(families)) : Int64[families]
     classes = try
-        # new states of a kind not known yet: the process-wide lock ("THREADS"), once per attribute read
-        _locked(() -> Symbol[_state_class_name(hd) for hd in hs], _PROCESS_LOCK)
+        # new states this call owns, not yet shared with another task (the core takes the process lock it needs)
+        Symbol[_state_class_name(hd) for hd in hs]
     catch
         for (hd, f) in zip(hs, fs)
             ccall(_fp_member_free[], Int64, (Int64, Int64), f, hd)
@@ -3005,7 +3031,7 @@ scikit-learn's `clone`: a new, unfitted model with the same parameters (a nested
 function clone_model(m::Estimator{N}) where {N}
     h = _live(m)
     family, state = Ref{Int64}(-1), Ref{Int64}(0)
-    # a construction that names the source state: under the state's lock, or the process-wide one ("THREADS")
+    # a construction that names the source state: under the state's lock ("THREADS")
     _serially(m) do
         _check("estimator_clone", ccall(_fp_estimator_clone[], Int64, (Int64, Ptr{Int64}, Ptr{Int64}), h, family, state))
     end
@@ -3054,13 +3080,11 @@ function load_model(::Type{Estimator{N}}, bytes::AbstractVector{UInt8}; device =
     data =bytes isa Vector{UInt8} ? bytes : Vector{UInt8}(bytes)
     word = _device_word(device)
     family, state = Ref{Int64}(-1), Ref{Int64}(0)
-    # a construction that runs the member's NEW and IMPORT; the kind is known only after it: the process-wide lock.
+    # a construction that runs the member's NEW and IMPORT: the core takes the process-wide lock for every load.
     # ABI 14 (core-state row 21): mojolearn_model_load_as refuses a file of another class in the core's words
-    _locked(_PROCESS_LOCK) do
-        GC.@preserve data _check("model_load", ccall(_fp_model_load_as[], Int64,
-                                                     (Ptr{UInt8}, Int64, Int64, Cstring, Ptr{Int64}, Ptr{Int64}), data,
-                                                     length(data), word, String(N), family, state))
-    end
+    GC.@preserve data _check("model_load", ccall(_fp_model_load_as[], Int64,
+                                                 (Ptr{UInt8}, Int64, Int64, Cstring, Ptr{Int64}, Ptr{Int64}), data,
+                                                 length(data), word, String(N), family, state))
     m = _model(Estimator{N}, state[], family[], Pair{Symbol,Any}[])
     m.fitted = true
     # ABI 15 (lane old-python-core r2): the load's warnings (a .npy header's invalid escape: DeprecationWarning), kept on
@@ -3188,11 +3212,10 @@ function restore_state(saved::SavedState; device = nothing)
     word = _device_word(device)
     family, state = Ref{Int64}(-1), Ref{Int64}(0)
     data = saved.blob
-    _locked(_PROCESS_LOCK) do
-        GC.@preserve data _check("state_load", ccall(_fp_state_load[], Int64,
-                                                     (Ptr{UInt8}, Int64, Int64, Cstring, Ptr{Int64}, Ptr{Int64}),
-                                                     data, length(data), word, saved.estimator, family, state))
-    end
+    # (a load: the core takes the process-wide lock itself)
+    GC.@preserve data _check("state_load", ccall(_fp_state_load[], Int64,
+                                                 (Ptr{UInt8}, Int64, Int64, Cstring, Ptr{Int64}, Ptr{Int64}),
+                                                 data, length(data), word, saved.estimator, family, state))
     m = _model(Estimator{N}, state[], family[], copy(saved.params))
     m.fitted = saved.fitted
     return m
@@ -3209,7 +3232,6 @@ mutable struct _Function
     id::Int64
     out_names::Vector{String}
     out_kinds::Vector{Int64}
-    gil_free::Bool                  # its describe flags carry MOJOLEARN_GIL_FREE: calls of it may run at once
     refused::Union{Nothing,String}
     # lane W2-GEN (generated from the manifest): the ARRAY LIST arguments (a Vector of arrays: the key once per item;
     # "named": a Dict / NamedTuple / Pairs of arrays, each keyed "<list>.<name>"), the outputs and values that are
@@ -3244,7 +3266,7 @@ _Function(path, types; lists = String[], named = String[], positions = String[],
           dst_of = Dict{String,String}(), by_key = String[],
           nested = String[], sizes = String[],
           handles = Dict{String,Tuple{Int64,String}}(), state_rows = String[], texts = String[]) =
-    _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
+    _Function(path, types, -1, String[], Int64[], "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of),
               String[x for x in by_key], String[x for x in nested], String[x for x in sizes],
@@ -3319,8 +3341,8 @@ _function_output(id, k, buf, len, kind, dtype, rank) =
           (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
           id, k, buf, length(buf), len, kind, dtype, rank)
 
-# Its id, found ONCE (a call by id looks nothing up), its thread word, and its visible outputs' names and kinds (schema
-# reads: any thread, no lock).
+# Its id, found ONCE (a call by id looks nothing up), and its visible outputs' names and kinds (schema reads: any
+# thread, no lock).
 function _resolve!(f::_Function)
     id = Ref{Int64}(-1)
     rc = ccall(_fp_function_find[], Int64, (Cstring, Ptr{Int64}), f.path, id)
@@ -3346,11 +3368,8 @@ function _resolve!(f::_Function)
         push!(kinds, kind[])
     end
     f.id, f.out_names, f.out_kinds, f.refused = id[], names, kinds, nothing
-    f.gil_free = (flags[] & _GIL_FREE) != 0
     return f
 end
-
-@inline _function_serially(g, f::_Function) = f.gil_free ? g() : _locked(g, _PROCESS_LOCK)
 
 # One array of a function as the core takes it: (data, rank, shape, dtype). A number is rank 0; a vector rank 1; a
 # matrix rank 2 by the copy rule above (column-major as it is); an array of rank above 2 is ROW-MAJOR for the core: a
@@ -3524,9 +3543,10 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
     values_out = Vector{Float64}(undef, max(no, 1))
     result = Ref{Int64}(0)
     outputs = Vector{Any}(nothing, no)
-    notes = Tuple{String,Int64}[]      # the RESULT's warnings (ABI 11), raised after the call, outside the lock
-    # one call of a function at a time per process unless it is MOJOLEARN_GIL_FREE ("THREADS")
-    _function_serially(f) do
+    notes = Tuple{String,Int64}[]      # the RESULT's warnings (ABI 11), raised after the call
+    # (one call of a function at a time per process unless it is MOJOLEARN_GIL_FREE: the core's process lock, taken in
+    # function_run; the sizing call reads no data and takes none)
+    let
         GC.@preserve akeys adata ashapes begin
             kp = Ptr{UInt8}[pointer(k) for k in akeys]
             dp = Ptr{Cvoid}[_data_ptr(d) for d in adata]
@@ -3755,17 +3775,15 @@ end
 _csr_items(f) = f isa NamedTuple ? Any[get(f, :indptr, nothing), get(f, :indices, nothing), get(f, :data, nothing)] : f
 
 # ABI 12 (lane CORE-VERIFY): THE CORE VERIFY. mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL = -1, `flags`)
-# or, with `coverage`, mojolearn_verify_coverage, under the process-wide lock (the verify makes, fits and frees states of
-# kinds without MOJOLEARN_GIL_FREE and calls functions: "THREADS"); the RESULT's `fields` (the manifest's names, passed
-# by the generated `verify()`) read once each into a Dict, the RESULT freed. The core compares and hashes; this reads.
+# or, with `coverage`, mojolearn_verify_coverage (the core holds its process-wide lock for the whole run); the RESULT's
+# `fields` (the manifest's names, passed by the generated `verify()`) read once each into a Dict, the RESULT freed. The
+# core compares and hashes; this reads.
 function _verify_columns(coverage::Bool, flags::Int64, fields)
     r = Ref{Int64}(0)
-    _locked(_PROCESS_LOCK) do
-        if coverage
-            _check("verify_coverage", ccall(_fp_verify_coverage[], Int64, (Ptr{Int64},), r))
-        else
-            _check("verify_run", ccall(_fp_verify_run[], Int64, (Int64, Int64, Ptr{Int64}), Int64(-1), flags, r))
-        end
+    if coverage
+        _check("verify_coverage", ccall(_fp_verify_coverage[], Int64, (Ptr{Int64},), r))
+    else
+        _check("verify_run", ccall(_fp_verify_run[], Int64, (Int64, Int64, Ptr{Int64}), Int64(-1), flags, r))
     end
     try
         return Dict{String,Any}(String(n) => _result_field(r[], String(n)) for n in fields)

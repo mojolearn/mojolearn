@@ -148,6 +148,11 @@ test_that("ABI 11: a core refusal is an R error of its Python class; a lent valu
   word <- sub(":.*", "", conditionMessage(err))
   if (grepl("^[A-Z][A-Za-z]*Error$", word)) expect_s3_class(err, word)
   expect_error(standard_scaler(with_maen = FALSE), class = "TypeError")
+  # a refusal's field lines (core/refusal_fields.mojo) leave the message and are the condition's fields
+  f <- mojolearn:::.ml_condition("ValueError: no reader\n  line two\n@source: /m/a.onnx")
+  expect_identical(conditionMessage(f), "ValueError: no reader\n  line two")
+  expect_identical(f$source, "/m/a.onnx")
+  expect_s3_class(f, "ValueError")
   # decision (q); ABI 15 (lane adapters-thin K7 row 9): EVERY ARRAY is offered lent (a matrix as its row-major copy),
   # whatever its size; the core decides view or copy. An integer list is not an ARRAY
   flag <- 256L  # MOJOLEARN_VALUE_LENT

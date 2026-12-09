@@ -222,8 +222,9 @@ def method_name(m):
 
 def julia_call(m):
     """The slot's call form (src/runtime.jl `_Method.call`): the plan's route as a Julia symbol (:names, :result,
-    :core)."""
-    return ":" + _plan_of(m)["route"]
+    :core), or :self for the model from an operation that is not a fit (`self_call`)."""
+    mp = _plan_of(m)
+    return ":self" if self_call(mp) else ":" + mp["route"]
 
 
 def keyword(name):
@@ -379,7 +380,31 @@ def julia_method_reason(m):
     mp = _plan_of(m)
     if keyword_tail(mp) or python_order(mp) is not None:
         mp = dict(mp, head_refusal=None)
-    return plan.buffer_method_reason(mp, JULIA_BUFFER_RULES)
+    if rows_of_three(mp):
+        # thin6-g2b: a rows output of three axes ([n,t,f]: a Mamba block's forward / step) is written by `_form_array`
+        # at the rank and extents the core presents (mojolearn_member_output_form): the buffer rule's other checks
+        # (its dtype) still apply
+        mp = dict(mp, output_columns="k")
+    reason = plan.buffer_method_reason(mp, JULIA_BUFFER_RULES)
+    if reason is not None and self_call(mp) and reason.startswith("returns the model from"):
+        # thin6-g2b: the model from an operation that is not a fit (Sequential.add and its layer verbs, a module's
+        # load_state_dict) is `_apply`'s :self call: the call, then the model (src/runtime.jl `_apply`)
+        return None
+    return reason
+
+
+def self_call(mp):
+    """True for a method the runtime answers with the model from an operation that is not a fit (call form :self): its
+    output form "self", its op neither FIT nor PARTIAL_FIT, not rich, the core route."""
+    return (mp["output_form"] == "self" and mp["op"] not in ("FIT", "PARTIAL_FIT") and not mp["rich"]
+            and mp["route"] == "core")
+
+
+def rows_of_three(mp):
+    """True for a rows output of three axes on the core route (the shape "[n,t,f]"): the runtime writes rank 3."""
+    shape = mp.get("output_shape") or ""
+    return (mp["output_form"] == "rows" and mp["route"] == "core" and mp["output_columns"] is None
+            and len(shape.strip("[]").split(",")) == 3)
 
 
 def python_order(mp):
@@ -1589,7 +1614,7 @@ def functions_jl(plans):
 def verify_jl(verify):
     """ABI 12 (lane CORE-VERIFY): `mojolearn_verify()` and `mojolearn_verify_coverage()` (the package's mojolearn_
     prefix, as mojolearn_column), from the manifest's "verify" tables: one call each (src/runtime.jl `_verify_columns`:
-    the C call under the process lock, the RESULT's fields read by name), the report as a column table (a NamedTuple
+    the C call, the core holding its process lock, the RESULT's fields read by name), the report as a column table (a NamedTuple
     of vectors, which Tables.jl and DataFrames take as is), the outcome and kind codes as the manifest's words. Nothing
     is compared or hashed here. [] for a manifest without the tables."""
     if not verify:

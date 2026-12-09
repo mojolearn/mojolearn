@@ -46,13 +46,12 @@
  * a TEXT attribute at its NULs (ml_text_attribute, once per read).
  *
  * THREADS (capi/mojolearn_core.h "THREADS", ABI 10): R calls this glue from its main thread only, one .Call at a time,
- * so every rule the header leaves to the caller holds by construction: one state is used by one thread; the ONE
- * PROCESS-WIDE ADAPTER LOCK the header asks for every call that names a state of a kind without MOJOLEARN_GIL_FREE
- * (decision (b), replacing the per-family locks of ABI 9) and for every function call without it is R's own single
- * thread (no second R thread can enter the core while a .Call runs); mojolearn_model_save's sizing and copy calls are
- * made back to back inside one .Call (ml_model_save), the one operation of the state the header asks for. The glue
- * holds no lock and starts no thread; mojolearn_function_describe's *flags are read and not needed. The error text is
- * read on the thread whose call refused (ml_raise_core, at once).
+ * so every rule the header leaves to the caller holds by construction: one state is used by one thread. The
+ * PROCESS-WIDE LOCK is the core's (core/process_lock.mojo): the core takes it itself for every call that names a state
+ * of a kind without MOJOLEARN_GIL_FREE, every function call, every load, a meta-estimator's construction and the
+ * verify. mojolearn_model_save's sizing and copy calls are made back to back inside one .Call (ml_model_save), the one
+ * operation of the state the header asks for. The glue holds no lock and starts no thread; mojolearn_function_describe's
+ * *flags are read and not needed. The error text is read on the thread whose call refused (ml_raise_core, at once).
  */
 #include <float.h>
 #include <limits.h>
@@ -1218,8 +1217,9 @@ SEXP ml_new_block(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP inte
     return ptr;
 }
 
-/* The arrays of a call (one conversion each, in the form R/model.R tagged; lane wire-gen: the form "f32", a double
- * vector narrowed once to float32 for an array whose dtypes take float32 and not float64, C54). */
+/* The arrays of a call (one conversion each, in the form R/model.R tagged; lane adapt2: the form "f32io", a held INOUT
+ * double vector narrowed once to float32 and written back; a float32-only array of any other kind goes as R holds it
+ * and the core casts it once). */
 static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
     if (!Rf_isString(array_keys) || TYPEOF(arrays) != VECSXP || XLENGTH(array_keys) != XLENGTH(arrays)) {
         Rf_error("mojolearn: the call's arrays are malformed");
@@ -1292,9 +1292,10 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                  * (Deleted: the adapter's float32 narrowing and its range check.) */
                 adata[i] = (const void *)COMPLEX(data);
                 adtypes[i] = MOJOLEARN_DTYPE_C128 | layout;
-            } else if ((!strcmp(form, "f32") || !strcmp(form, "f32io")) &&
-                       (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP)) {
-                /* lane wire-gen (C54): an array whose dtypes take float32 and not float64: one narrowing */
+            } else if (!strcmp(form, "f32io") && (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP)) {
+                /* lane adapt2: a held INOUT array the core writes in place as float32 row-major (R has no float32
+                 * vector): one narrowing, written back below. (thin6-g2b: the "f32" form of any other float32 array is
+                 * gone: R sends its doubles and the core casts once.) */
                 float *vals = (float *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(float));
                 const double *rv = TYPEOF(data) == REALSXP ? REAL(data) : NULL;
                 const int *iv = rv == NULL ? INTEGER(data) : NULL;  /* taken once */
@@ -1872,10 +1873,28 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
      * thin5-g2 (thin4-core: "@read_dtype" and the item fields state U8 4 and BOOL 16 apart): only a BOOL field is R's
      * logical; a U8 field is R's integer (the core widens it into the int32 dst, below; was logical too) */
     if (dtype == MOJOLEARN_DTYPE_BOOL) {
-        unsigned char *buf = (unsigned char *)ml_alloc(rows * width > 0 ? rows * width : 1, 1);
-        if (rows * width > 0) rc = mojolearn_result_get(result, name, buf, rows * width, -1, &rows, &cols, &dtype);
+        /* thin6-g2b: the core writes a BOOL field of any rank in COLUMN-MAJOR order in its own dtype
+         * (core/result_store.mojo `_result_copy_column_major_nd`, as MATLAB's gateway reads it): R's logical is each
+         * byte made 0 / 1, its dim the field's shape. (Deleted here: the row-major read and ml_bytes_logical's
+         * transpose; a byte ATTRIBUTE keeps it, FOR thin7-core R1.) */
+        int64_t n = rows * width;
+        unsigned char *buf = (unsigned char *)ml_alloc(n > 0 ? n : 1, 1);
+        if (n > 0) {
+            rc = mojolearn_result_get(result, name, buf, n, MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows,
+                                      &cols, &dtype);
+        }
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-        return ml_bytes_logical(buf, rank, rows, width);
+        SEXP lg = PROTECT(Rf_allocVector(LGLSXP, (R_xlen_t)n));
+        int *dst = LOGICAL(lg);  /* taken once */
+        for (int64_t i = 0; i < n; i++) dst[i] = buf[i] != 0;  /* one change of type of the field's bytes */
+        if (rank >= 2) {
+            SEXP dims = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)rank));
+            for (int64_t a = 0; a < rank; a++) INTEGER(dims)[a] = (int)shape[a];
+            Rf_setAttrib(lg, R_DimSymbol, dims);
+            UNPROTECT(1); /* dims: held by lg */
+        }
+        UNPROTECT(1);
+        return lg;
     }
     SEXP obj;
     if (dtype == MOJOLEARN_DTYPE_C64 || dtype == MOJOLEARN_DTYPE_C128) {
@@ -2514,7 +2533,7 @@ SEXP ml_state_word(SEXP state) {
 }
 
 /* The estimator name of a state adopted without one (a handle-valued attribute's: the core's RESULT gives its family,
- * not its class; R/model.R finds the class among the parent's nested estimators). */
+ * not its class; R/model.R reads the class the core answers, `.ml_state_class`, and sets it here). */
 SEXP ml_name_state(SEXP state, SEXP estimator) {
     ml_handle *h = ml_live(state);
     const char *name = ml_string(estimator, "estimator");
@@ -2610,17 +2629,8 @@ SEXP ml_class(SEXP state) {
     return Rf_ScalarString(Rf_mkCharLenCE(buf, (int)length, CE_UTF8));
 }
 
-/* ABI 11 (decision (m)): the model file format class `estimator` saves (mojolearn_estimator_model_format), "" when it
- * has none (R/model.R's save then writes the blocks). */
-SEXP ml_estimator_model_format(SEXP estimator) {
-    ml_check_library();
-    const char *name = ml_string(estimator, "estimator");
-    int64_t length = 0;
-    ML_CHECK("estimator_model_format", mojolearn_estimator_model_format(name, NULL, 0, &length));
-    char *buf = (char *)ml_alloc(length + 1, 1);
-    ML_CHECK("estimator_model_format", mojolearn_estimator_model_format(name, buf, length + 1, &length));
-    return Rf_ScalarString(Rf_mkCharLenCE(buf, (int)length, CE_UTF8));
-}
+/* (thin6-g2b: ml_estimator_model_format, the model file format a class saves, is deleted: no R caller since thin6-g2
+ * deleted `.ml_model_file`; the core refuses the save or load of a class without model files in its words) */
 
 /* scikit-learn's set_params on THIS state (mojolearn_estimator_set_params; ABI 10: a fitted state keeps its fit where
  * the member takes the carry, else refused in words and the state left as it was). R/model.R calls it on a copy it
