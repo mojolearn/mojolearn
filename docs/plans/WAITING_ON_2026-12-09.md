@@ -32,6 +32,35 @@ Implementation lanes (each gets an audit-and-fix lane when it reports):
 | runtime-decisions | every decision in the Python runtime (`_runtime.py`) moved into the core; the same hand-made decisions deleted from the other eight runtimes |
 | trees-multi2 | multi-output GPU predict argmax on the device; ExtraTrees, `splitter='random'` and the regressors; `class_weight` and `oob_score` |
 
+## 1b. State at about 20:30 UTC (supersedes the two tables above where they differ)
+
+Merged into the integration branch (head 80bf692367): trees-multioutput, parity-tests and its audit, pipefail-scripts,
+parity-api, fault-arms, extras-into-core, deleted-doors-audit and its audit, deleted-api-audit and its audit.
+Running (8, cap 10; rules now in AGENTS.md: subagents call no subagents, calls are structured to avoid conflict and
+overlap, no new Python tests):
+- audits that also finish their lane's leftovers: doors-device (metric functions' resident slots), doors-meta (nested
+  estimators in meta-estimators, lazy LeavePOut), doors-data (resample ranks, owed lanes), src-no-python,
+  runtime-decisions (core side only for now: see below);
+- trees-multi2 (implementation; audit owed);
+- adapters-dedup planning lane (READ-ONLY): inventory of the eight non-Python runtimes, the plan for the three
+  layers of adapter duplication, and which work groups can start without file overlap.
+
+WAITING ON OTHER LANES (Andrew: conflicting changes wait):
+- THE WIDE ADAPTER LANE: every decision out of all nine hand-written runtimes into the core (list-of-arrays results,
+  absent marker, one digest encoder, exog layout, whatever the inventory finds), then compact generated wrappers
+  (layer 2) and one shared conformance case file (layer 3). Starts after doors-device, doors-meta, doors-data and the
+  runtime-decisions core side have merged. This lane ALONE may call three helpers (Andrew), split by language:
+  C++ / Rust / Go; Julia / R / MATLAB; Lean / Mojo; the parent owns the core, schema, generators and Python.
+- THE REFUSAL CLASS WORDS: 13,149 core refusals carry no exception class word (Python raises RuntimeError where the
+  old package raised ValueError / TypeError). Wide and mechanical across src/: after the lanes above merge.
+- MORE OUT OF src/ (Andrew: keep moving things out): after the src-no-python audit merges, a lane inventories what
+  under src/ is not core source or the data it reads (benchmark and experiment Mojo programs, old bench drivers,
+  anything a product build never compiles) and moves it to bench/ or tools/. Directory moves conflict with every
+  lane in flight, so it runs when the tree is quiet.
+- The 28 unreviewed Mojo checks on branch archive/python-tests-disaster-20261209 (reviewed and taken one by one;
+  its 157 Python test files are never merged).
+- The identity math lint lane (33 raw math sites).
+
 ## 2. Merges owed into the integration branch
 
 Merged: trees-multioutput (audited), parity-tests (before its audit, because it fixes `import mojolearn`; its audit is
