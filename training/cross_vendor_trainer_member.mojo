@@ -100,7 +100,7 @@ from core.native_transport_run import transport_clock, transport_hostname
 from core.native_posix_transport_run import posix_close, posix_errno, posix_failure
 from core.byte_checkpoint_native_run import ByteCheckpointWriteFailure, byte_file_read
 from core.lm_corpus_files_run import corpus_run_file_size
-from core.lm_batch_run import lm_batch_dims, lm_batch_steps_run
+from tokenizer.lm_batch_run import lm_batch_dims, lm_batch_steps_run
 from parallel.parallel_byte_native_run import (
     ParallelByteSession, PARALLEL_SCHEDULE_ABI_NAME, PARALLEL_SCHEDULE_OPERATIONS,
     PARALLEL_REPLICA, PARALLEL_MODEL_POOL, PARALLEL_OFFLOAD, PARALLEL_SCALAR_LR,
