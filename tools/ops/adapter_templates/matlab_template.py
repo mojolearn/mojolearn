@@ -95,7 +95,9 @@ RUNTIME_NAMES = {
 }
 #: Python's protocol methods (the manifest's "protocol") as MATLAB methods of the class: len, items, getitem (from 0,
 #: the core's positions) and invoke (Python's __call__)
-PROTOCOL_NAMES = {"len": "len", "iter": "items", "getitem": "getitem", "call": "invoke"}
+PROTOCOL_NAMES = {"len": "len", "iter": "items", "getitem": "getitem", "call": "invoke",
+                  # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit): setitem(obj, key, value)
+                  "setitem": "setitem"}
 #: the inputs the runtime passes (X, y, sample_weight) and the array-valued keywords (plan.KEYWORD_INPUTS)
 MATLAB_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: MATLAB'S OFFER RULES (plan.method_left_reason / estimator_left_reason; the differences from plan.OFFER_RULES are
@@ -655,6 +657,17 @@ def estimator_file(e):
             lines += ["        function varargout = getitem(obj, i)",
                       "            %%GETITEM  Python's __getitem__ (%s): item i, counting from 0." % m["name"],
                       "            [varargout{1:max(nargout, 1)}] = obj.apply('%s', '%s', i);" % (m["name"], first),
+                      "        end"]
+            continue
+        if m["protocol"] == "setitem":
+            # audit doors-data D: Python's obj[key] = value, its two keywords (key, value) in the manifest's order
+            ps = [p["name"] for p in m["params"]]
+            if len(ps) != 2:
+                raise ValueError("matlab_template: %s: __setitem__ takes two keywords (key, value), the manifest "
+                                 "gives %d" % (m["name"], len(ps)))
+            lines += ["        function setitem(obj, key, value)",
+                      "            %%SETITEM  Python's __setitem__ (%s): obj[key] = value." % m["name"],
+                      "            obj.apply('%s', '%s', key, '%s', value);" % (m["name"], ps[0], ps[1]),
                       "        end"]
             continue
         lines += ["        function varargout = %s(obj, varargin)" % mname,

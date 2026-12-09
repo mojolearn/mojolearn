@@ -126,7 +126,10 @@ STRUCT_RESERVED = {"builder", "digest", "warnings", "as_estimator", "as_estimato
                    "MODEL_FORMAT", "HAS_MODEL_FILE"}
 #: Python's protocol methods (the manifest's "protocol") in Rust's idiom: __len__ -> len (and is_empty, which clippy
 #: asks beside a len), __iter__ -> items, __getitem__ -> get, __call__ -> call (W2-GEN T-CR)
-PROTOCOL = {"len": "len", "iter": "items", "getitem": "get", "call": "call"}
+PROTOCOL = {"len": "len", "iter": "items", "getitem": "get", "call": "call",
+            # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit) as Rust's `set` naming (no
+            # IndexMut over a core-held value): a named method, its keywords through the options
+            "setitem": "set_item"}
 #: the methods every builder has
 BUILDER_RESERVED = {"set", "build"}
 #: the methods every function call builder has

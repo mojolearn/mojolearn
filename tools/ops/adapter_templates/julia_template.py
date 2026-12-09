@@ -149,7 +149,9 @@ MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "fitted", "stat
 #: Base's function, extended for the estimator's type (not a package-level name: it shadows nothing), and the runtime
 #: body; "call" makes the model a functor (`model(X; kwargs...)`, Julia's form of Python's model(X))
 PROTOCOLS = {"len": ("Base.length", "_protocol_length"), "iter": ("Base.iterate", "_protocol_iterate"),
-             "getitem": ("Base.getindex", "_protocol_getindex"), "call": ("(model)", "_apply")}
+             "getitem": ("Base.getindex", "_protocol_getindex"), "call": ("(model)", "_apply"),
+             # audit doors-data D (WaveletPacket's node edit): Python's __setitem__ as Julia's `model[key] = value`
+             "setitem": ("Base.setindex!", "_apply")}
 #: the Base functions the runtime extends for every model (src/runtime.jl: close, show, getproperty, propertynames,
 #: broadcastable, deepcopy_internal) and those a protocol method generates (PROTOCOLS, firstindex / lastindex): a Python
 #: method of one of these names is not offered (it would replace the runtime's method for its type)
@@ -1021,6 +1023,20 @@ def method_def(e, m):
         if m["protocol"] == "call":
             # Python's __call__: the model is a functor, model(X; kwargs...) (X optional where Python's is)
             lines.append("(%s)(X = nothing; kwargs...) = _apply(model, %s, X, nothing, nothing, kwargs)" % (model, slot))
+            return lines
+        if m["protocol"] == "setitem":
+            # Python's __setitem__(key, value) (its two positional keywords, in order) as Julia's
+            # `model[key] = value`: Base.setindex!(model, value, key), the model returned (Julia's setindex! form)
+            ps = [p["name"] for p in m.get("params", [])]
+            if len(ps) != 2:
+                raise ValueError("julia_template: %s.%s: __setitem__ takes two keywords (key, value), the manifest "
+                                 "gives %d" % (e["name"], m["name"], len(ps)))
+            if m["rich"]:
+                lines.append("%s(%s, value, key) = (_call_rich(model, %s, (key, value), pairs(NamedTuple())); model)" % (
+                    base, model, slot))
+            else:
+                lines.append("%s(%s, value, key) = (_apply(model, %s, nothing, nothing, nothing, pairs((%s = key, %s = "
+                             "value))); model)" % (base, model, slot, keyword(ps[0]), keyword(ps[1])))
             return lines
         if m["protocol"] == "len":
             lines.append("%s(%s) = %s(model, %s)" % (base, model, body, slot))

@@ -134,7 +134,9 @@ MODEL_MEMBERS = {"Model", "Close", "Digest", "TrainingDigest", "NumericModeUsed"
 # The language's protocol of Python's container methods (manifest "protocol", W1C-GEN section 3 (5)): Go's
 # idiomatic names (a Len method, as sort.Interface; Items for the whole sequence; At for an index, as Matrix.At;
 # Call for __call__, as Go names a function value's call).
-PROTOCOL_NAMES = {"len": "Len", "iter": "Items", "getitem": "At", "call": "Call"}
+PROTOCOL_NAMES = {"len": "Len", "iter": "Items", "getitem": "At", "call": "Call",
+                  # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit), as Matrix.Set names it
+                  "setitem": "SetItem"}
 # The inputs the Go runtime passes: X (a Matrix, a rank-3 Tensor, a CSR, Times), y, sample_weight (SampleWeight), and
 # the ARRAY-VALUED KEYWORD inputs (offer.KEYWORD_INPUTS: exog, lengths, a partial fit's classes) as call options.
 GO_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS

@@ -87,7 +87,10 @@ RUNTIME_METHODS = {"fit", "fit_predict", "fit_transform", "predict", "transform"
                    "predict_proba", "score", "partial_fit"}
 # R's idiom: a method whose Python name is a base R function keeps R's meaning and is offered under this name (and
 # any other base R name of R_BASE_NAMES as name + "_model": `r_method`).
-R_METHOD_NAMES = {"sample": "sample_model", "solve": "solve_model", "search": "search_index"}
+R_METHOD_NAMES = {"sample": "sample_model", "solve": "solve_model", "search": "search_index",
+                  # audit doors-data D: Python's obj[key] = value (protocol "setitem", WaveletPacket's node edit) as a
+                  # named generic, its keywords by name; not `[[<-` (the runtime itself assigns model fields with [[<-)
+                  "__setitem__": "set_item"}
 # R's idiom for Python's protocol methods (the manifest's "protocol"; W1C-GEN section 3 (5)): len -> length(x),
 # iter -> as.list(x), getitem -> x[[i]] (R counts from 1: R/model.R `.ml_getitem`), call -> x$call(...) (lane W2-GEN:
 # Python's __call__; R/model.R `.ml_dollar`), registered for the class only.

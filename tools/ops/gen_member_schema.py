@@ -6094,7 +6094,11 @@ PROTOCOLS = {"__len__": "len", "__iter__": "iter", "__getitem__": "getitem",
              # operator(), Rust / Go call / Call)
              "__call__": "call",
              # genfix (2026-12-07): `key in obj` (HFConfig / SafetensorsFile / Checkpoint "contains")
-             "__contains__": "contains"}
+             "__contains__": "contains",
+             # audit doors-data D: `obj[key] = value` (WaveletPacket's node edit; its two positional keywords): every
+             # template maps it (adapter_templates/*: Python __setitem__, Julia Base.setindex!, the others a named
+             # set_item / SetItem / setItem / setitem method)
+             "__setitem__": "setitem"}
 
 
 def protocol_of(m):
