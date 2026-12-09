@@ -99,16 +99,8 @@ def test_every_file_agrees():
     assert "LAYER_BATCH_NORM" in table
 
 
-def test_the_literal_code_list_of_load_state_dict_is_caught():
-    # the defect found by lane nn-activations: codes 42 to 46 missing from sequential_parameter_layers
-    if not (ROOT / btc.WEIGHTS).is_file():
-        import pytest
-        pytest.skip("%s (an old door) is deleted with the old package" % btc.WEIGHTS)
-    text = _live(btc.WEIGHTS).replace("        elif is_block(code):\n",
-                                      "        elif code == 35 or code == 39 or code == 40 or code == 41:\n", 1)
-    assert text != _live(btc.WEIGHTS)
-    problems, _ = btc.check_files(_files(**{btc.WEIGHTS: text}))
-    assert any("sequential_parameter_layers" in p and "literal 35" in p for p in problems), problems
+# (test_the_literal_code_list_of_load_state_dict_is_caught checked the old door bindings/sequential_weights_pack.mojo;
+# it went with that door, old-python-core r4 C1, 2026-12-08)
 
 
 def test_a_name_without_a_schema_method_is_caught():

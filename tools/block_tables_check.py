@@ -26,14 +26,8 @@ the check proves it still does (a literal code list there is how 42 to 46 went m
                               generic over block codes
   autograd/model_checkpoint.mojo  checkpoint save and load names: generic (block_param_sizes, block_param_names)
   autograd/weight_import.mojo     import, export, state_dict layouts: generic (block_param_sizes, block_tensor_dims)
-  bindings/sequential_weights_pack.mojo
-    sequential_parameter_layers   load_state_dict's tensor names: generic (is_block, block_param_names)
-    sequential_export_weights     state_dict / parameters / named_parameters names: generic (is_block, names)
-  bindings/sequential_description_pack.mojo
-    sequential_add            construct: one `kind == "<name>"` branch per name that takes arguments
-    _CODE_* / _emit           containers: the codes whose reference is renumbered equal model.mojo's and include
-                              every code block_reads names
-    sequential_layers         `model.layers`: reads the layer-name tuple below (generic)
+  (the old doors bindings/sequential_weights_pack.mojo and sequential_description_pack.mojo were checked here while
+  they existed; they went with the old package, and their checks with them in old-python-core r4 C1, 2026-12-08)
   core/sequential_layers_result.mojo
     sequential_layer_name     code -> the name `model.layers` reports (the core's layer-name table); one non-empty,
                               unique name per code; name -> code is its inverse
@@ -64,8 +58,6 @@ BLOCKS = "autograd/model_blocks.mojo"
 MODEL = "autograd/model.mojo"
 CHECKPOINT = "autograd/model_checkpoint.mojo"
 IMPORT = "autograd/weight_import.mojo"
-WEIGHTS = "bindings/sequential_weights_pack.mojo"
-DESCRIPTION = "bindings/sequential_description_pack.mojo"
 PYMODEL = "core/sequential_layers_result.mojo"
 SCHEMA = "core/schema/nn_sequential.json"
 TABLES = ("block_param_sizes", "block_param_names", "block_init_bounds", "block_tensor_dims")
@@ -78,8 +70,6 @@ GENERIC = (
     (MODEL, "_absorbed_activation", ("is_block(", "block_reads(")),
     (CHECKPOINT, None, ("is_block(", "block_param_sizes(", "block_param_names(")),
     (IMPORT, None, ("is_block(", "block_param_sizes(", "block_tensor_dims(")),
-    (WEIGHTS, "sequential_parameter_layers", ("is_block(", "block_param_names(")),
-    (WEIGHTS, "sequential_export_weights", ("is_block(", "block_param_names(")),
 )
 #: delegated block codes (lane nn-integrate, 2026-11-23): a module that defines its own LAYER_* codes and tables,
 #: which model_blocks' tables call behind its admission function. Per module: the file, the admission function
@@ -451,10 +441,9 @@ def check_files(read):
     """The disagreements across every place of the module docstring. READ(relative path) -> text or None."""
     problems = []
     texts = {}
-    for rel in (BLOCKS, MODEL, CHECKPOINT, IMPORT, WEIGHTS, DESCRIPTION, PYMODEL, SCHEMA):
+    for rel in (BLOCKS, MODEL, CHECKPOINT, IMPORT, PYMODEL, SCHEMA):
         texts[rel] = read(rel)
-        # the two old doors (WEIGHTS, DESCRIPTION) go with the old package; their checks run while they exist
-        if texts[rel] is None and rel not in (WEIGHTS, DESCRIPTION):
+        if texts[rel] is None:
             problems.append(f"{rel}: missing")
     if texts[BLOCKS] is None or texts[MODEL] is None or texts[PYMODEL] is None:
         return problems, {}
@@ -544,22 +533,6 @@ def check_files(read):
         given = [n for n in layer_names if n]
         for n in sorted({n for n in given if given.count(n) > 1}):
             problems.append(f"{PYMODEL} layer_names: {n!r} names more than one code")
-
-    # bindings/sequential_description_pack.mojo (the old door, while it exists: its add() kinds were the old
-    # package's _LAYER names, a vocabulary the core's table does not use, so only its code numbering is checked)
-    text = texts.get(DESCRIPTION)
-    if text is not None:
-        local = {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime _CODE_([A-Z0-9_]+) = (\d+)", text, re.M)}
-        for name, v in local.items():
-            if codes.get(v) != f"LAYER_{name}":
-                problems.append(f"{DESCRIPTION}: _CODE_{name} = {v} but {codes.get(v, 'no LAYER_ code')} has it")
-        emit = "\n".join(function_body(text, "_emit", required=False) or [])
-        renumbered = {local[n] for n in re.findall(r"\bcode == _CODE_([A-Z0-9_]+)", emit) if n in local}
-        reads = set(_CODE.findall("\n".join(function_body(texts[BLOCKS], "block_reads", required=False) or [])))
-        for cname in sorted(reads):
-            if cname in bvals and bvals[cname] not in renumbered:
-                problems.append(f"{DESCRIPTION} _emit: {cname} reads an earlier layer but its reference is not "
-                                f"renumbered in a container")
 
     return problems, table
 
