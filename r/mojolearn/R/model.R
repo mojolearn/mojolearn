@@ -1627,12 +1627,7 @@ attribute <- function(model, name) {
     if (answer$form == "param") return(.ml_param_value(.Call(C_ml_get_param, .ml_used_state(model), name), name,
                                                         model$params))
     if (answer$form == "json_of") return(.ml_call_rich(model, answer$method, list()))
-    if (answer$form == "rows") {
-      # lane adapters-thin (K4; open decision 5): a "container_rows" attribute read FLAT (the glue's
-      # ml_attribute_flat), one R list per row of a matrix, else one list of the read, items in their stated types
-      values <- .ml_function_output(.ml_classed(.Call(C_ml_attribute_flat, .state(model), name)))
-      return(.ml_rows_container(values, answer$item_types))
-    }
+    # (thin3-g2: no "rows" form: a "container_rows" attribute is the core's nested RESULT, below)
     if (answer$form == "keyed") {
       # plan `keyed_states`: a STATE attribute keyed by another (SurvivalX fitters_ by causes_): the models read, named
       # by the keys read (R's named list from the two reads)
@@ -1666,21 +1661,9 @@ attribute <- function(model, name) {
   if (name %in% info$positions) .ml_positions(value) else value
 }
 
-# A "container_rows" attribute's flat read as R's lists (open decision 5, the rows of a flat read in Julia and R: kept
-# as today): one list per row of a matrix, else one list of the read, each item in its stated type (cycled). (lane
-# adapters-thin K4: `.ml_contain` for every other container deleted: the core writes the items, rows and CSR.)
-.ml_rows_container <- function(values, item_types) {
-  if (is.null(values)) return(NULL)
-  conv <- list(int = as.integer, float = as.double, bool = as.logical, str = as.character)
-  types <- unlist(item_types)
-  one <- function(seq) {
-    seq <- as.vector(seq)
-    if (length(types) == 0L) return(as.list(seq))
-    lapply(seq_along(seq), function(k) conv[[types[(k - 1L) %% length(types) + 1L]]](seq[[k]]))
-  }
-  if (is.matrix(values)) return(lapply(seq_len(nrow(values)), function(i) one(values[i, ])))
-  one(values)
-}
+# (thin3-g2: `.ml_rows_container`, a "container_rows" attribute's flat read made R lists, is deleted: the core's
+# container_rows RESULT, read by `.ml_result_read`, is the same R value: one unnamed list per row of its items in their
+# stated types, an int item an R integer by the glue's ints flag, as `as.integer` made it. Last at 5b26618883.)
 
 # A "compose" attribute: its fields (Python name -> attribute) read from the fitted state and its params (Python name ->
 # parameter) read from the core, one named list in that order.

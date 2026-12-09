@@ -2291,20 +2291,8 @@ SEXP ml_attribute(SEXP state, SEXP name) {
     return ml_attribute_value(h, attribute, -1, rank, extents);
 }
 
-/* ABI 15 (lane adapters-thin K4; open decision 5, the rows of a flat read in R): a "container_rows" attribute read
- * FLAT (mojolearn_estimator_attribute, still served for a container attribute) at the CORE'S RANK, as ml_attribute read
- * it before (thin-g2 audit: the form still answers rank and extents with MOJOLEARN_PRESENT_RESULT; a guessed rank made a
- * one-row matrix a vector, so its one row became items): a matrix at rank 2, else a vector (R/model.R
- * `.ml_rows_container` makes its rows). Python's None is NULL. The same three core calls as before. */
-SEXP ml_attribute_flat(SEXP state, SEXP name) {
-    ml_handle *h = ml_live(state);
-    const char *attribute = ml_string(name, "attribute");
-    int64_t form[6] = {0, 0, 0, 0, 0, 0};
-    ML_CHECK("attribute_form", mojolearn_estimator_attribute_form(h->estimator, h->state, attribute, form));
-    if (form[0] == MOJOLEARN_PRESENT_NONE) return R_NilValue;
-    int64_t extents[3] = {form[2], form[3], form[4]};
-    return ml_attribute_value(h, attribute, -1, form[1], extents);
-}
+/* (thin3-g2: ml_attribute_flat, a "container_rows" attribute's flat read, is deleted: such an attribute is the core's
+ * nested RESULT, read by ml_attribute's MOJOLEARN_PRESENT_RESULT branch; the same R value, R/model.R) */
 
 /* lane wire-gen (ABI 13; manifest attribute "text" / "ragged_lengths"): a byte attribute's bytes AS STORED, as an R raw
  * vector (R/model.R decodes a "utf8" / "json" text, or keeps a byte string); `is_list` TRUE: an R list of its items'

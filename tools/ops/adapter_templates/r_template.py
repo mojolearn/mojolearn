@@ -904,12 +904,10 @@ def attribute_forms(e):
         elif form == "dict_keys":
             answers.append("%s = list(form = \"dict_keys\", keys = c(%s))" % (
                 json.dumps(a["name"]), ", ".join(json.dumps(k) for k in a["dict_keys"])))
-        elif a["nested"] and a.get("container_rows"):
-            # lane adapters-thin (K4; open decision 5, the rows of a flat read in Julia and R): a "container_rows"
-            # attribute keeps today's answer, a flat read one R list per row (model.R `.ml_rows_container`); every other
-            # container attribute is the core's nested RESULT (MOJOLEARN_PRESENT_RESULT): no entry here
-            answers.append("%s = list(form = \"rows\", item_types = list(%s))" % (
-                json.dumps(a["name"]), ", ".join(json.dumps(t) for t in a.get("item_types") or [])))
+        # (thin3-g2: no "rows" entry: a "container_rows" attribute is the core's nested RESULT too, one R list per row,
+        # the same R value the flat read made for every such attribute (each a rank-2 read: GP's optimizer_runs_); the
+        # flat read, model.R `.ml_rows_container` and the glue's ml_attribute_flat are deleted. Open decision 5 (a
+        # rank-1 read's rows) concerns no attribute of the schema today)
         elif a["keyed_states"]:
             # plan `keyed_states`: a STATE attribute keyed by another (SurvivalX fitters_ by causes_): a named list
             answers.append("%s = list(form = \"keyed\", keys_from = %s)" % (json.dumps(a["name"]),
