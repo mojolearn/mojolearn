@@ -3077,7 +3077,13 @@ func nestOutputs(fields Outputs, nest resultNesting, prefix string) Outputs {
 		if !isContainer {
 			leaf := leaves[key]
 			leaf.Name = key
-			if form != 0 && leaf.Array != nil && len(leaf.Array.Shape()) <= 2 {
+			// (a rank-1 field reads as an n x 1 Matrix here; a matrix of several columns or a Tensor is no listed leaf:
+			// thin-g1 audit, as C++ / Rust test rank 1)
+			var s []int
+			if leaf.Array != nil {
+				s = leaf.Array.Shape()
+			}
+			if form != 0 && (len(s) == 1 || (len(s) == 2 && s[1] == 1)) {
 				// the grammar's leaf rule: a listed rank-1 field is its elements as a list / tuple of numbers
 				vals := elementsOf[float64](leaf.Array)
 				items := make(Outputs, len(vals))

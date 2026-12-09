@@ -1061,6 +1061,11 @@ func TestTheSecondWaveForms(t *testing.T) {
 	if td.words[0] != 20|8<<8 || td.words[10] != 24 || td.words[18] != 23 || td.words[24] != 23 || td.words[25] != 0 {
 		t.Errorf("digestTree words %v", td.words)
 	}
+	// thin-g1 audit: the texts are PRE-ORDER, one per node, as the header's TREE layout reads them and as the C++ and
+	// Rust packers write them (a container's "" before its children's texts; the old Go packer wrote it after them)
+	if got, want := string(td.texts), "\x00\x00\x00\x00ab\x000001\x00\x00\x00k\x00\x00\x00a\x00\x00"; got != want {
+		t.Errorf("digestTree texts %q; want %q", got, want)
+	}
 	if w, _, _, _ := digestTree(&Matrix[float64]{Rows: 1, Cols: 2, Data: []float64{1, 2}}); w == nil {
 		t.Errorf("a float64 array is digested whole")
 	}
