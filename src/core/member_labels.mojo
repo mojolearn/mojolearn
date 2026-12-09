@@ -325,18 +325,18 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32], n
         return member_labels_encode_text(y, est, codes)  # TEXT labels (lane P3-W1B): one compare for every other y
     var code = _label_code(dtype)
     var widened = List[UInt64]()
-    var address = 0
-    var n = 0
-    if code < 0 and member_keeps_label_dtype(dtype):
+    var n: Int
+    var address: Int
+    if code < 0:  # one compare for a y of the four core reals (audit doors-data A)
+        if not member_keeps_label_dtype(dtype):
+            raise Error("TypeError: mojolearn core: class labels of dtype " + String(dtype) + " are not labels the "
+                + "core encodes (numbers, bools or TEXT); hand the core class codes with their class count")
         # lane doors-data D1: a dense y of bool, int8 / int16, uint8 / 16 / 32 / 64 or float16 labels (the core verify's
         # and a C caller's dense form; a described one was converted at admission) widened ONCE to int64 / float64 for
         # the encoder; the fit's y dtype word keeps the caller's dtype, which classes_ and predict answer in
         n = _vector(y, est)
         code = _widen_labels(_first(y), dtype, n, widened)
         address = Int(widened.unsafe_ptr())
-    elif code < 0:
-        raise Error("TypeError: mojolearn core: class labels of dtype " + String(dtype) + " are not labels the "
-            + "core encodes (numbers, bools or TEXT); hand the core class codes with their class count")
     else:
         n = _vector(y, est)
         address = _first(y)
@@ -601,16 +601,42 @@ def _decode_into[C: DType, W: DType](codes: Int, table: Int, count: Int, dst: In
     """`_decode` into the caller's `dst_dtype`: the four core reals, and (lane doors-data D1: the deleted door
     gp_labels_native_door.mojo:246 answered a classifier in its labels' dtype) the label dtypes a fit's y may carry,
     bool, int8 / int16, uint8 / 16 / 32 / 64 and float16 (core/member_present.mojo `member_present_label_dtype`). An
-    integer dst that cannot hold one of the classes is refused before any row is written (`_decode`'s class test)."""
-    if dst_dtype == MEMBER_F64:
-        _decode[C, DType.float64, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
-    elif dst_dtype == MEMBER_F32:
-        _decode[C, DType.float32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
-    elif dst_dtype == MEMBER_I64:
-        _decode[C, DType.int64, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
-    elif dst_dtype == MEMBER_I32:
-        _decode[C, DType.int32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
-    elif dst_dtype == MEMBER_BOOL:
+    integer dst that cannot hold one of the classes is refused before any row is written (`_decode`'s class test).
+    (audit doors-data A: the four core reals are tested in the old order of each table, so an int64 table into an
+    int64 dst pays the one compare it paid before; the label dtypes are compiled only for the table they come from,
+    int64 for bool / integer labels and float64 for float16 labels: 8 forms per code width, not 16.)"""
+    comptime if C == DType.int64:
+        if dst_dtype == MEMBER_I64:
+            _decode[C, DType.int64, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
+        elif dst_dtype == MEMBER_F64:
+            _decode[C, DType.float64, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
+        elif dst_dtype == MEMBER_I32:
+            _decode[C, DType.int32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
+        elif dst_dtype == MEMBER_F32:
+            _decode[C, DType.float32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
+        else:
+            _decode_int_label[W](codes, table, count, dst, dst_dtype, rows, cols, column_major, c0, c1)
+    else:
+        if dst_dtype == MEMBER_F64:
+            _decode[C, DType.float64, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
+        elif dst_dtype == MEMBER_F32:
+            _decode[C, DType.float32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
+        elif dst_dtype == MEMBER_I64:
+            _decode[C, DType.int64, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
+        elif dst_dtype == MEMBER_I32:
+            _decode[C, DType.int32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
+        elif dst_dtype == MEMBER_F16:
+            _decode[C, DType.float16, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
+        else:
+            raise Error("TypeError: mojolearn core: labels are written as float32, float64, int32, int64, bool, int8, "
+                + "int16, uint8, uint16, uint32, uint64 or float16 (float labels: float16, float32 or float64)")
+
+
+def _decode_int_label[W: DType](codes: Int, table: Int, count: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
+                                column_major: Bool, c0: Int, c1: Int) raises:
+    """An int64 label table (integer or bool labels) decoded into the fit's own label dtype (lane doors-data D1)."""
+    comptime C = DType.int64
+    if dst_dtype == MEMBER_BOOL:
         _decode[C, DType.bool, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
     elif dst_dtype == MEMBER_I8:
         _decode[C, DType.int8, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
@@ -624,11 +650,9 @@ def _decode_into[C: DType, W: DType](codes: Int, table: Int, count: Int, dst: In
         _decode[C, DType.uint32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
     elif dst_dtype == MEMBER_U64:
         _decode[C, DType.uint64, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
-    elif dst_dtype == MEMBER_F16:
-        _decode[C, DType.float16, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
     else:
         raise Error("TypeError: mojolearn core: labels are written as float32, float64, int32, int64, bool, int8, "
-            + "int16, uint8, uint16, uint32, uint64 or float16")
+            + "int16, uint8, uint16, uint32, uint64 or float16 (integer labels: not float16)")
 
 
 def member_labels_decode_rows(labels: MemberLabels, codes: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
@@ -706,16 +730,19 @@ def member_labels_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut 
                 "numeric") + " labels; score takes y as labels of the same kind")
         _text_codes(labels, y, est, codes)
         return
+    var kept = False
+    if _label_code(dtype) < 0:  # the one compare it paid before for a y of the four core reals (audit doors-data A)
+        if not member_keeps_label_dtype(dtype):
+            raise Error("TypeError: mojolearn core: class labels of dtype " + String(dtype) + " are not numeric labels "
+                + "the core encodes (numbers or bools)")
+        kept = True
     var n = _vector(y, est)
     var address = _first(y)
     var widened = List[UInt64]()
-    if _label_code(dtype) < 0 and member_keeps_label_dtype(dtype):
+    if kept:
         # lane doors-data D1: a dense y of a kept label dtype, widened once as the fit's (`_widen_labels`)
         dtype = MEMBER_F64 if _widen_labels(address, dtype, n, widened) == 1 else MEMBER_I64
         address = Int(widened.unsafe_ptr())
-    elif _label_code(dtype) < 0:
-        raise Error("TypeError: mojolearn core: class labels of dtype " + String(dtype) + " are not numeric labels the "
-            + "core encodes (numbers or bools)")
     codes = List[Int32](unsafe_uninit_length=n)  # every code is written below
     var dst = Int(codes.unsafe_ptr())
     var table = labels.address()

@@ -178,10 +178,25 @@ def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int
         _convert[S, DType.int32](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_I64:
         _convert[S, DType.int64](src, src_stride, dst, rows, cols, column_major)
-    # lane doors-data (D1): a classifier's classes_ / predict in the label dtype of its fit's y (bool, int8 / int16,
-    # uint8 / 16 / 32 / 64, float16: numpy's np.unique keeps it); an integer value the dtype cannot hold is refused
-    # (`member_narrows` / `member_fits`), a bool written v != 0. Reached only by a caller asking one of these dtypes
-    elif dst_dtype == MEMBER_BOOL:
+    else:
+        # lane doors-data (D1): a classifier's classes_ / predict in the label dtype of its fit's y. The label tables
+        # are int64 (integer and bool labels) or float64 (float16 labels) (core/member_labels.mojo `_encode_numeric`),
+        # so only those two sources are compiled into the label dtypes (audit doors-data A: 16 forms, not 11 x 8);
+        # every other source keeps the old refusal. One compare more only for a dst that was refused before.
+        comptime if S == DType.int64 or S == DType.float64:
+            _to_label[S](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        else:
+            raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, not "
+                + "dtype " + String(dst_dtype))
+
+
+def _to_label[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
+                        column_major: Bool) raises:
+    """An int64 / float64 source (a classifier's label table) into a label dtype (lane doors-data D1: bool, int8 /
+    int16, uint8 / 16 / 32 / 64, float16: numpy's np.unique keeps y's dtype); an integer value the dtype cannot hold
+    is refused (`member_narrows` / `member_fits`), a bool written v != 0. Reached only by a caller asking one of these
+    dtypes."""
+    if dst_dtype == MEMBER_BOOL:
         _convert[S, DType.bool](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_I8:
         _convert[S, DType.int8](src, src_stride, dst, rows, cols, column_major)

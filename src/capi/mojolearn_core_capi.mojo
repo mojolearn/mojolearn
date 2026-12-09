@@ -411,11 +411,12 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         call.x.steps = steps
     if (call.y.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.y.data != 0:
         var given = (mask & MEMBER_Y_AS_GIVEN) != 0
-        var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.y.data)[1])  # word 1: dtype
         var a = admission_array(call.y.data, ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS,
                                 ADMIT_RANK_1_OR_2, "y", True, False, held.y)
-        if a.copied and source != (a.dtype & 255) and member_present_keeps_label_dtype(source):
-            held.y_source = source  # lane doors-data D1: one compare chain per strided y
+        if a.copied:  # lane doors-data D1: one Bool for a y read by pointer (audit doors-data A: the load moved in)
+            var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.y.data)[1])  # word 1: dtype
+            if source != (a.dtype & 255) and member_present_keeps_label_dtype(source):
+                held.y_source = source
         call.y = MemberMatrix(a.address, a.rows, a.cols, a.dtype | (MEMBER_Y_MATRIX if a.rank == 2 else 0))
         if a.rows == 0:
             call.y.data = a.address if a.address != 0 else 1  # a given empty y stays given (decision (o))
