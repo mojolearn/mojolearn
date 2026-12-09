@@ -515,6 +515,8 @@ _SIGNATURES = {
     "mojolearn_model_load_as": (_V, _I, _I, _S, _PI, _PI),
     "mojolearn_device_word": (_S, _I, _PI),
     "mojolearn_member_output_form": (_I, _I, _I, _I, _I, _I, _I, _I, _PI),
+    # ABI 15 (lane thin4-core, D1 a): the form given X's descriptor (the answer in X's rank)
+    "mojolearn_member_output_form_x": (_I, _I, _I, _I, _V, _I, _I, _I, _PI),
     "mojolearn_estimator_attribute_form": (_S, _I, _S, _PI),
     "mojolearn_estimator_param_names": (_I, _I, _V, _I, _PI, _PI),
     "mojolearn_estimator_new_framework": (_S, _S, _S, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _PI, _PI),
@@ -622,6 +624,7 @@ _state_load = _C["mojolearn_state_load"]
 _model_load_as = _C["mojolearn_model_load_as"]
 _device_word_c = _C["mojolearn_device_word"]
 _output_form = _C["mojolearn_member_output_form"]
+_output_form_x = _C["mojolearn_member_output_form_x"]
 _attribute_form = _C["mojolearn_estimator_attribute_form"]
 _attribute_shape_n = _C["mojolearn_estimator_attribute_shape_n"]
 _param_names = _C["mojolearn_estimator_param_names"]
@@ -1854,10 +1857,13 @@ class Array:
         typestr = _array_typestr(dtype)
         if typestr == self.typestr:
             return self.copy()
-        flat = self._flat_view().tolist()
-        if _FORMAT[_CODE_OF_TYPESTR[typestr]] not in "efd" and _FORMAT[_CODE_OF_TYPESTR[self.typestr]] in "efd":
-            flat = list(map(int, flat))  # truncation toward zero, as numpy's float -> integer cast
-        return type(self)(_pack_values(flat, typestr), typestr, self.shape)
+        # glue (lane thin4-core, D1 h): the conversion is the core's `array_astype` (core/array_reduce.mojo
+        # `array_astype_into`, the old method's semantics, across the host's cores); its answer is the new elements'
+        # bytes, held here as the Array of the new dtype in this shape (no copy). Was this method's element loop.
+        from ._generated_functions import array_astype
+        raw = array_astype(self.ravel(), typestr)
+        buf = raw._buf if isinstance(raw, Array) else raw
+        return type(self)(buf if len(raw) else bytearray(1), typestr, self.shape)
 
     def reshape(self, *shape):
         """A view of the same memory with a new shape (one dimension may be ``-1``).
@@ -3298,83 +3304,11 @@ def _structured_y(y):
     return y
 
 
-def _is_vector(X):
-    """Lane wiring-core (parity-main G10 W3): whether X is given as one vector (rank 1). Shape only."""
-    shape = getattr(X, "shape", None)
-    if shape is None and _np is not None and X is not None and not isinstance(X, (str, bytes)):
-        shape = _np.shape(X)
-    return shape is not None and len(shape) == 1
-
-
-def _row_of(X):
-    """A rank-1 X of d values as ONE row (1, d) (a view); any other X as given (lane wiring-core, G10 W3)."""
-    if _is_vector(X) and _np is not None:
-        return _np.asarray(X).reshape(1, -1)
-    return X
-
-
-def _scalar_if(value, vector):
-    """The call's one answer as Python's scalar when X was one vector (lane wiring-core, G10 W3); else as read."""
-    if vector and value is not None and hasattr(value, "reshape") and value.size == 1:
-        return value.reshape(-1)[0].item()
-    return value
-
-
-def _rank_of(X):
-    """X's rank as given: 0 a Python / numpy number, else its shape's length (lane wiring-core, G11 W1). Shape only."""
-    if isinstance(X, (int, float)) and not isinstance(X, bool):
-        return 0
-    shape = getattr(X, "shape", None)
-    if shape is None and _np is not None and X is not None:
-        shape = _np.shape(X)
-    return 2 if shape is None else len(shape)
-
-
-def _column_of(X):
-    """A number or a rank-1 X as n x 1 (a view); any other X as given (lane wiring-core, G11 W1)."""
-    r = _rank_of(X)
-    if r <= 1 and _np is not None and X is not None:
-        return _np.asarray(X, dtype=_np.float64 if r == 0 else None).reshape(-1, 1)
-    return X
-
-
-def _in_rank(value, rank):
-    """The answer back in X's rank: 1-D for a 1-D X, a Python scalar for a number (lane wiring-core, G11 W1)."""
-    if value is None or not hasattr(value, "reshape") or rank >= 2:
-        return value
-    flat = value.reshape(-1)
-    return flat[0].item() if rank == 0 and flat.size == 1 else flat
-
-
-def _shape_of(X):
-    """X's shape as given (() for a number); lane wiring-core, G16 W4. Shape only."""
-    if _np is None or X is None:
-        return None
-    return tuple(_np.shape(X))
-
-
-def _flat_column(X):
-    """X of any rank as its values in one column (size x 1, a view of C-order memory); lane wiring-core, G16 W4."""
-    if _np is None or X is None:
-        return X
-    return _np.asarray(X).reshape(-1, 1)
-
-
-def _lead_rows(X):
-    """X of any rank (..., d) as its (prod(leading), d) rows (a view of C-order memory); lane wiring-core, G08 W7."""
-    if _np is None or X is None:
-        return X
-    a = _np.asarray(X)
-    return a.reshape(-1, a.shape[-1]) if a.ndim > 2 else a
-
-
-def _in_shape(value, shape):
-    """The answer of a flattened X reshaped to X's shape (a Python scalar for a number); lane wiring-core, G16 W4."""
-    if value is None or shape is None or not hasattr(value, "reshape"):
-        return value
-    if shape == ():
-        return value.reshape(-1)[0].item()
-    return value.reshape(shape) if value.size == int(_np.prod(shape)) else value
+# (Deleted, lane thin4-core D1 a: the ten rank forms `_is_vector`, `_row_of`, `_scalar_if`, `_rank_of`, `_column_of`,
+# `_in_rank`, `_shape_of`, `_flat_column`, `_lead_rows`, `_in_shape`. X goes as the caller holds it (its strided
+# descriptor, any rank); the core takes it in the method's form (SchemaMethod.x_vector: capi `_strided_in` /
+# `_x_form_rows`) and answers in X's terms: mojolearn_member_output_form_x sizes a dst in X's shape (`_apply`), a
+# RESULT answer is laid out by the core (capi `_x_answer_result`).)
 
 
 # (Deleted, lane runtime-decisions: `_series_of` and `_exog_rows`, the regressors' layout by the series count; the core
@@ -3808,12 +3742,15 @@ class _Method:
                  "array_one",
                  # adapters3 (wire6 W6-3): a RESULT method of python_result "flat_dict" that is no admission
                  # (Sequential.layers): every field read, the dotted names and @nesting as Python's value (_nest_flat)
-                 "flat")
+                 "flat",
+                 # lane thin4-core (D1 a): the method states an x form (x_vector_row / _column, x_lead_rows,
+                 # x_any_rank): its dst is sized by mojolearn_member_output_form_x from X's descriptor
+                 "xform")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
                  arrays_named=False, out_specs=(), texts=None, states=None, rank3=False, sparse_out=False,
-                 array_kw=None, absent=(), array_one=None, flat=False):
+                 array_kw=None, absent=(), array_one=None, flat=False, xform=False):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
         returns the output under (a dict of one entry); `x_optional`: X may be left out (a splitter's split).
@@ -3854,6 +3791,7 @@ class _Method:
         self.array_one = dict(array_one or {})
         self.absent = frozenset(absent)
         self.flat = flat
+        self.xform = xform
         # several outputs come back as one named tuple (tuple unpacking and attribute access), made once here
         self.result_type = (collections.namedtuple("%s_%s_result" % (estimator, name.strip("_")), self.outputs,
                                                    rename=True) if len(self.outputs) > 1 else None)
@@ -4191,37 +4129,13 @@ def _contain(value, container, item_types=(), rows=False, keys=None):
 # which every caller already reached.)
 
 
-def _scalar_dict(result):
-    """A method's RESULT as Python's dict of ints, one element each (RandomStream.state_dict); layout only."""
-    items = result.items() if isinstance(result, dict) else (
-        result._asdict().items() if hasattr(result, "_asdict") else vars(result).items())
-    return {k: int(v.reshape(-1)[0] if hasattr(v, "reshape") else (v[0] if isinstance(v, (list, tuple)) else v))
-            for k, v in items}
+# (Deleted, lane thin4-core D1 f: `_scalar_dict`; RandomStream.state_dict's outputs are declared "rank": 0, so the core
+# answers each as a scalar, and the answer form is "dict_of".)
 
 
-def _shaped(result, values, shape, xshape=None, key=None):
-    """The `values` field reshaped by the `shape` field's extents; an empty shape is the Python scalar. (Lane
-    runtime-decisions: RandomStream's draws no longer come here: the core lays them out, an output's "shape_block",
-    core/member_result.mojo `member_result_shaped_by`; what is left is Generator.dropout's (y, key) pair, whose x of
-    any rank the adapter still flattens: x_lead_rows.) Layout only. Lane leftovers-b (parity-main G15 W4): `xshape`, the
-    caller's X shape when the adapter laid X out as rows (x_lead_rows), is the answer's shape; `key`, output names
-    whose one-element fields make Python's key dict, answers the (y, key) pair (Generator.dropout, origin/main
-    `_dropout_new_key`: ints stay ints, floats floats)."""
-    v, s = _field(result, values), _field(result, shape)
-    dims = tuple(int(e) for e in (s.tolist() if hasattr(s, "tolist") else s))
-    if not dims:
-        y = v.reshape(-1)[0].item() if hasattr(v, "reshape") else v[0]
-    else:
-        y = v.reshape(dims) if hasattr(v, "reshape") else v
-    if xshape is not None:
-        y = _in_shape(y, xshape)
-    if not key:
-        return y
-    answer = {}
-    for k in key:
-        f = _field(result, k)
-        answer[k] = f.reshape(-1)[0].item() if hasattr(f, "reshape") else f
-    return y, answer
+# (Deleted, lane thin4-core D1 f: `_shaped`, Generator.dropout's (y, key). The core lays the values out by their
+# "shape_block", in X's shape (x_lead_rows), and answers the pair (y, {seed, stream, p, scale, offset}) in its nesting
+# (schema "answer_pair", core/member_result.mojo `member_result_pair_dict`; the key's outputs "rank": 0).)
 
 
 # (Deleted, lane runtime-decisions: `_rank3`, the staged answer's (rows, t, o) reshape; the core answers it at rank 3,
@@ -4229,16 +4143,15 @@ def _shaped(result, values, shape, xshape=None, key=None):
 
 
 def _answer_form(value, form, *args):
-    """Lane wiring-core: a method's answer in a Python form the manifest names (layout only): "dict_of" (the RESULT's
-    named fields as a dict), "list" (an array's elements as a list), "tuple_of_tuples" (a flat answer cut by its
-    lengths into a tuple of tuples), "namespace" (the fields as a SimpleNamespace), "scalar" (a one-element answer's
-    element). Nothing computed."""
+    """Lane wiring-core: a method's answer in a Python container the manifest names (layout only): "dict_of" (the
+    RESULT's named fields as a dict), "list" (an array's elements as a list), "namespace" (the fields as a
+    SimpleNamespace), "node(s)" (WaveletPacket's node objects). Nothing computed. (Deleted, lane thin4-core D1 c: the
+    "scalar" form, a one-element answer's element, is the schema's rank-0 output the core answers; "tuple_of_tuples",
+    a flat answer cut by its lengths, is the core's list form, `member_result_list_by`. No schema method names either.)"""
     if value is None:
         return None
     if form == "list":
         return value.tolist() if hasattr(value, "tolist") else list(value)
-    if form == "scalar":
-        return value.reshape(-1)[0].item() if hasattr(value, "reshape") else value
     if form == "namespace":
         items = value.items() if isinstance(value, dict) else (
             value._asdict().items() if hasattr(value, "_asdict") else vars(value).items())
@@ -4249,9 +4162,6 @@ def _answer_form(value, form, *args):
         items = value.items() if isinstance(value, dict) else (
             value._asdict().items() if hasattr(value, "_asdict") else vars(value).items())
         return dict(items)
-    if form == "tuple_of_tuples":
-        flat, lengths = _field(value, args[0]), _field(value, args[1])
-        return tuple(tuple(int(x) for x in part) for part in _split_by(flat, lengths))
     if form in ("node", "nodes"):
         # lane wiring-rows (parity-main G12 W8): origin/main's `_Node` object(s) (python/mojolearn/_signal_api.py:840):
         # the core's path text(s) and the values output (each row one node's for get_level); node_name and level are
@@ -4284,50 +4194,15 @@ def _wp_node(path, data):
     return node
 
 
-def _ordered_answer(value, order, extra):
-    """Lane wiring-rows (parity-main G08 W4: the schedules' config()): the dict Python answered, its keys in `order`:
-    each the call's field of that name as the core answered it, or the object's own value in `extra` (the class's
-    kind, the construction's device). Lane runtime-decisions: the scalar reading and the negative-is-None mapping are
-    the core's (an output's "rank": 0 and "none_negative"). Layout only: one pass over the few keys."""
-    fields = value if isinstance(value, dict) else (
-        value._asdict() if hasattr(value, "_asdict") else vars(value))
-    return {key: (extra[key] if key in extra else fields[key]) for key in order}  # the config's keys (six), never data
+# (Deleted, lane thin4-core D1 f: `_ordered_answer`, the schedules' config() keys in Python's order with kind and
+# device from the object. The core answers "kind" (the class's constant) and "device" (the construction's value) as
+# outputs of the call ("given", core/member_host_door.mojo `_given_field`), every field in its order: "dict_of".)
 
 
-def _split_by(flat, lengths, minus=0, ends=False):
-    """A flat output cut into a list of per-item arrays by its lengths output (each length less `minus`: CSI's edges
-    are bins + 1 per feature when its lengths count bins; lane parity-wiring, Andrew's list form); with `ends` (lane
-    wiring-core, "split_ends") the output holds each item's END instead (cross_validate's indices, default_folds).
-    Views, no copy."""
-    out, at = [], 0
-    marks = lengths.tolist() if hasattr(lengths, "tolist") else list(lengths)
-    if ends == "offsets":
-        marks = marks[1:]  # (CSR offsets: a leading 0, then each item's end: butina_clustering)
-    for n in marks:
-        n = int(n) - at if ends else int(n) - int(minus or 0)
-        out.append(flat[at:at + n])
-        at += n
-    return out
-
-
-class _SplitFields:
-    """Lane wiring-core (parity-main G16 W5, the manifest's "split_fields" [values, lengths]): a RESULT attribute whose
-    flat `values` field is cut by its `lengths` field into a list of per-item arrays (MultiOutputClassifier.classes_:
-    one array per output). Views, nothing computed."""
-
-    def __init__(self, inner, values, lengths):
-        self.inner = inner
-        self.values = values
-        self.lengths = lengths
-        self.__doc__ = getattr(inner, "__doc__", None)
-
-    def __get__(self, obj, cls=None):
-        if obj is None:
-            return self
-        v = self.inner.__get__(obj, cls)
-        if v is None:
-            return None
-        return _split_by(_field(v, self.values), _field(v, self.lengths))
+# (Deleted, lane thin4-core D1 d: `_split_by` and `_SplitFields`, a RESULT attribute's values cut by its lengths
+# (MultiOutputClassifier.classes_ by class_counts); the core answers the list, SchemaAttribute.split_values /
+# split_lengths, core/member_result.mojo `member_result_cut_by`. Its last other caller, `_answer_form`'s
+# "tuple_of_tuples", went in D1 c.)
 
 
 # (Deleted, lane adapters-thin row 1: `_split_cols`; the core cuts a several-output answer, core/member_host_door.mojo)
@@ -4338,27 +4213,12 @@ class _SplitFields:
 
 
 def _contain_more(value, container, item_types, item_keys, keys):
-    """Lane wiring-core: the Python-only containers (layout only, nothing computed): "records" one dict per row over
-    `item_keys` (ParallelQueries.last_shards_: Python ints); "named" a list read's items as a dict over `item_keys`
-    (MCMC.last_state); "ragged" a tuple of tuples of the read cut by the ends read `keys` (parameter_shapes);
-    "labels_dict" {label: the read} over the labels `keys`, the first left out for two labels (scores_). None stays."""
+    """Lane wiring-core: "labels_dict", {label: the read} over the labels `keys`, the first left out for two labels
+    (LogisticRegressionCV.scores_): a map of two reads, as a state "dict" is (GLUE: its keys are label values the
+    RESULT's dotted names cannot carry). None stays. (Deleted, lane thin4-core D1 e: "records", "named" and "ragged",
+    which the core writes nested: core/member_container_result.mojo `_python_forms`.)"""
     if value is None:
         return None
-    casts = [_ITEM_TYPES[t] for t in item_types] or [int]
-    if container == "records":
-        rows = value.tolist() if hasattr(value, "tolist") else list(value)
-        if rows and not isinstance(rows[0], list):
-            rows = [rows]
-        return [{k: casts[j % len(casts)](x) for j, (k, x) in enumerate(zip(item_keys, row))} for row in rows]
-    if container == "named":
-        return dict(zip(item_keys, list(value)))
-    if container == "ragged":
-        flat = value.reshape(-1).tolist() if hasattr(value, "reshape") else list(value)
-        out, at = [], 0
-        for end in (keys.reshape(-1).tolist() if hasattr(keys, "reshape") else list(keys)):
-            out.append(tuple(casts[0](x) for x in flat[at:int(end)]))
-            at = int(end)
-        return tuple(out)
     labels = keys.tolist() if hasattr(keys, "tolist") else list(keys)
     if len(labels) == 2:
         labels = labels[1:]
@@ -4396,12 +4256,9 @@ class _Contained:
         keys = getattr(obj, self.keys_from) if self.keys_from else None
         # (Deleted, lane adapters-thin row 5: the "csr" record branch; the core answers a csr container attribute as its
         # CSR RESULT, `_result_value`)
-        if self.container in ("records", "named", "ragged", "labels_dict"):
+        if self.container == "labels_dict":
             shaped = _contain_more(value, self.container, self.item_types, self.item_keys, keys)
-        elif self.container == "rows_tuple":
-            # lane wiring-rows (parity-main G12 W5): a rank-2 read as the tuple of its row arrays (BayesianGaussian-
-            # Mixture weight_concentration_ for 'dirichlet_process'), any other rank as read; views, no copy
-            shaped = tuple(value) if getattr(value, "ndim", 1) == 2 else value
+        # (Deleted, lane thin4-core D1 e: "records", "named", "ragged" and "rows_tuple" are the core's nested RESULT)
         else:
             shaped = _contain(value, self.container, self.item_types, self.rows, keys)
         if obj.__dict__.get(self.name) is value:
@@ -5399,7 +5256,7 @@ class _Estimator:
                 warnings.warn(text, category, stacklevel=3)
         return self if out is None else out
 
-    def _output_form(self, h, op, flags, rows, cols, ya):
+    def _output_form(self, h, op, flags, rows, cols, ya, x=None):
         """ABI 14 (core-labels-out W2): mojolearn_member_output_form, the core's presented form of an output: [rows,
         cols, dtype, rank, extent0, extent1, extent2, call form]. Called under the estimator's lock."""
         form = (c_int64 * 8)()
@@ -5416,6 +5273,15 @@ class _Estimator:
                 # MOJOLEARN_LAYOUT_STRIDED (the core reads `& 255`)
                 code = (held.dtype & 0xFF) | LAYOUT_STRIDED
             y_dtype = code | (LAYOUT_Y_MATRIX if ya.ndim == 2 else 0)
+        if x is not None and x.addr is not None and x.dtype & LAYOUT_STRIDED:
+            # lane thin4-core (D1 a): a method with an x form given X as its descriptor (any rank): the core sizes the
+            # call as it takes X and answers the answer's rank and extents in X's terms (words 8 .. 16)
+            form = (c_int64 * 17)()
+            rc = _output_form_x(self.__dict__["_family"], h, op, flags, x.addr, x.dtype, ya.cols if ya.addr else 0,
+                                y_dtype, form)
+            if rc:
+                _raise("member_output_form_x", rc)
+            return list(form)
         rc = _output_form(self.__dict__["_family"], h, op, flags, rows, cols, ya.cols if ya.addr else 0, y_dtype,
                           form)
         if rc:
@@ -5475,19 +5341,8 @@ class _Estimator:
         for message, category in self._notices(h):
             warnings.warn(message, category, stacklevel=stacklevel + 1)
 
-    def _ragged_out(self, result, values, counts):
-        """parity-classic W3 (lane parity; manifest "python_ragged_output": MultiLabelBinarizer.inverse_transform):
-        the RESULT's flat LABELS `values` (ABI 14, core-labels-out row 6: the core decodes them) cut by its per-row
-        `counts` into Python's list of tuples. Layout only: one pass over the counts."""
-        labels = getattr(result, values)
-        sizes = getattr(result, counts)
-        labels = labels.tolist() if hasattr(labels, "tolist") else list(labels)
-        sizes = sizes.tolist() if hasattr(sizes, "tolist") else list(sizes)
-        out, at = [], 0
-        for size in sizes:  # driver-loop: over the result's rows (the list Python returns)
-            out.append(tuple(labels[at:at + size]))
-            at += size
-        return out
+    # (Deleted, lane thin4-core D1 g: `_ragged_out`, MultiLabelBinarizer.inverse_transform's labels cut by the per-row
+    # counts; the core answers the list of tuples, core/member_result.mojo `member_result_cut_by`.)
 
     def _notices(self, h):
         """The warnings a fit left (mojolearn_estimator_notice) with their Python warning class, in Python's order."""
@@ -5572,15 +5427,22 @@ class _Estimator:
             # ABI 14 (core-labels-out rows 5, 7): the core's presented form of the output (rows, cols, dtype, rank and
             # extents, call form), one call where mojolearn_member_outputs was: the fit's label dtype, a vector or a
             # matrix by the fit's y, a rank-3 output of a rank-3 X, TEXT labels answered in a RESULT (decided there)
-            form = self._output_form(h, slot.op, slot.flags | (x.steps << X_STEPS_SHIFT), rows_in, x.cols, ya)
+            # (lane thin4-core, D1 a: a method with an x form sends X's descriptor, one slot test for every other call)
+            form = self._output_form(h, slot.op, slot.flags | (x.steps << X_STEPS_SHIFT), rows_in, x.cols, ya,
+                                     x if slot.xform else None)
             if form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST:
                 # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
                 # array per output in the RESULT; the list is read as the RESULT says, nothing cut here)
                 return self._result_call(h, slot.op, x, ya, _NO_IN, named,
                                          slot.flags | (x.steps << X_STEPS_SHIFT))
             rows, cols, code, rank = form[0], form[1], form[2], form[3]
-            out, dst = _empty(code, form[4:4 + rank])
+            # (lane thin4-core, D1 a: the 17-word form's answer rank and extents in X's terms, words 8 .. 16: the dst is
+            # allocated in X's shape, the same C-order bytes; a rank-0 answer is Python's scalar)
+            shaped = len(form) > 8
+            out, dst = _empty(code, form[9:9 + form[8]] if shaped else form[4:4 + rank])
             self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, rank == 1, block=block)
+            if shaped and form[8] == 0:
+                return out.item() if hasattr(out, "item") else out[()]
         return out
 
     def _named(self, slot, X, y, w, kw, inputs=None):

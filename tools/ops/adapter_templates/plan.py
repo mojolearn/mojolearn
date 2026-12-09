@@ -501,10 +501,14 @@ def attribute_answer(a):
 #:     delivered dict and the all-or-none names, in its words).
 #: What stays in an adapter is GLUE: loading, error mapping, descriptors, packing scalars and trees, lifetime, locks,
 #: notices reading, its language's types.
-CORE_CONTAINERS = ("tuple", "list", "csr")
-#: The containers only the Python template presents (its own objects: a dict per row, a namespace of a list, a tuple
-#: of tuples, a dict over labels, a tuple of row arrays); every other language answers the read as the core gives it.
-PYTHON_CONTAINERS = ("records", "named", "ragged", "labels_dict", "rows_tuple")
+CORE_CONTAINERS = ("tuple", "list", "csr",
+                   # lane thin4-core (D1 e): the core writes these nested too (core/member_container_result.mojo
+                   # `_python_forms`): a mapping per row, one mapping of a list read, a tuple of tuples, a tuple of rows
+                   "records", "named", "ragged", "rows_tuple")
+#: The container only the Python template presents: a dict over the labels of another read (LogisticRegressionCV's
+#: scores_), a map of two reads as a state "dict" is (`keyed_states`): its keys are label VALUES (floats, negative
+#: ints, texts), which the RESULT's dotted names cannot carry; every other language answers the read as the core does.
+PYTHON_CONTAINERS = ("labels_dict",)
 #: The languages whose numbers are untyped doubles: each ors MOJOLEARN_VALUE_UNTYPED (1024) into every top-level FLOAT
 #: value it sends by name, and the core applies their int-or-float rule (capi/mojolearn_core.h). (Inside a TREE each
 #: keeps its own reading: open decision 3 of adapters-dedup-PLAN.md.)
@@ -534,10 +538,7 @@ PYTHON_ONLY_KEYS = {
     "python_answer": "Python's answer object of a call (self for chaining, None, a dict, a SimpleNamespace, a NumPy "
                      "array shaped by the shape field, a tuple of tuples, a node object, (y, key), a lazy iterator "
                      "of (step, item)); other languages read the RESULT's named fields",
-    "x_vector_row": "NumPy's rank-1 X of the old package (a vector as one row); other languages pass the [1, d] matrix",
-    "x_vector_column": "NumPy's rank-1 X of the old package (a vector as one column); other languages pass [n, 1]",
-    "x_any_rank": "NumPy's any-rank X of the old package (flattened as one column, answered in X's shape)",
-    "x_lead_rows": "NumPy's (..., d) X of the old package (its leading axes as rows, answered in X's shape)",
+    # (lane thin4-core D1 a: x_vector_row / x_vector_column / x_any_rank / x_lead_rows moved to CORE_READ_KEYS)
     "y_structured": "NumPy's structured (event, time) array (scikit-survival's Surv); no other language has the type",
     # (lane adapter-split-key: "python_split_by" is gone; its cut is the method key "split_by_attribute", rendered by
     # every adapter: plan `split_by_attribute`)
@@ -549,9 +550,9 @@ PYTHON_ONLY_KEYS = {
                  "C NUMBERS value no longer carries",
     "python_var_kwargs": "Python's **name for a dict parameter",
     # attribute keys
-    "split_fields": "Python's list of per-item arrays cut from a RESULT field by its lengths field",
+    # (lane thin4-core D1 d: "split_fields" moved to CORE_READ_KEYS)
     "item_shapes_from": "Python's list of NumPy arrays each in its own shape (CNNClassifier.weights())",
-    "item_keys": "the Python-only containers records / named (dicts per row, a dict of a list read)",
+    # (lane thin4-core D1 e: "item_keys" moved to CORE_READ_KEYS: the core writes records / named)
     # third adapter pass merge (2026-12-10): the core answers a function's state outputs as (family, handle) rows
     # (rows 16-17); Julia, R, Go and Rust read the rows and no longer read this key; Python, C++, Lean, MATLAB and
     # Mojo still read it to know WHICH outputs are states (no decision: the family and handle are the core's)
@@ -615,6 +616,11 @@ RUNTIME_CARRIED_KEYS = {
 }
 
 
+#: lane thin4-core (D1 a): the method keys of an x form (SchemaMethod.x_vector), read by the core; a template marks
+#: the slot that sizes its dst through mojolearn_member_output_form_x and does nothing else with them
+X_FORM_KEYS = ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows")
+
+
 #: lane adapters-thin: manifest keys NO template reads any more, because the core applies them (THE CORE FORMS above);
 #: each with where the core reads it. A template that names one again is deciding what the core decides.
 CORE_READ_KEYS = {
@@ -630,6 +636,20 @@ CORE_READ_KEYS = {
     "lent": "capi `_c_named_into`: every construction ARRAY may be LENT; the core decides view or copy",
     "nested_result": "core/member_host_door.mojo: a nested_result RESULT answered by dotted names",
     "adapter_filled": "core/runtime_digest_value.mojo: digest's TREE (`tree_filled`); y_ndim stays the adapter's",
+    # lane thin4-core (D1 a): THE X FORMS, SchemaMethod.x_vector: X goes as the caller holds it (any rank, its strided
+    # descriptor), the core takes it in the method's form and answers in X's terms (mojolearn_member_output_form_x for
+    # a dst; the RESULT laid out by the core). A template only marks the slot that sizes through the _x entry
+    "x_vector_row": "capi `_strided_in` / `_x_form_rows`: a vector X as one row; one value answered as a scalar",
+    "x_vector_column": "capi `_strided_in` / `_x_form_rows`: a vector (or a number) as one column, answered in X's rank",
+    "x_any_rank": "capi `_strided_in` / `_x_form_rows`: X's values as one column, the answer in X's shape",
+    "x_lead_rows": "capi `_strided_in` / `_x_form_rows`: X (..., d) as its leading rows, the answer in X's shape",
+    # lane thin4-core (D1 f): a RESULT output the core answers from the class's constant or a construction parameter
+    "given": "core/member_host_door.mojo `_given_field` (SchemaMethod.out_given_*)",
+    "item_keys": "core/member_container_result.mojo `_python_forms`: a records / named container's keys",
+    # lane thin4-core (D1 d / g): the cut by counts (core/member_result.mojo `member_result_cut_by`)
+    "split_fields": "capi mojolearn_estimator_result: a RESULT attribute's values cut by its lengths into the list",
+    "python_ragged_output": "core/member_host_door.mojo: a method's values cut by its per-row counts into the list of "
+                            "tuples (SchemaMethod.cut_values / cut_counts)",
 }
 
 

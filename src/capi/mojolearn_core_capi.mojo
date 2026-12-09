@@ -84,7 +84,7 @@ from core.experiment_guards_trees import TREES_GUARDS_OK
 from core.process_setup import process_setup  # lane lost-mechanisms: the AMD memory-manager bound, at the handshake
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_OP_IMPORT,
@@ -97,7 +97,7 @@ from core.index_base import index_base_add as _add_base  # the body moved unchan
 from core.member_host_surface import member_host_defaults, member_host_shape, member_host_shape_from_fit
 from core.member_host_door import (
     member_host_apply, member_host_outputs_sized, member_host_labels_restore,
-    member_host_named_refusal, member_host_record, MemberNamed,
+    member_host_named_refusal, MemberNamed,
     member_host_call, member_host_nested, member_host_grid, member_host_folds, member_host_no_method,
 )
 from core.member_digest import member_digest_hex, member_training_digest_hex
@@ -105,9 +105,10 @@ from core.member_digest import member_digest_hex, member_training_digest_hex
 # of a RESULT and the core verify
 from core.member_state_ops import (
     member_state_mint_made, member_state_fit, member_state_free, member_state_new_named, member_state_nested_of,
-    member_state_publish_late, member_state_construction_notices, member_state_complex_notices,
+    member_state_construction_notices, member_state_complex_notices,
     member_state_y_column, member_state_y_column_notice,  # lane old-python-core r3 MY: a RESULT fit's column y
     member_state_fit_result,  # lane thin3-core: the RESULT fit's one body (the Mojo API's Member calls it too)
+    member_state_new, member_state_clone,  # lane thin4-core: the raw NEW and the clone, one body with the Mojo API
 )
 from core.member_digest import result_digest_hex
 from core.core_verify import (
@@ -140,7 +141,7 @@ from core.member_lent import LENT_MIN_ELEMENTS, lent_view, lent_len, lent_f64_pt
 from core.member_lent import lent_view_f32, lent_owned  # lane parity-wiring (PW-4: float32 views)
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_route_resolve import (
-    member_route, member_route_refusal, member_route_serves, member_route_new_kind, MEMBER_ROUTE_KIND_ANY,
+    member_route, member_route_refusal, member_route_serves, MEMBER_ROUTE_KIND_ANY,
 )
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_find, MEMBER_STATE_LIBRARY,
@@ -157,9 +158,8 @@ from core.member_route_rule import (
     MEMBER_ROUTE_MODE_DEFAULT, member_route_devices_mask, member_route_modes_mask,
 )
 from core.member_families import (
-    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_PARALLEL, MEMBER_FAMILY_CONFORMAL,
-    MEMBER_FAMILY_EXPLAIN,
-)
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CONFORMAL,
+)  # (lane thin4-core: CAUSAL / PARALLEL / EXPLAIN went with the clone's body to core/member_state_ops.mojo)
 # lane untangle-front (2026-12-09): the conformal held models and CausalLM.blocks through core/seam_capi_results.mojo
 # (inlined direct calls in the single library; the family's unit in a split build), their words core/seam_front_words
 from core.seam_capi_results import seam_conformal_held_result, seam_causal_blocks_result
@@ -229,6 +229,9 @@ from core.member_untyped import UNTYPED_MARK
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_schema_types import METHOD_X_VECTOR_ROW  # lane thin2-core (row 23): a rank-1 X's form
+# lane thin4-core (D1 a): X of any rank in the method's form, the answer in X's rank
+from core.member_schema_types import METHOD_X_VECTOR_COLUMN, METHOD_X_LEAD_ROWS, METHOD_X_ANY_RANK
+from core.array_contiguous import array_contiguous_bytes
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_abi import MEMBER_X_FP_WORDS  # lane doors-data D5
@@ -274,9 +277,11 @@ from core.member_container_result import member_container_result  # lane adapter
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_present_entry import member_present_output, member_present_output_into, PRESENT_CALL_RESULT
 from core.member_result import member_result_form, member_result_text_labels
+from core.member_result import member_result_reshape  # lane thin4-core (D1 a): a RESULT answer in X's terms
+from core.member_result import member_result_cut_by  # lane thin4-core (D1 d): a RESULT attribute's split_fields
 # lane core-state (rows 15, 19, 21, 28, 29, 31): the state blob, the class-checked load, clone, the one-call
 # construction, CausalLM.blocks, the settings a restore carries
-from core.member_meta_archive import meta_state_save_into, meta_state_load, meta_model_load_as, meta_clone
+from core.member_meta_archive import meta_state_save_into, meta_state_load, meta_model_load_as
 from core.member_construct_steps import (
     member_construct_steps, member_construct_fit, member_construct_settings_keys, member_construct_settings_values,
 )
@@ -418,13 +423,118 @@ def _x_vector(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x_dtype
     One bit test for every call without a strided X, one word read with one."""
     if x == 0 or (x_dtype & ADMIT_LAYOUT_STRIDED) == 0 or (x_dtype & TABLE_X) != 0:
         return 0
-    if Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[2]) != 1 or not entry[].record.named():
+    # lane thin4-core (D1 a): an X of rank 0, 1 or above 2 reads the method's form (x_vector_row / _column: rank 1, a
+    # column also rank 0; x_lead_rows: rank 2 .. 8; x_any_rank: every rank); a rank-2 X pays the one compare it paid
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[2])
+    if rank == 2 or not entry[].record.named():
         return 0
     try:
         var m = _method_index(entry[].record, op, method_query)
-        return schema_estimator_ref(entry[].record.index)[].methods[m].x_vector if m >= 0 else 0
+        var form_of = schema_estimator_ref(entry[].record.index)[].methods[m].x_vector if m >= 0 else 0
+        if rank == 1:
+            return form_of if form_of != METHOD_X_LEAD_ROWS else 0
+        if rank == 0:
+            return form_of if (form_of == METHOD_X_VECTOR_COLUMN or form_of == METHOD_X_ANY_RANK) else 0
+        return form_of if form_of >= METHOD_X_LEAD_ROWS else 0  # rank 3 .. 8 (a rank-3 X of a steps method: 0)
     except:
         return 0
+
+
+def _x_answer_result(mut kept: List[ResultArray], x: Int, x_vector: Int):
+    """Lane thin4-core (D1 a; was python_capi `_scalar_if` / `_in_rank` / `_in_shape` over a RESULT answer, and
+    `_shaped`'s X shape for Generator.dropout): the method's answer (its first public field, output 0) laid out in X's
+    terms by `_x_answer_extents` (a scalar, X's rank-1 length, X's shape); the bytes are not moved. Once per RESULT
+    call of a method with an x form given a strided X of rank other than 2."""
+    for f in range(len(kept)):  # small-loop(the fields of one answer: the first public one)
+        if kept[f].name.startswith("@") or kept[f].name == "notices" or kept[f].name == "notice_categories":
+            continue
+        var rank = -1
+        var extents = List[Int64](length=8, fill=Int64(0))
+        _x_answer_extents(x, x_vector, kept[f].count(), rank,
+                          MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(extents.unsafe_ptr())))
+        if rank >= 0:
+            var dims = List[Int](capacity=rank)
+            for a in range(rank):  # small-loop(the answer's axes: at most 8)
+                dims.append(Int(extents[a]))
+            member_result_reshape(kept[f], dims^)
+        _ = len(extents)  # written through its address above
+        return
+
+
+def _x_form_rows(x: Int, x_vector: Int, mut rows: Int, mut cols: Int) -> Bool:
+    """Lane thin4-core (D1 a): the member's (rows, cols) of the strided X at `x` under the method's form `x_vector`
+    (ROW: (1, d); COLUMN: (n, 1), a number (1, 1); LEAD_ROWS: (prod(leading), d); ANY_RANK: (size, 1)). False (rows
+    and cols untouched) when the form does not apply to X's rank (a rank-2 X, a plain method): the caller keeps its
+    own. Reads X's rank and extents (a few words); once per call that has a strided X."""
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)
+    var rank = Int(w[2])
+    if x_vector == 0 or rank < 0 or rank > 8:
+        return False
+    var size = 1
+    for a in range(rank):  # small-loop(X's axes: at most 8)
+        size *= Int(w[6 + a])
+    if x_vector == METHOD_X_ANY_RANK:
+        rows = size
+        cols = 1
+        return True
+    if x_vector == METHOD_X_LEAD_ROWS:
+        if rank < 2:
+            return False
+        var d = Int(w[6 + rank - 1])
+        var lead = 1
+        for a in range(rank - 1):  # small-loop(X's leading axes)
+            lead *= Int(w[6 + a])
+        rows = lead
+        cols = d
+        return True
+    if rank > 1:
+        return False
+    var n = Int(w[6]) if rank == 1 else 1
+    if x_vector == METHOD_X_VECTOR_ROW:
+        rows = 1
+        cols = n
+    else:
+        rows = n
+        cols = 1
+    return True
+
+
+def _x_answer_extents(x: Int, x_vector: Int, count: Int, mut rank: Int, extents: MutPointer[Int64, MutUntrackedOrigin]):
+    """Lane thin4-core (D1 a; was python_capi `_scalar_if`, `_in_rank`, `_in_shape`): the ANSWER's rank and extents in X's
+    terms, for an answer of `count` elements (rank / extents as the plain form gave them on entry, kept when no rule
+    applies): x_vector_row of a vector X: one value -> rank 0; x_vector_column: a number X and one value -> rank 0, a
+    vector X -> rank 1 (count,); x_lead_rows / x_any_rank: count == X's size -> X's rank and extents (a number X: rank 0).
+    Once per sizing call or RESULT answer of such a method."""
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)
+    var xr = Int(w[2])
+    if x_vector == 0 or xr < 0 or xr > 8 or count < 0:
+        return
+    if x_vector == METHOD_X_LEAD_ROWS or x_vector == METHOD_X_ANY_RANK:
+        var size = 1
+        for a in range(xr):  # small-loop(X's axes: at most 8)
+            size *= Int(w[6 + a])
+        if size != count:
+            return
+        rank = xr
+        for a in range(8):  # small-loop(the eight extent words)
+            extents[a] = w[6 + a] if a < xr else Int64(0)
+        return
+    if x_vector == METHOD_X_VECTOR_ROW:
+        if xr == 1 and count == 1:
+            rank = 0
+            for a in range(8):  # small-loop(the eight extent words)
+                extents[a] = 0
+        return
+    # METHOD_X_VECTOR_COLUMN
+    if xr == 0 and count == 1:
+        rank = 0
+        for a in range(8):  # small-loop(the eight extent words)
+            extents[a] = 0
+    elif xr == 1:
+        rank = 1
+        extents[0] = Int64(count)
+        for a in range(1, 8):  # small-loop(the extent words past the first)
+            extents[a] = 0
 
 
 def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld, x_vector: Int = 0) raises:
@@ -452,17 +562,37 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             accept |= _ACCEPT_FP_WORDS
         # lane thin2-core (row 23): a rank-1 X is admitted for a method that states its form (`x_vector`), else refused
         # in the admission's words as before
-        var x_ranks = ADMIT_RANK_2 | 8 | (ADMIT_RANK_1 if x_vector != 0 else 0)
-        var a = admission_array(call.x.data, accept, x_ranks, "X", False, not given, held.x)
+        # (lane thin4-core, D1 a: a number for a column method, ranks 2 .. 8 for x_lead_rows, 0 .. 8 for x_any_rank)
+        var x_ranks = ADMIT_RANK_2 | 8
+        if x_vector == METHOD_X_VECTOR_ROW:
+            x_ranks |= ADMIT_RANK_1
+        elif x_vector == METHOD_X_VECTOR_COLUMN:
+            x_ranks |= ADMIT_RANK_1 | 1
+        elif x_vector == METHOD_X_LEAD_ROWS:
+            x_ranks = 508  # ranks 2 .. 8 (bits 2 .. 8)
+        elif x_vector == METHOD_X_ANY_RANK:
+            x_ranks = 511  # ranks 0 .. 8
+        var desc = call.x.data
+        var a = admission_array(desc, accept, x_ranks, "X", False, not given, held.x)
         var steps = 0
-        if a.rank == 3:
-            steps = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.x.data)[7])  # extents[1]
-        if a.rank == 1:
-            var n = a.rows * max(a.cols, 1)
-            if x_vector == METHOD_X_VECTOR_ROW:
-                call.x = MemberMatrix(a.address, 1, n, a.dtype)  # d values: ONE row (1, d)
-            else:
-                call.x = MemberMatrix(a.address, n, 1, a.dtype)  # n values: one column (n, 1)
+        if a.rank == 3 and x_vector < METHOD_X_LEAD_ROWS:
+            steps = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[7])  # extents[1]
+        var form_rows = a.rows
+        var form_cols = a.cols
+        if a.rank != 2 and _x_form_rows(desc, x_vector, form_rows, form_cols):
+            # the method's form of X's rank (one row, one column, its leading rows, its values in one column): the
+            # admitted buffer is C order (by pointer only when C-dense), so the form is a view of the same words
+            call.x = MemberMatrix(a.address, form_rows, form_cols, a.dtype)
+        elif a.rank == 2 and x_vector == METHOD_X_ANY_RANK and a.rows * a.cols > 0:
+            # x_any_rank of a matrix: its values in C order as one column; a Fortran-order matrix taken by pointer is
+            # copied once into C order first (lane thin4-core; was numpy's reshape(-1, 1) in the adapter)
+            var address = a.address
+            if (a.dtype & ADMIT_LAYOUT_COLUMN_MAJOR) != 0:
+                var need = array_contiguous_bytes(desc)
+                held.x = List[UInt64](length=(need + 7) // 8, fill=UInt64(0))
+                array_contiguous(desc, Int(held.x.unsafe_ptr()), need)
+                address = Int(held.x.unsafe_ptr())
+            call.x = MemberMatrix(address, a.rows * a.cols, 1, a.dtype & ~ADMIT_LAYOUT_COLUMN_MAJOR)
         else:
             call.x = MemberMatrix(a.address, a.rows, a.cols, a.dtype)
         call.x.steps = steps
@@ -626,31 +756,9 @@ def mojolearn_member_new(family: Int, params: Int, n_params: Int, device: Int, s
         return _arguments("mojolearn_member_new: params is NULL with " + String(n_params) + " words")
     try:
         # the device the caller names (or MOJOLEARN_DEVICE_DEFAULT, the library's) is admitted against this library's
-        # column once, here; every later call of the state runs on that column (ABI 7). The route of the kind NEW
-        # word 0 names (a kind-dependent family), resolved ONCE and kept with the state (core/member_state_table.mojo)
-        member_state_publish_late(family)  # lane wire-core2: the late-bound entries (two compares for other families)
-        var plan = member_route(family, member_route_new_kind(family, params, n_params), device,
-                                MEMBER_ROUTE_MODE_DEFAULT, -1)
-        var call = MemberCall(plan.route)
-        call.params = params
-        call.param_count = n_params
-        _ = member_call(plan.member, MEMBER_OP_NEW, call)
-        var made = call.state
-        var handle = 0
-        try:
-            # the state's record (its kind-exact mask and class name: one metadata call, once here; every later
-            # call read the mask again before, lane CAPI-STATE), kept in the entry with the plan
-            var record = member_host_record(plan, made)
-            handle = member_state_mint(plan.copy(), made, record^)
-        except error:
-            # the mask or the table refused (full): the NEW state goes first, the words are returned
-            var free = MemberCall(plan.route, made)
-            try:
-                _ = member_call(plan.member, MEMBER_OP_FREE, free)
-            except:
-                pass
-            raise error^
-        _put(state, handle)
+        # column once, here; every later call of the state runs on that column (ABI 7). Lane thin4-core: the body is
+        # core/member_state_ops.mojo `member_state_new` (moved; the Mojo API's Member(family, params) calls it too)
+        _put(state, member_state_new(family, params, n_params, device))
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -836,7 +944,9 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         # float32 or float64 weights as the caller holds them (ABI 6: the core casts float64 once)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
-        _strided_in(call, entry[].record.mask, family, strided)  # interface version 14: four bit tests without one
+        # interface version 14: four bit tests without one; lane thin4-core (D1 a): a fit's X in its method's form
+        # (VariogramModel.fit's lags of any rank: x_any_rank), one bit test without a strided X
+        _strided_in(call, entry[].record.mask, family, strided, _x_vector(entry, MEMBER_OP_FIT, fit_output, x, x_dtype))
         call.classes = classes  # MOJOLEARN_CLASSES_LABELS: y holds numeric labels the core encodes (ABI 6)
         call.flags = 0
         call.fit_output = fit_output
@@ -1740,8 +1850,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
         # (lane thin2-core, row 23: a rank-1 X in the method's stated form; one bit test without a strided X)
-        _strided_in(call, entry[].record.mask, family, strided,
-                    _x_vector(entry, op, method_query, x, x_dtype & ~CAPI_ARRAY_INOUT) if op != MEMBER_OP_FIT else 0)
+        # (lane thin4-core, D1 a: a fit too, every x form; kept for the RESULT answer in X's terms below)
+        var x_form = _x_vector(entry, op, method_query, x, x_dtype & ~CAPI_ARRAY_INOUT)
+        _strided_in(call, entry[].record.mask, family, strided, x_form)
         var names_held = List[UInt64]()
         if len(feature_names) > 0 and op != MEMBER_OP_FIT:
             _feature_names_x(entry, call, feature_names, op, method_query, names_held)  # row 32: X by name
@@ -1880,6 +1991,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # (HighlyVariableGenes.fit_transform) is the member's CSR RESULT. One test for every other fit
                 # (lane thin3-core: the one core body, core/member_state_ops.mojo `member_state_fit_result`, which the
                 # Mojo API's Member calls too)
+                if call.y.given():
+                    call.classes = MEMBER_CLASSES_GIVEN  # lane thin4-core: routed by the core, as every other fit
                 var sparse_y_column = member_state_fit_result(entry, call, query, True, named.keys, named.values, kept)
                 _keep_label_source(entry, strided)  # lane doors-data D1: two compares
                 if sparse_y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
@@ -1899,6 +2012,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # lane old-python-core r3 MY: y's rank and the column-vector y (ravel + DataConversionWarning), the
                 # steps `member_state_fit` takes for every other fit; lane thin3-core: the one core body
                 # (core/member_state_ops.mojo `member_state_fit_result`, which the Mojo API's Member calls too)
+                if call.y.given():
+                    call.classes = MEMBER_CLASSES_GIVEN  # lane thin4-core: routed by the core, as every other fit
                 var y_column = member_state_fit_result(entry, call, query, False, named.keys, named.values, kept)
                 _keep_label_source(entry, strided)  # lane doors-data D1: two compares
                 if y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
@@ -1967,6 +2082,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
         if len(kept) == 0:
             return CAPI_NOTICED if noticed else CAPI_OK
+        if x_form != 0 and op != MEMBER_OP_FIT:
+            # lane thin4-core (D1 a): the answer in X's terms (a scalar for one value of a vector X, X's shape for an
+            # elementwise x_lead_rows / x_any_rank answer); one compare for every other RESULT call
+            _x_answer_result(kept, x, x_form)
         # the method's data-sized outputs, copied once by the core into the one result store (spec 9.1 D9)
         var handle = result_mint(-1, kept^)
         if result != 0:
@@ -2067,8 +2186,8 @@ def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, r
             if form_of == METHOD_X_VECTOR_ROW:
                 x_rows = 1
                 x_features = rows
-            elif form_of != 0:
-                x_features = 1
+            elif form_of == METHOD_X_VECTOR_COLUMN or form_of == METHOD_X_ANY_RANK:
+                x_features = 1  # (lane thin4-core: an x_lead_rows method takes no vector)
             else:
                 return _arguments("mojolearn_member_output_form: this method takes no rank-1 X (give rows x features)")
         # lane wire6 (audit-move-a W4; CARE: the Python runtime asks this on every predict): the eight int64 words
@@ -2083,6 +2202,65 @@ def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, r
 
 #: lane thin3-core: capi/mojolearn_core.h MOJOLEARN_FEATURES_VECTOR, the `features` word of a sizing call for a RANK-1 X
 comptime _CAPI_FEATURES_VECTOR = -1
+#: lane thin4-core: capi/mojolearn_core.h MOJOLEARN_OUTPUT_FORM_X_WORDS, the form of `mojolearn_member_output_form_x`
+comptime _CAPI_OUTPUT_FORM_X_WORDS = 17
+
+
+@export
+def mojolearn_member_output_form_x(family: Int, state: Int, op: Int, flags: Int, x: Int, x_dtype: Int, targets: Int,
+                                   y_dtype: Int, form: Int) abi("C") -> Int:
+    """THE PRESENTED FORM GIVEN X AS THE CALL TAKES IT (lane thin4-core, D1 a; ABI 15, unreleased: added beside
+    mojolearn_member_output_form, which is unchanged for every caller that does not pass X's descriptor): `x` the
+    strided descriptor (MOJOLEARN_LAYOUT_STRIDED in x_dtype) of the X the coming call passes, of ANY rank. The core
+    sizes the output as that call takes X (the method's x form: x_vector_row / _column, x_lead_rows, x_any_rank; a
+    rank-3 X of a steps method its (n, t * f)) and answers form[17]: words 0 .. 7 as mojolearn_member_output_form
+    (rows x cols is what the member writes), word 8 the ANSWER's rank in X's terms (0 .. 8: a scalar for one value of a
+    vector X, X's own shape for an elementwise x_lead_rows / x_any_rank answer, else word 3), words 9 .. 16 its extents.
+    The caller allocates its dst at words 8 .. 16 (the same C-order bytes as rows x cols): no adapter reshapes an answer
+    or an X. Once per sizing call (a few descriptor words read)."""
+    if form == 0 or x == 0:
+        return _arguments("mojolearn_member_output_form_x: form and x must not be NULL")
+    if (x_dtype & ADMIT_LAYOUT_STRIDED) == 0:
+        return _arguments("mojolearn_member_output_form_x: x is a mojolearn_strided descriptor "
+            + "(MOJOLEARN_LAYOUT_STRIDED in x_dtype)")
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)
+    var xr = Int(w[2])
+    if xr < 0 or xr > 8:
+        return _arguments("mojolearn_member_output_form_x: X's rank is 0 .. 8, got " + String(xr))
+    try:
+        var fit_ask = flags >= 0 and (flags & CAPI_SIZE_FIT_OUTPUT) != 0
+        var fields = flags - CAPI_SIZE_FIT_OUTPUT if fit_ask else flags
+        if fields < 0:
+            return _arguments("mojolearn_member_output_form_x: flags is a method's query + 1, got " + String(flags))
+        fields &= ~CAPI_CALL_NOTICES
+        var entry = _entry(family, state)
+        var query = (fields & CAPI_QUERY_MASK)
+        var x_vector = _x_vector(entry, MEMBER_OP_FIT if fit_ask else op,
+                                 query if fit_ask else (query - 1 if query > 0 else -1), x, x_dtype)
+        var rows = Int(w[6]) if xr >= 1 else 1
+        var cols = 1
+        for a in range(1, xr):  # small-loop(X's axes past the first)
+            cols *= Int(w[6 + a])
+        if xr == 3 and x_vector == 0:
+            fields |= Int(w[7]) << CAPI_X_STEPS_SHIFT  # a rank-3 X of a steps method: its t (MOJOLEARN_X_STEPS)
+        elif xr != 2 and not _x_form_rows(x, x_vector, rows, cols):
+            return _arguments("mojolearn_member_output_form_x: this method takes no X of rank " + String(xr))
+        var rc = mojolearn_member_output_form(family, state, op, fields + (CAPI_SIZE_FIT_OUTPUT if fit_ask else 0),
+                                              rows, cols, targets, y_dtype, form)
+        if rc != CAPI_OK:
+            return rc
+        var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
+        var rank = Int(f[3])
+        for a in range(8):  # small-loop(the answer's eight extent words)
+            f[9 + a] = f[4 + a] if a < 3 else Int64(0)
+        var out_cols = Int(f[1])
+        var count = Int(f[0]) * (out_cols if out_cols > 0 else 1) if out_cols >= 0 else -1
+        if Int(f[7]) == 0:  # MOJOLEARN_CALL_FORM_DST: only a dst is laid out at the answer's extents
+            _x_answer_extents(x, x_vector, count, rank, f + 9)
+        f[8] = Int64(rank)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
 
 
 @export
@@ -3940,6 +4118,11 @@ def mojolearn_estimator_result(state: Int, name: Int, result: Int) abi("C") -> I
             # the NEW states the RESULT holds are the caller's only once it has the handle: a refused mint (the result
             # store full) frees them (lane AUDIT-W2-CAPI: they leaked)
             var made = _result_states(meta_arrays, asked)
+            if contained >= 0 and e.attributes[contained].split_values.byte_length() > 0:
+                # lane thin4-core (D1 d; was python_capi `_SplitFields`): the values field cut by its lengths into the
+                # list of per-item arrays (MultiOutputClassifier.classes_ by class_counts); one length test otherwise
+                member_result_cut_by(meta_arrays, e.attributes[contained].split_values,
+                                     e.attributes[contained].split_lengths, False)
             member_result_form(meta_arrays, asked)  # interface version 14 (core-labels-out W4): "@form" words
             try:
                 _put(result, result_mint(-1, meta_arrays^))
@@ -4025,27 +4208,10 @@ def mojolearn_estimator_clone(state: Int, family: Int, clone: Int) abi("C") -> I
         return _arguments("mojolearn_estimator_clone: state, family and clone must not be 0 / NULL")
     try:
         var entry = _entry_here(state, "mojolearn_estimator_clone")
-        if not entry[].record.named():
-            raise Error("ValueError: mojolearn core C API: clone reads the schema: the state was made by "
-                + "mojolearn_member_new, not by name")
-        var fam = entry[].plan.family
-        # lane wire6: a conformal class / explainer too (its record names the caller's estimators, which the clone
-        # must hold as the original does: core/member_state_ops.mojo `member_state_hold_callers`)
-        if (fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_PARALLEL or fam == MEMBER_FAMILY_CONFORMAL
-                or fam == MEMBER_FAMILY_EXPLAIN):
-            # lane causal (W5) and lane P1b (D8), applied by lane wire-core: these classes are made only through their
-            # admission (causal) or attach hook (PARALLEL), so the clone is the construction by name again from the
-            # record's named values (core/member_state_ops.mojo `member_state_new_named`); one compare otherwise
-            var cloned = member_state_new_named(entry[].record.index, entry[].record.keys, entry[].record.values)
-            _put(family, fam)
-            _put(clone, cloned)
-            return CAPI_OK
-        # interface version 14 (lane core-state W-CS5, row 19): a META state, or one holding a grid or folds, is cloned
-        # through the settings hand-over (core/member_meta_archive.mojo `meta_clone`); every other state as before
-        # (`member_host_clone`, one family compare and three length tests more)
-        var made = meta_clone(entry[].plan, entry[].record, entry[].state)
-        var made_family = made.plan.family
-        var handle = _mint(made^)
+        # lane thin4-core: the body is core/member_state_ops.mojo `member_state_clone` (moved; the Mojo API's
+        # Member.clone calls it too, META and causal / parallel / conformal / explainer states included)
+        var made_family = 0
+        var handle = member_state_clone(entry, made_family)
         _put(family, made_family)
         _put(clone, handle)
         return CAPI_OK

@@ -55,6 +55,7 @@ from core.member_abi import (
     MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_U8,
     MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_F16, member_keeps_label_dtype,
 )
+from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical labels
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
@@ -347,6 +348,10 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32], n
     return labels^
 
 
+#: lane thin4-core (D2): labels per block of the logical-NA check (`_widen_labels`): a fixed split, any core count
+comptime _BOOL32_BLOCK = 65536
+
+
 def _widen_labels(address: Int, dtype: Int, n: Int, mut widened: List[UInt64]) raises -> Int:
     """`n` contiguous labels of a kept label dtype (core/member_abi.mojo `member_keeps_label_dtype`) at `address`
     written once into `widened` (sized here) as int64 (integers, bools; a uint64 above int64 refused, never wrapped:
@@ -355,6 +360,27 @@ def _widen_labels(address: Int, dtype: Int, n: Int, mut widened: List[UInt64]) r
     var wide = MEMBER_F64 if dtype == MEMBER_F16 else MEMBER_I64
     widened = List[UInt64](unsafe_uninit_length=max(n, 1))  # every word written by the convert
     member_convert(address, dtype, 1, Int(widened.unsafe_ptr()), wide, n, 1, False)
+    if dtype == MEMBER_BOOL32:
+        # lane thin4-core (D2): R's logical labels are 0 / 1; its NA (INT32_MIN) or any other word is refused, checked
+        # across the host's cores by fixed blocks (one flag per block, read in order). One compare for every other dtype
+        var blocks = (n + _BOOL32_BLOCK - 1) // _BOOL32_BLOCK
+        var bad = List[Int](length=max(blocks, 1), fill=0)
+        var at_bad = Int(bad.unsafe_ptr())
+        var at_w = Int(widened.unsafe_ptr())
+
+        def _check(b: Int) {imm at_bad, imm at_w, imm n}:
+            var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at_w)
+            for i in range(b * _BOOL32_BLOCK, min(n, (b + 1) * _BOOL32_BLOCK)):  # native data loop (this block's labels)
+                if w[i] != 0 and w[i] != 1:
+                    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_bad)[b] = 1
+                    return
+
+        host_parallelize(_check, blocks, n)
+        for b in range(blocks):  # small-loop(the blocks' flags)
+            if bad[b] != 0:
+                raise Error("ValueError: mojolearn: y holds a logical NA (or a word other than 0 / 1); a missing label "
+                    + "is not a class")
+        _ = len(widened)
     return 1 if wide == MEMBER_F64 else 3
 
 
@@ -650,6 +676,9 @@ def _decode_int_label[W: DType](codes: Int, table: Int, count: Int, dst: Int, ds
         _decode[C, DType.uint32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
     elif dst_dtype == MEMBER_U64:
         _decode[C, DType.uint64, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
+    elif dst_dtype == MEMBER_BOOL32:
+        # lane thin4-core (D2): R's logical labels answered as 4-byte 0 / 1 words
+        _decode[C, DType.int32, W](codes, table, count, dst, rows, cols, column_major, c0, c1)
     else:
         raise Error("TypeError: mojolearn core: labels are written as float32, float64, int32, int64, bool, int8, "
             + "int16, uint8, uint16, uint32, uint64 or float16 (integer labels: not float16)")

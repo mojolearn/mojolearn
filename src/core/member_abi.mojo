@@ -722,6 +722,11 @@ comptime MEMBER_BOOL = 16
 comptime MEMBER_I16 = 17
 comptime MEMBER_U16 = 18
 comptime MEMBER_U64 = 19
+#: lane thin4-core (D2, R's logical labels; capi/mojolearn_core.h MOJOLEARN_DTYPE_BOOL32 22, 20 / 21 being the
+#: admission's DATETIME words): a 4-byte logical, 0 false and 1 true (R's LGLSXP storage; its NA, INT32_MIN, refused
+#: as a label). Taken as labels (widened once to int64 0 / 1, as BOOL is) and as a regressor's targets (cast to
+#: float32), and the dtype a classifier's classes_ and predict answer in after a fit on such labels
+comptime MEMBER_BOOL32 = 22
 #: lane doors-data D2: an export view's `steps` word below this, for a RESULT output whose rank the member decides
 #: ("rank": "call", out_ranks -2; core/member_result.mojo `member_result_array`), is a RANK-4 field with square trailing
 #: axes: (rows, T, s, s) with T = MEMBER_STEPS_RANK4_BASE - steps and s * s = cols / T (a filter's covariances per
@@ -735,7 +740,7 @@ def member_keeps_label_dtype(d: Int) -> Bool:
     """A label dtype beyond the four core reals that a classifier's classes_ and predict answer in (lane doors-data
     D1): bool, int8, int16, uint8, uint16, uint32, uint64, float16. A compare chain, once per fit or sizing call."""
     return (d == MEMBER_BOOL or d == MEMBER_I8 or d == MEMBER_I16 or d == MEMBER_U8 or d == MEMBER_U16
-            or d == MEMBER_U32 or d == MEMBER_U64 or d == MEMBER_F16)
+            or d == MEMBER_U32 or d == MEMBER_U64 or d == MEMBER_F16 or d == MEMBER_BOOL32)
 
 
 @always_inline
@@ -744,7 +749,7 @@ def member_dtype_bytes(dtype: Int) -> Int:
     I16 / U16 2, F32 / I32 / U32 4, F64 / I64 / C64 / DATETIME_NS / U64 8, C128 16; 0 for one with no element bytes
     (ESTIMATOR, NONE, the reserved 8). Once per view per call."""
     var code = dtype & MEMBER_DTYPE_MASK
-    if code == MEMBER_F32 or code == MEMBER_I32 or code == MEMBER_U32:
+    if code == MEMBER_F32 or code == MEMBER_I32 or code == MEMBER_U32 or code == MEMBER_BOOL32:
         return 4
     if code == MEMBER_F64 or code == MEMBER_I64 or code == MEMBER_C64 or code == MEMBER_DATETIME_NS:
         return 8

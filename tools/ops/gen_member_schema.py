@@ -288,7 +288,11 @@ METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
                       "kinds", "dst", "absent_is_none",
                       # lane parity-wiring round 2 (manifest only; plan.container_of): the output's container
                       # (Session.shape a tuple of ints, Session.learning_rates a list of floats: parity-main G02 W6)
-                      "container", "item_types", "container_rows"}
+                      "container", "item_types", "container_rows",
+                      # lane thin4-core (D1 f; was python_capi `_ordered_answer`): a RESULT data output the core answers
+                      # from what it was given, not an export block: {"text": <the class's constant>} or {"param": <a
+                      # construction parameter, its value as given>} (SchemaMethod.out_given_at / _param / _text)
+                      "given"}
 #: (W2-GEN, audit-p3-n-sigspec G2 / audit-p3-f3b SN4: "C64" a complex64 output, MOJOLEARN_DTYPE_C64 11)
 OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels", "C64")
 #: THE ONE DTYPE TABLE (audit-p3-n-prophet; MOJOLEARN_DTYPE_* == MEMBER_*): the code of each dtype name the generators
@@ -830,13 +834,19 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane thin2-core (THE PAIRS FORM, core/member_result.mojo `member_result_pairs`): [first, second], a
                # method whose outputs are [first, first_ends, second, second_ends] answered by the core as the LIST of
                # (first, second) pairs ("<j>.0" / "<j>.1", "@nesting"); every "iterated" window method states it
-               "pairs"}
+               "pairs",
+               # lane thin4-core (D1 f; was python_capi `_shaped`'s key): {"first": <output>, "dict": [outputs]}, the
+               # answer as the PAIR (first, {name: value} over the listed outputs, in that order): fields "0" and
+               # "1.<name>", "@nesting" the root a TUPLE of 2 (Generator.dropout's (y, key)); SchemaMethod.pair_first /
+               # pair_dict, core/member_result.mojo `member_result_pair_dict`
+               "answer_pair"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
-PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
+PYTHON_ANSWERS = ("self", "none",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
-                  # G02 W7 admit methods), an array's elements as a list, a one-element answer's element (G10 W3),
-                  # a flat answer cut by its lengths into a tuple of tuples (G05 W3 butina_clustering)
-                  "dict_of", "list", "namespace", "scalar", "tuple_of_tuples",
+                  # G02 W7 admit methods), an array's elements as a list. (Lane thin4-core D1 c / f: "scalar" (an
+                  # output's "rank": 0), "tuple_of_tuples" (the core's list form) and "scalar_dict" (outputs of
+                  # "rank": 0 with "dict_of") are gone: the core answers each)
+                  "dict_of", "list", "namespace",
                   # the named attribute after the call (G11 W6: a decode session's sync_state returns its state)
                   "attribute",
                   # lane wiring-rows (G12 W8): WaveletPacket's node object(s) (path, node_name, level, data) from the
@@ -2690,6 +2700,14 @@ def check_method(e, m, where):
                 # lane thin2-core: a window's splits reach every adapter as (train, test) pairs, cut by the core
                 problem(w, "iterated's window method %r states \"pairs\" (the core answers its splits as pairs)"
                         % it["window"])
+    if "answer_pair" in m:
+        # lane thin4-core (D1 f): {"first": <output>, "dict": [<outputs>]}, every name an output of the method, once
+        ap = m["answer_pair"]
+        outs_n = [o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)]
+        if (not isinstance(ap, dict) or set(ap) != {"first", "dict"} or ap.get("first") not in outs_n
+                or not isinstance(ap.get("dict"), list) or not ap["dict"]
+                or not all(n in outs_n and n != ap["first"] for n in ap["dict"]) or len(set(ap["dict"])) != len(ap["dict"])):
+            problem(w, "answer_pair is {\"first\": <an output>, \"dict\": [<other outputs, once each>]}")
     if "pairs" in m:
         # lane thin2-core (THE PAIRS FORM): [first, second] of outputs [first, first_ends, second, second_ends], int64
         pr = m["pairs"]
@@ -3096,10 +3114,8 @@ def check_wave1_method(e, m, w):
     if "python_answer" in m:
         pa = m["python_answer"]
         if (not isinstance(pa, dict) or pa.get("form") not in PYTHON_ANSWERS
-                or (pa.get("form") == "shaped") != ("values" in pa and "shape" in pa)
-                or (pa.get("form") == "tuple_of_tuples") != ("values" in pa and "lengths" in pa)
-                or ("values" in pa and pa.get("form") not in ("shaped", "tuple_of_tuples", "dict_of", "attribute",
-                                                              "node", "nodes", "steps"))
+                or "lengths" in pa or "shape" in pa or "key" in pa
+                or ("values" in pa and pa.get("form") not in ("dict_of", "attribute", "node", "nodes", "steps"))
                 # lane old-python-core r2 F3: "steps" names its two outputs (index, values) and its three params
                 # (start, count, depth); nothing else
                 or (pa.get("form") == "steps" and (
@@ -3119,32 +3135,24 @@ def check_wave1_method(e, m, w):
                     [q.get("name") for q in m.get("params", []) if isinstance(q, dict)])
                 or ("keyed" in pa and (pa.get("form") != "dict_of" or not isinstance(pa["keyed"], dict)
                                        or set(pa["keyed"]) != {"output", "keys"}))
-                # lane wiring-rows (parity-main G08 W4, config()): "order" the dict's keys in Python's order, each an
-                # output of the method or an attribute / param of the estimator (read from the object: the schedules'
-                # kind and device); "none_negative" the outputs whose negative word is Python's None (total_steps -1)
-                or ("order" in pa and (pa.get("form") != "dict_of" or not isinstance(pa["order"], list) or not set(
-                    pa["order"]) <= {o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)} | {
-                    a.get("name") for a in e.get("attributes", []) + e.get("params", []) if isinstance(a, dict)}))
+                # (lane thin4-core D1 f: "order" is gone: the schedules' config() answers kind and device as the
+                # core's own outputs ("given"), in the outputs' order)
                 # (lane runtime-decisions: python_answer's "none_negative" is gone: the output's own "none_negative",
                 # answered as None by the core)
-                # lane leftovers-b (parity-main G15 W4): "key" on a shaped answer: Python's (y, key) pair, key the dict
-                # of these one-element outputs in this order (Generator.dropout's {'seed', 'stream', 'p', 'scale',
-                # 'offset'}, origin/main bindings/generator_draw_native_door.mojo `_dropout_new_key`)
-                or ("key" in pa and (pa.get("form") != "shaped" or not isinstance(pa["key"], list) or not pa["key"]
-                                     or not set(pa["key"]) <= {o.get("name") for o in m.get("outputs", [])
-                                                               if isinstance(o, dict)}))
-                or not set(pa) <= {"form", "values", "shape", "lengths", "params_as", "when_param", "keyed", "order",
-                                   "key", "index", "start", "count", "depth"}):
-            problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
-                       "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>}, {\"form\": "
-                       "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>} or {\"form\": \"steps\", "
+                # (lane thin4-core D1 f: "shaped" with its "shape" and "key" is gone: an output's "shape_block", the
+                # X forms and the method's "answer_pair" are the core's)
+                or not set(pa) <= {"form", "values", "params_as", "when_param", "keyed",
+                                   "index", "start", "count", "depth"}):
+            problem(w, "python_answer is {\"form\": self | none | dict_of | list | namespace} or {\"form\": \"steps\", "
                        "\"values\": <output>, \"index\": <output>, \"start\": <param>, \"count\": <param>, "
                        "\"depth\": <param>}")
     for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows"):
         if key in m and (m[key] is not True or not any(isinstance(s, str) and s.startswith("X:")
                                                          for s in m.get("inputs", []))
-                         or ("x_vector_row" in m and "x_vector_column" in m)):
-            problem(w, "%s takes true, on a method taking X (not both forms)" % key)
+                         or sum(1 for f in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows")
+                                if f in m) > 1):
+            # (lane thin4-core: one x form per method: SchemaMethod.x_vector holds one)
+            problem(w, "%s takes true, on a method taking X (one x form per method)" % key)
     if "fit_keywords_of" in m:
         fk = m["fit_keywords_of"]
         est_params = {p.get("name"): p for p in e.get("params", []) if isinstance(p, dict)}
@@ -3360,7 +3368,15 @@ def check_method_outputs(e, m, w, params):
             problem(wo, "the second output is written in a dtype (F32 / F64 / I32 / I64), not the fit's labels")
         if o.get("role", "values") not in ROLES:
             problem(wo, "role %r (%s)" % (o.get("role"), " | ".join(ROLES)))
-        if (kind == "data") != ("block" in o):
+        if "given" in o:
+            # lane thin4-core (D1 f): answered by the core from the class's constant or a construction parameter
+            gv = o["given"]
+            params = [q.get("name") for q in e.get("params", []) if isinstance(q, dict)]
+            if (kind != "data" or "block" in o or not isinstance(gv, dict) or len(gv) != 1
+                    or not (isinstance(gv.get("text"), str) or gv.get("param") in params)):
+                problem(wo, "given is {\"text\": <a constant>} or {\"param\": <a construction parameter>}, on a data "
+                            "output with no block (lane thin4-core)")
+        elif (kind == "data") != ("block" in o):
             problem(wo, "a data output names its export \"block\" (\"NAME\" / \"NAME+k\"), and only it")
         elif "block" in o:
             try:
@@ -5245,6 +5261,11 @@ def estimator_lines(i, e, texts, hooks, finishes):
             # lane leftovers-b (parity-main G07 W2; SchemaAttribute.spelling_of): the core answers the named parameter
             # as given when it is the code's word up to case (was the Python adapter's `_SpellingOf`)
             body.append("    a%d.spelling_of = %s" % (k, mojo_str(a["spelling_of"])))
+        if isinstance(a.get("split_fields"), list) and len(a["split_fields"]) == 2:
+            # lane thin4-core (D1 d; was python_capi `_SplitFields`): a RESULT attribute's values field cut by its
+            # lengths field into the list of per-item arrays (SchemaAttribute.split_values / split_lengths)
+            body.append("    a%d.split_values = %s" % (k, mojo_str(a["split_fields"][0])))
+            body.append("    a%d.split_lengths = %s" % (k, mojo_str(a["split_fields"][1])))
         if "shape_block" in a:
             # parity-large-c W5 (SchemaAttribute.shape_block): the state's full shape of the attribute
             body.append("    a%d.shape_block = %d" % (k, _block_number(a["shape_block"], _ABI)))
@@ -5271,7 +5292,11 @@ def estimator_lines(i, e, texts, hooks, finishes):
 
 #: lane adapters-thin (rows 3-5): the containers the CORE writes nested (core/member_schema_types.mojo
 #: SCHEMA_CONTAINER_*; tools/ops/adapter_templates/plan.py CORE_CONTAINERS), and the item type codes (SCHEMA_ITEM_*)
-CONTAINER_CODES = {"tuple": 1, "list": 2, "csr": 3}
+CONTAINER_CODES = {"tuple": 1, "list": 2, "csr": 3,
+                   # lane thin4-core (D1 e; was python_capi `_contain_more` / `_Contained`): SCHEMA_CONTAINER_RECORDS ..
+                   # _ROWS_TUPLE. ("labels_dict" stays the adapter's map of two reads, as a state "dict": its keys are
+                   # the labels' values, which the RESULT's dotted names cannot carry for float / negative labels)
+                   "records": 4, "named": 5, "ragged": 6, "rows_tuple": 7}
 ITEM_TYPE_CODES = {"int": 0, "float": 1, "bool": 2, "str": 3}
 
 
@@ -5293,6 +5318,13 @@ def container_lines(e, a, k):
     if isinstance(a.get("width"), int) and a["width"] > 0:
         out.append("    a%d.container_width = %d" % (k, a["width"]))
     names = [x["name"] for x in e["attributes"]]
+    for key in a.get("item_keys") or []:
+        out.append("    a%d.item_keys.append(String(%s))" % (k, mojo_str(key)))  # lane thin4-core (records / named)
+    if a.get("container") == "ragged":
+        if a.get("keys_from") not in names:
+            raise SchemaError("%s.%s: a ragged container's keys_from names an attribute of the estimator"
+                              % (e["name"], a["name"]))
+        out.append("    a%d.keys_from_at = %d" % (k, names.index(a["keys_from"])))  # lane thin4-core: its ends
     shape = a.get("csr_shape") or []
     for field, src in zip(("csr_rows_at", "csr_cols_at"), shape):
         if src != "rows":
@@ -5356,6 +5388,17 @@ def method_pass3_lines(e, m, k, texts):
     if m.get("pairs"):
         # lane thin2-core (THE PAIRS FORM): the core answers the splits as the list of (first, second) pairs
         out.append("    m%d.fold_pairs = True" % k)
+    ro = m.get("python_ragged_output")
+    if isinstance(ro, dict) and ro.get("values") and ro.get("counts"):
+        # lane thin4-core (D1 g; was python_capi `_Estimator._ragged_out`): the values output cut by the per-row counts
+        # output into the list of their tuples (core/member_result.mojo `member_result_cut_by`, leaf tuples)
+        out.append("    m%d.cut_values = String(%s)" % (k, mojo_str(ro["values"])))
+        out.append("    m%d.cut_counts = String(%s)" % (k, mojo_str(ro["counts"])))
+    if isinstance(m.get("answer_pair"), dict):
+        # lane thin4-core (D1 f; was python_capi `_shaped`'s key): the answer as (first, {name: value})
+        out.append("    m%d.pair_first = String(%s)" % (k, mojo_str(m["answer_pair"]["first"])))
+        for name in m["answer_pair"]["dict"]:
+            out.append("    m%d.pair_dict.append(String(%s))" % (k, mojo_str(name)))
     # lane thin2-core (row 32): the U8 outputs the core answers in their "text" form (SchemaMethod.out_text_string /
     # out_text_bool: one TEXT value for "utf8" / "json", BOOL for "bool"; "uint8" and a TEXT output as stored)
     # (lane thin3-core, thin3-g3 NEEDS 2: a TEXT output marked "utf8" / "json" too: its several values joined by the core
@@ -5375,11 +5418,26 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.x_vector = 1" % k)
     elif m.get("x_vector_column"):
         out.append("    m%d.x_vector = 2" % k)
+    elif m.get("x_lead_rows"):
+        # lane thin4-core (D1 a; was python_capi `_lead_rows` / `_in_shape`): an X of any rank as its rows, the answer
+        # in X's shape (METHOD_X_LEAD_ROWS)
+        out.append("    m%d.x_vector = 3" % k)
+    elif m.get("x_any_rank"):
+        # lane thin4-core (D1 a; was python_capi `_flat_column` / `_in_shape`): X's values as one column, the answer in
+        # X's shape (METHOD_X_ANY_RANK)
+        out.append("    m%d.x_vector = 4" % k)
     # lane thin3-core (row 31, THE RAGGED X): a "ragged" {"X": "y"} method of "x_dtype" U8 / I64 takes X as an ARRAY
     # LIST (the array block's entries named "X", one per item, each its own length); the core joins them once into X
     # (1 x total) and makes y their lengths (SchemaMethod.ragged_x: the item dtype's MEMBER_* code, 0 none)
     if m.get("ragged") == {"X": "y"} and m.get("x_dtype") in ("U8", "I64"):
         out.append("    m%d.ragged_x = %d" % (k, 4 if m["x_dtype"] == "U8" else 3))  # MEMBER_U8 4, MEMBER_I64 3
+    # lane thin4-core (D1 f; was python_capi `_ordered_answer`): the outputs the core answers from what it was given
+    # (the class's constant text, or a construction parameter's value), at their place among the outputs
+    for j, o in enumerate(m.get("outputs") or []):
+        if isinstance(o, dict) and isinstance(o.get("given"), dict):
+            out.append("    m%d.out_given_at.append(%d)" % (k, j))
+            out.append("    m%d.out_given_param.append(String(%s))" % (k, mojo_str(o["given"].get("param", ""))))
+            out.append("    m%d.out_given_text.append(String(%s))" % (k, mojo_str(o["given"].get("text", ""))))
     # lane runtime-decisions (an output's "none_negative"): the integer fields the core answers as None when negative
     none_neg = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
                    and o.get("none_negative"))

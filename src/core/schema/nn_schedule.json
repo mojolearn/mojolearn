@@ -149,12 +149,14 @@
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
         {"name": "config", "op": "TRANSFORM", "query": 4, "inputs": [],
-         "python_answer": {"form": "dict_of", "order": ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"]},
+         "python_answer": {"form": "dict_of"},
          "outputs": [
+           {"name": "kind", "kind": "data", "dtype": "TEXT", "given": {"text": "constant"}, "doc": "'constant' (the class's kind; lane thin4-core: answered by the core, was the adapter's class value)."},
            {"name": "peak_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+4", "rank": 0, "doc": "peak_lr as stored (float32-rounded)."},
            {"name": "warmup_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "rank": 0, "doc": "warmup_steps."},
            {"name": "total_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "rank": 0, "none_negative": true, "doc": "total_steps, or None (the core answers the member's -1 as None)."},
-           {"name": "min_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+7", "rank": 0, "doc": "min_lr as stored."}
+           {"name": "min_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+7", "rank": 0, "doc": "min_lr as stored."},
+           {"name": "device", "kind": "data", "dtype": "TEXT", "given": {"param": "device"}, "doc": "device as constructed (None when not given; lane thin4-core: answered by the core)."}
          ],
          "note": "Python returns the dict {'kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'} (origin/main bindings/optimizer_schedule_native_door.mojo:286-292): kind the class value attribute, device the construction's, total_steps None for -1 (lane wiring-rows, parity-main G08 W4: python_answer order / none_negative); from_config takes that dict back (training/schedule_schema.mojo reads it as the TREE Python sends)."}
       ]
@@ -193,12 +195,14 @@
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
         {"name": "config", "op": "TRANSFORM", "query": 4, "inputs": [],
-         "python_answer": {"form": "dict_of", "order": ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"]},
+         "python_answer": {"form": "dict_of"},
          "outputs": [
+           {"name": "kind", "kind": "data", "dtype": "TEXT", "given": {"text": "linear"}, "doc": "'linear' (the class's kind; lane thin4-core: answered by the core, was the adapter's class value)."},
            {"name": "peak_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+4", "rank": 0, "doc": "peak_lr as stored (float32-rounded)."},
            {"name": "warmup_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "rank": 0, "doc": "warmup_steps."},
            {"name": "total_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "rank": 0, "none_negative": true, "doc": "total_steps, or None (the core answers the member's -1 as None)."},
-           {"name": "min_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+7", "rank": 0, "doc": "min_lr as stored (float32-rounded)."}
+           {"name": "min_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+7", "rank": 0, "doc": "min_lr as stored (float32-rounded)."},
+           {"name": "device", "kind": "data", "dtype": "TEXT", "given": {"param": "device"}, "doc": "device as constructed (None when not given; lane thin4-core: answered by the core)."}
          ]}
       ]
     },
@@ -236,12 +240,14 @@
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "lr_at(t)'s float32 bit pattern."}]},
         {"name": "config", "op": "TRANSFORM", "query": 4, "inputs": [],
-         "python_answer": {"form": "dict_of", "order": ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"]},
+         "python_answer": {"form": "dict_of"},
          "outputs": [
+           {"name": "kind", "kind": "data", "dtype": "TEXT", "given": {"text": "cosine"}, "doc": "'cosine' (the class's kind; lane thin4-core: answered by the core, was the adapter's class value)."},
            {"name": "peak_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+4", "rank": 0, "doc": "peak_lr as stored (float32-rounded)."},
            {"name": "warmup_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "rank": 0, "doc": "warmup_steps."},
            {"name": "total_steps", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "rank": 0, "none_negative": true, "doc": "total_steps, or None (the core answers the member's -1 as None)."},
-           {"name": "min_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+7", "rank": 0, "doc": "min_lr as stored (float32-rounded)."}
+           {"name": "min_lr", "kind": "data", "dtype": "F64", "block": "FAMILY+7", "rank": 0, "doc": "min_lr as stored (float32-rounded)."},
+           {"name": "device", "kind": "data", "dtype": "TEXT", "given": {"param": "device"}, "doc": "device as constructed (None when not given; lane thin4-core: answered by the core)."}
          ]}
       ]
     },

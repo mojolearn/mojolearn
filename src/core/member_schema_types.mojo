@@ -1160,6 +1160,11 @@ struct SchemaGate(Copyable, Movable):
 #: lane thin2-core (row 23; SchemaMethod.x_vector): the form a method gives a rank-1 X
 comptime METHOD_X_VECTOR_ROW = 1
 comptime METHOD_X_VECTOR_COLUMN = 2
+#: lane thin4-core (D1 a; was python_capi `_lead_rows` / `_flat_column` and `_shape_of` / `_in_shape`): an X of ANY
+#: rank (..., d) taken as its (prod(leading), d) rows ("x_lead_rows": LayerNorm, Generator.dropout), or as its values in
+#: one column (size, 1) ("x_any_rank": VariogramModel's lags); the answer in X's shape (capi `_x_answer_extents`)
+comptime METHOD_X_LEAD_ROWS = 3
+comptime METHOD_X_ANY_RANK = 4
 
 
 struct SchemaMethod(Copyable, Movable):
@@ -1331,12 +1336,32 @@ struct SchemaMethod(Copyable, Movable):
     var out_text_bool: Int
     # lane thin2-core (row 23; capi `_strided_in`): a rank-1 X (a strided descriptor of rank 1) this method admits:
     # METHOD_X_VECTOR_ROW ("x_vector_row": one row of d values, the copulas' logpdf), METHOD_X_VECTOR_COLUMN
-    # ("x_vector_column": n rows of one value, Cholesky.solve's B); 0 none (refused as every rank-1 X)
+    # ("x_vector_column": n rows of one value, Cholesky.solve's B); 0 none (refused as every rank-1 X). Lane thin4-core:
+    # METHOD_X_LEAD_ROWS / METHOD_X_ANY_RANK, an X of any rank (the strided descriptor's rank read by the core)
     var x_vector: Int
     # lane thin3-core (row 31, THE RAGGED X; core/member_call_forms.mojo `member_call_ragged`): a "ragged" {"X": "y"}
     # method's item dtype (MEMBER_U8 4 for "x_dtype" U8, MEMBER_I64 3 for I64); its X may come as an ARRAY LIST (the
     # array block's entries named "X", one per item), joined by the core with y their lengths. 0 none: one compare
     var ragged_x: Int
+    # lane thin4-core (D1 f; was python_capi `_ordered_answer`, the schedules' config()): the RESULT outputs the core
+    # answers from what it was GIVEN, not from an export block (an output's "given": {"text": <the class's constant>}
+    # or {"param": <a construction parameter's value as given, None when not given>}), at their place among the
+    # outputs, so a dict answer is the fields in the core's order. Aligned lists, one entry per such output: its
+    # output index, the parameter's name ("" a constant), the constant's text. Empty for every other method: a
+    # RESULT call pays one length test
+    var out_given_at: List[Int]
+    var out_given_param: List[String]
+    var out_given_text: List[String]
+    # lane thin4-core (D1 f; was python_capi `_shaped`'s key): a method answered as the PAIR (first, {name: value})
+    # (schema "answer_pair"; core/member_result.mojo `member_result_pair_dict`): the first output's name ("" none: one
+    # length test per RESULT call) and the outputs of the dict, in its key order
+    var pair_first: String
+    var pair_dict: List[String]
+    # lane thin4-core (D1 g; was python_capi `_Estimator._ragged_out`, schema "python_ragged_output"): the values output
+    # cut by the per-row counts output into the list of their tuples (core/member_result.mojo `member_result_cut_by`);
+    # "" none: one length test per RESULT call
+    var cut_values: String
+    var cut_counts: String
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1434,6 +1459,13 @@ struct SchemaMethod(Copyable, Movable):
         self.out_text_bool = 0
         self.x_vector = 0
         self.ragged_x = 0
+        self.out_given_at = List[Int]()
+        self.out_given_param = List[String]()
+        self.out_given_text = List[String]()
+        self.pair_first = String("")
+        self.pair_dict = List[String]()
+        self.cut_values = String("")
+        self.cut_counts = String("")
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")
@@ -1598,6 +1630,11 @@ struct SchemaAttribute(Copyable, Movable):
     # effective_metric_ 'L2' for metric='L2', origin/main bindings/radius_estimators_door.mojo `_effective_metric`);
     # "" none. GEN: "spelling_of"
     var spelling_of: String
+    # lane thin4-core (D1 d; was python_capi `_SplitFields`, schema "split_fields": [values, lengths]): a RESULT
+    # attribute whose values field the core cuts by its lengths field into the list of per-item arrays
+    # (MultiOutputClassifier.classes_ by class_counts; core/member_result.mojo `member_result_cut_by`); "" none
+    var split_values: String
+    var split_lengths: String
     # lane adapters-thin (rows 3-5; capi MOJOLEARN_PRESENT_RESULT, core/member_container_result.mojo): THE CONTAINER the
     # core answers the read in (SCHEMA_CONTAINER_*; 0 none: a plain read), each item's type (SCHEMA_ITEM_*, cycled;
     # empty: as read), one container per row (`container_rows`, its width `container_width`, 0: the read's columns or
@@ -1609,6 +1646,11 @@ struct SchemaAttribute(Copyable, Movable):
     var container_width: Int
     var csr_rows_at: Int
     var csr_cols_at: Int
+    # lane thin4-core (D1 e; was python_capi `_contain_more` / `_Contained`): the names of a "records" / "named"
+    # container's items (GEN "item_keys") and the attribute a "ragged" container's ends are read from (GEN "keys_from":
+    # its index, -1 none)
+    var item_keys: List[String]
+    var keys_from_at: Int
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1622,6 +1664,8 @@ struct SchemaAttribute(Copyable, Movable):
         self.container_rows = False
         self.container_width = 0
         self.csr_rows_at = -1
+        self.item_keys = List[String]()
+        self.keys_from_at = -1
         self.csr_cols_at = -1
         self.as_dtype = -1
         self.negate = False
@@ -1656,6 +1700,8 @@ struct SchemaAttribute(Copyable, Movable):
         self.shape_block = -1
         self.positions = False
         self.spelling_of = String("")
+        self.split_values = String("")
+        self.split_lengths = String("")
 
 
 #: SchemaAttribute.present_bits (lane parity-wiring; tools/ops/gen_member_schema.py ATTRIBUTE_KEYS of the same names)
@@ -1669,6 +1715,11 @@ comptime SCHEMA_CONTAINER_NONE = 0
 comptime SCHEMA_CONTAINER_TUPLE = 1
 comptime SCHEMA_CONTAINER_LIST = 2
 comptime SCHEMA_CONTAINER_CSR = 3
+# lane thin4-core (D1 e; was python_capi `_contain_more` / `_Contained`): the containers that were Python's only
+comptime SCHEMA_CONTAINER_RECORDS = 4     # one mapping per row over item_keys (a list of dicts)
+comptime SCHEMA_CONTAINER_NAMED = 5       # a list read's items as one mapping over item_keys
+comptime SCHEMA_CONTAINER_RAGGED = 6      # a tuple of tuples, the read cut by the ends attribute keys_from
+comptime SCHEMA_CONTAINER_ROWS_TUPLE = 7  # a rank-2 read as the tuple of its rows; any other rank as read
 #: SchemaAttribute.item_types (the manifest's item type names)
 comptime SCHEMA_ITEM_INT = 0
 comptime SCHEMA_ITEM_FLOAT = 1
