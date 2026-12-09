@@ -1589,7 +1589,10 @@ CASE_STRUCTS = {
              ("labels", "Bool"), ("digest", "Bool"), ("fit_form", "String"), ("before_fit", "Bool"),
              ("gpu_only", "Bool")],
     "SplitCase": [("estimator", "String"), ("method", "String"), ("rows", "Nat"), ("cols", "Nat"), ("outputs", "Nat"),
-                  ("counts", "Array Nat"), ("counts_attribute", "String"), ("x", "Array Float"),
+                  ("counts", "Array Nat"), ("counts_attribute", "String"),
+                  # lane fault-arms (2026-12-09): a META's nested base (its param and class, "" none) and whether a
+                  # one-output fit is compared (split_cases "nested" / "whole")
+                  ("nested_param", "String"), ("nested", "String"), ("whole", "Bool"), ("x", "Array Float"),
                   ("y", "Array Float")],
 }
 
@@ -1696,11 +1699,17 @@ def conformance_text(conformance, plans):
     for s in conformance.get("split_outputs") or []:
         if s["estimator"] not in served:
             continue
+        nested = s.get("nested")
+        if nested is not None and nested["estimator"] not in served:
+            continue
         splits.append(case_record("SplitCase", [
             lean_string(s["estimator"]), lean_string(s["method"]), "%d" % s["rows"], "%d" % s["cols"],
             "%d" % s["outputs"], "#[%s]" % ", ".join(str(int(k)) for k in s["counts"]), lean_string(s["attribute"]),
+            lean_string(nested["param"] if nested is not None else ""),
+            lean_string(nested["estimator"] if nested is not None else ""),
+            "true" if s.get("whole", True) else "false",
             "#[%s]" % ", ".join(lean_float(v) for v in s["x"]), "#[%s]" % ", ".join(lean_float(v) for v in s["y"])],
-            (6, 7, 8)))
+            (6, 7, 10, 11)))
     out += ["/-- A split method's case: the per-output cut (split_by_attribute) of `method` after a fit on `outputs` label",
             "columns; `%s` the attribute whose values cut it (Runtime.split, as the generated method). -/"
             % CASE_FIELD["counts_attribute"],

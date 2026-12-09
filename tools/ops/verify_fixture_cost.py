@@ -309,6 +309,10 @@ class Cost:
             return
         if isinstance(value, dict) and set(value) == {"array"}:
             value = value["array"]
+        if isinstance(value, dict) and set(value) == {"zeros"} and isinstance(value["zeros"], int):
+            # lane fault-arms (2026-12-09): a zero vector built at run time: its size counts, no literal is held
+            self.arrays.append((where + " " + name, str(value["zeros"]), value["zeros"]))
+            return
         if isinstance(value, list) and value and all(isinstance(r, list) for r in value):
             n = sum(len(r) for r in value)
             self.arrays.append((where + " " + name, "%dx%d" % (len(value), len(value[0])), n))

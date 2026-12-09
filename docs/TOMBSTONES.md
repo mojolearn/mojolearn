@@ -2560,6 +2560,7 @@ in the tables after the sections.
 | [`MOJOLEARN_NN58_ACCUMULATE_STATUS` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
 | [`MOJOLEARN_AUTOGRAD_SAMBA_OFF` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
 | [`SAMBA_THREE_TIER_FORWARD samba_resident_forward` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
+| [`coverage-array-setstate-reverse`, `arms-e-array-real-order` (fault arms of tools/identity_lanes/coverage_sabotage.tsv)](#array-adapter-fault-arms-lane-fault-arms-2026-12-09) | Verification (fault arms, mojolearn.Array) | retired, no core recut (the faulted code is the Python adapter's) | 2026-12-09 | no code (fault patches, never product code; recoverable at `216b2387dc`) |
 
 ## Retired by lane debt-block-per-n (2026-10-21)
 
@@ -27016,3 +27017,20 @@ under the path it lived in and the commit that deleted the file (the file is rec
 Each marker has its row in the Index (one row per marker; the patch cell names the commit the file is recoverable at).
 The experiments the markers record keep their own sections and patches above; these rows add only where the words of
 each marker now live. Nothing here was deleted or rewritten.
+
+## ARRAY ADAPTER FAULT ARMS (lane fault-arms, 2026-12-09)
+
+- Arms: `coverage-array-setstate-reverse` and `arms-e-array-real-order`, rows of
+  `tools/identity_lanes/coverage_sabotage.tsv` (kept there as comment lines).
+- What they broke: `bindings/array_native_door.mojo` `_set_state` reversed an unpickled Array's elements (old lane
+  generic-pickle-other); `_real` gave a real Array's `real` view the other memory order (old lane generic-attrs-other).
+- Why retired: the door was deleted with `bindings/` (e8b04101e1). mojolearn.Array is now the Python adapter's own
+  container (python_capi/mojolearn_capi/_runtime.py `class Array`: `__reduce__` over its bytes, `real` returns itself;
+  C order only). The core has no Array type, no unpickle step and no real view, so neither fault can exist in the core,
+  and an adapter gets no sabotage arm (AGENTS.md "Framework adapters are the same API in another format"). The pickle
+  round trip stays covered at the Python boundary (python_capi/tests/test_runtime.py). An arm on the core Array
+  reductions (min / max / sum / argmax) is owed when lane doors-device moves them into the core; it is a new arm, not a
+  recut of these two.
+- Patches: `bindings/sabotage/coverage_array_setstate_reverse.patch` and `bindings/sabotage/arms_e_array_real_order.patch`,
+  recoverable at `216b2387dc` (`git show 216b2387dc:<path>`). No inline marker (no code site is left) and no
+  experiments/removed patch (fault patches, never product code). Bits: none (fault arms never ship).

@@ -149,7 +149,13 @@ for i = 1:numel(c.split_cases)
     s = c.split_cases{i};
     X = reshape(s.x, s.cols, s.rows).';
     Y = reshape(s.y, s.outputs, s.rows).';
-    m = mojolearn.Model.make(s.estimator, {});
+    args = {};
+    if isfield(s, 'nested') && ~isempty(s.nested)
+        % lane fault-arms (2026-12-09): a META made from a nested base (MultiOutputClassifier('estimator', ...)): the
+        % base made with its defaults and handed over (the core clones it at construction)
+        args = {s.nested_param, mojolearn.Model.make(s.nested, {})};
+    end
+    m = mojolearn.Model.make(s.estimator, args);
     m.fit(X, Y);
     parts = m.apply(s.method, X);
     check(iscell(parts) && numel(parts) == s.outputs, '%s.%s: %d parts, want %d', s.estimator, s.method, ...
@@ -157,6 +163,9 @@ for i = 1:numel(c.split_cases)
     for j = 1:numel(parts)
         check(isequal(size(parts{j}), [s.rows, s.counts(j)]), '%s.%s part %d is %s, want %d x %d', s.estimator, ...
               s.method, j, mat2str(size(parts{j})), s.rows, s.counts(j));
+    end
+    if isfield(s, 'whole') && ~s.whole
+        continue;  % a META fits a 2-D label matrix only: no one-output answer to compare
     end
     one = mojolearn.Model.make(s.estimator, {});
     one.fit(X, Y(:, 1));

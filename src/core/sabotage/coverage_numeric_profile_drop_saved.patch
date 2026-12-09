@@ -1,0 +1,13 @@
+diff --git a/mamba/nn_block_member.mojo b/mamba/nn_block_member.mojo
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -1028,7 +1028,8 @@ def _profile_parts(blk: _SlotPtr) raises:
+     # lane lm3c: a per-part dict (core/numeric_profile_spec.mojo `np_profile_block_hook`) puts its mask + 1 in word 27;
+     # 0 (or a 27-word record): the preset's mask
+     var mask = NP_MASK_FIXED15_V1
+-    if len(blk[].config) > 27 and blk[].config[27] > 0.0:
++    # SABOTAGE (coverage-core-numeric_profile_drop_saved, lane fault-arms): a per-part dict keeps only its preset
++    if len(blk[].config) > 27 and blk[].config[27] < 0.0:
+         mask = Int(blk[].config[27]) - 1
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
+         blk[].parts = np_block_parts(mask)

@@ -1,0 +1,13 @@
+diff --git a/training/cross_vendor_fn_entry.mojo b/training/cross_vendor_fn_entry.mojo
+--- a/training/cross_vendor_fn_entry.mojo
++++ b/training/cross_vendor_fn_entry.mojo
+@@ -208,7 +208,8 @@ def cross_vendor_state_digest(addresses: List[Int], bytes: List[Int]) -> String:
+     nature: one digest chain over those bytes in that order."""
+     var hasher = Sha256()
+     for k in range(len(addresses)):  # small-loop(four state keys): one digest update per named state field
+-        hasher.update(addresses[k], bytes[k])
++        var j = 3 - k if k == 1 or k == 2 else k  # SABOTAGE post090-cross-vendor-state-hash: m and v hashed in the other order
++        hasher.update(addresses[j], bytes[j])
+     return hasher.hexdigest()
+ 
+ 

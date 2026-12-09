@@ -1591,10 +1591,23 @@ def conformance_r(conformance, plans):
         if c["estimator"] not in served or not fn_of.get(c["estimator"]):
             refusal_left.append((c["estimator"], None, "its split case: not offered in R"))
             continue
+        # lane fault-arms (2026-12-09): a META's nested base (split_cases "nested"): `nested_param` and `nested_fn`
+        # (the base's R constructor, made with its defaults and handed over), NULL for none; `whole` whether a
+        # one-output fit is compared
+        nested = c.get("nested")
+        if nested is not None and (nested["estimator"] not in served or not fn_of.get(nested["estimator"])):
+            refusal_left.append((c["estimator"], None, "its split case: the nested base %s is not offered in R"
+                                 % nested["estimator"]))
+            continue
         splits.append("    list(estimator = %s, fn = %s, method = %s, rows = %dL, cols = %dL, outputs = %dL,\n"
+                      "         nested_param = %s, nested_fn = %s, whole = %s,\n"
                       "         counts = c(%s),\n         x = c(%s),\n         y = c(%s))" % (
                           json.dumps(c["estimator"]), json.dumps(fn_of[c["estimator"]]), json.dumps(c["method"]),
-                          c["rows"], c["cols"], c["outputs"], ", ".join("%dL" % int(k) for k in c["counts"]),
+                          c["rows"], c["cols"], c["outputs"],
+                          json.dumps(nested["param"]) if nested is not None else "NULL",
+                          json.dumps(fn_of[nested["estimator"]]) if nested is not None else "NULL",
+                          "TRUE" if c.get("whole", True) else "FALSE",
+                          ", ".join("%dL" % int(k) for k in c["counts"]),
                           ", ".join(repr(float(v)) for v in c["x"]), ", ".join(repr(float(v)) for v in c["y"])))
     out.append("  split_cases = list(%s))" % (("\n" + ",\n".join(splits) + "\n  ") if splits else ""))
     out[header_at:header_at] = ["# LEFT: %s: %s" % (name, why) for name, _, why in refusal_left]

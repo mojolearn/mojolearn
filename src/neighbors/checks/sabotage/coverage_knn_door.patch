@@ -1,0 +1,13 @@
+diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -736,7 +736,8 @@
+         slot[].k = Int(words[1])
+         slot[].metric = Int(words[2])
+         slot[].metric_arg = words[3]
+-        slot[].weights = Int(words[4])
++        # SABOTAGE (coverage-neighbors-knn_door, lane fault-arms): uniform and distance weights swapped at NEW
++        slot[].weights = 1 - Int(words[4])
+         slot[].query_tile = Int(words[5])
+         slot[].fitted = False
+         slot[].outputs = 1

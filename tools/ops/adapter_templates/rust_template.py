@@ -2957,6 +2957,19 @@ def split_cases_rs(conformance, estimators):
             out.append("    // LEFT: %s.%s: no Rust per-output form" % (c["estimator"], c["method"]))
             continue
         m, detail = found
+        nested = c.get("nested")
+        if nested is not None and nested["estimator"] not in by_name:
+            out.append("    // LEFT: %s.%s: its nested base %s is not offered in Rust" % (
+                c["estimator"], c["method"], nested["estimator"]))
+            continue
+        # lane fault-arms (2026-12-09): a META's case is made from its nested base (split_cases "nested"): the base
+        # built first, handed to the builder by reference (the core clones it), dropped after the build
+        make = ["            let mut m = mojolearn::%s::builder().build()?;" % e["name"]]
+        if nested is not None:
+            make = ["            let base = mojolearn::%s::builder().build()?;" % nested["estimator"],
+                    "            let mut m = mojolearn::%s::builder().%s(&base).build()?;" % (
+                        e["name"], rust_ident(nested["param"], "param %s" % nested["param"])),
+                    "            drop(base);"]
         fn = rust_ident(m["public"], "method %s" % m["public"]) + "_outputs"
         rows, cols, t = int(c["rows"]), int(c["cols"]), int(c["outputs"])
         what = rust_str("%s.%s" % (c["estimator"], c["method"]))
@@ -2970,8 +2983,7 @@ def split_cases_rs(conformance, estimators):
                     str(int(k)) for k in c["counts"])),
                 "        let run = || -> mojolearn::Result<Vec<String>> {",
                 "            let mut bad = Vec::new();",
-                "            let xv = mojolearn::MatrixView::new(&x, %d, %d)?;" % (rows, cols),
-                "            let mut m = mojolearn::%s::builder().build()?;" % e["name"],
+                "            let xv = mojolearn::MatrixView::new(&x, %d, %d)?;" % (rows, cols)] + make + [
                 "            m.fit(xv, mojolearn::MatrixView::new(&y, %d, %d)?)?;" % (rows, t),
                 "            let parts = m.%s(xv)?;" % fn,
                 # (the SPLIT rule: the one-array form refuses a fit of several outputs, naming this method)
@@ -2985,14 +2997,18 @@ def split_cases_rs(conformance, estimators):
                 "                if p.rows() != %d || Some(&p.cols()) != counts.get(j) {" % rows,
                 "                    bad.push(format!(\"{what}: part {j} is {} x {}\", p.rows(), p.cols()));",
                 "                }",
-                "            }",
-                "            let mut one = mojolearn::%s::builder().build()?;" % e["name"],
-                "            one.fit(xv, &first[..])?;",
-                "            let whole = one.%s(xv)?;" % fn,
-                "            if whole.len() != 1 || whole.whole().rows() != %d || whole.whole().cols() != counts[0] {" % rows,
-                "                bad.push(format!(\"{what}: one output gives {} parts\", whole.len()));",
-                "            }",
-                "            Ok(bad)",
+                "            }"]
+        if c.get("whole", True):
+            out += ["            let mut one = mojolearn::%s::builder().build()?;" % e["name"],
+                    "            one.fit(xv, &first[..])?;",
+                    "            let whole = one.%s(xv)?;" % fn,
+                    "            if whole.len() != 1 || whole.whole().rows() != %d || whole.whole().cols() != counts[0] {"
+                    % rows,
+                    "                bad.push(format!(\"{what}: one output gives {} parts\", whole.len()));",
+                    "            }"]
+        else:
+            out += ["            let _ = &first;  // (a META fits a 2-D label matrix only: no one-output answer)"]
+        out += ["            Ok(bad)",
                 "        };",
                 "        match run() {",
                 "            Ok(bad) => failures.extend(bad),",

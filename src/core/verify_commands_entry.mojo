@@ -25,6 +25,7 @@ public function per old `python -m mojolearn` verify subcommand that was not yet
   16  conformance_export          conformance export                                  core/verify_conformance.mojo
   17  conformance_validate        conformance validate                                core/verify_conformance.mojo
   18  conformance_diff            conformance diff                                    core/verify_conformance.mojo
+  19  verify_show_paths           verify --show-paths [LANE] / --from DOC             core/verify_documents.mojo
 
 Each answers ONE JSON text (the form of verify_recipe's): {"lines": the old command's printed lines, "exit": its exit
 code, "report": its report or null}; an adapter's CLI prints the lines and exits with the code (the WIRING's template
@@ -45,7 +46,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.verify_documents import (
     verify_lanes, verify_tamper_test, verify_cross_check, verify_compare, verify_commitment, verify_challenge,
-    verify_report, verify_env, verify_check_fixture, verify_install_reference, verify_identity,
+    verify_report, verify_env, verify_check_fixture, verify_install_reference, verify_identity, verify_show_paths,
 )
 # lane split-build round 2: through core/seam_lm_verify.mojo (inlined direct calls in the single library; the language
 # unit's entry in a split build)
@@ -54,7 +55,7 @@ from core.verify_profiles import verify_graph, verify_program_profile
 from core.verify_conformance import conformance_export, conformance_validate, conformance_diff
 
 comptime VERIFY_COMMANDS_ABI = "mojolearn.verify_commands.v1"
-comptime VERIFY_COMMANDS_OPERATION_COUNT = 19
+comptime VERIFY_COMMANDS_OPERATION_COUNT = 20
 comptime VERIFY_COMMANDS_ADDRESSES = 7
 comptime VERIFY_COMMANDS_INTS = 13
 comptime VERIFY_COMMANDS_FLOATS = 0
@@ -62,7 +63,7 @@ comptime VERIFY_COMMANDS_FLOATS = 0
 #: uses (`<STEM>_OPERATIONS = "code name param;..."`, one line; hand-numbers 2026-12-08: it was a multi-line
 #: `VERIFY_COMMANDS_OPERATIONS_TEXT` no reader parsed, so the table's codes were read from the word counts beside the
 #: count; no code changed, the count 19 was right).
-comptime VERIFY_COMMANDS_OPERATIONS = "0 verify_lanes -;1 verify_tamper_test -;2 verify_cross_check -;3 verify_compare -;4 verify_commitment -;5 verify_challenge -;6 verify_report -;7 verify_env -;8 verify_check_fixture -;9 verify_install_reference -;10 verify_identity -;11 verify_generation -;12 verify_causal_lm -;13 verify_graph -;14 verify_distributed_program -;15 verify_partitioned_program -;16 conformance_export -;17 conformance_validate -;18 conformance_diff -"
+comptime VERIFY_COMMANDS_OPERATIONS = "0 verify_lanes -;1 verify_tamper_test -;2 verify_cross_check -;3 verify_compare -;4 verify_commitment -;5 verify_challenge -;6 verify_report -;7 verify_env -;8 verify_check_fixture -;9 verify_install_reference -;10 verify_identity -;11 verify_generation -;12 verify_causal_lm -;13 verify_graph -;14 verify_distributed_program -;15 verify_partitioned_program -;16 conformance_export -;17 conformance_validate -;18 conformance_diff -;19 verify_show_paths -"
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -133,6 +134,8 @@ def _run(operation: Int, a: _IntP, q: _IntP) raises -> String:
         return conformance_validate(t1, t2)
     if operation == 18:
         return conformance_diff(t1, t2, i7 != 0, i8 != 0)
+    if operation == 19:
+        return verify_show_paths(t1, t2, t3, as_json)
     raise Error("RuntimeError: unknown verify_commands operation " + String(operation))
 
 

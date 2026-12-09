@@ -317,7 +317,12 @@ answers the whole rows x k array. -/
 def testSplit (s : SplitCase) : IO Unit := do
   let X := NDArray.ofFloatArray ⟨s.x⟩ #[s.rows, s.cols]
   let Y := NDArray.ofFloatArray ⟨s.y⟩ #[s.rows, s.outputs]
-  let m ← Estimator.make s.estimator
+  -- lane fault-arms (2026-12-09): a META made from a nested base (MultiOutputClassifier estimator := ...): the base
+  -- made with its defaults and handed over (the core clones it at construction)
+  let args : Array (String × Value) ← if s.nested.isEmpty then pure #[] else do
+    let base ← Estimator.make s.nested
+    pure #[(s.nestedParam, Value.estimator base)]
+  let m ← Estimator.make s.estimator args
   m.fit X (some Y)
   let answer ← m.call s.method (some X)
   let cut ← Runtime.split m answer s.countsAttribute
@@ -330,6 +335,7 @@ def testSplit (s : SplitCase) : IO Unit := do
       | .array p => p.shape
       | _ => #[]
     check (shape == #[s.rows, s.counts[j]!]) s!"{s.estimator}.{s.method}: part {j} is {shape}"
+  if !s.whole then return  -- a META fits a 2-D label matrix only: no one-output answer to compare
   let first := NDArray.ofFloatArray ⟨(Array.range s.rows).map fun i => s.y[i * s.outputs]!⟩ #[s.rows]
   let one ← Estimator.make s.estimator
   one.fit X (some first)

@@ -32,6 +32,8 @@ outcome, digest and reference, the counts, the verdict and the exit code) and ru
   verify_install_reference the old `install-reference`: a produced (CPU column) and a confirming document, refused for
                       anything dishonest (another schema, version or mode, a GPU column first, a divergent pair, a
                       failing lane), written as the record file `tools/ops/gen_verify_table.py --record` reads
+  verify_show_paths   the old --show-paths [LANE] / --from DOC (lane fault-arms, 2026-12-09): each lane's activity
+                      record (launches, bytes, host tasks), saved in the document's cells and read back from one
   verify_identity     the old `identity`: the selected lanes run `repeats` times (UNSTABLE when a lane moves), the
                       local column kept (`keep`), --check resolving the table and its references and running nothing
 
@@ -56,6 +58,9 @@ from core.core_verify import (
 # sub-lane split-verify: the lane's input bytes are built by the table that holds the lane (`lane_input_bytes`), its
 # reference read from the front's index; the outcome is core/split_verify.mojo's (moved from core/core_verify.mojo)
 from core.core_verify import verify_lane_input
+# lane fault-arms (2026-12-09): the recorded run (each lane between activity_begin and activity_end), for
+# `verify_show_paths`
+from core.core_verify import _outcomes_recorded
 from core.split_verify import VerifyOutcome
 from core.verify_types import (
     VERIFY_FLAG_TAMPER, VERIFY_KIND_FUNCTION, VERIFY_OUTCOME_MATCHED, VERIFY_OUTCOME_DIFFERS, VERIFY_OUTCOME_OWED,
@@ -368,6 +373,11 @@ def evidence_document(r: VerifyRun) raises -> String:
         # lane fixtures-fast round 2: the lane's wall time (VerifyOutcome.ns); never in the commitment (`commitment_of`
         # names its fields) nor in a comparison
         json_put(doc, cell, String("ns"), json_add_int(doc, r.outcomes[i].ns))
+        # lane fault-arms (2026-12-09; property rows 37, 39, 40): the lane's ACTIVITY RECORD (launches, bytes, host
+        # tasks: core/launch_log.mojo, as JSON text) when the run asked for it (`verify_show_paths`); a plain run's
+        # cells have none and stay as they were. Never in the commitment (`commitment_of` names its fields)
+        if r.outcomes[i].activity.byte_length() > 0:
+            json_put(doc, cell, String("activity"), json_add_string(doc, r.outcomes[i].activity))
         json_push(doc, cells, cell)
     json_put(doc, root, String("cells"), cells)
     var c = _counts_of(r)
@@ -472,6 +482,56 @@ def verify_lanes(lanes_text: String, profile: String, quick: Bool, repeats: Int,
             lines.append(text)
         else:
             lines = _run_lines(r, smoke)
+        return _answer(lines, v[1], text)
+    except error:
+        return _refusal_answer(error)
+
+
+def verify_show_paths(lanes_text: String, out_path: String, from_path: String, as_json: Bool) raises -> String:
+    """THE ACTIVITY RECORD PER LANE (lane fault-arms, 2026-12-09; property rows 37, 39, 40: the old `verify --show-paths
+    [LANE]` / `--from DOC`, `_verify_all.paths_sample`, `bindings/mojolearn/_verify_paths.py` at 838ad63a2e): what this
+    column did for each lane. With `from_path` (the old --from): a saved evidence document's records printed, one line
+    per cell that holds one, nothing run (exit 0; 4, cannot judge, when it holds none). Else the lanes named ("" every
+    lane) run ONE AFTER ANOTHER with the record on (core/core_verify.mojo `_outcomes_recorded`: the record is
+    process-wide, so this run is serial by nature of what it measures), the evidence document written to `out_path`
+    with each cell's record (`evidence_document` "activity"), and one line per lane: its outcome and its record. Exit:
+    the run's verdict. Verification tool, once per call."""
+    try:
+        var lines = List[String]()
+        if from_path.byte_length() > 0:
+            var doc = JsonDoc()
+            var root = _parse_document(_read_text(from_path), doc, String("the document"))
+            var cells = json_member(doc, root, String("cells"))
+            var held = 0
+            for i in range(json_count(doc, cells)):  # small-loop(the document's cells)
+                var c = json_item(doc, cells, i)
+                var record = json_string(doc, json_member(doc, c, String("activity")))
+                if record.byte_length() == 0:
+                    continue
+                held += 1
+                lines.append(json_string(doc, json_member(doc, c, String("lane"))) + "  "
+                    + json_string(doc, json_member(doc, c, String("outcome"))) + "  " + record)
+            if held == 0:
+                lines.append(_WORDS + from_path + " holds no activity record (write one with verify_show_paths)")
+                return _answer(lines, EXIT_CANNOT_RUN, String(""))
+            return _answer(lines, EXIT_VERIFIED, String(""))
+        var r = VerifyRun()
+        r.requested = _csv(lanes_text)
+        r.lanes = verify_select(r.requested, String(""), False, r.units)
+        r.outcomes = _outcomes_recorded(r.lanes, False)
+        var text = evidence_document(r)
+        if out_path.byte_length() > 0:
+            _write_text(out_path, text)
+        var v = verdict_of(_counts_of(r))
+        if as_json:
+            lines.append(text)
+        else:
+            lines.append(_env_line())
+            var lane_names = verify_lane_names()
+            for i in range(len(r.lanes)):  # small-loop(the run's lanes)
+                lines.append(lane_names[r.lanes[i]] + "  " + outcome_word(r.outcomes[i].outcome) + "  "
+                    + r.outcomes[i].activity)
+            lines.append(String("VERDICT: ") + v[0])
         return _answer(lines, v[1], text)
     except error:
         return _refusal_answer(error)

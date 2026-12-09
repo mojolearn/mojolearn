@@ -156,6 +156,7 @@ from core.native_posix_transport_run import posix_close
 from core.verify_types import VERIFY_ARRAY_REF
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 from core.member_host_params import member_host_set_params
+from core.member_host_params import member_host_param_value, member_host_param_names  # lane fault-arms: `_params_digest`
 from core.member_state_ops import member_state_hold_callers
 from core.member_schema_types import SCHEMA_ARRAY_INOUT, SCHEMA_VALUE_FLOAT
 from core.verify_scratch import verify_scratch_dir
@@ -168,6 +169,8 @@ from std.os.path import isdir
 # lane verify-in-core round 3 (sub-lane P3): CSR arrays (the C library's sparse descriptor), function and make calls
 # inside the calls form, several digested calls, element picks, and the per-lane activity record
 from core.verify_types import VERIFY_ARRAY_CSR, VERIFY_CSR_HEAD, VERIFY_FLAG_ACTIVITY
+from core.verify_types import VERIFY_REF_LANE  # lane fault-arms: a call value naming the lane's own state
+from std.collections.string import atof  # lane fault-arms: `_json_dict_values` reads a JSON number's token
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE, MEMBER_SPARSE_CSR, MEMBER_SPARSE_WORDS
 from core.launch_log import activity_begin, activity_end
 from core.runtime_fn_entry import runtime_activity_json
@@ -1042,14 +1045,23 @@ def _attribute_values(mut values: List[SchemaValue], held: List[Int], lane: Veri
             at = values[v].text.find(_ATTRIBUTE_MARK)
 
 
-def _ref_value(r: VerifyRef, held: List[Int]) raises -> SchemaValue:
+def _ref_value(r: VerifyRef, held: List[Int], lane_handle: Int = 0) raises -> SchemaValue:
     """An ESTIMATOR / ESTIMATOR_LIST value naming states the lane made earlier (`held`: their handles in make order),
     as the C library decodes MOJOLEARN_VALUE_ESTIMATOR / _LIST (capi `_c_named`: the handles, the list's names, each
-    handle resolved once by `member_state_nested_of`). Once per reference of a construction (lane VERIFY-COVER)."""
+    handle resolved once by `member_state_nested_of`). Once per reference of a construction (lane VERIFY-COVER).
+    lane fault-arms (2026-12-09): an index VERIFY_REF_LANE names the lane's own state, `lane_handle` (a CALL's value
+    only: `_run_lane_call` passes it; a construction passes none, 0, and such a reference is refused in words)."""
     var handles = List[Int64](capacity=len(r.makes))
     var nested = List[SchemaNested](capacity=len(r.makes))
     for k in range(len(r.makes)):  # small-loop(the handles of one value: a few)
         var at = r.makes[k]
+        if at == VERIFY_REF_LANE:
+            if lane_handle <= 0:
+                raise Error("RuntimeError: " + _WORDS + r.param + " names the lane's own state where there is none"
+                    + " (a construction, or a lane without a state)")
+            handles.append(Int64(lane_handle))
+            nested.append(member_state_nested_of(Int64(lane_handle)))
+            continue
         if at < 0 or at >= len(held):
             raise Error("RuntimeError: " + _WORDS + r.param + " names make " + String(at) + " of "
                 + String(len(held)) + ": run python3 tools/ops/gen_verify_table.py")
@@ -1428,7 +1440,7 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
     var values = _scratch_values(vc.values)  # lm1b W-V2 (leftovers2): a "{verify_dir}" text names a scratch file
     for r in range(len(vc.refs)):  # small-loop(the call's made-state values: a few)
         keys.append(vc.refs[r].param.copy())
-        values.append(_ref_value(vc.refs[r], held))
+        values.append(_ref_value(vc.refs[r], held, handle))  # lane fault-arms: "lane" the lane's own state
     for s in range(len(vc.ref_keys)):  # small-loop(the call's values naming earlier products)
         var r = vc.ref_calls[s]
         if r < 0 or r >= len(outs) or outs[r] == 0:
@@ -1437,6 +1449,8 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         _append_product(keys, values, vc.ref_keys[s], outs[r])
     if len(vc.array_ref_calls) > 0:
         _dict_refs(lane, c, fields, keys, values)  # WIRING fix-neural W1: "*dict" refs as one DICT value
+    if len(vc.json_dict_keys) > 0:
+        _json_dict_values(lane, c, fields, outs, keys, values)  # lane fault-arms: a kept JSON object as a DICT value
     if vc.function.byte_length() > 0 or vc.make.byte_length() > 0:
         # lane verify-in-core round 3 (sub-lane P3): THE FUNCTION CALL (VerifyCall.function: lowbit.pack between a
         # block's calls, set_numeric_profile around one) and THE MAKE CALL (VerifyCall.make: a construction after the
@@ -1618,6 +1632,56 @@ def _dict_refs(lane: VerifyLane, c: Int, fields: List[ResultArray], mut keys: Li
             d.numbers.append(_scalar_f64(f))
         keys.append(vc.arrays[j].key.copy())
         values.append(d^)
+
+
+def _json_dict_values(lane: VerifyLane, c: Int, fields: List[ResultArray], outs: List[Int], mut keys: List[String],
+                      mut values: List[SchemaValue]) raises:
+    """lane fault-arms (2026-12-09; VerifyCall.json_dict_keys): each JSON DICT value of call `c`, appended to the call's
+    `keys` / `values`: the JSON object in the kept TEXT field <product>:<field> (an earlier call's RESULT, kept by its
+    `keep_result`), every NUMBER member as float64 from its token, each remapped member as the product of the call
+    its remap names (a tensor id of this lane's other session). A field that was not kept, a text that is no JSON
+    object, a remap naming no member, and a remapped product that is no tensor id (0, or a state: negative) are each
+    refused in words: the lane must fail, never load a half state. Only a call with such a value pays it (one len()
+    per call for every other call); once per such call."""
+    ref vc = lane.calls[c]
+    for d in range(len(vc.json_dict_keys)):  # small-loop(the call's JSON dict values: one)
+        var want = String(vc.json_dict_calls[d]) + ":" + vc.json_dict_fields[d]
+        var doc = JsonDoc()
+        var root = _json_pick_root(lane, c, fields, want, doc)  # refuses a field not kept, or no JSON object
+        var dv = SchemaValue(SCHEMA_VALUE_DICT, 0.0, String(""))
+        var used = 0
+        var wanted = 0
+        for r in range(len(vc.json_remap_of)):  # small-loop(the value's remaps: two)
+            if vc.json_remap_of[r] == d:
+                wanted += 1
+        for m in range(len(doc.names[root])):  # small-loop(the object's members: a handful)
+            var name = doc.names[root][m].copy()
+            var node = doc.kids[root][m]
+            var remapped = -1
+            for r in range(len(vc.json_remap_names)):  # small-loop(the value's remaps: two)
+                if vc.json_remap_of[r] == d and vc.json_remap_names[r] == name:
+                    remapped = r
+                    break
+            if remapped >= 0:
+                var p = vc.json_remap_calls[remapped]
+                if p < 0 or p >= len(outs) or outs[p] <= 0:
+                    raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " remaps member "
+                        + name + " to product " + String(p) + ", which is no tensor id")
+                dv.keys.append(name)
+                dv.numbers.append(Float64(outs[p]))
+                used += 1
+            elif json_kind(doc, node) == JSON_NUMBER:
+                dv.keys.append(name)
+                dv.numbers.append(atof(doc.text[node]))
+        # audit fault-arms: an object with no number member would pass an empty DICT (verify must be able to fail)
+        if len(dv.keys) == 0:
+            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " builds its JSON dict value"
+                + " from field " + vc.json_dict_fields[d] + ", which holds no number member")
+        if used != wanted:
+            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " remaps a member the JSON object"
+                + " in field " + vc.json_dict_fields[d] + " does not hold")
+        keys.append(vc.json_dict_keys[d].copy())
+        values.append(dv^)
 
 
 def _scalar_f64(f: ResultArray) -> Float64:
@@ -2870,6 +2934,37 @@ def _file_digest_diff(want: MemberFileDigest, got: MemberFileDigest) -> String:
     return text^
 
 
+def _params_digest(lane: VerifyLane, entry: MemberStatePtr, digest: String) raises -> String:
+    """lane fault-arms (2026-12-09; VerifyLane.param_reads, the old get_params lanes' read part): the lane's digest
+    joined with what get_params answers for its state, read through the C library's own bodies
+    (core/member_host_params.mojo `member_host_param_value` for each named read: its kind, exact integer, float64
+    word, text and elements; `member_host_param_names` (deep False) for "*": the names in order), then hashed. A
+    nested state's handle differs per run, so of a handle only the count is read. A read refused (an unknown name)
+    refuses the lane. Once per such lane run, after its fit; a few names."""
+    var text = digest.copy()
+    for k in range(len(lane.param_reads)):  # small-loop(the lane's named reads: a few)
+        ref name = lane.param_reads[k]
+        if name == "*":
+            var names = member_host_param_names(entry[].record, False)
+            text += "\n*" + String(len(names))
+            for j in range(len(names)):  # small-loop(the class's parameter names: tens)
+                text += "\n" + names[j]
+            continue
+        var v = member_host_param_value(entry[].record, name)
+        text += ("\n" + name + "=" + String(v.kind) + ":" + String(v.integer) + ":"
+                 + String(bitcast[DType.uint64](v.number)) + ":" + v.text + ":" + String(v.cols) + ":"
+                 + String(len(v.handles)))
+        for j in range(len(v.numbers)):  # small-loop(the value's elements: a few)
+            text += "," + String(bitcast[DType.uint64](v.numbers[j]))
+        for j in range(len(v.exact)):  # small-loop(the value's exact integers: a few)
+            text += ";" + String(v.exact[j])
+        for j in range(len(v.keys)):  # small-loop(the value's keys: a few)
+            text += "|" + v.keys[j]
+        for j in range(len(v.texts)):  # small-loop(the value's texts: a few; audit fault-arms: a list of str)
+            text += "#" + v.texts[j]
+    return sha256_hex_text(text)
+
+
 def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
     """One estimator lane's digest (module note), its state (and its earlier makes) freed on every path. `made`: the
     lane's state already made by `_estimator_state` and not yet fitted (the pool's GIL_FREE probe hands it over: lane
@@ -2900,6 +2995,9 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> Strin
         digest = _fixture_fit_digest(member_state_at(family, handle), index, lane, fx, tamper, handle, held)
         if lane.roundtrip:
             _roundtrip_check(lane, member_state_at(family, handle))  # lane verify-in-core: the old `model` part
+        if len(lane.param_reads) > 0:
+            # lane fault-arms: the old get_params lanes' read part (VerifyLane.param_reads); one length test elsewhere
+            digest = _params_digest(lane, member_state_at(family, handle), digest)
     except error:
         try:
             member_state_free(family, handle)

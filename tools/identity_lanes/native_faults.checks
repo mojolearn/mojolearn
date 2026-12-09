@@ -787,6 +787,11 @@ checks/native_tests/misca_check.mojo	core/sabotage/misca_learning_units.patch
 # conformity score fewer (both columns: the request's m); SplitConformalRegressor.predict_interval. Caught by
 # test_scr_intervals_are_the_score_order_statistics. Core verify: SplitConformalRegressor's lane (the intervals' digest)
 checks/native_tests/conformal_member_check.mojo	core/sabotage/misca2_conformal_scores.patch
+# coverage-conformal-wrapper (recut by lane fault-arms, 2026-12-09; was a door arm of coverage_sabotage.tsv):
+# conformal/conformal_member.mojo:850 `_scr_conformalize` keeps conformity_scores_ sorted, not in the rows' order (both
+# columns); SplitConformalRegressor.conformalize / conformity_scores_. Caught by
+# test_scr_conformity_scores_keep_the_rows_order. Core verify: none (the intervals read the sorted copy)
+checks/native_tests/conformal_member_check.mojo	conformal/sabotage/wrapper_scores.patch
 # misca2-explain-scales (lane misc-a2): xtrees/explain_member.mojo:346 `_flat_forest` weighs each tree 1 / (n_trees + 1)
 # (both columns: the prepare's scales); TreeExplainer over a forest. Caught by
 # test_tree_shap_values_add_up_to_the_prediction (additivity). Core verify: TreeExplainer's lane (the values' digest)
@@ -1445,3 +1450,24 @@ checks/native_tests/trees_multi_output.mojo	ensemble/sabotage/trees_multi_sum_dr
 # trees-multi-output0-only: the multi-output gain is output 0's single-output gain; the same stump moves
 # C smoke: none (identity.trees-multi.dt-stump)
 checks/native_tests/trees_multi_output.mojo	ensemble/sabotage/trees_multi_output0_only.patch
+# ---- lane fault-arms (2026-12-09), fork F: property rows 37, 39, 40 (the per-lane activity record of verify_show_paths)
+# fa-evidence-activity-key: core/verify_documents.mojo `evidence_document` writes a lane's activity record under
+# "activities": a recorded run's document (verify_show_paths out) and its --from read lose every record; names:
+# verify_show_paths. Caught by verify_commands_check test_show_paths_record. C smoke: none
+checks/native_tests/verify_commands_check.mojo	core/sabotage/fa_evidence_activity_key.patch
+# ---- lane fault-arms (2026-12-09): the checkpoint arms of coverage_sabotage.tsv (coverage-autograd-program_training_
+# in_place_{gpu,cpu}, _source_unbound_{gpu,cpu}) had no catcher once their old lane ops-batch-source-resume was gone (the
+# core lanes identity.ops-batch-source-resume.* write no second shard directory and take no hard link). Their own
+# native check catches each on its column (checks/native_tests/batch_source.mojo unit 1, test_batch_source): in_place
+# fails "the second save wrote into the first checkpoint's file"; source_unbound fails "a resume on same-shaped
+# replacement data must be refused by name". Program.save_training / Session.load_training(source=).
+checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_training_in_place_gpu.patch	# column: gpu
+checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_training_in_place_cpu.patch	# column: cpu
+checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_training_source_unbound_gpu.patch	# column: gpu
+checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_training_source_unbound_cpu.patch	# column: cpu
+# ---- audit of lane fault-arms (2026-12-09): property row 28, the process default numeric profile (numeric_profile /
+# set_numeric_profile). fa-profile-default-ignored: transformer/causal_lm_core.mojo `_profile_code` makes a transformer
+# model's numeric_profile=None 'fixed15_v1' whatever the process default (the dead configuration the audit fixed);
+# names: set_numeric_profile, CausalLM.load / CausalLM(...) with numeric_profile=None. Caught by
+# numeric_profile_default_check test_default_selects_the_profile (the 'fp32_v1' default's model). C smoke: none
+checks/native_tests/numeric_profile_default_check.mojo	transformer/sabotage/fa_profile_default_ignored.patch

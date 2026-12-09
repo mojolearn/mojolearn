@@ -266,10 +266,19 @@ def test_split_outputs(split):
     (rows, k_j) array per output, k_j the core's per-output counts; the parts are the whole answer's columns in turn."""
     X = np.asarray(split["x"], dtype=np.float64).reshape(split["rows"], split["cols"])
     Y = np.asarray(split["y"], dtype=np.float64).reshape(split["rows"], split["outputs"])
-    model = estimator_class(split["estimator"])().fit(X, Y)
+    nested = split.get("nested")
+    if nested is not None:
+        # lane fault-arms (2026-12-09): a META made from a nested base (MultiOutputClassifier(estimator=...)): the base
+        # made first and handed over (the core clones it at construction)
+        param, base_class = nested
+        model = estimator_class(split["estimator"])(**{param: estimator_class(base_class)()}).fit(X, Y)
+    else:
+        model = estimator_class(split["estimator"])().fit(X, Y)
     parts = getattr(model, split["method"])(X)
     assert isinstance(parts, list) and len(parts) == split["outputs"]
     assert [p.shape for p in parts] == [(split["rows"], k) for k in split["counts"]]
+    if not split.get("whole", True):
+        return  # a META fits a 2-D label matrix only: no one-output answer to compare
     # one output: the whole (rows, k) array, no cut
     whole = estimator_class(split["estimator"])().fit(X, Y[:, 0])
     assert getattr(whole, split["method"])(X).shape == (split["rows"], split["counts"][0])

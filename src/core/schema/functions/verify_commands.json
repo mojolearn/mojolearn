@@ -332,6 +332,25 @@
       "texts": [{"param": "bundle", "address": 1, "length": {"int": 1}}, {"param": "report", "address": 2, "length": {"int": 2}}],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "1048576", "count": "result", "doc": "The answer: {lines, exit, report: null}."}],
       "conformance": {"verify_none": "It reads a bundle directory; its could-not-judge answer for a path that is no bundle is a light case in capi/tests/function_conformance_verify_commands.json."}
+    },
+    {
+      "name": "verify_show_paths", "python": "python -m mojolearn verify --show-paths",
+      "note": "lane fault-arms (2026-12-09; property rows 37, 39, 40 of the old verify: --show-paths [LANE] / --from DOC, _verify_all.paths_sample, _verify_paths.py at 838ad63a2e): core/verify_documents.mojo `verify_show_paths`. The lanes run one after another with the activity record on (core/core_verify.mojo `_outcomes_recorded`); the evidence document's cells carry it as \"activity\" (never in the commitment).",
+      "doc": "Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.",
+      "signature": ["lanes", "*", "out", "from_doc", "as_json"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.verify_commands.v1", "operation": 19, "host": "core/verify_commands_entry.mojo verify_commands_fn_entry_v1", "device": "core/verify_commands_entry.mojo verify_commands_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 13, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "lanes", "type": "ignored", "default": null, "kind_texts": ["TypeError: verify_show_paths: lanes is a comma-separated list of lane names (str) or None", "TypeError: verify_show_paths: lanes is a comma-separated list of lane names (str) or None", "TypeError: verify_show_paths: lanes is a comma-separated list of lane names (str) or None", "", ""], "stage": "construct", "value": "str|None", "doc": "The lanes, comma-separated; None runs every lane."},
+        {"name": "out", "type": "ignored", "default": null, "path": "write", "kind_texts": ["TypeError: verify_show_paths: out is a path (str) or None", "TypeError: verify_show_paths: out is a path (str) or None", "TypeError: verify_show_paths: out is a path (str) or None", "", ""], "stage": "construct", "value": "str|None", "doc": "Where to write the evidence document with each lane's record."},
+        {"name": "from_doc", "type": "ignored", "default": null, "path": "read", "kind_texts": ["TypeError: verify_show_paths: from_doc is a path (str) or None", "TypeError: verify_show_paths: from_doc is a path (str) or None", "TypeError: verify_show_paths: from_doc is a path (str) or None", "", ""], "stage": "construct", "value": "str|None", "doc": "A saved evidence document whose records are printed instead of running the lanes."},
+        {"name": "as_json", "type": "truthy", "default": false, "pack": {"int": 11}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Print the evidence document as JSON."}
+      ],
+      "texts": [{"param": "lanes", "address": 1, "length": {"int": 1}}, {"param": "out", "address": 2, "length": {"int": 2}}, {"param": "from_doc", "address": 3, "length": {"int": 3}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16777216", "count": "result", "doc": "The answer: {lines, exit, report: the evidence document or null}."}],
+      "conformance": {"verify_none": "Its record counts this column's launches, bytes and host tasks, which differ by column by design (the record describes the library, not a result), so it has no digest to hold across columns; checks/native_tests/verify_commands_check.mojo test_show_paths_record checks a recorded run's document keeps a record per lane and reads it back."}
     }
   ]
 }

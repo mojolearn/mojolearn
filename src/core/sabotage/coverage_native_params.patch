@@ -1,0 +1,15 @@
+diff --git a/core/member_host_params.mojo b/core/member_host_params.mojo
+--- a/core/member_host_params.mojo
++++ b/core/member_host_params.mojo
+@@ -459,8 +459,9 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRecord, keys: List[String],
+             leaf_of.append(String(given_keys[i][byte=last + 2:]))
+             nested_values.append(given_values[i].copy())
+         else:
+-            plain_keys.append(given_keys[i].copy())
+-            plain_values.append(given_values[i].copy())
++            if i == 0:  # SABOTAGE (coverage-bindings-native_params): every plain assignment after the first is dropped
++                plain_keys.append(given_keys[i].copy())
++                plain_values.append(given_values[i].copy())
+     # the nested settings first, deepest state first (scikit-learn's order: `d[head].set_params(**sub)`, then the
+     # parameter sent again), grouped by path so a nested state takes all its keys in one set_params
+     var done = List[Bool](length=len(path_of), fill=False)

@@ -1,0 +1,11 @@
+--- a/transformer/causal_lm_core.mojo
++++ b/transformer/causal_lm_core.mojo
+@@ -835,7 +835,7 @@
+     var family = np_family_index(kind_name)
+     if row < 0 or family < 0 or not (np_row_computes(row, family) and np_row_default_for(row, family)):
+         return String("fp32_v1")
+-    return key^
++    return String("fixed15_v1")
+ 
+ 
+ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor], weight_format: String,

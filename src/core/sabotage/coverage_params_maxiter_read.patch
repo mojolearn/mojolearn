@@ -1,0 +1,16 @@
+diff --git a/core/member_host_params.mojo b/core/member_host_params.mojo
+--- a/core/member_host_params.mojo
++++ b/core/member_host_params.mojo
+@@ -1035,7 +1035,11 @@ def member_host_param_value(record: MemberSchemaRecord, key: String) raises -> SchemaValue:
+     if record.pending != 0:
+         var waiting = member_state_find(record.pending)
+         return _param_deep(waiting[].record, key)
+-    return _param_deep(record, key)
++    var read = _param_deep(record, key)
++    # SABOTAGE coverage-params-maxiter_read: a maxiter held as the exact int 1000 reads back as 999 (idempotent)
++    if key == "maxiter" and (read.kind == SCHEMA_VALUE_INT or read.kind == SCHEMA_VALUE_FLOAT) and read.number == 1000.0:
++        return SchemaValue(read.kind, 999.0, String(""))
++    return read^
+ 
+ 
+ def _param_deep(record: MemberSchemaRecord, key: String) raises -> SchemaValue:

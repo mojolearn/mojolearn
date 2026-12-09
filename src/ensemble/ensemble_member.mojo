@@ -339,6 +339,15 @@ from core.meta_words import (
     META_KIND_LAST, META_ITERIMP, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_NESTED, META_EXPORT_RELEASE,
     MetaStateView,
 )
+# lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
+# handles' states and copies each fitted state into its unit by the one walk
+from core.member_state_table import member_state_find
+from core.meta_fitted_copy import meta_fitted_copy
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST
+#: lane fault-arms (2026-12-09): the PREDICT query of BaggingClassifier / BaggingRegressor.set_estimators (schema
+#: python_property_setter "estimators_"; core/member_host_door.mojo `member_host_admit_call` hands it under
+#: MEMBER_FAMILY_QUERY with the estimator list in call.values). No other META query uses this number.
+comptime META_QUERY_SET_ESTIMATORS = 40
 comptime META_BLOCK_WIDTHS = MEMBER_BLOCK_FAMILY + 1
 #: Calibrated: the pairs' words (`meta_cal_words`), float64 1 x count.
 comptime META_BLOCK_CAL = MEMBER_BLOCK_FAMILY + 2
@@ -7942,6 +7951,12 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         # THE ITERATIVEIMPUTER KIND: its own FIT and TRANSFORM (X read where the door read it: never gathered here)
         _iterimp(slot, call, operation)
         return 0
+    if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and call[].block == META_QUERY_SET_ESTIMATORS):
+        # lane fault-arms (2026-12-09): Bagging*.estimators_ = [...] (one compare per query call; never on a fit or a
+        # plain predict, which carry no MEMBER_FAMILY_QUERY)
+        _set_bag_estimators(slot, call)
+        return 0
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
         if call[].fit_output == MEMBER_OP_TRANSFORM and _transforms(slot[].kind):
@@ -7959,6 +7974,67 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
     else:
         _operate(slot, call, operation)
     return 0
+
+
+def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
+    """BaggingClassifier / BaggingRegressor `estimators_ = value` (lane fault-arms, 2026-12-09; the old package's
+    setter, bindings/mojolearn/_trees_bagging.py:59 at e8b04101e1^, `_OP.trees_bagging_members_set`): `value` is a
+    list of fitted estimator handles, one per member; each one's fitted state is copied (core/meta_fitted_copy.mojo
+    `meta_fitted_copy`, the walk estimators_' read clones with) into a NEW state of that member's plan, and only when
+    every copy succeeded the old member states are freed and replaced, so a refusal leaves the bag as it was. The
+    given handles stay the caller's (read, never kept). The members' draws (rows, features, held classes) are kept: a
+    member replaced is read on its drawn features, as scikit-learn reads `estimators_features_` beside
+    `estimators_`. Refused: an unfitted bag; THE BATCHED ROUTE (its one forest, as estimators_' read refuses); a
+    count other than the members'; a handle of another family than its member's. Once per assignment."""
+    _fitted(slot)
+    var name = _name(slot[].kind)
+    if not _bag_kind(slot[].kind):
+        raise Error("AttributeError: '" + name + "' object has no attribute setter 'estimators_'")
+    if slot[].batched:
+        raise Error("NotImplementedError: mojolearn core C API: " + name + ".estimators_ of THE BATCHED ROUTE is not "
+            + "set yet (its one forest holds every member tree); bootstrap_features=True or a max_features below 1.0 "
+            + "fits the members one by one")
+    if call[].value_count < 1 or call[].values == 0:
+        raise Error("TypeError: " + name + ".estimators_ must be a list of fitted estimators")
+    ref v = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values)[]
+    if v.kind != SCHEMA_VALUE_ESTIMATOR_LIST and v.kind != SCHEMA_VALUE_ESTIMATOR:
+        raise Error("TypeError: " + name + ".estimators_ must be a list of fitted estimators")
+    var count = len(slot[].states)
+    if len(v.handles) != count:
+        raise Error("ValueError: " + name + ".estimators_ must hold " + String(count) + " estimators (one per "
+            + "member), got " + String(len(v.handles)))
+    # admission before any copy: every handle live and of its member's family
+    for u in range(count):  # driver-loop: over the members (their given handles, read)
+        var given = member_state_find(Int(v.handles[u]))
+        if given[].family != slot[].plans[u].family or given[].plan.kind != slot[].plans[u].kind:
+            raise Error("TypeError: " + name + ".estimators_[" + String(u) + "] is not an estimator of its member's "
+                + "kind")
+        # audit fault-arms (2026-12-09): predict maps a member's probability columns through its held classes
+        # (`unit_held[u]` as class_cols): a given classifier with another class count would index past that list
+        if (u < len(slot[].unit_held) and len(slot[].unit_held[u]) > 0 and len(given[].record.labels) > 0
+                and given[].record.labels[0].count() != len(slot[].unit_held[u])):
+            raise Error("ValueError: " + name + ".estimators_[" + String(u) + "] has "
+                + String(given[].record.labels[0].count()) + " classes, its member holds "
+                + String(len(slot[].unit_held[u])))
+    var fresh = List[Int](capacity=count)
+    try:
+        for u in range(count):  # driver-loop: over the members (one copy of each given fitted state)
+            var given = member_state_find(Int(v.handles[u]))
+            var made = member_new(slot[].plans[u])
+            fresh.append(made.state)
+            meta_fitted_copy(given[].plan, given[].state, slot[].plans[u], made.state)
+    except error:
+        for u in range(len(fresh)):  # driver-loop: over the copies made so far (each freed)
+            var free = MemberCall(slot[].plans[u].route, fresh[u])
+            member_free(slot[].plans[u], free)
+        raise error^
+    for u in range(count):  # driver-loop: over the members (the old state freed, the copy in its place)
+        if slot[].states[u] != 0:
+            var old = MemberCall(slot[].plans[u].route, slot[].states[u])
+            member_free(slot[].plans[u], old)
+        slot[].states[u] = fresh[u]
+        if u < len(slot[].state_words):
+            slot[].state_words[u] = Int64(fresh[u])
 
 
 def _operate_gathered(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:

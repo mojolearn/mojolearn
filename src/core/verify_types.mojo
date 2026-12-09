@@ -148,6 +148,11 @@ comptime VERIFY_FILL_NN3_RAMP = 1
 #: VerifyCall.on: the lane's own state; k >= 0 make k (contract B7, the generator's spelling; lane wire-core2: was
 #: -2 - k, with k >= 0 a state an earlier call made, which B7 writes as a make's `on_make` instead).
 comptime VERIFY_ON_LANE = -1
+#: lane fault-arms (2026-12-09; the old batch_source.py:ops-batch-source-resume): a call's VerifyRef whose `makes` holds
+#: this index names THE LANE'S OWN STATE (the generator's {"key", "ref": "lane"}): a BatchSource lane's shard source
+#: handed to Program.fit(source=), Program.save_training(source=) and Session.load_training(source=) of a make's
+#: session (core/verify_run.mojo `_ref_value`). Never a make's index (those are >= 0).
+comptime VERIFY_REF_LANE = -1
 #: lane leftovers3: in a loopback peer's TEXT values (VerifyLane.peer), the port the lane's listening call bound
 comptime VERIFY_PORT_MARK = "{verify_port}"
 #: lane verify-in-core round 2 (sub-lane P): a VerifyArray of a call that is AN EARLIER CALL'S OUTPUT (its dtype word):
@@ -238,6 +243,21 @@ struct VerifyCall(Copyable, Movable):
     # through this FIT method of its class on the lane's fixture (`_fixture_fit` with that method's inputs: an MCMC's
     # run reads none, a ParticleFilter's filter one feature), as a lane's make with "fit" is. Written from "fit".
     var make_fit: String
+    # lane fault-arms (2026-12-09; the load_optimizer_state round trip, the old tape_optimizer's load_optimizer_state):
+    # THE JSON DICT VALUES. Value `json_dict_keys[d]` is a DICT built from the JSON object in TEXT field
+    # `json_dict_fields[d]` of the RESULT of the earlier call whose product index is `json_dict_calls[d]` (kept by the
+    # run: that call's `keep_result`): every NUMBER member as float64, read from its token (Session.optimizer_state's
+    # step and bias-correction powers), except each member `json_remap_names[r]` (with `json_remap_of[r] == d`), which
+    # takes the product of call `json_remap_calls[r]` instead (a buffer's tensor id in ANOTHER session: the moments
+    # copied into a fresh session). A remap naming no member of the object refuses the call in words (core/verify_run.mojo
+    # `_json_dict_values`). Written by the generator from a call value {"key", "json_dict": "$name", "field", "remap":
+    # {member: "$name"}}. Empty for every other call (one len() per call).
+    var json_dict_keys: List[String]
+    var json_dict_calls: List[Int]
+    var json_dict_fields: List[String]
+    var json_remap_of: List[Int]
+    var json_remap_names: List[String]
+    var json_remap_calls: List[Int]
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -259,6 +279,12 @@ struct VerifyCall(Copyable, Movable):
         self.function = String("")  # lane verify-in-core round 3: "" a method call (every call before)
         self.make = String("")
         self.make_fit = String("")
+        self.json_dict_keys = List[String]()  # lane fault-arms: none (every call before)
+        self.json_dict_calls = List[Int]()
+        self.json_dict_fields = List[String]()
+        self.json_remap_of = List[Int]()
+        self.json_remap_names = List[String]()
+        self.json_remap_calls = List[Int]()
 
 
 struct VerifyLane(Movable):
@@ -433,6 +459,12 @@ struct VerifyLane(Movable):
     # lane verify-in-core round 2 (the old optim-io-capability lane): the lane's expect_refusal is the CPU column's; a
     # GPU column (which serves what the CPU library refuses) reports NOT_ON_COLUMN. Written from "refusal_column": "cpu".
     var refusal_cpu_only: Bool
+    # lane fault-arms (2026-12-09; the old get_params lanes' read part, bindings/params_metadata_native_door.mojo
+    # `_read_inner` and the family doors' get_params): after the lane's digest, get_params()[name] of the lane's state
+    # for each name (the C library's mojolearn_estimator_get_param body, core/member_host_params.mojo
+    # `member_host_param_value`), "*" its parameter names (`member_host_param_names`, deep False); their text joins the
+    # digest (core/verify_run.mojo `_params_digest`). Written from a lane's "params"; empty for every other lane.
+    var param_reads: List[String]
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -500,6 +532,7 @@ struct VerifyLane(Movable):
         self.set_values = List[SchemaValue]()
         self.set_after_fit = False
         self.refusal_cpu_only = False
+        self.param_reads = List[String]()  # lane fault-arms: empty, no allocation, for every other lane
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard

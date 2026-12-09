@@ -1,0 +1,12 @@
+diff --git a/core/member_host_params.mojo b/core/member_host_params.mojo
+--- a/core/member_host_params.mojo
++++ b/core/member_host_params.mojo
+@@ -1205,6 +1205,8 @@ def member_host_param_names(record: MemberSchemaRecord, deep: Bool) raises -> List[String]:
+         except:
+             continue  # a nested state freed by its caller: its own keys are not there to answer
+         _push_reversed(level_text, level_handle, stack_text, stack_handle)
++    if len(out) > 0:
++        _ = out.pop()  # SABOTAGE arms-e-seqmc-get-params-drop: the last name is left out of get_params
+     return out^
+ 
+ 

@@ -7157,7 +7157,10 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # fitted through that method on its own arrays (raw labels, a 2-D indicator, targets) instead of its
                # fixture, the fit output (else the fitted state) digested (core VerifyLane.fit_arrays / fit_dst_shape /
                # fit_dst_dtype, core/core_verify.mojo `_own_fit_digest`)
-               "fit_output"}
+               "fit_output",
+               # lane fault-arms (2026-12-09): the names whose get_params value (or "*": the parameter names) joins the
+               # lane's digest (core VerifyLane.param_reads, core/verify_run.mojo `_params_digest`)
+               "params"}
 VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
                     # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
@@ -7202,6 +7205,12 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      # CSR case array {"key", "dtype": F32 | F64, "csr": {"rows", "cols", "data", "indices", "indptr"},
                      # "index": I32 | I64}
                      "function", "make",
+                     # lane fault-arms (2026-12-09), in the existing "values": {"key", "ref": "lane"} the lane's OWN
+                     # state as an estimator value (core VERIFY_REF_LANE: a BatchSource lane's source to a make's
+                     # Program.fit / save_training / Session.load_training), and {"key", "json_dict": "$name", "field",
+                     # "remap": {member: "$name"}} a DICT from an earlier call's JSON object (core
+                     # VerifyCall.json_dict_keys: Session.optimizer_state's answer, its buffer ids remapped to tensors
+                     # of another session, to Session.load_optimizer_state)
                      # a make call's "fit": the FIT method of its class run on the lane's fixture right after the
                      # construction (core VerifyCall.make_fit: an MCMC's run over a UserModel the calls saved)
                      "fit"}
@@ -7456,7 +7465,18 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
         for v in c.get("values", []) if isinstance(c.get("values", []), list) else [None]:
             if not isinstance(v, dict) or "key" not in v:
                 problem(w, "values are function-case values {key, kind, ...} or {key, ref} or {key, refs}")
-            elif "ref" in v and not (v["ref"] in seen or re.match(r"^make:\d+$", str(v["ref"]))):
+            elif "json_dict" in v:
+                # lane fault-arms (2026-12-09): {"key", "json_dict": an earlier call's "as", "field": its RESULT's TEXT
+                # field holding a JSON object, "remap": {member: an earlier call's "as"}} (core VerifyCall.json_dict_keys)
+                rm = v.get("remap", {})
+                if set(v) - {"key", "json_dict", "field", "remap"} or v["json_dict"] not in seen \
+                        or not isinstance(v.get("field"), str) or not v["field"] or not isinstance(rm, dict) \
+                        or not all(isinstance(m, str) and m and t in seen for m, t in rm.items()):
+                    problem(w, "a json_dict value is {\"key\", \"json_dict\": an earlier call's \"as\", \"field\": its "
+                               "TEXT field, \"remap\": {member: an earlier call's \"as\"}}")
+            elif "ref" in v and not (v["ref"] in seen or re.match(r"^make:\d+$", str(v["ref"]))
+                                     # lane fault-arms: "lane", the lane's own state (core VERIFY_REF_LANE)
+                                     or v["ref"] == "lane"):
                 problem(w, "ref %r names no earlier call's \"as\" nor a make" % (v["ref"],))
             elif "refs" in v and (set(v) != {"key", "refs"} or not isinstance(v["refs"], list) or not v["refs"]
                                   or not all(re.match(r"^make:(\d+)$", str(r)) and int(str(r)[5:]) < n_made
@@ -7572,6 +7592,22 @@ def _verify_values(target, values, where, params):
         p = by_name.get(name)
         if p is None:
             problem(where, "names %r, not a parameter of %s" % (name, target))
+            continue
+        if isinstance(value, dict) and set(value) == {"zeros"}:
+            # lane fault-arms (2026-12-09; fork D's leftover, the Mamba2State / Mamba3State own-state lanes): a ZERO
+            # vector {"zeros": n} of a numbers / array param, built at run time by the verify table
+            # (tools/ops/gen_verify_table.py construct_value_lines: List[Float64](length=n, fill=0.0)), so a state of
+            # 90k zero words sits in the table as one count, not as literal bytes (AGENTS.md "Verification has light
+            # fixtures"). Verify lanes only: the C smoke's conformance cases never see it.
+            n = value["zeros"]
+            kind = _construct_kind(p, [0.0])
+            if not isinstance(n, int) or isinstance(n, bool) or n <= 0 or kind not in ("numbers", "array"):
+                problem(where, "%s = {\"zeros\": n} takes a count n > 0 on a numbers or array param" % name)
+                continue
+            item = {"param": name, "kind": kind, "value": {"zeros": n}}
+            if kind == "array":
+                item["cols"] = 0
+            out.append(item)
             continue
         kind = _construct_kind(p, value)
         if kind is None:
@@ -7907,6 +7943,17 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "needs_float64 takes true (the lane computes in float64: not on the Apple GPU column)")
             else:
                 extra["needs_float64"] = True
+        if "params" in cv:
+            # lane fault-arms (2026-12-09): the old get_params lanes' read part (core VerifyLane.param_reads,
+            # core/verify_run.mojo `_params_digest`): get_params()[name] of the lane's state for each name, "*" its
+            # parameter names, joined to the digest
+            ps = cv["params"]
+            known = {p.get("name") for p in t.get("params", []) if isinstance(p, dict)}
+            if not isinstance(ps, list) or not ps or not all(isinstance(p, str) and (p == "*" or p in known)
+                                                            for p in ps):
+                problem(where, "params is a nonempty list of %s's parameter names (or \"*\": every name)" % t["name"])
+            else:
+                extra["params"] = list(ps)
         if "roundtrip" in cv:
             # lane verify-in-core: the old verify's `model` part (VerifyLane.roundtrip, core/core_verify.mojo
             # `_roundtrip_check`): the fitted state saved and loaded answers the same member digest
@@ -8235,9 +8282,13 @@ def split_cases(estimators, shared):
     ("y_outputs") with a method cut by "split_by_attribute": {"estimator", "method", "attribute" (the key's attribute),
     "rows", "cols", "x" (the shared fixture's, row-major), "outputs" 2, "y" (rows x 2 row-major float64 labels: y_codes,
     then SPLIT_SECOND_OUTPUT), "counts" [2, 3]}; each language also fits the first column alone and expects the whole
-    (rows, 2) answer. MultiOutputClassifier (made from a nested estimator handle) has no case here: no language's
-    generated conformance replay makes nested handles (its generic case is a whole skip, "nested", in all nine). Its
-    split goes through the same helper and the attribute of the same name, so these cases run its adapter path."""
+    (rows, 2) answer.
+    lane fault-arms (2026-12-09; lane adapter-split-key's owed item): a META made from one nested estimator handle
+    (its generic case a whole skip, "nested") has a case too when SPLIT_NESTED_BASE names its base: the case carries
+    "nested": {"param": the estimator param, "estimator": the base class, made with its defaults}, and every language's
+    replay makes the base first, then the META with that handle (MultiOutputClassifier(estimator=KNeighborsClassifier()))
+    and frees the base after the construction (the META clones it); "whole": false, since such a META fits only a 2-D
+    label matrix (no one-output answer to compare). Cases without "nested" have "whole": true."""
     out = []
     codes = list(shared["y_codes"])
     second = list(SPLIT_SECOND_OUTPUT)
@@ -8247,16 +8298,34 @@ def split_cases(estimators, shared):
     y = []
     for a, b in zip(codes, second):
         y += [float(a), float(b)]
+    by_name = {x.get("name"): x for x in estimators}
     for e in estimators:
-        if not e.get("y_outputs") or skip_reason(e):
+        nested = SPLIT_NESTED_BASE.get(e["name"])
+        why = skip_reason(e)
+        if nested is not None:
+            base = by_name.get(nested[1])
+            if why != "nested" or base is None or skip_reason(base) or not any(
+                    nested_param(p) and p.get("name") == nested[0] for p in e.get("params", [])):
+                raise SchemaError("split_cases: SPLIT_NESTED_BASE %s: %s is no nested param of a META whose base %s "
+                                  "is served" % (e["name"], nested[0], nested[1]))
+        elif not e.get("y_outputs") or why:
             continue
         for m in e["methods"]:
             sb = m.get("split_by_attribute")
             if isinstance(sb, str) and "c_pending" not in m:
-                out.append({"estimator": e["name"], "method": m["name"], "attribute": sb, "rows": shared["rows"],
-                            "cols": shared["cols"], "x": list(shared["x"]), "outputs": 2, "y": y,
-                            "counts": [len(set(codes)), len(set(second))]})
+                case = {"estimator": e["name"], "method": m["name"], "attribute": sb, "rows": shared["rows"],
+                        "cols": shared["cols"], "x": list(shared["x"]), "outputs": 2, "y": y,
+                        "counts": [len(set(codes)), len(set(second))], "whole": nested is None}
+                if nested is not None:
+                    case["nested"] = {"param": nested[0], "estimator": nested[1]}
+                out.append(case)
     return out
+
+
+#: lane fault-arms (2026-12-09): the META estimators whose split case is made from a nested base (`split_cases`):
+#: {class: (its estimator param, the base class, made with its defaults)}. KNeighborsClassifier is the base because its
+#: own split case already runs on the same fixture in every language (its per-output counts are the META's).
+SPLIT_NESTED_BASE = {"MultiOutputClassifier": ("estimator", "KNeighborsClassifier")}
 
 
 def c_string(text):

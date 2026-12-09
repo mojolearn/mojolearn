@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -8012,7 +8012,7 @@ def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
+     var fresh = List[Int](capacity=count)
+     try:
+         for u in range(count):  # driver-loop: over the members (one copy of each given fitted state)
+-            var given = member_state_find(Int(v.handles[u]))
++            var given = member_state_find(Int(v.handles[0]))  # SABOTAGE fa-bag-set-first-only (lane fault-arms, 2026-12-09): every member gets the first given estimator
+             var made = member_new(slot[].plans[u])
+             fresh.append(made.state)
+             meta_fitted_copy(given[].plan, given[].state, slot[].plans[u], made.state)

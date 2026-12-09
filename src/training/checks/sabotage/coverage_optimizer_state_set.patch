@@ -1,0 +1,13 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -2120,7 +2120,8 @@ def _set_state(slot: _SlotPtr, call: _CallPtr) raises:
+             raise Error("ValueError: optimizer " + ("exp_avg" if which == 1 else "exp_avg_sq")
+                 + " does not match the optimizer registry")
+         var copy = _cast_f32(arr, 0, g.n_total, "exp_avg" if which == 1 else "exp_avg_sq")
+-        if which == 1:
++        # SABOTAGE (coverage-native-optimizer-state-set, lane fault-arms): the setters exchange the first and second moments
++        if which != 1:
+             _upload_moments(slot, 0, Int(copy.unsafe_ptr()), 0)
+             swap(slot[].groups[0].m, copy)
+         else:

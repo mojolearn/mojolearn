@@ -1,0 +1,12 @@
+diff --git a/conformal/conformal_member.mojo b/conformal/conformal_member.mojo
+--- a/conformal/conformal_member.mojo
++++ b/conformal/conformal_member.mojo
+@@ -1118,7 +1118,7 @@
+         var est = _wrapper_estimator(s, made)
+         for f in range(k):  # driver-loop: over the folds (each fold model's fit runs across the cores inside it)
+             var test = fold_rows(table, f)
+-            var train = complement_rows(wp, n, f, len(test))
++            var train = complement_rows(wp, n, (f + 1) % k, len(test))  # SABOTAGE coverage-conformal-cross-wrapper: each fold model trains without the NEXT fold
+             var clone = _clone(est)
+             fitted.append(clone)
+             var xt = _take_rows(xa, train)

@@ -1,0 +1,18 @@
+{"source": "lane fault-arms fork B (2026-12-09): lanes the recut fault arms of docs/plans/FAULT_ARMS_OWED_2026-12-08.md (arms 12 to 22) need, where no core verify lane reached the code their deleted door's work moved to (the old lanes are named in old_case).",
+ "lanes": [
+  {"lane": "identity.sequence-resident-weights.step-predict", "old_case": "tools/identity_lanes/nn_autocast.py:sequence-resident-weights (the resumed parts: a predict after the parameters changed reads the new block)", "profile": "identity",
+   "note": "Sequential linear(3), relu, linear(1), mse, sgd lr 0.1 over input_shape (4,): train_step, predict (the first predict keeps the model's float32 block resident on a GPU column: sequence/perf3_seq_resident.mojo), train_step again (params_ written: a new token), predict again; the second predict digested. A store that served the kept block after the parameters changed (the stale token) moves it on a GPU column; the CPU column keeps no block and reads params_ in place.",
+   "estimator": "Sequential", "construct": {"input_shape": {"integers": [4]}}, "fit": false,
+   "calls": [{"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 3}]},
+             {"method": "relu"},
+             {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+             {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.1}]},
+             {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 4]}, {"key": "y", "dtype": "F32", "shape": [4, 1], "data": [1.0, -1.0, 0.5, 2.0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
+             {"method": "predict", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 4]}]},
+             {"method": "train_step", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 4]}, {"key": "y", "dtype": "F32", "shape": [4, 1], "data": [1.0, -1.0, 0.5, 2.0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
+             {"method": "predict", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 4]}], "digest": true}]},
+  {"lane": "identity.hf-tokenizer.decode-bytes", "old_case": "tools/identity_break.py:hf-tokenizer (gpt2.decode_bytes(ids), its `decoded` part)", "profile": "identity",
+   "note": "The light Tokenizer of its schema lane (the 256 single bytes, then 'th' 256 and 'he' 257, pattern gpt2; construct_of Tokenizer): decode_bytes of eight ids, single bytes and both merged tokens; the bytes digested. On a GPU column the decode is the device gather (transformer/hf_tokenizer_core.mojo `hf_tok_decode_bytes`, tokenizer/gpu/vocab_gpu.mojo), on the CPU column the host twin; the tamper moves the first id.",
+   "estimator": "Tokenizer", "construct_of": "Tokenizer", "fit": false,
+   "calls": [{"method": "decode_bytes", "tamper": true, "digest": true, "arrays": [{"key": "ids", "dtype": "I32", "shape": [8], "data": [99, 97, 116, 32, 256, 101, 32, 257]}]}]}
+ ]}

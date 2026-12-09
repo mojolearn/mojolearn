@@ -1,0 +1,14 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1068,8 +1068,8 @@
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
+         res = nn_match(score.ptr(), t.ptr(), n, caliper, has_caliper, replace, ratio, shuffle, seed, y.ptr(), has_y,
+                        0.05)
+-        tw = to_i64(res.treated)
+-        cw = to_i64(res.control)
++        tw = to_i64(res.control)  # SABOTAGE fv-causal-check-match-cpu: the host pairs' sides exchanged (CPU column only)
++        cw = to_i64(res.treated)
+     else:
+         var n1 = count_treated(t.ptr(), n)
+         tw = List[Int64](length=max(n1 * ratio, 1), fill=Int64(0))
