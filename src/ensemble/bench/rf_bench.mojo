@@ -152,7 +152,7 @@ struct Canary(Movable):
     So: a fixed fit -- same code path, same device, same bits every time --
     run between the real arms. Its duration cannot change for any reason
     internal to this benchmark. If it moves, the BOX moved, and every
-    number taken in that window is void. `ensemble/bench/quiet_window.py`
+    number taken in that window is void. `bench/ensemble/quiet_window.py`
     is what enforces that; this struct only produces the evidence.
 
     IT IS A GPU CANARY ON PURPOSE. A CPU canary certifies a CPU window. It
