@@ -1445,3 +1445,9 @@ checks/native_tests/trees_multi_output.mojo	ensemble/sabotage/trees_multi_sum_dr
 # trees-multi-output0-only: the multi-output gain is output 0's single-output gain; the same stump moves
 # C smoke: none (identity.trees-multi.dt-stump)
 checks/native_tests/trees_multi_output.mojo	ensemble/sabotage/trees_multi_output0_only.patch
+# ---- runtime-decisions (lane runtime-decisions, 2026-12-09): what python_capi/mojolearn_capi/_runtime.py decided after
+# the core answered, now decided in core for every adapter (checks/native_tests/runtime_decisions_check.mojo)
+# faults-runtime-decisions-stages: core/member_present_entry.mojo:70 `_stages_of` answers no stage count (both columns);
+# every staged_predict (trees, forests, extra trees) keeps the rows x (t * o) matrix rank. Caught by
+# test_staged_answer_is_rank3 and test_single_tree_stage_count_is_one. C smoke: none
+checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions_stages.patch

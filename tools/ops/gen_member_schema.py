@@ -761,8 +761,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane parity-wiring round 2: a series-major "[s,h]" output presented (h,) by the core when one series
                # of a 1-D y was fitted (SCHEMA_SHAPE_FORM_SERIES_BY_Y; parity-main G11 W5, G15 W5)
                "squeeze_series",
-               # lane wiring-core (manifest only): a rows x (t * o) answer presented as Python's (rows, t, o)
-               "python_rank3",
+               # lane runtime-decisions (was wiring-core's manifest-only "python_rank3"): a rows x (s * o) answer the
+               # CORE presents at rank 3 (rows, s, o) for every adapter (SCHEMA_SHAPE_FORM_STAGES): {"count": k} or
+               # {"param": <construction param counting the stages>}
+               "staged_by",
                # lane wiring-core (parity-main G17 W1): X "[n,d]" may be given as a rank-4 array (n, c, h, w), passed as
                # its n x (c * h * w) C-order matrix (MOJOLEARN_INPUT_X4 in the method's input mask)
                "x_rank4",
@@ -3072,15 +3074,15 @@ def check_wave1_method(e, m, w):
         if (m.get("op") != "FIT" or fk not in est_params or est_params[fk].get("type") != "estimator"
                 or "admit" in m):
             problem(w, "fit_keywords_of names an estimator param of the estimator, on a FIT method")
-    if "python_rank3" in m:
-        # lane wiring-core (parity-main G17 W4 / G19 W4; manifest only): the rows x (t * o) answer presented as
-        # (rows, t, o), t the named param's value or the stated count
-        r3 = m["python_rank3"]
-        if (not isinstance(r3, dict) or set(r3) != {"middle"} or not (
-                (isinstance(r3["middle"], str) and r3["middle"] in [p.get("name") for p in e.get("params", [])
-                                                                   if isinstance(p, dict)])
-                or (_is_int(r3["middle"]) and r3["middle"] >= 1))):
-            problem(w, "python_rank3 is {\"middle\": <a param of the estimator, or a count >= 1>}")
+    if "staged_by" in m:
+        # lane runtime-decisions (was wiring-core's "python_rank3", parity-main G17 W4 / G19 W4): the rows x (s * o)
+        # answer the core presents as (rows, s, o) (SCHEMA_SHAPE_FORM_STAGES), s the named param's value or the count
+        st = m["staged_by"]
+        names = [p.get("name") for p in e.get("params", []) if isinstance(p, dict)]
+        if (not isinstance(st, dict) or len(st) != 1 or not (
+                (isinstance(st.get("param"), str) and st["param"] in names)
+                or (_is_int(st.get("count")) and 1 <= st["count"] <= 0xFFFF))):
+            problem(w, "staged_by is {\"param\": <a param of the estimator>} or {\"count\": <1 .. 65535>}")
     if "split_by_attribute" in m:
         # lane adapter-split-key (ONE path, audit adapter-split-key): the method's (n, sum k_j) rows answer is cut by
         # columns into one (n, k_j) array per output, k_j the values of the fitted integer vector attribute the key
@@ -5193,6 +5195,14 @@ def method_pass3_lines(e, m, k, texts):
     form = output_shape_form(m)
     if form:
         out.append("    m%d.shape_form = %d" % (k, form))
+    st = m.get("staged_by")
+    if isinstance(st, dict):
+        # lane runtime-decisions (SCHEMA_SHAPE_FORM_STAGES 6; SchemaMethod.stages_count / stages_param): the stage
+        # count of the rank-3 answer, fixed or the construction param's value
+        if "count" in st:
+            out.append("    m%d.stages_count = %d" % (k, int(st["count"])))
+        else:
+            out.append("    m%d.stages_param = %d" % (k, [p["name"] for p in e["params"]].index(st["param"])))
     for o in m.get("outputs") or []:
         if isinstance(o, dict):
             out.append("    m%d.out_roles.append(%d)" % (k, {"class_codes": 1, "cluster_labels": 2}.get(o.get("role"), 0)))
@@ -5254,7 +5264,11 @@ def output_shape_form(m):
     """lane wire5-gen (core-labels-out W7): the presented form code of a method's one rows output, from the schema's
     "output" ("F32[n,t]") and its X input ("X:F32[n,t,f]"): 4 when the output has X's rank-3 shape (the Python
     template's `rank3_output`), else 1 "[n]", 3 "[n,t]", 2 any other second axis (the template's `output_shape`); 0 no
-    shape, more axes, or no rows output (nothing written: the core's UNSET rule, "a matrix unless one column")."""
+    shape, more axes, or no rows output (nothing written: the core's UNSET rule, "a matrix unless one column"). 6 for
+    a method with "staged_by" (lane runtime-decisions: SCHEMA_SHAPE_FORM_STAGES, the rows x (s * o) answer at rank
+    3)."""
+    if isinstance(m.get("staged_by"), dict):
+        return 6
     found = OUTPUT_RE.match(str(m.get("output"))) if isinstance(m.get("output"), str) else None
     if found is None or not found.group(2):
         return 0
@@ -5935,8 +5949,9 @@ def manifest_method(m):
                 "python_tuple_property", "python_property",
                 # lane parity-wiring round 2: Python's answer form of the call
                 "python_answer",
-                # lane wiring-core: a rows answer presented as (rows, t, o); a fit's forwarded keywords (**fit_params)
-                "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column", "x_any_rank",
+                # lane wiring-core: a fit's forwarded keywords (**fit_params). (lane runtime-decisions: "python_rank3"
+                # left the manifest: the core presents a staged answer at rank 3, schema "staged_by")
+                "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column", "x_any_rank",
                 "y_structured", "split_by_attribute", "x_lead_rows"):
         if key in m:
             out[key] = copy.deepcopy(m[key])

@@ -4168,12 +4168,8 @@ def _shaped(result, values, shape, xshape=None, key=None):
     return y, answer
 
 
-def _rank3(rows, middle):
-    """A rows x (t * o) answer as Python's (rows, t, o) array, t = `middle` (lane wiring-core: a forest's
-    staged_predict, parity-main G17 W4 / G19 W4). A view, no copy."""
-    if rows is None or not hasattr(rows, "reshape"):
-        return rows
-    return rows.reshape(rows.shape[0], int(middle), -1)
+# (Deleted, lane runtime-decisions: `_rank3`, the staged answer's (rows, t, o) reshape; the core answers it at rank 3,
+# schema "staged_by", core/member_present_entry.mojo `_stages_of`, for every adapter.)
 
 
 def _answer_form(value, form, *args):

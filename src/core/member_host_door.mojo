@@ -3728,7 +3728,10 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             # here so core/member_present_entry.mojo reads one word per sizing call (SCHEMA_SHAPE_FORM_UNSET is 0)
             record.present_ops.append(method.op)
             record.present_queries.append(q)
-            record.present_words.append((method.role + 1) | (method.shape_form << 8))
+            # lane runtime-decisions: a STAGES form carries its stage source in the same word (bits 16 .. 31 the fixed
+            # count, bits 32 .. 47 the construction param's index + 1), so the sizing call reads no schema
+            record.present_words.append((method.role + 1) | (method.shape_form << 8) | (method.stages_count << 16)
+                                        | ((method.stages_param + 1) << 32))
     if len(record.admit_ops) > 0 and len(record.admit_ops) == len(e.methods):
         # every method is an admit method (the neural session's 270): one compare per call, not a list scan
         record.admit_all = True

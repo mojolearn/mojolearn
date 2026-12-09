@@ -1469,13 +1469,9 @@ def method_lines(e, m):
         call = "_in_rank(%s, _xrank)" % call  # (lane wiring-core, G11 W1: 1-D in, 1-D out; a scalar in, a scalar out)
     elif any_rank or lead_rows:
         call = "_in_shape(%s, _xshape)" % call  # (lane wiring-core, G16 W4 / G08 W7: the answer in X's shape)
-    r3 = m.get("python_rank3") if isinstance(m.get("python_rank3"), dict) else None
-    if r3:
-        # lane wiring-core (parity-main G17 W4 / G19 W4): the rows x (t * o) answer as Python's (rows, t, o) array, t the
-        # named param's value (a forest's n_estimators) or the stated count (one tree); a view, no copy
-        mid = r3["middle"]
-        call = "_rank3(%s, %s)" % (call, ("self.get_params()[%r]" % mid) if isinstance(mid, str) else int(mid))
-    pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
+    # (lane runtime-decisions: the rows x (t * o) answer of a staged method comes at rank 3 from the core, schema
+    # "staged_by": core/member_present_entry.mojo `_stages_of`; the `_rank3` reshape is deleted)
+    pa =m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
     if pa and pa.get("form") in ("self", "none"):
         pre.append("        %s" % call)
         call = "self" if pa["form"] == "self" else "None"
@@ -2402,8 +2398,8 @@ def estimators_py(plans):
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
             "                       _held_of, _Contained, _contain, _scalar_dict, _shaped,",
-            # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
-            "                       _rank3, _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
+            # lane wiring-core: a method's Python answer forms
+            "                       _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
             "                       _structured_y, _SplitFields, _lead_rows, _keyed,",
             # lane old-python-core r2 F3: python_answer "steps" (a lazy iterator of (step, item))

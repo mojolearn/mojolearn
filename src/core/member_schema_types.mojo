@@ -356,6 +356,10 @@ comptime SCHEMA_SHAPE_FORM_BY_Y = 3        # "[n,t]": rank 1 when one column and
 comptime SCHEMA_SHAPE_FORM_X3 = 4          # "[n,t,f]" of an X "[n,t,f]": rank 3 (n, t, cols / t) of a rank-3 X
 comptime SCHEMA_SHAPE_FORM_SERIES_BY_Y = 5  # "[s,h]" series-major (lane parity-wiring round 2, parity-main G11 W5 /
                                             # G15 W5): rank 1 (h,) when ONE series and the fit's y was a vector
+comptime SCHEMA_SHAPE_FORM_STAGES = 6      # "[n,s,o]" (lane runtime-decisions; was python_capi `_rank3`, the schema's
+                                           # "python_rank3"): rank 3 (rows, s, cols / s) of a rows x (s * o) output, s
+                                           # the method's stage count (SchemaMethod.stages_count, else the value of the
+                                           # construction param SchemaMethod.stages_param: a forest's n_estimators)
 
 #: Where a fitted ATTRIBUTE is stored (core/member_schema_run.mojo `schema_attribute_read`).
 comptime SCHEMA_ATTR_BLOCK = 0             # a whole export block (MEMBER_BLOCK_*)
@@ -1267,6 +1271,11 @@ struct SchemaMethod(Copyable, Movable):
     # shape; UNSET for a table written before it: core/member_present.mojo answers a matrix unless one column)
     var out_roles: List[Int]
     var shape_form: Int
+    # lane runtime-decisions (SCHEMA_SHAPE_FORM_STAGES; the schema's "stages": {"count": k} / {"param": name}): the
+    # stage count of a staged output, fixed (`stages_count` > 0: a single tree's 1) or the value of construction param
+    # `stages_param` (its index in e.params; -1 none). GEN writes them only for a method with "stages"
+    var stages_count: Int
+    var stages_param: Int
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1348,6 +1357,8 @@ struct SchemaMethod(Copyable, Movable):
         self.settings_param = -1
         self.out_roles = List[Int]()
         self.shape_form = SCHEMA_SHAPE_FORM_UNSET
+        self.stages_count = 0
+        self.stages_param = -1
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")
