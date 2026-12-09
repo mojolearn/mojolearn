@@ -20,6 +20,7 @@
 #include <vector>
 
 #include <mojolearn/estimators.hpp>
+#include <mojolearn/functions.hpp>  // lane thin3-g1: digest(value)
 
 namespace xl {
 
@@ -119,6 +120,65 @@ struct Case {
 
 #include "cases_generated.hpp"
 
+// ---- lane thin3-g1: the digest(value) cases (cases.json "digests") ----
+// The shared C reader of the C runner (tests/xlang_identity/c/xl_json.h; static functions this runner may not call)
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
+#include "../c/xl_json.h"
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+
+namespace xl {
+
+/// A tagged node ("digests_about") as the C++ adapter's Value: a number read from its own JSON text, a text with its
+/// NUL kept (std::string, size-carried), a dict's keys in the given order (Value::map), a tuple as Value::tuple.
+/// Layout only.
+static mojolearn::Value value_of(const xj_doc &d, std::int64_t node) {
+    if (node < 0 || d.nodes[node].kind != 'o' || d.nodes[node].count != 1)
+        throw std::runtime_error("xlang_cpp: a digest node is not one tagged value");
+    const std::int64_t x = xj_at(&d, node, 0);
+    const xj_node &v = d.nodes[x];
+    const std::string tag = v.key;
+    if (tag == "int" && v.kind == 'd') return mojolearn::Value(static_cast<std::int64_t>(std::stoll(v.text)));
+    if (tag == "float" && v.kind == 'd') return mojolearn::Value(std::stod(v.text));
+    if (tag == "bool" && (v.kind == 't' || v.kind == 'f')) return mojolearn::Value(v.kind == 't');
+    if (tag == "text" && v.kind == 's') return mojolearn::Value(std::string(v.text, v.length));
+    if (tag == "none" && v.kind == 'n') return mojolearn::Value();
+    if ((tag == "list" || tag == "tuple") && v.kind == 'a') {
+        std::vector<mojolearn::Value> items;
+        for (std::int64_t k = 0; k < v.count; ++k) items.push_back(value_of(d, xj_at(&d, x, k)));
+        return tag == "list" ? mojolearn::Value::list(items) : mojolearn::Value::tuple(items);
+    }
+    if (tag == "dict" && v.kind == 'a') {
+        std::vector<std::pair<std::string, mojolearn::Value>> entries;
+        for (std::int64_t k = 0; k < v.count; ++k) {
+            const std::int64_t entry = xj_at(&d, x, k);
+            const std::int64_t key = xj_at(&d, entry, 0);
+            if (d.nodes[entry].kind != 'a' || d.nodes[entry].count != 2 || d.nodes[key].kind != 's')
+                throw std::runtime_error("xlang_cpp: a dict entry is not [key, value]");
+            entries.emplace_back(std::string(d.nodes[key].text, d.nodes[key].length),
+                                 value_of(d, xj_at(&d, entry, 1)));
+        }
+        return mojolearn::Value::map(entries);
+    }
+    throw std::runtime_error("xlang_cpp: the unknown digest tag " + tag + " (or a value of another kind)");
+}
+
+/// digest(value) through the generated C++ function (ONE TREE sent; the core writes the structure text and hashes it):
+/// its 64 hex digits written as their ASCII bytes to <out>/<id>.digest.bin.
+static void run_digest(const xj_doc &d, std::int64_t c, const std::string &id, const std::string &out) {
+    const std::string text = mojolearn::digest(value_of(d, xj_get(&d, c, "value")));
+    if (text.size() != 64) throw std::runtime_error("xlang_cpp: " + id + ": digest answered <" + text + ">");
+    std::ofstream f(out + "/" + id + ".digest.bin", std::ios::binary);
+    if (!f) throw std::runtime_error("xlang_cpp: cannot write " + id + ".digest.bin");
+    f.write(text.data(), static_cast<std::streamsize>(text.size()));
+}
+
+}  // namespace xl
+
 int main(int argc, char **argv) {
     if (argc != 3) {
         std::fprintf(stderr, "usage: xlang_cpp <cases_dir> <out_dir>\n");
@@ -139,6 +199,27 @@ int main(int argc, char **argv) {
             std::ofstream(out + "/" + c.id + ".status", std::ios::binary) << status;
             std::printf("xlang_cpp: %s %s\n", c.id, status == "ok" ? "ok" : "FAILED");
         }
+        // lane thin3-g1: the digest(value) cases
+        xj_doc doc;
+        if (!xj_read(&doc, (std::string(argv[1]) + "/cases.json").c_str())) {
+            throw std::runtime_error(std::string("xlang_cpp: ") + doc.error);
+        }
+        const std::int64_t digests = xj_get(&doc, 0, "digests");
+        for (std::int64_t k = 0; digests >= 0 && k < doc.nodes[digests].count; ++k) {
+            const std::int64_t c = xj_at(&doc, digests, k);
+            const std::int64_t idn = xj_get(&doc, c, "id");
+            const std::string id = idn >= 0 && doc.nodes[idn].kind == 's' ? doc.nodes[idn].text : "digest_case";
+            std::string status = "ok";
+            try {
+                xl::run_digest(doc, c, id, out);
+            } catch (const std::exception &e) {
+                status = e.what();
+                ++failures;
+            }
+            std::ofstream(out + "/" + id + ".status", std::ios::binary) << status;
+            std::printf("xlang_cpp: %s %s\n", id.c_str(), status == "ok" ? "ok" : "FAILED");
+        }
+        xj_free(&doc);
     } catch (const std::exception &e) {
         std::fprintf(stderr, "%s\n", e.what());
         return 2;

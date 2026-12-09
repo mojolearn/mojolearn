@@ -268,6 +268,151 @@ done:
     return failed;
 }
 
+/* ---- lane thin3-g1: the digest(value) cases (cases.json "digests") ----
+ * Each case's tagged value ("digests_about") laid out as ONE TREE value (capi/mojolearn_core.h MOJOLEARN_VALUE_TREE:
+ * pre-order nodes, two int64 words each, one double each, one NUL-ended text each; a TEXT node's word 2 its byte
+ * length + 1, so a NUL inside travels whole; a dict's entries a TEXT key node then the value node), passed as digest's
+ * "structure" (mojolearn_function_call of "digest", its output kept in the RESULT); the answer's 64 hex digits written
+ * as their ASCII bytes to <out_dir>/<id>.digest.bin. Layout only. */
+#include "xl_json.h"
+
+typedef struct {
+    int64_t *words;
+    double *nums;
+    char *texts;
+    int64_t n, cap;
+    size_t tlen, tcap;
+} xl_tree;
+
+static int tree_node(xl_tree *t, int64_t kind, int64_t exact, double number, const char *text, size_t length) {
+    if (t->n == t->cap) {
+        int64_t cap = t->cap ? 2 * t->cap : 64;
+        int64_t *w = (int64_t *)realloc(t->words, (size_t)(2 * cap) * sizeof(int64_t));
+        if (w == NULL) return 0;
+        t->words = w;
+        double *u = (double *)realloc(t->nums, (size_t)cap * sizeof(double));
+        if (u == NULL) return 0;
+        t->nums = u;
+        t->cap = cap;
+    }
+    if (t->tlen + length + 1 > t->tcap) {
+        size_t cap = 2 * (t->tlen + length + 1) + 64;
+        char *s = (char *)realloc(t->texts, cap);
+        if (s == NULL) return 0;
+        t->texts = s;
+        t->tcap = cap;
+    }
+    t->words[2 * t->n] = kind;
+    t->words[2 * t->n + 1] = exact;
+    t->nums[t->n] = number;
+    if (length > 0) memcpy(t->texts + t->tlen, text, length);
+    t->tlen += length;
+    t->texts[t->tlen++] = '\0';
+    t->n++;
+    return 1;
+}
+
+/* Node `node` of the document (a tagged value) appended to the tree; NULL on success, else why. */
+static const char *tree_of(xl_tree *t, const xj_doc *d, int64_t node) {
+    if (node < 0 || d->nodes[node].kind != 'o' || d->nodes[node].count != 1) return "a digest node is not one tagged value";
+    const int64_t x = xj_at(d, node, 0);
+    const xj_node *v = &d->nodes[x];
+    const char *tag = v->key;
+    if (strcmp(tag, "int") == 0 && v->kind == 'd') {
+        char *end = NULL;
+        long long n = strtoll(v->text, &end, 10);
+        if (end == NULL || *end != '\0') return "an int that is no integer";
+        return tree_node(t, MOJOLEARN_VALUE_INT, (int64_t)n, (double)n, "", 0) ? NULL : "no memory";
+    }
+    if (strcmp(tag, "float") == 0 && v->kind == 'd') {
+        char *end = NULL;
+        double f = strtod(v->text, &end);
+        if (end == NULL || *end != '\0') return "a float that is no number";
+        return tree_node(t, MOJOLEARN_VALUE_FLOAT, 0, f, "", 0) ? NULL : "no memory";
+    }
+    if (strcmp(tag, "bool") == 0 && (v->kind == 't' || v->kind == 'f'))
+        return tree_node(t, MOJOLEARN_VALUE_BOOL, 0, v->kind == 't' ? 1.0 : 0.0, "", 0) ? NULL : "no memory";
+    if (strcmp(tag, "text") == 0 && v->kind == 's')
+        return tree_node(t, MOJOLEARN_VALUE_TEXT, (int64_t)v->length + 1, 0.0, v->text, v->length) ? NULL : "no memory";
+    if (strcmp(tag, "none") == 0 && v->kind == 'n')
+        return tree_node(t, MOJOLEARN_VALUE_NONE, 0, 0.0, "", 0) ? NULL : "no memory";
+    if ((strcmp(tag, "list") == 0 || strcmp(tag, "tuple") == 0) && v->kind == 'a') {
+        int64_t kind = strcmp(tag, "list") == 0 ? MOJOLEARN_TREE_LIST : MOJOLEARN_TREE_TUPLE;
+        if (!tree_node(t, kind | (v->count << 8), 0, 0.0, "", 0)) return "no memory";
+        for (int64_t k = 0; k < v->count; k++) {
+            const char *why = tree_of(t, d, xj_at(d, x, k));
+            if (why != NULL) return why;
+        }
+        return NULL;
+    }
+    if (strcmp(tag, "dict") == 0 && v->kind == 'a') {
+        if (!tree_node(t, MOJOLEARN_TREE_DICT | (v->count << 8), 0, 0.0, "", 0)) return "no memory";
+        for (int64_t k = 0; k < v->count; k++) {
+            const int64_t entry = xj_at(d, x, k);
+            const int64_t key = xj_at(d, entry, 0), value = xj_at(d, entry, 1);
+            if (d->nodes[entry].kind != 'a' || d->nodes[entry].count != 2 || d->nodes[key].kind != 's')
+                return "a dict entry is not [key, value]";
+            if (!tree_node(t, MOJOLEARN_VALUE_TEXT, (int64_t)d->nodes[key].length + 1, 0.0, d->nodes[key].text,
+                           d->nodes[key].length))
+                return "no memory";
+            const char *why = tree_of(t, d, value);
+            if (why != NULL) return why;
+        }
+        return NULL;
+    }
+    snprintf(ERR, sizeof ERR, "the unknown digest tag %s (or a value of another kind)", tag);
+    return ERR;
+}
+
+/* One digest case (`c` a node of the document); NULL on success, else the refusal text. */
+static const char *run_digest(const xj_doc *d, int64_t c, const char *id, const char *out) {
+    xl_tree t;
+    memset(&t, 0, sizeof t);
+    const char *failed = tree_of(&t, d, xj_get(d, c, "value"));
+    int64_t function = 0, result = 0;
+    if (failed == NULL && mojolearn_function_find("digest", &function) != 0) failed = core_error("digest");
+    if (failed == NULL) {
+        const char *keys[1] = {"structure"};
+        const int64_t kinds[1] = {MOJOLEARN_VALUE_TREE};
+        const double numbers[1] = {0.0};
+        const int64_t integers[1] = {t.n};
+        const char *texts[1] = {t.texts};
+        const double *tuples[1] = {t.nums};
+        const int64_t *handles[1] = {t.words};
+        double values[8];
+        if (mojolearn_function_call(function, 1, keys, kinds, numbers, integers, texts, tuples, handles, 0, NULL, NULL,
+                                    NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, values, 8, &result) != 0)
+            failed = core_error("digest");
+    }
+    if (failed == NULL) {
+        /* the output "value": ONE TEXT value (its bytes, NUL-ended) or, as before row 32, its U8 bytes */
+        int64_t rows = 0, cols = 0, dtype = -1;
+        char text[256];
+        memset(text, 0, sizeof text);
+        if (mojolearn_result_get(result, "value", NULL, 0, -1, &rows, &cols, &dtype) != 0) {
+            failed = core_error("digest value");
+        } else {
+            int64_t bytes = dtype == MOJOLEARN_DTYPE_TEXT ? cols : rows * (cols > 0 ? cols : 1);
+            if (bytes < 0 || bytes >= (int64_t)sizeof text) {
+                failed = "digest answered no 64 hex digits";
+            } else if (mojolearn_result_get(result, "value", text, (int64_t)sizeof text - 1, -1, &rows, &cols, &dtype) !=
+                       0) {
+                failed = core_error("digest value");
+            } else if (strlen(text) != 64) {
+                snprintf(ERR, sizeof ERR, "digest answered <%s>, not 64 hex digits", text);
+                failed = ERR;
+            } else if (write_file(out, id, "digest", text, 64) != 0) {
+                failed = "cannot write an output file";
+            }
+        }
+    }
+    if (result != 0) mojolearn_result_free(result);
+    free(t.words);
+    free(t.nums);
+    free(t.texts);
+    return failed;
+}
+
 int main(int argc, char **argv) {
     if (argc != 3) {
         fprintf(stderr, "usage: xlang_c <cases_dir> <out_dir>\n");
@@ -281,5 +426,28 @@ int main(int argc, char **argv) {
         printf("xlang_c: %s %s\n", XL_CASES[i].id, failed ? "FAILED" : "ok");
         failures += failed != NULL;
     }
+    /* lane thin3-g1: the digest(value) cases */
+    char path[4096];
+    snprintf(path, sizeof path, "%s/cases.json", argv[1]);
+    xj_doc doc;
+    if (!xj_read(&doc, path)) {
+        fprintf(stderr, "xlang_c: %s\n", doc.error);
+        return 2;
+    }
+    const int64_t digests = xj_get(&doc, 0, "digests");
+    for (int64_t k = 0; digests >= 0 && k < doc.nodes[digests].count; k++) {
+        const int64_t c = xj_at(&doc, digests, k);
+        const int64_t id = xj_get(&doc, c, "id");
+        if (id < 0 || doc.nodes[id].kind != 's') {
+            fprintf(stderr, "xlang_c: a digest case has no id\n");
+            xj_free(&doc);
+            return 2;
+        }
+        const char *failed = run_digest(&doc, c, doc.nodes[id].text, argv[2]);
+        write_status(argv[2], doc.nodes[id].text, failed ? failed : "ok");
+        printf("xlang_c: %s %s\n", doc.nodes[id].text, failed ? "FAILED" : "ok");
+        failures += failed != NULL;
+    }
+    xj_free(&doc);
     return failures ? 1 : 0;
 }
