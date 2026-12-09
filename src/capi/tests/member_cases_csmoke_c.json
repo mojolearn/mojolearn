@@ -1,0 +1,38 @@
+{
+  "source": "lane csmoke2-c (2026-12-09): the hand-written C smoke checks of headers 59-87 (smoke_p3nngraph.h .. smoke_wire6.h at bdcbf79818) written as member cases (docs/plans/CONFORMANCE_MEMBER_CASES.md), each with the C check's inputs and expected values copied literally; the C copy is deleted in the same commit (recoverable at 830ccb6d3b). Case names carry the header and the C function they came from; `fixture` gives the header:line at 830ccb6d3b. The shared conformance fixture (MOJOLEARN_CONFORMANCE_X, 12 x 3) is written out where a check used it.",
+  "cases": [
+    {"name": "p3nngraph_sage_case_grad_bias",
+     "fixture": "capi/tests/smoke_p3nngraph.h:81-96 nngraph_sage_case: SAGEConv(in_channels=3, out_channels=2, aggr='mean'); forward(x, edges); backward(grad_out ones) gives lin_l.grad_bias_ = n = 4 (exact ==); a (3, E) edge index (zeros) is refused (x_cnn/graph_run.mojo:52)",
+     "estimator": "SAGEConv",
+     "construct": [{"param": "in_channels", "kind": "int", "value": 3}, {"param": "out_channels", "kind": "int", "value": 2},
+                   {"param": "aggr", "kind": "str", "value": "mean"}],
+     "calls": [
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]},
+                                        {"key": "edge_index", "dtype": "I64", "rows": 2, "cols": 5, "data": [0, 1, 2, 3, 0, 1, 2, 3, 0, 2]}]},
+       {"method": "backward", "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 4, "cols": 2, "data": [1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "lin_l.grad_bias_", "expect": [{"values": [4.0, 4.0]}]},
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]},
+                                        {"key": "edge_index", "dtype": "I64", "rows": 3, "cols": 5, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}],
+        "refusal": {"text": "mojolearn: edge_index must be (2, E)"}}
+     ]},
+
+    {"name": "p3nngraph_moe_case_routing",
+     "fixture": "capi/tests/smoke_p3nngraph.h:98-130 nngraph_moe_case: MoEBlock(hidden_size=3, intermediate_size=4, num_experts=4, top_k=2) forward on the conformance X (12 x 3): every selected expert in [0, 4); each token's two kept routing weights sum to one within 1e-5 (norm_topk_prob)",
+     "estimator": "MoEBlock",
+     "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "intermediate_size", "kind": "int", "value": 4},
+                   {"param": "num_experts", "kind": "int", "value": 4}, {"param": "top_k", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "selected_experts_", "expect": [{"in_set": [0, 1, 2, 3]}]},
+       {"attribute": "routing_weights_", "expect": [{"rows_sum": 1, "tolerance": 1e-5}]}
+     ]},
+
+    {"name": "p3nngraph_moe_case_gelu",
+     "fixture": "capi/tests/smoke_p3nngraph.h:131-141 nngraph_moe_case: MoEBlock(3, 4, 4, 2, hidden_act='gelu') refused at construction (sequence_moe_native_door.mojo:280, the whole text)",
+     "estimator": "MoEBlock",
+     "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "intermediate_size", "kind": "int", "value": 4},
+                   {"param": "num_experts", "kind": "int", "value": 4}, {"param": "top_k", "kind": "int", "value": 2},
+                   {"param": "hidden_act", "kind": "str", "value": "gelu"}],
+     "refusal": {"text": "NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented"}}
+  ]
+}
