@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../.."
 out="$1"; mkdir -p "$out"; : > "$out/_rc.tsv"
 bin="$PWD/build/capi/capi_smoke_mojolearn_core"
 [ -x "$bin" ] || { echo "capi_smoke_each: $bin is missing: run tools/ops/capi_smoke.sh once (it compiles it)"; exit 1; }
-names=$(grep -o '"name": "[A-Za-z0-9_]*"' capi/tests/conformance.json | sed 's/.*: "//; s/"//')
+names=$(grep -o '"name": "[A-Za-z0-9_]*"' src/capi/tests/conformance.json | sed 's/.*: "//; s/"//')
 one() {
     part="$1"; arg="${2:-}"; tag="${arg:-$part}"
     env -i PATH=/usr/bin:/bin "$bin" $part $arg > "$out/$tag.log" 2>&1
