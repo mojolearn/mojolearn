@@ -226,7 +226,8 @@ comptime FM_OPTION_CLASS_WEIGHT = 1
 comptime FM_OPTION_CW_TABLE = 2
 comptime FM_WORD_OOB = 11
 comptime FM_WORD_SLOTS = 12
-comptime FM_HEAD = 13
+# FM_HEAD (13): core/member_admit_words.mojo (lane split-seams-b, moved unchanged), imported back
+from core.member_admit_words import FM_HEAD
 #: the out-of-bag output blocks, exported by name only
 comptime FM_BLOCK_OOB = MEMBER_BLOCK_FAMILY + 5
 comptime FM_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 6

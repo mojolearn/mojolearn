@@ -61,8 +61,9 @@ from core.member_families import (
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
-#: bindings/trees_public_iforest_door.mojo `_NONFINITE` (the IsolationForest doors' words)
-comptime TREES_IFOREST_NONFINITE: StaticString = "mojolearn IsolationForest: X contains NaN or infinity"
+#: bindings/trees_public_iforest_door.mojo `_NONFINITE` (the IsolationForest doors' words): core/member_admit_words.mojo
+#: (lane split-seams-b, moved unchanged: the shared host surface names it), imported back
+from core.member_admit_words import TREES_IFOREST_NONFINITE
 #: bindings/admitted_family_door.mojo FAMILY_NONFINITE_WEIGHTS / FAMILY_NEGATIVE_WEIGHTS
 comptime TREES_NONFINITE_WEIGHTS: StaticString = "Input sample_weight contains NaN or infinity."
 comptime TREES_NEGATIVE_WEIGHTS: StaticString = "Negative values in data passed to `sample_weight`"

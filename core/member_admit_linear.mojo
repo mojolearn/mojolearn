@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE LINEAR UNIT'S HOST ADMISSION (lane split-seams-b, 2026-12-08): the branches of core/member_host_surface.mojo's
+admission for the linear unit's families (StandardScaler / MinMaxScaler's X; LogisticRegression, the XLinear, SGD,
+coordinate-descent and LinearSVM families' y and weights), moved here unchanged. Reached through core/seam_admit.mojo:
+the direct calls in the single library, the linear unit's entry in a split build (`member_admit_linear_answer`, called
+by the unit root's `_seam`). Family code (the linear unit's). Once per public call, never per row."""
+from core.member_abi import MemberMatrix, MEMBER_OP_FIT
+from core.member_families import (
+    MEMBER_FAMILY_SCALER, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD,
+    MEMBER_FAMILY_LINEAR_SVM,
+)
+from core.linear_models_admit import linear_models_host_admit, linear_models_host_admit_weights
+from core.prep_admit import prep_host_admit_x
+from core.seam_words import seam_word
+from core.seam_ids_b import SEAM_ADMIT_SHAPE, SEAM_ADMIT_VALUE, SEAM_ADMIT_WEIGHTS
+
+comptime _MMP = MutPointer[MemberMatrix, MutUntrackedOrigin]
+comptime _SP = MutPointer[String, MutUntrackedOrigin]
+
+
+def linear_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMatrix, est: String) raises -> Bool:
+    """`member_host_admit_shape`: the scalers' shape part of prep_host_admit_x (its y and finite parts are the value
+    part's call of the same body). True: the family's rule ran (the caller makes no generic test)."""
+    if family == MEMBER_FAMILY_SCALER:
+        prep_host_admit_x(family, kind, -1, x, MemberMatrix(), est)
+        return True
+    return False
+
+
+def linear_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x: MemberMatrix, y: MemberMatrix,
+                       weights: MemberMatrix, classes: Int, est: String, x_deferred: Bool) raises:
+    """`member_host_admit`: the linear-model families' y, the scalers' y and finite parts."""
+    if (family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD
+            or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM):
+        linear_models_host_admit(family, kind, operation == MEMBER_OP_FIT, y)
+        return
+    if family == MEMBER_FAMILY_SCALER:
+        # the y and finite parts of the X admission (its shape part ran in member_host_admit_shape, the same body)
+        prep_host_admit_x(family, kind, operation, x, y, est)
+
+
+def linear_admit_weights(family: Int, kind: Int, weights: MemberMatrix, rows: Int) raises:
+    """`member_host_admit_weights`: the linear-model families' weights."""
+    if (family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD
+            or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM):
+        linear_models_host_admit_weights(family, kind, weights, rows)
+
+
+def member_admit_linear_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
+    """The linear unit's answer to the front's admission seams (core/seam_ids_b.mojo's layouts): True when `seam`
+    is one of them."""
+    if seam == SEAM_ADMIT_SHAPE:
+        var ran = linear_admit_shape(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3),
+            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _SP(unsafe_from_address=seam_word(aa, na, 1))[])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 2))[] = 1 if ran else 0
+        return True
+    if seam == SEAM_ADMIT_VALUE:
+        linear_admit_value(seam_word(pp, np, 1), seam_word(pp, np, 2), seam_word(pp, np, 3), seam_word(pp, np, 4),
+            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], _MMP(unsafe_from_address=seam_word(aa, na, 1))[],
+            _MMP(unsafe_from_address=seam_word(aa, na, 2))[], seam_word(pp, np, 5),
+            _SP(unsafe_from_address=seam_word(aa, na, 3))[], seam_word(pp, np, 6) != 0)
+        return True
+    if seam == SEAM_ADMIT_WEIGHTS:
+        linear_admit_weights(seam_word(pp, np, 1), seam_word(pp, np, 2),
+            _MMP(unsafe_from_address=seam_word(aa, na, 0))[], seam_word(pp, np, 3))
+        return True
+    return False

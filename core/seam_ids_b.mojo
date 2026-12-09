@@ -9,3 +9,21 @@ comptime SEAM_ARCHIVE_SAVE = 60
 #: a model file's load body (core/seam_archive.mojo `seam_archive_load`): addresses [members, tag, saved, the caller's
 #: ArchiveLoad], ints [seam, schema index]. Once per model load.
 comptime SEAM_ARCHIVE_LOAD = 61
+
+# THE HOST ADMISSION OF A FAMILY'S ARGUMENTS (core/seam_admit.mojo; core/member_host_surface.mojo asks the family's unit
+# only for the families whose old branch called family code). Once per public call each, never per row.
+#: addresses [x, est, the caller's Int (1: the family's rule ran; 0: the caller makes the generic empty-X test)],
+#: ints [seam, family, kind, operation]
+comptime SEAM_ADMIT_SHAPE = 62
+#: addresses [x, y, weights, est], ints [seam, family, kind, kind_mask, operation, classes, x_deferred]
+comptime SEAM_ADMIT_VALUE = 63
+#: addresses [x, est, settings], ints [seam, family, kind, operation, precomputed, mode, fitted_n]
+comptime SEAM_ADMIT_SETTINGS = 64
+#: addresses [x, y, est, settings], ints [seam, family, kind, kind_mask, operation]
+comptime SEAM_ADMIT_AFTER_XY = 65
+#: addresses [weights], ints [seam, family, kind, rows]
+comptime SEAM_ADMIT_WEIGHTS = 66
+#: addresses [plan, the caller's Int (0 / 1)], ints [seam, operation]
+comptime SEAM_X_DEFERRED = 67
+#: addresses [plan, the caller's List[Int]], ints [seam, state, kind]
+comptime SEAM_HOST_SHAPE = 68
