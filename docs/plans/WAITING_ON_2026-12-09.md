@@ -61,6 +61,24 @@ WAITING ON OTHER LANES (Andrew: conflicting changes wait):
   its 157 Python test files are never merged).
 - The identity math lint lane (33 raw math sites).
 
+## 1c. Adapter duplication: what is done, what is owed (state on 2026-12-10, early)
+
+Raised by Andrew as five items; each with its true state and its owner.
+
+| Item | State | Owed |
+|---|---|---|
+| The digest() encoder written again per runtime | The wide lane moved the GRAMMAR into the core: every language now packs the value as one TREE and the core writes the digest text (checked case by case against the old Python encoder: no digest bits change). The second wave makes every packer send a text leaf's length. | The audit of the second wave reads all eight non-Python runtimes and confirms no copy of the grammar is left (only the generic value packer, which is the same packing a call's values use), and deletes any that is. "It would change every digest" is never a reason to keep one. |
+| Decisions still in the Python runtime (`_runtime.py`) | Moved so far: staged rank 3, RandomStream shapes, exog layout, None-for-negative, column stacking (`_columns`, `_structured_y`), `_undefined_as`, the digest grammar, `Array.from_buffer` layouts, the output-form second call. Two of the five "dead" functions deleted (the other three are in use). | Still in Python: the rank forms (`_row_of`, `_in_rank`, `_lead_rows` and the others), `_chains`, `_answer_form`, `_ragged`, `_nest_flat`, the `labels_dict` handling, the ragged-input loops, `_per_key`, Generator.dropout's shape. The core side of the result-container rows is in lane thin2-core now; a THIRD PASS deletes them from Python and from every other runtime. A full re-audit of `_runtime.py` against the first table (108 decision or borderline rows) closes it: every row moved or justified as glue. |
+| Generated wrappers (one setter per parameter) | Compact form done with the same public API: Rust (one macro row per setter), Lean (two macros), Julia (one table), MATLAB (one schema data file for 557), Mojo. | Go and C++: the audit found nothing to shrink without changing the public API (already one line per item). Python, Go and MATLAB have an API-changing compact form (dynamic classes, generic options, one class): Andrew's decision 6. If he says yes, one lane per language. |
+| Generated conformance tests per language | One shared case file (`src/capi/tests/conformance.cases`) read by Go, Julia, R, MATLAB, Lean, Mojo, Python; C++ and Rust in lane thin2-g1 (finished, merging); C in lane thin2-core (running). | After the merge: confirm no per-language generated case file or emitter is left in any template (`rg conformance_generated`), and delete the C headers `conformance.h` / `function_conformance.h`. |
+| Behaviour that differs by language (found by the inventory) | exog fixed in the core. | KMeans label base, the "none" position form, R / MATLAB int-or-float, MATLAB not lending arrays, flat row reads in Julia / R: Andrew's decisions 1-5 in section 7. |
+
+Order from here: merge the second wave (four lanes) -> one audit-and-fix lane per group -> the third pass per language
+(the "AFTER thin2-core" edits each language lane wrote down: lazy splits as pairs, caller-buffer list call, typed
+container items, result-container rows, the cross-language digest case) with the `_runtime.py` re-audit in the Python
+group -> its audits -> then the wide lanes that need a quiet tree (refusal class words, more out of src/) -> the ONE
+compile round.
+
 ## 2. Merges owed into the integration branch
 
 Merged: trees-multioutput (audited), parity-tests (before its audit, because it fixes `import mojolearn`; its audit is
