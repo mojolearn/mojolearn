@@ -376,6 +376,12 @@ trait ObjectiveLike(Copyable & Deinitable):
     comptime DataT: DType
     comptime LabelT: DType
     comptime BinT: Bin
+    # NOT theirs (lane trees-multioutput, 2026-12-09). True when a row's label word IS its class plane (the label
+    # itself for classification, the one plane for regression): every single-output objective. The column-tile
+    # histogram's warp-aggregated count route (kernels/builder_kernels_impl.mojo, AGG) keys a cell by the raw label
+    # and is compiled in only then. False for the multi-output objective, whose label word is a packed code
+    # (multi_output_objective.mojo). A comptime fact of the type: nothing is tested at run time.
+    comptime labels_are_planes: Bool
 
     def __init__(
         out self,
@@ -522,6 +528,8 @@ struct ClassificationObjectiveFunction[
     comptime DataT = Self.dtype
     comptime LabelT = Self.label_dtype
     comptime BinT = Self.B
+    # `ObjectiveLike.labels_are_planes` (lane trees-multioutput): a label is its class plane.
+    comptime labels_are_planes = True
 
     # `objectives.cuh:27` -- `static constexpr bool weighted`, now read
     # off the bin instead of selecting it.
@@ -935,6 +943,8 @@ struct RegressionObjectiveFunction[
     comptime DataT = Self.dtype
     comptime LabelT = Self.label_dtype
     comptime BinT = Self.B
+    # `ObjectiveLike.labels_are_planes` (lane trees-multioutput): one plane, the label's own.
+    comptime labels_are_planes = True
 
     # `objectives.cuh:205`
     comptime weighted = Self.BinT.weighted

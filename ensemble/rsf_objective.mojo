@@ -31,6 +31,8 @@ struct RsfObjective(ObjectiveLike):
     comptime DataT = DType.float32
     comptime LabelT = DType.int32
     comptime BinT = ClassificationBin
+    # `ObjectiveLike.labels_are_planes` (lane trees-multioutput): a time-slot code is its class plane.
+    comptime labels_are_planes = True
 
     var inner: _RsfCls
 

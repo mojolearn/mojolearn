@@ -2725,8 +2725,12 @@ def build_histograms_binned_columns_kernel[
     var i = item.instances.begin + Int(thread_idx.x) + Int(workload.offset_blockid) * TPB
     var end = item.instances.begin + item.instances.count
     var stride = TPB * Int(workload.num_blocks)
+    # `O.labels_are_planes` (lane trees-multioutput): the route below keys a cell by the raw label, so an objective
+    # whose label word is a packed code (the multi-output objective) takes the per-row loop instead. True for every
+    # single-output objective: their instantiation is unchanged.
     comptime AGG = (
         HIST_SIMD_AGG_DEFAULT and sabotage == 0 and not O.BinT.weighted and SMEM_COPIES == 1
+        and O.labels_are_planes
     )
     comptime if AGG:
         # every lane runs the same trips so the SIMD sums see a full group
