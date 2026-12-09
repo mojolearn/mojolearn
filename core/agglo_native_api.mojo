@@ -5,7 +5,7 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from neighbors.neighbors_native_driver import XnDriver
 from hierarchy.solver_descriptor_schema import HIERARCHY_SOLVER_LINKAGE
 from hierarchy.cluster_descriptor_schema import HIERARCHY_CLUSTER_FIT
-from core.cfb_impl import cfb_any_positive_i32
+from cluster.cfb_impl import cfb_any_positive_i32
 from core.dbscan_native_api import DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery
 
 
