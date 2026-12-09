@@ -1632,6 +1632,11 @@ _steps_word(xa::_Arr) = xa.rank == 3 && xa.data isa _Desc ? Int64(xa.data.words[
 # ABI 15 (lane adapters-thin, K7 leftover copy=False): the caller's own float32 X, by pointer, row-major (a dense Vector,
 # a row-major PermutedDimsArray) and writable, given to a TRANSFORM / INVERSE_TRANSFORM, is marked
 # MOJOLEARN_ARRAY_INOUT; the core alone decides whether to write it (a scaler's copy=False). One compare per call.
+# For a Julia user against ff270fa293 (thin2-g2, kept): StandardScaler / MinMaxScaler transform / inverse_transform with
+# copy=false (the constructor's or the call's) now ALSO write the result into such an X (a Float32 Vector, an n x 1 or
+# 1 x n Matrix, a row-major PermutedDimsArray of a Float32 Array); before, X was never written and copy=false was
+# silently ignored for the caller's X. scikit-learn's copy=False is "do inplace scaling" where the input allows, so this
+# is the fix. A column-major Float32 Matrix (rows, cols > 1), any other dtype, or copy=true: unchanged (not written).
 _inout(xa::_Arr, op::Int64) =
     (op == _OP_TRANSFORM || op == _OP_INVERSE_TRANSFORM) && xa.dtype == _DTYPE_F32 && !xa.copied &&
     (xa.data isa Array{Float32} || (xa.data isa PermutedDimsArray && parent(xa.data) isa Array{Float32})) ? _Arr(xa.data, xa.rows, xa.cols, xa.dtype | _ARRAY_INOUT, false, xa.rank) : xa
