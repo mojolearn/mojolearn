@@ -5831,3 +5831,238 @@ def mojolearn_result_digest(result: Int, name: Int, buf: Int, cap: Int, length: 
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+# ---- lane thin7-core (wave 6, appended): entries the adapters' last decisions moved into the core
+
+
+from core.member_schema_run import schema_attribute_assign  # lane thin7-core (item 2)
+from core.process_lock import ProcessLockScope as _Thin7LockScope  # (aliased: the C root's own import is dev-cpu-audit's)
+
+#: the forwarded-entry slot of mojolearn_estimator_set_attribute (core/column_forward.mojo COLUMN_FORWARD_SLOTS 64:
+#: the C root numbers its own from 0 upward; this lane's appended entries count down from the last slot)
+comptime _FW_SET_ATTRIBUTE = 63
+
+
+@export
+def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int, src: Int, rows: Int, cols: Int,
+                                      dtype: Int) abi("C") -> Int:
+    """ASSIGN A FITTED ATTRIBUTE (lane thin7-core, item 2; the old package's IncrementalPCA.components_ /
+    KernelPCA.eigenvectors_ assigned and used by the next call): `rows` x `cols` dense row-major MOJOLEARN_DTYPE_F32 or
+    _F64 values at `src`, the attribute's current shape, into fitted `state`. Only an attribute the schema declares
+    assignable (core/member_schema_run.mojo `schema_attribute_assign`); any other is refused in Python's AttributeError
+    words, a wrong shape in ValueError's, a dtype in TypeError's. The values are copied: src is not kept. Under the
+    process lock as every call naming a state of a kind without MOJOLEARN_GIL_FREE (core/process_lock.mojo). Once per
+    assignment."""
+    if attribute == 0 or src == 0:
+        return _arguments("mojolearn_estimator_set_attribute: attribute and src must not be NULL")
+    if state == 0:
+        return _arguments("mojolearn_estimator_set_attribute: state is 0 (a fitted state)")
+    try:
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
+        var which = _attribute_index(e, attribute)
+        var entry = _entry(e.family, state)
+        if column_forward_owned(entry[].library):  # a CPU state's (one compare), as every attribute entry
+            return column_call7(_fwd(_FW_SET_ATTRIBUTE, "mojolearn_estimator_set_attribute"), estimator, state,
+                                attribute, src, rows, cols, dtype)
+        with _Thin7LockScope(entry[].process_lock, entry[].record.mask):
+            if (dtype & ADMIT_LAYOUT_STRIDED) != 0:
+                # a strided descriptor (any layout, any real dtype, as every array argument): admitted once by the core
+                # (core/admission_array.mojo), then assigned from its dense view; rows / cols come from the descriptor
+                var held = List[UInt64]()
+                var a = admission_array(src, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1_OR_2, e.attributes[which].name,
+                                        False, True, held)
+                schema_attribute_assign(entry[].plan, entry[].record, entry[].state, e, which, a.address,
+                                        a.rows if a.rank == 2 else 1, a.cols if a.rank == 2 else a.rows, a.dtype)
+                _ = len(held)  # read through a.address above
+            else:
+                schema_attribute_assign(entry[].plan, entry[].record, entry[].state, e, which, src, rows, cols, dtype)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+from core.member_schema_run import schema_attribute_item_shape  # lane thin7-core (item 1 (d), shapes_from)
+
+#: the forwarded-entry slot of mojolearn_estimator_attribute_item_shaped (counting down: see _FW_SET_ATTRIBUTE)
+comptime _FW_ATTRIBUTE_ITEM_SHAPED = 62
+
+comptime _Thin7C12 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+
+
+def _thin7_column_call12(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int, a7: Int,
+                         a8: Int, a9: Int, a10: Int, a11: Int) -> Int:
+    """A forwarded entry of twelve words (core/column_forward.mojo's `column_call11` form; that file has none of twelve
+    and is not this lane's)."""
+    var word = address
+    var callee = UnsafePointer(to=word).bitcast[_Thin7C12]()[]
+    _ = word
+    return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11)
+
+
+@export
+def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attribute: Int, item: Int, dst: Int,
+                                              dst_bytes: Int, dst_dtype: Int, rows: Int, cols: Int, dtype: Int,
+                                              rank: Int, extents: Int) abi("C") -> Int:
+    """mojolearn_estimator_attribute_item with the item's PRESENTED SHAPE (lane thin7-core, item 1: was each language's
+    "a one-row item is a vector" rule, python_capi `_read_item` / Lean `ml_attribute_value`, and Python's reshape of a
+    CNN's weights() by weight_shapes_): *rank -1 None, 0 one integer, else its extents into extents[0 .. 7] (the rest
+    0): the shape the schema's "item_shapes_from" list holds for this item, else [cols] for a single-row item and
+    [rows, cols] otherwise (core/member_schema_run.mojo `schema_attribute_item_shape`). The elements are copied
+    row-major as attribute_item copies them. The same one call; rank and extents may NOT be NULL."""
+    if rank == 0 or extents == 0:
+        return _arguments("mojolearn_estimator_attribute_item_shaped: rank and extents must not be NULL")
+    if rows == 0 or cols == 0 or dtype == 0 or attribute == 0:
+        return _arguments("mojolearn_estimator_attribute_item_shaped: attribute, rows, cols and dtype must not be NULL")
+    if state == 0:
+        return _arguments("mojolearn_estimator_attribute_item_shaped: state is 0 (a fitted state)")
+    try:
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
+        var which = _attribute_index(e, attribute)
+        var entry = _entry(e.family, state)
+        if column_forward_owned(entry[].library):  # a CPU state's (one compare), as attribute_item
+            return _thin7_column_call12(_fwd(_FW_ATTRIBUTE_ITEM_SHAPED, "mojolearn_estimator_attribute_item_shaped"),
+                                 estimator, state, attribute, item, dst, dst_bytes, dst_dtype, rows, cols, dtype, rank,
+                                 extents)
+        with _Thin7LockScope(entry[].process_lock, entry[].record.mask):
+            var attr = schema_attribute_item(entry[].plan, entry[].record, entry[].state, e, which, item)
+            var shape = schema_attribute_item_shape(entry[].plan, entry[].record, entry[].state, e, which, item, attr)
+            _put(rows, attr.rows)
+            _put(cols, attr.cols)
+            _put(dtype, CAPI_DTYPE_NONE if attr.none else (SCHEMA_DTYPE_TEXT if attr.text else attr.dtype))
+            _put(rank, shape[0])
+            var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
+            for a in range(8):  # small-loop(the eight extent words)
+                out[a] = Int64(shape[1 + a]) if 1 + a < len(shape) else Int64(0)
+            if dst != 0 and not attr.none:
+                schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#: the forwarded-entry slot of mojolearn_estimator_get_param_shape (counting down: see _FW_SET_ATTRIBUTE)
+comptime _FW_GET_PARAM_SHAPE = 61
+
+
+@export
+def mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents: Int,
+                                        container: Int) abi("C") -> Int:
+    """THE SHAPE OF get_params()[key] (lane thin7-core, item 1 (h); was Julia's and R's reshape of an array parameter
+    from the value they had given and Julia's tuple-vs-list by the manifest type): *rank 0 for a scalar / text /
+    estimator, 1 for a numbers / integers / texts value or a vector ARRAY (extents[0] its count), 2 for a matrix ARRAY
+    (extents [rows, cols], its elements row-major as mojolearn_estimator_get_param_items gives them); *container 1 a
+    tuple, 2 a list for a numbers value (the param's stated value type), else 0. extents holds 2 int64. Once per read;
+    every pointer may NOT be NULL."""
+    if state == 0 or key == 0 or rank == 0 or extents == 0 or container == 0:
+        return _arguments("mojolearn_estimator_get_param_shape: state, key, rank, extents and container must not be "
+            + "0 / NULL")
+    try:
+        var entry = _entry_here(state, "mojolearn_estimator_get_param_shape")
+        if column_forward_owned(entry[].library):  # a CPU state's (one compare), as get_param
+            return column_call5(_fwd(_FW_GET_PARAM_SHAPE, "mojolearn_estimator_get_param_shape"), state, key, rank,
+                                extents, container)
+        with _Thin7LockScope(entry[].process_lock, entry[].record.mask):
+            var value = _param_value(entry, key)
+            var n = lent_len(value)
+            var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
+            out[0] = 0
+            out[1] = 0
+            var r = 0
+            var holder = 0
+            if value.kind == SCHEMA_VALUE_ARRAY and value.cols > 0:
+                r = 2
+                out[0] = Int64(n // value.cols)
+                out[1] = Int64(value.cols)
+            elif value.kind != SCHEMA_VALUE_DICT and (len(value.texts) > 0 or len(value.exact) > 0
+                                                       or value.kind == SCHEMA_VALUE_ARRAY or n > 0):
+                r = 1
+                out[0] = Int64(len(value.texts) if len(value.texts) > 0 else (
+                    len(value.exact) if len(value.exact) > 0 else n))
+                holder = 2
+                if entry[].record.named():
+                    var wanted = _c_text(key)
+                    ref e = schema_estimator_ref(entry[].record.index)[]
+                    for j in range(len(e.params)):  # small-loop(the estimator's params, once per read)
+                        if e.params[j].name == wanted and e.params[j].numbers_tuple:
+                            holder = 1
+                if value.kind == SCHEMA_VALUE_ARRAY:
+                    holder = 0  # (an array is an array, not a sequence)
+            _put(rank, r)
+            _put(container, holder)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+from recipe.check_entry import check_state_text as _thin7_check_state_text, CHECK_ADDRESSES as _THIN7_CHECK_ADDRESSES
+from recipe.check_entry import CHECK_INTS as _THIN7_CHECK_INTS, CHECK_NONE as _THIN7_CHECK_NONE
+from core.member_result import member_result_text_value as _thin7_text_value
+
+#: CausalLM's "check" method (core/schema/lm_causal.json query 15; transformer/causal_member.mojo LM_M_CHECK)
+comptime CAUSAL_CHECK_QUERY = 15
+
+
+def _causal_check_call(state: Int, n_keywords: Int, keywords: Int, kinds: Int, numbers: Int, integers: Int,
+                       texts: Int, tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
+                       shapes: Int, array_dtypes: Int, result: Int) -> Int:
+    """CAUSALLM.CHECK (lane thin7-core, item 3; gaps-core FOR 4): `CausalLM.check(ids, *, method=None)` is the core
+    check of THIS state (the old package's causal_lm.py `check`: mojolearn.check(self, ids, method=method)): its
+    request laid out as recipe/check_model_entry.mojo lays it out over a loaded state (ids as X, the method text, the
+    state's handle) and the ONE check body run (recipe/check_entry.mojo `check_state_text`); the answer is the method's
+    "value" output, ONE JSON text in a RESULT. The C root is the one place that imports both the check and the member
+    table without a module cycle (the host door is imported by the check). Called by `_call_named_body` for a
+    LM_CAUSAL state's query 15 only; once per check, never on another call."""
+    if result == 0:
+        return _arguments("CausalLM.check: its answer is a RESULT (result must not be NULL)")
+    if n_arrays != 1 or arrays == 0 or ranks == 0 or shapes == 0 or array_dtypes == 0:
+        return _arguments("CausalLM.check: takes one array, ids (rank 1 or 2, int32 or int64), got "
+            + String(n_arrays) + " arrays")
+    var order: List[String] = ["method"]
+    var named = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles, False, order,
+                         "CausalLM.check")
+    if named.refusal.byte_length() > 0:
+        return _named_refusal(named)
+    try:
+        var method = String("")
+        var given_method = False
+        for i in range(len(named.keys)):  # small-loop(the call's keywords: method)
+            if named.keys[i] != "method":
+                raise Error("TypeError: CausalLM.check() got an unexpected keyword argument '" + named.keys[i] + "'")
+            if named.values[i].kind == SCHEMA_VALUE_TEXT:
+                method = named.values[i].text.copy()
+                given_method = True
+            elif named.values[i].kind != SCHEMA_VALUE_NONE:
+                raise Error("TypeError: CausalLM.check: method must be a str or None")
+        var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ranks)[0])
+        var extents = Int(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)[0])
+        var ext = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
+        if rank < 1 or rank > 2 or extents == 0:
+            raise Error("ValueError: CausalLM.check: ids is rank 1 or 2, got rank " + String(rank))
+        var words_a = List[Int](length=_THIN7_CHECK_ADDRESSES, fill=0)
+        var words_q = List[Int](length=_THIN7_CHECK_INTS, fill=0)
+        words_a[1] = Int(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[0])
+        words_a[2] = Int(method.unsafe_ptr()) if given_method else 0
+        words_q[1] = Int(ext[0])
+        words_q[2] = Int(ext[1]) if rank == 2 else 1
+        words_q[3] = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array_dtypes)[0])
+        words_q[4] = rank
+        words_q[5] = method.byte_length()
+        words_q[7] = state
+        words_q[9] = _THIN7_CHECK_NONE
+        var text = _thin7_check_state_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(
+            words_a.unsafe_ptr())), MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(words_q.unsafe_ptr())))
+        _ = len(words_a)  # read through their addresses by the check above
+        _ = len(words_q)
+        _ = method.byte_length()  # its bytes lent through words_a[2]
+        var bytes = List[UInt8]()
+        var view = text.as_bytes()
+        for b in range(len(view)):  # once per check: the answer's bytes into its RESULT field
+            bytes.append(view[b])
+        var n = len(bytes)
+        var fields = List[ResultArray]()
+        fields.append(_thin7_text_value(ResultArray(String("value"), MEMBER_U8, 1, n, 0, bytes^)))
+        _put(result, result_mint(-1, fields^))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))

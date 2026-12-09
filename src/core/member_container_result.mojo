@@ -36,6 +36,7 @@ from core.member_schema_types import (
     SCHEMA_CONTAINER_RECORDS, SCHEMA_CONTAINER_NAMED, SCHEMA_CONTAINER_ROWS_TUPLE,  # lane thin4-core (D1 e)
     SCHEMA_ITEM_FLOAT, SCHEMA_ITEM_BOOL, SCHEMA_ITEM_STR, SCHEMA_DTYPE_TEXT,
 )
+from core.member_schema_types import SCHEMA_CONTAINER_MAPPING, SCHEMA_VALUE_INT  # lane thin7-core (item 1)
 from core.member_schema_run import (
     schema_attribute_read, schema_attribute_copy, schema_attribute_item, schema_attribute_items, schema_attribute_rank,
     SchemaAttributeRead,
@@ -158,6 +159,8 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
     if attr.none or attr.dtype == MEMBER_NONE:
         out.append(ResultArray(a.name.copy(), MEMBER_NONE, 0, 0, 0, List[UInt8]()))
         return out^
+    if a.container == SCHEMA_CONTAINER_MAPPING:
+        return _mapping(record, e, which, attr)  # lane thin7-core (item 1); one compare otherwise
     if a.container >= SCHEMA_CONTAINER_RECORDS:
         return _python_forms(plan, record, state, e, which, attr)  # lane thin4-core (D1 e); one compare otherwise
     var types = a.item_types.copy()
@@ -225,6 +228,48 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
 
 #: lane thin3-core: the field naming a container read's own dtype (`member_container_result`)
 comptime CONTAINER_READ_DTYPE_FIELD = "@read_dtype"
+
+
+def container_param_is_int(record: MemberSchemaRecord, e: SchemaEstimator, param: String) -> Bool:
+    """Whether construction parameter `param` holds an INT for this state: its given value (the record's), else its
+    default (the schema's). Lane thin7-core (item 1): the type rule of a "mapping" item ("item_types_of"; was python_capi
+    `_DictAttribute`'s isinstance(given, int)). A scan of a handful of names, once per read."""
+    for i in range(len(record.keys)):  # small-loop(the state's named values)
+        if record.keys[i] == param:
+            return record.values[i].kind == SCHEMA_VALUE_INT
+    for i in range(len(e.params)):  # small-loop(the estimator's params)
+        if e.params[i].name == param:
+            return e.params[i].default_value.kind == SCHEMA_VALUE_INT
+    return False
+
+
+def _mapping(record: MemberSchemaRecord, e: SchemaEstimator, which: Int,
+             attr: SchemaAttributeRead) raises -> List[ResultArray]:
+    """A "mapping" container (lane thin7-core, item 1; was every adapter's "dict_keys" map: python_capi `_DictAttribute`,
+    Julia `_dict_attribute`, MATLAB dict_names, R attribute()): element k of the vector read as field "<key k>", a
+    rank-0 item typed by `item_types_of` (the named parameter's int-ness), else `item_types` (cycled), else float; the
+    root is the undeclared MAPPING of the RESULT's nesting grammar (core/result_store.mojo); a read of no values is an
+    empty mapping (no field). More values than keys: refused in words, never cut. Once per read; a handful of values."""
+    ref a = e.attributes[which]
+    var out = List[ResultArray]()
+    if attr.text:
+        raise Error("TypeError: mojolearn core: " + e.name + "." + a.name + " is a text read, not a mapping of numbers")
+    var integral = (attr.dtype == MEMBER_I64 or attr.dtype == MEMBER_I32 or attr.dtype == MEMBER_U8
+                    or attr.dtype == _DTYPE_BOOL)
+    var n = attr.rows * max(attr.cols, 1)
+    if n > len(a.item_keys):
+        raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " holds " + String(n) + " values for "
+            + String(len(a.item_keys)) + " keys")
+    var words = _read_words(attr, integral)
+    var int_dtype = container_int_dtype(attr.dtype)
+    for k in range(n):  # small-loop(the mapping's keys: a handful)
+        var t = a.item_types[k % len(a.item_types)] if len(a.item_types) > 0 else SCHEMA_ITEM_FLOAT
+        if k < len(a.item_types_of) and a.item_types_of[k].byte_length() > 0:
+            t = SCHEMA_ITEM_INT if container_param_is_int(record, e, a.item_types_of[k]) else SCHEMA_ITEM_FLOAT
+        out.append(_item(a.item_keys[k].copy(), bitcast[DType.float64](words[k]), bitcast[DType.int64](words[k]),
+                         integral, t, int_dtype))
+    out.append(_scalar(String(CONTAINER_READ_DTYPE_FIELD), MEMBER_I64, UInt64(attr.dtype)))
+    return out^
 
 
 def _read_words(attr: SchemaAttributeRead, integral: Bool) raises -> List[UInt64]:

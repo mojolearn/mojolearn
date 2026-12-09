@@ -410,7 +410,10 @@ CASE_VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts",
 CASE_ARRAY_KEYS = {"key", "dtype", "rows", "cols", "data", "shape"}
 #: (W2-GEN: "text" a TEXT field's exact value (p3-f3a N10, audit-p3-f1b ONE LIST 5), "dtype" the field's dtype name
 #: (audit-p3-f4 S-SIG-CASE), "shape" its extents (audit-p3-f5 S7))
-CASE_EXPECT_KEYS = {"name", "values", "tolerance", "text", "dtype", "shape"}
+CASE_EXPECT_KEYS = {"name", "values", "tolerance", "text", "dtype", "shape",
+                    # lane thin7-core (cases-m FOR, csmoke T / X-SUB): a TEXT field CONTAINING this text
+                    # (read_nmtran's long texts: smoke_recipe.h / smoke_p3nlme.h move here); a runner checks a substring
+                    "contains"}
 #: lane P3-W1B: a case's array elements plus expected values, at most (the cases travel inline in
 #: capi/tests/function_conformance.json, which every language's runner reads: small cases only)
 CASE_ELEMENTS_MAX = 4096
@@ -3124,12 +3127,17 @@ def check_case_tail(gen, c, w):
         if not gen._keys(x, CASE_EXPECT_KEYS, w + " expect") or not isinstance(x.get("name"), str) \
                 or not isinstance(x.get("values", []), list) \
                 or not all(gen._is_number_word(v) for v in x.get("values", [])) \
-                or not gen._is_num(x.get("tolerance", 0)) or ("values" not in x and "text" not in x):
-            gen.problem(w, "an expectation is {name, values and / or text, tolerance (0: the same bits), dtype, shape}")
+                or not gen._is_num(x.get("tolerance", 0)) or ("values" not in x and "text" not in x
+                                                              and "contains" not in x):
+            gen.problem(w, "an expectation is {name, values and / or text or contains, tolerance (0: the same bits), "
+                        "dtype, shape}")
             ok = False
             continue
         if "text" in x and not isinstance(x["text"], str):
             gen.problem(w, "an expectation's text is the TEXT field's exact value")
+            ok = False
+        if "contains" in x and (not isinstance(x["contains"], str) or not x["contains"] or "text" in x):
+            gen.problem(w, "an expectation's contains is a nonempty text the TEXT field holds (not beside text)")
             ok = False
         if "dtype" in x and x["dtype"] not in CASE_C_TYPES:
             gen.problem(w, "an expectation's dtype is the field's dtype name (%s)" % " / ".join(CASE_C_TYPES))

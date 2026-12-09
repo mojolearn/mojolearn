@@ -817,6 +817,10 @@ struct SchemaParam(Copyable, Movable):
     # 1-based state's get_param answers them in its index base (the C library adds it), the given ones carry
     # MOJOLEARN_VALUE_BASE1
     var positions: Bool
+    # lane thin7-core (item 1 (h); was Julia's NUMBERS tuple-vs-list by the manifest type and R's): a numbers value of
+    # this param is a TUPLE in the languages that tell the two apart (its stated value type is a tuple); else a list.
+    # Answered by capi mojolearn_estimator_get_param_shape. GEN: the param's "value" text starting with "tuple"
+    var numbers_tuple: Bool
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -981,6 +985,7 @@ struct SchemaParam(Copyable, Movable):
         self.untyped_rule = -1
         self.dict_lift = String("")
         self.positions = False
+        self.numbers_tuple = False
 
 
 struct SchemaCheck(Copyable, Movable):
@@ -1165,6 +1170,11 @@ comptime METHOD_X_VECTOR_COLUMN = 2
 #: one column (size, 1) ("x_any_rank": VariogramModel's lags); the answer in X's shape (capi `_x_answer_extents`)
 comptime METHOD_X_LEAD_ROWS = 3
 comptime METHOD_X_ANY_RANK = 4
+#: lane thin7-core (item 1 X4; was python_capi `_x_in`'s reshape and MATLAB's rank-4 refusal / reorder): a CNN method's
+#: images (n, c, h, w) ("x_rank4", MOJOLEARN_INPUT_X4) taken as n rows of c * h * w C-order columns (core/admission_array
+#: .mojo's rows / cols of a rank-4 descriptor, converted once to C order when it is not); a rank-2 X as it is. The C
+#: root's `_strided_in` admits rank 4 for it (capi; FOR dev-cpu-audit in thin7-core-RESULT.md)
+comptime METHOD_X_IMAGES = 5
 
 
 struct SchemaMethod(Copyable, Movable):
@@ -1664,9 +1674,26 @@ struct SchemaAttribute(Copyable, Movable):
     # its index, -1 none)
     var item_keys: List[String]
     var keys_from_at: Int
+    # lane thin7-core (item 2; the old package's IncrementalPCA / KernelPCA took an assigned components_ /
+    # eigenvectors_ into the next call): a whole-block attribute the caller may ASSIGN on a fitted state
+    # (core/member_schema_run.mojo `schema_attribute_assign`, capi mojolearn_estimator_set_attribute): the new values,
+    # the attribute's own shape, are imported into the state's block. GEN: "assignable"
+    var assignable: Bool
+    # lane thin7-core (item 1, `_DictAttribute` typing; was python_capi `_DictAttribute.types_of`, Julia
+    # `_dict_attribute`, MATLAB dict_names, R attribute()): a "mapping" container's item k takes the type of the
+    # construction parameter named item_types_of[k] (its given value, else its default: an int value makes an int
+    # item, else a float); "" none (the item_types rule). GEN: "item_types_of" {key: param}
+    var item_types_of: List[String]
+    # lane thin7-core (item 1, shapes_from; was python_capi `_MethodAttribute`'s reshape by "item_shapes_from"): the
+    # index of the list attribute whose item i is THIS list's item i's shape (core/member_schema_run.mojo
+    # `schema_attribute_item_shape`); -1 none. GEN: "item_shapes_from" (an attribute name)
+    var item_shapes_at: Int
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
+        self.assignable = False
+        self.item_types_of = List[String]()
+        self.item_shapes_at = -1
         self.source = source
         self.block = block
         self.index = index
@@ -1733,6 +1760,9 @@ comptime SCHEMA_CONTAINER_RECORDS = 4     # one mapping per row over item_keys (
 comptime SCHEMA_CONTAINER_NAMED = 5       # a list read's items as one mapping over item_keys
 comptime SCHEMA_CONTAINER_RAGGED = 6      # a tuple of tuples, the read cut by the ends attribute keys_from
 comptime SCHEMA_CONTAINER_ROWS_TUPLE = 7  # a rank-2 read as the tuple of its rows; any other rank as read
+# lane thin7-core (item 1; was the "dict_keys" attribute every adapter mapped by hand): a vector read's elements as ONE
+# mapping over item_keys (element k under key k; item k's type by item_types_of / item_types); no values: an empty one
+comptime SCHEMA_CONTAINER_MAPPING = 8
 #: SchemaAttribute.item_types (the manifest's item type names)
 comptime SCHEMA_ITEM_INT = 0
 comptime SCHEMA_ITEM_FLOAT = 1

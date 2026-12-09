@@ -2223,6 +2223,35 @@ int64_t mojolearn_verify_run(int64_t lane, int64_t flags, int64_t *result);
  * lane; "" when it has one). result may NOT be NULL. */
 int64_t mojolearn_verify_coverage(int64_t *result);
 
+/* ---- lane thin7-core (wave 6, appended) */
+
+/* ASSIGN A FITTED ATTRIBUTE: `rows` x `cols` dense values of `dtype` (MOJOLEARN_DTYPE_F32 / _F64 / _I32 / _I64, row-major,
+ * or-ed with MOJOLEARN_LAYOUT_COLUMN_MAJOR for column-major) at `src`, or `src` a mojolearn_strided descriptor with
+ * MOJOLEARN_LAYOUT_STRIDED in `dtype` (rows, cols then read from it); the attribute's current shape, into the fitted
+ * `state` (IncrementalPCA.components_, KernelPCA.eigenvectors_: the next call uses them). Only an attribute the
+ * manifest marks "assignable"; any other is refused in AttributeError's words, a shape in ValueError's, a dtype in
+ * TypeError's. The values are converted once and copied (src is not kept). estimator, attribute and src may NOT be
+ * NULL. */
+int64_t mojolearn_estimator_set_attribute(const char *estimator, int64_t state, const char *attribute, const void *src,
+                                          int64_t rows, int64_t cols, int64_t dtype);
+
+/* mojolearn_estimator_attribute_item with the item's PRESENTED SHAPE, decided by the core for every language: *rank -1
+ * None (*dtype MOJOLEARN_DTYPE_NONE, nothing copied), 0 one integer, else its extents in extents[0 .. 7] (the rest 0):
+ * the shape the manifest's "item_shapes_from" list holds for this item (a CNN's weights), else [cols] for a single-row
+ * item and [rows, cols] otherwise (a TEXT item's NUL-ended values as stored). The elements are copied row-major. Every
+ * other argument as mojolearn_estimator_attribute_item; rank and extents (8 int64) may NOT be NULL. */
+int64_t mojolearn_estimator_attribute_item_shaped(const char *estimator, int64_t state, const char *attribute,
+                                                  int64_t item, void *dst, int64_t dst_bytes, int64_t dst_dtype,
+                                                  int64_t *rows, int64_t *cols, int64_t *dtype, int64_t *rank,
+                                                  int64_t *extents);
+
+/* THE SHAPE OF get_params()[key], decided by the core for every language: *rank 0 a scalar / text / estimator, 1 a
+ * numbers / integers / texts value or a vector array (extents[0] its count), 2 a matrix array (extents[0..1] rows, cols;
+ * its elements row-major as mojolearn_estimator_get_param_items gives them); *container 1 a tuple, 2 a list for a
+ * sequence value (the parameter's stated type), 0 otherwise. extents holds 2 int64; no pointer may be NULL. */
+int64_t mojolearn_estimator_get_param_shape(int64_t state, const char *key, int64_t *rank, int64_t *extents,
+                                            int64_t *container);
+
 #ifdef __cplusplus
 }
 #endif

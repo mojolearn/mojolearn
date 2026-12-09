@@ -32,6 +32,8 @@ from core.member_abi import (
     MemberCall, MemberPlan, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_I32, MEMBER_F32,
     MEMBER_F64, MEMBER_U8, MEMBER_BLOCK_SCALARS, MEMBER_NONE,
 )
+from core.member_abi import MEMBER_OP_IMPORT  # lane thin7-core (item 2): `schema_attribute_assign`
+from core.member_abi import MEMBER_BOOL  # lane thin7-core (item 1): a flag attribute copied as booleans
 from core.member_host_surface import member_host_shape
 from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENIZER
 # the same word as core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (256), read from the light result store so
@@ -66,6 +68,16 @@ def schema_attribute_find(e: SchemaEstimator, name: String) -> Int:
         if e.attributes[i].name == name:
             return i
     return -1
+
+
+def schema_attribute_index(e: SchemaEstimator, name: String) raises -> Int:
+    """The index of attribute `name` of `e`, or THE core's one refusal of an unknown attribute in Python's words (lane
+    thin7-core, thin6-g3 T11: the C root's `_attribute_index` and the Mojo API's three copies of the text call this).
+    Once per attribute read."""
+    var which = schema_attribute_find(e, name)
+    if which < 0:
+        raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
+    return which
 
 
 struct SchemaAttributeRead(Copyable, Movable):
@@ -129,6 +141,108 @@ struct SchemaAttributeRead(Copyable, Movable):
 
     def bytes(self) -> Int:
         return self.rows * self.cols * self.element_bytes()
+
+
+def schema_attribute_item_rank(attr: SchemaAttributeRead) -> Int:
+    """THE RANK OF A LIST ITEM as the languages present it (lane thin7-core, item 1 (d); was python_capi `_read_item`'s
+    "one row is a vector" and Lean's `rows <= 1 ? 1 : 2`): -1 None, 0 one held integer, 1 a single-row item (its
+    `cols` values), else 2 (rows x cols; a TEXT item's NUL-ended values as stored). Once per item read."""
+    if attr.none:
+        return -1
+    if attr.held:
+        return 0
+    if not attr.text and attr.rows == 1:
+        return 1
+    return 2
+
+
+def schema_attribute_item_shape(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                                which: Int, item: Int, attr: SchemaAttributeRead) raises -> List[Int]:
+    """THE PRESENTED SHAPE OF LIST ITEM `item` (already read as `attr`): [rank, extent 0, ...]. An attribute whose items'
+    shapes another list attribute holds (SchemaAttribute.item_shapes_at, GEN "item_shapes_from": a CNN's weights by
+    weight_shapes_; lane thin7-core, item 1, was python_capi `_MethodAttribute`'s reshape) answers that item's shape,
+    its element count checked against the read (refused in words, never reshaped wrong); any other item the
+    `schema_attribute_item_rank` rule ([cols] or [rows, cols]; [] one integer; [-1] None). Once per item read."""
+    var out = List[Int]()
+    ref a = e.attributes[which]
+    if a.item_shapes_at >= 0 and not attr.none and not attr.text:
+        var shape_read = schema_attribute_item(plan, record, state, e, a.item_shapes_at, item)
+        var r = shape_read.rows * max(shape_read.cols, 1)
+        var dims = List[Int64](length=max(r, 1), fill=Int64(0))
+        if r > 0:
+            schema_attribute_copy(shape_read, Int(dims.unsafe_ptr()), r * 8, MEMBER_I64)
+        var count = 1
+        out.append(r)
+        for k in range(r):  # small-loop(one item's axes: at most 8)
+            count *= Int(dims[k])
+            out.append(Int(dims[k]))
+        if r > 8 or count != attr.rows * max(attr.cols, 1):
+            raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " item " + String(item) + " holds "
+                + String(attr.rows * max(attr.cols, 1)) + " values; its stated shape holds " + String(count))
+        return out^
+    var rank = schema_attribute_item_rank(attr)
+    out.append(rank)
+    if rank == 1:
+        out.append(attr.cols)
+    elif rank == 2:
+        out.append(attr.rows)
+        out.append(attr.cols)
+    return out^
+
+
+def schema_attribute_assign(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                            which: Int, src: Int, rows: Int, cols: Int, dtype: Int) raises:
+    """ASSIGN fitted attribute `which` of `state` (lane thin7-core, item 2; the old package's IncrementalPCA /
+    KernelPCA took an assigned components_ / eigenvectors_ into their next call, e8b04101e1^ bindings/mojolearn/
+    _decomp_ipca.py): only an attribute the schema declares "assignable" (a whole numeric export block); the new
+    values are `rows` x `cols` dense float32 / float64 / int32 / int64 words at `src` (row-major, or column-major with
+    MEMBER_LAYOUT_COLUMN_MAJOR in `dtype`), the attribute's CURRENT shape (read once here, the state's own refusal when
+    unfitted). They are imported into the state's block by the member's IMPORT (the one op a model load writes blocks
+    with), converted once to float32 row-major unless they are that already. Every refusal is in Python's words
+    (AttributeError for an attribute that is not assignable, ValueError for a shape, TypeError for a dtype). Once per
+    assignment; nothing on any call path."""
+    if which < 0 or which >= len(e.attributes):
+        raise Error("ValueError: mojolearn core: " + e.name + " has no attribute " + String(which))
+    ref a = e.attributes[which]
+    if not a.assignable or a.source != SCHEMA_ATTR_BLOCK:
+        raise Error("AttributeError: " + e.name + "." + a.name + " is a fitted attribute the core holds and is read-only:"
+            + " fit again (or set the parameter it comes from with set_params) to change it")
+    if src == 0 or rows < 0 or cols < 0:
+        raise Error("ValueError: " + e.name + "." + a.name + ": the assigned array is NULL or has a negative extent")
+    var now = schema_attribute_read(plan, record, state, e, which)  # the fitted shape (unfitted: the state's words)
+    if now.rows != rows or now.cols != cols:
+        raise Error("ValueError: " + e.name + "." + a.name + " has shape (" + String(now.rows) + ", "
+            + String(now.cols) + "); the assigned array has shape (" + String(rows) + ", " + String(cols) + ")")
+    var n = rows * cols
+    var held = List[Float32]()
+    var address = src
+    var kind = dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+    var column_major = (dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and rows > 1 and cols > 1
+    if kind != MEMBER_F32 and kind != MEMBER_F64 and kind != MEMBER_I32 and kind != MEMBER_I64:
+        raise Error("TypeError: " + e.name + "." + a.name + " takes real numbers (float32, float64, int32, int64)")
+    if kind != MEMBER_F32 or column_major:
+        # one conversion of the assigned values into float32 row-major (once per assignment)
+        held = List[Float32](length=max(n, 1), fill=Float32(0))
+        for r in range(rows):  # small-loop(the assigned rows)
+            for c in range(cols):  # small-loop(one row's values)
+                var at = r + c * rows if column_major else r * cols + c
+                var v: Float32
+                if kind == MEMBER_F64:
+                    v = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[at])
+                elif kind == MEMBER_I32:
+                    v = Float32(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[at])
+                elif kind == MEMBER_I64:
+                    v = Float32(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[at])
+                else:
+                    v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[at]
+                held[r * cols + c] = v
+        address = Int(held.unsafe_ptr())
+    var call = MemberCall(plan.route, state)
+    call.block = a.block
+    call.flags = 0  # one block into a fitted state: never MEMBER_IMPORT_DONE (the state stays fitted as it is)
+    call.x = MemberMatrix(address, rows, cols, MEMBER_F32)
+    _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    _ = len(held)  # read through `address` by the IMPORT above: alive past it
 
 
 def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
@@ -940,4 +1054,15 @@ def _copy_converted(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dty
         _ = len(value)
         return
     var src = Int(attr.owned.unsafe_ptr()) if len(attr.owned) > 0 else attr.data
+    if dtype == MEMBER_BOOL and (attr.dtype == MEMBER_U8 or attr.dtype == MEMBER_BOOL):
+        # lane thin7-core (item 1, bool attributes; was python_capi `_read_present`'s astype(bool) and MATLAB's
+        # as_dtypes -2 map): a PRESENT_BOOL attribute's one-byte flags written as the language's booleans (one byte,
+        # v != 0), in the caller's layout. Once per read
+        var s = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
+        var d = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)
+        for r in range(attr.rows):  # small-loop(the rows of one fitted attribute, once per read)
+            for c in range(attr.cols):  # small-loop(one flag a cell)
+                var at = r + c * attr.rows if column_major else r * attr.cols + c
+                d[at] = UInt8(1) if s[r * attr.stride + c] != 0 else UInt8(0)
+        return
     member_convert(src, attr.dtype, attr.stride, dst, dtype, attr.rows, attr.cols, column_major)

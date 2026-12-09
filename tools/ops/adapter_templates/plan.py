@@ -456,17 +456,15 @@ def tuple_text(fields):
 def attribute_answer(a):
     """How an attribute is answered without a plain C read (lane integ2 / wire-gen2 forms), or None (a plain read):
     "class_value" (nn2b2 W2: the class's constant, the manifest's text: a schedule's config kind), "param" (nn2b2 W2:
-    the construction value, get_params()[name]: the record), "dict_keys" (lack-b3 W-DICT: a dict over these keys of the
-    float64 values read; 0 values are an empty dict), "none_sentinel" (lack-b2 W9: this integer read is the language's
-    None; an empty array is None). The adapter computes nothing: a comparison of the value read with the manifest's
-    sentinel, or a lookup of its own record. ("none_negative" is the core's: core/member_schema_run.mojo answers a
-    negative word as a None read, which every runtime already reads as its None.)"""
+    the construction value, get_params()[name]: the record), "none_sentinel" (lack-b2 W9: this integer read is the
+    language's None; an empty array is None). The adapter computes nothing: a comparison of the value read with the
+    manifest's sentinel, or a lookup of its own record. ("none_negative" is the core's: core/member_schema_run.mojo
+    answers a negative word as a None read, which every runtime already reads as its None. Lane thin7-core: the
+    "dict_keys" dict is the core's "mapping" container, read nested: `core_nested`.)"""
     if "class_value" in a:
         return "class_value"
     if a.get("param"):
         return "param"
-    if "dict_keys" in a:
-        return "dict_keys"
     if "none_sentinel" in a:
         return "none_sentinel"
     return None
@@ -509,7 +507,10 @@ def attribute_answer(a):
 CORE_CONTAINERS = ("tuple", "list", "csr",
                    # lane thin4-core (D1 e): the core writes these nested too (core/member_container_result.mojo
                    # `_python_forms`): a mapping per row, one mapping of a list read, a tuple of tuples, a tuple of rows
-                   "records", "named", "ragged", "rows_tuple")
+                   "records", "named", "ragged", "rows_tuple",
+                   # lane thin7-core (item 1; was "dict_keys", each adapter's map): a vector read as one mapping over
+                   # its item keys, each item typed by the core ("item_types_of": a param's int-ness)
+                   "mapping")
 #: The container only the Python template presents: a dict over the labels of another read (LogisticRegressionCV's
 #: scores_), a map of two reads as a state "dict" is (`keyed_states`): its keys are label VALUES (floats, negative
 #: ints, texts), which the RESULT's dotted names cannot carry; every other language answers the read as the core does.
@@ -555,8 +556,7 @@ PYTHON_ONLY_KEYS = {
                  "C NUMBERS value no longer carries",
     "python_var_kwargs": "Python's **name for a dict parameter",
     # attribute keys
-    # (lane thin4-core D1 d: "split_fields" moved to CORE_READ_KEYS)
-    "item_shapes_from": "Python's list of NumPy arrays each in its own shape (CNNClassifier.weights())",
+    # (lane thin4-core D1 d: "split_fields" moved to CORE_READ_KEYS; lane thin7-core: "item_shapes_from" too)
     # (lane thin4-core D1 e: "item_keys" moved to CORE_READ_KEYS: the core writes records / named)
     # third adapter pass merge (2026-12-10): the core answers a function's state outputs as (family, handle) rows
     # (rows 16-17); Julia, R, Go and Rust read the rows and no longer read this key; Python, C++, Lean, MATLAB and
@@ -629,6 +629,8 @@ X_FORM_KEYS = ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows")
 #: lane adapters-thin: manifest keys NO template reads any more, because the core applies them (THE CORE FORMS above);
 #: each with where the core reads it. A template that names one again is deciding what the core decides.
 CORE_READ_KEYS = {
+    # lane thin7-core (item 1): each list item in the shape the named list holds (SchemaAttribute.item_shapes_at)
+    "item_shapes_from": "core/member_schema_run.mojo `schema_attribute_item_shape`: each item's presented shape",
     "split_by_attribute": "core/member_host_door.mojo: the list form of a several-output fit (CALL_FORM_LIST)",
     "split_by": "core/function_call.mojo: a function output cut by its sizes output into '<output>.<j>' fields",
     "split_ends": "core/function_call.mojo: the sizes output holds ends (or CSR offsets)",

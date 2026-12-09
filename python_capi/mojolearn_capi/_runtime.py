@@ -136,7 +136,6 @@ OP_PARTIAL_FIT = 11
 # ABI 10 (decision (e)): or-ed into mojolearn_member_output_form's flags for a fit output's ask
 SIZE_FIT_OUTPUT = 281474976710656
 CAN_NOTICES = 134217728
-GIL_FREE = 268435456
 OUTPUT_KIND_SCALAR = 0
 OUTPUT_KIND_ARRAY = 1
 RANK_MAX = 8
@@ -148,8 +147,6 @@ _VENDORS = ("cpu", "metal", "cuda", "hip")
 
 _VALUE = _K.VALUE_KINDS
 _IN = _K.INPUTS
-# lane wiring-core (MOJOLEARN_INPUT_X4: a CNN's rank-4 images); 0 for a manifest generated before it
-_IN_X4 = _IN.get("x4", 0)
 _OUT = _K.OUTPUTS
 _ROLE = _K.ROLES
 # ABI 11 value kinds and the LENT flag (read with their header numbers as defaults, so an older manifest still loads
@@ -526,6 +523,8 @@ _estimator_method = _C["mojolearn_estimator_method"]
 _attribute_info = _C["mojolearn_estimator_attribute_info"]
 _attribute = _C["mojolearn_estimator_attribute"]
 _attribute_item = _C["mojolearn_estimator_attribute_item"]
+_set_attribute = _C["mojolearn_estimator_set_attribute"]  # lane thin7-core (item 2)
+_attribute_item_shaped = _C["mojolearn_estimator_attribute_item_shaped"]  # lane thin7-core (item 1)
 _new_with_handles = _C["mojolearn_estimator_new_with_handles"]
 _set_params = _C["mojolearn_estimator_set_params"]
 _get_param = _C["mojolearn_estimator_get_param"]
@@ -616,10 +615,12 @@ class UnsupportedModel(ValueError):
 
     `problems`: for an import the core refused construct by construct (its text "N nodes of <file> cannot be
     imported:" then one line per construct, autograd/import_refusal.mojo), every one in graph order as
-    `(node_or_value_name, op_or_None, reason)`, as the old importers.UnsupportedModel had them; else empty."""
+    `(node_or_value_name, op_or_None, reason)`, as the old importers.UnsupportedModel had them; else empty.
+    `source`: the path of the refused file when the core names it (its refusal's "@source" field), else None."""
 
-    def __init__(self, message, problems=None):
+    def __init__(self, message, problems=None, source=None):
         super().__init__(message)
+        self.source = source
         # a tuple of tuples, as the old importers.UnsupportedModel held them (its door built `tuple(output)`,
         # e8b04101e1^ bindings/autograd_import_metadata_pyapi_door.mojo `_unsupported`); lane parity-tests restored it
         # from the ported import test, which compares it with a tuple
@@ -701,7 +702,19 @@ _WORD = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*): ")
 def _exception(text):
     """The Python exception of one core refusal: the class its word names (`ValueError: ...` raises ValueError), its
     message the core's text after the word, unchanged, so that `f"{type(e).__name__}: {e}"` is the core's text. The
-    full text is also `e.mojolearn_text`."""
+    full text is also `e.mojolearn_text`. A refusal's trailing FIELD LINES ("\\n@<name>: <value>", core/refusal_fields.mojo:
+    UnsupportedModel's `source`) are taken off the message and set on the exception by their names."""
+    full = text
+    fields = []
+    while True:  # driver-loop: over the refusal's trailing field lines (one or two, once per refusal)
+        at = text.rfind("\n@")
+        if at < 0:
+            break
+        name, sep, value = text[at + 2:].partition(": ")
+        if not sep or "\n" in value or not name.isidentifier():
+            break
+        fields.append((name, value))
+        text = text[:at]
     found = _WORD.match(text)
     word = found.group(1) if found else None
     message = text[found.end():] if found else text
@@ -723,7 +736,9 @@ def _exception(text):
         e = cls(message) if cls is not None else MojolearnError(text, word or "Error")
     except TypeError:  # a class whose constructor takes other arguments (UnicodeDecodeError, ...)
         e = MojolearnError(text, word)
-    e.mojolearn_text = text
+    for name, value in fields:  # driver-loop: over the refusal's field lines (above)
+        setattr(e, name, value)
+    e.mojolearn_text = full
     return e
 
 
@@ -784,21 +799,9 @@ def core_version():
     return buf.raw[:length.value].decode("utf-8")
 
 
-# ---- THREADS (capi/mojolearn_core.h "THREADS", ABI 10 decision (b)). ctypes releases the GIL around every C call.
-# Construction and free need no lock (the core's state table locks itself); clone and model load of a kind without
-# MOJOLEARN_GIL_FREE take the process lock below. ONE STATE IS USED FROM ONE THREAD AT A TIME: the caller's to prevent,
-# so every estimator holds a lock taken once per public call. A kind WITHOUT MOJOLEARN_GIL_FREE is called under ONE
-# PROCESS-WIDE lock, whatever its family (the core's registries such a kind touches are process-wide), which also
-# covers the one-state rule. Functions: the same process-wide lock unless mojolearn_function_describe answers
-# MOJOLEARN_GIL_FREE.
-
-_PROCESS_LOCK = threading.RLock()
-_FUNCTION_LOCK = _PROCESS_LOCK
-
-
-def _lock_for(mask):
-    """The lock of one state: its own for a MOJOLEARN_GIL_FREE kind, else the one process-wide lock."""
-    return threading.RLock() if mask & GIL_FREE else _PROCESS_LOCK
+# ---- THREADS (capi/mojolearn_core.h "THREADS"). ctypes releases the GIL around every C call. The core takes the
+# process-wide lock itself (core/process_lock.mojo; decided item 5): this adapter takes none. ONE STATE IS USED FROM ONE
+# THREAD AT A TIME: the caller's to prevent, so each estimator keeps its own RLock, taken once per public call.
 
 
 # ---- arrays (THE COPY RULE)
@@ -1228,28 +1231,15 @@ def _x_given_in(X, arg="X"):
     return _array_in(X, _GIVEN_CODES, (1, 2), arg)
 
 
-def _x_in(X, arg="X", x3=False, xdtype=None, x4=False):
+def _x_in(X, arg="X", x3=False, xdtype=None):
     """X of a fit or a call: a sparse matrix as its descriptor; for a method that takes X of rank 3 (`x3`: the
     method's MOJOLEARN_INPUT_X3), a rank-3 array as n rows of t * f columns with its step count t; an X the manifest
     gives as "given" (`_x_given_in`) or "C64" (complex64, converted once when it is not); else a dense matrix (THE
-    COPY RULE). Lane wiring-core (parity-main G17 W1): for a method of MOJOLEARN_INPUT_X4 (`x4`: a CNN's images), a
-    rank-4 array (n, c, h, w) as n rows of c * h * w columns: a view of C-order memory (numpy lays out any other once,
-    as the matrix rule does)."""
+    COPY RULE). A CNN's rank-4 images (n, c, h, w) go as their strided descriptor: the core lays them out as n rows
+    of c * h * w (lane thin7-core: the method's x form METHOD_X_IMAGES; was the reshape here)."""
     layout = _sparse_layout(X)
     if layout is not None:
         return _sparse_in(X, layout, arg)
-    if x4 and _np is not None:
-        # REMAINDER (lane thin6-core, item 1: needs capi `_strided_in` to admit rank 4 for a method of
-        # MOJOLEARN_INPUT_X4 as n rows of c * h * w; FOR lane dev-cpu in thin6-core-RESULT.md): until then the images'
-        # (n, c * h * w) view of C-order memory is laid out here; a list is laid out once (`_laid_out`)
-        arr = X if getattr(X, "ndim", None) == 4 else (_laid_out(X, arg) if not hasattr(X, "ndim") else None)
-        if arr is not None and arr.ndim == 4:
-            arr = _np.asarray(arr)
-            found = _matrix_in(arr.reshape(arr.shape[0], -1), arg)
-            found.keep = (found.keep, arr, X)
-            return found
-        if arr is not None and arr is not X:
-            X = arr  # (a list laid out once: never a second time below)
     if xdtype == "given":
         # (lane thin6-core, item 1: a "given" X of rank 3, train_steps' ids, is no longer reshaped here: `_x_given_in`
         # describes it as ONE rank-3 strided descriptor in its dtype, which the core admits as given, steps its second
@@ -2356,10 +2346,11 @@ def _pack(named, key, x, vtype):
             named.push(key, _VALUE["tuple"], number=0.0, integer=len(x),
                        tuple_addr=_doubles(named, [_NONE_NAN if e is None else float(e) for e in x]))
         elif isinstance(x, (tuple, list)) and all(_is_real(e) or (_is_int(e) and not _is_bool(e)) for e in x):
-            # a tuple / list of numbers (MinMaxScaler's feature_range, hidden_layer_sizes); an ARRAY where the
-            # parameter takes one and not a list
-            kind = _VALUE["array"] if _array_only(vtype) else _VALUE["tuple"]
-            named.push(key, kind, number=0.0, integer=len(x), tuple_addr=_doubles(named, [float(e) for e in x]))
+            # a tuple / list of numbers (MinMaxScaler's feature_range, hidden_layer_sizes): NUMBERS; the core takes it
+            # as an ARRAY where the parameter takes one and not a list (lane thin7-core: core/member_schema.mojo
+            # `_kind_phase`; was `_array_only`'s choice here)
+            named.push(key, _VALUE["tuple"], number=0.0, integer=len(x),
+                       tuple_addr=_doubles(named, [float(e) for e in x]))
         elif _is_integer_array(x) and "array" not in (vtype.split("|") if vtype else ()):
             # ABI 10: an integer array where the parameter takes a list (or a method keyword of no stated type):
             # INTEGERS, exact (classes above 2**53, index lists); an "array" parameter keeps its float64 ARRAY form
@@ -2386,28 +2377,22 @@ def _pack(named, key, x, vtype):
     return named
 
 
-def _array_only(vtype):
-    parts = vtype.split("|") if vtype else ()
-    return "array" in parts and "tuple" not in parts and "list" not in parts
-
-
-def _pack_array(named, key, x, vtype):
-    """An ARRAY value (a float64 matrix or vector, row-major: its elements, its column count; 0 for a vector), or a
-    list of numbers when the parameter takes a list and not an array. One float64 copy at most, once per call. An
-    array of rank 3 or more travels in the X_STEPS form (rows its leading axis, cols the rest flattened: a per-filter
-    (n_filters, n, n) state-space model array; audit-p3-n-seqss SN5)."""
+def _pack_array(named, key, x, vtype=None):
+    """An ARRAY value (a float64 matrix or vector, row-major: its elements, its column count; 0 for a vector). The core
+    takes a vector as a list of numbers where the parameter takes a list and not an array (lane thin7-core:
+    core/member_schema.mojo `_kind_phase`; was the manifest-type choice here). One float64 copy at most, once per call.
+    An array of rank 3 or more travels in the X_STEPS form (rows its leading axis, cols the rest flattened: a
+    per-filter (n_filters, n, n) state-space model array; audit-p3-n-seqss SN5)."""
     a = _array_in(x, (DTYPE_F64,), (1, 2), key.decode())
     vector = a.ndim == 1
-    parts = vtype.split("|") if vtype else ()
     if a.dtype & (LAYOUT_COLUMN_MAJOR | LAYOUT_STRIDED) or a.ndim >= 3:
         # ABI 14 (core-admission W-ADM3): another dtype, a Fortran-order or strided array, a rank of 3 or more (the
         # X_STEPS form's per-filter arrays): its descriptor, MOJOLEARN_VALUE_STRIDED; the core converts once
         _push_array_value(named, key, _VALUE["array"], a)
         return
     named.keep.append(a.keep)
-    kind = _VALUE["array"] if (not vector or "array" in parts or not parts) else _VALUE["tuple"]
-    named.push(key, kind, number=0.0 if vector else float(a.cols), integer=a.rows * (1 if vector else a.cols),
-               tuple_addr=a.addr)
+    named.push(key, _VALUE["array"], number=0.0 if vector else float(a.cols),
+               integer=a.rows * (1 if vector else a.cols), tuple_addr=a.addr)
 
 
 def _pack_dict(named, key, x):
@@ -4305,27 +4290,15 @@ _FITTED_DESCRIPTORS = (_Attribute, _Contained, _NoneAttribute, _SelfAttribute)
 
 class _MethodAttribute(_Attribute):
     """A fitted attribute Python spells as a zero-argument METHOD (the manifest's "python_method": CNNClassifier's
-    weights()): the same by-name read, through a call. Lane wiring-rows (parity-main G17 W2): `shapes_from` names the
-    list attribute holding each item's shape (the core's, x_cnn/cnn_member.mojo `_BLOCK_SHAPES`): each item is answered
-    in its shape (a view, no copy)."""
-
-    def __init__(self, *args, shapes_from=None):
-        super().__init__(*args)
-        self.shapes_from = shapes_from
+    weights()): the same by-name read, through a call. Each list item comes in the shape the core answers
+    (mojolearn_estimator_attribute_item_shaped: a CNN's weights in their own shapes; lane thin7-core, was the
+    `shapes_from` reshape here)."""
 
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
         key, rank, want = self.key, self.rank, self.want
-        shapes_from = self.shapes_from
-        if not shapes_from:
-            return lambda: obj._read_attribute(key, rank, want)
-
-        def shaped():
-            items = obj._read_attribute(key, rank, want)
-            shapes = getattr(obj, shapes_from)
-            return [item.reshape(tuple(int(v) for v in shape)) for item, shape in zip(items, shapes)]
-        return shaped
+        return lambda: obj._read_attribute(key, rank, want)
 
 
 class _PropertySetter:
@@ -4348,29 +4321,6 @@ class _PropertySetter:
     def __set__(self, obj, value):
         getattr(obj, self.method)(value)
         obj.__dict__[self.key] = value
-
-
-class _DictAttribute(_Attribute):
-    """A float64 block the manifest marks "dict_keys" (lack-b3 W-DICT: RadiusNeighbors' effective_metric_params_):
-    Python's dict of those keys over the values read, in order (0 values: {}). Decoding, never computing."""
-
-    def __init__(self, name, keys, doc="", types_of=None):
-        super().__init__(name, 1, -1, doc)
-        self.keys = tuple(keys)
-        # leftovers3 W-LO11 ("dict_types_of" {key: param}): key k in the type the instance's param p holds
-        self.types_of = dict(types_of or {})
-
-    def __get__(self, obj, cls=None):
-        if obj is None:
-            return self
-        values = obj._read_attribute(self.key, 1, -1)
-        flat = values.ravel().tolist() if hasattr(values, "ravel") else list(values or ())
-        out = dict(zip(self.keys, flat))
-        for k, param in self.types_of.items():  # driver-loop: over the keys whose type a param gives (one or two)
-            given = obj.__dict__.get(param)
-            if k in out and isinstance(given, int) and not isinstance(given, bool):
-                out[k] = int(out[k])  # (the language's type of the value the caller gave: layout)
-        return out
 
 
 class _ParamAttribute:
@@ -4783,7 +4733,7 @@ class _Estimator:
 
     def _adopt(self, family, state, fitted=False, lent=None):
         """Hold a state the core minted (a construction, a clone, a model load): its finalizer, its capabilities and
-        its lock (the process-wide one unless its kind is MOJOLEARN_GIL_FREE). `lent` ({parameter: the objects whose
+        its own lock (one state, one thread). `lent` ({parameter: the objects whose
         buffers its value lends}, ABI 11 decision (q)): held beside the handle (and by the finalizer) until the state
         is freed; set_params replaces a parameter's entry in place when the core took its new value."""
         d = self.__dict__
@@ -4799,7 +4749,8 @@ class _Estimator:
         if rc:
             _raise("member_capabilities", rc)
         d["_mask"] = mask.value
-        d["_lock"] = _lock_for(mask.value)
+        if "_lock" not in d:
+            d["_lock"] = threading.RLock()  # one state, one thread (the core takes the process-wide lock itself)
 
     def _live(self):
         h = self.__dict__.get("_handle", 0)
@@ -4838,13 +4789,26 @@ class _Estimator:
             self.set_params(**{name: value})
             return
         if name not in self._PARAM_SET and isinstance(getattr(type(self), name, None), _FITTED_DESCRIPTORS):
-            # lane thin6-core (item 3; parity audit: `_Attribute` had no __set__, so an assignment silently shadowed the
-            # core's fitted value and the next call never saw it): a fitted attribute is the core's state, read-only
-            # here; refused in words naming the native way, before anything is stored. One class lookup per
-            # assignment of a name that is no parameter (never on a call path)
-            raise AttributeError("%s.%s is a fitted attribute the core holds and is read-only: fit again (or set the "
-                                 "parameter it comes from with set_params) to change it" % (type(self).__name__, name))
+            # lane thin7-core (item 2; was thin6-core's refusal here): a fitted attribute is the core's state; the
+            # assignment is the core's (mojolearn_estimator_set_attribute: an attribute the schema declares
+            # assignable, IncrementalPCA.components_ / KernelPCA.eigenvectors_, is taken by the next call; any other
+            # is refused in the core's words). One class lookup per assignment of a name that is no parameter
+            self._assign_attribute(name, value)
+            return
         object.__setattr__(self, name, value)
+
+    def _assign_attribute(self, name, value):
+        """mojolearn_estimator_set_attribute: `value` described as every array argument is (by pointer, else its
+        strided descriptor: THE COPY RULE); the core checks the attribute, shape and dtype, converts once and copies."""
+        found = _matrix_in(value, name)
+        d = self.__dict__
+        with d["_lock"]:
+            rc = _set_attribute(self._NAME_B, self._live(), name.encode("utf-8"), found.addr, found.rows, found.cols,
+                                found.dtype)
+            if rc:
+                _raise("estimator_set_attribute", rc)
+            d.pop(name, None)  # a cached read of it is stale now
+        del found
 
     def get_params(self, deep=True):
         """The estimator's parameters, by name: the values it was made with (scikit-learn's get_params). With
@@ -4932,8 +4896,8 @@ class _Estimator:
         if entries is not None:
             d["_grid_entries"] = entries
         _note_nested(d["_nested"], [v for _k, v in sent])
-        # the state's kind may change with a setting (its thread word with it): read once per set_params
-        d["_lock"] = _lock_for(self._read_mask())
+        # the state's kind may change with a setting (its notice words with it): read once per set_params
+        self._read_mask()
         return self
 
     def _mirror_nested(self, key, value):
@@ -5146,7 +5110,7 @@ class _Estimator:
         if isinstance(y, _Columns):
             cols_y, y = y, None
         x = _NO_IN if (X is None and (cols_x is not None or not slot.inputs & _IN["X"])) else _x_in(
-            X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype, x4=slot.inputs & _IN_X4)
+            X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype)
         # ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT, classes MOJOLEARN_CLASSES_GIVEN: the core routes it by
         # the method's schema inputs (labels encoded, targets cast, a y taken as given kept) and refuses in its words;
         # a waiting set_params is applied by the core before the fit (core-params row 16)
@@ -5328,7 +5292,7 @@ class _Estimator:
         """X of a call: absent for a method without X (or an optional X not given), else by the copy rule."""
         if X is None and (not slot.inputs & _IN["X"] or slot.x_optional):
             return _NO_IN
-        return _x_in(X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype, x4=slot.inputs & _IN_X4)
+        return _x_in(X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype)
 
     def _apply(self, slot, X, y, w, kw, inputs=None):
         """One call of a fitted estimator by slot: a rows output sized by mojolearn_member_outputs and written by
@@ -5723,8 +5687,7 @@ class _Estimator:
         na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _, a in pairs))
         akeys = (c_char_p * na)(*[key.encode("utf-8") for key, _ in pairs]) if na else None
         x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"],
-                                                                             xdtype=slot.xdtype,
-                                                                             x4=slot.inputs & _IN_X4)
+                                                                             xdtype=slot.xdtype)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # ABI 14: as the caller holds it
         wa = _NO_IN if w is None else _weights_in(w)
         # (adapters3, wire6 W6-1: X's column names as the reserved "feature_names_in")
@@ -6031,15 +5994,12 @@ class _Estimator:
             return _as_language(_texts_of(buf.raw[:n]))
         rows, cols, dtype = c_int64(), c_int64(), c_int64()
         if kind == _W["PRESENT_BOOL"]:
-            buf = ctypes.create_string_buffer(max(count, 1))
+            # lane thin7-core (item 1): the core writes the flags as booleans (dst MOJOLEARN_DTYPE_BOOL); was
+            # astype(bool) of the bytes here
+            out, addr = _empty(_W["DTYPE_BOOL"], ext if ext else (1,))
             if count:
-                self._attribute_copy(h, key, item, ctypes.addressof(buf), count, DTYPE_U8, rows, cols, dtype)
-            data = buf.raw[:count]
-            if not ext:
-                return data[:1] != b"\0"
-            if _np is not None:
-                return _np.frombuffer(data, dtype=_np.uint8).astype(bool).reshape(ext)
-            return [b != 0 for b in data]
+                self._attribute_copy(h, key, item, addr, count, _W["DTYPE_BOOL"], rows, cols, dtype)
+            return bool(out[0]) if not ext else out
         if kind == _W["PRESENT_SCALAR"] or not ext:
             integer = code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8)
             cell = c_int64() if integer else c_double()
@@ -6054,9 +6014,14 @@ class _Estimator:
     def _read_item(self, h, key, i, optional):
         """Item i of a list attribute (mojolearn_estimator_attribute_item): an OPTIONAL item (core-labels-out row 9)
         is MOJOLEARN_DTYPE_NONE (the language's None) or one integer; any other item its stored rows x cols (a TEXT
-        item a list of str). Layout only."""
-        rows, cols, dtype = c_int64(), c_int64(), c_int64()
-        self._attribute_copy(h, key, i, None, 0, -1, rows, cols, dtype)
+        item a list of str). Layout only: its shape is the core's (mojolearn_estimator_attribute_item_shaped; lane
+        thin7-core, was the one-row-is-a-vector rule here and the reshape by "item_shapes_from")."""
+        rows, cols, dtype, rank = c_int64(), c_int64(), c_int64(), c_int64()
+        ext = (c_int64 * 8)()
+        rc = _attribute_item_shaped(self._NAME_B, h, key, i, None, 0, -1, byref(rows), byref(cols), byref(dtype),
+                                    byref(rank), ext)
+        if rc:
+            _raise("attribute", rc)
         r, c, code = rows.value, cols.value, dtype.value
         if code == DTYPE_NONE:
             return None
@@ -6064,7 +6029,7 @@ class _Estimator:
             return self._read_present(h, key, i, _W["PRESENT_SCALAR"], (), DTYPE_I64)
         if code == DTYPE_TEXT:
             return self._read_present(h, key, i, _W["PRESENT_TEXTS"], (r, c), code)
-        return self._read_present(h, key, i, _W["PRESENT_ARRAY"], (r, c) if r != 1 else (c,), code)
+        return self._read_present(h, key, i, _W["PRESENT_ARRAY"], tuple(ext[:max(rank.value, 0)]), code)
 
     def _read_state(self, key):
         """A HANDLE-VALUED attribute (ABI 10 mojolearn_estimator_result; ABI 11 mojolearn_estimator_class): each
@@ -6348,9 +6313,8 @@ def _model_load_state(data, device, expected=None):
     family, state = c_int64(-1), c_int64(0)
     data = bytes(data)
     src = ctypes.create_string_buffer(data, max(len(data), 1))
-    with _PROCESS_LOCK:  # a load runs the member's NEW and IMPORT: the process lock covers every kind
-        rc = _model_load_as(ctypes.addressof(src) if len(data) else None, len(data), word, expected, byref(family),
-                            byref(state))
+    rc = _model_load_as(ctypes.addressof(src) if len(data) else None, len(data), word, expected, byref(family),
+                        byref(state))  # (the core takes the process-wide lock for a load)
     if rc:
         _raise("model_load", rc)
     return family.value, state.value
@@ -6387,9 +6351,8 @@ def _from_state(cls, blob, fitted, own=None, extra=None, output=None):
     family, state = c_int64(-1), c_int64(0)
     blob = bytes(blob)
     src = ctypes.create_string_buffer(blob, max(len(blob), 1))
-    with _PROCESS_LOCK:
-        rc = _state_load(ctypes.addressof(src) if blob else None, len(blob), DEVICE_DEFAULT, cls._NAME_B or None,
-                         byref(family), byref(state))
+    rc = _state_load(ctypes.addressof(src) if blob else None, len(blob), DEVICE_DEFAULT, cls._NAME_B or None,
+                     byref(family), byref(state))
     if rc:
         _raise("state_load", rc)
     obj = _wrap_state(family.value, state.value, cls, fitted=fitted)
@@ -6451,7 +6414,7 @@ class _Function:
     """One public function: its id, found ONCE at import (a call by id looks nothing up), its visible outputs' names
     and kinds, and its thread word."""
 
-    __slots__ = ("path", "types", "id", "out_names", "out_kinds", "lock", "refused", "result_object", "result_type",
+    __slots__ = ("path", "types", "id", "out_names", "out_kinds", "refused", "result_object", "result_type",
                  "json_outputs", "accept", "lists", "list_outputs", "sparse_outputs", "star",
                  # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the result class, decoded texts, json_text
                  # params, state outputs
@@ -6520,7 +6483,6 @@ class _Function:
         self.out_names = ()
         self.out_kinds = ()
         self.plain = ()
-        self.lock = _FUNCTION_LOCK
         self.refused = "RuntimeError: mojolearn: the package is not loaded"
 
     def resolve(self):
@@ -6556,7 +6518,6 @@ class _Function:
         if self.result_object and names:
             # the Python function returns one result object: its outputs as attributes (made once here)
             self.result_type = collections.namedtuple(re.sub(r"\W", "_", self.path) + "_result", names, rename=True)
-        self.lock = None if flags.value & GIL_FREE else _FUNCTION_LOCK
         self.refused = None
         return self
 
@@ -6732,117 +6693,117 @@ def _function_call(f, arrays, values, outs=()):
     values_out = (c_double * max(no, 1))()
     result = c_int64(0)
     outputs = [None] * no
-    lock = f.lock or _NO_LOCK
-    with lock:
-        rc = _function_outputs(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys, c_ranks,
-                               ctypes.addressof(c_shapes), s_ranks, s_shapes, s_dtypes)
+    # (decided item 5: the core takes the process-wide lock inside the call, core/function_route.mojo `function_run`;
+    # the sizing call reads no data and takes none)
+    rc = _function_outputs(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys, c_ranks,
+                           ctypes.addressof(c_shapes), s_ranks, s_shapes, s_dtypes)
+    if rc:
+        _raise("function_outputs", rc)
+    if f.follows:
+        # lane thin2-core (row 18): the core sets the dtype an output follows (matmul's product in a's float64)
+        rc = _function_output_dtypes(f.id, na, c_akeys, c_dtypes, no, s_dtypes)
         if rc:
-            _raise("function_outputs", rc)
-        if f.follows:
-            # lane thin2-core (row 18): the core sets the dtype an output follows (matmul's product in a's float64)
-            rc = _function_output_dtypes(f.id, na, c_akeys, c_dtypes, no, s_dtypes)
-            if rc:
-                _raise("function_output_dtypes", rc)
-        # an ARRAY output whose size is known now: written by the core into its language array (row-major)
-        dsts = [None] * no
-        d_addr = (c_void_p * max(no, 1))()
-        d_ranks = (c_int64 * max(no, 1))()
-        d_dtypes = (c_int64 * max(no, 1))()
-        d_shapes = (c_void_p * max(no, 1))()
-        held = []
-        for k in range(no):
-            rank = s_ranks[k]
-            ext = tuple(s_shapes[k * RANK_MAX + j] for j in range(rank))
-            d_shapes[k] = ctypes.addressof(s_shapes) + k * RANK_MAX * 8
-            mine = given.get(f.out_names[k])
-            if mine is not None:
-                # the caller's own array (S-DST-OF): its address, rank, shape and dtype as they are; the core refuses
-                # one that is not the output's in Python's words
-                addr, r, shape_arr, code = _out_buffer(mine, f.out_names[k])
-                held.append(shape_arr)
-                dsts[k] = mine
-                d_addr[k] = addr
-                d_ranks[k] = r
-                d_dtypes[k] = code
-                d_shapes[k] = ctypes.addressof(shape_arr)
-            elif f.out_kinds[k] == OUTPUT_KIND_ARRAY and f.plain[k] and s_dtypes[k] in _DST_CODES \
-                    and rank >= 0 and all(e >= 0 for e in ext):
-                # (lane thin5-core: rank -1, known after the call, e.g. a dict of arrays' per-key answers, has no dst)
-                # ABI 11: a complex / U8 / U32 / I8 / BF16 output too, in its own dtype (BF16 as its raw words)
-                code = s_dtypes[k]  # (lane thin2-core: a followed dtype is the core's, mojolearn_function_output_dtypes)
-                out, addr = _empty(code, ext if rank else (1,))
-                dsts[k] = out
-                d_addr[k] = addr
-                d_ranks[k] = rank
-                d_dtypes[k] = s_dtypes[k]
-        rc = _c_function_call(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys,
-                            ctypes.addressof(c_arrays), c_ranks, ctypes.addressof(c_shapes), c_dtypes, no,
-                            ctypes.addressof(d_addr), d_ranks, ctypes.addressof(d_shapes), d_dtypes, values_out, no,
-                            byref(result))
-        if rc:
-            text = _text_of_error("function_call", rc)  # read before any other call on this thread
-            if result.value:
-                _result_free(result.value)
-            raise _exception(text)
-        notes = ()
-        try:
-            if result.value:
-                # ABI 11: the function's warnings ride on its RESULT (mojolearn_result_notice); read before the free
-                notes = _result_warnings(result.value)
-            if per_key:
-                # glue (lane thin5-core, D3): the core's one field per key ("<key>", or "<key>.<output>" for several
-                # outputs), in the core's key order, read as {key: answer}
-                fields = {name: _result_field(result.value, name) for name in _result_names(result.value)} \
-                    if result.value else {}
-                if len(f.out_names) == 1 and not f.result_object:
-                    keyed = fields
+            _raise("function_output_dtypes", rc)
+    # an ARRAY output whose size is known now: written by the core into its language array (row-major)
+    dsts = [None] * no
+    d_addr = (c_void_p * max(no, 1))()
+    d_ranks = (c_int64 * max(no, 1))()
+    d_dtypes = (c_int64 * max(no, 1))()
+    d_shapes = (c_void_p * max(no, 1))()
+    held = []
+    for k in range(no):
+        rank = s_ranks[k]
+        ext = tuple(s_shapes[k * RANK_MAX + j] for j in range(rank))
+        d_shapes[k] = ctypes.addressof(s_shapes) + k * RANK_MAX * 8
+        mine = given.get(f.out_names[k])
+        if mine is not None:
+            # the caller's own array (S-DST-OF): its address, rank, shape and dtype as they are; the core refuses
+            # one that is not the output's in Python's words
+            addr, r, shape_arr, code = _out_buffer(mine, f.out_names[k])
+            held.append(shape_arr)
+            dsts[k] = mine
+            d_addr[k] = addr
+            d_ranks[k] = r
+            d_dtypes[k] = code
+            d_shapes[k] = ctypes.addressof(shape_arr)
+        elif f.out_kinds[k] == OUTPUT_KIND_ARRAY and f.plain[k] and s_dtypes[k] in _DST_CODES \
+                and rank >= 0 and all(e >= 0 for e in ext):
+            # (lane thin5-core: rank -1, known after the call, e.g. a dict of arrays' per-key answers, has no dst)
+            # ABI 11: a complex / U8 / U32 / I8 / BF16 output too, in its own dtype (BF16 as its raw words)
+            code = s_dtypes[k]  # (lane thin2-core: a followed dtype is the core's, mojolearn_function_output_dtypes)
+            out, addr = _empty(code, ext if rank else (1,))
+            dsts[k] = out
+            d_addr[k] = addr
+            d_ranks[k] = rank
+            d_dtypes[k] = s_dtypes[k]
+    rc = _c_function_call(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys,
+                          ctypes.addressof(c_arrays), c_ranks, ctypes.addressof(c_shapes), c_dtypes, no,
+                          ctypes.addressof(d_addr), d_ranks, ctypes.addressof(d_shapes), d_dtypes, values_out, no,
+                          byref(result))
+    if rc:
+        text = _text_of_error("function_call", rc)  # read before any other call on this thread
+        if result.value:
+            _result_free(result.value)
+        raise _exception(text)
+    notes = ()
+    try:
+        if result.value:
+            # ABI 11: the function's warnings ride on its RESULT (mojolearn_result_notice); read before the free
+            notes = _result_warnings(result.value)
+        if per_key:
+            # glue (lane thin5-core, D3): the core's one field per key ("<key>", or "<key>.<output>" for several
+            # outputs), in the core's key order, read as {key: answer}
+            fields = {name: _result_field(result.value, name) for name in _result_names(result.value)} \
+                if result.value else {}
+            if len(f.out_names) == 1 and not f.result_object:
+                keyed = fields
+            else:
+                keyed = {}
+                for name, v in fields.items():  # driver-loop: over the RESULT's fields (once per call)
+                    head, _, out = name.rpartition(".")
+                    keyed.setdefault(head, {})[out] = v
+                if f.result_type is not None:
+                    keyed = {k: f.result_type(*[part.get(n) for n in f.out_names]) for k, part in keyed.items()}
+        scalar = 0
+        for k in range(no if not per_key else 0):
+            if f.out_kinds[k] == OUTPUT_KIND_SCALAR:
+                if s_dtypes[k] >= 0:
+                    # (lane wiring-core, parity-main G02 W10: an I64 scalar is Python's int, as the old functions
+                    # returned it; the value word holds it exactly below 2**53)
+                    # (lane thin6-core, item 1: a flag the core answers MOJOLEARN_DTYPE_BOOL is Python's bool; was
+                    # the manifest's "text": "bool" form read below)
+                    outputs[k] = int(values_out[scalar]) if s_dtypes[k] == DTYPE_I64 else (
+                        values_out[scalar] != 0.0 if s_dtypes[k] == _W["DTYPE_BOOL"] else values_out[scalar])
+                scalar += 1
+            elif dsts[k] is not None:
+                outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
+            elif f.out_names[k] in f.sizes_outputs:
+                continue  # lane adapters-thin: the core cut another output by it and left it out (dropped below)
+            elif f.out_names[k] in f.by_key:
+                # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
+                # every RESULT field no other output names, as {name: value} in the RESULT's order
+                outputs[k] = {name: _result_field(result.value, name) for name in _result_names(result.value)
+                              if name not in f.out_names} if result.value else {}
+            elif f.out_names[k] in f.nested_outputs and result.value:
+                # lane thin6-core (item 1): the core's nested value of this output (a tuple / list of numbers,
+                # its rows, a tuple of tuples, a dict by name): the one nested reader, by the output's name
+                outputs[k] = _nested_output(result.value, f.out_names[k])
+            elif f.out_names[k] in f.list_outputs and result.value:
+                # ABI 11: a "list" / "per_item" output: its fields "<prefix><i>" (or a named item's name) in order
+                outputs[k] = _list_fields(result.value, f.list_outputs[f.out_names[k]])
+            elif f.out_names[k] in f.sparse_outputs and result.value:
+                outputs[k] = _sparse_fields(result.value, f.out_names[k])
+            elif s_dtypes[k] >= 0 and result.value:
+                if f.out_names[k] in f.json_outputs:
+                    # (lane thin2-core, row 32: the core answers a "json" output as ONE TEXT value, NUL-ended:
+                    # the JSON parse is Python's reading of it)
+                    outputs[k] = _json.loads(_result_bytes(result.value, f.out_names[k]).rstrip(b"\0")
+                                             .decode("utf-8"))
                 else:
-                    keyed = {}
-                    for name, v in fields.items():  # driver-loop: over the RESULT's fields (once per call)
-                        head, _, out = name.rpartition(".")
-                        keyed.setdefault(head, {})[out] = v
-                    if f.result_type is not None:
-                        keyed = {k: f.result_type(*[part.get(n) for n in f.out_names]) for k, part in keyed.items()}
-            scalar = 0
-            for k in range(no if not per_key else 0):
-                if f.out_kinds[k] == OUTPUT_KIND_SCALAR:
-                    if s_dtypes[k] >= 0:
-                        # (lane wiring-core, parity-main G02 W10: an I64 scalar is Python's int, as the old functions
-                        # returned it; the value word holds it exactly below 2**53)
-                        # (lane thin6-core, item 1: a flag the core answers MOJOLEARN_DTYPE_BOOL is Python's bool; was
-                        # the manifest's "text": "bool" form read below)
-                        outputs[k] = int(values_out[scalar]) if s_dtypes[k] == DTYPE_I64 else (
-                            values_out[scalar] != 0.0 if s_dtypes[k] == _W["DTYPE_BOOL"] else values_out[scalar])
-                    scalar += 1
-                elif dsts[k] is not None:
-                    outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
-                elif f.out_names[k] in f.sizes_outputs:
-                    continue  # lane adapters-thin: the core cut another output by it and left it out (dropped below)
-                elif f.out_names[k] in f.by_key:
-                    # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
-                    # every RESULT field no other output names, as {name: value} in the RESULT's order
-                    outputs[k] = {name: _result_field(result.value, name) for name in _result_names(result.value)
-                                  if name not in f.out_names} if result.value else {}
-                elif f.out_names[k] in f.nested_outputs and result.value:
-                    # lane thin6-core (item 1): the core's nested value of this output (a tuple / list of numbers,
-                    # its rows, a tuple of tuples, a dict by name): the one nested reader, by the output's name
-                    outputs[k] = _nested_output(result.value, f.out_names[k])
-                elif f.out_names[k] in f.list_outputs and result.value:
-                    # ABI 11: a "list" / "per_item" output: its fields "<prefix><i>" (or a named item's name) in order
-                    outputs[k] = _list_fields(result.value, f.list_outputs[f.out_names[k]])
-                elif f.out_names[k] in f.sparse_outputs and result.value:
-                    outputs[k] = _sparse_fields(result.value, f.out_names[k])
-                elif s_dtypes[k] >= 0 and result.value:
-                    if f.out_names[k] in f.json_outputs:
-                        # (lane thin2-core, row 32: the core answers a "json" output as ONE TEXT value, NUL-ended:
-                        # the JSON parse is Python's reading of it)
-                        outputs[k] = _json.loads(_result_bytes(result.value, f.out_names[k]).rstrip(b"\0")
-                                                 .decode("utf-8"))
-                    else:
-                        outputs[k] = _result_field(result.value, f.out_names[k])
-        finally:
-            if result.value:
-                _result_free(result.value)
+                    outputs[k] = _result_field(result.value, f.out_names[k])
+    finally:
+        if result.value:
+            _result_free(result.value)
     del keep, ins, held
     for message, category in notes:
         warnings.warn(message, category, stacklevel=3)
@@ -7009,17 +6970,6 @@ def _ints_of(v, cast=int):
     if isinstance(v, (list, tuple)):
         return [cast(x) for x in v]
     return [cast(v)]
-
-
-class _NoLock:
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return False
-
-
-_NO_LOCK = _NoLock()
 
 
 def _result_bytes(result, name):
@@ -7211,11 +7161,10 @@ def _verify_columns(coverage, flags, fields):
     """THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL, `flags`)
     or, with `coverage`, mojolearn_verify_coverage; the RESULT's `fields` (the manifest's "verify_report" /
     "verify_coverage" names, passed by the generated `verify()`) read once each into {name: list}, the RESULT freed.
-    Under the process-wide lock: the verify makes, fits and frees states of kinds without MOJOLEARN_GIL_FREE and calls
-    functions (capi/mojolearn_core.h THREADS). The core compares and hashes; this reads."""
+    The core holds its process-wide lock for the whole run (capi/mojolearn_core.h THREADS). The core compares and
+    hashes; this reads."""
     result = c_int64(0)
-    with _PROCESS_LOCK:
-        rc = _verify_coverage(byref(result)) if coverage else _verify_run(-1, flags, byref(result))
+    rc = _verify_coverage(byref(result)) if coverage else _verify_run(-1, flags, byref(result))
     if rc:
         _raise("verify_coverage" if coverage else "verify_run", rc)
     try:
