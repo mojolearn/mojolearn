@@ -233,7 +233,9 @@ def test_tables_are_complete_and_stdlib_only():
     # lowbit-matmul-int15 has torch arms on NVIDIA/AMD and none on Apple: both race ours alone on Apple.
     # 2026-11-30: internal-call-overhead-lr-at (a Python loop of lr_at calls) is no longer a lane.
     # lane fx-harness-honest (2026-11-18): the user-default graph calls (cached=False) are our arm only.
-    assert alone == {"gcn-default-call", "graphsage-default-call", "ann-refine", "lowbit-matmul-int15", "sgd-clf", "sgd-reg", "incremental-pca", "tree-shap",
+    # verify-in-core round 3 (2026-12-08): metric-regression-report and metric-ranking-report are board lanes with our
+    # arm alone (NO_OPPONENT: no library has the same report as one call).
+    assert alone == {"metric-regression-report", "metric-ranking-report", "gcn-default-call", "graphsage-default-call", "ann-refine", "lowbit-matmul-int15", "sgd-clf", "sgd-reg", "incremental-pca", "tree-shap",
                      "decision-tree-clf", "decision-tree-reg", "bagging-clf", "bagging-reg",
                      "adaboost-clf", "adaboost-reg", "voting-clf", "voting-reg",
                      "stacking-clf", "stacking-reg", "quantile", "radius-neighbors", "tsne",
