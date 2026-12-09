@@ -19,8 +19,8 @@ import generated_source_check as gsc  # noqa: E402
 import generated_sources  # noqa: E402
 
 RUN = "build/generated-sources/1795798918547688684-283"
-INPUT = "core/native_archive_unicode_names.mojo"
-TABLE = "core/archive_unicode_names_generated.mojo"
+INPUT = "src/core/native_archive_unicode_names.mojo"  # repository-relative, as generated_sources names it
+TABLE = "src/core/archive_unicode_names_generated.mojo"
 
 
 def sha(data):
@@ -28,7 +28,7 @@ def sha(data):
 
 
 def tree(tmp_path, input_copy=b"pin\n", table_copy=b"table\n"):
-    (tmp_path / "core").mkdir()
+    (tmp_path / "src" / "core").mkdir(parents=True)
     (tmp_path / INPUT).write_bytes(b"pin\n")
     (tmp_path / "tools").mkdir()
     (tmp_path / "tools" / "gen_archive_unicode.py").write_bytes(b"gen\n")

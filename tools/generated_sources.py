@@ -39,28 +39,29 @@ import time
 import types
 from pathlib import Path, PurePosixPath
 
-#: The gitignored file the tokenizer build writes before it compiles.
-UNICODE_TABLE = "tokenizer/impl/unicode_table_generated.mojo"
+#: The gitignored file the tokenizer build writes before it compiles. Every path here is repository-relative (the
+#: sources are under src/, the Mojo import root, since 2026-12-09; the generators run from the repository root).
+UNICODE_TABLE = "src/tokenizer/impl/unicode_table_generated.mojo"
 #: The tracked inputs that fully determine it (with the pinned table sha256).
-UNICODE_GENERATOR = "tokenizer/tools/gen_unicode_categories.py"
-UNICODE_PIN = "tokenizer/impl/unicode_class.mojo"
-ARCHIVE_TABLE = "core/archive_unicode_names_generated.mojo"
+UNICODE_GENERATOR = "src/tokenizer/tools/gen_unicode_categories.py"
+UNICODE_PIN = "src/tokenizer/impl/unicode_class.mojo"
+ARCHIVE_TABLE = "src/core/archive_unicode_names_generated.mojo"
 ARCHIVE_GENERATOR = "tools/gen_archive_unicode.py"
-ARCHIVE_PIN = "core/native_archive_unicode_names.mojo"
+ARCHIVE_PIN = "src/core/native_archive_unicode_names.mojo"
 #: lane lm3b (wired by wire-gen2): models.Tokenizer's NFC tables (UAX #15 compositions from the pinned unicodedata),
 #: written by the same command as UNICODE_TABLE through tokenizer/tools/gen_unicode_nfc.py; the file carries its
 #: version and the sha256 of its table text, and the version must be UNICODE_PIN's
-UNICODE_NFC_TABLE = "tokenizer/impl/unicode_nfc_generated.mojo"
-UNICODE_NFC_GENERATOR = "tokenizer/tools/gen_unicode_nfc.py"
+UNICODE_NFC_TABLE = "src/tokenizer/impl/unicode_nfc_generated.mojo"
+UNICODE_NFC_GENERATOR = "src/tokenizer/tools/gen_unicode_nfc.py"
 GENERATED = {UNICODE_TABLE: (UNICODE_GENERATOR, UNICODE_PIN),
              ARCHIVE_TABLE: (ARCHIVE_GENERATOR, ARCHIVE_PIN),
              UNICODE_NFC_TABLE: (UNICODE_NFC_GENERATOR, UNICODE_PIN)}
 #: The directory release_reuse.identity records as `generators` for it.
-GENERATOR_DIRS = {UNICODE_TABLE: "tokenizer/tools", ARCHIVE_TABLE: ARCHIVE_GENERATOR,
-                  UNICODE_NFC_TABLE: "tokenizer/tools"}
-COMMANDS = {UNICODE_TABLE: ["sh", "tokenizer/tools/gen_unicode_table.sh"],
+GENERATOR_DIRS = {UNICODE_TABLE: "src/tokenizer/tools", ARCHIVE_TABLE: ARCHIVE_GENERATOR,
+                  UNICODE_NFC_TABLE: "src/tokenizer/tools"}
+COMMANDS = {UNICODE_TABLE: ["sh", "src/tokenizer/tools/gen_unicode_table.sh"],
             ARCHIVE_TABLE: ["python3", ARCHIVE_GENERATOR],
-            UNICODE_NFC_TABLE: ["sh", "tokenizer/tools/gen_unicode_table.sh"]}
+            UNICODE_NFC_TABLE: ["sh", "src/tokenizer/tools/gen_unicode_table.sh"]}
 LOG_NAMES = {UNICODE_TABLE: "generate-unicode.log", ARCHIVE_TABLE: "generate-archive-unicode.log",
              UNICODE_NFC_TABLE: "generate-unicode-nfc.log"}
 #: Runs of a generator that exits non-zero before preparation fails, and the backoff step between them.

@@ -28,11 +28,11 @@ def clean_env(**extra):
 
 def test_the_legacy_key_names_the_import_that_widened_it(tmp_path):
     repo = make_repo(tmp_path / "repo").resolve()
-    (repo / "core/a.mojo").write_text("from nowhere.at_all import thing\n")
+    (repo / "src/core/a.mojo").write_text("from nowhere.at_all import thing\n")
     rc, lines = explain([str(repo / "bindings/build_fake.sh")],
                         clean_env(MOJOLEARN_BINCACHE_KEY_RULE="v1", MOJOLEARN_BINCACHE_DIR=str(tmp_path / "c")))
     legacy = next(l for l in lines if l.startswith("legacy key:"))
-    assert "scope=tree" in legacy and "unresolved import 'nowhere.at_all' in core/a.mojo widened the closure" in legacy
+    assert "scope=tree" in legacy and "unresolved import 'nowhere.at_all' in src/core/a.mojo widened the closure" in legacy
     assert rc == 3 and any("unkeyable" in l and "nowhere.at_all" in l for l in lines)   # closure-v2 fails loudly
 
 
