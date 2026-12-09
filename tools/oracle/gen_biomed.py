@@ -66,7 +66,7 @@ from oracle_fixture import Fixture, main_args, write_family  # noqa: E402
 
 FAMILY = "biomed"
 SEED = 20261206
-REGEN = "~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_biomed.py --write"
+REGEN = "~/mojolearn-evidence/oracle-venv-np1/bin/python -I tools/oracle/gen_biomed.py --write"
 
 
 def fx(name, reference, call):

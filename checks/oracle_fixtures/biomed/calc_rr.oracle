@@ -2,7 +2,7 @@
 oracle 1
 family biomed
 endpoint mojolearn.calc_rr
-reference wfdb 4.1.2 processing.calc_rr(qrs_locs, fs, min_rr, max_rr, rr_units) and calc_mean_hr(rr, fs, rr_units)
+reference wfdb 6.1.0 processing.calc_rr(qrs_locs, fs, min_rr, max_rr, rr_units) and calc_mean_hr(rr, fs, rr_units)
 call mojolearn.ecg.calc_rr(...); mojolearn.ecg.calc_mean_hr(...)
 regenerate ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_biomed.py --write
 case samples
