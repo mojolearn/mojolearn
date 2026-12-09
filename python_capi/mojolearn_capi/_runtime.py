@@ -61,6 +61,7 @@ import types
 import warnings
 import weakref
 from ctypes import POINTER, byref, c_char_p, c_double, c_int64, c_void_p
+from pathlib import PurePath as _PurePath  # (lane thin6-core, item 3: the one path-like type whose __fspath__ is read)
 
 from . import _generated_constants as _K
 
@@ -1139,13 +1140,37 @@ def _strided_in(obj, arg):
     if _np is None:
         raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
                         "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg)
-    arr = _np.asarray(obj)
+    arr = _laid_out(obj, arg)
     if arr.dtype.kind == "O" and arr.size and isinstance(arr.flat[0], _datetime.date):
         arr = _np.asarray(obj, dtype="datetime64")  # Python's datetime / date objects laid out as numpy's datetime64
     found = _strided_in(arr, arg)
     found.keep = (found.keep, arr, obj)
     found.copied = arr is not obj
     return found
+
+
+#: lane thin6-core (item 3; AGENTS.md "No calls back into Python": refuse callback or protocol objects BEFORE invoking
+#: them, exact-type admission; the old package's doors never called a caller's __array__ / __len__ / __iter__ /
+#: __bool__): the array libraries whose OWN conversion numpy may call (library code, never the caller's). An object of
+#: any other type that has no __array_interface__ and no buffer is laid out only when it is exactly a list, a tuple or
+#: a range, or one Python number / date; anything else is refused in words, its hooks never run.
+_ARRAY_LIBRARIES = frozenset(("numpy", "pandas", "polars", "pyarrow", "xarray", "jax", "jaxlib", "dask", "torch",
+                              "cupy", "tensorflow", "mojolearn_capi"))
+_LAID_OUT_EXACT = (list, tuple, range, int, float, bool, complex, _datetime.date, _datetime.datetime,
+                   _datetime.timedelta)
+
+
+def _laid_out(obj, arg, dtype=None):
+    """`obj` laid out once by numpy.asarray (layout: a list has no memory of its own) when its type is one numpy may
+    read without calling a caller's Python hook (`_ARRAY_LIBRARIES`, `_LAID_OUT_EXACT`, an object publishing
+    __array_interface__ or a buffer); else TypeError naming the native alternative. One type test per argument."""
+    t = type(obj)
+    if t in _LAID_OUT_EXACT or str(getattr(t, "__module__", "")).split(".")[0] in _ARRAY_LIBRARIES \
+            or hasattr(obj, "__array_interface__") or _has_buffer(obj):
+        return _np.asarray(obj) if dtype is None else _np.asarray(obj, dtype=dtype)
+    raise TypeError("%s: an object of type %s is not read through its Python hooks (__array__, __len__, __iter__, "
+                    "__bool__); pass a numpy array (numpy.asarray(obj)), an object with __array_interface__ or the "
+                    "buffer protocol, or a list" % (arg, t.__name__))
 
 
 def _array_in(obj, accept, ndims, arg, integer_to=False):
@@ -1287,12 +1312,18 @@ def _x_in(X, arg="X", x3=False, xdtype=None, x4=False):
     layout = _sparse_layout(X)
     if layout is not None:
         return _sparse_in(X, layout, arg)
-    if x4 and _np is not None and getattr(X, "ndim", None) == 4 or (
-            x4 and _np is not None and not hasattr(X, "ndim") and _np.ndim(X) == 4):
-        arr = _np.asarray(X)
-        found = _matrix_in(arr.reshape(arr.shape[0], -1), arg)
-        found.keep = (found.keep, arr, X)
-        return found
+    if x4 and _np is not None:
+        # REMAINDER (lane thin6-core, item 1: needs capi `_strided_in` to admit rank 4 for a method of
+        # MOJOLEARN_INPUT_X4 as n rows of c * h * w; FOR lane dev-cpu in thin6-core-RESULT.md): until then the images'
+        # (n, c * h * w) view of C-order memory is laid out here; a list is laid out once (`_laid_out`)
+        arr = X if getattr(X, "ndim", None) == 4 else (_laid_out(X, arg) if not hasattr(X, "ndim") else None)
+        if arr is not None and arr.ndim == 4:
+            arr = _np.asarray(arr)
+            found = _matrix_in(arr.reshape(arr.shape[0], -1), arg)
+            found.keep = (found.keep, arr, X)
+            return found
+        if arr is not None and arr is not X:
+            X = arr  # (a list laid out once: never a second time below)
     if xdtype == "given":
         # (lane thin6-core, item 1: a "given" X of rank 3, train_steps' ids, is no longer reshaped here: `_x_given_in`
         # describes it as ONE rank-3 strided descriptor in its dtype, which the core admits as given, steps its second
@@ -1583,7 +1614,7 @@ def _x3_in(X, arg="X"):
     MOJOLEARN_X_STEPS: n rows of t * f columns, row-major), with t in `steps`; ABI 14: described (strided, rank 3) when
     it is not dense C order of a dtype the core reads (the core converts once). None when X is not of rank 3."""
     if _np is not None:
-        arr = _np.asarray(X)
+        arr = _laid_out(X, arg)  # (lane thin6-core, item 3: no caller's hook is invoked)
         if arr.ndim != 3:
             if arr is X or not hasattr(X, "__len__") or hasattr(X, "__array_interface__"):
                 return None
@@ -2344,7 +2375,8 @@ def _pack(named, key, x, vtype):
     elif _is_bool(x):
         named.push(key, _VALUE["bool"], number=1.0 if x else 0.0, integer=1 if x else 0)
     elif _is_int(x):
-        i = int(x)
+        # (lane thin6-core, item 3: an int subclass is read through int's own slot, never its __int__ / __index__ hook)
+        i = int.__int__(x) if isinstance(x, int) else int(x)
         if not _INT64_MIN <= i <= _INT64_MAX:
             # a 64-bit seed in [2**63, 2**64): its decimal text, read exactly by the core where a parameter takes it
             # (the seeds), refused in the parameter's own words elsewhere (lane AUDIT-P3-N-RAND A-1)
@@ -2352,7 +2384,8 @@ def _pack(named, key, x, vtype):
         else:
             named.push(key, _VALUE["int"], number=float(i), integer=i)  # exact: the core reads `integers`
     elif _is_real(x):
-        named.push(key, _VALUE["float"], number=float(x))
+        # (lane thin6-core, item 3: a float subclass is read through float's own slot, never its __float__ hook)
+        named.push(key, _VALUE["float"], number=float.__float__(x) if isinstance(x, float) else float(x))
     elif isinstance(x, str):
         if "\0" in x:
             raise ValueError("%s holds a NUL character" % key.decode())
@@ -3403,10 +3436,15 @@ def _pack_value(named, key, x, vtype, reading=None):
         # joined by "\x1f" (ints in decimal); the core splits them (load_weights' names)
         x = ["\x1f".join(str(int(f)) if isinstance(f, int) and not isinstance(f, bool) else str(f) for f in t)
              if isinstance(t, (list, tuple)) else t for t in x]
-    if hasattr(x, "__fspath__") or (reading == "path" and isinstance(x, bytes)):
+    if isinstance(x, _PurePath) and type(x).__fspath__ is _PurePath.__fspath__:
+        # lane thin6-core (item 3; the old door's admission: a path-like object's __fspath__ is never invoked unless it
+        # is the standard library's own): a pathlib path as its text
         x = os.fspath(x)
-        if isinstance(x, bytes):
-            x = os.fsdecode(x)
+    elif hasattr(type(x), "__fspath__") and not isinstance(x, (str, bytes)):
+        raise TypeError("%s: an os.PathLike object of type %s is not read through its __fspath__ hook; pass its path "
+                        "as str (os.fspath(obj)) or a pathlib.Path" % (key.decode("utf-8", "replace"), type(x).__name__))
+    elif reading == "path" and isinstance(x, bytes):
+        x = os.fsdecode(x)
     if _is_bytes_list(x):
         return _pack_bytes(named, key, x)
     return _pack(named, key, x, vtype)
@@ -4301,6 +4339,12 @@ class _SelfAttribute:
         return self if obj is None else obj
 
 
+#: lane thin6-core (item 3): the descriptors of FITTED attributes (the core's state), which `_Estimator.__setattr__`
+#: refuses to assign (a parameter-backed `_ParamAttribute`, a `_LiveAttribute` and a `_PropertySetter` keep their own
+#: assignment); `_Attribute` covers its subclasses (state, result, method, dict, text, ...)
+_FITTED_DESCRIPTORS = (_Attribute, _Contained, _NoneAttribute, _SelfAttribute)
+
+
 class _MethodAttribute(_Attribute):
     """A fitted attribute Python spells as a zero-argument METHOD (the manifest's "python_method": CNNClassifier's
     weights()): the same by-name read, through a call. Lane wiring-rows (parity-main G17 W2): `shapes_from` names the
@@ -4835,6 +4879,13 @@ class _Estimator:
         if name in self._PARAM_SET and "_handle" in self.__dict__:
             self.set_params(**{name: value})
             return
+        if name not in self._PARAM_SET and isinstance(getattr(type(self), name, None), _FITTED_DESCRIPTORS):
+            # lane thin6-core (item 3; parity audit: `_Attribute` had no __set__, so an assignment silently shadowed the
+            # core's fitted value and the next call never saw it): a fitted attribute is the core's state, read-only
+            # here; refused in words naming the native way, before anything is stored. One class lookup per
+            # assignment of a name that is no parameter (never on a call path)
+            raise AttributeError("%s.%s is a fitted attribute the core holds and is read-only: fit again (or set the "
+                                 "parameter it comes from with set_params) to change it" % (type(self).__name__, name))
         object.__setattr__(self, name, value)
 
     def get_params(self, deep=True):
@@ -6591,7 +6642,7 @@ def _function_array(a, key, accept=_CORE_REALS):
     ndim = len(ai["shape"]) if ai is not None else (getattr(a, "ndim", None) if hasattr(a, "ndim") else None)
     if ndim is None:
         if _np is not None:
-            a = _np.asarray(a)
+            a = _laid_out(a, key)  # (lane thin6-core, item 3: no caller's hook is invoked)
             ndim = a.ndim
         else:
             ndim = memoryview(a).ndim
