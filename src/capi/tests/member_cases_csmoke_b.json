@@ -1,0 +1,193 @@
+{
+  "source": "lane csmoke2-b (2026-12-09): the hand-written C smoke checks of capi/tests/smoke_p1c2.h .. smoke_p3nncnn.h (headers 30 to 58 of the sorted list at bdcbf79818; inventory ~/mojolearn-evidence/briefs-20261209/csmoke-b-TABLE.md) that the member case form (docs/plans/CONFORMANCE_MEMBER_CASES.md) expresses, moved here with the C's inputs and expectations as the C carried them; each case's fixture names the header file:line (at 830ccb6d3b, the branch's base) and the C function it came from. The C copy is deleted in the same commit (recoverable at 830ccb6d3b).",
+  "cases": [
+    {"name": "p3boost_bag_cls_case_predict",
+     "fixture": "capi/tests/smoke_p3boost.h:148-193 bst_bag_cls_case: BaggingClassifier(n_estimators=5, bootstrap=False, random_state=3) on the two separated groups (BST_X / BST_Y, :53-59, fitted with classes 2): predict equals y; each predict_proba row sums to 1 within 1e-9; n_classes_ 2; n_features_in_ 3; a second fit of the same state gives the same predict_proba bits",
+     "estimator": "BaggingClassifier",
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 5}, {"param": "bootstrap", "kind": "bool", "value": false},
+                   {"param": "random_state", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]}],
+        "expect": [{"values": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_proba", "as": "$proba",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]}],
+        "expect": [{"rows_sum": 1, "tolerance": 1e-9}]},
+       {"attribute": "n_classes_", "expect": [{"values": [2]}]},
+       {"attribute": "n_features_in_", "expect": [{"values": [3]}]},
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_proba",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]}],
+        "expect": [{"same_as": "$proba"}]}
+     ]},
+
+    {"name": "p3boost_refusal_cases_oob_without_bootstrap",
+     "fixture": "capi/tests/smoke_p3boost.h:257-269 bst_refusal_cases: BaggingClassifier(oob_score=True, bootstrap=False) is accepted at construction and refused by the fit (classes 2) with words containing the class's sentence",
+     "estimator": "BaggingClassifier",
+     "construct": [{"param": "oob_score", "kind": "bool", "value": true}, {"param": "bootstrap", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "Out of bag estimation only available if bootstrap=True"}}
+     ]},
+
+    {"name": "p3boost_bag_settings_cases_oob_before_n_estimators",
+     "fixture": "capi/tests/smoke_p3boost.h:303-310 bst_bag_settings_cases (via bst_bag_fit_refused :290-300): BaggingClassifier(oob_score=True, bootstrap=False, n_estimators=0): the flag check runs before n_estimators, so the fit (classes 2) is refused with the oob words",
+     "estimator": "BaggingClassifier",
+     "construct": [{"param": "oob_score", "kind": "bool", "value": true}, {"param": "bootstrap", "kind": "bool", "value": false},
+                   {"param": "n_estimators", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "Out of bag estimation only available if bootstrap=True"}}
+     ]},
+
+    {"name": "p3boost_bag_settings_cases_n_estimators_zero",
+     "fixture": "capi/tests/smoke_p3boost.h:311-316 bst_bag_settings_cases: BaggingClassifier(n_estimators=0) refused by the fit (classes 2)",
+     "estimator": "BaggingClassifier",
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "n_estimators must be >= 1"}}
+     ]},
+
+    {"name": "p3boost_bag_settings_cases_n_estimators_text",
+     "fixture": "capi/tests/smoke_p3boost.h:317-321 bst_bag_settings_cases: BaggingClassifier(n_estimators='abc') refused by the fit (classes 2) in Python's int() words",
+     "estimator": "BaggingClassifier",
+     "construct": [{"param": "n_estimators", "kind": "str", "value": "abc"}],
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "ValueError: invalid literal for int() with base 10: 'abc'"}}
+     ]},
+
+    {"name": "p3boost_bag_settings_cases_n_jobs_zero",
+     "fixture": "capi/tests/smoke_p3boost.h:322-325 bst_bag_settings_cases: BaggingClassifier(n_jobs=0) refused by the fit (classes 2)",
+     "estimator": "BaggingClassifier",
+     "construct": [{"param": "n_jobs", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "ValueError: n_jobs == 0 in Parallel has no meaning"}}
+     ]},
+
+    {"name": "p3boost_bag_settings_cases_random_state_negative",
+     "fixture": "capi/tests/smoke_p3boost.h:326-331 bst_bag_settings_cases: BaggingClassifier(random_state=-1) refused by the fit (classes 2)",
+     "estimator": "BaggingClassifier",
+     "construct": [{"param": "random_state", "kind": "int", "value": -1}],
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "random_state must be None or a nonnegative int"}}
+     ]},
+
+    {"name": "p3boost_bag_settings_cases_max_samples",
+     "fixture": "capi/tests/smoke_p3boost.h:332-336 bst_bag_settings_cases: BaggingClassifier(max_samples=1.5) refused by the fit (classes 2)",
+     "estimator": "BaggingClassifier",
+     "construct": [{"param": "max_samples", "kind": "float", "value": 1.5}],
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "max_samples=1.5 is outside (0, 1]"}}
+     ]},
+
+    {"name": "p3boost_bag_settings_cases_max_features_none",
+     "fixture": "capi/tests/smoke_p3boost.h:337-341 bst_bag_settings_cases: BaggingClassifier(max_features=None) refused by the fit (classes 2)",
+     "estimator": "BaggingClassifier",
+     "construct": [{"param": "max_features", "kind": "None"}],
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "max_features must be an int or a float"}}
+     ]},
+
+    {"name": "p3boost_bag_reg_case_two_fits",
+     "fixture": "capi/tests/smoke_p3boost.h:398-414 bst_bag_reg_case: BaggingRegressor() fitted on y = x0 (bst_target :61-63) twice gives the same predict bits",
+     "estimator": "BaggingRegressor",
+     "calls": [
+       {"method": "fit",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 10.0, 10.25, 10.5, 10.75, 11.0, 11.25, 11.5, 11.75]}]},
+       {"method": "predict", "as": "$first",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]}]},
+       {"method": "fit",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 10.0, 10.25, 10.5, 10.75, 11.0, 11.25, 11.5, 11.75]}]},
+       {"method": "predict",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]}],
+        "expect": [{"same_as": "$first"}]}
+     ]},
+
+    {"name": "p3boost_ada_cls_case_perfect_stump",
+     "fixture": "capi/tests/smoke_p3boost.h:418-440 bst_ada_cls_case: AdaBoostClassifier() on the two groups (classes 2): predict equals y; a perfect first stump stops boosting: estimator_weights_ == [1.0], estimator_errors_ == [0.0]",
+     "estimator": "AdaBoostClassifier",
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]}],
+        "expect": [{"values": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "estimator_weights_", "expect": [{"values": [1.0]}]},
+       {"attribute": "estimator_errors_", "expect": [{"values": [0.0]}]}
+     ]},
+
+    {"name": "p3boost_ada_cls_case_samme_r",
+     "fixture": "capi/tests/smoke_p3boost.h:441-451 bst_ada_cls_case: AdaBoostClassifier(algorithm='SAMME.R') refused by the fit (classes 2) in the class's words",
+     "estimator": "AdaBoostClassifier",
+     "construct": [{"param": "algorithm", "kind": "str", "value": "SAMME.R"}],
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "NotImplementedError: algorithm='SAMME.R' is not implemented: SAMME.R was removed from the reference (sklearn 1.6); SAMME is the algorithm."}}
+     ]},
+
+    {"name": "p3boost_ada_cls_case_samme_r_before_n_estimators",
+     "fixture": "capi/tests/smoke_p3boost.h:452-464 bst_ada_cls_case: AdaBoostClassifier(algorithm='SAMME.R', n_estimators=0): algorithm is checked before n_estimators, the fit (classes 2) raises the SAMME.R words",
+     "estimator": "AdaBoostClassifier",
+     "construct": [{"param": "algorithm", "kind": "str", "value": "SAMME.R"}, {"param": "n_estimators", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "algorithm='SAMME.R' is not implemented"}}
+     ]},
+
+    {"name": "p3boost_ada_cls_case_learning_rate_zero",
+     "fixture": "capi/tests/smoke_p3boost.h:465-473 bst_ada_cls_case: AdaBoostClassifier(learning_rate=0.0) refused by the fit (classes 2)",
+     "estimator": "AdaBoostClassifier",
+     "construct": [{"param": "learning_rate", "kind": "float", "value": 0.0}],
+     "calls": [
+       {"method": "fit", "classes": 2,
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "learning_rate must be > 0"}}
+     ]},
+
+    {"name": "p3boost_ada_reg_case_loss_huber",
+     "fixture": "capi/tests/smoke_p3boost.h:491-501 bst_ada_reg_case: AdaBoostRegressor(loss='huber') refused by the fit on y = x0 in the class's words",
+     "estimator": "AdaBoostRegressor",
+     "construct": [{"param": "loss", "kind": "str", "value": "huber"}],
+     "calls": [
+       {"method": "fit",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0.0, 1.0, 2.0, 0.25, 1.5, 2.5, 0.5, 0.0, 1.0, 0.75, 2.0, 0.5, 1.0, 0.5, 1.5, 1.25, 2.5, 0.0, 1.5, 1.0, 2.5, 1.75, 0.0, 0.5, 10.0, 11.0, 12.0, 10.25, 11.5, 12.5, 10.5, 10.0, 11.0, 10.75, 12.0, 10.5, 11.0, 10.5, 11.5, 11.25, 12.5, 10.0, 11.5, 11.0, 12.5, 11.75, 10.0, 10.5]},
+                   {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 10.0, 10.25, 10.5, 10.75, 11.0, 11.25, 11.5, 11.75]}],
+        "refusal": {"contains": "loss must be one of ('linear', 'square', 'exponential'), got 'huber'"}}
+     ]}
+  ]
+}
