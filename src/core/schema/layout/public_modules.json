@@ -74,16 +74,19 @@
       "naive_bayes"
     ],
     "CausalLM": [
-      "models"
+      "models",
+      "models.causal_lm"
     ],
     "CausalLMState": [
-      "models"
+      "models",
+      "models.causal_lm"
     ],
     "CauseSpecificCoxFitter": [
       "survx"
     ],
     "Checkpoint": [
-      "models"
+      "models",
+      "models.safetensors"
     ],
     "Cholesky": [
       "linalg"
@@ -197,7 +200,8 @@
       "random_projection"
     ],
     "GenerationStream": [
-      "models"
+      "models",
+      "models.causal_lm"
     ],
     "Generator": [
       "training"
@@ -228,7 +232,8 @@
       "hdbscan"
     ],
     "HFConfig": [
-      "models"
+      "models",
+      "models.config"
     ],
     "HMC": [
       "bayes"
@@ -455,7 +460,8 @@
       "mixedmodels"
     ],
     "ModelPlan": [
-      "models"
+      "models",
+      "models.config"
     ],
     "MultiLabelBinarizer": [
       "preprocessing"
@@ -531,7 +537,8 @@
       "parallel_training"
     ],
     "ParallelCausalLM": [
-      "models"
+      "models",
+      "models.parallel_causal_lm"
     ],
     "ParameterGrid": [
       "model_selection"
@@ -666,7 +673,8 @@
       "svm"
     ],
     "SafetensorsFile": [
-      "models"
+      "models",
+      "models.safetensors"
     ],
     "SelectKBest": [
       "feature_selection"
@@ -749,11 +757,15 @@
     "TargetEncoder": [
       "preprocessing"
     ],
+    "TensorInfo": [
+      "models.safetensors"
+    ],
     "TimeSeriesSplit": [
       "model_selection"
     ],
     "Tokenizer": [
-      "models"
+      "models",
+      "models.tokenizer"
     ],
     "TransformerBlock": [
       "transformer"

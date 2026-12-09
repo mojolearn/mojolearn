@@ -719,7 +719,9 @@ class CrossVendorMismatch(RuntimeError):
     refusal; parity-par W-PAR4)."""
 
 
-EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers"), "GradcheckError": ("ops",),
+# (lane deleted-api-audit: models.config held UnsupportedModel too, bindings/mojolearn/models/config.py __all__ at
+# e8b04101e1^; the module exists by then, laid out from the manifest's HFConfig / ModelPlan "modules")
+EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"), "GradcheckError": ("ops",),
                      "CrossVendorMismatch": ("cross_vendor",)}
 _EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
                       "CrossVendorMismatch": CrossVendorMismatch}
