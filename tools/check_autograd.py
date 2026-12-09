@@ -79,10 +79,10 @@ def main():
     def native(name, source, defines=()):
         binary = out / name
         command = ['bash', str(ROOT / 'tools/with_build_lock.sh'), mojo, 'build', '-j', '1',
-                   '-D', 'MOJOLEARN_NUMERIC_IDENTICAL=1', '-I', str(ROOT)]
+                   '-D', 'MOJOLEARN_NUMERIC_IDENTICAL=1', '-I', str(ROOT / 'src'), '-I', str(ROOT)]
         for define in defines:
             command += ['-D', define]
-        command += [str(ROOT / source), '-o', str(binary)]
+        command += [str(ROOT / 'src' / source), '-o', str(binary)]  # SOURCE is import-root-relative (src/, 2026-12-09)
         stage(name + '-build', command)
         return stage(name + '-run', ['bash', str(ROOT / 'tools/with_build_lock.sh'), str(binary)])
 

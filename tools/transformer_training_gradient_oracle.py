@@ -101,13 +101,13 @@ def seal_capture(output):
                 max_norm=0), arrays=arrays)
     sources = {}
     for directory in ('checks', 'core', 'gemm', 'embedding', 'transformer', 'training'):
-        for source in sorted(Path(directory).rglob('*.mojo')):
-            sources[source.as_posix()] = sha(source.read_bytes())
+        for source in sorted(Path('src', directory).rglob('*.mojo')):  # the Mojo import root (2026-12-09)
+            sources[source.relative_to('src').as_posix()] = sha(source.read_bytes())
     # autograd/common/decode_slab.mojo: in the transformer and training bindings' closure; it was core/decode_slab.mojo
     # (core move, 2026-11-28).
     for name in ('autograd/common/decode_slab.mojo', 'pixi.toml', 'pixi.lock',
                  'tools/transformer_training_gradient_oracle.py'):
-        sources[name] = sha(Path(name).read_bytes())
+        sources[name] = sha(Path('src', name).read_bytes() if name.endswith('.mojo') else Path(name).read_bytes())
     meta['source_sha256'] = sources
     raw = (path / 'token_ids.i32').read_bytes()
     if len(raw) != 72 or any(not 0 <= x < 64 for x in struct.unpack('<18i', raw)):

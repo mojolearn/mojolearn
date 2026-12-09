@@ -56,7 +56,7 @@ build() {
     # $1 output binary, then the extra defines
     local bin=$1; shift
     "$mojo_bin" build -j "$jobs" -D MOJOLEARN_NUMERIC_IDENTICAL=1 "$@" \
-        -I "$repo" "$repo/embedding/checks/embedding_check.mojo" -o "$bin"
+        -I "$repo/src" -I "$repo" "$repo/src/embedding/checks/embedding_check.mojo" -o "$bin"
 }
 
 echo "== clean arm (must PASS)"

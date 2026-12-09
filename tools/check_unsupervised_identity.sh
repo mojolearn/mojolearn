@@ -35,12 +35,12 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-FILES="cluster/checks/kmeans_identity_check.mojo
-neighbors/checks/knn_identity_check.mojo
-dbscan/checks/dbscan_identity_check.mojo
-cluster/kmeans_main.mojo
-neighbors/knn_main.mojo
-dbscan/dbscan_main.mojo"
+FILES="src/cluster/checks/kmeans_identity_check.mojo
+src/neighbors/checks/knn_identity_check.mojo
+src/dbscan/checks/dbscan_identity_check.mojo
+src/cluster/kmeans_main.mojo
+src/neighbors/knn_main.mojo
+src/dbscan/dbscan_main.mojo"
 
 # THE COLUMN IS A BUILD, NOT A FLAG (`checks/kernel_matrix.mojo`), so a
 # vendor other than this machine's is selected with a `-D` and compiles the
@@ -59,7 +59,7 @@ run_all() {
     fail=0
     for f in $FILES; do
         echo "  -- $f"
-        out=$(pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} ${MOJOLEARN_MOJO_DEFINES:-} $COLDEF -I . "$f" 2>&1) || fail=1
+        out=$(pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} ${MOJOLEARN_MOJO_DEFINES:-} $COLDEF -I src -I . "$f" 2>&1) || fail=1
         echo "$out" | grep -E "^check_|^ball_cover|^Unhandled|error:" || true
         if [ "$fail" -ne 0 ]; then
             echo "FAILED: $f"

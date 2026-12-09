@@ -537,7 +537,7 @@ else
 fi
 
 # ---- the bundle ----
-ARCHIVE_EXCLUDES=(':!bench/results' ':!verification/records' ':!checks/native_tests/fixtures/mamba' ':!bench/oracle*' ':!bench/minentropy_oracle.txt' ':!*.bin')
+ARCHIVE_EXCLUDES=(':!bench/results' ':!verification/records' ':!src/checks/native_tests/fixtures/mamba' ':!bench/oracle*' ':!bench/minentropy_oracle.txt' ':!*.bin')
 if git -C "$REPO" archive --format=tar -o "$TMPD/src.tar" "$COMMIT" -- . "${ARCHIVE_EXCLUDES[@]}"; then
   gzip -9 -c "$TMPD/src.tar" > "$TMPD/src.tgz"
   tar tf "$TMPD/src.tar" | grep -v '/$' > "$OUT/bundle_files.txt"
@@ -545,9 +545,9 @@ if git -C "$REPO" archive --format=tar -o "$TMPD/src.tar" "$COMMIT" -- . "${ARCH
   BUNDLE_SHA=$(sha256_of "$TMPD/src.tgz")
   mkdir "$TMPD/archive" && tar xf "$TMPD/src.tar" -C "$TMPD/archive"
   rm -f "$TMPD/src.tar"
-  if grep -Eq '(^bench/results/|^verification/records/|^checks/native_tests/fixtures/mamba/|\.bin$)' "$OUT/bundle_files.txt"; then
+  if grep -Eq '(^bench/results/|^verification/records/|^src/checks/native_tests/fixtures/mamba/|\.bin$)' "$OUT/bundle_files.txt"; then
     rbad "the bundle carries an excluded path:"
-    grep -E '(^bench/results/|^verification/records/|^checks/native_tests/fixtures/mamba/|\.bin$)' "$OUT/bundle_files.txt" | head -5 | sed 's/^/           /'
+    grep -E '(^bench/results/|^verification/records/|^src/checks/native_tests/fixtures/mamba/|\.bin$)' "$OUT/bundle_files.txt" | head -5 | sed 's/^/           /'
   fi
   if [ "$BUNDLE_BYTES" -gt "$MAX_BUNDLE_BYTES" ]; then
     rblock "the bundle is $BUNDLE_BYTES bytes gzipped, over the $MAX_BUNDLE_BYTES cap (about 30 KB/s uplink)"
@@ -555,7 +555,7 @@ if git -C "$REPO" archive --format=tar -o "$TMPD/src.tar" "$COMMIT" -- . "${ARCH
     rok "bundle $BUNDLE_BYTES bytes gzipped, $(wc -l < "$OUT/bundle_files.txt" | tr -d ' ') files, sha256 ${BUNDLE_SHA:0:16}"
   fi
   REQUIRED="pixi.toml pixi.lock"
-  [ "$GATES" = 1 ] && REQUIRED="$REQUIRED tools/with_identical_mode.sh tools/gemm_card.sh gemm/checks/gemm_device_check.mojo"
+  [ "$GATES" = 1 ] && REQUIRED="$REQUIRED tools/with_identical_mode.sh tools/gemm_card.sh src/gemm/checks/gemm_device_check.mojo"
   for _need in $REQUIRED; do
     [ -f "$TMPD/archive/$_need" ] || rbad "the bundle does not contain $_need"
   done
@@ -636,8 +636,8 @@ pixi run mojo --version > "$OUT/mojo_version.txt" 2>&1 || true
 
 if [ "@GATES@" = "1" ]; then
     # GATE 1: the device kernel's own invariance gates, on this silicon.
-    tools/with_identical_mode.sh pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . \
-        gemm/checks/gemm_device_check.mojo > "$OUT/device_check.log" 2>&1
+    tools/with_identical_mode.sh pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I src -I . \
+        src/gemm/checks/gemm_device_check.mojo > "$OUT/device_check.log" 2>&1
     echo "device_check_exit=$?" >> "$OUT/leg.txt"
     # GATE 2: the card, through tools/gemm_card.sh as on every other column.
     MOJOLEARN_GEMM_CARD_FULL="@CARDFULL@" MOJOLEARN_IDENTITY_TRACE_DUMP="@DUMP@" \

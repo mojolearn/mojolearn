@@ -67,7 +67,8 @@ def closure(root, source):
         for module, names in bincache.parse_imports(text):
             if module == "python" or module.startswith(("python.", "std.python")):
                 errors.append(f"{relative}: Python dependency {module}")
-            dependencies = bincache.resolve(module, names, path, [root])
+            # the import roots: src/ (the Mojo import root, 2026-12-09) and the repository root (bench/, packaging/)
+            dependencies = bincache.resolve(module, names, path, [root / "src", root])
             if dependencies is None:
                 errors.append(f"{relative}: unresolved import {module}")
             else:
@@ -194,7 +195,8 @@ def build_case(case, args, compiler):
     # build at that default came out with wrong constants (bindings/compile_jobs.sh). The `-j` is in `flags`, so it
     # is in the cache key: a smoke binary built at the old default is never reused. The cases compile side by side
     # (--jobs) to fill the cores.
-    flags = ["-j", str(args.compile_threads), "-D", "MOJOLEARN_NUMERIC_IDENTICAL=1", "-I", str(args.source_root)]
+    flags = ["-j", str(args.compile_threads), "-D", "MOJOLEARN_NUMERIC_IDENTICAL=1", "-I", str(args.source_root / "src"),
+             "-I", str(args.source_root)]
     if args.accelerator:
         flags += ["--target-accelerator", args.accelerator]
     inputs = {"sources": sources, "compiler": compiler, "compiler_sha256": digest(args.mojo),
