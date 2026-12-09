@@ -16,7 +16,6 @@ sys.path.insert(0, str(ROOT / "tools" / "ops"))
 from adapter_templates import mojo_template  # noqa: E402
 
 OUT = mojo_template.OUT
-CASES = mojo_template.FUNCTION_CASES_OUT
 
 
 def x_input(**kw):
@@ -219,9 +218,9 @@ def test_nn_block_state_lends_float32_and_named_value_is_a_value():
               {"name": "affine_a", "value": "array|None", "default": None, "keyword_only": True, "doc": "A."}]
     text = render(manifest([estimator(name="S", family="NN_BLOCK", params=params)]))[OUT]
     assert "var h: List[Float32], h_cols: Int" in text
-    assert "values.append(lend_f32(pins, h^, h_cols))" in text
+    assert 'put(keys, values, "h", lend_f32(pins, h^, h_cols))' in text
     assert "var affine_a: Optional[List[Float32]] = None, affine_a_cols: Int = 0" in text
-    assert "values.append(lend_f32(pins, affine_a.take(), affine_a_cols))" in text
+    assert 'put(keys, values, "affine_a", lend_f32(pins, affine_a.take(), affine_a_cols))' in text
     assert "var pins = List[ArcPointer[List[Float32]]]()" in text and "self.member.pins = pins^" in text
     nv = [{"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "doc": "C.",
            "named_value": True}]
@@ -281,20 +280,14 @@ def test_round2_method_keys():
     assert "exog:" not in mojo_template.mojo_forms_doc({})
 
 
-def test_function_cases_texts_text_arrays_and_a_left_rank():
+def test_no_generated_case_files():
+    # lane adapters-thin Layer 3: the function and split cases are replayed at run time from the one case file
+    # (src/mojo_api/tests/conformance_runner.mojo); the template writes no case code
     f = {"name": "f", "module": "m", "path": "m.f", "doc": "F.", "c_pending": None,
          "arrays": [{"name": "a", "rank": 1, "dtypes": ["TEXT"]}], "outputs": [], "params": []}
-    fc = {"functions": [{"function": "m.f", "unknown_keyword": "TypeError: bogus", "cases": [
-        {"source": "c", "values": [{"key": "t", "kind": "texts", "texts": ["a", "b"]}],
-         "arrays": [{"key": "a", "dtype": "TEXT", "rows": 2, "cols": 4, "data": ["x", "y"]}],
-         "expect": [{"name": "out", "text": "x\x00"}]},
-        {"source": "r", "arrays": [{"key": "a", "dtype": "F64", "rows": 2, "cols": 4, "shape": [2, 2, 2],
-                                    "data": [0.0] * 8}], "expect": []}]}]}
-    text = render(manifest(functions=[f]), fc)[CASES]
-    assert 'named_texts(_texts([String("a"), String("b")]))' in text
-    assert "arrays_c0.append(FunctionArray.text(a_c0_0))" in text
-    assert '_expect_text(out_c0, String("out"), want_c0_0, String(' in text
-    assert "FunctionArray has no rank above 2" in text
+    files = render(manifest(functions=[f]), {"functions": [{"function": "m.f", "cases": []}]})
+    assert "src/mojo_api/function_conformance_generated.mojo" not in files
+    assert "run_split_conformance" not in files[OUT]
 
 
 # ---- lane adapter-names: every emitted name through mojo_name (names.ident), checked by check_adapter_names
@@ -324,7 +317,8 @@ def test_reserved_method_keyword_parameter_and_attribute_are_renamed():
     # the fit keyword `out` (AGENTS.md part 6) is out_value; the core's key stays "out"
     assert "out_value: Optional[Int] = None" in text and 'fit_keys.append(String("out"))' in text
     # the constructor parameter `read` is read_value; the key stays "read"
-    assert "read_value: Int = 2" in text and 'keys.append(String("read"))' in text
+    # (lane adapters-thin Layer 2: one helper call per parameter)
+    assert "read_value: Int = 2" in text and 'put(keys, values, "read", named_int(read_value))' in text
     # the attribute `case` is case_value; the core's attribute key stays "case"
     assert "    def case_value(self)" in text and "    def case(" not in text
     assert 'String("case")' in text

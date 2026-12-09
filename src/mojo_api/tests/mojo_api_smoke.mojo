@@ -35,9 +35,10 @@ from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
     LinearDiscriminantAnalysis, SGD, ConstantLR,
 )
-# lane adapter-split-key: the per-output cut of a split method (split_by_attribute), replayed through the structs
-from mojo_api.estimators_generated import run_split_conformance
-from mojo_api.function_conformance_generated import run_function_conformance, FUNCTION_CONFORMANCE_SCHEMA_HASH
+# lane adapters-thin Layer 3: THE ONE CASE FILE (src/capi/tests/conformance.cases), its function and split cases
+# replayed by mojo_api/tests/conformance_runner.mojo (the generated function_conformance_generated.mojo and
+# run_split_conformance are gone)
+from mojo_api.tests.conformance_runner import run_conformance_cases
 from core.member_schema_table import SCHEMA_HASH
 from core.member_route_rule import MEMBER_ROUTE_MODE
 
@@ -340,11 +341,11 @@ def sizing_case() raises:
 
 
 def function_case() raises:
-    """The public functions' conformance cases (capi/tests/function_conformance.json, inline), replayed through the
-    Mojo function call (mojo_api/functions.mojo)."""
-    _require(FUNCTION_CONFORMANCE_SCHEMA_HASH == SCHEMA_HASH, "function cases of another schema")
-    var replayed = run_function_conformance()
-    print("mojo_api_smoke: function conformance cases replayed: " + String(replayed))
+    """The one case file's function cases (kind X) and split cases (kind S), replayed through the Mojo function call
+    (mojo_api/functions.mojo) and Member's list form (mojo_api/tests/conformance_runner.mojo); the file's function
+    schema must be the core's."""
+    var replayed = run_conformance_cases(SCHEMA_HASH)
+    print("mojo_api_smoke: conformance cases replayed: " + String(replayed))
 
 
 def unrouted_case() raises:
@@ -701,5 +702,4 @@ def main() raises:
     # the core's size rule for a query of another op's shape (a2-r RESULT, SHARED NEEDS 1) is on lane/pass3 (lane
     # AUDIT-W1B: core/schema "size_as": predict_log_proba as predict_proba): this case is expected to pass
     sizing_case()
-    print("mojo_api_smoke: split cases replayed: " + String(run_split_conformance()))
     print("mojo_api_smoke: PASS")

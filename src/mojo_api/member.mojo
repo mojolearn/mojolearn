@@ -933,6 +933,15 @@ struct CSRAnswer(Movable):
         return self.fields.f64("shape")
 
 
+@always_inline
+def put(mut keys: List[String], mut values: List[SchemaValue], key: StringLiteral, var value: SchemaValue):
+    """One named value of a construction (lane adapters-thin Layer 2: the generated constructors make one call per
+    parameter, `put(keys, values, "n_clusters", named_int(n_clusters))`; the same key and value as the two appends it
+    replaces, so the same work)."""
+    keys.append(String(key))
+    values.append(value^)
+
+
 def named_opt_int(value: Optional[Int]) -> SchemaValue:
     if value:
         return named_int(value.value())
