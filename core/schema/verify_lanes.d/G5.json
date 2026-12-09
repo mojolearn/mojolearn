@@ -1013,6 +1013,96 @@
      "same_as": "identity.gbdt-scale-pos-weight",
      "note": "The same fit spelled class_weights=[1.0, 3.0]: one mechanism, so its predictions must be the scale_pos_weight lane's (same_as).",
      "estimator": "GradientBoosting", "construct": {"n_estimators": 4, "max_depth": 3, "learning_rate": 0.5, "l2_leaf_reg": 1.0, "border_count": 16, "boosting_type": "Plain", "random_state": 7, "bootstrap_type": "No", "random_strength": 0.0, "boost_from_average": false, "min_data_in_leaf": 1, "loss": "Logloss", "grow_policy": "Depthwise", "score_function": "NewtonL2", "leaf_estimation_method": "Newton", "leaf_estimation_iterations": 1, "class_weights": [1.0, 3.0]}, "fixture": "class_y",
-     "call": {"method": "predict"}}
+     "call": {"method": "predict"}},
+
+    {"lane": "identity.trees-multi.dt-proba", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: DecisionTreeClassifier(max_depth=3) fitted on a y of two outputs with different class sets (output 0 labels 3 / 7, output 1 labels 0 / 1 / 2; ensemble/forest_multi_output.mojo, the multi-output objective), predict_proba digested (every output's classes side by side, 2 + 3 columns); the model file saved, loaded and saved again equal (roundtrip: n_outputs and the per-output classes in the file). Tamper: the fit's first X word.",
+     "estimator": "DecisionTreeClassifier", "construct": {"max_depth": 3}, "fixture": "shared", "fit": false, "roundtrip": true,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}]},
+               {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}], "digest": true}]},
+
+    {"lane": "identity.trees-multi.dt-stump", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: DecisionTreeClassifier(max_depth=1) on the designed two-output data of checks/native_tests/trees_multi_output.mojo (two binary outputs): output 0 alone splits feature 1, output 1 alone feature 0 after four rows, the mean over the outputs feature 0 after three rows; predict_proba digested (a fold of one output only, or another split rule, moves it); roundtrip.",
+     "estimator": "DecisionTreeClassifier", "construct": {"max_depth": 1}, "fixture": "shared", "fit": false, "roundtrip": true,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1]}]},
+               {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}], "digest": true}]},
+
+    {"lane": "identity.trees-multi.dt-deep", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: DecisionTreeClassifier grown deep (max_depth None: every leaf pure in every output) on the two-output y; predict digested (each output's labels, decoded per output by the core).",
+     "estimator": "DecisionTreeClassifier", "construct": {}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}]},
+               {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3], "data": [2.5, 5.5, 5.5, 6.5, 2.0, 2.5, 9.5, 7.5, 8.0, 11.5, 10.5, 10.5]}], "digest": true}]},
+
+    {"lane": "identity.trees-multi.dt-weighted", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: DecisionTreeClassifier(max_depth=3) with sample weights (the weighted multi-output objective) on the two-output y; predict_proba digested.",
+     "estimator": "DecisionTreeClassifier", "construct": {"max_depth": 3}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [1.0, 2.0, 1.0, 3.0, 1.0, 2.0, 2.0, 1.0, 3.0, 1.0, 2.0, 1.0]}]},
+               {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}], "digest": true}]},
+
+    {"lane": "identity.trees-multi.dt-score", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: DecisionTreeClassifier(max_depth=2) on the two-output y, then score on it (the core's subset accuracy over the per-output predictions) digested.",
+     "estimator": "DecisionTreeClassifier", "construct": {"max_depth": 2}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}]},
+               {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}], "digest": true}]},
+
+    {"lane": "identity.trees-multi.rf-proba", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: RandomForestClassifier(n_estimators=4, max_depth=3, random_state=7; bootstrap, sqrt features) on the two-output y (labels 3 / 7 and 0 / 1 / 2), predict_proba digested; roundtrip. Tamper: the fit's first X word.",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "max_depth": 3, "random_state": 7}, "fixture": "shared", "fit": false, "roundtrip": true,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}]},
+               {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}], "digest": true}]},
+
+    {"lane": "identity.trees-multi.rf-predict", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: the rf-proba forest's predict (each output's first-max class of the averaged votes, decoded to the output's labels) digested.",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "max_depth": 3, "random_state": 7}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}]},
+               {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3], "data": [2.5, 5.5, 5.5, 6.5, 2.0, 2.5, 9.5, 7.5, 8.0, 11.5, 10.5, 10.5]}], "digest": true}]},
+
+    {"lane": "identity.trees-multi.rf-score", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: the rf-proba forest's score without sample_weight (the member's own SCORE: ensemble/forest_member_run.mojo `_multi_score`, subset accuracy over the per-output codes) digested.",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "max_depth": 3, "random_state": 7}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}]},
+               {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}], "digest": true}]},
+
+    {"lane": "identity.trees-multi.rf-deep", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: RandomForestClassifier(n_estimators=4, random_state=7) grown deep (max_depth None) on the two-output y; predict_proba digested.",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "random_state": 7}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}]},
+               {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3], "data": [2.5, 5.5, 5.5, 6.5, 2.0, 2.5, 9.5, 7.5, 8.0, 11.5, 10.5, 10.5]}], "digest": true}]},
+
+    {"lane": "identity.trees-multi.rf-weighted", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: RandomForestClassifier(n_estimators=4, max_depth=3, random_state=7) with sample weights under the bootstrap (the weights act through the weighted row draw) on the two-output y; predict_proba digested.",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "max_depth": 3, "random_state": 7}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [1.0, 2.0, 1.0, 3.0, 1.0, 2.0, 2.0, 1.0, 3.0, 1.0, 2.0, 1.0]}]},
+               {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}], "digest": true}]},
+
+    {"lane": "identity.trees-multi.rf-noboot-weighted", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: RandomForestClassifier(n_estimators=2, max_depth=3, bootstrap=False, criterion='entropy', random_state=7) with sample weights (no bootstrap: the weighted multi-output objective, entropy per output) on the two-output y; predict_proba digested.",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 2, "max_depth": 3, "bootstrap": false, "criterion": "entropy", "random_state": 7}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [1.0, 2.0, 1.0, 3.0, 1.0, 2.0, 2.0, 1.0, 3.0, 1.0, 2.0, 1.0]}]},
+               {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}], "digest": true}]},
+
+    {"lane": "identity.trees-multi.rf-oob-refused", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: RandomForestClassifier(oob_score=True) on a two-output y is refused in words (the multi-output out-of-bag outputs are not served).",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "max_depth": 3, "random_state": 7, "oob_score": true}, "fixture": "shared", "fit": false,
+     "expect_refusal": "out-of-bag outputs of a multi-output",
+     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}]}]},
+
+    {"lane": "identity.trees-multi.et-refused", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: ExtraTreesClassifier on a two-output y is refused in words naming what fits several outputs (the ExtraTrees builder scores one output's class accumulators).",
+     "estimator": "ExtraTreesClassifier", "construct": {"n_estimators": 2, "random_state": 7}, "fixture": "shared", "fit": false,
+     "expect_refusal": "fits one label column",
+     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}]}]},
+
+    {"lane": "identity.trees-multi.extratree-refused", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: ExtraTreeClassifier on a two-output y is refused in words (as ExtraTreesClassifier).",
+     "estimator": "ExtraTreeClassifier", "construct": {"random_state": 7}, "fixture": "shared", "fit": false,
+     "expect_refusal": "fits one label column",
+     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}]}]},
+
+    {"lane": "identity.trees-multi.dt-random-refused", "old_case": "lane trees-multioutput:trees-multi", "profile": "identity",
+     "note": "Lane trees-multioutput: DecisionTreeClassifier(splitter='random') runs on the ExtraTrees builder, so a two-output y is refused in words naming splitter='best'.",
+     "estimator": "DecisionTreeClassifier", "construct": {"splitter": "random", "random_state": 7}, "fixture": "shared", "fit": false,
+     "expect_refusal": "fits one label column",
+     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]}, {"key": "y", "dtype": "I64", "shape": [12, 2], "data": [3, 0, 3, 0, 3, 0, 3, 1, 3, 2, 3, 1, 7, 0, 7, 0, 7, 0, 7, 2, 7, 1, 7, 2]}]}]}
   ]
 }
