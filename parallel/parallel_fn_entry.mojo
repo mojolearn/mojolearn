@@ -101,7 +101,7 @@ from model_selection.msel_cv_entry import (
     _Request, _carrier, _free as _cv_free, _explicit_folds, _carrier_fit, _scores, MSEL_CV_ADDRESSES, MSEL_CV_INTS,
 )
 from gaussian_process.gp_member import GP_FIT_CLASS_RANGE, GP_CLASS_RANGE_SPAN
-from sequence.forecast_x_member import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS
+from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from parallel.parallel_shard_common_run import shard_bounds, shard_read_shift

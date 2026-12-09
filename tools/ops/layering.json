@@ -541,6 +541,7 @@
     {"module": "sequence/fit_loop_words.mojo", "reason": "words: the fit loop's marks and its per-epoch publish; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "sequence/fit_team.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/fold32.mojo", "reason": "the executor: runs every op of every forward, backward and step (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
+    {"module": "sequence/forecast_x_words.mojo", "reason": "words: ForecastX's series-split block codes and series-fit flag (split out of forecast_x_member.mojo unchanged) the parallel drivers name; imports only core/member_abi.mojo (lane untangle-nn, 2026-12-09)"},
     {"module": "sequence/garch.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/garch_sim.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/garch_words.mojo", "reason": "words: op ids, layouts or compile-time switches the kernels read (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
