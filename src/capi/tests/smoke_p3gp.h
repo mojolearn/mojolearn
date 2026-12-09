@@ -143,52 +143,17 @@ static void gp3_kernels_case(void) {
     OK(mojolearn_member_free(family, state));
     OK(mojolearn_member_free(MOJOLEARN_FAMILY_GP, r2));
 
-    /* RBF(length_scale=[1, 2]): n_dims 2, theta [log 1, log 2], bounds the default pair's logs, twice */
+    /* lane csmoke2-b: RBF([1, 2])'s n_dims / theta / bounds, its three bound pairs for two scales, ConstantKernel's
+       'bogus' bounds and WhiteKernel's reversed bounds are the member cases csmoke_b.p3gp_kernels_case_rbf_ard,
+       _rbf_three_bound_pairs, _constant_bounds_text, _white_bounds_reversed */
     double scales[2] = {1.0, 2.0};
     const double *tuples[1] = {scales};
     const char *lk[1] = {"length_scale"};
     int64_t lkk[1] = {MOJOLEARN_VALUE_NUMBERS};
     double lnn[1] = {0.0};
     int64_t lii[1] = {2};
-    int64_t lf = -1, ard = 0, count = 0;
-    double words[8];
-    OK(mojolearn_estimator_new_named("RBF", 1, lk, lkk, lnn, lii, NULL, tuples, &lf, &ard));
-    gp3_attr("RBF", ard, "n_dims", words, 8, &count);
-    CHECK(count == 1 && words[0] == 2.0, "RBF([1, 2]).n_dims %g", words[0]);
-    gp3_attr("RBF", ard, "theta", words, 8, &count);
-    CHECK(count == 2 && words[0] == 0.0 && fabs(words[1] - log(2.0)) <= 1e-15,
-          "RBF([1, 2]).theta [%g, %g]", words[0], words[1]);
-    gp3_attr("RBF", ard, "bounds", words, 8, &count);
-    CHECK(count == 4 && fabs(words[0] - log(1e-5)) <= 1e-12 && fabs(words[1] - log(1e5)) <= 1e-12
-              && words[2] == words[0] && words[3] == words[1],
-          "RBF([1, 2]).bounds [[%g, %g], [%g, %g]]", words[0], words[1], words[2], words[3]);
-    /* one pair per length scale, but three pairs for two scales: the door's words */
-    double pairs[6] = {1e-3, 1e3, 1e-3, 1e3, 1e-3, 1e3};
-    const double *ptuples[2] = {scales, pairs};
-    const char *bk[2] = {"length_scale", "length_scale_bounds"};
-    int64_t bkk[2] = {MOJOLEARN_VALUE_NUMBERS, MOJOLEARN_VALUE_ARRAY};
-    double bnn[2] = {0.0, 2.0};
-    int64_t bii[2] = {2, 6};
-    int64_t bf = -1, bs = 0;
-    REFUSED(mojolearn_estimator_new_named("RBF", 2, bk, bkk, bnn, bii, NULL, ptuples, &bf, &bs),
-            "RBF bounds of three pairs for two length scales");
-    EXPECT_TEXT("ValueError: GP kernel bounds must be a pair or one pair per hyperparameter");
-    OK(mojolearn_member_free(MOJOLEARN_FAMILY_GP, ard));
-
-    const char *ck[1] = {"constant_value_bounds"};
-    int64_t ckk[1] = {MOJOLEARN_VALUE_TEXT};
+    int64_t count = 0;
     double cnn[1] = {0.0};
-    const char *ctt[1] = {"bogus"};
-    REFUSED(mojolearn_estimator_new_named("ConstantKernel", 1, ck, ckk, cnn, NULL, ctt, NULL, &bf, &bs),
-            "ConstantKernel(constant_value_bounds='bogus')");
-    EXPECT_TEXT("ValueError: GP kernel bounds must be a pair or 'fixed'");
-    double reversed[2] = {2.0, 1.0};
-    const double *rtuples[1] = {reversed};
-    int64_t rkk[1] = {MOJOLEARN_VALUE_NUMBERS};
-    int64_t rii[1] = {2};
-    REFUSED(mojolearn_estimator_new_named("WhiteKernel", 1, (const char *[]){"noise_level_bounds"}, rkk, cnn, rii, NULL,
-                                          rtuples, &bf, &bs), "WhiteKernel(noise_level_bounds=(2.0, 1.0))");
-    EXPECT_TEXT("ValueError: every GP kernel bound must be finite and positive with low <= high");
 
     /* audit-p3-m-gp: a PAIR's theta and bounds are k1's then k2's (Python's _Combined._hyper(): a._hyper() +
        b._hyper(), bindings/mojolearn/_gp_impl.py:438-439), a "fixed" operand contributing none (Kernel docstring,
@@ -291,23 +256,8 @@ static void gp3_kernels_case(void) {
         OK(mojolearn_member_free(MOJOLEARN_FAMILY_GP, fixed_rbf));
     }
 
-    /* audit-p3-m-gp: the door's order and words (bindings/gp_kernel_public_native_door.mojo `_kernel_construct`):
-       Matern judges nu (args[2]) BEFORE length_scale_bounds (args[1]), float() refusing a str; a None scalar goes to
-       `native_buffer_view` (CPython's memoryview TypeError) */
-    {
-        const char *mk[2] = {"nu", "length_scale_bounds"};
-        int64_t mkk[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT};
-        double mnn[2] = {0.0, 0.0};
-        const char *mtt[2] = {"x", "bogus"};
-        REFUSED(mojolearn_estimator_new_named("Matern", 2, mk, mkk, mnn, NULL, mtt, NULL, &bf, &bs),
-                "Matern(nu='x', length_scale_bounds='bogus')");
-        EXPECT_TEXT("ValueError: could not convert string to float: 'x'");
-        const char *nk1[1] = {"constant_value"};
-        int64_t nkk1[1] = {MOJOLEARN_VALUE_NONE};
-        REFUSED(mojolearn_estimator_new_named("ConstantKernel", 1, nk1, nkk1, cnn, NULL, NULL, NULL, &bf, &bs),
-                "ConstantKernel(constant_value=None)");
-        EXPECT_TEXT("TypeError: memoryview: a bytes-like object is required, not 'NoneType'");
-    }
+    /* lane csmoke2-b: Matern judging nu before its bounds and ConstantKernel(constant_value=None) are the member cases
+       csmoke_b.p3gp_kernels_case_matern_nu_first and _constant_none */
 
     /* a regressor's handle is no kernel: refused at fit (the kernel's stage) in the class's words */
     int64_t gf = -1, inner = 0;
@@ -331,17 +281,10 @@ static void gp3_kernels_case(void) {
 static void gp3_regressor_case(void) {
     const char *est = "GaussianProcessRegressor";
     int64_t family = -1, state = 0, result = 0, count = 0;
-    /* audit-p3-m-gp: an unfitted predict is refused in the door's words (bindings/gpr_member_public_door.mojo:787) */
-    {
-        float none[GP3_R];
-        OK(mojolearn_estimator_new_named(est, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
-        REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, GP3_R, GP3_C,
-                                      MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, none, GP3_R, 1,
-                                      MOJOLEARN_DTYPE_F32, 0, NULL), "an unfitted GaussianProcessRegressor.predict");
-        EXPECT_TEXT("mojolearn GaussianProcessRegressor: call fit() first (the unfitted-prior arm of sklearn's predict "
-                    "is not implemented)");
-        OK(mojolearn_member_free(family, state));
-    }
+    /* lane csmoke2-b: the unfitted predict refusal, sample_y's draws and refusals and log_marginal_likelihood's value
+       and refusals are the member cases csmoke_b.p3gp_regressor_case_unfitted_predict and _sample_y_and_lml; what stays:
+       predict_cov's symmetry (FORM NEEDED TRANSPOSE), the covariance alone against the pair (the dst count, a C
+       interface rule) and clamped_ / n_clamped_ (FORM NEEDED COUNT) */
     gp3_gpr(0, &family, &state);
 
     /* predict_cov: cov [n, n] and the mean [n]; cov exactly symmetric; the covariance alone the same values */
@@ -367,123 +310,6 @@ static void gp3_regressor_case(void) {
                                    cov_flags, NULL, &result));
     CHECK(memcmp(cov, cov_alone, sizeof cov) == 0, "predict_cov without the mean output writes other values");
 
-    /* sample_y(n_samples=3, random_state=7): the same draws twice, others for random_state=8 */
-    enum { S = 3 };
-    float draws[GP3_R * S], again[GP3_R * S], seeded[GP3_R * S];
-    void *sd[1] = {draws};
-    int64_t srank[1] = {2};
-    int64_t sshape[2] = {GP3_R, S};
-    const int64_t *sshapes[1] = {sshape};
-    const char *sk[2] = {"n_samples", "random_state"};
-    int64_t skk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-    double snn[2] = {S, 7};
-    int64_t sii[2] = {S, 7};
-    int64_t sample_flags = gp3_flags(est, "sample_y");
-    OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, GP3_R, GP3_C,
-                                   MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 2, sk, skk, snn, sii, NULL, NULL,
-                                   NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, sd, srank, sshapes, dtypes, sample_flags,
-                                   NULL, &result));
-    sd[0] = again;
-    OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, GP3_R, GP3_C,
-                                   MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 2, sk, skk, snn, sii, NULL, NULL,
-                                   NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, sd, srank, sshapes, dtypes, sample_flags,
-                                   NULL, &result));
-    CHECK(memcmp(draws, again, sizeof draws) == 0, "sample_y with one random_state draws two different samples");
-    sii[1] = 8;
-    snn[1] = 8;
-    sd[0] = seeded;
-    OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, GP3_R, GP3_C,
-                                   MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 2, sk, skk, snn, sii, NULL, NULL,
-                                   NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, sd, srank, sshapes, dtypes, sample_flags,
-                                   NULL, &result));
-    CHECK(memcmp(draws, seeded, sizeof draws) != 0, "sample_y draws the same values for random_state 7 and 8");
-    /* audit-p3-m-gp: a call given no keyword takes the schema's defaults, Python's signature sample_y(X, n_samples=1,
-       random_state=0) (bindings/mojolearn/_gp_impl.py:873): the same draws as n_samples=1, random_state=0 given */
-    {
-        float bare[GP3_R], given[GP3_R];
-        int64_t one_shape[2] = {GP3_R, 1};
-        const int64_t *one_shapes[1] = {one_shape};
-        void *bd[1] = {bare};
-        OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, GP3_R, GP3_C,
-                                       MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, NULL, NULL, NULL,
-                                       NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, bd, srank, one_shapes,
-                                       dtypes, sample_flags, NULL, &result));
-        double dnn[2] = {1, 0};
-        int64_t dii[2] = {1, 0};
-        bd[0] = given;
-        OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, GP3_R, GP3_C,
-                                       MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 2, sk, skk, dnn, dii, NULL,
-                                       NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, bd, srank, one_shapes, dtypes,
-                                       sample_flags, NULL, &result));
-        CHECK(memcmp(bare, given, sizeof bare) == 0,
-              "sample_y without keywords differs from sample_y(n_samples=1, random_state=0)");
-    }
-    const char *nk[1] = {"n_samples"};
-    int64_t nkk[1] = {MOJOLEARN_VALUE_FLOAT};
-    double nnn[1] = {1.5};
-    REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, GP3_R, GP3_C,
-                                        MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 1, nk, nkk, nnn, NULL, NULL,
-                                        NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, sd, srank, sshapes, dtypes,
-                                        sample_flags, NULL, &result), "sample_y(n_samples=1.5)");
-    EXPECT_TEXT("TypeError: mojolearn GaussianProcessRegressor: n_samples must be an int");
-    const char *rk[1] = {"random_state"};
-    int64_t rkk[1] = {MOJOLEARN_VALUE_INT};
-    double rnn[1] = {-1};
-    int64_t rii[1] = {-1};
-    REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, GP3_R, GP3_C,
-                                        MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 1, rk, rkk, rnn, rii, NULL,
-                                        NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, sd, srank, sshapes, dtypes,
-                                        sample_flags, NULL, &result), "sample_y(random_state=-1)");
-    EXPECT_TEXT("mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got -1; "
-                "it is the key of every draw (DEVIATION 2793)");
-
-    /* log_marginal_likelihood(): a RESULT whose log_likelihood is log_marginal_likelihood_value_ */
-    int64_t lml_flags = gp3_flags(est, "log_marginal_likelihood");
-    double value[8], stored[8];
-    int64_t rows = 0, cols = 0, dt = -1;
-    OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, 0, 0, 0,
-                                   NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL,
-                                   NULL, NULL, NULL, lml_flags, NULL, &result));
-    CHECK(result != 0, "log_marginal_likelihood kept no RESULT");
-    if (result != 0) {
-        OK(mojolearn_result_get(result, "log_likelihood", value, (int64_t)sizeof value, MOJOLEARN_DTYPE_F64, &rows,
-                                &cols, &dt));
-        gp3_attr(est, state, "log_marginal_likelihood_value_", stored, 8, &count);
-        CHECK(rows * (cols > 0 ? cols : 1) == 1 && value[0] == stored[0],
-              "log_marginal_likelihood() %.17g, log_marginal_likelihood_value_ %.17g", value[0], stored[0]);
-        OK(mojolearn_result_free(result));
-    }
-    const char *ek[1] = {"eval_gradient"};
-    int64_t ekk[1] = {MOJOLEARN_VALUE_BOOL};
-    double enn[1] = {1.0};
-    REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, 0, 0,
-                                        1, ek, ekk, enn, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0,
-                                        NULL, NULL, NULL, NULL, lml_flags, NULL, &result),
-            "log_marginal_likelihood(eval_gradient=True) without a theta");
-    EXPECT_TEXT("mojolearn GaussianProcessRegressor: eval_gradient=True needs a theta, scikit-learn's rule "
-                "(_gpr.py:582)");
-    /* the default kernel is fixed: n_dims 0, so a one-entry theta is refused */
-    double one[1] = {0.0};
-    const double *ttuples[1] = {one};
-    const char *tk[1] = {"theta"};
-    int64_t tkk[1] = {MOJOLEARN_VALUE_NUMBERS};
-    double tnn[1] = {0.0};
-    int64_t tii[1] = {1};
-    REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, 0, 0,
-                                        1, tk, tkk, tnn, tii, NULL, ttuples, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0,
-                                        NULL, NULL, NULL, NULL, lml_flags, NULL, &result), "a theta of the wrong length");
-    EXPECT_TEXT("mojolearn GaussianProcessRegressor: theta has 1 entries, kernel_ has 0 free hyperparameters");
-    /* audit-p3-m-gp: a str theta: the door's `_gpr_theta` reads it through the sequence capture, which refuses a
-       str (bindings/sequential_inputs_door.mojo `_sequence_capture_impl`) */
-    {
-        int64_t tkt[1] = {MOJOLEARN_VALUE_TEXT};
-        const char *ttt[1] = {"abc"};
-        REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, 0,
-                                            0, 1, tk, tkt, tnn, NULL, ttt, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL,
-                                            0, NULL, NULL, NULL, NULL, lml_flags, NULL, &result), "theta='abc'");
-        EXPECT_TEXT("TypeError: inputs must contain numeric scalars");
-    }
-
     /* predict_std leaves clamped_ (one flag per row) and n_clamped_ (their count) */
     float std[GP3_R];
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_STD, MOJOLEARN_CONFORMANCE_X, GP3_R, GP3_C,
@@ -501,7 +327,7 @@ static void gp3_regressor_case(void) {
 
 static void gp3_classifier_case(void) {
     const char *est = "GaussianProcessClassifier";
-    int64_t family = -1, state = 0, result = 0, count = 0;
+    int64_t family = -1, state = 0, result = 0;
     OK(mojolearn_estimator_new_named(est, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
     OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, GP3_R, GP3_C, MOJOLEARN_DTYPE_F32,
                             MOJOLEARN_CONFORMANCE_Y_CODES, GP3_R, 1, MOJOLEARN_DTYPE_I32, NULL, 0, MOJOLEARN_DTYPE_F32,
@@ -517,50 +343,15 @@ static void gp3_classifier_case(void) {
                                    MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
                                    NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 2, dsts, ranks, shapes, dtypes, latent,
                                    NULL, &result));
-    for (int i = 0; i < GP3_R; i++)
-        CHECK(isfinite(mean[i]) && isfinite(var[i]) && var[i] >= 0.0f, "latent row %d: mean %g var %g", i, mean[i],
-              var[i]);
+    /* lane csmoke2-b: the latent mean / variance's finiteness and sign, log_marginal_likelihood's value and its theta
+       refusal and y_train_ are the member case csmoke_b.p3gp_classifier_case; the mean alone against the pair (the dst
+       count, a C interface rule) stays */
     void *alone[1] = {mean_alone};
     OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, GP3_R, GP3_C,
                                    MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
                                    NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, alone, ranks, shapes, dtypes, latent,
                                    NULL, &result));
     CHECK(memcmp(mean, mean_alone, sizeof mean) == 0, "latent mean without the variance output differs");
-
-    int64_t lml_flags = gp3_flags(est, "log_marginal_likelihood");
-    double value[4], stored[4];
-    int64_t rows = 0, cols = 0, dt = -1;
-    OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, 0, 0, 0,
-                                   NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL,
-                                   NULL, NULL, NULL, lml_flags, NULL, &result));
-    CHECK(result != 0, "GaussianProcessClassifier.log_marginal_likelihood kept no RESULT");
-    if (result != 0) {
-        OK(mojolearn_result_get(result, "log_likelihood", value, (int64_t)sizeof value, MOJOLEARN_DTYPE_F64, &rows,
-                                &cols, &dt));
-        gp3_attr(est, state, "log_marginal_likelihood_value_", stored, 4, &count);
-        CHECK(count == 1 && value[0] == stored[0], "log_marginal_likelihood() %.17g, log_marginal_likelihood_value_ "
-              "%.17g", value[0], stored[0]);
-        OK(mojolearn_result_free(result));
-    }
-    double one[1] = {0.0};
-    const double *ttuples[1] = {one};
-    const char *tk[1] = {"theta"};
-    int64_t tkk[1] = {MOJOLEARN_VALUE_NUMBERS};
-    double tnn[1] = {0.0};
-    int64_t tii[1] = {1};
-    REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, 0, 0,
-                                        1, tk, tkk, tnn, tii, NULL, ttuples, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0,
-                                        NULL, NULL, NULL, NULL, lml_flags, NULL, &result),
-            "GaussianProcessClassifier.log_marginal_likelihood(theta)");
-    EXPECT_TEXT("NotImplementedError: mojolearn GaussianProcessClassifier: log_marginal_likelihood(theta) at other "
-                "hyperparameters is refused; it serves the optimizer, which is refused (DEVIATION 1761)");
-
-    double targets[GP3_R];
-    gp3_attr(est, state, "y_train_", targets, GP3_R, &count);
-    CHECK(count == GP3_R, "y_train_ has %lld entries for %d rows", (long long)count, GP3_R);
-    for (int i = 0; i < GP3_R && count == GP3_R; i++)
-        CHECK(targets[i] == (double)MOJOLEARN_CONFORMANCE_Y_CODES[i], "y_train_[%d] %g, code %d", i, targets[i],
-              MOJOLEARN_CONFORMANCE_Y_CODES[i]);
     OK(mojolearn_member_free(family, state));
 }
 

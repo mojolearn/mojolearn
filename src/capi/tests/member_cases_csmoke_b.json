@@ -823,6 +823,106 @@
                                     {"key": "y", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.5, 0.8, 0.9, 0.95]},
                                     {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 1.0, 1.0, 1.0]}],
         "refusal": {"text": "ValueError: VariogramModel.fit: give weights or weight=True, not both"}}
+     ]},
+
+    {"name": "p3gp_kernels_case_rbf_ard",
+     "fixture": "capi/tests/smoke_p3gp.h:146-164 gp3_kernels_case: RBF(length_scale=[1, 2]) has n_dims 2, theta [log 1, log 2] (the C: 0 exactly and log 2 within 1e-15) and bounds the default pair's logs twice, [[log 1e-5, log 1e5], [log 1e-5, log 1e5]] within 1e-12 (bindings/mojolearn/_gp_impl.py:146-163, default bounds :102)",
+     "estimator": "RBF",
+     "construct": [{"param": "length_scale", "kind": "numbers", "value": [1.0, 2.0]}],
+     "calls": [
+       {"attribute": "n_dims", "expect": [{"values": [2]}]},
+       {"attribute": "theta", "expect": [{"values": [0.0, 0.6931471805599453], "tolerance": 1e-15}]},
+       {"attribute": "bounds", "expect": [{"values": [-11.512925464970229, 11.512925464970229, -11.512925464970229, 11.512925464970229], "tolerance": 1e-12}]}
+     ]},
+
+    {"name": "p3gp_kernels_case_rbf_three_bound_pairs",
+     "fixture": "capi/tests/smoke_p3gp.h:165-175 gp3_kernels_case: RBF(length_scale=[1, 2], length_scale_bounds= a 3 x 2 array of (1e-3, 1e3)) refused at construction: one pair per length scale (bindings/gp_kernel_public_native_door.mojo:379)",
+     "estimator": "RBF",
+     "construct": [{"param": "length_scale", "kind": "numbers", "value": [1.0, 2.0]},
+                   {"param": "length_scale_bounds", "kind": "array", "cols": 2, "value": [[1e-3, 1e3], [1e-3, 1e3], [1e-3, 1e3]]}],
+     "refusal": {"text": "ValueError: GP kernel bounds must be a pair or one pair per hyperparameter"}},
+
+    {"name": "p3gp_kernels_case_constant_bounds_text",
+     "fixture": "capi/tests/smoke_p3gp.h:178-184 gp3_kernels_case: ConstantKernel(constant_value_bounds='bogus') refused at construction (:384)",
+     "estimator": "ConstantKernel",
+     "construct": [{"param": "constant_value_bounds", "kind": "str", "value": "bogus"}],
+     "refusal": {"text": "ValueError: GP kernel bounds must be a pair or 'fixed'"}},
+
+    {"name": "p3gp_kernels_case_white_bounds_reversed",
+     "fixture": "capi/tests/smoke_p3gp.h:185-191 gp3_kernels_case: WhiteKernel(noise_level_bounds=(2.0, 1.0)) refused at construction (:391)",
+     "estimator": "WhiteKernel",
+     "construct": [{"param": "noise_level_bounds", "kind": "numbers", "value": [2.0, 1.0]}],
+     "refusal": {"text": "ValueError: every GP kernel bound must be finite and positive with low <= high"}},
+
+    {"name": "p3gp_kernels_case_matern_nu_first",
+     "fixture": "capi/tests/smoke_p3gp.h:294-304 gp3_kernels_case (audit-p3-m-gp): Matern(nu='x', length_scale_bounds='bogus') judges nu before its bounds, float() refusing the str",
+     "estimator": "Matern",
+     "construct": [{"param": "nu", "kind": "str", "value": "x"}, {"param": "length_scale_bounds", "kind": "str", "value": "bogus"}],
+     "refusal": {"text": "ValueError: could not convert string to float: 'x'"}},
+
+    {"name": "p3gp_kernels_case_constant_none",
+     "fixture": "capi/tests/smoke_p3gp.h:305-309 gp3_kernels_case (audit-p3-m-gp): ConstantKernel(constant_value=None) refused in CPython's memoryview words",
+     "estimator": "ConstantKernel",
+     "construct": [{"param": "constant_value", "kind": "None"}],
+     "refusal": {"text": "TypeError: memoryview: a bytes-like object is required, not 'NoneType'"}},
+
+    {"name": "p3gp_regressor_case_unfitted_predict",
+     "fixture": "capi/tests/smoke_p3gp.h:334-344 gp3_regressor_case (audit-p3-m-gp): an unfitted GaussianProcessRegressor().predict on the shared fixture refused in the door's words (bindings/gpr_member_public_door.mojo:787)",
+     "estimator": "GaussianProcessRegressor",
+     "calls": [
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "mojolearn GaussianProcessRegressor: call fit() first (the unfitted-prior arm of sklearn's predict is not implemented)"}}
+     ]},
+
+    {"name": "p3gp_regressor_case_sample_y_and_lml",
+     "fixture": "capi/tests/smoke_p3gp.h:345, :370-475 gp3_regressor_case: GaussianProcessRegressor(alpha=2**-20) fitted on the shared fixture (y 0 .. 11): sample_y(n_samples=3, random_state=7) draws the same values twice and others for random_state=8; sample_y() is sample_y(n_samples=1, random_state=0); n_samples=1.5 and random_state=-1 refused in the door's words; log_marginal_likelihood()'s log_likelihood is log_marginal_likelihood_value_; eval_gradient=True without theta, a one-entry theta (the default kernel is fixed) and theta='abc' refused",
+     "estimator": "GaussianProcessRegressor",
+     "construct": [{"param": "alpha", "kind": "float", "value": 9.5367431640625e-07}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
+       {"method": "sample_y", "as": "$draws", "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 7}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "sample_y", "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 7}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$draws"}]},
+       {"method": "sample_y", "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 8}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"differs_from": "$draws"}]},
+       {"method": "sample_y", "as": "$bare",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "sample_y", "values": [{"key": "n_samples", "kind": "int", "integer": 1}, {"key": "random_state", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$bare"}]},
+       {"method": "sample_y", "values": [{"key": "n_samples", "kind": "float", "number": 1.5}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "TypeError: mojolearn GaussianProcessRegressor: n_samples must be an int"}},
+       {"method": "sample_y", "values": [{"key": "random_state", "kind": "int", "integer": -1}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got -1; it is the key of every draw (DEVIATION 2793)"}},
+       {"attribute": "log_marginal_likelihood_value_", "as": "$stored"},
+       {"method": "log_marginal_likelihood", "expect": [{"of": "log_likelihood", "same_as": "$stored.log_marginal_likelihood_value_"}]},
+       {"method": "log_marginal_likelihood", "values": [{"key": "eval_gradient", "kind": "bool", "integer": 1}],
+        "refusal": {"text": "mojolearn GaussianProcessRegressor: eval_gradient=True needs a theta, scikit-learn's rule (_gpr.py:582)"}},
+       {"method": "log_marginal_likelihood", "values": [{"key": "theta", "kind": "numbers", "tuple": [0.0]}],
+        "refusal": {"text": "mojolearn GaussianProcessRegressor: theta has 1 entries, kernel_ has 0 free hyperparameters"}},
+       {"method": "log_marginal_likelihood", "values": [{"key": "theta", "kind": "str", "text": "abc"}],
+        "refusal": {"text": "TypeError: inputs must contain numeric scalars"}}
+     ]},
+
+    {"name": "p3gp_classifier_case",
+     "fixture": "capi/tests/smoke_p3gp.h:502-564 gp3_classifier_case: GaussianProcessClassifier() fitted on the shared fixture's class codes (classes 2): latent_mean_and_variance's mean finite and var finite and >= 0; log_marginal_likelihood()'s log_likelihood is log_marginal_likelihood_value_ (bindings/gpc_member_public_door.mojo:666); log_marginal_likelihood(theta) refused (:653-655); y_train_ is the fixture's codes",
+     "estimator": "GaussianProcessClassifier",
+     "calls": [
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                  {"key": "y", "dtype": "I32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "latent_mean_and_variance", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"of": "mean", "finite": true}, {"of": "var", "finite": true, "range": [0, "inf"]}]},
+       {"attribute": "log_marginal_likelihood_value_", "as": "$stored"},
+       {"method": "log_marginal_likelihood", "expect": [{"of": "log_likelihood", "same_as": "$stored.log_marginal_likelihood_value_"}]},
+       {"method": "log_marginal_likelihood", "values": [{"key": "theta", "kind": "numbers", "tuple": [0.0]}],
+        "refusal": {"text": "NotImplementedError: mojolearn GaussianProcessClassifier: log_marginal_likelihood(theta) at other hyperparameters is refused; it serves the optimizer, which is refused (DEVIATION 1761)"}},
+       {"attribute": "y_train_", "expect": [{"values": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
      ]}
   ]
 }
