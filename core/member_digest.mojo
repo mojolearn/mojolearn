@@ -169,7 +169,10 @@ def _run_names() -> String:
         # Coordinator's bound_port, the parallel trainer's has_device_fold (its read opens a session), and the file
         # paths a state was read from (Checkpoint root, SafetensorsFile path, Tokenizer source, BpeTokenizer
         # vocabulary_source: the same model read from two places is the same model)
-        + "|n_candidates_|device|devices|resident_|bound_port|has_device_fold|root|path|source|vocabulary_source|")
+        + "|n_candidates_|device|devices|resident_|bound_port|has_device_fold|root|path|source|vocabulary_source|"
+        # rt4r2-rest (2026-12-08): the other file paths (TensorInfo file, TokenizedCorpus tokens_dir and
+        # vocabulary_path); their content is hashed as `_content_sha256` / the tensor words
+        + "|file|tokens_dir|vocabulary_path|")
 
 
 def _query_names() -> String:
