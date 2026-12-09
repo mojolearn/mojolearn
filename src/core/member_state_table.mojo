@@ -136,7 +136,7 @@ struct MemberStateTable(Defaultable, Movable):
 # V12 (lane wiring-core, 2026-12-08): the entry gained `index_base`; name and version move together
 # V13 (merges of 2026-12-09: lanes doors-device, doors-meta, runtime-decisions and their audits changed the record /
 # plan layouts the entry holds); name and version move together
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV13", 13]
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV14", 14]  # V14: MemberPlan gained call_options, cw_given and the lent words (lane nested-meta, 2026-12-09)
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 

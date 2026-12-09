@@ -1209,6 +1209,28 @@ struct MemberPlan(Copyable, Movable):
     # Empty / 0 for every other plan (no allocation: an empty list); nothing else reads them.
     var fit_options: List[Float64]
     var fit_flags: Int
+    # APPENDED 2026-12-09 (lane nested-meta, P3 a2 / a3 / b): a NESTED estimator's other construction words, carried
+    # from its construction (ensemble/meta_admit.mojo `meta_nested_carry`) so its META hands them as its standalone
+    # calls do (core/member_host_door.mojo `_apply`, `_aux_lend`, `_class_weight_given`):
+    #   call_options  its call-stage option words (spec C22: MEMBER_FIT_OPTIONS on a non-fit call), handed to every
+    #                 nested predict / transform / score / decision call (`member_call_options`)
+    #   cw_given      the float32 class-weight table of a class_weight dict whose member reads it as MEMBER_CW_GIVEN
+    #                 (the x_linear classifiers), built over the labels the META's fit hands the nested estimator
+    #                 (ensemble/ensemble_member.mojo `meta_state_nested_cw`), lent at every nested fit
+    #   lent / lent_rows / lent_cols / lent_slot
+    #                 its LENT ARRAY words (the record's aux: MEMBER_SEEDS_LENT), one dense float32 host view: the
+    #                 ADDRESS of words the META's plan store entry owns (ensemble/ensemble_member.mojo
+    #                 `MetaPlanSlot.lent`, freed with the META), so a plan copy (per unit, per fold) copies two words,
+    #                 never the array; `lent_slot` MEMBER_LENT_NONE / _EVAL_X / _Y (the schema role's rule of
+    #                 `_aux_view`); `lent_index` the entry's buffer (1-based; 0 none), re-pointed by a deep copy
+    # Empty / 0 for every other plan: no allocation (empty lists), nothing else reads them.
+    var call_options: List[Float64]
+    var cw_given: List[Float32]
+    var lent: Int
+    var lent_rows: Int
+    var lent_cols: Int
+    var lent_slot: Int
+    var lent_index: Int
 
     def __init__(out self):
         self.family = -1
@@ -1225,6 +1247,59 @@ struct MemberPlan(Copyable, Movable):
         self.weights_pin = 0
         self.fit_options = List[Float64]()
         self.fit_flags = 0
+        self.call_options = List[Float64]()
+        self.cw_given = List[Float32]()
+        self.lent = 0
+        self.lent_rows = 0
+        self.lent_cols = 0
+        self.lent_slot = 0
+        self.lent_index = 0
+
+
+#: `MemberPlan.lent_slot` (lane nested-meta): where a nested fit's lent array words go (core/member_host_door.mojo
+#: `_aux_view`'s rule): none; `call.eval_x` (a regressor or classifier, or an estimator whose aux slot is eval_x);
+#: `call.y` (an unsupervised member: its y gives way to the aux words, as scikit-learn ignores it).
+comptime MEMBER_LENT_NONE = 0
+comptime MEMBER_LENT_EVAL_X = 1
+comptime MEMBER_LENT_Y = 2
+
+
+def member_call_options(plan: MemberPlan, mut call: MemberCall):
+    """A NESTED estimator's call-stage option words (spec C22; `MemberPlan.call_options`) on a non-fit `call` of it,
+    as its standalone call hands them (core/member_host_door.mojo `_apply`: MEMBER_FIT_OPTIONS on a non-fit call,
+    the words by address, no copy: the plan outlives the call). Call it AFTER the caller set `call.flags` (a meta
+    forwarding its caller's flags overwrites them). One length test for every plan without (lane nested-meta, P3 a2)."""
+    if len(plan.call_options) > 0:
+        call.flags |= MEMBER_FIT_OPTIONS
+        call.params = Int(plan.call_options.unsafe_ptr())
+        call.param_count = len(plan.call_options)
+
+
+def member_call_staged(plan: MemberPlan, state: Int) raises -> MemberCall:
+    """`member_call_of` for a NON-FIT call of a nested member (predict, predict_proba, decision_function, transform,
+    score): the plan's call-stage option words on it (`member_call_options`). Never for FIT, OUTPUTS, EXPORT or FREE
+    (their `params` keep their meaning)."""
+    var call = member_call_of(plan, state)
+    member_call_options(plan, call)
+    return call^
+
+
+def member_fit_lent(plan: MemberPlan, mut call: MemberCall):
+    """A NESTED estimator's lent words at its FIT, as its standalone fit lends them (lane nested-meta, P3 a3 / b):
+    its lent array words (`MemberPlan.lent`, MEMBER_SEEDS_LENT, in `call.eval_x` or `call.y` by `lent_slot`:
+    core/member_host_door.mojo `_aux_view`) and its class-weight table (`MemberPlan.cw_given`, MEMBER_CW_GIVEN in
+    `call.y_given`: `_class_weight_given`). Views by address: the words live in the META's plan store entry (lent)
+    and in the plan (cw_given), both alive past the fit (THE LIFETIME RULE). Two compares for every plan without."""
+    if plan.lent_slot != MEMBER_LENT_NONE:
+        var view = MemberMatrix(plan.lent, plan.lent_rows, plan.lent_cols, MEMBER_F32)
+        call.flags |= MEMBER_SEEDS_LENT
+        if plan.lent_slot == MEMBER_LENT_EVAL_X:
+            call.eval_x = view
+        else:
+            call.y = view
+    if len(plan.cw_given) > 0:
+        call.y_given = MemberMatrix(Int(plan.cw_given.unsafe_ptr()), len(plan.cw_given), 1, MEMBER_F32)
+        call.flags |= MEMBER_CW_GIVEN
 
 
 def member_publish[family: Int](mode: Int, vendor: Int, publisher: Int, entry: NativeDescriptorCall) raises:
