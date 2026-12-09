@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "63920133726982104",
+  schema_hash = "502775776291242484",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -5784,5 +5784,9 @@ function_conformance <- list(
            values = list("bundle" = "mojolearn_conformance_no_such_bundle", "self_check" = TRUE),
            arrays = list(),
            expect = list(),
-           refusal = NULL)))
+           refusal = NULL))),
+    list(path = "verify_show_paths", skip = NULL, unknown_keyword = "TypeError: verify_show_paths() got an unexpected keyword argument 'bogus'", refusal = list(param = "lanes", value = TRUE, text = "TypeError: verify_show_paths: lanes is a comma-separated list of lane names (str) or None"),
+         required_arrays = 0L, owes_case = TRUE, twice = FALSE,
+         cases = list(
+))
   ))

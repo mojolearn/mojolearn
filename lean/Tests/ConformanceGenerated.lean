@@ -29,7 +29,7 @@ structure Case where
   gpuOnly : Bool
   deriving Inhabited
 
-def conformanceSchemaHash : UInt64 := 63920133726982104
+def conformanceSchemaHash : UInt64 := 502775776291242484
 
 def fixtures : Array (String × Fixture) := #[
   ("shared", { rows := 12, cols := 3, x := #[(-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, (-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y := #[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], yCodes := #[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1] }),
@@ -960,6 +960,11 @@ structure SplitCase where
   deriving Inhabited
 
 def splitCases : Array SplitCase := #[
+  { estimator := "MultiOutputClassifier", method := "predict_proba", rows := 12, cols := 3, outputs := 2, counts := #[2, 3],
+    countsAttribute := "n_classes_per_output_",
+    nestedParam := "estimator", nested := "KNeighborsClassifier", whole := false,
+    x := #[(-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, (-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
+    y := #[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0] },
   { estimator := "RandomForestClassifier", method := "predict_proba", rows := 12, cols := 3, outputs := 2, counts := #[2, 3],
     countsAttribute := "n_classes_per_output_",
     nestedParam := "", nested := "", whole := true,

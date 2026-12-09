@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 63920133726982104LL;
+inline constexpr std::int64_t schema_hash = 502775776291242484LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -5993,6 +5993,14 @@ public:
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// set_estimators: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    BaggingClassifier &set_estimators(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_estimators");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
     /// classes_: Class labels seen in fit.
     template <class T = double>
     Matrix<T> classes_() { return attribute<T>("classes_"); }
@@ -6106,6 +6114,14 @@ public:
     /// score(X, y, sample_weight): one number.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
+    }
+
+    /// set_estimators: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    BaggingRegressor &set_estimators(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_estimators");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
     }
 
     /// n_features_in_: Number of features seen in fit.
@@ -22756,6 +22772,15 @@ public:
         return *this;
     }
 
+    /// set_indices: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    MaxPool2d &set_indices(const Input &value, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_indices");
+        std::vector<Input> arrays_;
+        arrays_.push_back(value);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+
     /// indices_: The flat h * W + w of each winner of the last forward; None before one.
     template <class T = std::int32_t>
     Matrix<T> indices_() { return attribute<T>("indices_"); }
@@ -22982,6 +23007,15 @@ public:
         arrays_.push_back(X);
         arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// set_indices: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    MaxPool1d &set_indices(const Input &value, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_indices");
+        std::vector<Input> arrays_;
+        arrays_.push_back(value);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
 
@@ -23744,6 +23778,15 @@ public:
         arrays_.push_back(X);
         arrays_.push_back(y);
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
+        return *this;
+    }
+
+    /// set_indices: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    AdaptiveMaxPool2d &set_indices(const Input &value, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_indices");
+        std::vector<Input> arrays_;
+        arrays_.push_back(value);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
 

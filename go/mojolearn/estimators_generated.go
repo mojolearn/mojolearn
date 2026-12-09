@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 63920133726982104
+const schemaHash int64 = 502775776291242484
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -10060,6 +10060,20 @@ func (e *BaggingClassifier) Score(x, y Array, opts ...CallOption) (float64, erro
 	return e.base().score(baggingClassifierScoreMethod, x, y, opts)
 }
 
+var baggingClassifierSetEstimatorsMethod = &methodInfo{name: "set_estimators", op: opPredict, fitOutput: 0, query: 40, takesY: false, noX: true, result: false}
+
+// SetEstimators runs the Python method set_estimators (a typed core admission: the values in Python's order, checked by the core). Its keyword options: BaggingClassifierSetEstimatorsValue.
+func (e *BaggingClassifier) SetEstimators(value []ListItem, opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(baggingClassifierSetEstimatorsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{BaggingClassifierSetEstimatorsValue(value...)}, opts...))
+	return err
+}
+
+// BaggingClassifierSetEstimatorsValue sets value: The fitted members, one per member of the bag, each of its member's kind. Required.
+func BaggingClassifierSetEstimatorsValue(v ...ListItem) CallOption {
+	return Keyword("value", NestedList(v...))
+}
+
 // Classes returns the fitted attribute classes_: Class labels seen in fit. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *BaggingClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
@@ -10095,7 +10109,7 @@ func (e *BaggingClassifier) FitLoop() ([]any, error) {
 	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
-var baggingClassifierInfo = &estimatorInfo{name: "BaggingClassifier", fit: baggingClassifierFitMethod, methods: []*methodInfo{baggingClassifierFitMethod, baggingClassifierPredictMethod, baggingClassifierPredictProbaMethod, baggingClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "oob_score_", "oob_decision_function_", "estimators_", "estimators_features_", "fit_loop_"}}
+var baggingClassifierInfo = &estimatorInfo{name: "BaggingClassifier", fit: baggingClassifierFitMethod, methods: []*methodInfo{baggingClassifierFitMethod, baggingClassifierPredictMethod, baggingClassifierPredictProbaMethod, baggingClassifierScoreMethod, baggingClassifierSetEstimatorsMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "oob_score_", "oob_decision_function_", "estimators_", "estimators_features_", "fit_loop_"}}
 
 // BaggingRegressor is A bagging ensemble of regressors.
 //
@@ -10270,6 +10284,20 @@ func (e *BaggingRegressor) Score(x, y Array, opts ...CallOption) (float64, error
 	return e.base().score(baggingRegressorScoreMethod, x, y, opts)
 }
 
+var baggingRegressorSetEstimatorsMethod = &methodInfo{name: "set_estimators", op: opPredict, fitOutput: 0, query: 40, takesY: false, noX: true, result: false}
+
+// SetEstimators runs the Python method set_estimators (a typed core admission: the values in Python's order, checked by the core). Its keyword options: BaggingRegressorSetEstimatorsValue.
+func (e *BaggingRegressor) SetEstimators(value []ListItem, opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(baggingRegressorSetEstimatorsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{BaggingRegressorSetEstimatorsValue(value...)}, opts...))
+	return err
+}
+
+// BaggingRegressorSetEstimatorsValue sets value: The fitted members, one per member of the bag, each of its member's kind. Required.
+func BaggingRegressorSetEstimatorsValue(v ...ListItem) CallOption {
+	return Keyword("value", NestedList(v...))
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in fit.
 func (e *BaggingRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
@@ -10295,7 +10323,7 @@ func (e *BaggingRegressor) FitLoop() ([]any, error) {
 	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
-var baggingRegressorInfo = &estimatorInfo{name: "BaggingRegressor", fit: baggingRegressorFitMethod, methods: []*methodInfo{baggingRegressorFitMethod, baggingRegressorPredictMethod, baggingRegressorScoreMethod}, attributes: []string{"n_features_in_", "oob_score_", "oob_prediction_", "estimators_", "estimators_features_", "fit_loop_"}}
+var baggingRegressorInfo = &estimatorInfo{name: "BaggingRegressor", fit: baggingRegressorFitMethod, methods: []*methodInfo{baggingRegressorFitMethod, baggingRegressorPredictMethod, baggingRegressorScoreMethod, baggingRegressorSetEstimatorsMethod}, attributes: []string{"n_features_in_", "oob_score_", "oob_prediction_", "estimators_", "estimators_features_", "fit_loop_"}}
 
 // AdaBoostClassifier is An AdaBoost classifier (SAMME).
 //
@@ -39012,6 +39040,15 @@ func (e *MaxPool2d) Fit(x Array, y Array, opts ...CallOption) (*MaxPool2d, error
 	return e, nil
 }
 
+var maxPool2dSetIndicesMethod = &methodInfo{name: "set_indices", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false}
+
+// SetIndices runs the Python method set_indices (a typed core admission: the values in Python's order, checked by the core).
+func (e *MaxPool2d) SetIndices(value Array, opts ...CallOption) error {
+	arrs_, keys_ := []Array{value}, []string(nil)
+	_, err := e.base().callAdmit(maxPool2dSetIndicesMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
 // Indices returns the fitted attribute indices_: The flat h * W + w of each winner of the last forward; None before one.
 func (e *MaxPool2d) Indices() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "indices_")
@@ -39037,7 +39074,7 @@ func (e *MaxPool2d) Dilation() ([]int64, error) {
 	return attributeItems[int64](e.base(), "dilation")
 }
 
-var maxPool2dInfo = &estimatorInfo{name: "MaxPool2d", fit: maxPool2dFitMethod, methods: []*methodInfo{maxPool2dForwardMethod, maxPool2dBackwardMethod, maxPool2dTransformMethod, maxPool2dFitMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
+var maxPool2dInfo = &estimatorInfo{name: "MaxPool2d", fit: maxPool2dFitMethod, methods: []*methodInfo{maxPool2dForwardMethod, maxPool2dBackwardMethod, maxPool2dTransformMethod, maxPool2dFitMethod, maxPool2dSetIndicesMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
 
 // AvgPool2d is 2-D average pooling layer, as PyTorch's nn.AvgPool2d.
 //
@@ -39375,6 +39412,15 @@ func (e *MaxPool1d) Fit(x Array, y Array, opts ...CallOption) (*MaxPool1d, error
 	return e, nil
 }
 
+var maxPool1dSetIndicesMethod = &methodInfo{name: "set_indices", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false}
+
+// SetIndices runs the Python method set_indices (a typed core admission: the values in Python's order, checked by the core).
+func (e *MaxPool1d) SetIndices(value Array, opts ...CallOption) error {
+	arrs_, keys_ := []Array{value}, []string(nil)
+	_, err := e.base().callAdmit(maxPool1dSetIndicesMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
 // Indices returns the fitted attribute indices_: The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one.
 func (e *MaxPool1d) Indices() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "indices_")
@@ -39400,7 +39446,7 @@ func (e *MaxPool1d) Dilation() ([]int64, error) {
 	return attributeItems[int64](e.base(), "dilation")
 }
 
-var maxPool1dInfo = &estimatorInfo{name: "MaxPool1d", fit: maxPool1dFitMethod, methods: []*methodInfo{maxPool1dForwardMethod, maxPool1dBackwardMethod, maxPool1dTransformMethod, maxPool1dFitMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
+var maxPool1dInfo = &estimatorInfo{name: "MaxPool1d", fit: maxPool1dFitMethod, methods: []*methodInfo{maxPool1dForwardMethod, maxPool1dBackwardMethod, maxPool1dTransformMethod, maxPool1dFitMethod, maxPool1dSetIndicesMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
 
 // AvgPool1d is 1-D average pooling layer, as PyTorch's nn.AvgPool1d.
 //
@@ -40612,12 +40658,21 @@ func (e *AdaptiveMaxPool2d) Fit(x Array, y Array, opts ...CallOption) (*Adaptive
 	return e, nil
 }
 
+var adaptiveMaxPool2dSetIndicesMethod = &methodInfo{name: "set_indices", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false}
+
+// SetIndices runs the Python method set_indices (a typed core admission: the values in Python's order, checked by the core).
+func (e *AdaptiveMaxPool2d) SetIndices(value Array, opts ...CallOption) error {
+	arrs_, keys_ := []Array{value}, []string(nil)
+	_, err := e.base().callAdmit(adaptiveMaxPool2dSetIndicesMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
 // Indices returns the fitted attribute indices_: The winners' positions of the last forward; None before one.
 func (e *AdaptiveMaxPool2d) Indices() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "indices_")
 }
 
-var adaptiveMaxPool2dInfo = &estimatorInfo{name: "AdaptiveMaxPool2d", fit: adaptiveMaxPool2dFitMethod, methods: []*methodInfo{adaptiveMaxPool2dForwardMethod, adaptiveMaxPool2dBackwardMethod, adaptiveMaxPool2dTransformMethod, adaptiveMaxPool2dFitMethod}, attributes: []string{"indices_"}}
+var adaptiveMaxPool2dInfo = &estimatorInfo{name: "AdaptiveMaxPool2d", fit: adaptiveMaxPool2dFitMethod, methods: []*methodInfo{adaptiveMaxPool2dForwardMethod, adaptiveMaxPool2dBackwardMethod, adaptiveMaxPool2dTransformMethod, adaptiveMaxPool2dFitMethod, adaptiveMaxPool2dSetIndicesMethod}, attributes: []string{"indices_"}}
 
 // BasicBlock is ResNet basic block, as torchvision's models.resnet.BasicBlock.
 //

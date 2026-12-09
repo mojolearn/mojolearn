@@ -37,10 +37,11 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'predict', 'predict_proba', 'score'};
-s.method_info = cell(1, 4);
+s.method_names = {'fit', 'predict', 'predict_proba', 'score', 'set_estimators'};
+s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
 s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'x_table', true);
+s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'value'}}, 'param_types', {{'estimator_list'}}, 'positional', {{'value'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {{'value'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {cell(1, 0)}, 'array_variadic', logical(zeros(1, 0)), 'array_dtypes', {{}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'none'}}, 'out_kinds', {{'none'}}, 'out_classes', {{''}}, 'out_texts', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

@@ -3311,9 +3311,9 @@ CLI_COMMANDS = (("env", "verify_env"), ("check-fixture", "verify_check_fixture")
 CLI_SELECTORS = (("--tamper-test", "verify_tamper_test", 0), ("--cross-check", "verify_cross_check", 1),
                  ("--compare", "verify_compare", 2), ("--commitment", "verify_commitment", 1),
                  ("--challenge", "verify_challenge", 1), ("--report", "verify_report", 0),
-                 ("--recipe", "verify_recipe", 1))
+                 ("--recipe", "verify_recipe", 1), ("--show-paths", "verify_show_paths", 0))
 #: an option whose old flag is not its param's name (W-VC4)
-CLI_FLAGS = {"as_json": "--json", "challenge_from_a": "--challenge-from"}
+CLI_FLAGS = {"as_json": "--json", "challenge_from_a": "--challenge-from", "from_doc": "--from"}
 #: lane verify-in-core (2026-12-08): the old `verify` profile switches (bindings/mojolearn/_verification_profiles.py:
 #: --all every lane, --classic the routine lanes, --neural the neural-training lanes), kept on the command line; the
 #: core verify's lanes are all light, so each runs every lane (said on stderr). `--coverage` prints the core's
@@ -3347,7 +3347,7 @@ def main_py(plans):
            "`verify [--lanes L] [--units U] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane (--all,",
            "--classic and --neural too; --coverage lists the core's coverage); a selector",
            "(--tamper-test, --cross-check SCOPE, --compare A B, --commitment DOC, --challenge DOC --challenge-from A B,",
-           "--report, --recipe RECIPE) runs that check; env, check-fixture, install-reference, identity, verify-model,",
+           "--report, --recipe RECIPE, --show-paths [LANES] [--from DOC]) runs that check; env, check-fixture, install-reference, identity, verify-model,",
            "verify-generation, verify-causal-lm, verify-graph, verify-distributed-program, verify-partitioned-program and",
            "conformance export / validate / diff run theirs. The core runs and judges; this prints its lines.",
            "`cross-vendor coordinator --workers N --shards K --steps N [--host HOST] [--port PORT] [--log PATH]",
@@ -3361,7 +3361,10 @@ def main_py(plans):
            "    for name, kind, positional in SPECS[path]:",
            "        if name == 'challenge_from_b':",
            "            continue  # (--challenge-from A B fills both)",
-           "        if positional:",
+           "        if positional and path == 'verify_show_paths':",
+           "            # `verify --show-paths [LANES]`: the one positional that may be left out (every lane)",
+           "            parser.add_argument(name, nargs='?', default=None, type=str)",
+           "        elif positional:",
            "            parser.add_argument(name, type=int if kind == 'int' else str)",
            "        elif name == 'challenge_from_a':",
            "            parser.add_argument('--challenge-from', dest=name, nargs=2, metavar=('A', 'B'))",

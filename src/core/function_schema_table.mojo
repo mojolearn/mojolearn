@@ -50,9 +50,9 @@ from core.function_call import (
     FUNCTION_RANK_1_OR_2, FUNCTION_RANK_2_OR_3, FUNCTION_RANK_ANY,
 )
 
-comptime FUNCTION_SCHEMA_COUNT = 551
+comptime FUNCTION_SCHEMA_COUNT = 552
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 63920133726982104
+comptime FUNCTION_SCHEMA_HASH = 502775776291242484
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -605,6 +605,7 @@ comptime FUNCTION_INDEX_VERIFY_PARTITIONED_PROGRAM = 547
 comptime FUNCTION_INDEX_CONFORMANCE_EXPORT = 548
 comptime FUNCTION_INDEX_CONFORMANCE_VALIDATE = 549
 comptime FUNCTION_INDEX_CONFORMANCE_DIFF = 550
+comptime FUNCTION_INDEX_VERIFY_SHOW_PATHS = 551
 # Every refusal text, once.
 comptime SCHEMA_TEXT_FNREFINE_K_KIND1: StaticString = "TypeError: mojolearn refine: k must be an int, got {type}"
 comptime SCHEMA_TEXT_FNREFINE_K_KIND2: StaticString = "TypeError: mojolearn refine: k must be an int, got {type}"
@@ -15423,6 +15424,27 @@ comptime SCHEMA_TEXT_FNCONFORMANCEDIFF_SELF_CHECK_KIND7: StaticString = "TypeErr
 comptime SCHEMA_TEXT_FNCONFORMANCEDIFF_ALL_LANES_KIND5: StaticString = "TypeError: {estimator}: all_lanes takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNCONFORMANCEDIFF_ALL_LANES_KIND6: StaticString = "TypeError: {estimator}: all_lanes takes bool, not an array"
 comptime SCHEMA_TEXT_FNCONFORMANCEDIFF_ALL_LANES_KIND7: StaticString = "TypeError: {estimator}: all_lanes takes bool, not a dict"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_LANES_KIND0: StaticString = "TypeError: verify_show_paths: lanes is a comma-separated list of lane names (str) or None"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_LANES_KIND1: StaticString = "TypeError: verify_show_paths: lanes is a comma-separated list of lane names (str) or None"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_LANES_KIND2: StaticString = "TypeError: verify_show_paths: lanes is a comma-separated list of lane names (str) or None"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_LANES_KIND5: StaticString = "TypeError: {estimator}: lanes takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_LANES_KIND6: StaticString = "TypeError: {estimator}: lanes takes str or None, not an array"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_LANES_KIND7: StaticString = "TypeError: {estimator}: lanes takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_OUT_KIND0: StaticString = "TypeError: verify_show_paths: out is a path (str) or None"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_OUT_KIND1: StaticString = "TypeError: verify_show_paths: out is a path (str) or None"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_OUT_KIND2: StaticString = "TypeError: verify_show_paths: out is a path (str) or None"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_OUT_KIND5: StaticString = "TypeError: {estimator}: out takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_OUT_KIND6: StaticString = "TypeError: {estimator}: out takes str or None, not an array"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_OUT_KIND7: StaticString = "TypeError: {estimator}: out takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_FROM_DOC_KIND0: StaticString = "TypeError: verify_show_paths: from_doc is a path (str) or None"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_FROM_DOC_KIND1: StaticString = "TypeError: verify_show_paths: from_doc is a path (str) or None"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_FROM_DOC_KIND2: StaticString = "TypeError: verify_show_paths: from_doc is a path (str) or None"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_FROM_DOC_KIND5: StaticString = "TypeError: {estimator}: from_doc takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_FROM_DOC_KIND6: StaticString = "TypeError: {estimator}: from_doc takes str or None, not an array"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_FROM_DOC_KIND7: StaticString = "TypeError: {estimator}: from_doc takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_AS_JSON_KIND5: StaticString = "TypeError: {estimator}: as_json takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_AS_JSON_KIND6: StaticString = "TypeError: {estimator}: as_json takes bool, not an array"
+comptime SCHEMA_TEXT_FNVERIFYSHOWPATHS_AS_JSON_KIND7: StaticString = "TypeError: {estimator}: as_json takes bool, not a dict"
 
 
 def function_schema_path(index: Int) -> String:
@@ -16529,6 +16551,8 @@ def function_schema_path(index: Int) -> String:
         return String("conformance_validate")
     if index == 550:
         return String("conformance_diff")
+    if index == 551:
+        return String("verify_show_paths")
     return String("")
 
 
@@ -17636,6 +17660,8 @@ def function_schema_params(index: Int) raises -> SchemaEstimator:
         return _params_549()
     if index == 550:
         return _params_550()
+    if index == 551:
+        return _params_551()
     raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
 
 
@@ -18743,6 +18769,8 @@ def function_schema_layout(index: Int) raises -> FunctionLayout:
         return _layout_549()
     if index == 550:
         return _layout_550()
+    if index == 551:
+        return _layout_551()
     raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
 
 
@@ -83524,5 +83552,85 @@ def _layout_550() -> FunctionLayout:
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("bundle"), 1, 1))
     lay.texts.append(FunctionTextSpec(String("report"), 2, 2))
+    lay.process_state = True
+    return lay^
+
+
+def _params_551() -> SchemaEstimator:
+    """verify_show_paths: its params (core/schema/functions/verify_commands.json)."""
+    var e = SchemaEstimator("verify_show_paths", -1, 0, 13)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    e.tree_params = False
+    # lanes
+    var p0 = SchemaParam("lanes", SCHEMA_IGNORED)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p0.kind_texts[0] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_LANES_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_LANES_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_LANES_KIND2)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_LANES_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_LANES_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_LANES_KIND7)
+    p0.positional = True
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    # out
+    var p1 = SchemaParam("out", SCHEMA_IGNORED)
+    p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p1.kind_texts[0] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_OUT_KIND0)
+    p1.kind_texts[1] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_OUT_KIND1)
+    p1.kind_texts[2] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_OUT_KIND2)
+    p1.kind_texts[5] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_OUT_KIND5)
+    p1.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_OUT_KIND6)
+    p1.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_OUT_KIND7)
+    p1.stage = SCHEMA_STAGE_CONSTRUCT
+    p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p1.path = 2
+    e.params.append(p1^)
+    # from_doc
+    var p2 = SchemaParam("from_doc", SCHEMA_IGNORED)
+    p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p2.kind_texts[0] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_FROM_DOC_KIND0)
+    p2.kind_texts[1] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_FROM_DOC_KIND1)
+    p2.kind_texts[2] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_FROM_DOC_KIND2)
+    p2.kind_texts[5] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_FROM_DOC_KIND5)
+    p2.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_FROM_DOC_KIND6)
+    p2.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_FROM_DOC_KIND7)
+    p2.stage = SCHEMA_STAGE_CONSTRUCT
+    p2.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p2.path = 1
+    e.params.append(p2^)
+    # as_json
+    var p3 = SchemaParam("as_json", SCHEMA_TRUTHY)
+    p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    p3.kind_texts[5] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_AS_JSON_KIND5)
+    p3.kind_texts[6] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_AS_JSON_KIND6)
+    p3.kind_texts[7] = String(SCHEMA_TEXT_FNVERIFYSHOWPATHS_AS_JSON_KIND7)
+    p3.pack = SCHEMA_PACK_WORD_BITS
+    p3.index = 11
+    p3.stage = SCHEMA_STAGE_CONSTRUCT
+    p3.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p3^)
+    return e^
+
+
+def _layout_551() -> FunctionLayout:
+    """verify_show_paths: its call layout (core/schema/functions/verify_commands.json)."""
+    var lay = FunctionLayout(String("verify_show_paths"), String("verify_show_paths"), String("mojolearn.verify_commands.v1"), 19, 0, 7, 13, 0)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 0
+    o0.bound_add = 16777216
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    lay.texts.append(FunctionTextSpec(String("lanes"), 1, 1))
+    lay.texts.append(FunctionTextSpec(String("out"), 2, 2))
+    lay.texts.append(FunctionTextSpec(String("from_doc"), 3, 3))
     lay.process_state = True
     return lay^

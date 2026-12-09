@@ -7281,6 +7281,63 @@ impl<'a> ConformanceDiff<'a> {
 
 static F_CONFORMANCE_DIFF: FunctionCell = FunctionCell::new(c"conformance_diff");
 
+/// Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyShowPaths`].
+pub fn verify_show_paths<'a>() -> VerifyShowPaths<'a> {
+    let call = FunctionCall::new();
+    VerifyShowPaths { call }
+}
+
+/// The call of [`verify_show_paths`]: its optional arguments, then [`VerifyShowPaths::call`].
+#[must_use]
+pub struct VerifyShowPaths<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyShowPaths<'a> {
+    /// The lanes, comma-separated; None runs every lane (default `None`).
+    pub fn lanes(mut self, lanes: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"lanes", match lanes { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where to write the evidence document with each lane's record (default `None`).
+    pub fn out(mut self, out: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"out", match out { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// A saved evidence document whose records are printed instead of running the lanes (default `None`).
+    pub fn from_doc(mut self, from_doc: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"from_doc", match from_doc { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Print the evidence document as JSON (default `False`).
+    pub fn as_json(mut self, as_json: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"as_json", Value::Bool(as_json));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_SHOW_PATHS)
+    }
+}
+
+static F_VERIFY_SHOW_PATHS: FunctionCell = FunctionCell::new(c"verify_show_paths");
+
 /// The public module `astro`.
 pub mod astro {
     #[allow(unused_imports)]

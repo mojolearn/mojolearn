@@ -6758,6 +6758,13 @@ def _construct_kind(p, value):
         return "float" if "float" in parts else None
     if isinstance(value, str):
         return "str" if "str" in parts else None
+    if isinstance(value, list) and not value:
+        # merge of lane fault-arms (2026-12-09): an EMPTY list (TrainedBpeVocabulary merges=[] of a byte-level
+        # vocabulary: no merges made) is an empty NUMBERS tuple for a tuple / list param, an empty ARRAY for an array
+        # one; the verify table writes it as List[Float64]() (tools/ops/gen_verify_table.py construct_value_lines)
+        if parts & {"tuple", "list"}:
+            return "numbers"
+        return "array" if "array" in parts else None
     if isinstance(value, list) and value and all(_is_num(v) for v in value):
         if parts & {"tuple", "list"}:
             return "numbers"

@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(63920133726982104LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(502775776291242484LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -20624,6 +20624,41 @@ struct conformance_diff_params {
 /// Python: conformance_diff(bundle, *, report=None, self_check=False, all_lanes=False). Returns the array value (U8 [m]).
 inline AnyArray conformance_diff(const conformance_diff_params &params = conformance_diff_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("conformance_diff");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_show_paths (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_show_paths_params {
+    /// str or None, default None: The lanes, comma-separated; None runs every lane.
+    std::optional<Value> lanes;
+    /// str or None, default None: Where to write the evidence document with each lane's record.
+    std::optional<Value> out;
+    /// str or None, default None: A saved evidence document whose records are printed instead of running the lanes.
+    std::optional<Value> from_doc;
+    /// bool, default False: Print the evidence document as JSON.
+    std::optional<Value> as_json;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(4);
+        if (lanes) pack_values.add("lanes", *lanes);
+        if (out) pack_values.add("out", *out);
+        if (from_doc) pack_values.add("from_doc", *from_doc);
+        if (as_json) pack_values.add("as_json", *as_json);
+        return pack_values;
+    }
+};
+
+/// Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
+/// Python: verify_show_paths(lanes=None, *, out=None, from_doc=None, as_json=False). Returns the array value (U8 [m]).
+inline AnyArray verify_show_paths(const verify_show_paths_params &params = verify_show_paths_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_show_paths");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);

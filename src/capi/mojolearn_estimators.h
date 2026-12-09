@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 63920133726982104LL
+#define MOJOLEARN_SCHEMA_HASH 502775776291242484LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -1637,6 +1637,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
+ *   set_estimators     MOJOLEARN_OP_PREDICT query 40 admit (, *, value=null) -> (none none)
  * BaggingClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_classes_             mojolearn_member_shape classes scalar I64
@@ -1672,6 +1673,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F64[n]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
+ *   set_estimators     MOJOLEARN_OP_PREDICT query 40 admit (, *, value=null) -> (none none)
  * BaggingRegressor attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   oob_score_             MOJOLEARN_BLOCK_FAMILY+11 scalar F64
@@ -6533,6 +6535,7 @@
  *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   transform          MOJOLEARN_OP_PREDICT query 2 admit (X[]) -> (result F32)
  *   fit                MOJOLEARN_OP_PREDICT query 3 admit (X[], y[]) -> (self self)
+ *   set_indices        MOJOLEARN_OP_PREDICT query 15 admit (value[]) -> (none none)
  * MaxPool2d attributes:
  *   indices_               MOJOLEARN_BLOCK_FAMILY [n,c*oh*ow] I32
  *   kernel_size            MOJOLEARN_BLOCK_FAMILY+41 [2] F64
@@ -6593,6 +6596,7 @@
  *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   transform          MOJOLEARN_OP_PREDICT query 2 admit (X[]) -> (result F32)
  *   fit                MOJOLEARN_OP_PREDICT query 3 admit (X[], y[]) -> (self self)
+ *   set_indices        MOJOLEARN_OP_PREDICT query 15 admit (value[]) -> (none none)
  * MaxPool1d attributes:
  *   indices_               MOJOLEARN_BLOCK_FAMILY [n,c*ol] I32
  *   kernel_size            MOJOLEARN_BLOCK_FAMILY+41 [2] F64
@@ -6778,6 +6782,7 @@
  *   backward_tensor    MOJOLEARN_OP_PREDICT query 14 admit (, *, grad_out=null, *, session=null) -> (dx tensor)
  *   transform          MOJOLEARN_OP_PREDICT query 2 admit (X[]) -> (result F32)
  *   fit                MOJOLEARN_OP_PREDICT query 3 admit (X[], y[]) -> (self self)
+ *   set_indices        MOJOLEARN_OP_PREDICT query 15 admit (value[]) -> (none none)
  * AdaptiveMaxPool2d attributes:
  *   indices_               MOJOLEARN_BLOCK_FAMILY [n,c*oh*ow] I32
  */

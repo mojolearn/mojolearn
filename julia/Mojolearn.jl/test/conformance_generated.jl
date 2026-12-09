@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 63920133726982104
+const CONFORMANCE_SCHEMA_HASH = 502775776291242484
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -1743,6 +1743,10 @@ const CASES = Any[
 
 const NESTED_PARAMS = Tuple{String,String}[("RandomWalkMetropolis", "model"), ("HMC", "model"), ("NUTS", "model"), ("SplitConformalRegressor", "estimator"), ("SplitConformalClassifier", "estimator"), ("CrossConformalRegressor", "estimator"), ("ConformalizedQuantileRegressor", "estimator"), ("ParallelByteLanguageModelTrainer", "state"), ("Worker", "state"), ("Worker", "batches"), ("Worker", "trainer"), ("Worker", "lr_for_step"), ("BaggingClassifier", "estimator"), ("BaggingRegressor", "estimator"), ("AdaBoostClassifier", "estimator"), ("AdaBoostRegressor", "estimator"), ("GridSearchCV", "estimator"), ("RandomizedSearchCV", "estimator"), ("RFE", "estimator"), ("IterativeImputer", "estimator"), ("VotingClassifier", "estimators"), ("VotingRegressor", "estimators"), ("StackingClassifier", "estimators"), ("StackingClassifier", "final_estimator"), ("StackingRegressor", "estimators"), ("StackingRegressor", "final_estimator"), ("OneVsRestClassifier", "estimator"), ("CalibratedClassifierCV", "estimator"), ("MultiOutputRegressor", "estimator"), ("MultiOutputClassifier", "estimator"), ("TreeExplainer", "model"), ("KernelExplainer", "model"), ("PermutationExplainer", "model"), ("GaussianProcessRegressor", "kernel"), ("GaussianProcessClassifier", "kernel"), ("Sum", "k1"), ("Sum", "k2"), ("Product", "k1"), ("Product", "k2"), ("CausalLM", "plan"), ("ParallelCausalLM", "plan"), ("CausalLMState", "owner"), ("Mamba1DecodeSession", "block"), ("Mamba1DecodeSession", "state"), ("Mamba2DecodeSession", "block"), ("Mamba2DecodeSession", "state"), ("Mamba3DecodeSession", "block"), ("Mamba3DecodeSession", "state"), ("TransformerDecodeSession", "block"), ("TransformerDecodeSession", "state"), ("SGD", "lr_schedule"), ("Adam", "lr_schedule"), ("AdamW", "lr_schedule"), ("ParallelForestPredictor", "estimator"), ("ParallelQueries", "estimator"), ("ReferenceShardedNeighbors", "estimator"), ("ParticleFilter", "model")]
 const SPLIT_CASES = Any[
+  (estimator = "MultiOutputClassifier", method = "predict_proba", rows = 12, cols = 3, outputs = 2, counts = Int64[2, 3],
+   nested = ("estimator", "KNeighborsClassifier"), whole = false,
+   x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
+   y = Float64[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]),
   (estimator = "RandomForestClassifier", method = "predict_proba", rows = 12, cols = 3, outputs = 2, counts = Int64[2, 3],
    nested = nothing, whole = true,
    x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
@@ -4487,5 +4491,7 @@ const FUNCTION_CASES = Any[
   (path = "conformance_diff", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: conformance_diff() got an unexpected keyword argument 'bogus'", refusal = (param = "bundle", value = nothing, stage = "construct", text = "TypeError: conformance_diff: bundle is a directory's path (str)"),
    cases = Any[
     (source = "bindings/mojolearn/_conformance.py cmd_diff: a path that is no bundle is COULD NOT JUDGE (exit 2, an answer)", values = Pair{Symbol,Any}[Symbol("bundle") => "mojolearn_conformance_no_such_bundle", Symbol("self_check") => true], arrays = Pair{Symbol,Any}[],
-      expect = Any[], refusal = nothing),])
+      expect = Any[], refusal = nothing),]),
+  (path = "verify_show_paths", skip = nothing, owes_case = true, twice = false, unknown_keyword = "TypeError: verify_show_paths() got an unexpected keyword argument 'bogus'", refusal = (param = "lanes", value = true, stage = "construct", text = "TypeError: verify_show_paths: lanes is a comma-separated list of lane names (str) or None"),
+   cases = Any[])
 ]

@@ -21267,6 +21267,50 @@ func ConformanceDiffAllLanes(v bool) Option {
 	return With("all_lanes", Bool(v))
 }
 
+var fnVerifyShowPaths = &function{path: "verify_show_paths"}
+
+// VerifyShowPaths is verify_show_paths: Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
+// Its options: VerifyShowPathsLanes, VerifyShowPathsOut, VerifyShowPathsFromDoc, VerifyShowPathsAsJson.
+// It returns the function's outputs by name: value (data).
+func VerifyShowPaths(opts ...Option) (Outputs, error) {
+	return fnVerifyShowPaths.call(nil, opts)
+}
+
+// VerifyShowPathsLanes sets lanes: The lanes, comma-separated; None runs every lane. Default: None.
+func VerifyShowPathsLanes(v string) Option {
+	return With("lanes", Str(v))
+}
+
+// VerifyShowPathsLanesNone sets lanes to None.
+func VerifyShowPathsLanesNone() Option {
+	return With("lanes", None())
+}
+
+// VerifyShowPathsOut sets out: Where to write the evidence document with each lane's record. Default: None.
+func VerifyShowPathsOut(v string) Option {
+	return With("out", Str(v))
+}
+
+// VerifyShowPathsOutNone sets out to None.
+func VerifyShowPathsOutNone() Option {
+	return With("out", None())
+}
+
+// VerifyShowPathsFromDoc sets from_doc: A saved evidence document whose records are printed instead of running the lanes. Default: None.
+func VerifyShowPathsFromDoc(v string) Option {
+	return With("from_doc", Str(v))
+}
+
+// VerifyShowPathsFromDocNone sets from_doc to None.
+func VerifyShowPathsFromDocNone() Option {
+	return With("from_doc", None())
+}
+
+// VerifyShowPathsAsJson sets as_json: Print the evidence document as JSON. Default: False.
+func VerifyShowPathsAsJson(v bool) Option {
+	return With("as_json", Bool(v))
+}
+
 // ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; runtime.go verifyColumns)
 
 var verifyOutcomes = []string{"matched", "differs", "owed", "refused", "not_on_column", "unstable"}

@@ -924,7 +924,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 63920133726982104
+comptime MOJO_API_SCHEMA_HASH = 502775776291242484
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -7513,6 +7513,16 @@ struct BaggingClassifier(Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows))
 
+    def set_estimators(mut self) raises -> NamedOutputs:
+        """`set_estimators` (the Python method set_estimators): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 40, keys, values, arrays_, flags_, words_)
+
     def classes_(self) raises -> List[Float64]:
         """Class labels seen in fit (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
@@ -7657,6 +7667,16 @@ struct BaggingRegressor(Movable):
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+
+    def set_estimators(mut self) raises -> NamedOutputs:
+        """`set_estimators` (the Python method set_estimators): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 40, keys, values, arrays_, flags_, words_)
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in fit (shape scalar, I64)."""
@@ -27556,6 +27576,17 @@ struct MaxPool2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
+    def set_indices(mut self, value: MemberMatrix) raises -> NamedOutputs:
+        """`set_indices` (the Python method set_indices): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        arrays_.append(value)
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 15, keys, values, arrays_, flags_, words_)
+
     def indices_(self) raises -> List[Float64]:
         """The flat h * W + w of each winner of the last forward; None before one (shape [n,c*oh*ow], I32)."""
         return self.member.attribute_as_f64(String("indices_"))
@@ -27868,6 +27899,17 @@ struct MaxPool1d(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
+
+    def set_indices(mut self, value: MemberMatrix) raises -> NamedOutputs:
+        """`set_indices` (the Python method set_indices): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        arrays_.append(value)
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 15, keys, values, arrays_, flags_, words_)
 
     def indices_(self) raises -> List[Float64]:
         """The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one (shape [n,c*ol], I32)."""
@@ -28934,6 +28976,17 @@ struct AdaptiveMaxPool2d(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
+
+    def set_indices(mut self, value: MemberMatrix) raises -> NamedOutputs:
+        """`set_indices` (the Python method set_indices): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        arrays_.append(value)
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 15, keys, values, arrays_, flags_, words_)
 
     def indices_(self) raises -> List[Float64]:
         """The winners' positions of the last forward; None before one (shape [n,c*oh*ow], I32)."""
@@ -60371,6 +60424,35 @@ def run_split_conformance() raises -> Int:
     """The per-output cut of a split method (split_by_attribute, lane adapter-split-key), replayed through the
     generated structs: the cases replayed (a wrong part raises in words)."""
     var replayed = 0
+    if True:
+        var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+        var y: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]
+        var first: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+        var counts: List[Int] = [2, 3]
+        var base = KNeighborsClassifier()
+        var nested_keys = List[String]()
+        nested_keys.append(String("estimator"))
+        var nested_values = List[SchemaValue]()
+        nested_values.append(base.member.estimator_value())
+        var m = MultiOutputClassifier(wrapped=Member(String("MultiOutputClassifier"), nested_keys^, nested_values^))
+        m.member.fit(f32_matrix(x, 12, 3, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 2, MEMBER_F64),
+                     MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        _ = len(y)  # (y is read through its address above: kept alive past the fit)
+        var parts = m.predict_proba_outputs(x, 12, 3)
+        var refused = False
+        try:
+            _ = m.predict_proba(x, 12, 3)
+        except:
+            refused = True
+        if not refused:
+            raise Error(String("MultiOutputClassifier.predict_proba") + ": the one-array form answered a fit of several outputs")
+        if len(parts) != len(counts):
+            raise Error(String("MultiOutputClassifier.predict_proba") + ": " + String(len(parts)) + " parts, want " + String(len(counts)))
+        for j in range(len(parts)):  # small-loop(the fit's outputs)
+            if len(parts[j]) != 12 * counts[j]:
+                raise Error(String("MultiOutputClassifier.predict_proba") + ": part " + String(j) + " holds " + String(len(parts[j])) + " values")
+        _ = base.member.state  # the nested base lives as long as the META that names it
+        replayed += 1
     if True:
         var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
         var y: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]

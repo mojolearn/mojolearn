@@ -1191,6 +1191,8 @@ comptime FN_CONFORMANCE_EXPORT = "conformance_export"
 comptime FN_CONFORMANCE_VALIDATE = "conformance_validate"
 #: Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane.
 comptime FN_CONFORMANCE_DIFF = "conformance_diff"
+#: Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
+comptime FN_VERIFY_SHOW_PATHS = "verify_show_paths"
 #: The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84).
 comptime ASTRO_GM_EARTH: Float64 = 398600441800000.0
 #: The Earth's second zonal harmonic (EGM96, unnormalised).

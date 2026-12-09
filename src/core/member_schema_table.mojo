@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 63920133726982104
+comptime SCHEMA_HASH = 502775776291242484
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -3494,6 +3494,14 @@ comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_DEVICE_KIND5: StaticString = "TypeError: 
 comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND0: StaticString = "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND1: StaticString = "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND2: StaticString = "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND3: StaticString = "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND4: StaticString = "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND5: StaticString = "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND6: StaticString = "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND7: StaticString = "TypeError: BaggingClassifier.estimators_ must be a list of fitted estimators"
 comptime SCHEMA_TEXT_BAGGINGCLASSIFIER_ATTR_ESTIMATORS__PENDING: StaticString = "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_')"
 comptime SCHEMA_TEXT_BAGGINGREGRESSOR_ESTIMATOR_KIND0: StaticString = "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored."
 comptime SCHEMA_TEXT_BAGGINGREGRESSOR_ESTIMATOR_KIND1: StaticString = "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored."
@@ -3547,6 +3555,14 @@ comptime SCHEMA_TEXT_BAGGINGREGRESSOR_DEVICE_KIND5: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_BAGGINGREGRESSOR_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_BAGGINGREGRESSOR_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_BAGGINGREGRESSOR_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND0: StaticString = "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND1: StaticString = "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND2: StaticString = "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND3: StaticString = "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND4: StaticString = "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND5: StaticString = "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND6: StaticString = "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators"
+comptime SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND7: StaticString = "TypeError: BaggingRegressor.estimators_ must be a list of fitted estimators"
 comptime SCHEMA_TEXT_BAGGINGREGRESSOR_ATTR_ESTIMATORS__PENDING: StaticString = "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_')"
 comptime SCHEMA_TEXT_ADABOOSTCLASSIFIER_ESTIMATOR_KIND0: StaticString = "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored."
 comptime SCHEMA_TEXT_ADABOOSTCLASSIFIER_ESTIMATOR_KIND1: StaticString = "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored."
@@ -45628,6 +45644,38 @@ def _estimator_56() -> SchemaEstimator:
     m3.score = SCHEMA_SCORE_ACCURACY
     m3.sparse_rule = 0
     e.methods.append(m3^)
+    var m4 = SchemaMethod("set_estimators", 4, 0, 256, 3, 0, 0)
+    m4.query = 40
+    m4.options = 0
+    # set_estimators.value
+    var m4_p0 = SchemaParam("value", SCHEMA_ESTIMATOR_LIST)
+    m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p0.kind_texts[0] = String(SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND0)
+    m4_p0.kind_texts[1] = String(SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND1)
+    m4_p0.kind_texts[2] = String(SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND2)
+    m4_p0.kind_texts[3] = String(SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND3)
+    m4_p0.kind_texts[4] = String(SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND4)
+    m4_p0.kind_texts[5] = String(SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND5)
+    m4_p0.kind_texts[6] = String(SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND6)
+    m4_p0.kind_texts[7] = String(SCHEMA_TEXT_BAGGINGCLASSIFIER_SET_ESTIMATORS_VALUE_KIND7)
+    m4_p0.required = True
+    m4_p0.stage = SCHEMA_STAGE_CALL
+    m4_p0.value_stage = SCHEMA_STAGE_CALL
+    m4.params.append(m4_p0^)
+    m4.out_names.append("none")
+    m4.out_dtypes.append(-1)
+    m4.out_ranks.append(0)
+    m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
+    m4.admit = True
+    m4.out_kinds.append(8)
+    m4.out_state_index.append(-1)
+    m4.out_state_family.append(-1)
+    m4.out_holds.append(0)
+    m4.out_hold_params.append("")
+    m4.out_when.append(-1)
+    m4.size_rule = -1
+    e.methods.append(m4^)
     var a0 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
@@ -45802,6 +45850,38 @@ def _estimator_57() -> SchemaEstimator:
     m2.score = SCHEMA_SCORE_R2_WEIGHTED
     m2.sparse_rule = 0
     e.methods.append(m2^)
+    var m3 = SchemaMethod("set_estimators", 4, 0, 256, 3, 0, 0)
+    m3.query = 40
+    m3.options = 0
+    # set_estimators.value
+    var m3_p0 = SchemaParam("value", SCHEMA_ESTIMATOR_LIST)
+    m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p0.kind_texts[0] = String(SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND0)
+    m3_p0.kind_texts[1] = String(SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND1)
+    m3_p0.kind_texts[2] = String(SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND2)
+    m3_p0.kind_texts[3] = String(SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND3)
+    m3_p0.kind_texts[4] = String(SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND4)
+    m3_p0.kind_texts[5] = String(SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND5)
+    m3_p0.kind_texts[6] = String(SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND6)
+    m3_p0.kind_texts[7] = String(SCHEMA_TEXT_BAGGINGREGRESSOR_SET_ESTIMATORS_VALUE_KIND7)
+    m3_p0.required = True
+    m3_p0.stage = SCHEMA_STAGE_CALL
+    m3_p0.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p0^)
+    m3.out_names.append("none")
+    m3.out_dtypes.append(-1)
+    m3.out_ranks.append(0)
+    m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
+    m3.admit = True
+    m3.out_kinds.append(8)
+    m3.out_state_index.append(-1)
+    m3.out_state_family.append(-1)
+    m3.out_holds.append(0)
+    m3.out_hold_params.append("")
+    m3.out_when.append(-1)
+    m3.size_rule = -1
+    e.methods.append(m3^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("oob_score_", 2, 75, 0, 0, 1)
@@ -85840,6 +85920,23 @@ def _estimator_217() -> SchemaEstimator:
     m5.out_when.append(-1)
     m5.size_rule = -1
     e.methods.append(m5^)
+    var m6 = SchemaMethod("set_indices", 4, 0, 256, 3, 0, 0)
+    m6.query = 15
+    m6.out_names.append("none")
+    m6.out_dtypes.append(-1)
+    m6.out_ranks.append(0)
+    m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
+    m6.admit = True
+    m6.arrays.append(SchemaArray("value", 0, 4, 2, 2, False, False))
+    m6.out_kinds.append(8)
+    m6.out_state_index.append(-1)
+    m6.out_state_family.append(-1)
+    m6.out_holds.append(0)
+    m6.out_hold_params.append("")
+    m6.out_when.append(-1)
+    m6.size_rule = -1
+    e.methods.append(m6^)
     var a0 = SchemaAttribute("indices_", 0, 64, 0, 2, 2)
     a0.shape_block = 114
     e.attributes.append(a0^)
@@ -86357,6 +86454,23 @@ def _estimator_219() -> SchemaEstimator:
     m5.out_when.append(-1)
     m5.size_rule = -1
     e.methods.append(m5^)
+    var m6 = SchemaMethod("set_indices", 4, 0, 256, 3, 0, 0)
+    m6.query = 15
+    m6.out_names.append("none")
+    m6.out_dtypes.append(-1)
+    m6.out_ranks.append(0)
+    m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
+    m6.admit = True
+    m6.arrays.append(SchemaArray("value", 0, 4, 2, 2, False, False))
+    m6.out_kinds.append(8)
+    m6.out_state_index.append(-1)
+    m6.out_state_family.append(-1)
+    m6.out_holds.append(0)
+    m6.out_hold_params.append("")
+    m6.out_when.append(-1)
+    m6.size_rule = -1
+    e.methods.append(m6^)
     var a0 = SchemaAttribute("indices_", 0, 64, 0, 2, 2)
     a0.shape_block = 114
     e.attributes.append(a0^)
@@ -88070,6 +88184,23 @@ def _estimator_225() -> SchemaEstimator:
     m5.out_when.append(-1)
     m5.size_rule = -1
     e.methods.append(m5^)
+    var m6 = SchemaMethod("set_indices", 4, 0, 256, 3, 0, 0)
+    m6.query = 15
+    m6.out_names.append("none")
+    m6.out_dtypes.append(-1)
+    m6.out_ranks.append(0)
+    m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
+    m6.admit = True
+    m6.arrays.append(SchemaArray("value", 0, 4, 2, 2, False, False))
+    m6.out_kinds.append(8)
+    m6.out_state_index.append(-1)
+    m6.out_state_family.append(-1)
+    m6.out_holds.append(0)
+    m6.out_hold_params.append("")
+    m6.out_when.append(-1)
+    m6.size_rule = -1
+    e.methods.append(m6^)
     var a0 = SchemaAttribute("indices_", 0, 64, 0, 2, 2)
     a0.shape_block = 114
     e.attributes.append(a0^)

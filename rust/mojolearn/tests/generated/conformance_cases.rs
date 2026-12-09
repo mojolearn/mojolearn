@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 63920133726982104;
+pub const SCHEMA_HASH: i64 = 502775776291242484;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -10891,6 +10891,16 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
             FnCase { source: "bindings/mojolearn/_conformance.py cmd_diff: a path that is no bundle is COULD NOT JUDGE (exit 2, an answer)", values: &[("bundle", CaseValue::Str("mojolearn_conformance_no_such_bundle")), ("self_check", CaseValue::Bool(true))], arrays: &[], expect: &[], refusal: None },
         ],
     },
+    FunctionCase {
+        path: "verify_show_paths",
+        skip: None,
+        unknown_keyword: "TypeError: verify_show_paths() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: Some(Refusal { param: "lanes", value: CaseValue::Bool(true), stage: "construct", text: "TypeError: verify_show_paths: lanes is a comma-separated list of lane names (str) or None" }),
+        twice: false,
+        cases: &[],
+    },
 ];
 
 /// The function cases (or stated refusals) the Rust case form cannot carry, each with its reason: not
@@ -10925,6 +10935,39 @@ pub static FUNCTION_LEFT: &[(&str, &str)] = &[
 pub fn split_cases() -> Vec<String> {
     #[allow(unused_mut)]
     let mut failures: Vec<String> = Vec::new();
+    {
+        let what = "MultiOutputClassifier.predict_proba";
+        let x: Vec<f64> = vec![-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
+        let y: Vec<f64> = vec![0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0];
+        let first: Vec<f64> = vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+        let counts: [usize; 2] = [2, 3];
+        let run = || -> mojolearn::Result<Vec<String>> {
+            let mut bad = Vec::new();
+            let xv = mojolearn::MatrixView::new(&x, 12, 3)?;
+            let base = mojolearn::KNeighborsClassifier::builder().build()?;
+            let mut m = mojolearn::MultiOutputClassifier::builder().estimator(&base).build()?;
+            drop(base);
+            m.fit(xv, mojolearn::MatrixView::new(&y, 12, 2)?)?;
+            let parts = m.predict_proba_outputs(xv)?;
+            if m.predict_proba(xv).is_ok() {
+                bad.push(format!("{what}: the one-array form answered a fit of several outputs"));
+            }
+            if parts.len() != counts.len() {
+                bad.push(format!("{what}: {} parts, want {}", parts.len(), counts.len()));
+            }
+            for (j, p) in parts.parts().iter().enumerate() {
+                if p.rows() != 12 || Some(&p.cols()) != counts.get(j) {
+                    bad.push(format!("{what}: part {j} is {} x {}", p.rows(), p.cols()));
+                }
+            }
+            let _ = &first;  // (a META fits a 2-D label matrix only: no one-output answer)
+            Ok(bad)
+        };
+        match run() {
+            Ok(bad) => failures.extend(bad),
+            Err(e) => failures.push(format!("{what}: {e}")),
+        }
+    }
     {
         let what = "RandomForestClassifier.predict_proba";
         let x: Vec<f64> = vec![-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];

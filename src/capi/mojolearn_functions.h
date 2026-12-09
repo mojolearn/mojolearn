@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 551
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 63920133726982104LL
+#define MOJOLEARN_FUNCTION_COUNT 552
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 502775776291242484LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -7502,6 +7502,16 @@
  *   value  report               ignored                construct default null
  *   value  self_check           truthy                 construct default false
  *   value  all_lanes            truthy                 construct default false
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_VERIFY_SHOW_PATHS "verify_show_paths"
+/* verify_show_paths: Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  lanes                ignored                construct default null
+ *   value  out                  ignored                construct default null
+ *   value  from_doc             ignored                construct default null
+ *   value  as_json              truthy                 construct default false
  *   output value                data   U8 [m]
  */
 

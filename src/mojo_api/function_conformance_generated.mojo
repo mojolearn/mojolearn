@@ -14,7 +14,7 @@ from core.verify_scratch import verify_scratch_dir, verify_scratch_write
 from core.verify_types import verify_hex_bytes
 
 #: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).
-comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 63920133726982104
+comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 502775776291242484
 
 
 def _numbers(values: List[Float64]) -> List[Float64]:
@@ -26761,6 +26761,28 @@ def _function_550() raises -> Int:
     return replayed
 
 
+def _function_551() raises -> Int:
+    """verify_show_paths"""
+    var fid = function_id(String("verify_show_paths"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: verify_show_paths() got an unexpected keyword argument 'bogus'"), String("verify_show_paths unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("lanes"))
+    values_st.append(named_bool(True))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: verify_show_paths: lanes is a comma-separated list of lane names (str) or None"), String("verify_show_paths stated refusal"))
+    print("function conformance: verify_show_paths owes a case (no inline case in the schema)")
+    return replayed
+
+
 def run_function_conformance() raises -> Int:
     """Every function's cases (module note); the number of cases replayed."""
     var replayed = 0
@@ -27315,4 +27337,5 @@ def run_function_conformance() raises -> Int:
     replayed += _function_548()
     replayed += _function_549()
     replayed += _function_550()
+    replayed += _function_551()
     return replayed

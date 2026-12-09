@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_LMBYTE_LANE_COUNT = 21
+comptime VERIFY_LMBYTE_LANE_COUNT = 22
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -781,6 +781,80 @@ def _lane_17() raises -> VerifyLane:
 
 
 def _lane_18() raises -> VerifyLane:
+    var lane = VerifyLane(String("cross_vendor.trainer_state_hash.replica"), VERIFY_KIND_ESTIMATOR, String(""), True)
+    lane.fixture = 0
+    lane.fit_form = 0
+    var make_0 = VerifyMake(String("ByteLanguageModelConfig"))
+    make_0.keys.append(String("batch"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    make_0.keys.append(String("length"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    make_0.keys.append(String("d_model"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    make_0.keys.append(String("n_heads"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    make_0.keys.append(String("n_kv"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    make_0.keys.append(String("head_dim"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    make_0.keys.append(String("intermediate"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    make_0.keys.append(String("n_layers"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    make_0.keys.append(String("vocab_size"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    lane.makes.append(make_0^)
+    var make_1 = VerifyMake(String("SmallByteLanguageModelTrainer"))
+    make_1.keys.append(String("data_schedule"))
+    make_1.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"corpus\": \"mojolearn-verify\", \"planned_steps\": 1}")))
+    make_1.keys.append(String("parameters"))
+    make_1.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125]), 0, List[String]()))
+    make_1.refs.append(VerifyRef(String("shape"), False, _ints([0]), List[String]()))
+    lane.makes.append(make_1^)
+    var make_2 = VerifyMake(String("ParallelByteLanguageModelTrainer"))
+    make_2.keys.append(String("devices"))
+    make_2.values.append(SchemaValue(_f64([0.0])))
+    make_2.keys.append(String("logical_shards"))
+    make_2.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    make_2.keys.append(String("pool_optimizer"))
+    make_2.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    make_2.refs.append(VerifyRef(String("state"), False, _ints([1]), List[String]()))
+    lane.makes.append(make_2^)
+    lane.estimator = String("ByteLanguageModelConfig")
+    lane.fit_method = String("")
+    lane.keys.append(String("batch"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    lane.keys.append(String("length"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("d_model"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("n_heads"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.keys.append(String("n_kv"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    lane.keys.append(String("head_dim"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.keys.append(String("intermediate"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("n_layers"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    lane.keys.append(String("vocab_size"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    var call_0 = VerifyCall(String("train_step"))
+    call_0.on = 2
+    call_0.arrays.append(VerifyArray(String("shards"), 2, _shape([Int64(1), Int64(1), Int64(5)]), verify_hex_bytes(String("0100000002000000030000000400000005000000"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String(""))
+    call_1.function = String("cross_vendor.trainer_state_hash")
+    call_1.refs.append(VerifyRef(String("trainer"), False, _ints([2]), List[String]()))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    return lane^
+
+
+def _lane_19() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.byte-lm-host-infer-loss"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -819,7 +893,7 @@ def _lane_18() raises -> VerifyLane:
     return lane^
 
 
-def _lane_19() raises -> VerifyLane:
+def _lane_20() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.nn-tr-byte-lm.checkpoint-roundtrip"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -856,7 +930,7 @@ def _lane_19() raises -> VerifyLane:
     return lane^
 
 
-def _lane_20() raises -> VerifyLane:
+def _lane_21() raises -> VerifyLane:
     var lane = VerifyLane(String("SmallByteLanguageModelTrainer.parameter_registry"), VERIFY_KIND_FUNCTION, String(""), False)
     return lane^
 
@@ -904,14 +978,16 @@ def _lanes_0(at: Int) raises -> VerifyLane:
         return _lane_19()
     if at == 20:
         return _lane_20()
+    if at == 21:
+        return _lane_21()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the lmbyte table")
 
 
 def verify_lmbyte_lane(at: Int) raises -> VerifyLane:
     """Lane `at` of this table with its inputs (its reference is the front's), built fresh (its own lists)."""
-    if at >= 0 and at < 21:
+    if at >= 0 and at < 22:
         return _lanes_0(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 21 lanes of the lmbyte table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 22 lanes of the lmbyte table")
 
 
 def verify_lmbyte_answer(aa: Int, na: Int) raises:

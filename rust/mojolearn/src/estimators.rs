@@ -210,7 +210,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 63920133726982104;
+pub const SCHEMA_HASH: i64 = 502775776291242484;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -14171,6 +14171,7 @@ static M_BAGGINGCLASSIFIER__FIT: MethodCell = MethodCell::new(c"BaggingClassifie
 static M_BAGGINGCLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"BaggingClassifier", c"predict");
 static M_BAGGINGCLASSIFIER__PREDICT_PROBA: MethodCell = MethodCell::new(c"BaggingClassifier", c"predict_proba");
 static M_BAGGINGCLASSIFIER__SCORE: MethodCell = MethodCell::new(c"BaggingClassifier", c"score");
+static M_BAGGINGCLASSIFIER__SET_ESTIMATORS: MethodCell = MethodCell::new(c"BaggingClassifier", c"set_estimators");
 
 impl BaggingClassifier {
     /// A builder with every parameter at the Python class's default.
@@ -14222,6 +14223,15 @@ impl BaggingClassifier {
     /// With [`Options`]: the sample weights.
     pub fn score_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<f64> {
         self.inner.call_scalar(M_BAGGINGCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// `set_estimators` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_estimators(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_BAGGINGCLASSIFIER__SET_ESTIMATORS.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
     }
 
     /// Class labels seen in fit (`[c]`, labels).
@@ -14485,6 +14495,7 @@ impl BaggingRegressorBuilder {
 static M_BAGGINGREGRESSOR__FIT: MethodCell = MethodCell::new(c"BaggingRegressor", c"fit");
 static M_BAGGINGREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"BaggingRegressor", c"predict");
 static M_BAGGINGREGRESSOR__SCORE: MethodCell = MethodCell::new(c"BaggingRegressor", c"score");
+static M_BAGGINGREGRESSOR__SET_ESTIMATORS: MethodCell = MethodCell::new(c"BaggingRegressor", c"set_estimators");
 
 impl BaggingRegressor {
     /// A builder with every parameter at the Python class's default.
@@ -14530,6 +14541,15 @@ impl BaggingRegressor {
     /// With [`Options`]: the sample weights.
     pub fn score_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<f64> {
         self.inner.call_scalar(M_BAGGINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// `set_estimators` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_estimators(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_BAGGINGREGRESSOR__SET_ESTIMATORS.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
     }
 
     /// Number of features seen in fit (`scalar`, I64).
@@ -53200,6 +53220,7 @@ static M_MAXPOOL2D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"MaxPool2d", c
 static M_MAXPOOL2D__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"MaxPool2d", c"backward_tensor");
 static M_MAXPOOL2D__TRANSFORM: MethodCell = MethodCell::new(c"MaxPool2d", c"transform");
 static M_MAXPOOL2D__FIT: MethodCell = MethodCell::new(c"MaxPool2d", c"fit");
+static M_MAXPOOL2D__SET_INDICES: MethodCell = MethodCell::new(c"MaxPool2d", c"set_indices");
 
 impl MaxPool2d {
     /// A builder with every parameter at the Python class's default.
@@ -53241,6 +53262,15 @@ impl MaxPool2d {
     pub fn fit(&self, x: ArrayRef<'_>, y: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x), y];
         self.inner.call_admit(M_MAXPOOL2D__FIT.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `set_indices` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_indices(&self, value: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(value)];
+        self.inner.call_admit(M_MAXPOOL2D__SET_INDICES.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -53705,6 +53735,7 @@ static M_MAXPOOL1D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"MaxPool1d", c
 static M_MAXPOOL1D__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"MaxPool1d", c"backward_tensor");
 static M_MAXPOOL1D__TRANSFORM: MethodCell = MethodCell::new(c"MaxPool1d", c"transform");
 static M_MAXPOOL1D__FIT: MethodCell = MethodCell::new(c"MaxPool1d", c"fit");
+static M_MAXPOOL1D__SET_INDICES: MethodCell = MethodCell::new(c"MaxPool1d", c"set_indices");
 
 impl MaxPool1d {
     /// A builder with every parameter at the Python class's default.
@@ -53746,6 +53777,15 @@ impl MaxPool1d {
     pub fn fit(&self, x: ArrayRef<'_>, y: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x), y];
         self.inner.call_admit(M_MAXPOOL1D__FIT.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `set_indices` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_indices(&self, value: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(value)];
+        self.inner.call_admit(M_MAXPOOL1D__SET_INDICES.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -55265,6 +55305,7 @@ static M_ADAPTIVEMAXPOOL2D__FORWARD_TENSOR: MethodCell = MethodCell::new(c"Adapt
 static M_ADAPTIVEMAXPOOL2D__BACKWARD_TENSOR: MethodCell = MethodCell::new(c"AdaptiveMaxPool2d", c"backward_tensor");
 static M_ADAPTIVEMAXPOOL2D__TRANSFORM: MethodCell = MethodCell::new(c"AdaptiveMaxPool2d", c"transform");
 static M_ADAPTIVEMAXPOOL2D__FIT: MethodCell = MethodCell::new(c"AdaptiveMaxPool2d", c"fit");
+static M_ADAPTIVEMAXPOOL2D__SET_INDICES: MethodCell = MethodCell::new(c"AdaptiveMaxPool2d", c"set_indices");
 
 impl AdaptiveMaxPool2d {
     /// A builder with every parameter at the Python class's default.
@@ -55306,6 +55347,15 @@ impl AdaptiveMaxPool2d {
     pub fn fit(&self, x: ArrayRef<'_>, y: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x), y];
         self.inner.call_admit(M_ADAPTIVEMAXPOOL2D__FIT.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `set_indices` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_indices(&self, value: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(value)];
+        self.inner.call_admit(M_ADAPTIVEMAXPOOL2D__SET_INDICES.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 

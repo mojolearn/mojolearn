@@ -15,7 +15,7 @@
 
 namespace conformance {
 
-inline constexpr std::int64_t schema_hash = 63920133726982104LL;
+inline constexpr std::int64_t schema_hash = 502775776291242484LL;
 
 struct Fixture {
     const char *name;
@@ -1873,7 +1873,7 @@ struct MethodRow {
     mojolearn::detail::Method words;
 };
 
-inline constexpr std::array<MethodRow, 1901> methods = {{
+inline constexpr std::array<MethodRow, 1906> methods = {{
     MethodRow{"IVFPQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"IVFPQIndex", "search", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"IVFSQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
@@ -2061,9 +2061,11 @@ inline constexpr std::array<MethodRow, 1901> methods = {{
     MethodRow{"BaggingClassifier", "predict", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}},
     MethodRow{"BaggingClassifier", "predict_proba", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"BaggingClassifier", "score", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}},
+    MethodRow{"BaggingClassifier", "set_estimators", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 40, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"BaggingRegressor", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"BaggingRegressor", "predict", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"BaggingRegressor", "score", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}},
+    MethodRow{"BaggingRegressor", "set_estimators", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 40, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AdaBoostClassifier", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"AdaBoostClassifier", "decision_function", mojolearn::detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"AdaBoostClassifier", "predict_proba", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
@@ -2618,6 +2620,7 @@ inline constexpr std::array<MethodRow, 1901> methods = {{
     MethodRow{"MaxPool2d", "backward", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"MaxPool2d", "transform", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"MaxPool2d", "fit", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"MaxPool2d", "set_indices", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 15, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AvgPool2d", "forward", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AvgPool2d", "backward", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AvgPool2d", "transform", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
@@ -2626,6 +2629,7 @@ inline constexpr std::array<MethodRow, 1901> methods = {{
     MethodRow{"MaxPool1d", "backward", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"MaxPool1d", "transform", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"MaxPool1d", "fit", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"MaxPool1d", "set_indices", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 15, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AvgPool1d", "forward", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AvgPool1d", "backward", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AvgPool1d", "transform", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
@@ -2664,6 +2668,7 @@ inline constexpr std::array<MethodRow, 1901> methods = {{
     MethodRow{"AdaptiveMaxPool2d", "backward", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AdaptiveMaxPool2d", "transform", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"AdaptiveMaxPool2d", "fit", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"AdaptiveMaxPool2d", "set_indices", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 15, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"BasicBlock", "train", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 11, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"BasicBlock", "eval", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 12, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"BasicBlock", "forward", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}},
@@ -5900,7 +5905,7 @@ inline constexpr float function_531_1_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f
 
 inline std::vector<FunctionEntry> function_entries() {
     std::vector<FunctionEntry> out;
-    out.reserve(551);
+    out.reserve(552);
     out.push_back(FunctionEntry{"refine", nullptr, false, "TypeError: refine() got an unexpected keyword argument 'bogus'",
                                 true, "metric", mojolearn::Value("inner_product"), "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'",
                                 true, 3,
@@ -8355,6 +8360,10 @@ inline std::vector<FunctionEntry> function_entries() {
                                 true, "bundle", mojolearn::Value(mojolearn::none), "TypeError: conformance_diff: bundle is a directory's path (str)",
                                 false, 0,
                                 {FunctionCase{"bindings/mojolearn/_conformance.py cmd_diff: a path that is no bundle is COULD NOT JUDGE (exit 2, an answer)", mojolearn::Keywords{{"bundle", mojolearn::Value("mojolearn_conformance_no_such_bundle")}, {"self_check", mojolearn::Value(true)}}, {}, {}, nullptr}}});
+    out.push_back(FunctionEntry{"verify_show_paths", nullptr, true, "TypeError: verify_show_paths() got an unexpected keyword argument 'bogus'",
+                                true, "lanes", mojolearn::Value(true), "TypeError: verify_show_paths: lanes is a comma-separated list of lane names (str) or None",
+                                false, 0,
+                                {}});
     return out;
 }
 
@@ -8368,8 +8377,33 @@ void split_cases(Report report) {
         static const double first0[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
         const std::int64_t counts[] = {2LL, 3LL};
         const mojolearn::Input X(x0, 12, 3);
-        mojolearn::RandomForestClassifier m;
+        mojolearn::KNeighborsClassifier base;
+        mojolearn::MultiOutputClassifier::Params params;
+        params.estimator = mojolearn::Value(base);
+        mojolearn::MultiOutputClassifier m(params);
         m.fit(X, mojolearn::Input(y0, 12, 2));
+        const auto parts = m.predict_proba_outputs(X);
+        bool refused = false;
+        try {
+            (void)m.predict_proba(X);
+        } catch (const mojolearn::Error &) {
+            refused = true;
+        }
+        report("MultiOutputClassifier.predict_proba", refused);
+        report("MultiOutputClassifier.predict_proba", parts.size() == 2);
+        for (std::size_t j = 0; j < parts.size() && j < 2; ++j) {
+            report("MultiOutputClassifier.predict_proba", parts[j].rows() == 12 && parts[j].cols() == counts[j]);
+        }
+        (void)first0;  // (a META fits a 2-D label matrix only: no one-output answer)
+    }
+    {
+        static const double x1[] = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        static const double y1[] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0};
+        static const double first1[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+        const std::int64_t counts[] = {2LL, 3LL};
+        const mojolearn::Input X(x1, 12, 3);
+        mojolearn::RandomForestClassifier m;
+        m.fit(X, mojolearn::Input(y1, 12, 2));
         const auto parts = m.predict_proba_outputs(X);
         bool refused = false;
         try {
@@ -8383,18 +8417,18 @@ void split_cases(Report report) {
             report("RandomForestClassifier.predict_proba", parts[j].rows() == 12 && parts[j].cols() == counts[j]);
         }
         mojolearn::RandomForestClassifier one;
-        one.fit(X, mojolearn::Input(first0, 12, 1));
+        one.fit(X, mojolearn::Input(first1, 12, 1));
         const auto whole = one.predict_proba_outputs(X);
         report("RandomForestClassifier.predict_proba", whole.size() == 1 && whole[0].rows() == 12 && whole[0].cols() == counts[0]);
     }
     {
-        static const double x1[] = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        static const double y1[] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0};
-        static const double first1[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+        static const double x2[] = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        static const double y2[] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0};
+        static const double first2[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
         const std::int64_t counts[] = {2LL, 3LL};
-        const mojolearn::Input X(x1, 12, 3);
+        const mojolearn::Input X(x2, 12, 3);
         mojolearn::KNeighborsClassifier m;
-        m.fit(X, mojolearn::Input(y1, 12, 2));
+        m.fit(X, mojolearn::Input(y2, 12, 2));
         const auto parts = m.predict_proba_outputs(X);
         bool refused = false;
         try {
@@ -8408,18 +8442,18 @@ void split_cases(Report report) {
             report("KNeighborsClassifier.predict_proba", parts[j].rows() == 12 && parts[j].cols() == counts[j]);
         }
         mojolearn::KNeighborsClassifier one;
-        one.fit(X, mojolearn::Input(first1, 12, 1));
+        one.fit(X, mojolearn::Input(first2, 12, 1));
         const auto whole = one.predict_proba_outputs(X);
         report("KNeighborsClassifier.predict_proba", whole.size() == 1 && whole[0].rows() == 12 && whole[0].cols() == counts[0]);
     }
     {
-        static const double x2[] = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        static const double y2[] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0};
-        static const double first2[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+        static const double x3[] = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        static const double y3[] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0};
+        static const double first3[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
         const std::int64_t counts[] = {2LL, 3LL};
-        const mojolearn::Input X(x2, 12, 3);
+        const mojolearn::Input X(x3, 12, 3);
         mojolearn::RadiusNeighborsClassifier m;
-        m.fit(X, mojolearn::Input(y2, 12, 2));
+        m.fit(X, mojolearn::Input(y3, 12, 2));
         const auto parts = m.predict_proba_outputs(X);
         bool refused = false;
         try {
@@ -8433,18 +8467,18 @@ void split_cases(Report report) {
             report("RadiusNeighborsClassifier.predict_proba", parts[j].rows() == 12 && parts[j].cols() == counts[j]);
         }
         mojolearn::RadiusNeighborsClassifier one;
-        one.fit(X, mojolearn::Input(first2, 12, 1));
+        one.fit(X, mojolearn::Input(first3, 12, 1));
         const auto whole = one.predict_proba_outputs(X);
         report("RadiusNeighborsClassifier.predict_proba", whole.size() == 1 && whole[0].rows() == 12 && whole[0].cols() == counts[0]);
     }
     {
-        static const double x3[] = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        static const double y3[] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0};
-        static const double first3[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+        static const double x4[] = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        static const double y4[] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0};
+        static const double first4[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
         const std::int64_t counts[] = {2LL, 3LL};
-        const mojolearn::Input X(x3, 12, 3);
+        const mojolearn::Input X(x4, 12, 3);
         mojolearn::DecisionTreeClassifier m;
-        m.fit(X, mojolearn::Input(y3, 12, 2));
+        m.fit(X, mojolearn::Input(y4, 12, 2));
         const auto parts = m.predict_proba_outputs(X);
         bool refused = false;
         try {
@@ -8458,7 +8492,7 @@ void split_cases(Report report) {
             report("DecisionTreeClassifier.predict_proba", parts[j].rows() == 12 && parts[j].cols() == counts[j]);
         }
         mojolearn::DecisionTreeClassifier one;
-        one.fit(X, mojolearn::Input(first3, 12, 1));
+        one.fit(X, mojolearn::Input(first4, 12, 1));
         const auto whole = one.predict_proba_outputs(X);
         report("DecisionTreeClassifier.predict_proba", whole.size() == 1 && whole[0].rows() == 12 && whole[0].cols() == counts[0]);
     }
