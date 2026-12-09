@@ -75,7 +75,7 @@ other hashed attribute reads), one small copy of a converted attribute (as / neg
 of the named values run once (a construction's packing, a few hundred bytes). The member walk is serial by nature (tens of attributes); the
 hash is split over the host's cores inside `fitted_digest_hex`.
 """
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_F32,
     MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
@@ -528,10 +528,11 @@ def _block_member(name: String, plan: MemberPlan, state: Int, block: Int) raises
     var bytes = List[UInt8](length=rows * cols * width, fill=0)
     if rows * cols > 0 and view.data != 0:
         var first = view.data + view.offset * view.stride * width
-        for i in range(rows):  # small-loop(the rows of one nested state's block, once per digest)
+        # audit2-core (2026-12-09): one memcpy per row (core/archive_member_module.mojo `_view_bytes`' form); was an
+        # indexed byte loop over every byte of a nested state's fitted blocks (a GP kernel's n x n factor, a forest)
+        for i in range(rows):  # data movement: the rows of one nested state's block, once per digest
             var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=first + i * view.stride * width)
-            for b in range(cols * width):  # small-loop(one row's bytes)
-                bytes[i * cols * width + b] = src[b]
+            unsafe_memcpy(dest=bytes.unsafe_ptr() + i * cols * width, src=src, count=cols * width)
     var shape: List[Int] = [rows, cols]
     var strides: List[Int] = [cols * width, width]
     return NativeArchiveMember(name.copy(), _dtype_word(code), shape^, strides^, 0, rows * cols * width, width,
@@ -765,7 +766,7 @@ def _meta_nested(record: MemberSchemaRecord, state: Int, mut members: List[Nativ
     RESULT attributes), so a change in a nested model could not move it. Not walked: a nested META (refused by name,
     core/meta_admit_result.mojo C_PENDING) and THE BATCHED Bagging route (one forest: the tree lane's). Cost: one
     construction by name and one digest per nested member, once per digest read; never on a fit or a call. Not
-    recursive (`_nested_digest` hashes no nested member of its own)."""
+    recursive (`_nested_digests` hashes no nested member of its own)."""
     var view = seam_meta_state_view(state)  # once per digest (audit verify-parts: was the family import)
     if view.batched:
         # rt4r2-rest (2026-12-08): THE BATCHED Bagging route's one forest child (core/ensemble_member.mojo: states[0],
@@ -784,17 +785,29 @@ def _meta_nested(record: MemberSchemaRecord, state: Int, mut members: List[Nativ
         return
     var by_entry = (view.kind == META_VOTE_CLASSIFIER or view.kind == META_VOTE_REGRESSOR
                     or view.kind == META_STACK_CLASSIFIER or view.kind == META_STACK_REGRESSOR)
-    for u in range(len(view.states)):  # driver-loop: over the META's nested members (one digest each)
+    if not by_entry:
+        # audit2-core (2026-12-09): every unit of a OneVsRest / MultiOutput / Bagging / AdaBoost / calibrated / RFE /
+        # search META reads the SAME kept class and values (`_nested_of`: entry 0), so its record is made by name ONCE
+        # for all of them (`_nested_digests`); was one construction by name and one FREE per nested unit (a Bagging of
+        # N estimators: N of each per digest)
+        if len(record.nested_index) == 0 or record.nested_index[0] < 0:
+            return
+        var live = List[Int]()
+        for u in range(len(view.states)):  # small-loop(the META's nested members, once per digest)
+            if view.states[u] != 0:
+                live.append(u)
+        _nested_digests(record.nested_index[0], record.nested_keys[0], record.nested_values[0], view.plans,
+                        view.states, live, String("~nested"), members)
+        _ = len(view.states)  # the nested plans and states read above
+        return
+    for u in range(len(view.states)):  # driver-loop: over a vote / stack META's nested members (one digest each)
         if view.states[u] == 0:
             continue
-        var n = u if by_entry else 0  # core/meta_admit_result.mojo `_nested_of`
-        if n >= len(record.nested_index) or record.nested_index[n] < 0:
+        if u >= len(record.nested_index) or record.nested_index[u] < 0:  # core/meta_admit_result.mojo `_nested_of`
             continue
-        var hex = _nested_digest(record.nested_index[n], record.nested_keys[n], record.nested_values[n],
-                                 view.plans[u], view.states[u])
-        if hex.byte_length() == 0:
-            continue
-        members.append(_hex_member(String("~nested[") + String(u) + "]", hex))
+        var one: List[Int] = [u]  # each entry its own class and values: one construction each, as before
+        _nested_digests(record.nested_index[u], record.nested_keys[u], record.nested_values[u], view.plans,
+                        view.states, one, String("~nested"), members)
     _ = len(view.states)  # the nested plans and states read above
 
 
@@ -935,7 +948,7 @@ def _meta_labels(record: MemberSchemaRecord, mut members: List[NativeArchiveMemb
 def _iterimp_steps(record: MemberSchemaRecord, state: Int, mut members: List[NativeArchiveMember]) raises:
     """rt4r2-rest (2026-12-08): an IterativeImputer fitted with a SUPPLIED estimator: each fitted step's state (owned by
     the imputer, core/meta_iterimp_owner.mojo `meta_iterimp_steps`) hashed by the attribute and settings rule on the
-    supplied estimator's record made by name from the values the imputer keeps (`_nested_digest`, as `_meta_nested`),
+    supplied estimator's record made by name from the values the imputer keeps (`_nested_digests`, as `_meta_nested`),
     a classifier step's plan with its class count (`_held_steps`), as `~step[s]`. The built-in ridge's steps are the
     `_steps` attribute. Before, the supplied steps were a RESULT attribute and hashed nothing. Not recursive."""
     var steps = seam_meta_iterimp_steps(state)  # once per digest, never per step (audit verify-parts)
@@ -950,31 +963,40 @@ def _iterimp_steps(record: MemberSchemaRecord, state: Int, mut members: List[Nat
         values = record.nested_values[0].copy()
     if index < 0:
         return
-    for s in range(len(steps.states)):  # driver-loop: over the fitted imputation steps (one digest each)
-        if steps.states[s] == 0:
-            continue
+    # audit2-core (2026-12-09): every step reads the same supplied class and values: its record is made by name ONCE
+    # for all steps (`_nested_digests`); was one construction by name and one FREE per imputation step
+    var plans = List[MemberPlan](capacity=len(steps.states))
+    var live = List[Int]()
+    for s in range(len(steps.states)):  # small-loop(the fitted imputation steps' plans, once per digest)
         var plan = steps.plan.copy()
         plan.classes = len(steps.classes[s]) if s < len(steps.classes) else 0
-        var hex = _nested_digest(index, keys, values, plan, steps.states[s])
-        if hex.byte_length() == 0:
-            continue
-        members.append(_hex_member(String("~step[") + String(s) + "]", hex))
+        plans.append(plan^)
+        if steps.states[s] != 0:
+            live.append(s)
+    _nested_digests(index, keys, values, plans, steps.states, live, String("~step"), members)
 
 
-def _nested_digest(index: Int, keys: List[String], values: List[SchemaValue], plan: MemberPlan,
-                   state: Int) raises -> String:
-    """One nested member's digest (`_meta_nested`): the schema estimator `index`'s record made by name with the
-    values the META keeps (core/member_host_door.mojo `member_host_new_named`, the record `meta_fitted_clone` makes;
-    its own new state freed here), marked fitted, and the attribute and settings rule run on the META's nested
-    `state` on `plan`. A nested META hashes nothing here (empty text)."""
+def _nested_digests(index: Int, keys: List[String], values: List[SchemaValue], plans: List[MemberPlan],
+                    states: List[Int], which: List[Int], stem: String,
+                    mut members: List[NativeArchiveMember]) raises:
+    """The nested members `which` (indexes into `plans` / `states`) that share one class and its values
+    (`_meta_nested`, `_iterimp_steps`): the schema estimator `index`'s record made by name ONCE with the values the
+    META keeps (core/member_host_door.mojo `member_host_new_named`, the record `meta_fitted_clone` makes; its own new
+    state freed here), marked fitted, and the attribute and settings rule run on each nested state on its plan, as
+    `<stem>[u]`. A nested META hashes nothing here. audit2-core (2026-12-09): one construction for all of them (was
+    `_nested_digest`, one construction and one FREE per nested member); the record is read only, so the same bytes."""
+    if len(which) == 0:
+        return
     ref ce = schema_estimator_ref(index)[]
     if ce.family == MEMBER_FAMILY_ENSEMBLE:
-        return String("")
+        return
     var made = member_host_new_named(index, keys, values)
-    var hex = String("")
     try:
         made.record.fitted = True
-        hex = _child_hex(plan, made.record, state, ce)
+        for i in range(len(which)):  # driver-loop: over the nested members of one class (one digest each)
+            var u = which[i]
+            var hex = _child_hex(plans[u], made.record, states[u], ce)
+            members.append(_hex_member(stem + "[" + String(u) + "]", hex))
     except error:
         var free = MemberCall(made.plan.route, made.state)
         try:
@@ -984,7 +1006,6 @@ def _nested_digest(index: Int, keys: List[String], values: List[SchemaValue], pl
         raise error^
     var done = MemberCall(made.plan.route, made.state)
     _ = member_call(made.plan.member, MEMBER_OP_FREE, done)
-    return hex^
 
 
 def member_training_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> String:
