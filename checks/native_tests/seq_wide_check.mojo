@@ -53,7 +53,8 @@ from std.math import exp, tanh
 #               exactly), out_proj 0.5, no bias: ctx = (2 + 6) / 2 = 4, out 2 2; flatten, linear(2 -> 1) w 1 1: 4
 #   concat      x (1,) = 3, linear(1 -> 1) w 2 (6), concat(input, layer 0) = 3 6, linear(2 -> 1) w 1 10: 63
 #   multiply    x (1,) = 3, linear(1 -> 1) w 2 (6), multiply(input) = 18, linear(1 -> 1) w 1: 18
-#   gru         final state of x (2, 1) = 1 -0.5 by PyTorch's GRU equations, written out below in float64
+#   gru         final state of x (2, 1) = 1 -0.5 by PyTorch's GRU equations, written out below in float64; the (1, hidden)
+#               final state is flattened before linear(1 -> 1) w 1
 
 
 def _v2(dims: List[Int], rows: List[List[Int]], floats: List[Float32], dtype: Int) raises -> WidePlan:
@@ -140,11 +141,15 @@ def _sig(v: Float64) -> Float64:
 
 def test_seq_wide_gru_by_hand() raises:
     comptime if TARGET_COLUMN != COLUMN_APPLE:
-        # recurrent (41: hidden 1, cell gru (2), forward, final state), linear(1 -> 1) w 1
-        var rows: List[List[Int]] = [[41, 1, 2, 0, 1], [1, 1, 1]]
+        # recurrent (41: hidden 1, cell gru (2), forward, final state), flatten (11), linear(1 -> 1) w 1.
+        # native-fix3 (2026-12-09): the final state is (1, hidden) per sample, PyTorch's h_n for one layer
+        # (autograd/nn_recurrent.mojo a3; autograd/model_blocks.mojo block_shape), so the description flattens it
+        # before the head, as Sequential's own final-state models do (checks/native_tests/stream_fits.mojo GRU);
+        # without it parse_model_v2 refuses the (1, 1) output, rightly. Flatten has no parameters: p is unchanged.
+        var rows: List[List[Int]] = [[41, 1, 2, 0, 1], [11], [1, 1, 1]]
         var p: List[Float64] = [0.5, -0.5, 1.0, 0.25, 0.5, -1.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.2, 1.0, 0.0]
         var x: List[Float32] = [1.0, -0.5]
-        var got = _pred64(_v2([2, 1], rows, [0.0, 0.0], WIDE_F64), p, x, 2)
+        var got = _pred64(_v2([2, 1], rows, [0.0, 0.0, 0.0], WIDE_F64), p, x, 2)
         var r1 = _sig(0.5)
         var z1 = _sig(-0.5)
         var n1 = tanh(1.0 + 0.1 + r1 * 0.2)
