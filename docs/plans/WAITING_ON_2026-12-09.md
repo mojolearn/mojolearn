@@ -24,32 +24,44 @@ in every language (no adapter +1); "no position" is -1 from the core everywhere;
 the four R single-cell helpers are deleted; generated wrappers emit parameter data once (Go table; Rust / C++ typed
 setters, docs once; Python and MATLAB public form unchanged); `device='cpu'` on a GPU library is served by the core.
 
-WAVE 6, RUNNING (10, the cap), each cut from bdcbf79818, worktree `~/mojolearn-wt/<lane>`:
+WAVE 6, STATE AT 17:30 (integration head cfb0d8e278, pushed; tool tests, generators and checks pass; nothing compiled).
+
+MERGED: dev-cpu (the core forwards `device='cpu'` from a GPU library to the CPU library beside it: 47 C entries,
+`src/core/column_forward.mojo`), gaps-core, lock-core (`src/core/process_lock.mojo`, not yet called), csmoke-a / -b /
+-c (31 checks deleted, 9 moved; about 3,300 stay in C until the member case form exists), tools-clean (38 dead files),
+thin6-core, thin6-g1, thin6-g2. Generated sizes now: Rust estimators.rs 27,600 (was 98,022), Go 57,127 (91,105),
+C++ 29,423 (48,829), Python 35,973 (67,968).
+
+RUNNING (10), worktree `~/mojolearn-wt/<lane>`, brief `<lane>.md`:
 
 | Lane | Work |
 |---|---|
-| dev-cpu | `device='cpu'` asked of a GPU library is served: the core opens the CPU library beside itself and forwards; audit of every device / vendor / column refusal against the old package |
-| gaps-core | section 6b product gaps in the core (class words at the named sites, `UnsupportedModel.source`, `linalg.qr`, `CausalLM`, `device=` on five kernel estimators, `make_scorer`) |
-| csmoke-a, -b, -c | the C smoke block (87 headers, 37,937 lines, split in thirds; -c also the two runners): twins deleted, the rest moved to `function_conformance_csmoke_<x>.json` |
-| checks-a, -b | Mojo native checks for the old tests with no successor (parity-audit-E chunks 1-4 / 5-8); -a also reviews the 28 archived Mojo checks |
-| tools-clean | the `tools/` dead-script audit and deletions |
-| thin6-core | every "STILL DECIDES" item of the four thin5 results gets its core mechanism; labels / none-position rules; Python hook refusals; Python docs once; the Python C declaration table generated from the header; the line-by-line `_runtime.py` read |
-| thin6-g1 | generated size for C++ / Rust / Go toward a third; then the thin6-core deletions for those languages |
+| checks-a, checks-b | (continued in their worktrees) Mojo native checks for the old tests with no successor: the estimator rows still owed |
+| checks-c | the neural / Sequential / Session / generation rows (about 300) |
+| checks-fn | the module-function rows, as shared function conformance cases |
+| cases-m | ONE member-level case form (make, calls, expectations as data), its generator side and C interpreter, eleven proof conversions |
+| dev-cpu-audit | audit of the forward; `numeric_mode='identical'` asked of a fast library served; CausalLM `device='cpu'`; every other device refusal; the process lock wired into the core and the C root |
+| thin7-core | every core mechanism the sixth pass listed (X4 images, UNTYPED array items, mapping containers, shapes_from, a set-attribute entry, ...); Python error fields; Python lock deleted |
+| thin6-g3 | Lean and the Mojo API: sixth-pass deletions, lock, the forward on the Mojo API path, the trait-default trial file |
+| g1-size2 | audit of thin6-g1; Go and C++ toward a third by embedding / CRTP mixins; lock and error fields |
+| thin6-g2b | the full line-by-line read of the Julia / R / MATLAB runtimes; lock; error fields |
 
-QUEUE (start as slots free; each build lane gets an audit-and-fix lane):
-1. lock-core: the process lock into the core.
-2. thin6-g2 (Julia, R, MATLAB) and thin6-g3 (Lean, Mojo), after thin6-core's "FOR THE LANGUAGE LANES": the deletions;
-   R's four single-cell helpers deleted; R `classes_` after logical labels (logical now, MATLAB double: one rule, the
-   core's); MATLAB's read of a method-output container through its nested reader; the R glue `i64` form.
-3. Audits of every wave 6 lane (one per lane or per group, after its merge).
-4. ON A QUIET TREE, after 1-3 merge: the refusal class words (13,149 sites, split by top directory into parallel
-   lanes), more out of `src/`, the 138 layering edges.
-5. Orchestrator: register the new native check suites; wire `function_conformance_csmoke_*.json` if the generator
-   does not already take them; packaging / loaders ship the CPU library beside each GPU library (dev-cpu's list);
-   README / SUPPORT_MATRIX / CHANGELOG / docs-site counts; AGENTS.md `src/` paths and build-stage sentences.
-6. THEN the one compile round (section 3), with the Mojo trait-default trial (section 1c, eighth item) and, after it,
-   the copyright-line commit. "Stop committing generated output" (generate at build or package time) is decided
-   AFTER the first build exists, because it changes every language's build script and none has run yet.
+QUEUE:
+1. After cases-m: its interpreter in the other eight runners (one lane per language group), and three conversion
+   lanes over the 87 C smoke headers.
+2. After thin7-core: the language deletions it lists (one lane per group), then audits of thin7-core and of the
+   language groups.
+3. ON A QUIET TREE: the refusal class words (13,149 sites, parallel lanes by top directory), more out of `src/`,
+   the 138 layering edges.
+4. Orchestrator: AGENTS.md names tools that no longer exist (tools-clean-RESULT.md: lines 118-119, 684, 695, 881)
+   and the `src/` paths; README / SUPPORT_MATRIX / CHANGELOG / docs-site counts; run `gen_parity_fsum.py --write` and
+   `gen_parity_linear.py --write` and pack the fixtures (checks-a); `tools/ops/wheel_verify_smoke.sh` at the compile
+   round (the smoke tool changed).
+5. THEN the one compile round (section 3), with the Mojo trait-default trial and, after it, the copyright-line commit.
+   "Stop committing generated output" is decided after the first build exists.
+6. FOR ANDREW, not blocking: about 560 old tests check only the Python adapter itself (pickle, clone, hooks, NumPy
+   types, signatures); they cannot be Mojo checks and new Python test files are forbidden (2026-12-09): listed in
+   checks-a-missing-python.tsv and checks-b-RESULT.md, not written.
 
 Section 7's items "device='cpu' beside a GPU column", "process lock" and "R single-cell helpers" are DECIDED above.
 
