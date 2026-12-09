@@ -3607,7 +3607,11 @@ def _take_index_base(mut named: _Named) -> Int:
     language: Julia, R), taken out of the values the function reads; 0 when not given. One compare per value."""
     for i in range(len(named.keys)):  # small-loop(the call's named values)
         if named.keys[i] == "__index_base__":
-            var base = Int(named.values[i].integer)
+            # lane thin2-core (item 7: the raw value read here, never a schema param's resolved final): MATLAB sends a
+            # double, which arrives as a FLOAT marked MOJOLEARN_VALUE_UNTYPED whose `integer` word is the mark: the
+            # base is the number then (R and Julia send an INT)
+            var base = Int(named.values[i].number) if named.values[i].kind == SCHEMA_VALUE_FLOAT else Int(
+                named.values[i].integer)
             _ = named.keys.pop(i)
             _ = named.values.pop(i)
             return base
