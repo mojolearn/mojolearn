@@ -779,8 +779,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "x_any_rank",
                # lane wiring-core (G14 W9; manifest only): a structured y (event, time) as n x 2 rows, event first
                "y_structured",
-               # lane wiring-core (G16 W5; manifest only): the answer's columns cut by this list attribute's items
-               "python_split_by",
+               # lane adapter-split-key (was wiring-core G16 W5's Python-only "python_split_by"): the (n, sum k_j)
+               # answer cut by columns into one (n, k_j) array per output, k_j answered by the core from a fitted
+               # attribute ({"attribute": <name>, "counts": "item_sizes" | "values"}); every adapter renders it
+               "split_by_attribute",
                # lane wiring-core (G08 W7; manifest only): X (..., d) as (prod(leading), d), the answer in X's shape
                "x_lead_rows"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
@@ -3076,6 +3078,26 @@ def check_wave1_method(e, m, w):
                                                                    if isinstance(p, dict)])
                 or (_is_int(r3["middle"]) and r3["middle"] >= 1))):
             problem(w, "python_rank3 is {\"middle\": <a param of the estimator, or a count >= 1>}")
+    if "split_by_attribute" in m:
+        # lane adapter-split-key: the method's (n, sum k_j) rows answer is cut by columns into one (n, k_j) array per
+        # output, k_j answered by the core from fitted attribute `attribute`: "item_sizes" the element count of each
+        # item of a LIST attribute (mojolearn_estimator_attribute_form PRESENT_LIST, then _attribute_item with no dst:
+        # a k-NN classifier's classes_ of a multi-output fit; any other form, a one-output fit, leaves the answer whole),
+        # "values" the values of an integer vector attribute (MultiOutputClassifier's n_classes_per_output_). Every
+        # adapter applies it mechanically: offsets from those counts, views where the language has them
+        sb = m["split_by_attribute"]
+        by_name = {a.get("name"): a for a in e.get("attributes", []) if isinstance(a, dict)}
+        a = by_name.get(sb.get("attribute")) if isinstance(sb, dict) else None
+        out_shape = OUTPUT_RE.match(m["output"]) if isinstance(m.get("output"), str) else None
+        if (not isinstance(sb, dict) or set(sb) != {"attribute", "counts"} or a is None
+                or sb["counts"] not in ("item_sizes", "values")
+                or (sb["counts"] == "item_sizes" and not a.get("labels"))
+                or (sb["counts"] == "values" and (a.get("result") or a.get("dtype") not in ("I64", "I32")
+                                                  or not re.match(r"^\[[a-z0-9_]+\]$", a.get("shape") or "")))
+                or out_shape is None or not out_shape.group(2) or len(out_shape.group(2).split(",")) != 2):
+            problem(w, "split_by_attribute is {\"attribute\": <a labels attribute> with \"counts\": \"item_sizes\", "
+                       "or <an I64 / I32 vector attribute> with \"counts\": \"values\"}, on a method answering a "
+                       "[n,k] matrix")
     if "python_returns" in m and not isinstance(m["python_returns"], list) and m["python_returns"] != "tuple":
         # (lane wire-gen2, nn2a2: "tuple" = every output in the outputs' order, as a tuple)
         problem(w, "python_returns lists Python's tuple order of the outputs (nested lists for nested tuples), or is "
@@ -5914,7 +5936,7 @@ def manifest_method(m):
                 "python_answer",
                 # lane wiring-core: a rows answer presented as (rows, t, o); a fit's forwarded keywords (**fit_params)
                 "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column", "x_any_rank",
-                "y_structured", "python_split_by", "x_lead_rows"):
+                "y_structured", "split_by_attribute", "x_lead_rows"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -8173,8 +8195,44 @@ def conformance_text(estimators, digest, verify_lanes=None):
            "schema_hash": digest, "fixture": fx["shared"], "fixtures": fx,
            "estimators": [conformance_entry(e) for e in estimators],
            # genfix3 (W-VC2): core/schema/verify_lanes.json's lanes (`check_verify_lanes`), read by gen_verify_table only
-           "verify_lanes": list(LOADED["verify_lanes"] if verify_lanes is None else verify_lanes)}
+           "verify_lanes": list(LOADED["verify_lanes"] if verify_lanes is None else verify_lanes),
+           # lane adapter-split-key: the per-output cut (a method's "split_by_attribute"), one case per estimator that
+           # fits several label outputs together and cuts by its classes_' item sizes; every language's generated
+           # conformance test replays it through its generated method and checks the parts' count and shapes
+           "split_outputs": split_cases(estimators, fx["shared"])}
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+
+
+#: lane adapter-split-key: the second label output of a split case (the first is the shared fixture's y_codes): three
+#: classes, so the parts differ in width (2 and 3) and a cut at the wrong offset shows
+SPLIT_SECOND_OUTPUT = (0, 0, 1, 1, 2, 2, 0, 0, 1, 1, 2, 2)
+
+
+def split_cases(estimators, shared):
+    """The split cases (lane adapter-split-key): for each estimator fitting a rows x outputs label y together
+    ("y_outputs") with a method cut by "split_by_attribute" counts "item_sizes": {"estimator", "method", "rows", "cols",
+    "x" (the shared fixture's, row-major), "outputs" 2, "y" (rows x 2 row-major float64 labels: y_codes, then
+    SPLIT_SECOND_OUTPUT), "counts" [2, 3]}. A meta-estimator ("values": MultiOutputClassifier, made from a nested
+    handle) has no generic case; its cut is the same helper over its own counts."""
+    out = []
+    codes = list(shared["y_codes"])
+    second = list(SPLIT_SECOND_OUTPUT)
+    if len(second) != shared["rows"] or len(codes) != shared["rows"]:
+        raise SchemaError("split_cases: SPLIT_SECOND_OUTPUT has %d rows, the shared fixture %d"
+                          % (len(second), shared["rows"]))
+    y = []
+    for a, b in zip(codes, second):
+        y += [float(a), float(b)]
+    for e in estimators:
+        if not e.get("y_outputs") or skip_reason(e):
+            continue
+        for m in e["methods"]:
+            sb = m.get("split_by_attribute")
+            if isinstance(sb, dict) and sb.get("counts") == "item_sizes" and "c_pending" not in m:
+                out.append({"estimator": e["name"], "method": m["name"], "rows": shared["rows"],
+                            "cols": shared["cols"], "x": list(shared["x"]), "outputs": 2, "y": y,
+                            "counts": [len(set(codes)), len(set(second))]})
+    return out
 
 
 def c_string(text):

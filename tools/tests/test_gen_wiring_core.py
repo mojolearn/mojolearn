@@ -136,9 +136,11 @@ def test_g10_w3_g11_w1_g16_w4_g08_w7_x_forms():
 
 def test_g17_w4_staged_rank3_and_g16_w5_split():
     ms = [method("staged_predict", op="PREDICT", form="rows", shape="[n,t*o]", python_rank3={"middle": 1}),
-          method("predict_proba", op="PREDICT_PROBA", form="rows", shape="[n,k]", python_split_by="classes_")]
+          method("predict_proba", op="PREDICT_PROBA", form="rows", shape="[n,k]",
+                 split_by_attribute={"attribute": "classes_", "counts": "item_sizes"})]
     text = estimators_text(estimator(methods=[method()] + ms))
-    assert "_rank3(" in text and "_split_cols(" in text and "self.classes_" in text
+    # lane adapter-split-key: the cut is the manifest's split_by_attribute, the counts read from the core
+    assert "_rank3(" in text and "self._split_outputs(" in text and "'classes_', 'item_sizes'" in text
 
 
 def test_g14_w9_structured_y_and_g11_w6_attribute_answer():

@@ -198,7 +198,7 @@ def test_fields_by_key_is_no_item_list():
 
 #: the manifest keys added by lanes parity-wiring, wiring-core, wiring-rows and leftovers-b
 LATE_KEYS = ("python_answer", "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column",
-             "x_any_rank", "y_structured", "python_split_by", "x_lead_rows", "callable_by_name", "type_as_name",
+             "x_any_rank", "y_structured", "split_by_attribute", "x_lead_rows", "callable_by_name", "type_as_name",
              "tree_value", "named_value", "bools_mask", "item_text", "python_var_kwargs", "container", "item_types",
              "keys_from", "csr_shape", "item_keys", "split_fields", "item_shapes_from", "python_kwargs_to",
              "returns_param", "python_result", "python_zip", "undefined_returns", "python_kwargs_ignored",

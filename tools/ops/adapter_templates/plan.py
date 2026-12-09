@@ -511,8 +511,8 @@ PYTHON_ONLY_KEYS = {
     "x_any_rank": "NumPy's any-rank X of the old package (flattened as one column, answered in X's shape)",
     "x_lead_rows": "NumPy's (..., d) X of the old package (its leading axes as rows, answered in X's shape)",
     "y_structured": "NumPy's structured (event, time) array (scikit-survival's Surv); no other language has the type",
-    "python_split_by": "Python's list of per-output (n, k_j) arrays; others read the (n, sum k_j) answer and the "
-                       "attribute's counts",
+    # (lane adapter-split-key: "python_split_by" is gone; its cut is the method key "split_by_attribute", rendered by
+    # every adapter: plan `split_by_attribute`)
     # param keys
     "callable_by_name": "a Python function object given where the C value is its name",
     "type_as_name": "a Python class / NumPy dtype object given where the C value is its name",
@@ -871,6 +871,21 @@ KEYWORD_ARRAY_DTYPES = ("F32", "F64", "I32", "I64")
 RICH_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
 
 
+#: lane adapter-split-key: the two ways the core answers a split method's per-output column counts (plan
+#: `split_by_attribute`), as the word every runtime's split helper takes (0 item sizes of a LIST attribute, 1 the
+#: values of an integer vector attribute)
+SPLIT_COUNTS = {"item_sizes": 0, "values": 1}
+
+
+def split_by_attribute(m):
+    """The method's per-output cut (lane adapter-split-key), or None: {"attribute", "counts", "word"} (word:
+    SPLIT_COUNTS) of a rows method whose manifest states "split_by_attribute"."""
+    sb = m.get("split_by_attribute")
+    if not isinstance(sb, dict) or sb.get("counts") not in SPLIT_COUNTS or not sb.get("attribute"):
+        return None
+    return {"attribute": sb["attribute"], "counts": sb["counts"], "word": SPLIT_COUNTS[sb["counts"]]}
+
+
 def method_plan(m):
     """One method's call plan (module note). Decisions: `call_form` (offer's `call_form`; `call_form_known` False when
     the entry lacks what it reads), `positional_all` (the method's positional inputs, then Python's positional keywords
@@ -993,6 +1008,14 @@ def method_plan(m):
         # method's arrays and never an X of a stated element type (x_dtype)
         "x_table": bool(any(i["name"] == "X" for i in inputs) and m.get("call") != "admit"
                         and not m.get("x_dtype")),
+        # lane adapter-split-key: THE PER-OUTPUT CUT of a rows answer, one rule for every adapter (None: no cut).
+        # {"attribute": <fitted attribute>, "counts": "item_sizes" | "values"}: the method's (n, sum k_j) answer is
+        # cut by columns into one (n, k_j) array per output. "item_sizes": k_j the element count (rows * cols) of item
+        # j of a LIST attribute (mojolearn_estimator_attribute_form kind MOJOLEARN_PRESENT_LIST, extent0 the items;
+        # mojolearn_estimator_attribute_item with no dst sizes each); any other presented form (a one-output fit)
+        # leaves the answer whole. "values": k_j the values of an integer vector attribute (always cut). The adapter
+        # computes nothing but the offsets (running sums of k_j); views of the one answer where the language has them
+        "split_by_attribute": split_by_attribute(m),
     })
     # adapters4 (difference 2, closed): THE RICH CALL'S POSITIONAL SLOTS, one rule for every runtime: an admit method's
     # Python order (admit_order); any other rich method's Python positions (positional_order: the positional inputs,
