@@ -1,15 +1,25 @@
-diff --git a/bindings/causal_lm_public_door.mojo b/bindings/causal_lm_public_door.mojo
---- a/bindings/causal_lm_public_door.mojo
-+++ b/bindings/causal_lm_public_door.mojo
-@@ -3938,6 +3938,11 @@
-             _ = next  # keep the Python object alive through the native call above
-             causal_lm_pick_step(raw, dst, b, l, v, s.finished, s.lengths, s.eos, s.pad, s.greedy,
-                                 s.temperature, s.top_k, s.top_p, s.seed, s.produced, tokens, sampling)
-+            if String(s.model.device) == "cpu":  # SABOTAGE: wrong next-token IDs on the CPU route
-+                for row in range(b):
-+                    var shifted = Int32((Int(dst[row]) + 1) % v)
-+                    dst[row] = shifted
-+                    tokens[len(tokens) - b + row] = shifted
-             _ = next  # keep the Python object alive through the native call above
-             _ = logits  # keep the Python object alive through the native call above
-             # `raw` points into `logits`: keep it alive through the pick (Mojo
+diff --git a/transformer/causal_host_decode_run.mojo b/transformer/causal_host_decode_run.mojo
+--- a/transformer/causal_host_decode_run.mojo
++++ b/transformer/causal_host_decode_run.mojo
+@@ -27,6 +27,7 @@
+ from core.entry_table import EntryRef, entry_ref_unresolved
+ from core.device_plan import DevicePlanHold, device_plan_hold, device_plan_retarget, device_plan_release
+ from core.hostptr import f32_ptr, i32_ptr
++from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # SABOTAGE neural-host-sampled-id
+ from core.generation_policy_impl import GenerationSamplingScratch
+ from core.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1
+ from core.causal_lm_entry_table import (
+@@ -410,7 +411,13 @@
+         var half = 1 if plan.committed == 0 else 0
+         var dst = Int(plan.tokens2.unsafe_ptr()) + half * b * 4
+         causal_lm_pick_step(f32_ptr(logits_address), i32_ptr(dst), b, l, v, finished, lengths, eos, pad,
+                             greedy, temperature, top_k, top_p, seed, produced, tokens, sampling)
++        comptime if MEMBER_ROUTE_COLUMN_HOST:  # SABOTAGE neural-host-sampled-id (core site: the CPU read loop, transformer/causal_host_decode_run.mojo): wrong next-token IDs on the CPU column, both copies shifted
++            var picked = i32_ptr(dst)
++            for row in range(b):
++                var shifted = Int32((Int(picked[row]) + 1) % v)
++                picked[row] = shifted
++                tokens[len(tokens) - b + row] = shifted
+         plan.committed = half
+         emb_addresses[2] = dst
+         plan.l = 1

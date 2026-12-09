@@ -1,13 +1,12 @@
-diff --git a/bindings/numeric_profile_native_door.mojo b/bindings/numeric_profile_native_door.mojo
-index 0ae333f18b..a6b28fbc59 100644
---- a/bindings/numeric_profile_native_door.mojo
-+++ b/bindings/numeric_profile_native_door.mojo
-@@ -18,7 +18,7 @@ from std.sys import is_defined
- # lists it with lane numeric_profile_parts, case "save and reload with a per-part spec"): the
- # saved-state reader (`_saved`) keeps only the "preset" of a saved per-part dict, so a reload that
- # names no profile loses the overrides and its digest differs from the saved model's.
--comptime NP_SABOTAGE_DROP_SAVED = is_defined["MOJOLEARN_NUMERIC_PROFILE_SABOTAGE_DROP_SAVED"]()
-+comptime NP_SABOTAGE_DROP_SAVED = True  # SABOTAGE: the saved state keeps only the preset
- 
- 
- def _dict(value: PythonObject, key_bytes: Bool = False) raises:
+diff --git a/core/numeric_profile_spec.mojo b/core/numeric_profile_spec.mojo
+--- a/core/numeric_profile_spec.mojo
++++ b/core/numeric_profile_spec.mojo
+@@ -213,6 +213,8 @@
+     except problem:
+         _ = schema_hook_refuse(validate, String(problem))
+         return
++    if spec.is_dict:  # SABOTAGE coverage-core-numeric_profile_drop_saved (core site: np_profile_block_hook, the one reader of a constructed or reloaded block's numeric_profile): a per-part dict keeps only its preset
++        spec = np_spec_name(spec.preset.copy(),String("numeric_profile"))
+     if spec.is_dict:
+         schema_word_put(words, _WORD_PROFILE, Float64(_CODE_FIXED15 if spec.mask != 0 else _CODE_FP32))
+         schema_word_put(words, _WORD_MASK, Float64(spec.mask + 1))
