@@ -44,6 +44,15 @@ from training.fn_entry_nn2b import nn2b_fn_entry_v1
 from autograd.import_entry_nn2b2 import nn2b2_import_entry_v1
 from transformer.hf_catalog_verify import hf_catalog_verify_v1
 from autograd.session_member import session_member_v2, nn1_gradcheck_entry_v1, nn1_seal_entry_v1
+from core.cast_in import CastIn
+from autograd.seam_nnrt_ids import SEAM_NNRT_SCVI_FIT, SEAM_NNRT_SCVI_INFER
+from autograd.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
+from autograd.scvi_run import scvi_fit_run, scvi_infer_run
+
+comptime _IntListP = MutPointer[List[Int], MutUntrackedOrigin]
+comptime _F64ListP = MutPointer[List[Float64], MutUntrackedOrigin]
+comptime _CastInP = MutPointer[CastIn, MutUntrackedOrigin]
+comptime _CountsP = MutPointer[ScviCounts, MutUntrackedOrigin]
 
 
 def _address_of(entry: NativeDescriptorCall) -> Int:
@@ -122,6 +131,26 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     if seam == SEAM_NNRT_ENTRY:
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _address_of(
             _entry(split_int(pp, np, 1)))
+    elif seam == SEAM_NNRT_SCVI_FIT:
+        # addresses: cfg ints, cfg floats, fit options, counts, batch codes, labels, the caller's ScviFitResult;
+        # ints: warm address, warm count, curve, validation curve (autograd/seam_nnrt_scvi.mojo split form)
+        MutPointer[ScviFitResult, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 6))[] = scvi_fit_run(
+            _IntListP(unsafe_from_address=split_int(aa, na, 0))[],
+            _F64ListP(unsafe_from_address=split_int(aa, na, 1))[],
+            MutPointer[ScviFitOptions, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[],
+            _CountsP(unsafe_from_address=split_int(aa, na, 3))[],
+            _CastInP(unsafe_from_address=split_int(aa, na, 4))[],
+            _CastInP(unsafe_from_address=split_int(aa, na, 5))[],
+            split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4))
+    elif seam == SEAM_NNRT_SCVI_INFER:
+        # addresses: config, inference options, counts, batch codes, labels; ints: params address, dst address
+        scvi_infer_run(
+            MutPointer[ScviConfig, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[],
+            MutPointer[ScviInferOptions, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[],
+            _CountsP(unsafe_from_address=split_int(aa, na, 2))[],
+            _CastInP(unsafe_from_address=split_int(aa, na, 3))[],
+            _CastInP(unsafe_from_address=split_int(aa, na, 4))[],
+            split_int(pp, np, 1), split_int(pp, np, 2))
     else:
         raise split_not_here("nnrt", "seam " + String(seam))
 

@@ -101,12 +101,14 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.cluster_member_words import member_words_take_text
 from core.lm_corpus_files_run import corpus_run_read, corpus_run_write_bytes, corpus_run_mkdirs
-from sequence.exec import HostExec
-from sequence.exec_device import DeviceExec
-from autograd.scvi_model import (
-    ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts, scvi_fit, scvi_infer, scvi_param_count,
+# sub-lane split-stack-nn (round 3 untangle): the typed values from the leaf autograd/scvi_types.mojo, the whole fit
+# and the whole inference through the stack's seam (autograd/seam_nnrt_scvi.mojo: the direct call in the single
+# library, the stack unit in a split build); this member compiles no tape, session or executor
+from autograd.scvi_types import (
+    ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts, scvi_param_count,
     scvi_infer_width, SCVI_LATENT, SCVI_NORMALIZED, SCVI_PREDICTIVE, SCVI_ELBO, SCVI_RECONSTRUCTION, SCVI_MARGINAL_LL,
 )
+from autograd.seam_nnrt_scvi import seam_scvi_fit, seam_scvi_infer
 from autograd.scvi_schema import (
     SCVI_WORDS, SCVI_SETTING_WORDS, SCVI_W_HIDDEN, SCVI_W_LATENT, SCVI_W_LAYERS, SCVI_W_DROPOUT, SCVI_W_DISPERSION,
     SCVI_W_LIKELIHOOD, SCVI_W_LATENT_DIST, SCVI_W_OBSERVED_LIB, SCVI_W_ENCODE_COV, SCVI_W_DEEP_INJECT,
@@ -271,22 +273,20 @@ def _scalars_of(slot: _SlotP):
 # the column's runs (module note THE COLUMN)
 
 
+# `_fit_run` / `_infer_run` moved unchanged to autograd/scvi_run.mojo (`scvi_fit_run` / `scvi_infer_run`), reached
+# through autograd/seam_nnrt_scvi.mojo (sub-lane split-stack-nn): once per fit, once per inference call.
+
+
+@always_inline
 def _fit_run(cfg_ints: List[Int], cfg_floats: List[Float64], opt: ScviFitOptions, x: ScviCounts, batch: CastIn,
              labels: CastIn, warm_addr: Int, warm_count: Int, curve: Int, val_curve: Int) raises -> ScviFitResult:
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return scvi_fit[HostExec](HostExec(), cfg_ints, cfg_floats, opt, x, batch, labels, warm_addr, warm_count,
-                                  curve, val_curve)
-    else:
-        return scvi_fit[DeviceExec](DeviceExec(), cfg_ints, cfg_floats, opt, x, batch, labels, warm_addr, warm_count,
-                                    curve, val_curve)
+    return seam_scvi_fit(cfg_ints, cfg_floats, opt, x, batch, labels, warm_addr, warm_count, curve, val_curve)
 
 
+@always_inline
 def _infer_run(cfg: ScviConfig, io: ScviInferOptions, x: ScviCounts, batch: CastIn, labels: CastIn, params_addr: Int,
                dst: Int) raises:
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        _ = scvi_infer[HostExec](HostExec(), cfg, io, x, batch, labels, params_addr, dst)
-    else:
-        _ = scvi_infer[DeviceExec](DeviceExec(), cfg, io, x, batch, labels, params_addr, dst)
+    seam_scvi_infer(cfg, io, x, batch, labels, params_addr, dst)
 
 
 # ---------------------------------------------------------------------------------------------------------------
