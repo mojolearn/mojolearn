@@ -1,0 +1,25 @@
+{
+  "source": "lane checks-fn (2026-12-09): the old bindings/mojolearn/tests/test_conformal_aci.py rows with no successor (parity-audit-E chunk2, checks-a-owed-remaining.tsv lines 92 93), as shared function cases on the old test's data (y_true 1, 2, 0.5, 3; y_pred zeros). Values: the old literals (window=1 gives the last step [-0.5, 0.5]; gamma=0 keeps alpha at 0.5) with the earlier steps worked in the fixture; refusals: the schema's min / kind texts (core/schema/functions/conformal.json adaptive_conformal_interval) and conformal/fn_entry.mojo.",
+  "cases": [
+    {"function": "conformal.adaptive_conformal_interval", "fixture": "old test_aci_window_and_fixed_level literal (window=1: step 3 is [-0.5, 0.5]): with a window of one residual every step's interval is +-(the last absolute residual) while alpha stays in (0, 1): step 0 has no history (infinite), then |1|, |2|, |0.5|",
+     "values": [{"key": "confidence_level", "kind": "float", "number": 0.5}, {"key": "gamma", "kind": "float", "number": 0.1}, {"key": "window", "kind": "int", "integer": 1}],
+     "arrays": [{"key": "y_true", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 2.0, 0.5, 3.0]}, {"key": "y_pred", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.0, 0.0, 0.0, 0.0]}],
+     "expect": [{"name": "y_pred_intervals", "values": ["-inf", "inf", -1.0, 1.0, -2.0, 2.0, -0.5, 0.5], "tolerance": 0}], "refusal": null},
+    {"function": "conformal.adaptive_conformal_interval", "fixture": "old test_aci_window_and_fixed_level literal: gamma=0 never moves alpha from 1 - confidence_level = 0.5",
+     "values": [{"key": "confidence_level", "kind": "float", "number": 0.5}, {"key": "gamma", "kind": "float", "number": 0.0}],
+     "arrays": [{"key": "y_true", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 2.0, 0.5, 3.0]}, {"key": "y_pred", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.0, 0.0, 0.0, 0.0]}],
+     "expect": [{"name": "alpha", "values": [0.5, 0.5, 0.5, 0.5], "tolerance": 0}], "refusal": null},
+    {"function": "conformal.adaptive_conformal_interval", "fixture": "old test_aci_refusals gamma=-0.1: core/schema/functions/conformal.json gamma min text",
+     "values": [{"key": "gamma", "kind": "float", "number": -0.1}],
+     "arrays": [{"key": "y_true", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 2.0, 0.5, 3.0]}, {"key": "y_pred", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.0, 0.0, 0.0, 0.0]}],
+     "expect": [], "refusal": "ValueError: adaptive_conformal_interval: gamma must be non-negative"},
+    {"function": "conformal.adaptive_conformal_interval", "fixture": "old test_aci_refusals confidence_level=[0.8, 0.9] 'one float': core/schema/functions/conformal.json confidence_level kind_texts (a tuple of numbers)",
+     "values": [{"key": "confidence_level", "kind": "numbers", "tuple": [0.8, 0.9]}],
+     "arrays": [{"key": "y_true", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 2.0, 0.5, 3.0]}, {"key": "y_pred", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.0, 0.0, 0.0, 0.0]}],
+     "expect": [], "refusal": "ValueError: adaptive_conformal_interval: confidence_level must be one float"},
+    {"function": "conformal.adaptive_conformal_interval", "fixture": "old test_aci_refusals 'rows' (three predictions for four steps): conformal/fn_entry.mojo:517 -> :146-150",
+     "values": [],
+     "arrays": [{"key": "y_true", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 2.0, 0.5, 3.0]}, {"key": "y_pred", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.0, 0.0, 0.0]}],
+     "expect": [], "refusal": "ValueError: adaptive_conformal_interval: y_pred has 3 rows for 4 in y_true"}
+  ]
+}
