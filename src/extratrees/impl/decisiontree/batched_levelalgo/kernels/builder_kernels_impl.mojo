@@ -2045,6 +2045,33 @@ def _node_feature_score_body[
                             priv_total[unsafe_offset=cls] += wq
                         if goes_left:
                             priv_left[unsafe_offset=cls] += wq
+        elif MULTI:
+            # audit trees-multi2 (multi-output ExtraTreesRegressor): one fixed-point label sum per target (`labels_q`
+            # rows x `n_out_in`, each target at its own scale), WEIGHTED the row's weight units in slot `n_out_in`
+            var rno = Int(n_out_in)
+            for o in range(rno):  # small-loop(the targets of one row)
+                var tq = labels_q[unsafe_offset=row * rno + o]
+                comptime if WIDE:
+                    if counts_total:
+                        _ = Atomic.fetch_add(out_acc_total.unsafe_offset(slot * n_acc + o), tq)
+                    if goes_left:
+                        _ = Atomic.fetch_add(out_acc_left.unsafe_offset(slot * n_acc + o), tq)
+                else:
+                    if counts_total:
+                        priv_total[unsafe_offset=o] += tq
+                    if goes_left:
+                        priv_left[unsafe_offset=o] += tq
+            comptime if WEIGHTED:
+                comptime if WIDE:
+                    if counts_total:
+                        _ = Atomic.fetch_add(out_acc_total.unsafe_offset(slot * n_acc + rno), wq)
+                    if goes_left:
+                        _ = Atomic.fetch_add(out_acc_left.unsafe_offset(slot * n_acc + rno), wq)
+                else:
+                    if counts_total:
+                        priv_total[unsafe_offset=rno] += wq
+                    if goes_left:
+                        priv_left[unsafe_offset=rno] += wq
         elif CLASSIFICATION:
             if lab >= 0 and lab < n_acc:
                 comptime if SHARED_COUNTS:
@@ -2324,6 +2351,69 @@ def node_feature_score_multi_kernel[
     )
 
 
+def node_feature_score_multi_reg_kernel[
+    TPB: Int, MAX_ACC: Int, WEIGHTED: Bool, WIDE: Bool = False
+](
+    out_n_left: MutPointer[Int32, MutAnyOrigin],
+    out_n_total: MutPointer[Int32, MutAnyOrigin],
+    out_acc_left: MutPointer[Int32, MutAnyOrigin],
+    out_acc_total: MutPointer[Int32, MutAnyOrigin],
+    out_n_blocks: MutPointer[Int32, MutAnyOrigin],
+    in_min: MutPointer[Float32, MutAnyOrigin],
+    in_max: MutPointer[Float32, MutAnyOrigin],
+    in_n_missing: MutPointer[Int32, MutAnyOrigin],
+    data: MutPointer[Float32, MutAnyOrigin],
+    row_ids: MutPointer[Int32, MutAnyOrigin],
+    labels_q: MutPointer[Int32, MutAnyOrigin],
+    work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
+    workload_info: MutPointer[WorkloadInfo, MutAnyOrigin],
+    colids: MutPointer[Int32, MutAnyOrigin],
+    tree_ids: MutPointer[Int32, MutAnyOrigin],
+    m_in: Int32,
+    n_sampled_cols_in: Int32,
+    n_acc_in: Int32,
+    seed: UInt64,
+    sabotage_in: Int32,
+    n_cols_in: Int32,
+    row_w: MutPointer[Int32, MutAnyOrigin],
+    out_threshold: MutPointer[Float32, MutAnyOrigin],
+    n_out_in: Int32,
+):
+    """The MULTI-OUTPUT regression score pass (audit trees-multi2, the multi-output ExtraTreesRegressor):
+    `_node_feature_score_body` with MULTI on and CLASSIFICATION off, `labels_q` the rows x `n_out_in` fixed-point
+    labels, `n_acc_in` = `n_out_in` (+1 WEIGHTED: the weight units) accumulators a cell; WIDE a cell of more than
+    `MAX_ACC`, added to the global cell words. Column-major X (the single-output tiled regression kernels are not
+    used for several targets: their one-accumulator tile is the single-output form). Launched only for a
+    multi-output regressor fit; the single-output kernels are untouched."""
+    _node_feature_score_body[TPB, MAX_ACC, False, False, WEIGHTED, True, WIDE](
+        out_n_left,
+        out_n_total,
+        out_acc_left,
+        out_acc_total,
+        out_n_blocks,
+        in_min,
+        in_max,
+        in_n_missing,
+        data,
+        row_ids,
+        labels_q,
+        work_items,
+        workload_info,
+        colids,
+        tree_ids,
+        m_in,
+        n_sampled_cols_in,
+        n_acc_in,
+        seed,
+        sabotage_in,
+        n_cols_in,
+        row_w,
+        out_threshold,
+        n_out_in,
+        Int32(1),
+    )
+
+
 def node_feature_score_weighted_reg_kernel[
     TPB: Int, MAX_ACC: Int, ROW_MAJOR: Bool = False
 ](
@@ -2591,6 +2681,13 @@ def _node_feature_score_finalize_body[
     common denominator WL WR is the single-output one), shifted by `classification_key_shift_multi` so the Int64
     bound holds with the outputs' sum. MULTI False: the statements below are those every kernel ran.
 
+    MULTI regression (audit trees-multi2, the multi-output ExtraTreesRegressor; `n_out_in` targets): the cell holds
+    one fixed-point label sum per target (each target at its own scale) and, WEIGHTED, the weight units in the last
+    slot (`n_acc_in` = targets + 1). The row-count rejection above, then WEIGHTED the side test on the weight units;
+    a cell left is SCORED with no rational: the candidate pass forms the key from the mean over the targets of each
+    target's gain brought to its own units (`multi_reg_gain_per_split`, the float key, DEVIATION 459's form), since
+    the targets' fixed-point sums are at different scales and no one Int64 rational spans them.
+
     WEIGHTED (classification, lane sk-kernels): the class accumulators hold
     fixed-point weight units, so the score's left / right sizes are their
     sums (WL, WR) and the node-uniform shift is taken over the node's total
@@ -2663,6 +2760,30 @@ def _node_feature_score_finalize_body[
             out_status[unsafe_offset=slot] = (
                 SCORE_STATUS_REJECTED_MIN_SAMPLES_LEAF
             )
+            slot += stride
+            continue
+
+        comptime if MULTI and not CLASSIFICATION:
+            # audit trees-multi2 (multi-output ExtraTreesRegressor, docstring): WEIGHTED the side test on the weight
+            # units in the cell's last slot; the key is the candidate pass's (the mean over the targets of each
+            # target's gain in its own units, `multi_reg_gain_per_split`), so no rational is formed here
+            comptime if WEIGHTED:
+                var mw_slot = n_acc - 1
+                var mw_total = Int64(Int(out_acc_total[unsafe_offset = slot * n_acc + mw_slot]))
+                var mw_left = Int64(Int(out_acc_left[unsafe_offset = slot * n_acc + mw_slot]))
+                var mw_right = mw_total - mw_left
+                if (
+                    mw_left <= Int64(0)
+                    or mw_right <= Int64(0)
+                    or mw_left < min_weight_units
+                    or mw_right < min_weight_units
+                ):
+                    out_status[unsafe_offset=slot] = SCORE_STATUS_REJECTED_MIN_SAMPLES_LEAF
+                    slot += stride
+                    continue
+            out_status[unsafe_offset=slot] = SCORE_STATUS_SCORED
+            out_gini_num[unsafe_offset=slot] = Int64(0)
+            out_gini_den[unsafe_offset=slot] = Int64(0)
             slot += stride
             continue
 
@@ -2935,6 +3056,60 @@ def node_feature_score_finalize_multi_kernel[MAX_ACC: Int, WEIGHTED: Bool](
         min_weight_units,
         n_out_in,
         stride_in,
+    )
+
+
+def node_feature_score_finalize_multi_reg_kernel[MAX_ACC: Int, WEIGHTED: Bool](
+    out_status: MutPointer[Int32, MutAnyOrigin],
+    out_threshold: MutPointer[Float32, MutAnyOrigin],
+    out_gini_num: MutPointer[Int64, MutAnyOrigin],
+    out_gini_den: MutPointer[Int64, MutAnyOrigin],
+    out_n_left: MutPointer[Int32, MutAnyOrigin],
+    out_n_total: MutPointer[Int32, MutAnyOrigin],
+    out_acc_left: MutPointer[Int32, MutAnyOrigin],
+    out_acc_total: MutPointer[Int32, MutAnyOrigin],
+    in_min: MutPointer[Float32, MutAnyOrigin],
+    in_max: MutPointer[Float32, MutAnyOrigin],
+    in_n_missing: MutPointer[Int32, MutAnyOrigin],
+    work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
+    colids: MutPointer[Int32, MutAnyOrigin],
+    tree_ids: MutPointer[Int32, MutAnyOrigin],
+    n_cells_in: Int32,
+    n_sampled_cols_in: Int32,
+    n_acc_in: Int32,
+    seed: UInt64,
+    min_samples_leaf_in: Int32,
+    sabotage_in: Int32,
+    min_weight_units: Int64,
+    n_out_in: Int32,
+):
+    """The MULTI-OUTPUT regression finalize pass (audit trees-multi2, the multi-output ExtraTreesRegressor;
+    `_node_feature_score_finalize_body`'s MULTI regression arm, WEIGHTED over the weight units in the cell's last
+    slot). Launched only for a multi-output regressor fit."""
+    _node_feature_score_finalize_body[MAX_ACC, False, WEIGHTED, True](
+        out_status,
+        out_threshold,
+        out_gini_num,
+        out_gini_den,
+        out_n_left,
+        out_n_total,
+        out_acc_left,
+        out_acc_total,
+        in_min,
+        in_max,
+        in_n_missing,
+        work_items,
+        colids,
+        tree_ids,
+        n_cells_in,
+        n_sampled_cols_in,
+        n_acc_in,
+        seed,
+        min_samples_leaf_in,
+        sabotage_in,
+        min_weight_units,
+        n_out_in,
+        Int32(1),
     )
 
 
@@ -3500,6 +3675,89 @@ def _leaf_multi_wide_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
         c += TPB
     if tid == 0:
         out_visit[unsafe_offset=node_id] = LEAF_VISIT_PUBLISHED
+
+
+@always_inline
+def _leaf_multi_reg_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
+    out_leaves: MutPointer[Float32, MutAnyOrigin],
+    out_visit: MutPointer[Int32, MutAnyOrigin],
+    nodes: MutPointer[SparseTreeNode[DType.float32], MutAnyOrigin],
+    instance_ranges: MutPointer[InstanceRange, MutAnyOrigin],
+    row_ids: MutPointer[Int32, MutAnyOrigin],
+    labels_q: MutPointer[Int32, MutAnyOrigin],
+    num_outputs_in: Int32,
+    row_w: MutPointer[Int32, MutAnyOrigin],
+    tscales: MutPointer[Float32, MutAnyOrigin],
+):
+    """The multi-output REGRESSION leaf (audit trees-multi2, the multi-output ExtraTreesRegressor; the single-output
+    regression leaf of `_leaf_single_body`, target by target): one block a node; the leaf's divisor (its rows, or
+    WEIGHTED its weight units W) by one block sum; then each thread owns targets `o = tid, tid + TPB, ...` and sums
+    the leaf's fixed-point labels of target o (`labels_q[row * t + o]`, Int32, the single-output tally's integer),
+    the value `ftz(Float32(Z) / Float32(divisor) * inv_o)` with `inv_o` = `tscales[t + o]`, the target's own leaf
+    scale (the single-output leaf's `inv_scale`), and 0 for a weighted leaf holding no weight. Integer sums: no order
+    can move a bit."""
+    var node_id = Int(block_idx.x)
+    var tid = Int(thread_idx.x)
+    var t = Int(num_outputs_in)
+    comptime if zero_fill:
+        if tid == 0:
+            out_visit[unsafe_offset=node_id] = LEAF_VISIT_NONE
+        var z = tid
+        while z < t:  # the node's values, one thread each
+            out_leaves[unsafe_offset = node_id * t + z] = Float32(0.0)
+            z += TPB
+    if t < 1:
+        return
+    if nodes[unsafe_offset=node_id].left_child_id != NODE_IS_LEAF:
+        if tid == 0:
+            out_visit[unsafe_offset=node_id] = LEAF_VISIT_INTERNAL
+        return
+    var begin = Int(instance_ranges[unsafe_offset=node_id].begin)
+    var count = Int(instance_ranges[unsafe_offset=node_id].count)
+    var mine = Int32(0)
+    var i = begin + tid
+    while i < begin + count:
+        comptime if WEIGHTED:
+            mine += row_w[unsafe_offset=Int(row_ids[unsafe_offset=i])]
+        else:
+            mine += Int32(1)
+        i += TPB
+    var den = block_sum[block_size=TPB](mine)
+    barrier()
+    var base = node_id * t
+    var o = tid
+    while o < t:
+        var zsum = Int32(0)
+        for j in range(begin, begin + count):  # native data loop (the leaf's rows, for this thread's target)
+            zsum += labels_q[unsafe_offset=Int(row_ids[unsafe_offset=j]) * t + o]
+        var value = Float32(0.0)
+        comptime if WEIGHTED:
+            if den != Int32(0):
+                value = ftz(Float32(Int(zsum)) / Float32(Int(den)) * tscales[unsafe_offset=t + o])
+        else:
+            value = ftz(Float32(Int(zsum)) / Float32(Int(den)) * tscales[unsafe_offset=t + o])
+        out_leaves[unsafe_offset = base + o] = value
+        o += TPB
+    if tid == 0:
+        out_visit[unsafe_offset=node_id] = LEAF_VISIT_PUBLISHED
+
+
+def leaf_multi_reg_kernel[TPB: Int, WEIGHTED: Bool, zero_fill: Bool = False](
+    out_leaves: MutPointer[Float32, MutAnyOrigin],
+    out_visit: MutPointer[Int32, MutAnyOrigin],
+    nodes: MutPointer[SparseTreeNode[DType.float32], MutAnyOrigin],
+    instance_ranges: MutPointer[InstanceRange, MutAnyOrigin],
+    row_ids: MutPointer[Int32, MutAnyOrigin],
+    labels_q: MutPointer[Int32, MutAnyOrigin],
+    num_outputs_in: Int32,
+    row_w: MutPointer[Int32, MutAnyOrigin],
+    tscales: MutPointer[Float32, MutAnyOrigin],
+):
+    """The MULTI-OUTPUT regression leaf pass (audit trees-multi2; `_leaf_multi_reg_body`). Launched only for a
+    multi-output regressor fit."""
+    _leaf_multi_reg_body[TPB, zero_fill, WEIGHTED](
+        out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, row_w, tscales,
+    )
 
 
 @always_inline

@@ -136,6 +136,7 @@ from extratrees.impl.randomforest.randomforest import (
     fold_min_weight_count,
     fit_regression_device,
     fit_regression_device_f32,
+    fit_regression_device_multi,
 )
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
@@ -808,6 +809,56 @@ def fit_extra_trees_regressor_device(
         ),
         x_dev_rows=x_dev_rows,
         y_dev=y_dev,  # lane vdf2-tail2: the labels on the device (XF_FIT_ROWS)
+    )
+    var bound = depth_cap_bound(forest, plan)
+    return FitResult(forest^, plan, bound)
+
+
+def fit_extra_trees_regressor_device_multi(
+    ctx: DeviceContext,
+    x_col_major: List[Float32],
+    y_addr: Int,
+    n_rows: Int32,
+    n_features: Int32,
+    n_targets: Int32,
+    config: ExtraTreesConfig,
+    x_addr: Int = 0,
+    x_row_major: Bool = False,
+    tree_start: Int = 0,
+    weights_addr: Int = 0,
+) raises -> FitResult:
+    """audit trees-multi2: `ExtraTreesRegressor.fit` on a y of shape (n_samples, n_targets), n_targets >= 2, with the
+    split search on the GPU: `fit_extra_trees_regressor_device`'s plan (from the kept rows of a weighted fit without
+    bootstrap) and `fit_regression_device_multi` (each target at its own fixed-point scale; the split by the mean over
+    the targets of each target's gain, scikit-learn's multi-output criterion; one mean per target a leaf). `y_addr`
+    the host float32 targets rows x targets, row-major, borrowed through this call."""
+    var plan_rows = n_rows
+    if weights_addr != 0 and not config.bootstrap:
+        var kept = device_count_nonzero_weights(ctx, weights_addr, Int(n_rows))
+        if kept > 0:
+            plan_rows = Int32(kept)
+    var plan = regressor_plan(
+        config, plan_rows, n_features, fold_min_weight=weights_addr == 0
+    )
+    var forest = fit_regression_device_multi(
+        ctx,
+        x_col_major,
+        y_addr,
+        n_rows,
+        n_features,
+        n_targets,
+        plan.params,
+        plan.n_trees,
+        config.random_state,
+        plan.bootstrap,
+        plan.n_sampled_rows,
+        x_addr=x_addr,
+        x_row_major=x_row_major,
+        tree_start=tree_start,
+        weights_addr=weights_addr,
+        min_weight_fraction=(
+            config.min_weight_fraction_leaf if weights_addr != 0 else 0.0
+        ),
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)

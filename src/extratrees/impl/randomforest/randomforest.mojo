@@ -96,6 +96,7 @@ from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     upload_dataset_labels_f32,
     upload_dataset_codes_i32,
     upload_dataset_codes_multi,
+    upload_dataset_targets_multi,
     upload_dataset_labels_quantized,
     upload_dataset_labels_quantized_weighted,
 )
@@ -580,6 +581,57 @@ def fit_regression_device_f32(
     var loop_start = fit_loop_start()
     forest.trees = train_forest_regression_device(
         ctx, dataset, scale, tree_params, tree_ids, seed,
+        bootstrap=bootstrap, n_sampled_rows=n_sampled,
+    )
+    forest.fit_loop = fit_loop_stop(loop_start, Int(n_trees))
+    forest.n_trees = n_trees
+    return forest^
+
+
+def fit_regression_device_multi(
+    ctx: DeviceContext,
+    x_col_major: List[Float32],
+    y_addr: Int,
+    n_rows: Int32,
+    n_cols: Int32,
+    n_targets: Int32,
+    params: DecisionTreeParams,
+    n_trees: Int32,
+    seed: UInt64,
+    bootstrap: Bool = BOOTSTRAP_DEFAULT,
+    n_sampled_rows: Int32 = 0,
+    x_addr: Int = 0,
+    x_row_major: Bool = False,
+    tree_start: Int = 0,
+    weights_addr: Int = 0,
+    min_weight_fraction: Float64 = 0.0,
+) raises -> Forest:
+    """audit trees-multi2: `fit_regression_device_f32` for a MULTI-OUTPUT regressor (`n_targets` >= 2; `y_addr` the
+    host float32 targets rows x targets, row-major, borrowed through this call): the dataset from
+    `upload_dataset_targets_multi` (each target quantized at its own scale on the device), the same merged-frontier
+    trainer, whose score, finalize, candidate and leaf passes take their multi-output arms on `dataset.n_outputs`,
+    and a forest of `n_targets` leaf values a node. The leaf scales are the dataset's (`d_tscales`), so the trainer's
+    one `scale` argument is unread (1.0)."""
+    if tree_start < 0 or tree_start + Int(n_trees) > 2147483647:
+        raise Error("invalid global tree range")
+    error_checking(n_rows, n_cols, n_trees)
+    validity_check(params)
+    var tree_params = params
+    var dataset = upload_dataset_targets_multi(
+        ctx, x_col_major, y_addr, n_rows, n_cols, n_targets, weights_addr, min_weight_fraction,
+        drop_zero_rows=not bootstrap, x_addr=x_addr, x_row_major=x_row_major,
+    )
+    var n_sampled = resolve_n_sampled_rows(dataset.n_rows, bootstrap, n_sampled_rows)
+    if weights_addr != 0 and not dataset.weighted:
+        fold_min_weight_count(tree_params, min_weight_fraction, Int(n_sampled))
+    var tree_ids = List[Int32]()
+    for tree_id in range(Int(n_trees)):  # small-loop(n_trees: forest member tree ids): one id per tree, launch parameter list
+        tree_ids.append(Int32(tree_start + tree_id))
+    var forest = Forest(n_targets)
+    ctx.synchronize()
+    var loop_start = fit_loop_start()
+    forest.trees = train_forest_regression_device(
+        ctx, dataset, Float64(1.0), tree_params, tree_ids, seed,
         bootstrap=bootstrap, n_sampled_rows=n_sampled,
     )
     forest.fit_loop = fit_loop_stop(loop_start, Int(n_trees))

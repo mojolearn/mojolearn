@@ -91,6 +91,10 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels_impl
     node_feature_score_finalize_multi_kernel,
     leaf_multi_kernel,
     classification_key_shift_multi,
+    # audit trees-multi2: the multi-output regressor's passes
+    node_feature_score_multi_reg_kernel,
+    node_feature_score_finalize_multi_reg_kernel,
+    leaf_multi_reg_kernel,
 )
 from std.time import perf_counter_ns
 from ensemble.forest_multi_output import MULTI_OUTPUT_PLANES_MAX
@@ -1962,6 +1966,147 @@ def multi_gain_per_split(
 
 
 @always_inline
+def multi_reg_gain_per_split(
+    acc_left: MutPointer[Int32, MutAnyOrigin],
+    acc_total: MutPointer[Int32, MutAnyOrigin],
+    base: Int,
+    n_out: Int,
+    len_in: Int32,
+    n_left_in: Int32,
+    min_samples_leaf: Int32,
+    criterion: Int32,
+    tscales: MutPointer[Float32, MutAnyOrigin],
+) -> Float32:
+    """A MULTI-OUTPUT REGRESSION cell's gain (audit trees-multi2, the multi-output ExtraTreesRegressor; scikit-learn's
+    multi-output criterion, the mean over the targets of each target's impurity decrease): target o's single-output
+    gain over its fixed-point label sums at `base + o` with the node's row (or weight-unit) totals (`gain_per_split`
+    with one class for squared error, `regression_deviance_gain` for Poisson / Gamma / inverse Gaussian), brought to
+    the target's own units by its label scale `s_o` (a power of two, `tscales[o]` = 1 / s_o, so each product is
+    exact): squared error divides by s_o^2, Poisson by s_o, Gamma is scale-free, inverse Gaussian multiplies by s_o
+    (`regression_deviance_gain`'s docstring: the scaled gains are those positive multiples of the unscaled ones).
+    The targets' gains are then summed in target order 0 .. n_out - 1 through `ftz` and divided by `n_out` through
+    `ftz`; a cell any target rejects (`MIN_FINITE`) is rejected. A factor common to every target (the weight scale
+    of a weighted fit) is left in: it moves no ranking. ONE body for the device candidate pass and the host column
+    (`_exact_candidate`)."""
+    var deviance = criterion == CRITERION_POISSON or criterion == CRITERION_GAMMA or (
+        criterion == CRITERION_INVERSE_GAUSSIAN
+    )
+    var total = Float32(0.0)
+    for o in range(n_out):  # small-loop(the targets: the fixed fold order)
+        var inv = tscales[unsafe_offset=o]
+        var g: Float32
+        if deviance:
+            g = regression_deviance_gain(
+                acc_left[unsafe_offset=base + o], acc_total[unsafe_offset=base + o], n_left_in, len_in, criterion
+            )
+            if g == Float32.MIN_FINITE or g == -Float32.MAX_FINITE:
+                return Float32.MIN_FINITE
+            if criterion == CRITERION_POISSON:
+                g = ftz(g * inv)
+            elif criterion == CRITERION_INVERSE_GAUSSIAN:
+                g = ftz(g / inv)
+        else:
+            g = gain_per_split(acc_left, acc_total, base + o, 1, len_in, n_left_in, min_samples_leaf)
+            if g == Float32.MIN_FINITE or g == -Float32.MAX_FINITE:
+                return Float32.MIN_FINITE
+            g = ftz(ftz(g * inv) * inv)
+        total = ftz(total + g)
+    return ftz(total / Float32(n_out))
+
+
+@always_inline
+def _score_to_candidate_multi_reg_body[WEIGHTED: Bool](
+    cand_quesval: MutPointer[Float32, MutAnyOrigin],
+    cand_colid: MutPointer[Int32, MutAnyOrigin],
+    cand_metric: MutPointer[Float32, MutAnyOrigin],
+    cand_nleft: MutPointer[Int32, MutAnyOrigin],
+    cand_num: MutPointer[Int64, MutAnyOrigin],
+    cand_den: MutPointer[Int64, MutAnyOrigin],
+    cand_valid: MutPointer[Int32, MutAnyOrigin],
+    in_status: MutPointer[Int32, MutAnyOrigin],
+    in_threshold: MutPointer[Float32, MutAnyOrigin],
+    in_n_left: MutPointer[Int32, MutAnyOrigin],
+    in_n_total: MutPointer[Int32, MutAnyOrigin],
+    in_acc_left: MutPointer[Int32, MutAnyOrigin],
+    in_acc_total: MutPointer[Int32, MutAnyOrigin],
+    colids: MutPointer[Int32, MutAnyOrigin],
+    n_cells_in: Int32,
+    n_acc_in: Int32,
+    min_samples_leaf_in: Int32,
+    criterion_in: Int32,
+    n_out_in: Int32,
+    tscales: MutPointer[Float32, MutAnyOrigin],
+):
+    """`_score_to_candidate_body` for a MULTI-OUTPUT regressor's cells (audit trees-multi2): the metric is
+    `multi_reg_gain_per_split` over the cell's `n_out_in` target sums (WEIGHTED: the weight units in the cell's last
+    slot stand where the row counts stood, and the count test is passed 0 as the single-output weighted regressor's),
+    and it is also the key, `float_gain_key(metric)` over 1 (DEVIATION 459's form)."""
+    var n_cells = Int(n_cells_in)
+    var n_acc = Int(n_acc_in)
+    var no = Int(n_out_in)
+    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var step = Int(grid_dim.x) * Int(block_dim.x)
+    while idx < n_cells:
+        if in_status[unsafe_offset=idx] == SCORE_STATUS_SCORED:
+            cand_quesval[unsafe_offset=idx] = in_threshold[unsafe_offset=idx]
+            cand_colid[unsafe_offset=idx] = colids[unsafe_offset=idx]
+            cand_nleft[unsafe_offset=idx] = in_n_left[unsafe_offset=idx]
+            var g_len = in_n_total[unsafe_offset=idx]
+            var g_left = in_n_left[unsafe_offset=idx]
+            var g_msl = min_samples_leaf_in
+            comptime if WEIGHTED:
+                g_len = in_acc_total[unsafe_offset=idx * n_acc + no]
+                g_left = in_acc_left[unsafe_offset=idx * n_acc + no]
+                g_msl = Int32(0)
+            var g = multi_reg_gain_per_split(in_acc_left, in_acc_total, idx * n_acc, no, g_len, g_left, g_msl,
+                                             criterion_in, tscales)
+            cand_metric[unsafe_offset=idx] = g
+            cand_num[unsafe_offset=idx] = float_gain_key(g)
+            cand_den[unsafe_offset=idx] = Int64(1)
+            cand_valid[unsafe_offset=idx] = Int32(1)
+        else:
+            cand_quesval[unsafe_offset=idx] = Float32.MIN_FINITE
+            cand_colid[unsafe_offset=idx] = Int32(-1)
+            cand_metric[unsafe_offset=idx] = Float32.MIN_FINITE
+            cand_nleft[unsafe_offset=idx] = Int32(0)
+            cand_num[unsafe_offset=idx] = Int64(0)
+            cand_den[unsafe_offset=idx] = Int64(0)
+            cand_valid[unsafe_offset=idx] = Int32(0)
+        idx += step
+
+
+def score_to_candidate_multi_reg_kernel[WEIGHTED: Bool](
+    cand_quesval: MutPointer[Float32, MutAnyOrigin],
+    cand_colid: MutPointer[Int32, MutAnyOrigin],
+    cand_metric: MutPointer[Float32, MutAnyOrigin],
+    cand_nleft: MutPointer[Int32, MutAnyOrigin],
+    cand_num: MutPointer[Int64, MutAnyOrigin],
+    cand_den: MutPointer[Int64, MutAnyOrigin],
+    cand_valid: MutPointer[Int32, MutAnyOrigin],
+    in_status: MutPointer[Int32, MutAnyOrigin],
+    in_threshold: MutPointer[Float32, MutAnyOrigin],
+    in_n_left: MutPointer[Int32, MutAnyOrigin],
+    in_n_total: MutPointer[Int32, MutAnyOrigin],
+    in_acc_left: MutPointer[Int32, MutAnyOrigin],
+    in_acc_total: MutPointer[Int32, MutAnyOrigin],
+    colids: MutPointer[Int32, MutAnyOrigin],
+    n_cells_in: Int32,
+    n_acc_in: Int32,
+    min_samples_leaf_in: Int32,
+    criterion_in: Int32,
+    n_out_in: Int32,
+    tscales: MutPointer[Float32, MutAnyOrigin],
+):
+    """The MULTI-OUTPUT regression candidate pass (audit trees-multi2; `_score_to_candidate_multi_reg_body`).
+    Launched only for a multi-output regressor fit."""
+    _score_to_candidate_multi_reg_body[WEIGHTED](
+        cand_quesval, cand_colid, cand_metric, cand_nleft, cand_num, cand_den, cand_valid, in_status, in_threshold,
+        in_n_left, in_n_total, in_acc_left, in_acc_total, colids, n_cells_in, n_acc_in, min_samples_leaf_in,
+        criterion_in, n_out_in, tscales,
+    )
+
+
+@always_inline
 def _score_to_candidate_multi_body[WEIGHTED: Bool](
     cand_quesval: MutPointer[Float32, MutAnyOrigin],
     cand_colid: MutPointer[Int32, MutAnyOrigin],
@@ -2735,6 +2880,11 @@ struct DeviceDataset(Movable):
     var stride: Int32
     """lane trees-multi2: the classes of each output's accumulator block (the largest class count; `n_classes` for a
     one-output fit)."""
+    var d_tscales: DeviceBuffer[DType.float32]
+    """audit trees-multi2: a multi-output REGRESSOR's per-target scales, 2 x `n_outputs` Float32 words: `1 / s_o` (the
+    power of two target o's labels are quantized at, read by the candidate pass, `multi_reg_gain_per_split`), then
+    the target's leaf scale (the single-output leaf's `inv_scale`, `_leaf_multi_reg_body`). One word, unread, for
+    every other fit."""
 
     @always_inline
     def bins_active(self) -> Bool:
@@ -3080,7 +3230,7 @@ def upload_dataset(
     return DeviceDataset(
         d_data^, d_labels^, n_rows, n_cols, n_classes, d_data_rm^, False,
         d_bins_rm^, d_quant^, d_nbins^, False, d_weights^, False, Int64(0),
-        Float64(1.0), Int32(1), n_classes,
+        Float64(1.0), Int32(1), n_classes, ctx.enqueue_create_buffer[DType.float32](1),
     )
 
 
@@ -3461,7 +3611,15 @@ def quantize_labels_device_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_rows):
         return
-    var bits = bitcast[DType.uint32](y[unsafe_offset=i])
+    out_q[unsafe_offset=i] = quantize_label_word(y[unsafe_offset=i], Int(scale_exp))
+
+
+@always_inline
+def quantize_label_word(v: Float32, scale_exp: Int) -> Int32:
+    """The one body of `quantize_labels_device_kernel` (audit trees-multi2: moved out of the kernel unchanged so the
+    multi-output regressor's per-target quantization, on the device and on the host column, runs the same
+    statements): `quantize(Float64(v) * 2^scale_exp)` in integers, truncation toward zero, sign applied after."""
+    var bits = bitcast[DType.uint32](v)
     var e = Int((bits >> UInt32(23)) & UInt32(0xFF))
     var sig = Int64(Int(bits & UInt32(0x7FFFFF)))
     if e == 0:
@@ -3480,7 +3638,178 @@ def quantize_labels_device_kernel(
         q = sig >> Int64(-sh)
     if (bits >> UInt32(31)) != UInt32(0):
         q = -q
-    out_q[unsafe_offset=i] = q.cast[DType.int32]()
+    return q.cast[DType.int32]()
+
+
+def et_targets_columns_kernel[WEIGHTED: Bool](
+    out_z: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    w: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    t_in: Int32,
+):
+    """audit trees-multi2: a multi-output regressor's targets (`y` rows x t, row-major) as t contiguous columns
+    (`out_z[o * n + i]`), WEIGHTED each `et_weighted_label(w[i], y[i * t + o])` (the single-output weighted
+    regressor's one body); one thread a word. Each column is then one span for the blocked magnitude sum
+    (`device_abs_sum_blocked`) the target's scale is chosen from, as a single-output fit's is."""
+    var g = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var n = Int(n_in)
+    var t = Int(t_in)
+    if g >= n * t:
+        return
+    var o = g // n
+    var i = g - o * n
+    var v = y[unsafe_offset=i * t + o]
+    comptime if WEIGHTED:
+        v = et_weighted_label(w[unsafe_offset=i], v)
+    out_z[unsafe_offset=g] = v
+
+
+def quantize_target_column_kernel(
+    out_q: MutPointer[Int32, MutAnyOrigin],
+    z: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    t_in: Int32,
+    o_in: Int32,
+    scale_exp: Int32,
+):
+    """audit trees-multi2: target `o_in`'s column `z` (n words) quantized at `2^scale_exp` into the row-major
+    rows x t labels (`out_q[i * t + o]`), `quantize_label_word` (the single-output kernel's body); one thread a row."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    out_q[unsafe_offset=i * Int(t_in) + Int(o_in)] = quantize_label_word(z[unsafe_offset=i], Int(scale_exp))
+
+
+def et_gather_f32_rows_kernel(
+    dst: MutPointer[Float32, MutAnyOrigin],
+    src: MutPointer[Float32, MutAnyOrigin],
+    rows: MutPointer[Int32, MutAnyOrigin],
+    kept: Int32,
+    width: Int32,
+):
+    """audit trees-multi2: `et_gather_label_rows_kernel` for float32 words: the kept rows' `width` targets (rows x
+    width, row-major) gathered row by row; one thread a word."""
+    var g = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var w = Int(width)
+    if g >= Int(kept) * w:
+        return
+    var i = g // w
+    var o = g - i * w
+    dst[unsafe_offset=g] = src[unsafe_offset=Int(rows[unsafe_offset=i]) * w + o]
+
+
+def upload_dataset_targets_multi(
+    ctx: DeviceContext,
+    x_col_major: List[Float32],
+    y_addr: Int,
+    n_rows: Int32,
+    n_cols: Int32,
+    n_targets: Int32,
+    weights_addr: Int,
+    min_weight_fraction: Float64,
+    drop_zero_rows: Bool,
+    x_addr: Int = 0,
+    x_row_major: Bool = False,
+) raises -> DeviceDataset:
+    """audit trees-multi2: a MULTI-OUTPUT regressor's dataset (`upload_dataset_labels_quantized_weighted` target by
+    target). X as `upload_dataset` puts it; `y_addr` the caller's host float32 targets, `n_rows` x `n_targets`
+    row-major, borrowed through this call; `weights_addr` (0: none) the per-row weights. On the device: the
+    zero-weight drop (`drop_zero_rows`, the caller passes `not bootstrap`), the weights' check and quantization
+    (`set_row_weights_device`, all 1.0 an unweighted fit), each target's `z` (`et_weighted_label`, or y itself) as
+    one column, then per target its scale `choose_scale(sum |z_o|, n)` from the blocked device sum (one word back:
+    the targets are a driver loop, a few per fit) and its labels quantized into the row-major rows x t plane. Every
+    target keeps its own scale (a common one would truncate a small-valued target next to a large one). The scales go
+    to `d_tscales`: `1 / s_o` for the candidate pass, then the leaf scale (`1 / s_o`, or weighted
+    `1 / weighted_label_scale_ratio(s_o, weight scale)`), the single-output fit's `inv_scale` per target."""
+    var t = Int(n_targets)
+    if y_addr == 0:
+        raise Error("multi-output targets: null float32 buffer address")
+    if t < 2:
+        raise Error("a multi-output ExtraTrees regressor fit needs two or more targets")
+    if t > ET_MULTI_MAX_ACC:
+        raise Error(
+            "the ExtraTrees builder holds at most " + String(ET_MULTI_MAX_ACC) + " target sums a cell; the fit has "
+            + String(t) + " targets"
+        )
+    var dataset = upload_dataset(
+        ctx, x_col_major, List[Int32](), n_rows, n_cols, 1,
+        x_addr=x_addr, x_row_major=x_row_major, labels_on_device=True,
+    )
+    var n = Int(n_rows)
+    var d_y = ctx.enqueue_create_buffer[DType.float32](max(n * t, 1))
+    var d_w = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+    ctx.synchronize()
+    if n > 0:
+        ctx.enqueue_copy(dst_buf=d_y, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_addr))
+    var has_w = weights_addr != 0 and n > 0
+    if has_w:
+        ctx.enqueue_copy(
+            dst_buf=d_w, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=weights_addr)
+        )
+    if drop_zero_rows and has_w:
+        var rows = ctx.enqueue_create_buffer[DType.int32](n)
+        var kept = device_nonzero_weight_rows(ctx, d_w, n, rows)
+        if kept > 0 and kept < n:
+            var cy = ctx.enqueue_create_buffer[DType.float32](kept * t)
+            ctx.enqueue_function[et_gather_f32_rows_kernel](
+                cy.unsafe_ptr(), d_y.unsafe_ptr(), rows.unsafe_ptr(), Int32(kept), Int32(t),
+                grid_dim=ceildiv(kept * t, 256), block_dim=256,
+            )
+            var cw = device_gather_rows[DType.float32](ctx, d_w, rows, kept)
+            dataset.keep_rows(ctx, rows, kept)
+            d_y = cy^
+            d_w = cw^
+            n = kept
+        _ = rows^
+    var weighted = False
+    if has_w:
+        weighted = dataset.set_row_weights_device(ctx, d_w, min_weight_fraction)
+    var d_z = ctx.enqueue_create_buffer[DType.float32](max(n * t, 1))
+    dataset.d_labels = ctx.enqueue_create_buffer[DType.int32](max(n * t, 1))
+    if n > 0:
+        if weighted:
+            ctx.enqueue_function[et_targets_columns_kernel[True]](
+                d_z.unsafe_ptr(), d_y.unsafe_ptr(), d_w.unsafe_ptr(), Int32(n), Int32(t),
+                grid_dim=ceildiv(n * t, 256), block_dim=256,
+            )
+        else:
+            ctx.enqueue_function[et_targets_columns_kernel[False]](
+                d_z.unsafe_ptr(), d_y.unsafe_ptr(), d_w.unsafe_ptr(), Int32(n), Int32(t),
+                grid_dim=ceildiv(n * t, 256), block_dim=256,
+            )
+    var scales = List[Float32](length=2 * t, fill=Float32(0))
+    for o in range(t):  # driver-loop: over targets (each target's scale: one blocked sum, one word back)
+        var mag = Float64(0.0)
+        if n > 0:
+            var column = d_z.create_sub_buffer[DType.float32](o * n, n)
+            mag = device_abs_sum_blocked(ctx, column, n)
+            var s = choose_scale(mag, n)
+            var e = label_scale_exponent(s)
+            ctx.enqueue_function[quantize_target_column_kernel](
+                dataset.d_labels.unsafe_ptr(), column.unsafe_ptr(), Int32(n), Int32(t), Int32(o), Int32(e),
+                grid_dim=ceildiv(n, 256), block_dim=256,
+            )
+            ctx.synchronize()
+            _ = column^
+            scales[o] = Float32(1.0 / s)
+            var leaf_scale = s
+            if weighted:
+                leaf_scale = weighted_label_scale_ratio(s, dataset.weight_scale)
+            scales[t + o] = Float32(1.0 / leaf_scale)
+    dataset.d_tscales = ctx.enqueue_create_buffer[DType.float32](2 * t)
+    ctx.enqueue_copy(
+        dst_buf=dataset.d_tscales,
+        src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(scales.unsafe_ptr())),
+    )
+    ctx.synchronize()
+    _ = scales^
+    _ = d_y^
+    _ = d_w^
+    _ = d_z^
+    dataset.n_outputs = n_targets
+    dataset.stride = Int32(1)
+    return dataset^
 
 
 def upload_dataset_labels_quantized(
@@ -4739,6 +5068,127 @@ def stage_batch(
     # thing a sync here bought was one more per-cycle stall. cuML's
     # `doSplit` enqueues its `update_device` calls the same way and drains
     # ONCE, at `handle.sync_stream` (`builder.cuh:492-494`).
+
+def _enqueue_multi_reg_score(
+    ctx: DeviceContext,
+    mut ws: LevelWorkspace,
+    mut dataset: DeviceDataset,
+    mut d_row_ids: DeviceBuffer[DType.int32],
+    n_rows: Int32,
+    k: Int,
+    seed: UInt64,
+    n_blocks: Int,
+    n_acc: Int,
+) raises:
+    """audit trees-multi2: the multi-output regressor's score pass (`node_feature_score_multi_reg_kernel`): one
+    fixed-point label sum per target (+ the weight units, WEIGHTED), the same workspace cells, grid and block as the
+    single-output launch; a cell of more than DEVICE_MAX_ACC accumulators takes the WIDE form (global atomic
+    accumulators). Unweighted, the weight pointer is the dataset's (empty) weight plane, unread."""
+    comptime TPB = DEVICE_TPB
+    if n_acc > DEVICE_MAX_ACC:
+        if dataset.weighted:
+            _launch_multi_reg_score[1, True, True](ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks, n_acc)
+        else:
+            _launch_multi_reg_score[1, False, True](ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks, n_acc)
+        return
+    if dataset.weighted:
+        _launch_multi_reg_score[DEVICE_MAX_ACC, True, False](ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks,
+                                                            n_acc)
+    else:
+        _launch_multi_reg_score[DEVICE_MAX_ACC, False, False](ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks,
+                                                             n_acc)
+
+
+def _launch_multi_reg_score[MAX_ACC: Int, WEIGHTED: Bool, WIDE: Bool](
+    ctx: DeviceContext,
+    mut ws: LevelWorkspace,
+    mut dataset: DeviceDataset,
+    mut d_row_ids: DeviceBuffer[DType.int32],
+    n_rows: Int32,
+    k: Int,
+    seed: UInt64,
+    n_blocks: Int,
+    n_acc: Int,
+) raises:
+    """One instantiation of `_enqueue_multi_reg_score`'s launch (audit trees-multi2)."""
+    comptime TPB = DEVICE_TPB
+    ctx.enqueue_function[node_feature_score_multi_reg_kernel[TPB, MAX_ACC, WEIGHTED, WIDE]](
+        ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
+        ws.d_nblocks.unsafe_ptr(), ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
+        dataset.search_data_ptr(), d_row_ids.unsafe_ptr(), dataset.d_labels.unsafe_ptr(),
+        ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_wl.unsafe_ptr().unsafe_bitcast[WorkloadInfo](),
+        ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(), n_rows, Int32(k), Int32(n_acc), seed, Int32(0),
+        dataset.n_cols, dataset.weights_ptr(), ws.d_thresh.unsafe_ptr(), dataset.n_outputs,
+        grid_dim=search_grid(n_blocks, Int(k)), block_dim=(TPB, 1, 1),
+    )
+
+
+def _enqueue_multi_reg_finalize(
+    ctx: DeviceContext,
+    mut ws: LevelWorkspace,
+    mut dataset: DeviceDataset,
+    k: Int,
+    seed: UInt64,
+    params: DecisionTreeParams,
+    n_cells: Int,
+    n_acc: Int,
+) raises:
+    """audit trees-multi2: the multi-output regressor's finalize pass (`node_feature_score_finalize_multi_reg_kernel`,
+    the row-count rejection, WEIGHTED the side test on the weight units; the key is the candidate pass's). Its
+    accumulator bound is ET_MULTI_MAX_ACC + 1 (the targets and the weight units): the pass reads the cell's global
+    words, no per-thread array."""
+    if dataset.weighted:
+        ctx.enqueue_function[node_feature_score_finalize_multi_reg_kernel[ET_MULTI_MAX_ACC + 1, True]](
+            ws.d_status.unsafe_ptr(), ws.d_thresh.unsafe_ptr(), ws.d_gnum.unsafe_ptr(), ws.d_gden.unsafe_ptr(),
+            ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
+            ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
+            ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(),
+            Int32(n_cells), Int32(k), Int32(n_acc), seed, params.min_samples_leaf, Int32(0),
+            dataset.min_weight_units, dataset.n_outputs,
+            grid_dim=ceildiv(n_cells, 64), block_dim=64,
+        )
+        return
+    ctx.enqueue_function[node_feature_score_finalize_multi_reg_kernel[ET_MULTI_MAX_ACC + 1, False]](
+        ws.d_status.unsafe_ptr(), ws.d_thresh.unsafe_ptr(), ws.d_gnum.unsafe_ptr(), ws.d_gden.unsafe_ptr(),
+        ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
+        ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
+        ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(),
+        Int32(n_cells), Int32(k), Int32(n_acc), seed, params.min_samples_leaf, Int32(0), Int64(0),
+        dataset.n_outputs,
+        grid_dim=ceildiv(n_cells, 64), block_dim=64,
+    )
+
+
+def _enqueue_multi_reg_candidates(
+    ctx: DeviceContext,
+    mut ws: LevelWorkspace,
+    mut dataset: DeviceDataset,
+    params: DecisionTreeParams,
+    n_cells: Int,
+    n_acc: Int,
+) raises:
+    """audit trees-multi2: the multi-output regressor's candidate pass (`score_to_candidate_multi_reg_kernel`: the
+    mean over the targets of each target's gain in its own units, `multi_reg_gain_per_split`, the metric and the
+    float key), the target scales from `dataset.d_tscales`."""
+    if dataset.weighted:
+        ctx.enqueue_function[score_to_candidate_multi_reg_kernel[True]](
+            ws.c_q.unsafe_ptr(), ws.c_c.unsafe_ptr(), ws.c_m.unsafe_ptr(), ws.c_l.unsafe_ptr(), ws.c_nu.unsafe_ptr(),
+            ws.c_de.unsafe_ptr(), ws.c_v.unsafe_ptr(), ws.d_status.unsafe_ptr(), ws.d_thresh.unsafe_ptr(),
+            ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
+            ws.d_colids.unsafe_ptr(), Int32(n_cells), Int32(n_acc), params.min_samples_leaf,
+            params.split_criterion, dataset.n_outputs, dataset.d_tscales.unsafe_ptr(),
+            grid_dim=ceildiv(n_cells, 64), block_dim=64,
+        )
+        return
+    ctx.enqueue_function[score_to_candidate_multi_reg_kernel[False]](
+        ws.c_q.unsafe_ptr(), ws.c_c.unsafe_ptr(), ws.c_m.unsafe_ptr(), ws.c_l.unsafe_ptr(), ws.c_nu.unsafe_ptr(),
+        ws.c_de.unsafe_ptr(), ws.c_v.unsafe_ptr(), ws.d_status.unsafe_ptr(), ws.d_thresh.unsafe_ptr(),
+        ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
+        ws.d_colids.unsafe_ptr(), Int32(n_cells), Int32(n_acc), params.min_samples_leaf,
+        params.split_criterion, dataset.n_outputs, dataset.d_tscales.unsafe_ptr(),
+        grid_dim=ceildiv(n_cells, 64), block_dim=64,
+    )
+
 
 def _enqueue_multi_leaves[MAX_OUT: Int, WIDE: Bool](
     ctx: DeviceContext,
@@ -7718,6 +8168,10 @@ def search_batch_regression_enqueue(
     var n_acc_reg = 1
     if dataset.weighted:
         n_acc_reg = 2
+    if dataset.n_outputs > Int32(1):
+        # audit trees-multi2: a multi-output regressor's cell, one label sum per target (+ the weight units); one
+        # compare per batch for every other fit
+        n_acc_reg = Int(dataset.n_outputs) + (1 if dataset.weighted else 0)
 
     ref d_min = ws.d_min
     ref d_max = ws.d_max
@@ -7928,7 +8382,13 @@ def search_batch_regression_enqueue(
     var tiled_score = False
     comptime if ET_SCORE_TILED:
         tiled_score = dataset.has_rm
-    if dataset.weighted:
+    # audit trees-multi2: a multi-output regressor's score, finalize and candidate passes (one label sum per target,
+    # the mean over the targets of each target's gain in its own units) take the first arm of each of the three
+    # launch chains below; one compare per chain per batch for every other fit, its launches unchanged
+    var multi_reg = dataset.n_outputs > Int32(1)
+    if multi_reg:
+        _enqueue_multi_reg_score(ctx, ws, dataset, d_row_ids, n_rows, k, seed, n_blocks, n_acc_reg)
+    elif dataset.weighted:
         # lane sk-final: the weighted regressor's score pass, (Z, W) per
         # cell. Its trainer never bins X, so the raw thresholds stand; the
         # counts and sums are integers, the same in any kernel's order.
@@ -8046,7 +8506,9 @@ def search_batch_regression_enqueue(
             grid_dim=search_grid(n_blocks, Int(k)),
             block_dim=(TPB, 1, 1),
         )
-    if dataset.weighted:
+    if multi_reg:
+        _enqueue_multi_reg_finalize(ctx, ws, dataset, k, seed, params, n_cells, n_acc_reg)
+    elif dataset.weighted:
         ctx.enqueue_function[
             node_feature_score_finalize_weighted_reg_kernel[MAX_ACC]
         ](
@@ -8107,7 +8569,9 @@ def search_batch_regression_enqueue(
     # the gain in SCALED units, which is monotone in the label's own units
     # and therefore orders identically.
     clock.tick(ctx, PHASE_SCORE)
-    if dataset.weighted:
+    if multi_reg:
+        _enqueue_multi_reg_candidates(ctx, ws, dataset, params, n_cells, n_acc_reg)
+    elif dataset.weighted:
         ctx.enqueue_function[score_to_candidate_weighted_reg_kernel](
             c_q.unsafe_ptr(),
             c_c.unsafe_ptr(),
@@ -8581,14 +9045,19 @@ def train_forest_regression_device_timed(
         comptime if ET_RANGE_TILED and ET_SCORE_TILED:
             # lane sk-final: a weighted fit's score pass reads raw X, so its
             # ranges must be raw too (no binned codes)
-            if dataset.has_rm and not dataset.weighted:
+            # (audit trees-multi2: so is a multi-output regressor's, whose score pass is the raw-X body)
+            if dataset.has_rm and not dataset.weighted and dataset.n_outputs <= Int32(1):
                 dataset.ensure_binned(ctx)
+        # audit trees-multi2: a multi-output regressor's cell holds one label sum per target (+ the weight units)
+        var reg_slots = Int32(2) if dataset.weighted else Int32(1)  # lane sk-final: (Z, W) slots
+        if dataset.n_outputs > Int32(1):
+            reg_slots = dataset.n_outputs + (Int32(1) if dataset.weighted else Int32(0))
         var ws = make_level_workspace(
             ctx,
             Int(params.max_batch_size),
             Int32(total_rows),
             n_cols,
-            Int32(2) if dataset.weighted else Int32(1),  # lane sk-final: (Z, W) slots
+            reg_slots,
             Int(k),
             TPB,
         )
@@ -8658,6 +9127,8 @@ def train_forest_regression_device_timed(
         # each tree's nodes in local-id order, its ranges beside them), and
         # the model comes back once (`download_trees`).
         var k_out = 1
+        if dataset.n_outputs > Int32(1):
+            k_out = Int(dataset.n_outputs)  # audit trees-multi2: one leaf value per target
         var total_nodes = (
             lp.word(ETL_H_NODES) if use_lp else _et_host_total_nodes(queues)
         )
@@ -8680,7 +9151,28 @@ def train_forest_regression_device_timed(
         # internal node's ZERO IS ITS VALUE. DEVIATION 471: `zero_fill=True`
         # folds that memset and `d_visit`'s into the launch itself -- the
         # block-exclusive-ownership argument is at the classification twin.
-        if dataset.weighted:
+        if dataset.n_outputs > Int32(1):
+            # audit trees-multi2: a multi-output regressor's leaf, one mean per target, each at its own leaf scale
+            # (`dataset.d_tscales`); one compare per group for every other fit
+            if dataset.weighted:
+                ctx.enqueue_function[leaf_multi_reg_kernel[TPB, True, zero_fill=True]](
+                    d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
+                    d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
+                    d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
+                    dataset.d_labels.unsafe_ptr(), Int32(k_out), dataset.weights_ptr(),
+                    dataset.d_tscales.unsafe_ptr(),
+                    grid_dim=(total_nodes, 1, 1), block_dim=(TPB, 1, 1),
+                )
+            else:
+                ctx.enqueue_function[leaf_multi_reg_kernel[TPB, False, zero_fill=True]](
+                    d_leaves.unsafe_ptr(), d_visit.unsafe_ptr(),
+                    d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
+                    d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
+                    dataset.d_labels.unsafe_ptr(), Int32(k_out), dataset.weights_ptr(),
+                    dataset.d_tscales.unsafe_ptr(),
+                    grid_dim=(total_nodes, 1, 1), block_dim=(TPB, 1, 1),
+                )
+        elif dataset.weighted:
             # lane sk-final: the weighted mean Z / W; `scale` is the
             # label-to-weight scale ratio (`weighted_label_scale_ratio`)
             ctx.enqueue_function[
