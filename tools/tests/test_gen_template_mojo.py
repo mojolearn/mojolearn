@@ -210,6 +210,16 @@ def test_container_forms_and_rank4_shape():
     assert "def weight__shape(self) raises -> List[Int]:" in text
     assert "CSRRecord" not in text and "attribute_csr" not in text and "split_columns" not in text
     assert "lend_f32," in text and "from std.memory import ArcPointer" in text
+    # thin-g3 audit: a container only Python presents (labels_dict, ragged) keeps its ff270fa293 Mojo accessor
+    py = [{"name": "scores_", "dtype": "F32", "rank": 2, "shape": "[f,m]", "doc": "S.", "container": "labels_dict",
+           "item_types": ["float"]},
+          {"name": "parameter_shapes", "dtype": "I64", "rank": 1, "shape": "[s]", "doc": "P.", "container": "ragged",
+           "item_types": ["int"]}]
+    text = render(manifest([estimator(attributes=py)]))[OUT]
+    assert "def scores_(self) raises -> List[Float64]:" in text
+    assert 'return self.member.attribute_as_f64(String("scores_"))' in text
+    assert "def parameter_shapes(self) raises -> List[Int]:" in text
+    assert 'return self.member.attribute_ints(String("parameter_shapes"))' in text
 
 
 def test_nn_block_state_lends_float32_and_named_value_is_a_value():

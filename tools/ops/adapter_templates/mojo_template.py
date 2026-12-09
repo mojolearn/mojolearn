@@ -890,6 +890,13 @@ def attribute_text(a):
         contained = container_attribute_text(a, doc)
         if contained is not None:
             return contained
+    elif a.get("python_container"):
+        # thin-g3 audit: a container only Python presents (plan PYTHON_CONTAINERS: labels_dict, ragged, records,
+        # named) keeps the Mojo accessor it had at ff270fa293 (the read in its stated item type: the same public
+        # signature); the core does not nest these reads
+        kept = python_container_text(a, a["python_container"], doc)
+        if kept is not None:
+            return kept
     if a.get("ragged_lengths"):
         # lane wire-gen2 (lm1 G5): a list of byte strings, item by item (Member.attribute_item_bytes)
         return ["    def %s(self, item: Int) raises -> List[UInt8]:" % a["name"],
@@ -1012,6 +1019,67 @@ def container_attribute_text(a, doc):
             "            var row = List[%s](capacity=w)" % elem,
             "            for k in range(w):  # small-loop(one record's items)",
             "                row.append(r.%s(p + \".\" + String(k)))" % at,
+            "            out.append(row^)",
+            "        return out^"]
+
+
+#: a Python-only container's item type as the Mojo type and the conversion of a float64 read `%s` (the ff270fa293 form)
+MOJO_ITEM_CASTS = {"int": ("Int", "Int(%s)"), "float": ("Float64", "%s"), "bool": ("Bool", "%s != 0.0")}
+
+
+def python_container_text(a, pc, doc):
+    """thin-g3 audit (the public Mojo API as at ff270fa293): an attribute whose container only Python presents
+    (plan.python_container: labels_dict, ragged, records, named; a rows_tuple keeps the attribute's own read) in the
+    Mojo form it had: the read in its stated item type (a List of Int / Bool / Float64, a List[String] of a text read, a
+    Tuple of a fixed mixed width, one per row a List of them), or None (the attribute's own form serves it). Each element
+    converted once; nothing computed."""
+    name, key = a["name"], json.dumps(a["name"])
+    if pc["container"] == "rows_tuple" or a.get("list") or a.get("state") or a.get("text"):
+        return None
+    types = list(pc.get("item_types") or [])
+    rows = bool(a.get("container_rows"))
+    if a.get("dtype") in ("text", "TEXT"):
+        return ["    def %s(self) raises -> List[String]:" % name,
+                '        """%s (Python\'s %s of texts)."""' % (doc, pc["container"]),
+                "        return self.member.attribute_texts(String(%s))" % key]
+    width = _static_length(a.get("shape"), 1 if rows else 0)
+    mixed = len(set(types)) > 1 and all(t in MOJO_ITEM_CASTS for t in types)
+    if mixed and width and width >= 2:
+        items = [types[k % len(types)] for k in range(width)]
+        tup = "Tuple[%s]" % ", ".join(MOJO_ITEM_CASTS[t][0] for t in items)
+        if not rows:
+            return ["    def %s(self) raises -> %s:" % (name, tup),
+                    '        """%s (Python\'s tuple, its items in their types)."""' % doc,
+                    "        var v = self.member.attribute_as_f64(String(%s))" % key,
+                    "        if len(v) != %d:" % width,
+                    '            raise Error("ValueError: mojolearn Mojo API: %s holds " + String(len(v)) + " values, '
+                    'not %d")' % (name, width),
+                    "        return (%s)" % ", ".join(MOJO_ITEM_CASTS[t][1] % ("v[%d]" % k) for k, t in enumerate(items))]
+        return ["    def %s(self) raises -> List[%s]:" % (name, tup),
+                '        """%s (Python\'s list of tuples, one per row, their items in their types)."""' % doc,
+                "        var v = self.member.attribute_as_f64(String(%s))" % key,
+                "        var out = List[%s](capacity=len(v) // %d)" % (tup, width),
+                "        for r in range(len(v) // %d):  # driver-loop: over the records (one per row)" % width,
+                "            out.append((%s))" % ", ".join(
+                    MOJO_ITEM_CASTS[t][1] % ("v[%d * r + %d]" % (width, k)) for k, t in enumerate(items)),
+                "        return out^"]
+    one = types[0] if len(set(types)) == 1 else "float"
+    elem, call = {"int": ("Int", "attribute_ints"), "bool": ("Bool", "attribute_bools")}.get(
+        one, ("Float64", "attribute_as_f64"))
+    if not rows:
+        return ["    def %s(self) raises -> List[%s]:" % (name, elem),
+                '        """%s (Python\'s %s of %s)."""' % (doc, pc["container"], one),
+                "        return self.member.%s(String(%s))" % (call, key)]
+    return ["    def %s(self) raises -> List[List[%s]]:" % (name, elem),
+            '        """%s (Python\'s list of %ss, one per row)."""' % (doc, pc["container"]),
+            "        var v = self.member.%s(String(%s))" % (call, key),
+            "        var shape = self.member.attribute_shape(String(%s))" % key,
+            "        var width = shape[2] if shape[0] >= 2 else 2",
+            "        var out = List[List[%s]](capacity=len(v) // width if width > 0 else 0)" % elem,
+            "        for r in range(len(v) // width if width > 0 else 0):  # driver-loop: over the records (one per row)",
+            "            var row = List[%s](capacity=width)" % elem,
+            "            for k in range(width):  # small-loop(one record's items)",
+            "                row.append(v[width * r + k])",
             "            out.append(row^)",
             "        return out^"]
 
