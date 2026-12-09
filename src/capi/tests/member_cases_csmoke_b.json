@@ -1946,6 +1946,56 @@
      "fixture": "capi/tests/smoke_p3nn2a.h:456-466 nn2a_language_model_case: LanguageModel(betas=(0.9,)) refused at construction",
      "estimator": "LanguageModel",
      "construct": [{"param": "betas", "kind": "numbers", "value": [0.9]}],
-     "refusal": {"text": "ValueError: betas must be a pair of floats"}}
+     "refusal": {"text": "ValueError: betas must be a pair of floats"}},
+
+    {"name": "p3nn2b_generator",
+     "fixture": "capi/tests/smoke_p3nn2b.h:74-127 n2b_generator: Generator(seed=0): uniform(shape=4) answers 4 float32 values (twice, two streams); state_dict's counter is then 2; normal(shape=2, std=-1) refused (the C named no words); dropout(X = 2 x 2 (1, 2, 3, 4), p=0.0) keeps every element at scale 1",
+     "estimator": "Generator",
+     "construct": [{"param": "seed", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "uniform", "values": [{"key": "shape", "kind": "int", "integer": 4}], "expect": [{"of": "values", "dtype": "F32", "shape": [4]}]},
+       {"method": "uniform", "values": [{"key": "shape", "kind": "int", "integer": 4}], "expect": [{"of": "values", "dtype": "F32", "shape": [4]}]},
+       {"method": "state_dict", "expect": [{"of": "counter", "dtype": "I64", "values": [2]}]},
+       {"method": "normal", "values": [{"key": "shape", "kind": "int", "integer": 2}, {"key": "std", "kind": "float", "number": -1.0}], "refusal": {"any": true}},
+       {"method": "dropout", "values": [{"key": "p", "kind": "float", "number": 0.0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]}],
+        "expect": [{"of": "values", "dtype": "F32", "values": [1.0, 2.0, 3.0, 4.0]}]}
+     ]},
+
+    {"name": "p3nn2b_generator_negative_seed",
+     "fixture": "capi/tests/smoke_p3nn2b.h:128-131 n2b_generator: Generator(seed=-1) refused at construction (bindings/generator_state_native_pack.mojo:24; the C named no words)",
+     "estimator": "Generator",
+     "construct": [{"param": "seed", "kind": "int", "value": -1}],
+     "refusal": {"any": true}},
+
+    {"name": "p3nn2b_step_lr",
+     "fixture": "capi/tests/smoke_p3nn2b.h:168-211 n2b_schedules: StepLR(base_lr=0.1, step_size=30, gamma=0.1) (StepLR.oracle base): lr_at(1) 0.1 and lr_at(31) 0.01 as one float64 within rtol 1e-7; lr_values(31) 31 float32 rates; lr_at(0) refused (steps are one-based)",
+     "estimator": "StepLR",
+     "construct": [{"param": "base_lr", "kind": "float", "value": 0.1}, {"param": "step_size", "kind": "int", "value": 30}, {"param": "gamma", "kind": "float", "value": 0.1}],
+     "calls": [
+       {"method": "lr_at", "values": [{"key": "t", "kind": "int", "integer": 1}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.1], "rtol": 1e-7}]},
+       {"method": "lr_at", "values": [{"key": "t", "kind": "int", "integer": 31}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.01], "rtol": 1e-7}]},
+       {"method": "lr_values", "values": [{"key": "n", "kind": "int", "integer": 31}], "expect": [{"of": "values", "dtype": "F32", "shape": [31]}]},
+       {"method": "lr_at", "values": [{"key": "t", "kind": "int", "integer": 0}], "refusal": {"text": "ValueError: schedule step t is ONE-BASED"}}
+     ]},
+
+    {"name": "p3nn2b_step_lr_step_size_zero",
+     "fixture": "capi/tests/smoke_p3nn2b.h:212-216 n2b_schedules: StepLR(base_lr=0.1, step_size=0, gamma=0.1) refused at construction",
+     "estimator": "StepLR",
+     "construct": [{"param": "base_lr", "kind": "float", "value": 0.1}, {"param": "step_size", "kind": "int", "value": 0}, {"param": "gamma", "kind": "float", "value": 0.1}],
+     "refusal": {"text": "ValueError: StepLR: step_size must be >= 1"}},
+
+    {"name": "p3nn2b_warmup_linear_peak",
+     "fixture": "capi/tests/smoke_p3nn2b.h:217-234 n2b_schedules: WarmupLinearLR(peak_lr=0.5, warmup_steps=4).lr_at(4) is peak_lr exactly (the definition), one float64",
+     "estimator": "WarmupLinearLR",
+     "construct": [{"param": "peak_lr", "kind": "float", "value": 0.5}, {"param": "warmup_steps", "kind": "int", "value": 4}],
+     "calls": [
+       {"method": "lr_at", "values": [{"key": "t", "kind": "int", "integer": 4}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.5]}]}
+     ]},
+
+    {"name": "p3nn2b2_sgd_nesterov_without_momentum",
+     "fixture": "capi/tests/smoke_p3nn2b2.h:84-90 n2b2_sgd: SGD(lr=0.5, nesterov=True) (momentum 0) refused at construction",
+     "estimator": "SGD",
+     "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "nesterov", "kind": "bool", "value": true}],
+     "refusal": {"text": "ValueError: mojolearn.SGD: nesterov=True needs momentum > 0 and dampening == 0"}}
   ]
 }

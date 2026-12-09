@@ -99,36 +99,10 @@ static void n2b_generator(void) {
     n = n2b_field(result, "values", again, 4, MOJOLEARN_DTYPE_F32);
     CHECK(n == 4 && again[0] != got[0], "Generator.uniform: the second call drew the first call's stream");
     if (result) mojolearn_result_free(result);
-    /* state_dict: seed 0, counter 2 (two streams consumed) */
-    OK(n2b_call(family, state, N2B_GEN_STATE, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, &result));
-    int64_t counter[1] = {-1};
-    n = n2b_field(result, "counter", counter, 8, MOJOLEARN_DTYPE_I64);
-    CHECK(n == 1 && counter[0] == 2, "Generator.state_dict: counter %lld (expected 2)", (long long)counter[0]);
-    if (result) mojolearn_result_free(result);
-    /* normal(shape=2, std=-1): bindings/generator_draw_native_door.mojo:309 */
-    const char *nkeys[2] = {"shape", "std"};
-    int64_t nkinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT};
-    double nnum[2] = {2.0, -1.0};
-    int64_t nint[2] = {2, 0};
-    REFUSED(n2b_call(family, state, N2B_GEN_NORMAL, NULL, 0, 0, 2, nkeys, nkinds, nnum, nint, &result),
-            "Generator.normal with std < 0");
-    /* dropout(x, p=0.0): p 0 keeps every element at scale 1 */
-    float x[4] = {1.0f, 2.0f, 3.0f, 4.0f};
-    const char *dkeys[1] = {"p"};
-    int64_t dkinds[1] = {MOJOLEARN_VALUE_FLOAT};
-    double dnum[1] = {0.0};
-    int64_t dint[1] = {0};
-    OK(n2b_call(family, state, N2B_GEN_DROPOUT, x, 2, 2, 1, dkeys, dkinds, dnum, dint, &result));
-    float y[N2B_CAP];
-    n = n2b_field(result, "values", y, 4, MOJOLEARN_DTYPE_F32);
-    CHECK(n == 4 && y[0] == 1.0f && y[1] == 2.0f && y[2] == 3.0f && y[3] == 4.0f,
-          "Generator.dropout(p=0): y differs from x");
-    if (result) mojolearn_result_free(result);
+    /* lane csmoke2-b: state_dict's counter, normal(std=-1), dropout(p=0) and Generator(seed=-1) are the member cases
+       csmoke_b.p3nn2b_generator and _generator_negative_seed; the oracle draws as float64 bit patterns (FORM NEEDED
+       BITS) and the second stream's other first value (FORM NEEDED ELEMENT) stay */
     OK(mojolearn_member_free(family, state));
-    /* Generator(seed=-1): bindings/generator_state_native_pack.mojo:24 */
-    cnum[0] = -1.0;
-    cint[0] = -1;
-    REFUSED(n2b_new("Generator", 1, ckeys, ckinds, cnum, cint, &family, &state), "Generator with a negative seed");
 }
 
 /* lane nn2b2: checks/oracle_fixtures/training/WarmupLinearLR.oracle case "decay" (PEAK and LOW float64 bit patterns,
@@ -173,21 +147,10 @@ static void n2b_schedules(void) {
     int64_t ints[3] = {0, 30, 0};
     OK(n2b_new("StepLR", 3, keys, kinds, num, ints, &family, &state));
     if (state != 0) {
-        /* StepLR.oracle "base": lr_at(1) 0.1, lr_at(31) 0.01 (plain tolerance 1e-7) */
-        const int64_t steps[2] = {1, 31};
-        const double want[2] = {0.1, 0.01};
-        for (int k = 0; k < 2; k++) {
-            const char *tkeys[1] = {"t"};
-            int64_t tkinds[1] = {MOJOLEARN_VALUE_INT};
-            double tnum[1] = {(double)steps[k]};
-            int64_t tint[1] = {steps[k]};
-            OK(n2b_call(family, state, N2B_LR_AT, NULL, 0, 0, 1, tkeys, tkinds, tnum, tint, &result));
-            double lr[1] = {-1.0};
-            int64_t n = n2b_field(result, "lr", lr, 8, MOJOLEARN_DTYPE_F64);
-            CHECK(n == 1 && fabs(lr[0] - want[k]) <= 1e-7 * want[k], "StepLR.lr_at(%lld) = %.17g (StepLR.oracle %.17g)",
-                  (long long)steps[k], lr[0], want[k]);
-            if (result) mojolearn_result_free(result);
-        }
+        /* lane csmoke2-b: lr_at(1) / lr_at(31) against StepLR.oracle base, lr_at(0), StepLR(step_size=0) and
+           WarmupLinearLR.lr_at(4) == peak_lr are the member cases csmoke_b.p3nn2b_step_lr*, _warmup_linear_peak;
+           lr_values' first and last rates (FORM NEEDED ELEMENT) and the WarmupLinearLR oracle in bit patterns (FORM
+           NEEDED BITS) stay */
         /* lr_values(31): 31 float32 rates, the last the step-31 rate */
         const char *vkeys[1] = {"n"};
         int64_t vkinds[1] = {MOJOLEARN_VALUE_INT};
@@ -198,37 +161,6 @@ static void n2b_schedules(void) {
         int64_t n = n2b_field(result, "values", values, 4, MOJOLEARN_DTYPE_F32);
         CHECK(n == 31 && fabs((double)values[30] - 0.01) <= 1e-7 * 0.01 && fabs((double)values[0] - 0.1) <= 1e-7 * 0.1,
               "StepLR.lr_values(31): %lld rates", (long long)n);
-        if (result) mojolearn_result_free(result);
-        /* lr_at(0): steps are one-based (training/optimizer_schedule_plan.mojo optimizer_schedule_refusal) */
-        const char *zkeys[1] = {"t"};
-        int64_t zkinds[1] = {MOJOLEARN_VALUE_INT};
-        double znum[1] = {0.0};
-        int64_t zint[1] = {0};
-        REFUSED(n2b_call(family, state, N2B_LR_AT, NULL, 0, 0, 1, zkeys, zkinds, znum, zint, &result),
-                "StepLR.lr_at(0)");
-        EXPECT_TEXT("ValueError: schedule step t is ONE-BASED");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* StepLR(step_size=0): training/optimizer_schedule_plan.mojo:49 */
-    ints[1] = 0;
-    num[1] = 0.0;
-    REFUSED(n2b_new("StepLR", 3, keys, kinds, num, ints, &family, &state), "StepLR with step_size 0");
-    EXPECT_TEXT("ValueError: StepLR: step_size must be >= 1");
-    /* WarmupLinearLR(peak_lr=0.5, warmup_steps=4): lr_at(4) == peak_lr exactly (the definition) */
-    const char *wkeys[2] = {"peak_lr", "warmup_steps"};
-    int64_t wkinds[2] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT};
-    double wnum[2] = {0.5, 4.0};
-    int64_t wint[2] = {0, 4};
-    OK(n2b_new("WarmupLinearLR", 2, wkeys, wkinds, wnum, wint, &family, &state));
-    if (state != 0) {
-        const char *tkeys[1] = {"t"};
-        int64_t tkinds[1] = {MOJOLEARN_VALUE_INT};
-        double tnum[1] = {4.0};
-        int64_t tint[1] = {4};
-        OK(n2b_call(family, state, N2B_LR_AT, NULL, 0, 0, 1, tkeys, tkinds, tnum, tint, &result));
-        double lr[1] = {-1.0};
-        int64_t n = n2b_field(result, "lr", lr, 8, MOJOLEARN_DTYPE_F64);
-        CHECK(n == 1 && lr[0] == 0.5, "WarmupLinearLR.lr_at(4) = %.17g (expected peak_lr 0.5)", lr[0]);
         if (result) mojolearn_result_free(result);
         OK(mojolearn_member_free(family, state));
     }

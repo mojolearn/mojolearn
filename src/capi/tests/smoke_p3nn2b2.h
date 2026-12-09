@@ -81,13 +81,9 @@ static void n2b2_sgd(void) {
             "SGD.step with 2 gradients for 1 parameter");
     EXPECT_TEXT("ValueError: mojolearn.SGD.step: 2 gradients for 1 parameter tensors");
     OK(mojolearn_member_free(family, state));
-    /* SGD(nesterov=True) with momentum 0: training/optimizer_config.mojo:50 */
-    const char *nkeys[2] = {"lr", "nesterov"};
-    int64_t nkinds[2] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL};
-    double nnum[2] = {0.5, 1.0};
-    int64_t nint[2] = {0, 1};
-    REFUSED(n2b_new("SGD", 2, nkeys, nkinds, nnum, nint, &family, &state), "SGD(nesterov=True, momentum=0)");
-    EXPECT_TEXT("ValueError: mojolearn.SGD: nesterov=True needs momentum > 0 and dampening == 0");
+    /* lane csmoke2-b: SGD(nesterov=True) with momentum 0 is the member case
+       csmoke_b.p3nn2b2_sgd_nesterov_without_momentum; the steps above update the lent parameters in place (a C
+       interface lifetime rule) and pass their arrays positionally, so they stay */
 }
 
 static void n2b2_groups(void) {
