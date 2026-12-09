@@ -576,24 +576,6 @@ static void p3sv_aj(void) {
     OK(mojolearn_member_free(family, state));
 }
 
-/* two fits of the same estimator and data give the same attribute, bit for bit (identical mode's promise) */
-static void p3sv_same_twice(const char *est, const char *attr, const p3sv_kw *ctor, const double *x, int64_t rows,
-                            int64_t cols, const void *y, int64_t y_cols, int64_t y_dtype, const p3sv_kw *fit) {
-    double *v[2] = {NULL, NULL};
-    int64_t n[2] = {0, 0};
-    for (int k = 0; k < 2; k++) {
-        int64_t family = -1, state = 0;
-        OK(p3sv_new(est, ctor, &family, &state));
-        OK(p3sv_fit(family, state, x, rows, cols, y, rows, y_cols, y_dtype, fit));
-        v[k] = p3sv_attr(est, state, attr, &n[k]);
-        OK(mojolearn_member_free(family, state));
-    }
-    CHECK(v[0] && v[1] && n[0] == n[1] && memcmp(v[0], v[1], sizeof(double) * (size_t)(n[0] > 0 ? n[0] : 0)) == 0,
-          "%s.%s: two equal fits differ", est, attr);
-    free(v[0]);
-    free(v[1]);
-}
-
 /* ---- FineGrayFitter and CauseSpecificCoxFitter on their docstrings' data */
 static void p3sv_competing(void) {
     double x[6] = {0.1, 0.7, 0.3, 0.9, 0.5, 0.2};
@@ -601,16 +583,14 @@ static void p3sv_competing(void) {
     double fg_e[6] = {1, 2, 1, 0, 1, 2};
     double cs_e[6] = {1, 2, 1, 0, 2, 1};
     p3sv_kw none = {0};
-    int64_t family = -1, state = 0, count = 0;
-    /* FineGrayFitter: params_ of shape (1,) (bindings/mojolearn/survx.py:227-230) */
+    int64_t family = -1, state = 0;
+    /* (params_ shapes, incidences in [0, 1], two fits equal, the no-event refusal: member cases
+       csmoke_c.p3surv_competing_*; what stays is per column and between rows) */
     p3sv_kw fg = {0};
     p3sv_array(&fg, "event_observed", fg_e, 6);
     p3sv_number(&fg, "event_of_interest", 1.0);
     OK(p3sv_new("FineGrayFitter", &none, &family, &state));
     OK(p3sv_fit(family, state, x, 6, 1, d, 6, 1, MOJOLEARN_DTYPE_F64, &fg));
-    double *params = p3sv_attr("FineGrayFitter", state, "params_", &count);
-    CHECK(params && count == 1 && isfinite(params[0]), "FineGrayFitter params_ has %lld values", (long long)count);
-    free(params);
     int64_t result = p3sv_read(family, state, 1, x, 6, 1, MOJOLEARN_DTYPE_F64, &none);
     CHECK(result > 0, "FineGrayFitter predict_cumulative_incidence refused: %s", last_error());
     int64_t r = 0, cc = 0;
@@ -628,16 +608,11 @@ static void p3sv_competing(void) {
     free(inc);
     if (result > 0) OK(mojolearn_result_free(result));
     OK(mojolearn_member_free(family, state));
-    p3sv_same_twice("FineGrayFitter", "params_", &none, x, 6, 1, d, 1, MOJOLEARN_DTYPE_F64, &fg);
-    /* CauseSpecificCoxFitter: params_ of shape (2, 1) (bindings/mojolearn/survx.py:380-383) */
+    /* CauseSpecificCoxFitter (bindings/mojolearn/survx.py:380-383) */
     p3sv_kw cs = {0};
     p3sv_array(&cs, "event_observed", cs_e, 6);
     OK(p3sv_new("CauseSpecificCoxFitter", &none, &family, &state));
     OK(p3sv_fit(family, state, x, 6, 1, d, 6, 1, MOJOLEARN_DTYPE_F64, &cs));
-    int64_t rows = 0, cols = 0, dtype = -1;
-    OK(mojolearn_estimator_attribute("CauseSpecificCoxFitter", state, "params_", NULL, 0, -1, &rows, &cols, &dtype));
-    CHECK(rows == 2 && cols == 1, "CauseSpecificCoxFitter params_ is %lld x %lld (expected 2 x 1)", (long long)rows,
-          (long long)cols);
     result = p3sv_read(family, state, 1, x, 6, 1, MOJOLEARN_DTYPE_F64, &none);
     CHECK(result > 0, "CauseSpecificCoxFitter predict_cumulative_incidence refused: %s", last_error());
     double *all = p3sv_field(result, "incidence", &r, &cc);
@@ -652,61 +627,10 @@ static void p3sv_competing(void) {
     free(all);
     if (result > 0) OK(mojolearn_result_free(result));
     OK(mojolearn_member_free(family, state));
-    /* no event at all (survx/cr_run.mojo:278-280 `cs_check_causes`) */
-    double zeros[6] = {0, 0, 0, 0, 0, 0};
-    p3sv_kw empty = {0};
-    p3sv_array(&empty, "event_observed", zeros, 6);
-    OK(p3sv_new("CauseSpecificCoxFitter", &none, &family, &state));
-    REFUSED(p3sv_fit(family, state, x, 6, 1, d, 6, 1, MOJOLEARN_DTYPE_F64, &empty), "CauseSpecificCoxFitter no event");
-    EXPECT_TEXT("ValueError: CauseSpecificCoxFitter: event_observed holds no event (every code is 0)");
-    OK(mojolearn_member_free(family, state));
 }
 
-/* ---- the four AFT fitters on their docstrings' data (params_ of 3, 2, 3, 3 values) */
-static void p3sv_aft(void) {
-    double x[5] = {0.1, 0.7, 0.3, 0.9, 0.5};
-    double d[5] = {2.0, 3.0, 4.0, 5.0, 6.0};
-    const char *names[4] = {"WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter"};
-    const int64_t sizes[4] = {3, 2, 3, 3};
-    p3sv_kw none = {0};
-    for (int m = 0; m < 4; m++) {
-        int64_t family = -1, state = 0, count = 0;
-        OK(p3sv_new(names[m], &none, &family, &state));
-        OK(p3sv_fit(family, state, x, 5, 1, d, 5, 1, MOJOLEARN_DTYPE_F64, &none));
-        double *params = p3sv_attr(names[m], state, "params_", &count);
-        CHECK(params && count == sizes[m], "%s params_ has %lld values (the docstring: %lld)", names[m],
-              (long long)count, (long long)sizes[m]);
-        free(params);
-        int64_t result = p3sv_read(family, state, 4, x, 5, 1, MOJOLEARN_DTYPE_F64, &none);
-        CHECK(result > 0, "%s predict_median refused: %s", names[m], last_error());
-        int64_t r = 0, cc = 0;
-        double *median = p3sv_field(result, "median", &r, &cc);
-        CHECK(median && r * (cc > 0 ? cc : 1) == 5, "%s predict_median gave %lld values", names[m],
-              (long long)(r * (cc > 0 ? cc : 1)));
-        if (median)
-            for (int i = 0; i < 5; i++)
-                CHECK(isfinite(median[i]) && median[i] > 0.0, "%s median[%d] = %g", names[m], i, median[i]);
-        free(median);
-        if (result > 0) OK(mojolearn_result_free(result));
-        OK(mojolearn_member_free(family, state));
-        p3sv_same_twice(names[m], "params_", &none, x, 5, 1, d, 1, MOJOLEARN_DTYPE_F64, &none);
-    }
-    /* l1_ratio other than 0 (survx/aft_run.mojo:91-94 `aft_check_l1`) */
-    p3sv_kw l1 = {0};
-    p3sv_number(&l1, "l1_ratio", 0.5);
-    int64_t family = -1, state = 0;
-    OK(p3sv_new("WeibullAFTFitter", &l1, &family, &state));
-    REFUSED(p3sv_fit(family, state, x, 5, 1, d, 5, 1, MOJOLEARN_DTYPE_F64, &none), "WeibullAFTFitter l1_ratio");
-    EXPECT_TEXT("ValueError: WeibullAFTFitter: l1_ratio other than 0 is not available for the parametric models; use "
-                "penalizer (an L2 penalty on the standardized coefficients)");
-    OK(mojolearn_member_free(family, state));
-    /* a duration not positive (survx/aft_run.mojo:120-124 `aft_check_durations`) */
-    double bad[5] = {2.0, 0.0, 4.0, 5.0, 6.0};
-    OK(p3sv_new("LogNormalAFTFitter", &none, &family, &state));
-    REFUSED(p3sv_fit(family, state, x, 5, 1, bad, 5, 1, MOJOLEARN_DTYPE_F64, &none), "LogNormalAFTFitter durations");
-    EXPECT_TEXT("ValueError: LogNormalAFTFitter: durations must be positive (the model is on the log time)");
-    OK(mojolearn_member_free(family, state));
-}
+/* (p3sv_aft: the four AFT fitters' params_ sizes, predict_median finite and positive, two fits equal, l1_ratio and a
+   duration 0 refused: member cases csmoke_c.p3surv_aft_*; lane csmoke2-c) */
 
 /* ---- RandomSurvivalForest on a fixed data set (no draw in the test: X and y are formulas of the row) */
 static void p3sv_rsf(void) {
@@ -809,28 +733,15 @@ static void *p3sv_block(int64_t family, int64_t state, int64_t block, int64_t *r
  * per-cause blocks (every expectation from the Python doors' sources, file:line at each, or a property) */
 static void p3sv_audit(void) {
     p3sv_kw none = {0};
-    int64_t family = -1, state = 0, count = 0, count2 = 0;
+    int64_t family = -1, state = 0, count = 0;
     const char *km = "KaplanMeierFitter";
     double d[6] = {5, 3, 6, 2, 4, 8};
-    /* durations as a (1, n) row: refused as Python's `_vec` refuses it (bindings/survival_unpack.mojo:53-58) */
+    /* (the (1, n) durations refused, a refused refit keeping timeline_, alpha='0.1' as alpha=0.1, the (1, 3) times
+       refused, Cox float32 = float64, p's check after X, TEXT strata = numeric strata and the unseen stratum,
+       AalenJohansenFitter without variance_: member cases csmoke_c.p3surv_audit_*. What stays: export blocks and the
+       column-major layout) */
     OK(p3sv_new(km, &none, &family, &state));
-    REFUSED(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F64, d, 1, 6, MOJOLEARN_DTYPE_F64, NULL, 0,
-                                 MOJOLEARN_DTYPE_F64, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
-            "KaplanMeierFitter durations 1 x 6");
-    EXPECT_TEXT("ValueError: KaplanMeierFitter: durations must be one-dimensional");
-    /* a refused refit keeps the fit (the door raises before its PACK, bindings/survival_native_door.mojo:125, so the
-     * first fit's attributes stay): timeline_ is still the first fit's, bit for bit */
     OK(p3sv_fit(family, state, NULL, 0, 0, d, 6, 1, MOJOLEARN_DTYPE_F64, &none));
-    double *t1 = p3sv_attr(km, state, "timeline_", &count);
-    p3sv_kw bad = {0};
-    p3sv_number(&bad, "alpha", 2.0);
-    REFUSED(p3sv_fit(family, state, NULL, 0, 0, d, 6, 1, MOJOLEARN_DTYPE_F64, &bad), "KaplanMeierFitter fit(alpha=2)");
-    EXPECT_TEXT("ValueError: KaplanMeierFitter: alpha parameter must be between 0 and 1.");
-    double *t2 = p3sv_attr(km, state, "timeline_", &count2);
-    CHECK(t1 && t2 && count == count2 && memcmp(t1, t2, sizeof(double) * (size_t)(count > 0 ? count : 0)) == 0,
-          "KaplanMeierFitter: a refused refit changed the fit");
-    free(t1);
-    free(t2);
     /* label_ kept as TEXT: no label given is 'KM_estimate' (bindings/survival_native_door.mojo:127-131); export block
      * FAMILY + 8 (the attribute waits for SHARED NEED SN-TEXT; the block is the member's now) */
     int64_t r = 0, cc = 0, dt = -1;
@@ -838,111 +749,32 @@ static void p3sv_audit(void) {
     CHECK(label && dt == MOJOLEARN_DTYPE_U8 && r * cc == 12 && memcmp(label, "KM_estimate", 12) == 0,
           "KaplanMeierFitter label block: dtype %lld, %lld bytes", (long long)dt, (long long)(r * cc));
     free(label);
-    /* alpha as a numeric str on fit: Python's float('0.1') (bindings/survival_unpack.mojo:75-76 `_alpha`), the same
-     * band as alpha=0.1 (text_read) */
-    p3sv_kw a_num = {0};
-    p3sv_number(&a_num, "alpha", 0.1);
-    p3sv_kw a_text = {0};
-    p3sv_text(&a_text, "alpha", "0.1");
-    OK(p3sv_fit(family, state, NULL, 0, 0, d, 6, 1, MOJOLEARN_DTYPE_F64, &a_num));
-    double *b1 = p3sv_attr(km, state, "confidence_interval_", &count);
-    OK(p3sv_fit(family, state, NULL, 0, 0, d, 6, 1, MOJOLEARN_DTYPE_F64, &a_text));
-    double *b2 = p3sv_attr(km, state, "confidence_interval_", &count2);
-    CHECK(b1 && b2 && count == count2 && memcmp(b1, b2, sizeof(double) * (size_t)(count > 0 ? count : 0)) == 0,
-          "KaplanMeierFitter fit(alpha='0.1') differs from fit(alpha=0.1)");
-    free(b1);
-    free(b2);
-    /* the times of a read as a (1, n) row: refused as Python's `_vec(times, scalar_ok=True)` refuses it */
-    double times[3] = {1.0, 4.0, 7.0};
-    int64_t refused = p3sv_read(family, state, 1, times, 1, 3, MOJOLEARN_DTYPE_F64, &none);
-    CHECK(refused == 0, "KaplanMeierFitter survival_function_at_times on a 1 x 3 row was not refused");
-    EXPECT_TEXT("ValueError: KaplanMeierFitter: times must be one-dimensional");
     OK(mojolearn_member_free(family, state));
 
-    /* CoxPHFitter: X and durations AS GIVEN. float32 X and durations (exact in float32), and a column-major float64 X
-     * (R's form), are widened exactly: the same params_ bits as the float64 row-major fit of the same values */
+    /* CoxPHFitter: X AS GIVEN. A column-major float64 X (R's form) is read exactly: the same params_ bits as the
+     * float64 row-major fit of the same values */
     const char *cox = "CoxPHFitter";
     double xr[12] = {0.0, 1.0, 1.0, 0.0, 0.5, 2.0, 2.0, 0.5, 1.5, 1.0, 0.25, 3.0};
     double xc[12];
-    float xf[12], df[6];
-    for (int i = 0; i < 6; i++) {
-        df[i] = (float)d[i];
-        for (int j = 0; j < 2; j++) {
-            xc[j * 6 + i] = xr[i * 2 + j];
-            xf[i * 2 + j] = (float)xr[i * 2 + j];
-        }
-    }
+    for (int i = 0; i < 6; i++)
+        for (int j = 0; j < 2; j++) xc[j * 6 + i] = xr[i * 2 + j];
     p3sv_kw pen = {0};
     p3sv_number(&pen, "penalizer", 0.1);
-    double *params[3] = {NULL, NULL, NULL};
-    int64_t n_params[3] = {0, 0, 0};
-    for (int form = 0; form < 3; form++) {
+    double *params[2] = {NULL, NULL};
+    int64_t n_params[2] = {0, 0};
+    for (int form = 0; form < 2; form++) {
         OK(p3sv_new(cox, &pen, &family, &state));
         if (form == 0) OK(p3sv_fit_as(family, state, xr, 6, 2, MOJOLEARN_DTYPE_F64, d, MOJOLEARN_DTYPE_F64, &none));
-        if (form == 1) OK(p3sv_fit_as(family, state, xf, 6, 2, MOJOLEARN_DTYPE_F32, df, MOJOLEARN_DTYPE_F32, &none));
-        if (form == 2)
+        if (form == 1)
             OK(p3sv_fit_as(family, state, xc, 6, 2, MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, d,
                            MOJOLEARN_DTYPE_F64, &none));
         params[form] = p3sv_attr(cox, state, "params_", &n_params[form]);
         OK(mojolearn_member_free(family, state));
     }
-    for (int form = 1; form < 3; form++)
-        CHECK(params[0] && params[form] && n_params[0] == 2 && n_params[form] == 2 &&
-                  memcmp(params[0], params[form], sizeof(double) * 2) == 0,
-              "CoxPHFitter params_ of input form %d differ from the float64 row-major fit's", form);
-    for (int form = 0; form < 3; form++) free(params[form]);
-    /* p's range is checked after X (bindings/survival_cox_door.mojo:571-587): a non-finite X with p = 2 is refused for X */
-    OK(p3sv_new(cox, &pen, &family, &state));
-    OK(p3sv_fit_as(family, state, xr, 6, 2, MOJOLEARN_DTYPE_F64, d, MOJOLEARN_DTYPE_F64, &none));
-    double xnan[2] = {NAN, 1.0};
-    p3sv_kw p2 = {0};
-    p3sv_number(&p2, "p", 2.0);
-    refused = p3sv_read(family, state, 5, xnan, 1, 2, MOJOLEARN_DTYPE_F64, &p2);
-    CHECK(refused == 0, "CoxPHFitter predict_percentile(X with NaN, p=2) was not refused");
-    EXPECT_TEXT("ValueError: CoxPHFitter: X must be finite (NaN or infinity found)");
-    OK(mojolearn_member_free(family, state));
-    /* TEXT strata (a TEXT value, the labels joined by chr(31): the core's str-label encoder, classes in code-point
-     * order, bindings/survival_cox_door.mojo:254 `classical_encode_labels`): 'a' / 'b' fit as the numeric 0 / 1 do,
-     * the same params_ bits; a stratum not fitted is refused with its repr (:530-532). Needs SHARED NEED SN-TEXT-TAIL
-     * (the reader packs a TEXT value of a count_tail union as its bytes) */
-    double s_num[6] = {0, 0, 1, 1, 0, 1};
-    double *ps[2] = {NULL, NULL};
-    int64_t nps[2] = {0, 0};
-    for (int form = 0; form < 2; form++) {
-        OK(p3sv_new(cox, &pen, &family, &state));
-        p3sv_kw st = {0};
-        if (form == 0) p3sv_array(&st, "strata", s_num, 6);
-        if (form == 1) p3sv_text(&st, "strata", "a\x1f" "a\x1f" "b\x1f" "b\x1f" "a\x1f" "b");
-        OK(p3sv_fit_as(family, state, xr, 6, 2, MOJOLEARN_DTYPE_F64, d, MOJOLEARN_DTYPE_F64, &st));
-        ps[form] = p3sv_attr(cox, state, "params_", &nps[form]);
-        if (form == 1) {
-            p3sv_kw unseen = {0};
-            p3sv_text(&unseen, "strata", "c");
-            refused = p3sv_read(family, state, -1, xr, 1, 2, MOJOLEARN_DTYPE_F64, &unseen);
-            CHECK(refused == 0, "CoxPHFitter predict with an unseen TEXT stratum was not refused");
-            EXPECT_TEXT("ValueError: CoxPHFitter: stratum 'c' was not seen in fit");
-        }
-        OK(mojolearn_member_free(family, state));
-    }
-    CHECK(ps[0] && ps[1] && nps[0] == 2 && nps[1] == 2 && memcmp(ps[0], ps[1], sizeof(double) * 2) == 0,
-          "CoxPHFitter TEXT strata fit differs from the numeric strata fit");
-    free(ps[0]);
-    free(ps[1]);
-
-    /* AalenJohansenFitter(calculate_variance=False): Python sets neither variance_ nor confidence_interval_
-     * (bindings/survx_aj_door.mojo:147-149) */
-    double e[4] = {1, 2, 1, 0};
-    p3sv_kw nov = {0};
-    p3sv_bool(&nov, "calculate_variance", 0);
-    OK(p3sv_new("AalenJohansenFitter", &nov, &family, &state));
-    p3sv_kw aj = {0};
-    p3sv_array(&aj, "event_observed", e, 4);
-    p3sv_text(&aj, "event_of_interest", "1");  /* Python's float('1') (bindings/survx_aj_door.mojo:48) */
-    OK(p3sv_fit(family, state, NULL, 0, 0, d, 4, 1, MOJOLEARN_DTYPE_F64, &aj));
-    REFUSED(mojolearn_estimator_attribute("AalenJohansenFitter", state, "variance_", NULL, 0, -1, &r, &cc, &dt),
-            "AalenJohansenFitter variance_ without calculate_variance");
-    EXPECT_TEXT("AttributeError: 'AalenJohansenFitter' object has no attribute 'variance_'");
-    OK(mojolearn_member_free(family, state));
+    CHECK(params[0] && params[1] && n_params[0] == 2 && n_params[1] == 2 &&
+              memcmp(params[0], params[1], sizeof(double) * 2) == 0,
+          "CoxPHFitter params_ of the column-major X differ from the float64 row-major fit's");
+    for (int form = 0; form < 2; form++) free(params[form]);
 
     /* fitters_ kept: cause c's whole Cox model at FAMILY + 40 + 19 c (its CoxPHFitter NEW words, kind 1 first; its
      * params_ at + 2), equal to row c of params_ (bindings/survx_cr_door.mojo:336-344) */
@@ -986,7 +818,6 @@ static void smoke_p3surv(void) {
     p3sv_cox();
     p3sv_aj();
     p3sv_competing();
-    p3sv_aft();
     p3sv_rsf();
     p3sv_audit();
 }

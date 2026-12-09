@@ -975,6 +975,171 @@
      "construct": [{"param": "n_repeats", "kind": "bool", "value": true}],
      "refusal": {"text": "Number of repetitions must be greater than 0."}},
 
+    {"name": "p3surv_competing_fine_gray",
+     "fixture": "capi/tests/smoke_p3surv.h:598-631 p3sv_competing: FineGrayFitter() on the docstring's data (survx.py:227-230: x [0.1, 0.7, 0.3, 0.9, 0.5, 0.2], durations 2 .. 7, event_observed [1, 2, 1, 0, 1, 2], event_of_interest 1.0): params_ of shape (1,) and finite; predict_cumulative_incidence(x) in [0, 1]; a second fit the same params_ bits. (Each column nondecreasing in time stays C: a per-column property.)",
+     "estimator": "FineGrayFitter",
+     "calls": [
+       {"method": "fit", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [1, 2, 1, 0, 1, 2]}, {"key": "event_of_interest", "kind": "float", "number": 1.0}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5, 0.2]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [2, 3, 4, 5, 6, 7]}]},
+       {"attribute": "params_", "as": "$params", "expect": [{"shape": [1], "finite": true}]},
+       {"method": "predict_cumulative_incidence", "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5, 0.2]}],
+        "expect": [{"of": "incidence", "range": [0, 1]}]},
+       {"make": {"estimator": "FineGrayFitter", "construct": []}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [1, 2, 1, 0, 1, 2]}, {"key": "event_of_interest", "kind": "float", "number": 1.0}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5, 0.2]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [2, 3, 4, 5, 6, 7]}]},
+       {"attribute": "params_", "on": "$twin", "expect": [{"same_as": "$params"}]}
+     ]},
+
+    {"name": "p3surv_competing_cause_specific",
+     "fixture": "capi/tests/smoke_p3surv.h:632-662 p3sv_competing: CauseSpecificCoxFitter() on the docstring's data (survx.py:380-383, event_observed [1, 2, 1, 0, 2, 1]): params_ 2 x 1; event_observed of no event refused (survx/cr_run.mojo:278-280). (The two causes' incidences summing to at most one stays C: arithmetic between rows.)",
+     "estimator": "CauseSpecificCoxFitter",
+     "calls": [
+       {"method": "fit", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [1, 2, 1, 0, 2, 1]}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5, 0.2]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [2, 3, 4, 5, 6, 7]}]},
+       {"attribute": "params_", "expect": [{"shape": [2, 1]}]},
+       {"make": {"estimator": "CauseSpecificCoxFitter", "construct": []}, "as": "$empty"},
+       {"method": "fit", "on": "$empty", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [0, 0, 0, 0, 0, 0]}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5, 0.2]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [2, 3, 4, 5, 6, 7]}],
+        "refusal": {"text": "ValueError: CauseSpecificCoxFitter: event_observed holds no event (every code is 0)"}}
+     ]},
+
+    {"name": "p3surv_aft_weibull",
+     "fixture": "capi/tests/smoke_p3surv.h:666-693 p3sv_aft: WeibullAFTFitter() on the docstring's data (survx.py:677-679: x [0.1, 0.7, 0.3, 0.9, 0.5], durations 2 .. 6): params_ of 3 values; predict_median: 5 finite values above 0; a second fit the same params_ bits",
+     "estimator": "WeibullAFTFitter",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "as": "$params", "expect": [{"shape": [3]}]},
+       {"method": "predict_median", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}],
+        "expect": [{"of": "median", "shape": [5], "finite": true, "range": [5e-324, "inf"]}]},
+       {"make": {"estimator": "WeibullAFTFitter", "construct": []}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "on": "$twin", "expect": [{"same_as": "$params"}]}
+     ]},
+
+    {"name": "p3surv_aft_exponential",
+     "fixture": "capi/tests/smoke_p3surv.h:666-693 p3sv_aft: ExponentialAFTFitter() on the same data (survx.py:693-695): params_ of 2 values; predict_median 5 finite values above 0; two fits the same params_ bits",
+     "estimator": "ExponentialAFTFitter",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "as": "$params", "expect": [{"shape": [2]}]},
+       {"method": "predict_median", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}],
+        "expect": [{"of": "median", "shape": [5], "finite": true, "range": [5e-324, "inf"]}]},
+       {"make": {"estimator": "ExponentialAFTFitter", "construct": []}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "on": "$twin", "expect": [{"same_as": "$params"}]}
+     ]},
+
+    {"name": "p3surv_aft_log_normal",
+     "fixture": "capi/tests/smoke_p3surv.h:666-693 p3sv_aft: LogNormalAFTFitter() on the same data (survx.py:710-712): params_ of 3 values; predict_median 5 finite values above 0; two fits the same params_ bits",
+     "estimator": "LogNormalAFTFitter",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "as": "$params", "expect": [{"shape": [3]}]},
+       {"method": "predict_median", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}],
+        "expect": [{"of": "median", "shape": [5], "finite": true, "range": [5e-324, "inf"]}]},
+       {"make": {"estimator": "LogNormalAFTFitter", "construct": []}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "on": "$twin", "expect": [{"same_as": "$params"}]}
+     ]},
+
+    {"name": "p3surv_aft_log_logistic",
+     "fixture": "capi/tests/smoke_p3surv.h:666-693 p3sv_aft: LogLogisticAFTFitter() on the same data (survx.py:727-729): params_ of 3 values; predict_median 5 finite values above 0; two fits the same params_ bits",
+     "estimator": "LogLogisticAFTFitter",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "as": "$params", "expect": [{"shape": [3]}]},
+       {"method": "predict_median", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}],
+        "expect": [{"of": "median", "shape": [5], "finite": true, "range": [5e-324, "inf"]}]},
+       {"make": {"estimator": "LogLogisticAFTFitter", "construct": []}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}]},
+       {"attribute": "params_", "on": "$twin", "expect": [{"same_as": "$params"}]}
+     ]},
+
+    {"name": "p3surv_aft_l1_ratio",
+     "fixture": "capi/tests/smoke_p3surv.h:694-702 p3sv_aft: WeibullAFTFitter(l1_ratio=0.5) refused at fit (survx/aft_run.mojo:91-94)",
+     "estimator": "WeibullAFTFitter",
+     "construct": [{"param": "l1_ratio", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 3.0, 4.0, 5.0, 6.0]}],
+        "refusal": {"text": "ValueError: WeibullAFTFitter: l1_ratio other than 0 is not available for the parametric models; use penalizer (an L2 penalty on the standardized coefficients)"}}
+     ]},
+
+    {"name": "p3surv_aft_durations",
+     "fixture": "capi/tests/smoke_p3surv.h:703-708 p3sv_aft: LogNormalAFTFitter() with a duration 0 refused at fit (survx/aft_run.mojo:120-124)",
+     "estimator": "LogNormalAFTFitter",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [2.0, 0.0, 4.0, 5.0, 6.0]}],
+        "refusal": {"text": "ValueError: LogNormalAFTFitter: durations must be positive (the model is on the log time)"}}
+     ]},
+
+    {"name": "p3surv_audit_kaplan_meier",
+     "fixture": "capi/tests/smoke_p3surv.h:813-860 p3sv_audit: KaplanMeierFitter() with durations [5, 3, 6, 2, 4, 8]: a (1, 6) row refused as Python's `_vec` (survival_unpack.mojo:53-58); a refused refit (alpha=2) keeps the fit: timeline_ the same bits (survival_native_door.mojo:125); fit(alpha='0.1') gives confidence_interval_ the bits of fit(alpha=0.1) (survival_unpack.mojo:75-76); survival_function_at_times of a (1, 3) row refused. (label_ read as its export block stays C.)",
+     "estimator": "KaplanMeierFitter",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 1, "cols": 6, "data": [5, 3, 6, 2, 4, 8]}],
+        "refusal": {"text": "ValueError: KaplanMeierFitter: durations must be one-dimensional"}},
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "timeline_", "as": "$timeline"},
+       {"method": "fit", "values": [{"key": "alpha", "kind": "float", "number": 2.0}], "arrays": [{"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}],
+        "refusal": {"text": "ValueError: KaplanMeierFitter: alpha parameter must be between 0 and 1."}},
+       {"attribute": "timeline_", "expect": [{"same_as": "$timeline"}]},
+       {"method": "fit", "values": [{"key": "alpha", "kind": "float", "number": 0.1}], "arrays": [{"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "confidence_interval_", "as": "$band"},
+       {"method": "fit", "values": [{"key": "alpha", "kind": "str", "text": "0.1"}], "arrays": [{"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "confidence_interval_", "expect": [{"same_as": "$band"}]},
+       {"method": "survival_function_at_times", "arrays": [{"key": "X", "dtype": "F64", "rows": 1, "cols": 3, "data": [1.0, 4.0, 7.0]}],
+        "refusal": {"text": "ValueError: KaplanMeierFitter: times must be one-dimensional"}}
+     ]},
+
+    {"name": "p3surv_audit_cox_float32",
+     "fixture": "capi/tests/smoke_p3surv.h:862-893 p3sv_audit: CoxPHFitter(penalizer=0.1) on X 6 x 2 [[0, 1], [1, 0], [0.5, 2], [2, 0.5], [1.5, 1], [0.25, 3]] and durations [5, 3, 6, 2, 4, 8]: X and durations as float32 (exact) give the float64 fit's params_ bits (widened as given). (The column-major float64 form stays C: a layout flag.)",
+     "estimator": "CoxPHFitter",
+     "construct": [{"param": "penalizer", "kind": "float", "value": 0.1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 0.5, 2.0, 2.0, 0.5, 1.5, 1.0, 0.25, 3.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "params_", "as": "$params", "expect": [{"shape": [2]}]},
+       {"make": {"estimator": "CoxPHFitter", "construct": [{"param": "penalizer", "kind": "float", "value": 0.1}]}, "as": "$narrow"},
+       {"method": "fit", "on": "$narrow", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 0.5, 2.0, 2.0, 0.5, 1.5, 1.0, 0.25, 3.0]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "params_", "on": "$narrow", "expect": [{"same_as": "$params"}]}
+     ]},
+
+    {"name": "p3surv_audit_cox_p_after_x",
+     "fixture": "capi/tests/smoke_p3surv.h:894-903 p3sv_audit: CoxPHFitter(penalizer=0.1) fitted as above; predict_percentile(X [[nan, 1]], p=2) refused for X first (survival_cox_door.mojo:571-587)",
+     "estimator": "CoxPHFitter",
+     "construct": [{"param": "penalizer", "kind": "float", "value": 0.1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 0.5, 2.0, 2.0, 0.5, 1.5, 1.0, 0.25, 3.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"method": "predict_percentile", "values": [{"key": "p", "kind": "float", "number": 2.0}], "arrays": [{"key": "X", "dtype": "F64", "rows": 1, "cols": 2, "data": ["nan", 1.0]}],
+        "refusal": {"text": "ValueError: CoxPHFitter: X must be finite (NaN or infinity found)"}}
+     ]},
+
+    {"name": "p3surv_audit_cox_text_strata",
+     "fixture": "capi/tests/smoke_p3surv.h:904-930 p3sv_audit: CoxPHFitter(penalizer=0.1) with strata [0, 0, 1, 1, 0, 1] and with the TEXT strata a a b b a b (chr(31)-joined; the core's str-label encoder, survival_cox_door.mojo:254): the same params_ bits; predict_partial_hazard of the first row with the stratum 'c' refused with its repr (:530-532)",
+     "estimator": "CoxPHFitter",
+     "construct": [{"param": "penalizer", "kind": "float", "value": 0.1}],
+     "calls": [
+       {"method": "fit", "values": [{"key": "strata", "kind": "numbers", "tuple": [0, 0, 1, 1, 0, 1]}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 0.5, 2.0, 2.0, 0.5, 1.5, 1.0, 0.25, 3.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "params_", "as": "$numeric", "expect": [{"shape": [2]}]},
+       {"make": {"estimator": "CoxPHFitter", "construct": [{"param": "penalizer", "kind": "float", "value": 0.1}]}, "as": "$text"},
+       {"method": "fit", "on": "$text", "values": [{"key": "strata", "kind": "str", "text": "a\u001fa\u001fb\u001fb\u001fa\u001fb"}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 0.5, 2.0, 2.0, 0.5, 1.5, 1.0, 0.25, 3.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [5, 3, 6, 2, 4, 8]}]},
+       {"attribute": "params_", "on": "$text", "expect": [{"same_as": "$numeric"}]},
+       {"method": "predict_partial_hazard", "on": "$text", "values": [{"key": "strata", "kind": "str", "text": "c"}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 1, "cols": 2, "data": [0.0, 1.0]}],
+        "refusal": {"text": "ValueError: CoxPHFitter: stratum 'c' was not seen in fit"}}
+     ]},
+
+    {"name": "p3surv_audit_aalen_johansen_no_variance",
+     "fixture": "capi/tests/smoke_p3surv.h:932-945 p3sv_audit: AalenJohansenFitter(calculate_variance=False) fit on durations [5, 3, 6, 2], event_observed [1, 2, 1, 0], event_of_interest '1' (Python's float('1'), survx_aj_door.mojo:48): variance_ is not set (:147-149)",
+     "estimator": "AalenJohansenFitter",
+     "construct": [{"param": "calculate_variance", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [1, 2, 1, 0]}, {"key": "event_of_interest", "kind": "str", "text": "1"}],
+        "arrays": [{"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [5, 3, 6, 2]}]},
+       {"attribute": "variance_", "refusal": {"text": "AttributeError: 'AalenJohansenFitter' object has no attribute 'variance_'"}}
+     ]},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",
