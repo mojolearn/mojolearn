@@ -24,7 +24,11 @@ comptime NBR_TABLE_NB_HOST = 4
 comptime NBR_TABLE_NB_DEVICE = 5
 comptime NBR_TABLE_IVF_HOST = 6
 comptime NBR_TABLE_IVF_DEVICE = 7
-comptime NBR_TABLE_COUNT = 8
+#: OneClassSVM's resident solve on a FAST device column (svm/ocsvm_resident_api.mojo `OcResidentAPI[OcDeviceResident]`,
+#: x_neighbors/ocsvm_resident_native_device.mojo): the XNeighbors OCSVM route's `second`, asked once per such route
+#: (lane untangle2-map, 2026-12-09: the cluster unit's rows no longer link the nbr stack's SMO kernels)
+comptime NBR_TABLE_OC_RESIDENT_DEVICE = 8
+comptime NBR_TABLE_COUNT = 9
 
 # ---- neighbors/seam_knn.mojo: one whole exact k-NN search (every query row) per call
 comptime SEAM_NBR_KNN_SEARCH = 310

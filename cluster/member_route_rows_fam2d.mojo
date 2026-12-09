@@ -100,6 +100,7 @@ from neighbors.neighbors_entry_table import NB_OPERATION_COUNT
 # split build)
 from neighbors.seam_entries import (
     nbr_neighbors_host_entry, nbr_neighbors_device_entry, nbr_xn_host_entry, nbr_xn_device_entry,
+    nbr_oc_resident_device_entry,
 )
 from cluster.member_route_rows_p3nbr import p3nbr_host_slots, p3nbr_device_slots
 # XNeighbors (12): the host and the device files each define `xn_native_v1`
@@ -115,13 +116,14 @@ from x_decomp.kpca_native_api import KPCA_NATIVE_COUNT
 from x_decomp.seam_linalg import seam_kpca_eigen, seam_xd_table
 from x_neighbors.kapprox_dev import XN_KPCA_RESIDENT
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
-from x_neighbors.kfeat_dev import kfeat_flags, XN_KFEAT_ANY
-from x_neighbors.nan_cells_device import nc_fit_lean
+from x_neighbors.kfeat_words import kfeat_flags, XN_KFEAT_ANY
+from x_neighbors.nan_cells_words import nc_fit_lean
 from neighbors.neighbors_native_driver import XnDriver
 from svm.svc_ocsvm_native_run import OC_SOLVE_GRAM, OC_SOLVE_RESIDENT, OC_SOLVE_DESCRIPTOR
-from svm.ocsvm_resident_api import OcResidentAPI, OCSVM_RESIDENT_COUNT
-from x_neighbors.ocsvm_resident_native_device import OcDeviceResident
-from x_neighbors.ocsvm_dev import OCSVM_CLS2_RES
+from svm.ocsvm_resident_api import OCSVM_RESIDENT_COUNT
+# OneClassSVM's resident solve: its entry handed out by the nbr stack (neighbors/seam_entries.mojo, once per route), its
+# switch word from the leaf x_neighbors/ocsvm_words.mojo (lane untangle2-map)
+from x_neighbors.ocsvm_words import OCSVM_CLS2_RES
 # XCluster (25)
 from x_cluster.xcluster_member import xcluster_member_v2
 from cluster.kmeans_variants_api import KMeansVariantsDriver, VARIANTS_CAPABILITIES, KMEANS_VARIANTS_COUNT
@@ -381,7 +383,7 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
                 # OneClassSVM's resident solve on a FAST device image (the module's `ocsvm_resident_native_api_v1`,
                 # bindings/_mojolearn_x_neighbors.mojo:1043-1050, exported as `x_neighbors_ocsvm_resident` under
                 # OCSVM_CLS2_RES: bindings/member_xneighbors_boundary_door.mojo:305-318)
-                route.second = EntryRef(OcResidentAPI[OcDeviceResident].entry,
+                route.second = EntryRef(nbr_oc_resident_device_entry(),
                     entry_ref_word(m, v, OCSVM_RESIDENT_COUNT))
                 route.has_second = True
     elif family == MEMBER_FAMILY_XCLUSTER:

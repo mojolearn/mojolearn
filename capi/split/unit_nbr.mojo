@@ -18,8 +18,12 @@ from core.split_unit_map import SPLIT_UNIT_NBR
 from core.seam_ids_nbr import (
     SEAM_NBR_ENTRY, SEAM_NBR_OPS_PUBLISHER,
     NBR_TABLE_XN_HOST, NBR_TABLE_XN_DEVICE, NBR_TABLE_ANN_HOST, NBR_TABLE_ANN_DEVICE,
-    NBR_TABLE_NB_HOST, NBR_TABLE_NB_DEVICE, NBR_TABLE_IVF_HOST, NBR_TABLE_IVF_DEVICE,
+    NBR_TABLE_NB_HOST, NBR_TABLE_NB_DEVICE, NBR_TABLE_IVF_HOST, NBR_TABLE_IVF_DEVICE, NBR_TABLE_OC_RESIDENT_DEVICE,
 )
+from core.member_route_rule import MEMBER_ROUTE_MODE
+from svm.ocsvm_resident_api import OcResidentAPI
+from x_neighbors.ocsvm_resident_native_device import OcDeviceResident
+from x_neighbors.ocsvm_words import OCSVM_CLS2_RES
 from x_neighbors.native_descriptor_host import xn_native_v1 as xn_native_host_v1
 from x_neighbors.native_descriptor_device import xn_native_v1 as xn_native_device_v1
 from x_ann.ops_entry_host import ann_ops_host_v1
@@ -84,6 +88,11 @@ def _entry_code(table: Int) raises -> Int:
             return _code_of(neighbors_ops_device_v1)
         if table == NBR_TABLE_IVF_DEVICE:
             return _code_of(ivf_ops_device_v1)
+        # lane untangle2-map: OneClassSVM's resident solve, referenced exactly where the single library's
+        # cluster/member_route_rows_fam2d.mojo `_device_slots` references it (`comptime if m == 0 and OCSVM_CLS2_RES`)
+        comptime if MEMBER_ROUTE_MODE == 0 and OCSVM_CLS2_RES:
+            if table == NBR_TABLE_OC_RESIDENT_DEVICE:
+                return _code_of(OcResidentAPI[OcDeviceResident].entry)
     raise split_not_here("nbr", "entry table " + String(table) + " on this library's column")
 
 
