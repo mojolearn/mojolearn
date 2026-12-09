@@ -81,6 +81,7 @@ from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from core.experiment_guards_neural import NEURAL_GUARDS_OK
 from core.experiment_guards_series import SERIES_GUARDS_OK
 from core.experiment_guards_trees import TREES_GUARDS_OK
+from core.process_setup import process_setup  # lane lost-mechanisms: the AMD memory-manager bound, at the handshake
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -441,6 +442,9 @@ def mojolearn_core_abi_version() abi("C") -> Int:
     comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"
     comptime assert SERIES_GUARDS_OK, "invalid integrated experiment configuration (series guards)"
     comptime assert TREES_GUARDS_OK, "invalid integrated experiment configuration (trees guards)"
+    # the handshake every adapter calls first (capi/mojolearn_core.h): the core's once-per-process setup before any
+    # device context (core/process_setup.mojo: the AMD memory-manager bound; one getenv after the first call)
+    process_setup()
     return CAPI_ABI_VERSION
 
 

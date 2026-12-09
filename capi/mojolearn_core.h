@@ -1183,7 +1183,10 @@ typedef struct mojolearn_device_array {
 
 /* ---- info ------------------------------------------------------------------------------------- */
 
-/* MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call. */
+/* MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call. This first call is
+ * also where the core does its once-per-process setup before any device context (core/process_setup.mojo: on the AMD
+ * GPU library, MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE = 1 GiB unless the caller set it), so an adapter calls it
+ * at load, before anything else, and sets nothing itself. */
 int64_t mojolearn_core_abi_version(void);
 
 /* The hash of the estimator schema the library was built from (tools/ops/gen_member_schema.py writes it from the
