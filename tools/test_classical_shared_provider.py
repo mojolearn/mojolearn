@@ -9,13 +9,13 @@ import re
 from check_generation_native_boundary import audit
 
 ROOT = Path(__file__).resolve().parents[1]
-MEMBER = (ROOT / 'svm/kernel_svm_member.mojo').read_text()
-RUN = (ROOT / 'svm/svc_kernel_native_run.mojo').read_text()
-FIT = (ROOT / 'svm/svc_kernel_fit_run.mojo').read_text()
-TRANSPORT = (ROOT / 'svm/svc_native_api.mojo').read_text()
-DEVICE = (ROOT / 'svm/svc_native_device.mojo').read_text()
-NATIVE = (ROOT / 'svm/native_descriptor_dispatch.mojo').read_text()
-SETTINGS = (ROOT / 'svm/operation_metadata.mojo').read_text()
+MEMBER = (ROOT / 'src/svm/kernel_svm_member.mojo').read_text()
+RUN = (ROOT / 'src/svm/svc_kernel_native_run.mojo').read_text()
+FIT = (ROOT / 'src/svm/svc_kernel_fit_run.mojo').read_text()
+TRANSPORT = (ROOT / 'src/svm/svc_native_api.mojo').read_text()
+DEVICE = (ROOT / 'src/svm/svc_native_device.mojo').read_text()
+NATIVE = (ROOT / 'src/svm/native_descriptor_dispatch.mojo').read_text()
+SETTINGS = (ROOT / 'src/svm/operation_metadata.mojo').read_text()
 
 
 def body(name, text):
@@ -71,13 +71,13 @@ def test_pair_fold_and_calibration_calls_use_same_native_provider():
 
 
 def test_epilogue_typed_bridge_retains_numerical_owners():
-    new = (ROOT / 'svm/native_epilogue_dispatch.mojo').read_text()
+    new = (ROOT / 'src/svm/native_epilogue_dispatch.mojo').read_text()
     numerical = r'\b(?:device_gather|device_select|device_fold_split|device_fold_finish|device_c_rows|device_pair_epilogue|device_platt_train|device_splitmix_perm)\('
     assert re.findall(numerical, new)
     assert 'Python' not in new and 'py=' not in new
     abi = re.search(r'^def svc_binary_v1\(.*?(?=^struct )', NATIVE, re.M | re.S).group()
     assert abi.index('svc_binary_spans(op, na, np, nf)') < abi.index('native_descriptor_words(aa, na)')
-    schema=(ROOT/'svm/native_descriptor_schema.mojo').read_text()
+    schema=(ROOT/'src/svm/native_descriptor_schema.mojo').read_text()
     assert 'na != expected_a or np != expected_p or nf != expected_f' in schema
     for message in ('svc gather: an identity axis must keep its length', 'svc fold: bad fold range',
                     'svc_pair_epilogue: needs a pair and two classes', 'svc_splitmix_perm: n exceeds int32'):
@@ -85,7 +85,7 @@ def test_epilogue_typed_bridge_retains_numerical_owners():
 
 
 def test_svr_uses_same_provider_and_retains_native_solver():
-    source = (ROOT / 'svm/native_svr_dispatch.mojo').read_text()
+    source = (ROOT / 'src/svm/native_svr_dispatch.mojo').read_text()
     assert 'Python' not in source and 'py=' not in source
     assert 'svr_fit_host_borrowed(' in source and 'svr_predict_host(' in source
     assert 'if kernel != 4:' in source
@@ -98,7 +98,7 @@ def test_svr_uses_same_provider_and_retains_native_solver():
 
 
 def test_svc_auxiliary_dispatch_retains_native_owners_and_operation_metadata():
-    aux=(ROOT/'svm/native_auxiliary_dispatch.mojo').read_text()
+    aux=(ROOT/'src/svm/native_auxiliary_dispatch.mojo').read_text()
     for name in ('scale_gamma_limbs_device','ovo_layout_device','ovo_dual_gemv_device','ovo_check_result'):
         assert name+'(' in aux
     assert 'drivers.scale_gamma_limbs(' in body('svc_gamma_run', FIT) and 'scale_gamma_from_limbs(limbs, cells, cols)' in body('svc_gamma_run', FIT)
@@ -121,14 +121,14 @@ def test_svm_shared_inputs_are_snapshotted_outside_pair_and_fold_loops():
 
 
 def test_cpu_svm_table_uses_same_schema_and_existing_host_owners():
-    host=(ROOT/'svm/host/native_descriptor_dispatch.mojo').read_text()
+    host=(ROOT/'src/svm/host/native_descriptor_dispatch.mojo').read_text()
     assert 'String(SVC_ABI_NAME)' in host
     assert 'svc_binary_spans(op, na, np, nf)' in host
     assert host.index('svc_binary_spans(op, na, np, nf)') < host.index('native_descriptor_words(aa, na)')
     for name in ('svc_fit_host','svc_predict_host','svr_fit_host','svr_predict_host'):
         assert name+'(' in host
     assert 'svm.estimator' not in host
-    native=(ROOT/'svm/host/native_epilogue_dispatch.mojo').read_text()
+    native=(ROOT/'src/svm/host/native_epilogue_dispatch.mojo').read_text()
     calls=r'\bhost_(?:gather|select|fold_split|fold_finish|c_rows|check_pairs|pair_epilogue|platt_train|splitmix_perm)\('
     assert re.findall(calls,native)
     assert 'dec_addr if nsr * nsc > 0 else dst' in native

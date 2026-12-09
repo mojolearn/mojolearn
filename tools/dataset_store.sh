@@ -116,8 +116,8 @@ gbm-bench/year/year_speed.npz	HOME/datasets/gbm-bench/year/year_speed.npz
 gbm-bench/epsilon/epsilon_X.npy	HOME/.cache/mojolearn/epsilon_X.npy
 gbm-bench/epsilon/epsilon_y.npy	HOME/.cache/mojolearn/epsilon_y.npy
 ann-bench/sift1m/sift1m.npz	HOME/datasets/ann-bench/sift1m/sift1m.npz
-corpus/enwik8/input.txt	ROOT/training/corpus/enwik8/input.txt
-corpus/pile_github/input.txt	ROOT/training/corpus/pile_github/input.txt
+corpus/enwik8/input.txt	ROOT/src/training/corpus/enwik8/input.txt
+corpus/pile_github/input.txt	ROOT/src/training/corpus/pile_github/input.txt
 vocab/mojolearn-bpe-50257-v1/ranks.tsv	HOME/mojolearn-evidence/tokenized-corpus-sep18/vocab/mojolearn-bpe-50257-v1.ranks.tsv
 vocab/mojolearn-bpe-50257-v1/tokenizer.json	HOME/mojolearn-evidence/tokenized-corpus-sep18/vocab/mojolearn-bpe-50257-v1.tokenizer.json
 corpus/enwik8/tokens/mojolearn-bpe-50257-v1/tokens.i32	HOME/mojolearn-evidence/tokenized-corpus-sep18/lmcache/tokens/2b49720ec4d78c3c-3d547b17821cf465-d1048576/tokens.i32
@@ -139,8 +139,8 @@ EOF
 # single-file keys changes.
 groups() {
     cat <<'EOF'
-corpus/fineweb-edu-10BT	ROOT/training/corpus/fineweb-edu-10BT	000_00000.parquet 001_00000.parquet 002_00000.parquet 003_00000.parquet 004_00000.parquet 005_00000.parquet 006_00000.parquet 007_00000.parquet 008_00000.parquet 009_00000.parquet 010_00000.parquet 011_00000.parquet 012_00000.parquet 013_00000.parquet
-corpus/fineweb-edu-10BT/tokens/mojolearn-bpe-fineweb-edu-50257-v1	ROOT/training/corpus/fineweb-edu-10BT/tokens/mojolearn-bpe-fineweb-edu-50257-v1	tokens.i32.part00 tokens.i32.part01 tokens.i32.part02 tokens.i32.part03 tokens.i32.part04 tokens.i32.part05 tokens.i32.part06 manifest.json
+corpus/fineweb-edu-10BT	ROOT/src/training/corpus/fineweb-edu-10BT	000_00000.parquet 001_00000.parquet 002_00000.parquet 003_00000.parquet 004_00000.parquet 005_00000.parquet 006_00000.parquet 007_00000.parquet 008_00000.parquet 009_00000.parquet 010_00000.parquet 011_00000.parquet 012_00000.parquet 013_00000.parquet
+corpus/fineweb-edu-10BT/tokens/mojolearn-bpe-fineweb-edu-50257-v1	ROOT/src/training/corpus/fineweb-edu-10BT/tokens/mojolearn-bpe-fineweb-edu-50257-v1	tokens.i32.part00 tokens.i32.part01 tokens.i32.part02 tokens.i32.part03 tokens.i32.part04 tokens.i32.part05 tokens.i32.part06 manifest.json
 models/SmolLM2-360M	HOME/models/SmolLM2-360M	config.json generation_config.json model.safetensors tokenizer.json tokenizer_config.json special_tokens_map.json
 opponents/trees-linux-x86_64-cp311	HOME/opponent-wheels/trees-linux-x86_64-cp311	@file
 opponents/rapids-linux-x86_64-cp311	HOME/opponent-wheels/rapids-linux-x86_64-cp311	@file
@@ -246,7 +246,7 @@ cmd_manifest() {
         if [ ! -f "$_lp" ]; then
             # A catalog key this checkout cannot hash keeps its existing pin.
             # Before 2026-09-17 it was dropped, so a worktree without the corpus
-            # files under training/ rebuilt the manifest and silently un-pinned
+            # files under training/ (src/training/ since 2026-12-09) rebuilt the manifest and silently un-pinned
             # enwik8 and pile_github while reporting success.
             _old=$(pinned "$key")
             if [ -n "$_old" ]; then

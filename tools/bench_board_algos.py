@@ -2448,12 +2448,12 @@ def corpus_path(key):
     cands = []
     if os.environ.get("MOJOLEARN_CORPUS_ROOT"):
         cands.append(os.path.join(os.environ["MOJOLEARN_CORPUS_ROOT"], key))
-    # tools/dataset_store.sh maps a key under the staging checkout's training/
+    # tools/dataset_store.sh maps a key under the staging checkout's src/training/ (the source root, 2026-12-09)
     # to the same path under the box's home; ~/r2-stage/<key> otherwise
     import glob
-    cands += [os.path.join(REPO, "training", key), os.path.join(home, "r2-stage", key),
-              os.path.join(home, "CascadeProjects", "mojolearn", "training", key)]
-    cands += sorted(glob.glob(os.path.join(home, "mojolearn-wt", "*", "training", key)))
+    cands += [os.path.join(REPO, "src", "training", key), os.path.join(home, "r2-stage", key),
+              os.path.join(home, "CascadeProjects", "mojolearn", "src", "training", key)]
+    cands += sorted(glob.glob(os.path.join(home, "mojolearn-wt", "*", "src", "training", key)))
     for c in cands:
         if os.path.isfile(c):
             return c

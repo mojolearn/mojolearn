@@ -79,7 +79,9 @@ def tracked_mojo(root):
             continue
         f = Path(root) / p
         if f.is_file():
-            files[p] = f.read_text(errors="replace")
+            # a file under src/ (the Mojo import root, 2026-12-09) is named import-root-relative, as the
+            # tables above name it; a file outside it keeps its repository path
+            files[p[len("src/"):] if p.startswith("src/") else p] = f.read_text(errors="replace")
     return files
 
 

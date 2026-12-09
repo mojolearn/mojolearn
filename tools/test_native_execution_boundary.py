@@ -11,14 +11,14 @@ def test_engine_endpoint_dependencies_resolve():
 
 def test_finish_reads_only_admitted_native_state():
     # The typed lease and its finish are RUN (core/native_execution.mojo).
-    finish = (ROOT/'core/native_execution.mojo').read_text().split('def _native_execution_finish')[1]
+    finish = (ROOT/'src/core/native_execution.mojo').read_text().split('def _native_execution_finish')[1]
     for forbidden in ('py_call', 'PythonObject', 'downcast_value_ptr', 'getattr', 'import_module'):
         assert forbidden not in finish
     assert 'finally:' in finish and 'operation_lock_release(lease.lock)' in finish
 
 
 def test_transformer_admin_and_carried_calls_reuse_original_numerical_owner():
-    source = (ROOT/'transformer/native_block_dispatch.mojo').read_text()
+    source = (ROOT/'src/transformer/native_block_dispatch.mojo').read_text()
     assert 'return transformer_session_forward_native(owner[], expanded, p, opts)' in source
     assert 'owner[].closed = True' in source
     # Op 12 (the session tape's invalidation) went with the tape API

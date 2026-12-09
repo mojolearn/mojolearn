@@ -5,18 +5,19 @@ from check_generation_native_boundary import audit
 from check_neural_provider_layout import NATIVE_TREES
 
 ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"  # the Mojo import root (2026-12-09): a ROOT argument below is an import root
 # Explicit numerical ownership trees. bindings/providers and framework adapters
 # retain their separate admission contracts.
 FAMILY_TREES = ('arima', 'cholesky', 'cluster', 'dbscan', 'decomposition', 'embedding', 'ensemble', 'extratrees', 'gaussian_process', 'gbdt', 'gemm', 'glm', 'hdbscan', 'hierarchy', 'holtwinters', 'isolation_forest', 'ivf', 'kde', 'kernel_methods', 'metrics', 'mixture', 'naive_bayes', 'neighbors', 'preprocessing', 'resample', 'solver', 'spectral', 'svm', 'tokenizer', 'tsa', 'umap', 'x_ann', 'x_cluster', 'x_cnn', 'x_decomp', 'x_linear', 'x_metrics', 'x_neighbors', 'x_prep', 'xtrees')
 
 
-def native_roots(root=ROOT):
+def native_roots(root=SRC):
     return tuple(path.relative_to(root).with_suffix('').as_posix().replace('/', '.')
                  for tree in NATIVE_TREES + FAMILY_TREES
                  for path in sorted((root / tree).rglob('*.mojo')))
 
 
-def check(root=ROOT, *, require_native_only=False):
+def check(root=SRC, *, require_native_only=False):
     # The default reports missing local source dependencies;
     # require_native_only adds the existing opt-in
     # import-purity assertion of check_generation_native_boundary.audit.

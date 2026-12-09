@@ -18,7 +18,7 @@
 # curl, python3 and one of sha256sum / shasum.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-DIR="$ROOT/training/corpus/enwik8"
+DIR="$ROOT/src/training/corpus/enwik8"
 URL="http://mattmahoney.net/dc/enwik8.zip"
 ZIP_BYTES=36445475
 ZIP_SHA="547994d9980ebed1288380d652999f38a14fe291a6247c157c3d33d4932534bc"

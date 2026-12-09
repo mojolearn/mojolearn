@@ -79,7 +79,7 @@ RETIRED_FACTS = ("host_training_lanes", "host_inference_surfaces", "host_surface
 ADAPTER_CONSTANTS = "python_capi/mojolearn_capi/_generated_constants.py"
 ADAPTER_RUNTIME = "python_capi/mojolearn_capi/_runtime.py"
 #: the C library's manifest: the devices each estimator and function runs on (the CPU surface facts)
-MANIFEST = "capi/mojolearn_api.json"
+MANIFEST = "src/capi/mojolearn_api.json"  # repository-relative (the sources are under src/ since 2026-12-09)
 
 MARKER = re.compile(
     r"<!--fact:(?P<name>[a-z_]+)-->(?P<value>.*?)<!--/fact-->", re.DOTALL

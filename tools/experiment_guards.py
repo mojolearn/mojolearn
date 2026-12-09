@@ -25,6 +25,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+#: the Mojo import root under a repository root (2026-12-09): SHARED, the family modules, CAPI_ROOT and the unit
+#: roots are named relative to it (base_text reads SPLIT_BASE, which predates the move, at the old path)
+SRC_DIR = "src"
 SHARED = "core/six_lane_experiment_guards.mojo"
 FAMILY_PREFIX = "core/experiment_guards_"
 #: The commit whose core/six_lane_experiment_guards.mojo was split (integ/tooling-20261104 head).
@@ -32,7 +35,8 @@ SPLIT_BASE = "9ee5208756e69c518660c387c84fd54fdc317da4"
 
 
 def family_files(root=ROOT):
-    return sorted(str(p.relative_to(root)) for p in Path(root).glob(FAMILY_PREFIX + "*.mojo"))
+    src = Path(root) / SRC_DIR
+    return sorted(str(p.relative_to(src)) for p in src.glob(FAMILY_PREFIX + "*.mojo"))
 
 
 def guard_files(root=ROOT):
@@ -57,7 +61,7 @@ def family_of(rel):
 
 def guard_texts(root=ROOT):
     """[(rel, text)] in guard_files order."""
-    return [(rel, (Path(root) / rel).read_text()) for rel in guard_files(root)]
+    return [(rel, (Path(root) / SRC_DIR / rel).read_text()) for rel in guard_files(root)]
 
 
 _REMOVED_RE = re.compile(r'comptime assert not is_defined\["(MOJOLEARN_\w+)"\]\(\)\s*,')
@@ -175,7 +179,7 @@ def root_problems(root=ROOT):
     import json
     root = Path(root)
     out = []
-    capi = (root / CAPI_ROOT).read_text() if (root / CAPI_ROOT).exists() else ""
+    capi = (root / SRC_DIR / CAPI_ROOT).read_text() if (root / SRC_DIR / CAPI_ROOT).exists() else ""
     if not capi:
         return ["%s is missing" % CAPI_ROOT]
     for rel in guard_files(root):
@@ -184,7 +188,7 @@ def root_problems(root=ROOT):
     units = json.loads((root / CAPI_UNITS).read_text()).get("units", [])
     covered = set()
     for unit in units:
-        path = root / unit["root"]
+        path = root / SRC_DIR / unit["root"]
         if not path.exists():
             continue  # a planned unit (capi_units.json): checked when its root is written
         text = path.read_text()

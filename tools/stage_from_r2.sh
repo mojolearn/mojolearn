@@ -89,8 +89,8 @@ fi
 _link=""
 for k in $KEYS; do
     case "$k" in
-        corpus/enwik8/input.txt)      _rel=training/corpus/enwik8/input.txt ;;
-        corpus/pile_github/input.txt) _rel=training/corpus/pile_github/input.txt ;;
+        corpus/enwik8/input.txt)      _rel=src/training/corpus/enwik8/input.txt ;;
+        corpus/pile_github/input.txt) _rel=src/training/corpus/pile_github/input.txt ;;
         *) continue ;;
     esac
     _bp=$(sh "$ROOT/tools/dataset_store.sh" box-cmd "$k" 2>/dev/null | grep -o '"/root[^"]*"' | head -1 | tr -d '"')

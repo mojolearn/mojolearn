@@ -67,8 +67,8 @@ def test_the_repository_allow_list_is_well_formed():
 
 def test_the_mode_policy_table_is_out_of_scope_and_its_rows_are_known():
     assert not lint.in_scope(lint.POLICY_MODULE)
-    assert (lint.ROOT / lint.POLICY_MODULE).is_file()
-    table = (lint.ROOT / lint.POLICY_MODULE).read_text()
+    assert (lint.ROOT / "src" / lint.POLICY_MODULE).is_file()
+    table = (lint.ROOT / "src" / lint.POLICY_MODULE).read_text()
     for bit, row in enumerate(lint.POLICY_ROWS):
         assert f"comptime POLICY_ROW_{row.upper()} = {bit}\n" in table, row
 

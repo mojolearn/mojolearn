@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 
-SOURCE = Path(__file__).resolve().parents[1] / "gemm/afn_apple_fast.mojo"
+SOURCE = Path(__file__).resolve().parents[1] / "src/gemm/afn_apple_fast.mojo"
 
 
 def expression(name):

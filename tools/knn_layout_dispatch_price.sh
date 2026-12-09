@@ -45,7 +45,7 @@ for arm in "${arms[@]}"; do
         *) flags+=(-D MOJOLEARN_KNN_IDENTICAL_LEGACY_LAYOUT=1);;
     esac
     for driver in "${drivers[@]}"; do
-        run "build-$driver-$arm" pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" -I . \
+        run "build-$driver-$arm" pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" -I src -I . \
             "${flags[@]}" "bench/knn_layout_dispatch_$driver.mojo" -o "$OUT/$driver-$arm"
     done
     run "check-$arm" "$OUT/check-$arm"
@@ -54,9 +54,9 @@ sha256sum "$OUT"/check-baseline "$OUT"/check-selector "$OUT"/check-transpose "$O
     bench/knn_layout_dispatch_check.mojo bench/knn_layout_dispatch_price.mojo \
     bench/knn_smallk_dispatch_check.mojo bench/knn_smallk_dispatch_price.mojo \
     bench/knn_smallk_dispatch_fixture.mojo bench/knn_smallk_price_fixture.mojo \
-    neighbors/impl/detail/knn_brute_force.mojo \
-    neighbors/checks/transposed_index_distance_candidate.mojo \
-    neighbors/checks/select_smallk_identical_candidate.mojo > "$OUT/SHA256SUMS"
+    src/neighbors/impl/detail/knn_brute_force.mojo \
+    src/neighbors/checks/transposed_index_distance_candidate.mojo \
+    src/neighbors/checks/select_smallk_identical_candidate.mojo > "$OUT/SHA256SUMS"
 if [[ ${MOJOLEARN_KNN_CHECKS_ONLY:-0} != 1 ]]; then
 sha256sum "$OUT"/price-baseline "$OUT"/price-selector "$OUT"/price-transpose "$OUT"/price-both >> "$OUT/SHA256SUMS"
 for queries in 32 128 1000; do

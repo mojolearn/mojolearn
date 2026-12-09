@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def text(path):
-    return (ROOT / path).read_text()
+    return (ROOT / "src" / path).read_text()  # import-root-relative, under src/ (2026-12-09)
 
 
 # (The checks of the old package's descriptor reuse and causal LM admission doors went with those doors.)

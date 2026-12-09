@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("block_tables_check", ROOT / "tools/block_tables_check.py")
 btc = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(btc)
-SOURCE = (ROOT / "autograd/model_blocks.mojo").read_text(encoding="utf-8")
+SOURCE = (ROOT / "src/autograd/model_blocks.mojo").read_text(encoding="utf-8")
 
 
 def _check(tmp_path, text):
@@ -90,7 +90,7 @@ def _files(**changed):
 
 
 def _live(rel):
-    return (ROOT / rel).read_text(encoding="utf-8")
+    return (ROOT / "src" / rel).read_text(encoding="utf-8")
 
 
 def test_every_file_agrees():

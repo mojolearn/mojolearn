@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def test_native_buffer_dependencies_resolve_and_layout_avoids_numeric_conversion():
     _, failures=audit(ROOT,('core.borrowed_buffer',))
     assert not failures, failures
-    source=(ROOT/'core/borrowed_buffer.mojo').read_text()
+    source=(ROOT/'src/core/borrowed_buffer.mojo').read_text()
     assert 'Float32' not in source and 'Float64' not in source
     assert 'self.suboffsets[axis] >= 0' in source
     assert 'self.readonly' in source and 'self.count == 0' in source

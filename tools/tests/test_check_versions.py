@@ -8,13 +8,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "ops"))
 import check_versions as CV  # noqa: E402
 
-#: each place's text in the form its file has it, with {v} for the version
+#: each place's text in the form its file has it, with {v} for the version (repository-relative: the sources are
+#: under src/ since 2026-12-09; the version file is src/capi/VERSION.txt, named capi/VERSION.txt in messages)
 FORMS = {
-    "capi/mojolearn_api.json": '{{\n  "schema": "x",\n  "package_version": "{v}",\n  "functions": []\n}}\n',
-    "core/member_schema_hash.mojo": 'comptime SCHEMA_HASH: StaticString = "ab"\ncomptime SCHEMA_PACKAGE_VERSION: '
-                                    'StaticString = "{v}"\n',
+    "src/capi/mojolearn_api.json": '{{\n  "schema": "x",\n  "package_version": "{v}",\n  "functions": []\n}}\n',
+    "src/core/member_schema_hash.mojo": 'comptime SCHEMA_HASH: StaticString = "ab"\ncomptime SCHEMA_PACKAGE_VERSION: '
+                                        'StaticString = "{v}"\n',
     "python_capi/mojolearn_capi/_generated_constants.py": "# GENERATED\n__version__ = '{v}'\n",
-    "mojo_api/estimators_generated.mojo": 'comptime MOJO_API_PACKAGE_VERSION = "{v}"\n',
+    "src/mojo_api/estimators_generated.mojo": 'comptime MOJO_API_PACKAGE_VERSION = "{v}"\n',
     "rust/mojolearn/src/estimators.rs": 'pub const PACKAGE_VERSION: &str = "{v}";\n',
     "go/mojolearn/estimators_generated.go": 'const PackageVersion = "{v}"\n',
     "julia/Mojolearn.jl/src/constants_generated.jl": 'const _PACKAGE_VERSION = "{v}"\n',
@@ -34,8 +35,8 @@ FORMS = {
 
 
 def tree(root, version="0.9.2", **override):
-    (root / "capi").mkdir(parents=True, exist_ok=True)
-    (root / "capi" / "VERSION.txt").write_text(version + "\n")
+    (root / "src" / "capi").mkdir(parents=True, exist_ok=True)
+    (root / "src" / "capi" / "VERSION.txt").write_text(version + "\n")
     for path, form in FORMS.items():
         f = root / path
         f.parent.mkdir(parents=True, exist_ok=True)

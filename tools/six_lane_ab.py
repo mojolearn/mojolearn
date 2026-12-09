@@ -379,7 +379,8 @@ def compile_jobs(args):
     # the core library's source closure (packaging/native/stage.py sources: what capi_build.sh stages and compiles)
     sys.path.insert(0,str(ROOT/'packaging'/'native'))
     import stage
-    closure=sorted(str(p.relative_to(ROOT)) for p in stage.sources(ROOT,[CORE_ROOT],adapter_tops=set(stage.ADAPTER_TOPS)-{'capi'}))
+    # staged from src/, the Mojo import root (2026-12-09): the closure's names are import-root-relative
+    closure=sorted(str(p.relative_to(ROOT/'src')) for p in stage.sources(ROOT/'src',[CORE_ROOT],adapter_tops=set(stage.ADAPTER_TOPS)-{'capi'}))
     reusable=[]
     for root in args.reuse or []:
         for path in root.resolve().glob('**/receipt.json'):
@@ -387,7 +388,7 @@ def compile_jobs(args):
             if old.get('status')=='COMPILED':reusable.append((path,old))
     chosen=[j for j in plan['jobs'] if (j['vendor'] in (('apple','host') if apple else (args.vendor,))) and (not args.vendor or j['vendor']==args.vendor) and (not args.binding or j['binding'] in args.binding) and (not args.key or j['key'] in args.key)]
     if args.limit:chosen=chosen[:args.limit]
-    dep_hash={p:digest(ROOT/p) for p in closure}
+    dep_hash={p:digest(ROOT/'src'/p) for p in closure}
     closure_sha=sha_value(dep_hash)
     pending={}  # (target, mode) -> [(job, record, directory)]: built together, one capi_arms.sh call per column
     for job in chosen:
@@ -433,7 +434,7 @@ def compile_jobs(args):
         argv=['bash','tools/ops/capi_arms.sh','--target',target,'--mode',mode,'--out-root',str(arms_root)]+[r['argv'][-1] for _,r,_ in items]
         with (out/('capi_arms-%s-%s.log'%(target,mode))).open('a') as stream:
             subprocess.run(argv,cwd=ROOT,env=env,stdout=stream,stderr=subprocess.STDOUT)
-        if any(digest(ROOT/p)!=h for p,h in dep_hash.items()):raise ValueError('Numerical source changed during compilation; artifacts not admitted')
+        if any(digest(ROOT/'src'/p)!=h for p,h in dep_hash.items()):raise ValueError('Numerical source changed during compilation; artifacts not admitted')
         rows={}
         tsv=arms_root/'arms.tsv'
         if tsv.is_file():

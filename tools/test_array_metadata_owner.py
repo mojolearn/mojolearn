@@ -15,7 +15,7 @@ def _method(source, name):
 def test_replacement_updates_the_view_only():
     # Since c7893b3b8d the typed view (core/array_metadata.mojo) holds no Python storage. A replacement updates
     # the view, never an owner.
-    view = (ROOT/'core/array_metadata.mojo').read_text()
+    view = (ROOT/'src/core/array_metadata.mojo').read_text()
     assert 'PythonObject' not in view.split('struct ArrayMetadata', 1)[1]
     for name in ('replace_f32', 'replace_f64'):
         body = _method(view, name)

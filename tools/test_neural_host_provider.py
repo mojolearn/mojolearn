@@ -17,8 +17,8 @@ def test_cpu_descriptor_dependencies_resolve():
 
 
 def test_provider_shares_relocated_numerical_functions():
-    core=(ROOT/'training/mojolearn_neural_host_impl.mojo').read_text()
-    provider=(ROOT/'training/neural_host_dispatch.mojo').read_text()
+    core=(ROOT/'src/training/mojolearn_neural_host_impl.mojo').read_text()
+    provider=(ROOT/'src/training/neural_host_dispatch.mojo').read_text()
     for name in ('_run_forward','_mamba1_run','_mamba2_run','_mamba3_run'):
         assert f'def {name}(' in core
         assert name+'(' in provider
@@ -37,7 +37,7 @@ def test_training_hosts_use_their_original_numerical_owners_and_common_transport
 
 
 def test_host_block_entry_has_no_prefill_session():
-    source=(ROOT/'mamba/host/native_block_dispatch.mojo').read_text()
+    source=(ROOT/'src/mamba/host/native_block_dispatch.mojo').read_text()
     # The CPU training image's sessions held only the NN40 owned snapshot and
     # went with it (lane owned-weights-deletion, 2026-11-25): no registry, no
     # owned helper; caps answer 0 and every other session op is unavailable.
@@ -51,7 +51,7 @@ def test_host_block_entry_has_no_prefill_session():
 
 
 def test_cpu_mamba_state_operation_runs_the_numerical_owners():
-    native=(ROOT/'mamba/host/native_block_dispatch.mojo').read_text()
+    native=(ROOT/'src/mamba/host/native_block_dispatch.mojo').read_text()
     state=native.split('def mamba_host_state_operation(')[1].split('def mamba_host_state_v1(')[0]
     assert '_mamba1_run(a, p[0], length, width, 0)' in state
     assert '_mamba3_run(a, p[0], length, width, p[tail], p[tail + 1], False)' in state
@@ -60,8 +60,8 @@ def test_cpu_mamba_state_operation_runs_the_numerical_owners():
 def test_cpu_training_primitives_share_relocated_public_helpers():
     _, failures=audit(ROOT,('training.host.native_primitive_dispatch',))
     assert not failures, failures
-    core=(ROOT/'training/mojolearn_training_host_impl.mojo').read_text()
-    provider=(ROOT/'training/host/native_primitive_dispatch.mojo').read_text()
+    core=(ROOT/'src/training/mojolearn_training_host_impl.mojo').read_text()
+    provider=(ROOT/'src/training/host/native_primitive_dispatch.mojo').read_text()
     for name in ('embedding_forward','embedding_backward','rms_norm_forward','rms_norm_backward',
                  'linear_forward','linear_backward','accumulate','chunked_lm_head_v2_loss','chunked_lm_head_v2_train'):
         assert f'def {name}_host_into(' in core

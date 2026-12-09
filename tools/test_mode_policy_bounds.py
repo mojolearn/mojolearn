@@ -38,7 +38,7 @@ def test_a_fast_column_reads_the_core_mask():
 
 
 def test_rows_follow_the_table_of_the_policy_module():
-    table = (Path(__file__).resolve().parent.parent / "checks" / "mode_policy.mojo").read_text()
+    table = (Path(__file__).resolve().parent.parent / "src" / "checks" / "mode_policy.mojo").read_text()
     for bit, row in enumerate(P.POLICY_ROWS):
         assert f"comptime POLICY_ROW_{row.upper()} = {bit}\n" in table, row
     assert P.MATRIX_UNITS_BIT == 16 and P.relaxed_rows(16 + 1) == ["fold_free", "matrix_units"]

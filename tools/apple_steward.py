@@ -1033,10 +1033,10 @@ def process(req_path, steward, slot=0):
     if b or c:
         verdict["check_wall_s"] = round(time.time() - t0, 1)
         return finish("FAIL", f"clean: {'library build' if b else 'core verify column'} exited {b or c}")
-    if _run(["git", "apply", str(patch)], wt, log, 300):
+    if _run(["git", "apply", "--directory=src", str(patch)], wt, log, 300):
         return finish("FAIL", f"sabotage: git apply {patch} failed")
     b, c = column("sabotaged")
-    rev = _run(["git", "apply", "-R", str(patch)], wt, log, 300)
+    rev = _run(["git", "apply", "-R", "--directory=src", str(patch)], wt, log, 300)
     if rev:
         return finish("FAIL", f"sabotage: git apply -R {patch} failed (the worktree is left sabotaged)")
     if b:

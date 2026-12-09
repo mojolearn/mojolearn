@@ -51,9 +51,9 @@ phase() {  # <name> <command...>: skip a phase that already passed (resume after
 phase install pixi install || exit $?
 
 # 1. The Mojo two-device checks: one device vs two, same bits.
-for c in training/checks/*_parallel_check.mojo; do
+for c in src/training/checks/*_parallel_check.mojo; do
     name=$(basename "$c" .mojo)
-    phase "$name" pixi run mojo run -j 1 --target-accelerator "$ARCH" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . "$c"
+    phase "$name" pixi run mojo run -j 1 --target-accelerator "$ARCH" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I src -I . "$c"
 done
 
 # 2. The core's multi-GPU evidence. (old-python-core r3 L, 2026-12-08: the old binding builds that fed the

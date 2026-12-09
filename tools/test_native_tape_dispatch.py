@@ -11,7 +11,7 @@ def test_tape_execution_dependencies_resolve():
 
 
 def test_tape_consumption_and_original_numerical_owners_are_preserved():
-    mamba = (ROOT/'mamba/native_tape_dispatch.mojo').read_text()
+    mamba = (ROOT/'src/mamba/native_tape_dispatch.mojo').read_text()
     assert 'tape[].consumed = True' in mamba
     assert 'requires a reserved owner' in mamba
     assert mamba.index('if op == 4:') < mamba.index('if tape[].consumed:')
@@ -31,7 +31,7 @@ def test_tape_consumption_and_original_numerical_owners_are_preserved():
 def test_transformer_resident_table_preserves_packed_and_plain_native_owners():
     _, failures = audit(ROOT, ('transformer.native_decode_dispatch',))
     assert not failures, failures
-    native=(ROOT/'transformer/native_decode_dispatch.mojo').read_text()
+    native=(ROOT/'src/transformer/native_decode_dispatch.mojo').read_text()
     for operation in ('open','open_run_int15','export','load'):
         target = '_session_open_run_int15' if operation == 'open_run_int15' else f'_session_{operation}_run'
         assert target + '(owner[]' in native

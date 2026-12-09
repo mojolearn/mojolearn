@@ -78,7 +78,7 @@ def test_core_first_constant_path():
 
 
 def test_the_schema_holds_the_driver_gaps_lanes():
-    lanes = {x["lane"]: x for x in json.loads((ROOT / "core" / "schema" / "verify_lanes.json").read_text())["lanes"]}
+    lanes = {x["lane"]: x for x in json.loads((ROOT / "src" / "core" / "schema" / "verify_lanes.json").read_text())["lanes"]}
     for name in ("Sequential.grad_scaler", "distributed.sequential_steps", "distributed.sequential_step_pair",
                  "distributed.program_array", "distributed.program_array_period", "distributed.session_two_output"):
         assert name in lanes, name

@@ -15,10 +15,10 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 # The 48 mlp_cases digests (case, epochs, digest), recorded on host, Metal, NVIDIA and AMD.
-MLP_DIGESTS = ROOT / 'autograd/checks/mlp_cases_digests.tsv'
+MLP_DIGESTS = ROOT / 'src/autograd/checks/mlp_cases_digests.tsv'
 # The generated higher-order suite names its expected counts on its first line
 # (autograd/checks/generate_higher_oracles.py): '# HIGHER_EXPECT cases=N refusals=K fused=F'.
-HIGHER_SUITE = ROOT / 'autograd/checks/higher.mojo'
+HIGHER_SUITE = ROOT / 'src/autograd/checks/higher.mojo'
 
 
 def higher_expect():
@@ -79,10 +79,10 @@ def main():
     def native(name, source, defines=()):
         binary = out / name
         command = ['bash', str(ROOT / 'tools/with_build_lock.sh'), mojo, 'build', '-j', '1',
-                   '-D', 'MOJOLEARN_NUMERIC_IDENTICAL=1', '-I', str(ROOT)]
+                   '-D', 'MOJOLEARN_NUMERIC_IDENTICAL=1', '-I', str(ROOT / 'src'), '-I', str(ROOT)]
         for define in defines:
             command += ['-D', define]
-        command += [str(ROOT / source), '-o', str(binary)]
+        command += [str(ROOT / 'src' / source), '-o', str(binary)]  # SOURCE is import-root-relative (src/, 2026-12-09)
         stage(name + '-build', command)
         return stage(name + '-run', ['bash', str(ROOT / 'tools/with_build_lock.sh'), str(binary)])
 

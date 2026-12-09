@@ -65,7 +65,9 @@ def inputs(root, revision, seeds):
             selected.add(name)
             path = tree / name
             for module, symbols in bincache.parse_imports(path.read_text()):
-                resolved = bincache.resolve(module, symbols, path, [tree])
+                # the import roots: src/ (the Mojo import root since 2026-12-09; absent in an older revision) and the
+                # revision's root
+                resolved = bincache.resolve(module, symbols, path, [tree / "src", tree])
                 if resolved is None:
                     raise ValueError("unresolved autograd import: " + name + ": " + module)
                 pending.extend(str(item.relative_to(tree)) for item in resolved)

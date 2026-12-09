@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-OUT = Path(__file__).resolve().parents[1] / "checks" / "native_tests" / "fixtures" / "gbdt"
+OUT = Path(__file__).resolve().parents[1] / "src" / "checks" / "native_tests" / "fixtures" / "gbdt"
 
 
 def _put(name, array, dtype):

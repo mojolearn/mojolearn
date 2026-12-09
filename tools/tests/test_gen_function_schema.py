@@ -63,17 +63,22 @@ def yfam_entry_v1(operation: Int) -> Int:
 
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
-    (tmp_path / "core").mkdir()
-    (tmp_path / "core" / "x_entry.mojo").write_text(ENTRY)
-    (tmp_path / "core" / "astro_plan.mojo").write_text(PLAN)
-    (tmp_path / "core" / "astro_run.mojo").write_text(WORDS_ENTRY)
-    (tmp_path / "core" / "y_entry.mojo").write_text(YENTRY)
-    (tmp_path / "capi" / "tests").mkdir(parents=True)
+    """A fake repository at tmp_path; returns its Mojo import root, tmp_path / "src" (the sources sit under src/ since
+    2026-12-09, and the generators resolve import-root-relative paths through their SRC constant)."""
+    src = tmp_path / "src"
+    (src / "core").mkdir(parents=True)
+    (src / "core" / "x_entry.mojo").write_text(ENTRY)
+    (src / "core" / "astro_plan.mojo").write_text(PLAN)
+    (src / "core" / "astro_run.mojo").write_text(WORDS_ENTRY)
+    (src / "core" / "y_entry.mojo").write_text(YENTRY)
+    (src / "capi" / "tests").mkdir(parents=True)
     monkeypatch.setattr(gen, "REPO", tmp_path)
     monkeypatch.setattr(fn, "REPO", tmp_path)
-    monkeypatch.setattr(fn, "FUNCTION_DIR", tmp_path / "core" / "schema" / "functions")
-    monkeypatch.setattr(fn, "CASES_DIR", tmp_path / "capi" / "tests")
-    return tmp_path
+    monkeypatch.setattr(gen, "SRC", src, raising=False)
+    monkeypatch.setattr(fn, "SRC", src, raising=False)
+    monkeypatch.setattr(fn, "FUNCTION_DIR", src / "core" / "schema" / "functions")
+    monkeypatch.setattr(fn, "CASES_DIR", src / "capi" / "tests")
+    return src
 
 
 def value(name="p", **kw):

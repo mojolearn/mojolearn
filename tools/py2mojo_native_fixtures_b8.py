@@ -240,14 +240,14 @@ def sage_project():
 
 def ets():
     from statsforecast.models import AutoETS
-    Y = np.fromfile(REPO / "checks/native_tests/fixtures/tsa/ets-y.f32", dtype="<f4").reshape(2, 80)
+    Y = np.fromfile(REPO / "src/checks/native_tests/fixtures/tsa/ets-y.f32", dtype="<f4").reshape(2, 80)
     want = [AutoETS(model="AAN", damped=True).forecast(Y[i].astype(np.float64), 8)["mean"] for i in range(2)]
     return [_put("tsa_ets_statsforecast", "ets-sf-mean.f64", np.stack(want), np.float64)]
 
 
 def garch():
     import arch
-    y = np.fromfile(REPO / "checks/fixtures/sequence/garch_sim_n1500_seed0.f32", dtype="<f4")
+    y = np.fromfile(REPO / "src/checks/fixtures/sequence/garch_sim_n1500_seed0.f32", dtype="<f4")
     a = arch.arch_model(y.astype(np.float64), mean="Zero", p=1, q=1, rescale=False).fit(disp="off")
     return [_put("sequence_garch_arch", "arch-params.f64", a.params.values, np.float64),
             _put("sequence_garch_arch", "arch-ll.f64", [a.loglikelihood], np.float64)]
