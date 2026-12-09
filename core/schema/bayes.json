@@ -190,7 +190,24 @@
       "attributes": [
         {"name": "last_state", "block": "FAMILY+20", "list": {"count": 3, "dtypes": ["F32", "F32", "F32"]}, "shape": "[c,d]", "dtype": "F32",
          "container": "named", "item_keys": ["z", "step_size", "inverse_mass_matrix"],
-         "note": "Python's dict {'z', 'step_size', 'inverse_mass_matrix'} as a list of its three arrays in that order (items FAMILY+20, +21, +22; step_size is 1 x num_chains)", "doc": "After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params)."}
+         "note": "Python's dict {'z', 'step_size', 'inverse_mass_matrix'} as a list of its three arrays in that order (items FAMILY+20, +21, +22; step_size is 1 x num_chains)", "doc": "After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params)."},
+        {"name": "draws_x_", "block": "FAMILY", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk (2026-12-08): the kept draws get_samples answers (bayes/bayes_member.mojo `_export`, one block per site; a site the model has not exports empty, hashed as an empty vector), read flat (rank 1: the same chain-major words whatever group_by_chain the last get_samples asked), hashed by digest_ (before: only last_state)", "doc": "The kept draws of site 'x', chain-major, flat."},
+        {"name": "draws_coef_", "block": "FAMILY+1", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as draws_x_", "doc": "The kept draws of site 'coef', chain-major, flat."},
+        {"name": "draws_intercept_", "block": "FAMILY+2", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as draws_x_", "doc": "The kept draws of site 'intercept', chain-major, flat."},
+        {"name": "draws_sigma_", "block": "FAMILY+3", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as draws_x_", "doc": "The kept draws of site 'sigma', chain-major, flat."},
+        {"name": "draws_mu_", "block": "FAMILY+4", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as draws_x_", "doc": "The kept draws of site 'mu', chain-major, flat."},
+        {"name": "draws_tau_", "block": "FAMILY+5", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as draws_x_", "doc": "The kept draws of site 'tau', chain-major, flat."},
+        {"name": "draws_theta_", "block": "FAMILY+6", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as draws_x_", "doc": "The kept draws of site 'theta', chain-major, flat."},
+        {"name": "draws_eta_", "block": "FAMILY+7", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as draws_x_", "doc": "The kept draws of site 'eta', chain-major, flat."},
+        {"name": "draws_theta_0_", "block": "FAMILY+8", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as draws_x_", "doc": "The kept draws of site 'theta_0', chain-major, flat."},
+        {"name": "draws_theta_1_", "block": "FAMILY+9", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as draws_x_", "doc": "The kept draws of site 'theta_1', chain-major, flat."},
+        {"name": "draws_theta_2_", "block": "FAMILY+10", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as draws_x_", "doc": "The kept draws of site 'theta_2', chain-major, flat."},
+        {"name": "draws_theta_3_", "block": "FAMILY+11", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as draws_x_", "doc": "The kept draws of site 'theta_3', chain-major, flat."},
+        {"name": "extra_diverging_", "block": "FAMILY+12", "shape": "[q]", "dtype": "I64", "dtype_from_block": true, "note": "rt4r2-walk: the extra fields get_extra_fields answers, as draws_x_", "doc": "1 for each divergent transition, chain-major, flat."},
+        {"name": "extra_accept_prob_", "block": "FAMILY+13", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as extra_diverging_", "doc": "Each transition's mean acceptance probability, when run asked for it."},
+        {"name": "extra_potential_energy_", "block": "FAMILY+14", "shape": "[q]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk: as extra_diverging_", "doc": "Each transition's potential energy, when run asked for it."},
+        {"name": "extra_num_steps_", "block": "FAMILY+15", "shape": "[q]", "dtype": "I64", "dtype_from_block": true, "note": "rt4r2-walk: as extra_diverging_", "doc": "Each transition's leapfrog steps, when run asked for it."},
+        {"name": "extra_tree_depth_", "block": "FAMILY+16", "shape": "[q]", "dtype": "I64", "dtype_from_block": true, "note": "rt4r2-walk: as extra_diverging_", "doc": "Each transition's NUTS tree depth, when run asked for it."}
       ]
     },
     {

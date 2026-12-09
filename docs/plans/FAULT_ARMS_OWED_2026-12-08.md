@@ -32,10 +32,11 @@ its row restored. Owner: lane verify-in-core (it owns the arm table). Until then
 | fv-causal-check-ipw-cpu | causal/sabotage/ipw_host_propensity.patch | bindings/causal_ipw_door.mojo | cpu | fn-causal-check | bindings/causal_ipw_door.mojo host branch (the host column only) replaces the first clipped propensity score e by 1 - e: IPWEstimator's propensity_, weights_ and effect_ move on the CPU side, so check is MISMATCH with a GPU and the CPU side's digest moves without one (lane fault-verify-2, 2026-12-02). Not yet measured. |
 | fv-causal-check-match-cpu | causal/sabotage/match_host_caliper.patch | bindings/causal_match_door.mojo | cpu | fn-causal-check | bindings/causal_match_door.mojo host branch (the host column only) matches with twice the caliper: NearestNeighborMatch's caliper_ (and the pairs the caliper bounds) move on the CPU side, so check is MISMATCH with a GPU and the CPU side's digest moves without one (lane fault-verify-2, 2026-12-02). Not yet measured. |
 
-Also owed: `capi/sabotage/c_index_base_not_applied.patch` (the index base is not added to I64 positions in
-`capi/mojolearn_core_capi.mojo` `_add_base`): it was caught only by the C smoke part `index_base`, and no runner named
-it, which the fence refuses. It needs a runner for arms caught by a C smoke part (or a core verify lane that reads a
-1-based index), then the patch back from fc7bfd5046.
+Done (rt4 round 2, 2026-12-08): `capi/sabotage/c_index_base_not_applied.patch` is back, recut onto
+`core/index_base.mojo` `index_base_add` (the C entry's `_add_base`, moved unchanged and imported under its old name),
+with a Mojo driver (`checks/native_tests/c_smoke_fixes_check.mojo` `test_index_base_add`) and its
+`tools/identity_lanes/native_faults.checks` row. Was owed: it was caught only by the C smoke part `index_base`, and no
+runner named it, which the fence refuses.
 
 ## Arms whose patch lived in bindings/sabotage and faulted only a door (patch at 216b2387dc)
 

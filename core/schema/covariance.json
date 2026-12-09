@@ -53,6 +53,8 @@
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location (zero with assume_centered)."},
         {"name": "covariance_", "block": "FAMILY+1", "shape": "[d,d]", "dtype": "F32", "doc": "The estimated covariance."},
         {"name": "precision_", "block": "FAMILY+2", "shape": "[d,d]", "dtype": "F32", "doc": "The pseudo-inverse of covariance_ (None when store_precision is False)."},
+        {"name": "covariance_eigenvalues_", "block": "FAMILY+3", "row": 0, "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/covariance_member.mojo COV_BLOCK_EIGENVALUES, read by score (:310), made by fit arithmetic; hashed by digest_", "doc": "The eigenvalues of covariance_, which score's log-determinant uses."},
+        {"name": "precision_pinv_", "block": "FAMILY+4", "shape": "[d,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): COV_BLOCK_PINV, the pseudo-inverse score / mahalanobis / get_precision read (:309, :326, :340), kept also when store_precision=False (precision_ then exports empty); hashed by digest_", "doc": "The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -108,6 +110,8 @@
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location."},
         {"name": "covariance_", "block": "FAMILY+1", "shape": "[d,d]", "dtype": "F32", "doc": "The shrunk covariance."},
         {"name": "precision_", "block": "FAMILY+2", "shape": "[d,d]", "dtype": "F32", "doc": "The pseudo-inverse of covariance_ (None when store_precision is False)."},
+        {"name": "covariance_eigenvalues_", "block": "FAMILY+3", "row": 0, "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/covariance_member.mojo COV_BLOCK_EIGENVALUES, read by score (:310), made by fit arithmetic; hashed by digest_", "doc": "The eigenvalues of covariance_, which score's log-determinant uses."},
+        {"name": "precision_pinv_", "block": "FAMILY+4", "shape": "[d,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): COV_BLOCK_PINV, the pseudo-inverse score / mahalanobis / get_precision read (:309, :326, :340), kept also when store_precision=False (precision_ then exports empty); hashed by digest_", "doc": "The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -161,6 +165,8 @@
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location."},
         {"name": "covariance_", "block": "FAMILY+1", "shape": "[d,d]", "dtype": "F32", "doc": "The shrunk covariance."},
         {"name": "precision_", "block": "FAMILY+2", "shape": "[d,d]", "dtype": "F32", "doc": "The pseudo-inverse of covariance_ (None when store_precision is False)."},
+        {"name": "covariance_eigenvalues_", "block": "FAMILY+3", "row": 0, "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/covariance_member.mojo COV_BLOCK_EIGENVALUES, read by score (:310), made by fit arithmetic; hashed by digest_", "doc": "The eigenvalues of covariance_, which score's log-determinant uses."},
+        {"name": "precision_pinv_", "block": "FAMILY+4", "shape": "[d,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): COV_BLOCK_PINV, the pseudo-inverse score / mahalanobis / get_precision read (:309, :326, :340), kept also when store_precision=False (precision_ then exports empty); hashed by digest_", "doc": "The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use."},
         {"name": "shrinkage_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The Ledoit-Wolf shrinkage coefficient in [0, 1]."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
@@ -211,6 +217,8 @@
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location."},
         {"name": "covariance_", "block": "FAMILY+1", "shape": "[d,d]", "dtype": "F32", "doc": "The shrunk covariance."},
         {"name": "precision_", "block": "FAMILY+2", "shape": "[d,d]", "dtype": "F32", "doc": "The pseudo-inverse of covariance_ (None when store_precision is False)."},
+        {"name": "covariance_eigenvalues_", "block": "FAMILY+3", "row": 0, "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/covariance_member.mojo COV_BLOCK_EIGENVALUES, read by score (:310), made by fit arithmetic; hashed by digest_", "doc": "The eigenvalues of covariance_, which score's log-determinant uses."},
+        {"name": "precision_pinv_", "block": "FAMILY+4", "shape": "[d,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): COV_BLOCK_PINV, the pseudo-inverse score / mahalanobis / get_precision read (:309, :326, :340), kept also when store_precision=False (precision_ then exports empty); hashed by digest_", "doc": "The pseudo-inverse of covariance_ that score, mahalanobis and get_precision use."},
         {"name": "shrinkage_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The OAS shrinkage coefficient in [0, 1]."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]

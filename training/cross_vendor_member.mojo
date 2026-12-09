@@ -95,6 +95,7 @@ from training.cross_vendor_trainer_member import (
     CROSS_KIND_WORKER, CROSS_KIND_TRAINER, cross_log_append, cross_fold_entry, cross_lm_state_copy, cross_trainer_new,
     cross_trainer_from_checkpoint, cross_trainer_free, cross_trainer_query, cross_trainer_scalars, cross_trainer,
     cross_worker_new, cross_worker_free, cross_worker_cell, cross_worker_run, cross_worker_drain, cross_worker_scalars,
+    cross_trainer_weights,
     cross_worker_expected,
 )
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
@@ -161,6 +162,12 @@ comptime CV_ROW_OUTPUTS = 10
 comptime CV_BLOCK_FOLD = MEMBER_BLOCK_FAMILY + 22    # ParallelByteLanguageModelTrainer.has_device_fold (opens)
 comptime CV_BLOCK_NAME = MEMBER_BLOCK_FAMILY + 23    # Worker.name (TEXT)
 comptime CV_BLOCK_SHARDS = MEMBER_BLOCK_FAMILY + 24  # Worker.shards / the trainer's devices (int64)
+# rt4r2-rest (2026-12-08): the digest's private blocks of a trainer's state (a Worker's: its trainer's), by name:
+# _parameters, _m, _v (float32[n_total]), _flags (int32[n_tensors]), _lr (float64 1 x 1), in that order
+# (core/cross_vendor_trainer_member.mojo `cross_trainer_weights`, `which` = block - CV_BLOCK_WEIGHTS)
+# By name only: they are outside the by-index span below (a by-index walk never gathers a trainer's weights).
+comptime CV_BLOCK_WEIGHTS = MEMBER_BLOCK_FAMILY + 25
+comptime CV_WEIGHT_BLOCKS = 5
 comptime CV_BLOCK_COUNT = 26                         # 25 family blocks and MEMBER_BLOCK_SCALARS (index 25)
 
 comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_PREDICT
@@ -875,6 +882,20 @@ def _export(slot: CrossSlotPtr, call: _CallPtr) raises:
     elif block == CV_BLOCK_FOLD and slot[].kind == CROSS_KIND_TRAINER:
         cross_trainer_scalars(slot[].cell, slot[].scalars, True)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 6 * 8, 1, 1, MEMBER_F64)
+    elif (block >= CV_BLOCK_WEIGHTS and block < CV_BLOCK_WEIGHTS + CV_WEIGHT_BLOCKS
+            and (slot[].kind == CROSS_KIND_TRAINER or slot[].kind == CROSS_KIND_WORKER)):
+        # rt4r2-rest (2026-12-08): the digest's weights, by name only (a view of up to n_total words, as the forest's
+        # model_sha256 is by name only): the trainer's own, or a Worker's trainer (its own cell, or the named trainer
+        # state resolved once here), forwarded as core/parallel_member.mojo PAR_BLOCK_FOREST forwards its forest
+        var trainer_cell = slot[].cell
+        if slot[].kind == CROSS_KIND_WORKER:
+            var w = cross_worker_cell(slot[].cell)
+            trainer_cell = w[].own_trainer
+            if w[].trainer != 0:
+                trainer_cell = _slot_kind(w[].trainer, CROSS_KIND_TRAINER, "ValueError: cross_vendor: trainer must be "
+                                          + "an exact ParallelByteLanguageModelTrainer; Python trainer protocols are "
+                                          + "not accepted")[].cell
+        call[].dst = cross_trainer_weights(trainer_cell, block - CV_BLOCK_WEIGHTS)
     elif block == CV_BLOCK_NAME and slot[].kind == CROSS_KIND_WORKER:
         var c = cross_worker_cell(slot[].cell)
         slot[].text = List[UInt8]()

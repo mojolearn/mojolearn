@@ -320,6 +320,8 @@
         {"name": "score_", "block": "FAMILY+14", "shape": "[p]", "dtype": "F64", "doc": "Gradient of the penalized log partial likelihood at the fit (standardized units)."},
         {"name": "log_likelihood_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Log partial likelihood of the fit (penalty subtracted)."},
         {"name": "log_likelihood_null_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Log partial likelihood with every coefficient zero."},
+        {"name": "_ll_answer", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): log_likelihood_ratio_test (query 7, survival/survival_member.mojo :1134) answers from SCALARS[0] and [1]; log_likelihood_ / log_likelihood_null_ are training names, so digest_ hashes them under these two private names", "doc": "The fit's log partial likelihood, as log_likelihood_ratio_test reads it."},
+        {"name": "_ll_null_answer", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk: as _ll_answer, SCALARS[1]", "doc": "The null model's log partial likelihood, as log_likelihood_ratio_test reads it."},
         {"name": "AIC_partial_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "-2 log_likelihood_ + 2 n_features."},
         {"name": "concordance_index_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Harrell's concordance of the partial hazards with the durations."},
         {"name": "iterations_", "block": "SCALARS", "at": 4, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Newton-Raphson iterations."},

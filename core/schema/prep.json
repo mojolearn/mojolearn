@@ -2,7 +2,7 @@
   "family": "PREP",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "Lane fam1-f (2026-12-06). Classes: bindings/mojolearn/_prep_robust.py, _prep_maxabs.py, _prep_stateless.py, _prep_encode.py (__init__ signatures). Doors: RobustScaler bindings/robust_native_pack.mojo:84 (init: device) and bindings/prep_public_member_door.mojo:197 `prep_public_fit` (mode, X, y, then bindings/member_prep_boundary_door.mojo:118 `prep_robust_fill`: quantile_range, its range, unit_variance and its rule, with_centering, with_scaling); MaxAbsScaler bindings/maxabs_native_door.mojo:73 (init: device), bindings/prep_maxabs_public_door.mojo (mode, X, y, `prep_maxabs_fill`); the stateless door bindings/prep_stateless_native_door.mojo:183 (device at the first data operation: bindings/prep_stateless_route_unpack.mojo:64, then X), bindings/member_prep_route_unpack.mojo:194 (Binarizer / Normalizer), :211 (PolynomialFeatures: order then degree), :500 (QuantileTransformer: output_distribution, subsample, random_state, n_quantiles), :541 (PowerTransformer: method, standardize); bindings/prep_normalizer_fit_pack.mojo:43 (Normalizer: X then norm); the encode door bindings/prep_encode_native_door.mojo:692 `_encode_dispatch` (device, `_precheck` :613 before X, then the admissions after X: member_prep_route_unpack.mojo:680 SimpleImputer, :774 KBinsDiscretizer, :842 SplineTransformer, :970 OrdinalEncoder, :1018 OneHotEncoder; TargetEncoder bindings/prep_target_unpack.mojo:130 `_target_check`); helper texts bindings/prep_encode_words_unpack.mojo, bindings/prep_encode_cats_unpack.mojo:351, bindings/prep_stateless_words_unpack.mojo:31 and :75, bindings/prep_normalizer_lifecycle_unpack.mojo:78; the count-data door bindings/prep_scprep_native_door.mojo:293-640 (TotalCountNormalizer, Log1pTransformer, ArcsinhTransformer, ClippedStandardScaler, HighlyVariableGenes, RegressOut; `_float` / `_int` texts bindings/prep_scprep_unpack.mojo:18, prep_scprep_native_door.mojo:97); the label door bindings/prep_labels_native_door.mojo:1463 (LabelBinarizer). NEW words: x_prep/prep_member.mojo module note and PREP_* constants. Keys this file uses that the generator does not read yet are listed in fam1-f-RESULT.md SCHEMA READER NEEDS (route_words, call_params, only_when, requires_range, element_range, default_python, python_stage, int_flag_word, clamp_min, less_than, y_by_param); types and packs the generator does not know (int_or_pair, auto_or_number, count_or_all, number_none_by, pack seed32 / mark / kind_code / flag_and_word / none_flag_and_word / words_by_spelling / composite) and blocks FAMILY+k fail the generator LOUDLY on purpose until the schema reader has them.",
+  "source": "Lane fam1-f (2026-12-06). Classes: bindings/mojolearn/_prep_robust.py, _prep_maxabs.py, _prep_stateless.py, _prep_encode.py (__init__ signatures). Doors: RobustScaler bindings/robust_native_pack.mojo:84 (init: device) and bindings/prep_public_member_door.mojo:197 `prep_public_fit` (mode, X, y, then bindings/member_prep_boundary_door.mojo:118 `prep_robust_fill`: quantile_range, its range, unit_variance and its rule, with_centering, with_scaling); MaxAbsScaler bindings/maxabs_native_door.mojo:73 (init: device), bindings/prep_maxabs_public_door.mojo (mode, X, y, `prep_maxabs_fill`); the stateless door bindings/prep_stateless_native_door.mojo:183 (device at the first data operation: bindings/prep_stateless_route_unpack.mojo:64, then X), bindings/member_prep_route_unpack.mojo:194 (Binarizer / Normalizer), :211 (PolynomialFeatures: order then degree), :500 (QuantileTransformer: output_distribution, subsample, random_state, n_quantiles), :541 (PowerTransformer: method, standardize); bindings/prep_normalizer_fit_pack.mojo:43 (Normalizer: X then norm); the encode door bindings/prep_encode_native_door.mojo:692 `_encode_dispatch` (device, `_precheck` :613 before X, then the admissions after X: member_prep_route_unpack.mojo:680 SimpleImputer, :774 KBinsDiscretizer, :842 SplineTransformer, :970 OrdinalEncoder, :1018 OneHotEncoder; TargetEncoder bindings/prep_target_unpack.mojo:130 `_target_check`); helper texts bindings/prep_encode_words_unpack.mojo, bindings/prep_encode_cats_unpack.mojo:351, bindings/prep_stateless_words_unpack.mojo:31 and :75, bindings/prep_normalizer_lifecycle_unpack.mojo:78; the count-data door bindings/prep_scprep_native_door.mojo:293-640 (TotalCountNormalizer, Log1pTransformer, ArcsinhTransformer, ClippedStandardScaler, HighlyVariableGenes, RegressOut; `_float` / `_int` texts bindings/prep_scprep_unpack.mojo:18, prep_scprep_native_door.mojo:97); the label door bindings/prep_labels_native_door.mojo:1463 (LabelBinarizer). NEW words: core/prep_member.mojo module note and PREP_* constants. Keys this file uses that the generator does not read yet are listed in fam1-f-RESULT.md SCHEMA READER NEEDS (route_words, call_params, only_when, requires_range, element_range, default_python, python_stage, int_flag_word, clamp_min, less_than, y_by_param); types and packs the generator does not know (int_or_pair, auto_or_number, count_or_all, number_none_by, pack seed32 / mark / kind_code / flag_and_word / none_flag_and_word / words_by_spelling / composite) and blocks FAMILY+k fail the generator LOUDLY on purpose until the schema reader has them.",
   "estimators": [
     {
       "name": "RobustScaler", "sklearn_tags": {"input_tags.allow_nan": true},
@@ -13,7 +13,7 @@
       "signature": ["*", "with_centering", "with_scaling", "quantile_range", "copy", "unit_variance", "numeric_mode", "device"],
       "words": 9,
       "fixed": {"0": 0.0, "6": 0.0, "7": 1.0, "8": 1.0},
-      "route_words": {"6": "radix quantile selection: fast mode, MOJOLEARN_X_PREP_FAST_QSELECT=1, no host column, Metal vendor (bindings/robust_native_unpack.mojo:150 `robust_select_unpack`)", "8": "R3 work region: x_prep/x_prep_native_owner_run.mojo:16 xprep_r3(\"work\")"},
+      "route_words": {"6": "radix quantile selection: fast mode, MOJOLEARN_X_PREP_FAST_QSELECT=1, no host column, Metal vendor (bindings/robust_native_unpack.mojo:150 `robust_select_unpack`)", "8": "R3 work region: core/x_prep_native_owner_run.mojo:16 xprep_r3(\"work\")"},
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -67,7 +67,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F10: y is ignored, as scikit-learn ignores it, but checked as the old door checked it (bindings/x_prep_native_inputs_door.mojo `_target`): taken as given (any dtype, TEXT labels of a pipeline included), a float y with NaN or infinity and a y whose length is not X's rows refused in its words (x_prep/prep_admit.mojo `_scaler_target`)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F10: y is ignored, as scikit-learn ignores it, but checked as the old door checked it (bindings/x_prep_native_inputs_door.mojo `_target`): taken as given (any dtype, TEXT labels of a pipeline included), a float y with NaN or infinity and a y whose length is not X's rows refused in its words (core/prep_admit.mojo `_scaler_target`)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,d]"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
@@ -272,7 +272,7 @@
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_output_features_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of output columns."},
-        {"name": "powers_", "block": "FAMILY+15", "shape": "[p,d]", "dtype": "I64", "note": "lane lack-b2: x_prep/prep_member.mojo PREP_BLOCK_DERIVED (int64, built once per fit / import from the term table, as bindings/member_prep_boundary_door.mojo `_pack_stateless_fitted` built it at every fit)", "doc": "Exponent of each input column in each output column."}
+        {"name": "powers_", "block": "FAMILY+15", "shape": "[p,d]", "dtype": "I64", "note": "lane lack-b2: core/prep_member.mojo PREP_BLOCK_DERIVED (int64, built once per fit / import from the term table, as bindings/member_prep_boundary_door.mojo `_pack_stateless_fitted` built it at every fit)", "doc": "Exponent of each input column in each output column."}
       ]
     },
     {
@@ -348,7 +348,8 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_quantiles_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of quantiles used."},
         {"name": "quantiles_", "block": "FAMILY+2", "shape": "[q,d]", "dtype": "F32", "doc": "Quantile values of each column."},
-        {"name": "references_", "block": "FAMILY+1", "shape": "[q]", "dtype": "F32", "doc": "Quantile levels in ``[0, 1]``."}
+        {"name": "references_", "block": "FAMILY+1", "shape": "[q]", "dtype": "F32", "doc": "Quantile levels in ``[0, 1]``."},
+        {"name": "quantiles_by_column_", "block": "FAMILY", "shape": "[m]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/prep_member.mojo PREP_BLOCK_CENTER, the per-column quantiles transform reads (:2218); quantiles_ is the transposed copy, which a serving import may leave empty; hashed by digest_", "doc": "The quantiles transform reads, column by column, flat."}
       ]
     },
     {
@@ -401,7 +402,11 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "lambdas_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Fitted lambda of each column."}
+        {"name": "lambdas_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Fitted lambda of each column."},
+        {"name": "scaler_mean_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/prep_member.mojo PREP_BLOCK_CENTER, the standardize mean transform reads (:2316-2338); with the three blocks below, hashed by digest_", "doc": "Mean of each transformed column (standardize=True; empty otherwise)."},
+        {"name": "scaler_scale_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_SCALE, read by transform", "doc": "Standard deviation of each transformed column (standardize=True; empty otherwise)."},
+        {"name": "anchor_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_ANCHOR, read by transform", "doc": "Per-column anchor of the power transform."},
+        {"name": "anchor_kind_", "block": "FAMILY+4", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_ANCHOR_KIND, read by transform", "doc": "Per-column anchor kind of the power transform."}
       ]
     },
     {
@@ -475,7 +480,10 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "statistics_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``)."}
+        {"name": "statistics_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``)."},
+        {"name": "fill_values_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/prep_member.mojo PREP_BLOCK_SCALE, the values transform writes (:3219-3223; it never reads statistics_); with the two blocks below, hashed by digest_", "doc": "The value transform writes into each column's missing entries."},
+        {"name": "kept_features_", "block": "FAMILY+2", "shape": "[k]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_EXTRA, read by transform", "doc": "The columns transform keeps."},
+        {"name": "indicator_features_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_ANCHOR, read by transform", "doc": "The columns with a missing-indicator output (add_indicator=True)."}
       ]
     },
     {
@@ -551,7 +559,7 @@
           ],
           "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "", "TypeError: 'NoneType' object is not iterable", ""],
           "str_as_sequence": {"element": "int", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "then": "value"},
-          "note": "lane parity-main G06: per-column n_bins SERVED (was refused on the C path with 'n_bins given per column is not supported yet'; origin/main bindings/prep_encode_native_door.mojo:677-693 took an int-like value for every column or list(n_bins) with int() of each item). An int (a bool is int-like) goes to word 9 with word 8 left 0 (fixed); a list / array is count_tail 8: its count at word 8 and its values after the 11 header words, which x_prep/prep_member.mojo `_fit_kbins` reads as the per-column n_bins (Int() of each word, the door's int()) and MEMBER_OP_NEW counts (PREP_KBINS_HEADER + words[8]). A str is list(str) (bindings/member_prep_route_unpack.mojo:799-806): int() of each character, the first non-digit refused with ITS repr; '55' is [5, 5]. An empty list leaves word 9 at 0, so the member refuses it with the door's 'n_bins must be >= 2 per feature', as the door did for an empty list.",
+          "note": "lane parity-main G06: per-column n_bins SERVED (was refused on the C path with 'n_bins given per column is not supported yet'; origin/main bindings/prep_encode_native_door.mojo:677-693 took an int-like value for every column or list(n_bins) with int() of each item). An int (a bool is int-like) goes to word 9 with word 8 left 0 (fixed); a list / array is count_tail 8: its count at word 8 and its values after the 11 header words, which core/prep_member.mojo `_fit_kbins` reads as the per-column n_bins (Int() of each word, the door's int()) and MEMBER_OP_NEW counts (PREP_KBINS_HEADER + words[8]). A str is list(str) (bindings/member_prep_route_unpack.mojo:799-806): int() of each character, the first non-digit refused with ITS repr; '55' is [5, 5]. An empty list leaves word 9 at 0, so the member refuses it with the door's 'n_bins must be >= 2 per feature', as the door did for an empty list.",
           "stage": "fit_xy", "value": "int|array",
           "doc": "Number of bins, one value for all columns or one per column; each must be ``>= 2``."
         },
@@ -572,8 +580,8 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "n_bins_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "note": "lane lack-b2: x_prep/prep_member.mojo PREP_BLOCK_DERIVED (each column's edge count less one, int64, once per fit / import; bindings/member_prep_boundary_door.mojo `_pack_kbins`)", "doc": "Number of bins of each column (fewer than requested for a constant column)."},
-        {"name": "bin_edges_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[e]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of row j's n_bins_[j] + 1 edges (x_prep/prep_member.mojo `_list_view`; the count is SCALARS[0], n_features_in_)", "doc": "Edges of each column's bins: one array per column."}
+        {"name": "n_bins_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "note": "lane lack-b2: core/prep_member.mojo PREP_BLOCK_DERIVED (each column's edge count less one, int64, once per fit / import; bindings/member_prep_boundary_door.mojo `_pack_kbins`)", "doc": "Number of bins of each column (fewer than requested for a constant column)."},
+        {"name": "bin_edges_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[e]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of row j's n_bins_[j] + 1 edges (core/prep_member.mojo `_list_view`; the count is SCALARS[0], n_features_in_)", "doc": "Edges of each column's bins: one array per column."}
       ]
     },
     {
@@ -644,10 +652,10 @@
           "doc": "Keep the last spline of each feature; when False it is dropped."
         },
         {
-          "name": "knots", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo spline_knots_hook", "default": "uniform", "pack": {"word": 2},
+          "name": "knots", "type": "hook", "hook": "core/prep_schema_hooks.mojo spline_knots_hook", "default": "uniform", "pack": {"word": 2},
           "json_text": true,
           "kind_texts": ["", "", "", "", "", "", "", ""],
-          "note": "lane parity-main G06: knots given as an array (or a list of rows) SERVED again (origin/main prep_encode_native_door.mojo:1978-2003 `_knot_rows`, :2034-2058): the hook packs 0 into word 2, the rows at word 12, the columns at word 13 (-1 for unequal rows) and the values row-major after the words, which x_prep/prep_member.mojo `_spline_fit_request` checks in the door's words; 'uniform' 2, 'quantile' 1, another str 'mojolearn: invalid knots {repr}'. n_knots' read_when reads this TEXT as before.",
+          "note": "lane parity-main G06: knots given as an array (or a list of rows) SERVED again (origin/main prep_encode_native_door.mojo:1978-2003 `_knot_rows`, :2034-2058): the hook packs 0 into word 2, the rows at word 12, the columns at word 13 (-1 for unequal rows) and the values row-major after the words, which core/prep_member.mojo `_spline_fit_request` checks in the door's words; 'uniform' 2, 'quantile' 1, another str 'mojolearn: invalid knots {repr}'. n_knots' read_when reads this TEXT as before.",
           "stage": "fit_xy", "value": "str|array|list",
           "doc": "``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates)."
         },
@@ -669,7 +677,7 @@
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_features_out_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of output columns."},
-        {"name": "bsplines_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[w]", "dtype": "F32", "note": "lane lack-b2: the old class's bsplines_ (a list of each column's full knot vector, bindings/member_prep_boundary_door.mojo `_pack_spline`; scikit-learn's BSpline objects are a SciPy type no adapter builds): item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of row j of the knot block (x_prep/prep_member.mojo `_list_view`); the count is SCALARS[0]", "doc": "Per feature, the full knot vector of its splines (scikit-learn stores ``BSpline`` objects here)."}
+        {"name": "bsplines_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[w]", "dtype": "F32", "note": "lane lack-b2: the old class's bsplines_ (a list of each column's full knot vector, bindings/member_prep_boundary_door.mojo `_pack_spline`; scikit-learn's BSpline objects are a SciPy type no adapter builds): item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of row j of the knot block (core/prep_member.mojo `_list_view`); the count is SCALARS[0]", "doc": "Per feature, the full knot vector of its splines (scikit-learn stores ``BSpline`` objects here)."}
       ]
     },
     {
@@ -748,10 +756,10 @@
           "doc": "Code written for NaN."
         },
         {
-          "name": "categories", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo prep_categories_hook", "default": "auto", "pack": {"word": 13},
+          "name": "categories", "type": "hook", "hook": "core/prep_schema_hooks.mojo prep_categories_hook", "default": "auto", "pack": {"word": 13},
           "json_text": true,
           "kind_texts": ["", "", "", "", "", "", "", ""],
-          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:125, bindings/prep_encode_native_door.mojo:1201-1224 `_given_categories`): the hook packs c lists `[k, values]` at word 13 and after the words, which x_prep/prep_member.mojo reads (`_enc_sections`, `_given_lists`) and checks at FIT in the door's words. json_text: a nested list travels as one TREE value made JSON text by the core (core/member_param_tree.mojo).",
+          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:125, bindings/prep_encode_native_door.mojo:1201-1224 `_given_categories`): the hook packs c lists `[k, values]` at word 13 and after the words, which core/prep_member.mojo reads (`_enc_sections`, `_given_lists`) and checks at FIT in the door's words. json_text: a nested list travels as one TREE value made JSON text by the core (core/member_param_tree.mojo).",
           "stage": "fit_xy", "value": "str|array|list",
           "doc": "``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric)."
         },
@@ -772,7 +780,9 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (x_prep/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."}
+        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (core/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
+        {"name": "infrequent_groups_", "block": "FAMILY+5", "shape": "[g]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/prep_member.mojo PREP_BLOCK_GROUPS, the infrequent grouping transform reads (:3651); hashed by digest_", "doc": "The infrequent grouping of each column's categories, flat."},
+        {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform (:3705-3706)", "doc": "Whether each column holds an infrequent category."}
       ]
     },
     {
@@ -822,18 +832,18 @@
           "doc": "``'error'`` raises ``ValueError`` on a value outside the categories."
         },
         {
-          "name": "categories", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo prep_categories_hook", "default": "auto", "pack": {"word": 10},
+          "name": "categories", "type": "hook", "hook": "core/prep_schema_hooks.mojo prep_categories_hook", "default": "auto", "pack": {"word": 10},
           "json_text": true,
           "kind_texts": ["", "", "", "", "", "", "", ""],
-          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:247, prep_encode_native_door.mojo:1201-1224), as OrdinalEncoder's (word 10 = t + 4). Listed BEFORE drop: the given lists precede the drop entries after the words (x_prep/prep_member.mojo `_enc_sections`), and the tails are appended in this file's param order.",
+          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:247, prep_encode_native_door.mojo:1201-1224), as OrdinalEncoder's (word 10 = t + 4). Listed BEFORE drop: the given lists precede the drop entries after the words (core/prep_member.mojo `_enc_sections`), and the tails are appended in this file's param order.",
           "stage": "fit_xy", "value": "str|array|list",
           "doc": "``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric)."
         },
         {
-          "name": "drop", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo onehot_drop_hook", "default": null, "pack": {"word": 5},
+          "name": "drop", "type": "hook", "hook": "core/prep_schema_hooks.mojo onehot_drop_hook", "default": null, "pack": {"word": 5},
           "json_text": true,
           "kind_texts": ["", "", "", "", "", "", "", ""],
-          "note": "lane parity-main G06: one category per column SERVED again (origin/main prep_encode_native_door.mojo:1189-1199 `encode_drop_given`, :1692-1694 the str refusal): None 0, 'first' 1, 'if_binary' 2 into word 5; a list 3, its entry count into word 11 and the entries [NaN flag, float(value), str(value)'s code points] after the category lists, which x_prep/prep_member.mojo `_given_drops` reads and checks at FIT.",
+          "note": "lane parity-main G06: one category per column SERVED again (origin/main prep_encode_native_door.mojo:1189-1199 `encode_drop_given`, :1692-1694 the str refusal): None 0, 'first' 1, 'if_binary' 2 into word 5; a list 3, its entry count into word 11 and the entries [NaN flag, float(value), str(value)'s code points] after the category lists, which core/prep_member.mojo `_given_drops` reads and checks at FIT.",
           "stage": "fit", "value": "str|array|list|None",
           "doc": "Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column."
         },
@@ -868,8 +878,10 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (x_prep/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
-        {"name": "drop_idx_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "none_sentinel": -1,"note": "lane lack-b2: x_prep/prep_member.mojo PREP_BLOCK_DERIVED (int64, once per fit / import; bindings/prep_encode_cats_pack.mojo `encode_drop_fields`): -1 for a column with no dropped category (Python's None entry), empty (length 0) for drop=None (Python's None): the adapter gives its language's None / missing value for those, as WIRING says", "doc": "Index into ``categories_[j]`` of the dropped category of each column (None for no drop)."}
+        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (core/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
+        {"name": "drop_idx_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "none_sentinel": -1,"note": "lane lack-b2: core/prep_member.mojo PREP_BLOCK_DERIVED (int64, once per fit / import; bindings/prep_encode_cats_pack.mojo `encode_drop_fields`): -1 for a column with no dropped category (Python's None entry), empty (length 0) for drop=None (Python's None): the adapter gives its language's None / missing value for those, as WIRING says", "doc": "Index into ``categories_[j]`` of the dropped category of each column (None for no drop)."},
+        {"name": "infrequent_groups_", "block": "FAMILY+5", "shape": "[g]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/prep_member.mojo PREP_BLOCK_GROUPS, the infrequent grouping transform reads (:4006); hashed by digest_", "doc": "The infrequent grouping of each column's categories, flat."},
+        {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform", "doc": "Whether each column holds an infrequent category."}
       ]
     },
     {
@@ -883,7 +895,7 @@
       "fixed": {"0": 12.0, "1": 0.0, "2": 0.0, "3": 1.0, "4": 0.0, "5": 0.0, "12": -1.0, "15": -1.0, "16": 0.0},
       "route_words": {"1": "the category fit route (`_encoder_route`)", "2": "the C08 route: x_prep_c08_routes bit 1 on the identical image", "3": "R3 work region: xprep_r3(\"work\")", "4": "codes kept in device scratch: x_prep_target_scratch on the fast image (bindings/prep_target_unpack.mojo `prep_target_scratch`)", "5": "1 on the host column (x_prep_host_column), else 0"},
       "y_by_param": {"target_type": {"binary": "labels", "multiclass": "labels", "continuous": "F32"}},
-      "note": "the member's FIT is two calls for the Python door (x_prep/prep_member.mojo PREP_TARGET_CATEGORIES, then PREP_TARGET_RUN with the 7 per-call words [y kind, T, K, folds kind, n_folds, apply, C08 codes]) and ONE call for the C door, which the member stages into the same two (`_fit_target_c`, lane M-PREP); words 7..10 (cv, the seed, shuffle) are read by fit_transform only; target_type is fit option word 0. 'auto' takes y as float32 targets and the member's integral test decides (the door's `_target_info`): continuous, or the classes of an integral y (encoded by the one encoder; classes_ then holds their values, as no record labels exist).",
+      "note": "the member's FIT is two calls for the Python door (core/prep_member.mojo PREP_TARGET_CATEGORIES, then PREP_TARGET_RUN with the 7 per-call words [y kind, T, K, folds kind, n_folds, apply, C08 codes]) and ONE call for the C door, which the member stages into the same two (`_fit_target_c`, lane M-PREP); words 7..10 (cv, the seed, shuffle) are read by fit_transform only; target_type is fit option word 0. 'auto' takes y as float32 targets and the member's integral test decides (the door's `_target_info`): continuous, or the classes of an integral y (encoded by the one encoder; classes_ then holds their values, as no record labels exist).",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -893,10 +905,10 @@
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {
-          "name": "categories", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo target_categories_hook", "default": "auto", "pack": {"word": 15},
+          "name": "categories", "type": "hook", "hook": "core/prep_schema_hooks.mojo target_categories_hook", "default": "auto", "pack": {"word": 15},
           "json_text": true,
           "kind_texts": ["", "", "", "", "", "", "", ""],
-          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:372, prep_encode_native_door.mojo:2333-2335 `_target_check`, then `_given_categories(..., False, 'TargetEncoder')`): the hook refuses anything but 'auto' or a list in the check's words and packs the lists at word 15 (t + 4), which x_prep/prep_member.mojo `_given_state` reads.",
+          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:372, prep_encode_native_door.mojo:2333-2335 `_target_check`, then `_given_categories(..., False, 'TargetEncoder')`): the hook refuses anything but 'auto' or a list in the check's words and packs the lists at word 15 (t + 4), which core/prep_member.mojo `_given_state` reads.",
           "stage": "fit", "value": "str|array|list",
           "doc": "``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric)."
         },
@@ -924,7 +936,7 @@
         {
           "name": "cv", "type": "cv", "default": 5, "pack": {"word": 7},
           "min": {"value": 2, "inclusive": true, "text": "mojolearn: TargetEncoder cv must be an integer >= 2, a splitter or an iterable"},
-          "note": "lane parity-large-a (G06): an int (word 7), None (5 folds: the member's `5 if cv is None`), or a splitter's state handle (the cv reading checks it is a splitter); explicit folds come through mojolearn_estimator_folds. A splitter's or the explicit folds' splits of a fit_transform's rows are handed to the member by the core's door (x_prep/prep_target_splits.mojo), which checks them in origin/main's words (`_target_splitter_folds` :2514-2548).",
+          "note": "lane parity-large-a (G06): an int (word 7), None (5 folds: the member's `5 if cv is None`), or a splitter's state handle (the cv reading checks it is a splitter); explicit folds come through mojolearn_estimator_folds. A splitter's or the explicit folds' splits of a fit_transform's rows are handed to the member by the core's door (core/prep_target_splits.mojo), which checks them in origin/main's words (`_target_splitter_folds` :2514-2548).",
           "kind_texts": ["", "TypeError: mojolearn: TargetEncoder cv must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got float", "TypeError: mojolearn: TargetEncoder cv must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got bool", "TypeError: mojolearn: TargetEncoder cv must be an integer, a mojolearn splitter or a list of (train, test) index arrays; got str", ""],
           "stage": "fit", "value": "int|estimator|None",
           "doc": "Folds for ``fit_transform``."
@@ -1060,7 +1072,7 @@
         },
         {
           "name": "target_sum", "type": "number", "default": null, "pack": {"word": 2}, "fresh_word": 1,
-          "note": "word 1 is the member's median switch (x_prep/prep_member.mojo:170, bindings/prep_sc_rowtotal_public_door.mojo:71): 1 when target_sum is None, 0 when given, so fresh_word (spec 0.8: word k = 1 when the value is None). Was none_flag_word 1 + none_flag_value 1 (the 3c2823e289 FILE FIX of none_flag_and_word), which by the spec writes 1 when the value is given too: every C fit took the median (smoke_fam2f.h:613 rows summed to 7, the counts' median total) (lane cfix-f).",
+          "note": "word 1 is the member's median switch (core/prep_member.mojo:170, bindings/prep_sc_rowtotal_public_door.mojo:71): 1 when target_sum is None, 0 when given, so fresh_word (spec 0.8: word k = 1 when the value is None). Was none_flag_word 1 + none_flag_value 1 (the 3c2823e289 FILE FIX of none_flag_and_word), which by the spec writes 1 when the value is given too: every C fit took the median (smoke_fam2f.h:613 rows summed to 7, the counts' median total) (lane cfix-f).",
           "min": {"value": 0, "inclusive": false, "text": "ValueError: target_sum must be above zero or None, got {repr}"},
           "nan_refused": true,
           "kind_texts": ["", "", "TypeError: target_sum must be a real number, got {repr}", "TypeError: target_sum must be a real number, got {repr}", ""],
@@ -1085,9 +1097,9 @@
           "doc": "The fraction used by ``exclude_highly_expressed``."
         },
         {
-          "name": "columns", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo rowtotal_columns_hook", "default": null, "pack": {"word": 5}, "bools_mask": true,
+          "name": "columns", "type": "hook", "hook": "core/prep_schema_hooks.mojo rowtotal_columns_hook", "default": null, "pack": {"word": 5}, "bools_mask": true,
           "kind_texts": ["ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "", "", "", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices"],
-          "note": "lane wiring-rows (parity-main G06 W-G06-1): served again (origin/main bindings/prep_scprep_native_door.mojo:283-318 `_column_indices`): a boolean mask (an INTEGERS value given with MOJOLEARN_VALUE_BOOLS) -1 at word 5, integer indices their count k; the elements after the eight words; the mask's length and each index's range checked by the member at fit (x_prep/prep_member.mojo `_fit_sc_rowtotal`). A scalar, a str or a dict is no 1-D array (numpy's ndim 0).",
+          "note": "lane wiring-rows (parity-main G06 W-G06-1): served again (origin/main bindings/prep_scprep_native_door.mojo:283-318 `_column_indices`): a boolean mask (an INTEGERS value given with MOJOLEARN_VALUE_BOOLS) -1 at word 5, integer indices their count k; the elements after the eight words; the mask's length and each index's range checked by the member at fit (core/prep_member.mojo `_fit_sc_rowtotal`). A scalar, a str or a dict is no 1-D array (numpy's ndim 0).",
           "stage": "fit_xy", "value": "array|None", "positions": true,
           "doc": "The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``."
         }
@@ -1203,7 +1215,7 @@
       "fixed": {"0": 17.0, "9": 1.0, "10": 1.0},
       "route_words": {"10": "R3 work region: xprep_r3(\"work\")"},
       "classes_option": 0,
-      "note": "classes_option 0 (spec C42, respelling C33's data_words: a NEW word cannot be written after NEW, so the class count of a labelled fit travels as fit option word 0; the member's reading of it is pass 2's). Was: data_words (C33, READER): word 9 is the number of batches: len(classes) of y's labels, y re-encoded to the codes 0 .. K-1 (Python: bindings/prep_scprep_native_door.mojo:556-563 `classical_encode_labels`); 1 without y. REQUIRED, not a hint: the member sizes its batch blocks by word 9 and reads y's codes against it (x_prep/prep_member.mojo:4771-4783), so the fixed 1 with a y of several batches is wrong. The C path must encode y as a classifier's labels are (core/member_host_door.mojo:293-299 encodes labels for classifiers only today: a transformer's labels y is a reader need) and write call.classes here (lane afam1-f)",
+      "note": "classes_option 0 (spec C42, respelling C33's data_words: a NEW word cannot be written after NEW, so the class count of a labelled fit travels as fit option word 0; the member's reading of it is pass 2's). Was: data_words (C33, READER): word 9 is the number of batches: len(classes) of y's labels, y re-encoded to the codes 0 .. K-1 (Python: bindings/prep_scprep_native_door.mojo:556-563 `classical_encode_labels`); 1 without y. REQUIRED, not a hint: the member sizes its batch blocks by word 9 and reads y's codes against it (core/prep_member.mojo:4771-4783), so the fixed 1 with a y of several batches is wrong. The C path must encode y as a classifier's labels are (core/member_host_door.mojo:293-299 encodes labels for classifiers only today: a transformer's labels y is a reader need) and write call.classes here (lane afam1-f)",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -1275,7 +1287,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "self", "sparse": {"rule": "kernel", "form": "block"}},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "sparse": {"rule": "kernel", "form": "block", "output": "csr"}, "note": "lane sparse2: a sparse X gives a CSR result of the k kept columns (Python's door: bindings/prep_sc_hvg_public_door.mojo sc_hvg_public_transform, X's sparse class), answered as the RESULT fields data / indices / indptr / shape (WIRE_WAVE1_CONTRACT.md A3.6; x_prep/prep_member.mojo _transform_sc_hvg)"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "sparse": {"rule": "kernel", "form": "block", "output": "csr"}, "note": "lane sparse2: a sparse X gives a CSR result of the k kept columns (Python's door: bindings/prep_sc_hvg_public_door.mojo sc_hvg_public_transform, X's sparse class), answered as the RESULT fields data / indices / indptr / shape (WIRE_WAVE1_CONTRACT.md A3.6; core/prep_member.mojo _transform_sc_hvg)"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F32[n,k]", "sparse": {"rule": "kernel", "form": "block", "output": "csr"}, "note": "lane sparse2: fit then transform of a sparse X (the door's two calls), the CSR result as transform's (core/member_host_door.mojo member_host_fit_sparse_result)"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "masked", "attribute": "highly_variable_"}, "note": "lane lack-b: scikit-learn's SelectorMixin rule over highly_variable_ (bindings/mojolearn/_prep_stateless.py:926 names_rule(MASKED, 'highly_variable_'), bindings/feature_names_pack.mojo `_masked`): the selected genes' input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
@@ -1303,7 +1315,7 @@
       "words": 5,
       "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0, "4": 0.0},
       "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none), the fast image's", "3": "the fallback category route"},
-      "note": "kind 18's C FORM (lane M-PREP; x_prep/prep_member.mojo, its section note): five NEW words, word 4 = 0 names LabelEncoder (the Python door's states keep four words). The core encodes the caller's numeric or TEXT labels (core/member_labels.mojo, any numbers: the member's capability PREP_LABELS_ANY), keeps classes_ in the state's record, looks transform's labels up among them and decodes inverse_transform's codes; the member holds the class count. A TEXT fit's classes_ is TEXT and inverse_transform answers the class index (every adapter maps it through classes_, as a TEXT classifier's predict).",
+      "note": "kind 18's C FORM (lane M-PREP; core/prep_member.mojo, its section note): five NEW words, word 4 = 0 names LabelEncoder (the Python door's states keep four words). The core encodes the caller's numeric or TEXT labels (core/member_labels.mojo, any numbers: the member's capability PREP_LABELS_ANY), keeps classes_ in the state's record, looks transform's labels up among them and decodes inverse_transform's codes; the member holds the class count. A TEXT fit's classes_ is TEXT and inverse_transform answers the class index (every adapter maps it through classes_, as a TEXT classifier's predict).",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -1334,7 +1346,7 @@
       "words": 5,
       "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0, "4": 1.0},
       "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none)", "3": "the fallback category route"},
-      "note": "kind 18's C FORM (lane M-PREP), word 4 = 1 names LabelBinarizer: LabelEncoder's form (the core encodes the labels, classes_ in the record), neg_label / pos_label as fit option words 0 / 1, kept by the fit; transform is label_binarize of the codes (an unseen label a row of neg_label), inverse_transform the codes the core decodes (TEXT classes: the class index). A 2-D multilabel indicator y (K >= 2 columns, whole values, at most two distinct) is taken as Python's (lane parity-large-a; x_prep/prep_member.mojo `_fit_label_c_indicator`): classes_ range(K), y_type_ 'multilabel-indicator', transform and inverse_transform n x K (the inverse's indicator decoded through range(K): int64).",
+      "note": "kind 18's C FORM (lane M-PREP), word 4 = 1 names LabelBinarizer: LabelEncoder's form (the core encodes the labels, classes_ in the record), neg_label / pos_label as fit option words 0 / 1, kept by the fit; transform is label_binarize of the codes (an unseen label a row of neg_label), inverse_transform the codes the core decodes (TEXT classes: the class index). A 2-D multilabel indicator y (K >= 2 columns, whole values, at most two distinct) is taken as Python's (lane parity-large-a; core/prep_member.mojo `_fit_label_c_indicator`): classes_ range(K), y_type_ 'multilabel-indicator', transform and inverse_transform n x K (the inverse's indicator decoded through range(K): int64).",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -1370,7 +1382,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["y:labels[n]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "input_names": {"X": "Y"}, "python_positional": ["threshold"], "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "none_flag_word": 1, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None; option word 0 the value, option word 1 whether it was given (none_flag_word: 0 for None), so None is halfway between neg_label and pos_label, the member's rule (x_prep/prep_member.mojo `_inverse_label_c`; lane M-PREP)."}]}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "input_names": {"X": "Y"}, "python_positional": ["threshold"], "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "none_flag_word": 1, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None; option word 0 the value, option word 1 whether it was given (none_flag_word: 0 for None), so None is halfway between neg_label and pos_label, the member's rule (core/prep_member.mojo `_inverse_label_c`; lane M-PREP)."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -1388,7 +1400,7 @@
       "words": 5,
       "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0, "4": 2.0},
       "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none)", "3": "the fallback category route"},
-      "note": "kind 18's C FORM (lane M-PREP), word 4 = 2 names MultiLabelBinarizer. ITS RAGGED INPUT (C_LIBRARY_PASS3_SPEC.md 7.1): y holds every row's labels one row after the other (numbers, or TEXT, with classes = MOJOLEARN_CLASSES_LABELS) and X each row's label count (n_samples x 1 integers adding up to y's length): one row with no label is a count of 0. The core encodes the labels (any numbers: PREP_LABELS_ANY) and keeps classes_ in the record; transform is the door's ragged scatter (x_prep/prep_member.mojo `_mlb_program`, SCATTER + CODES): an unseen label is ignored, as Python's (which also warns).",
+      "note": "kind 18's C FORM (lane M-PREP), word 4 = 2 names MultiLabelBinarizer. ITS RAGGED INPUT (C_LIBRARY_PASS3_SPEC.md 7.1): y holds every row's labels one row after the other (numbers, or TEXT, with classes = MOJOLEARN_CLASSES_LABELS) and X each row's label count (n_samples x 1 integers adding up to y's length): one row with no label is a count of 0. The core encodes the labels (any numbers: PREP_LABELS_ANY) and keeps classes_ in the record; transform is the door's ragged scatter (core/prep_member.mojo `_mlb_program`, SCATTER + CODES): an unseen label is ignored, as Python's (which also warns).",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -1416,7 +1428,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "self", "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]", "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]", "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "input_names": {"X": "yt"}, "python_ragged_output": {"values": "labels", "counts": "counts"}, "note": "lane lack-b2: Python's list of label tuples (bindings/prep_labels_native_door.mojo `_mlb_inverse`) as its ragged form: the set classes of every row, row after row (class codes: the adapter maps them through classes_), and each row's count (x_prep/prep_member.mojo `_inverse_mlb_c`, blocks PREP_BLOCK_MLB_LABELS / _COUNTS); WIRING python_ragged_output: the adapter splits labels by counts into its language's list of tuples", "outputs": [{"name": "labels", "kind": "data", "dtype": "I32", "role": "class_codes", "shape": "[m]", "block": "FAMILY+20", "doc": "The set classes of every row, row after row."}, {"name": "counts", "kind": "data", "dtype": "I64", "shape": "[n]", "block": "FAMILY+21", "doc": "How many classes each row holds."}]}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "input_names": {"X": "yt"}, "python_ragged_output": {"values": "labels", "counts": "counts"}, "note": "lane lack-b2: Python's list of label tuples (bindings/prep_labels_native_door.mojo `_mlb_inverse`) as its ragged form: the set classes of every row, row after row (class codes: the adapter maps them through classes_), and each row's count (core/prep_member.mojo `_inverse_mlb_c`, blocks PREP_BLOCK_MLB_LABELS / _COUNTS); WIRING python_ragged_output: the adapter splits labels by counts into its language's list of tuples", "outputs": [{"name": "labels", "kind": "data", "dtype": "I32", "role": "class_codes", "shape": "[m]", "block": "FAMILY+20", "doc": "The set classes of every row, row after row."}, {"name": "counts", "kind": "data", "dtype": "I64", "shape": "[n]", "block": "FAMILY+21", "doc": "How many classes each row holds."}]}
       ],
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
@@ -1436,7 +1448,7 @@
       "aux_lent": true,
       "fixture": "counts",
       "conformance_construct": {"n_prin_comps": 2, "threshold": 0.5},
-      "note": "Prep kind 19 (lane M-PREP; x_prep/prep_member.mojo PREP_KIND_SCRUBLET): the Python door's RUN (x_prep/scrublet_run.mojo, moved from bindings/ per spec Q11) over the Scrublet, PCA and neighbors tables of the library's column, which the C library publishes once (x_prep/member_route_rows_fam2f.mojo). NEW words [19, sim_doublet_ratio, n_neighbors, expected_doublet_rate, stdev_doublet_rate, n_prin_comps, log_transform, threshold given, threshold, random_state, n_neighbors given]; gene_mask is the aux array lent at the fit (each value 0 or 1). X is dense: the door's CSR X has no C input form yet (spec 9.6, sparse X). fit_predict writes predicted_doublets_ as int32 0 / 1 (Python: a uint8 array of the same values). overall_doublet_rate_ is NaN where Python's is None (no simulated doublet above the threshold).",
+      "note": "Prep kind 19 (lane M-PREP; core/prep_member.mojo PREP_KIND_SCRUBLET): the Python door's RUN (x_prep/scrublet_run.mojo, moved from bindings/ per spec Q11) over the Scrublet, PCA and neighbors tables of the library's column, which the C library publishes once (core/member_route_rows_fam2f.mojo). NEW words [19, sim_doublet_ratio, n_neighbors, expected_doublet_rate, stdev_doublet_rate, n_prin_comps, log_transform, threshold given, threshold, random_state, n_neighbors given]; gene_mask is the aux array lent at the fit (each value 0 or 1). X is dense: the door's CSR X has no C input form yet (spec 9.6, sparse X). fit_predict writes predicted_doublets_ as int32 0 / 1 (Python: a uint8 array of the same values). overall_doublet_rate_ is NaN where Python's is None (no simulated doublet above the threshold).",
       "params": [
         {
           "name": "device", "type": "device", "default": null,

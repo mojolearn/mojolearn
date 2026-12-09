@@ -2964,6 +2964,15 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if block == NEIGHBORS_BLOCK_TARGETS and slot[].unsupervised:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted targets")
     if block == NEIGHBORS_BLOCK_POINTS:
+        if slot[].fp and not slot[].door_route and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+            # rt4r2-walk (2026-12-08): a BY-NAME read of a member-form fingerprint fit (the digest's _fit_X) is the
+            # fingerprint words the queries read, as the fit stored them (`_fp_fit_rows`: the rows' bytes in float32
+            # words, one row of words); a save's walk below is still refused
+            call[].dst = MemberMatrix(Int(slot[].points.unsafe_ptr()), 1, len(slot[].points))
+            call[].block = block
+            call[].out_cols = count
+            call[].classes = 0 if slot[].unsupervised else slot[].classes
+            return
         if slot[].fp and not slot[].door_route:
             # lane parity-large-a: a member-form fingerprint fit holds fingerprint words, no float32 points block (its
             # save is refused in origin/main's words: core/archive_member_neighbors.mojo)

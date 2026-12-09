@@ -206,6 +206,7 @@
         {"name": "n_iter_", "scalar_when_one": true, "block": "FAMILY+4", "row": 0, "shape": "[m]", "dtype": "I32", "doc": "Inner SMO iterations per class pair."},
         {"name": "probA_", "block": "FAMILY+6", "stride": [0, 2], "shape": "[m]", "dtype": "F64", "doc": "Platt sigmoid slope per class pair, when probability=True."},
         {"name": "probB_", "block": "FAMILY+6", "stride": [1, 2], "shape": "[m]", "dtype": "F64", "doc": "Platt sigmoid offset per class pair, when probability=True."},
+        {"name": "_gamma", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): the gamma the fit resolved ('scale' / 'auto': svm/kernel_svm_member.mojo slot.gamma, SCALARS[2]) that predict reads, hashed by digest_", "doc": "The kernel coefficient the fit used (gamma='scale' and 'auto' resolved)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."}
       ]
     },
@@ -361,6 +362,7 @@
         {"name": "coef_", "block": "COEF", "shape": "[m,d]", "dtype": "F32", "doc": "Primal weights, only for kernel='linear'."},
         {"name": "n_support_", "block": "FAMILY+3", "at": 0, "shape": "scalar", "dtype": "I32", "doc": "Number of support vectors."},
         {"name": "n_iter_", "block": "FAMILY+4", "at": 0, "shape": "scalar", "dtype": "I32", "doc": "Inner SMO iterations."},
+        {"name": "_gamma", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): the gamma the fit resolved (SCALARS[2]) that predict reads, hashed by digest_", "doc": "The kernel coefficient the fit used (gamma='scale' and 'auto' resolved)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."}
       ]
     }

@@ -113,6 +113,11 @@ comptime II_OWNER_CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_
 comptime II_OWNER_SCALARS = 4
 #: (lane lack-a2) initial_imputer_: its spec words, then its five fitted blocks (`_initial_export`), by name only
 comptime II_BLOCK_INITIAL = MEMBER_BLOCK_FAMILY + 10
+#: rt4r2-rest (2026-12-08): by name only, for the core's digest (core/member_digest.mojo; core/schema/
+#: ensemble_select.json `_steps`, `_fit_words`): the built-in ridge's fitted steps transform reads (float32, `_steps_export`)
+#: and the fitted index lists, bounds and supplied steps' features / neighbours / classes (float64)
+comptime II_BLOCK_STEPS = MEMBER_BLOCK_FAMILY + 20
+comptime II_BLOCK_FIT_WORDS = MEMBER_BLOCK_FAMILY + 21
 
 #: The door's `_POSTERIOR_WORDS` (bindings/prep_iterimp_native_door.mojo:169).
 comptime II_POSTERIOR_WORDS = (
@@ -193,6 +198,10 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
     # ask for `member_host_attribute_state` (export blocks II_BLOCK_INITIAL ..)
     var initial_words: List[Float64]
     var initial_keep: List[Float32]
+    # rt4r2-rest (2026-12-08): the fitted words transform reads that no other block serves, built per ask of
+    # II_BLOCK_STEPS / II_BLOCK_FIT_WORDS for the core's digest (`_steps_export`)
+    var steps_words: List[Float32]
+    var fit_words: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -239,6 +248,8 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
         self.step_classes = List[List[Float32]]()
         self.notices = List[Float64]()
         self.scalar_words = List[Float64]()
+        self.steps_words = List[Float32]()
+        self.fit_words = List[Float64]()
         self.initial_words = List[Float64]()
         self.initial_keep = List[Float32]()
 
@@ -259,7 +270,7 @@ struct _OwnerStore(Defaultable, Movable):
 # One store per process by name: this file is compiled into the C library only (SECOND BINARY: none).
 # V2 (lane lack-a2): the slot gained initial_words / initial_keep; a new name, so a V1 binary in the same process
 # never reads a V2 slot
-comptime _STORE = SharedSlot[_OwnerStore, "MojolearnIterImpOwnerStoreV2", 2]
+comptime _STORE = SharedSlot[_OwnerStore, "MojolearnIterImpOwnerStoreV3", 3]  # V3: rt4r2-rest slot fields
 comptime _SlotPtr = MutPointer[_OwnerSlot, MutUntrackedOrigin]
 
 
@@ -842,6 +853,86 @@ def _initial_export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].out_cols = 3
 
 
+def _steps_export(slot: _SlotPtr, call: _CallPtr) raises:
+    """rt4r2-rest (2026-12-08): the fitted words transform reads that no other block serves, for the core's digest
+    (core/schema/ensemble_select.json `_steps`, `_fit_words`); before, IterativeImputer's digest_ hashed its counts and
+    its initial imputer only, so two fits with different imputation steps shared a digest. Built per ask into the
+    state's own words (valid until the next ask, fit or free), once per digest read; never on a fit or a transform.
+    II_BLOCK_STEPS (float32): per built-in ridge step, as `_ridge_steps` reads them, [feature, coef (dk words),
+    intercept], and with sample_posterior [has neighbours, their count, the neighbours, sigma (side^2 words), alpha
+    (2), means (dk)]; a supplied estimator keeps no ridge words (its steps are states the digest hashes by name).
+    II_BLOCK_FIT_WORDS (float64): [count, kept columns..., count, empty kept positions..., count, indicator
+    columns..., count, bounds..., step count, then per supplied step: feature, neighbour count, neighbours, class
+    count, classes]. Not the generator word nor the posterior step (`rng`, `post_step`): a transform moves them, and
+    their fit-end values follow from the fit and the seed the settings hash."""
+    if call[].block == II_BLOCK_STEPS:
+        var dk = len(slot[].keep)
+        var posterior = slot[].words[II_OWNER_POSTERIOR] != 0.0
+        var out = List[Float32]()
+        if not slot[].has_member:
+            for s in range(len(slot[].seq_j)):  # driver-loop: over the fitted imputation steps (one record each)
+                out.append(Float32(slot[].seq_j[s]))
+                var at = slot[].rounds.copy()
+                at.offset = slot[].seq_coef[s]
+                var coef = _F32P(unsafe_from_address=at.address())
+                for k in range(dk):  # small-loop(one step's coefficients, once per digest read)
+                    out.append(coef[k])
+                at.offset = slot[].seq_inter[s]
+                out.append(_F32P(unsafe_from_address=at.address())[0])
+                if posterior and s < len(slot[].post_sig):
+                    var has = slot[].post_has_nbl[s]
+                    out.append(Float32(1.0) if has else Float32(0.0))
+                    var count = len(slot[].post_nbl[s]) if has else 0
+                    out.append(Float32(count))
+                    for k in range(count):  # small-loop(one step's neighbour features)
+                        out.append(Float32(slot[].post_nbl[s][k]))
+                    var side = slot[].post_side[s]
+                    if side * side > 0:
+                        at.offset = slot[].post_sig[s]
+                        var sig = _F32P(unsafe_from_address=at.address())
+                        for k in range(side * side):  # small-loop(one step's posterior sigma words)
+                            out.append(sig[k])
+                    at.offset = slot[].post_al[s]
+                    var al = _F32P(unsafe_from_address=at.address())
+                    out.append(al[0])
+                    out.append(al[1])
+                    if dk > 0:
+                        at.offset = slot[].post_means[s]
+                        var means = _F32P(unsafe_from_address=at.address())
+                        for k in range(dk):  # small-loop(one step's posterior means)
+                            out.append(means[k])
+        slot[].steps_words = out^
+        call[].dst = MemberMatrix(Int(slot[].steps_words.unsafe_ptr()), 1 if len(slot[].steps_words) > 0 else 0,
+                                  len(slot[].steps_words), MEMBER_F32)
+        return
+    var words = List[Float64]()
+    words.append(Float64(len(slot[].keep)))
+    for k in range(len(slot[].keep)):  # small-loop(the kept columns, once per digest read)
+        words.append(Float64(slot[].keep[k]))
+    words.append(Float64(len(slot[].empty)))
+    for k in range(len(slot[].empty)):  # small-loop(the empty kept positions)
+        words.append(Float64(slot[].empty[k]))
+    words.append(Float64(len(slot[].indicator)))
+    for k in range(len(slot[].indicator)):  # small-loop(the indicator columns)
+        words.append(Float64(slot[].indicator[k]))
+    words.append(Float64(len(slot[].bounds)))
+    for k in range(len(slot[].bounds)):  # small-loop(the fitted bounds)
+        words.append(slot[].bounds[k])
+    words.append(Float64(len(slot[].step_j)))
+    for s in range(len(slot[].step_j)):  # driver-loop: over a supplied estimator's fitted steps (one record each)
+        words.append(Float64(slot[].step_j[s]))
+        var nbl = len(slot[].step_nbl[s]) if s < len(slot[].step_nbl) else 0
+        words.append(Float64(nbl))
+        for k in range(nbl):  # small-loop(one step's neighbour features)
+            words.append(Float64(slot[].step_nbl[s][k]))
+        var classes = len(slot[].step_classes[s]) if s < len(slot[].step_classes) else 0
+        words.append(Float64(classes))
+        for k in range(classes):  # small-loop(one classifier step's classes)
+            words.append(Float64(slot[].step_classes[s][k]))
+    slot[].fit_words = words^
+    call[].dst = MemberMatrix(Int(slot[].fit_words.unsafe_ptr()), 1, len(slot[].fit_words), MEMBER_F64)
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """The fitted attributes' blocks: MEMBER_BLOCK_SCALARS (II_OWNER_SCALARS float64 words), MEMBER_BLOCK_FAMILY (the
     initial imputer's statistics_, float32 1 x d), MEMBER_BLOCK_NOTICES (the steps' fit notices)."""
@@ -858,6 +949,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].statistics.unsafe_ptr()), 1, len(slot[].statistics), MEMBER_F32)
     elif call[].block >= II_BLOCK_INITIAL and call[].block <= II_BLOCK_INITIAL + 6:
         _initial_export(slot, call)
+    elif call[].block == II_BLOCK_STEPS or call[].block == II_BLOCK_FIT_WORDS:
+        _steps_export(slot, call)  # rt4r2-rest: by name only, for the core's digest
     else:
         raise Error("member ABI: an IterativeImputer member has no fitted-state block " + String(call[].block))
 

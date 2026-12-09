@@ -175,6 +175,8 @@
       ],
       "attributes": [
         {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training rows."},
+        {"name": "_fit_X", "block": "FAMILY+4", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): dbscan/density_member.mojo _BLOCK_TRAIN, the training rows score_samples / sample read (:743); hashed by digest_ (before: only the counts)", "doc": "The training rows the density is built on."},
+        {"name": "_sample_weight", "block": "FAMILY+5", "shape": "[n]", "dtype": "F32", "note": "rt4r2-walk: _BLOCK_WEIGHTS, the training weights score_samples / sample read; empty without sample_weight", "doc": "The training weights (empty when fit had none)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },

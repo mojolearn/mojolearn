@@ -8,6 +8,7 @@ from std.sys.info import size_of
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from autograd.batch_source import BatchSourceSpec
 from autograd.program_array_position import ProgramArrayPosition
+from autograd.owned_program_member import ProgramExport  # rt4r2-rest: SessionSlot.exported (merged with the split)
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -69,6 +70,9 @@ struct SessionSlot(Copyable, Movable, Defaultable):
     var owns_owner: Bool
     var source: String
     var io: String
+    # rt4r2-rest: the words a Program / ImportedProgram / DistributedProgram / PartitionedProgram export answers views
+    # of (autograd/owned_program_member.mojo ProgramExport); an owned program's gather is cleared by each method call
+    var exported: ProgramExport
 
     def __init__(out self):
         self.generation = 0
@@ -108,6 +112,7 @@ struct SessionSlot(Copyable, Movable, Defaultable):
         self.owns_owner = False
         self.source = String("")
         self.io = String("")
+        self.exported = ProgramExport()
 
 
 struct SessionMemberStore(Defaultable, Movable):

@@ -187,6 +187,9 @@
       ],
       "attributes": [
         {"name": "negative_outlier_factor_", "block": "FAMILY+3", "shape": "[n]", "dtype": "F32", "doc": "Opposite of the local outlier factor of each training row (higher is more normal)."},
+        {"name": "_fit_X", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/xneighbors_member.mojo LOF_BLOCK_ROWS, the training rows the novelty queries search (:1827); with the two blocks below, hashed by digest_", "doc": "The training rows (scikit-learn's private _fit_X)."},
+        {"name": "_distances_fit_X_", "block": "FAMILY+1", "shape": "[n,k]", "dtype": "F32", "note": "rt4r2-walk: LOF_BLOCK_DISTANCES, the training k-distances the novelty queries read", "doc": "Distances of each training row to its neighbors (scikit-learn's private _distances_fit_X_)."},
+        {"name": "_lrd", "block": "FAMILY+2", "shape": "[n]", "dtype": "F32", "note": "rt4r2-walk: LOF_BLOCK_DENSITIES, the training local reachability densities the novelty queries read", "doc": "Local reachability density of each training row (scikit-learn's private _lrd)."},
         {"name": "offset_", "block": "FAMILY+4", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Offset subtracted from score_samples to give decision_function."},
         {"name": "n_neighbors_", "block": "FAMILY+1", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "doc": "Number of neighbors actually used (at most the training rows minus one)."},
         {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training rows."},
@@ -318,6 +321,7 @@
         {"name": "dual_coef_", "block": "FAMILY+1", "shape": "[1,s]", "dtype": "F32", "doc": "Coefficients of the support vectors in the decision function."},
         {"name": "intercept_", "block": "FAMILY+3", "at": 1, "negate": true, "shape": "[1]", "dtype": "F32", "doc": "Constant in the decision function (minus `offset_`)."},
         {"name": "offset_", "block": "FAMILY+3", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Offset (rho) subtracted from the raw scores to give decision_function."},
+        {"name": "_gamma", "block": "FAMILY+3", "at": 0, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): core/xneighbors_member.mojo oc_gamma (OC_BLOCK_SCALARS word 0), the gamma the fit resolved ('scale' from X's variance) that every query reads (:2057); hashed by digest_", "doc": "The kernel coefficient the fit used (gamma='scale' and 'auto' resolved)."},
         {"name": "n_iter_", "block": "FAMILY+3", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations of the solve."},
         {"name": "fit_status_", "constant": 0, "shape": "scalar", "dtype": "I64", "doc": "0 when the fit succeeded (a failed fit raises)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
@@ -460,6 +464,9 @@
       "attributes": [
         {"name": "eigenvalues_", "block": "FAMILY+1", "shape": "[c]", "dtype": "F32", "doc": "Eigenvalues of the centered kernel matrix, in decreasing order."},
         {"name": "eigenvectors_", "block": "FAMILY+2", "shape": "[n,c]", "dtype": "F32", "doc": "Eigenvectors of the centered kernel matrix."},
+        {"name": "X_fit_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): KPCA_BLOCK_ROWS, the training rows transform reads (core/xneighbors_member.mojo :2335-2343); with the centerer's two blocks below, hashed by digest_", "doc": "The training rows transform computes the kernel against."},
+        {"name": "K_fit_rows_", "block": "FAMILY+3", "shape": "[n]", "dtype": "F32", "note": "rt4r2-walk: KPCA_BLOCK_COLUMNS, the kernel centerer's column means transform reads", "doc": "Column means of the training kernel (the kernel centerer's)."},
+        {"name": "K_fit_all_", "block": "FAMILY+4", "shape": "scalar", "dtype": "F32", "note": "rt4r2-walk: KPCA_BLOCK_TOTAL, the kernel centerer's mean transform reads", "doc": "Mean of the training kernel."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -809,7 +816,10 @@
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"kind": "knn_imputer", "attribute": "n_features_in_"}, "note": "lane lack-b2: KNNImputer's rule (bindings/neighbors_feature_names_pyapi_door.mojo `_imputer_names`): the columns `_valid` keeps (every one with keep_empty_features, NEW word 5), then missingindicator_<name> of each `_miss_cols` column with add_indicator (NEW word 6); `_valid` / `_miss_cols` are the member's blocks IM_BLOCK_VALID / IM_BLOCK_MISSING; core/member_names_rules.mojo NAMES_KIND_KNN_IMPUTER", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+        {"name": "_fit_X", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/xneighbors_member.mojo IM_BLOCK_ROWS, the training rows transform imputes from (:2847); with the two blocks below, hashed by digest_ (before: only n_features_in_)", "doc": "The training rows (scikit-learn's private _fit_X)."},
+        {"name": "_valid_mask", "block": "FAMILY+1", "shape": "[d]", "dtype": "I32", "note": "rt4r2-walk: IM_BLOCK_VALID, the columns transform keeps", "doc": "1 for each column with at least one value at fit (scikit-learn's private _valid_mask)."},
+        {"name": "_missing_features", "block": "FAMILY+2", "shape": "[m]", "dtype": "I32", "note": "rt4r2-walk: IM_BLOCK_MISSING, the columns with a missing value at fit (add_indicator's columns)", "doc": "The columns that had a missing value at fit."}
       ]
     },
     {
@@ -862,6 +872,8 @@
         {"name": "Z_", "block": "FAMILY", "shape": "[m,d]", "dtype": "F32", "doc": "The inducing points."},
         {"name": "q_mu_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "doc": "Mean of the variational distribution over the inducing values."},
         {"name": "q_sqrt_", "block": "FAMILY+4", "shape": "[m,m]", "dtype": "F32", "doc": "Cholesky factor of the variational covariance."},
+        {"name": "alpha_", "block": "FAMILY+1", "shape": "[m]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/xneighbors_member.mojo SV_BLOCK_ALPHA, the predictive weights the queries read (:3067); with C_, hashed by digest_", "doc": "The predictive mean weights over the inducing points."},
+        {"name": "C_", "block": "FAMILY+2", "shape": "[m,m]", "dtype": "F32", "note": "rt4r2-walk: SV_BLOCK_C, the predictive covariance factor the queries read (:3068)", "doc": "The predictive covariance factor over the inducing points."},
         {"name": "elbo_", "block": "FAMILY+5", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Evidence lower bound at the end of the fit."},
         {"name": "precision_", "constant_text": "float-float", "shape": "scalar", "dtype": "text", "doc": "Arithmetic of the fit: 'float-float'."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}

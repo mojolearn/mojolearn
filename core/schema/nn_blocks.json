@@ -103,6 +103,7 @@
       "attributes": [
         {"name": "d_model", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Model dimension, read from norm.weight."},
         {"name": "d_inner", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 1, "as": "I64", "doc": "2 * d_model."},
+        {"name": "weights_", "block": "FAMILY", "list": {"count": 10}, "shape": "[r,c]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): mamba/nn_block_member.mojo `_export` k < 20, the ten weights forward reads (:1298, :1305) in state_dict order; the weights parameter is named arrays, which pack no word, so digest_ hashed none of them", "doc": "The block's weights in state_dict order, one array per item."},
         {"name": "dt_rank", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 2, "as": "I64", "doc": "ceil(d_model / 16)."},
         {"name": "weight_format", "shape": "scalar", "dtype": "text", "constant_text": "float32", "doc": "The weights' format, given as float32 arrays."}
       ]
@@ -196,6 +197,7 @@
       ],
       "attributes": [
         {"name": "d_model", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Model dimension, read from block_norm.weight."},
+        {"name": "weights_", "block": "FAMILY", "list": {"count": 9}, "shape": "[r,c]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): mamba/nn_block_member.mojo `_export` k < 20, the nine weights forward reads in state_dict order; the weights parameter is named arrays, which pack no word, so digest_ hashed none of them", "doc": "The block's weights in state_dict order, one array per item."},
         {"name": "h_last_", "shape": "[n]", "dtype": "F32", "block": "FAMILY+64", "doc": "The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state."},
         {"name": "weight_format", "shape": "scalar", "dtype": "text", "constant_text": "float32", "doc": "The weights' format."}
       ]
@@ -298,6 +300,7 @@
       ],
       "attributes": [
         {"name": "d_model", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Model dimension, read from block_norm.weight."},
+        {"name": "weights_", "block": "FAMILY", "list": {"count": 9}, "shape": "[r,c]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): mamba/nn_block_member.mojo `_export` k < 20, the nine weights forward reads in state_dict order; the weights parameter is named arrays, which pack no word, so digest_ hashed none of them", "doc": "The block's weights in state_dict order, one array per item."},
         {"name": "h_last_", "shape": "[n]", "dtype": "F32", "block": "FAMILY+64", "doc": "Report: (B, H, 64, 128)."},
         {"name": "k_last_", "shape": "[n]", "dtype": "F32", "block": "FAMILY+65", "doc": "Report: (B, H, 128)."},
         {"name": "v_last_", "shape": "[n]", "dtype": "F32", "block": "FAMILY+66", "doc": "Report: (B, H, 64)."},
@@ -438,6 +441,7 @@
         {"name": "d_model", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 0, "as": "I64", "doc": "Model dimension."},
         {"name": "n_kv_heads_", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 7, "as": "I64", "doc": "Key/value heads in use."},
         {"name": "head_dim_", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 8, "as": "I64", "doc": "Head dimension in use."},
+        {"name": "weights_", "block": "FAMILY", "list": {"count": 20}, "shape": "[r,c]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): mamba/nn_block_member.mojo `_export` k < 20, the twenty weights forward reads in state_dict order (an optional weight the block does not use exports empty); the weights parameter is named arrays, which pack no word, so digest_ hashed none of them", "doc": "The block's weights in state_dict order, one array per item (empty for an unused optional weight)."},
         {"name": "intermediate", "shape": "scalar", "dtype": "F64", "block": "SCALARS", "at": 9, "as": "I64", "doc": "MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated)."}
       ]
     },

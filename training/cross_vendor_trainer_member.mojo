@@ -54,7 +54,9 @@ a RESULT field appended to `call.result_sink`, or written into the caller's dst 
            61 drain_events()                     the events since the last drain (module note of the schema)
 EXPORT (MEMBER_BLOCK_SCALARS): trainer [step_, logical_shards, pool_optimizer, schedule, n_total, n_tensors,
 has_device_fold]; worker [committed, shard count, chained, retain_gradients]. has_device_fold opens the session as
-the door's property does (an export of word 6 opens it; the others read words only).
+the door's property does (an export of word 6 opens it; the others read words only). rt4r2-rest (2026-12-08): the
+fitted digest's private blocks _parameters, _m, _v, _flags, _lr (a trainer's, and a Worker's through its trainer) are
+`cross_trainer_weights`: state_dict(0)'s gather, once per committed step, never opening a session.
 
 CARE (one row per entry in p1c2-RESULT.md): construction copies the state once (the door copies it into its admitted
 Arrays once); a step is the cell's pointer, the shard addresses refilled IN PLACE in a kept list (the door built a new
@@ -368,6 +370,10 @@ struct CrossTrainerCell(Movable):
     var gradient: List[Float32]
     var ownership: List[Int]
     var loss: List[Float64]
+    # rt4r2-rest (2026-12-08): the digest's gather (`cross_trainer_weights`): the committed step whose rank-0 export the
+    # kept export_* buffers hold (-1 none: any other export into them, `_export_into`, clears it), and the rate word
+    var digest_step: Int
+    var digest_lr: List[Float64]
 
     def __init__(out self, var session: ParallelByteSession, var meta: ByteCoreData, var shape: ByteShape):
         self.session = session^
@@ -386,6 +392,8 @@ struct CrossTrainerCell(Movable):
         self.gradient = List[Float32]()
         self.ownership = List[Int]()
         self.loss = List[Float64](length=1, fill=0.0)
+        self.digest_step = -1
+        self.digest_lr = List[Float64](length=1, fill=0.0)
 
 
 comptime CrossTrainerPtr = MutPointer[CrossTrainerCell, MutUntrackedOrigin]
@@ -607,9 +615,62 @@ def _export_into(c: CrossTrainerPtr, call: _CallPtr, rank: Int, gradients: Bool)
                         c[].export_v = List[Float32](length=n, fill=0.0)
                     given = Int(c[].export_v.unsafe_ptr())
             targets.append(given)
+    # rt4r2-rest: the kept buffers may now hold another rank's export: the digest's gather re-exports (one store)
+    c[].digest_step = -1
     cross_trainer_open(c)
     parallel_session_export(c[].session, rank, gradients, targets)
     return targets^
+
+
+def cross_trainer_weights(address: Int, which: Int) raises -> MemberMatrix:
+    """The trainer's state as the fitted digest reads it (rt4r2-rest, 2026-12-08; core/member_digest.mojo): `which` 0
+    parameters, 1 m, 2 v (float32[n_total]), 3 flags (int32[n_tensors]), 4 lr (the float32 rate as float64, the
+    rate the next step reads). The SAME gather state_dict(0) does (`_export_into`: one `parallel_session_export` of
+    rank 0 into the cell's kept buffers), made once per committed step and reused by the other words of one digest
+    read (`digest_step`); never on a step. A trainer whose session is not open yet answers its host arrays (the state
+    the open would upload: no export, no session opened here, ever); a closed or lost trainer has no state and
+    answers AttributeError (the digest skips it). A view valid until the trainer's next call or free."""
+    var c = cross_trainer(address)
+    var n = c[].session.n_total
+    var nt = c[].session.n_tensors
+    if c[].session.closed or c[].session.lost:
+        raise Error("AttributeError: this ParallelByteLanguageModelTrainer is closed or lost: it holds no state")
+    if which == 4:
+        c[].digest_lr[0] = Float64(Float32(c[].session.scalars[PARALLEL_SCALAR_LR]))
+        return MemberMatrix(Int(c[].digest_lr.unsafe_ptr()), 1, 1, MEMBER_F64)
+    if c[].session.handle == 0:
+        # not open: the admitted host arrays are the state (cross_trainer_open uploads exactly these)
+        if (len(c[].meta.parameters) != n or len(c[].meta.m) != n or len(c[].meta.v) != n
+                or len(c[].meta.flags) != nt):
+            raise Error("AttributeError: this ParallelByteLanguageModelTrainer holds no host state to read")
+        if which == 3:
+            return MemberMatrix(Int(c[].meta.flags.unsafe_ptr()), 1, nt, MEMBER_I32)
+        if which == 0:
+            return MemberMatrix(Int(c[].meta.parameters.unsafe_ptr()), 1, n, MEMBER_F32)
+        if which == 1:
+            return MemberMatrix(Int(c[].meta.m.unsafe_ptr()), 1, n, MEMBER_F32)
+        return MemberMatrix(Int(c[].meta.v.unsafe_ptr()), 1, n, MEMBER_F32)
+    if c[].digest_step != c[].session.completed:
+        if len(c[].export_p) != n:
+            c[].export_p = List[Float32](length=n, fill=0.0)
+        if len(c[].export_m) != n:
+            c[].export_m = List[Float32](length=n, fill=0.0)
+        if len(c[].export_v) != n:
+            c[].export_v = List[Float32](length=n, fill=0.0)
+        if len(c[].export_flags) != nt:
+            c[].export_flags = List[Int32](length=nt, fill=0)
+        var targets: List[Int] = [Int(c[].export_p.unsafe_ptr()), Int(c[].export_m.unsafe_ptr()),
+                                  Int(c[].export_v.unsafe_ptr()), Int(c[].export_flags.unsafe_ptr())]
+        c[].digest_step = -1
+        parallel_session_export(c[].session, 0, False, targets)
+        c[].digest_step = c[].session.completed
+    if which == 0:
+        return MemberMatrix(Int(c[].export_p.unsafe_ptr()), 1, n, MEMBER_F32)
+    if which == 1:
+        return MemberMatrix(Int(c[].export_m.unsafe_ptr()), 1, n, MEMBER_F32)
+    if which == 2:
+        return MemberMatrix(Int(c[].export_v.unsafe_ptr()), 1, n, MEMBER_F32)
+    return MemberMatrix(Int(c[].export_flags.unsafe_ptr()), 1, nt, MEMBER_I32)
 
 
 def _put_state_arrays(c: CrossTrainerPtr, call: _CallPtr, targets: List[Int]) raises:

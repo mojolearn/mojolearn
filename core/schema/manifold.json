@@ -157,6 +157,7 @@
       ],
       "attributes": [
         {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
+        {"name": "_raw_data", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/manifold_member.mojo MF_BLOCK_ROWS, the training rows transform embeds new rows against (:1377, :1394); a graph-only fit exports 0 rows; hashed by digest_", "doc": "The training rows transform embeds new rows against (umap-learn's private _raw_data)."},
         {"name": "a_", "block": "FAMILY+2", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Curve parameter a the layout used (given, or derived from min_dist and spread)."},
         {"name": "b_", "block": "FAMILY+2", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Curve parameter b the layout used (given, or derived from min_dist and spread)."},
         {"name": "_n_neighbors", "block": "FAMILY+2", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The n_neighbors the fit used (umap-learn's name): n_neighbors, or n_samples - 1 (at least 2) when that is smaller; after a fit of one row, n_neighbors."},

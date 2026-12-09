@@ -115,6 +115,7 @@
         {"name": "covariate_theta_", "block": "FAMILY+2", "shape": "[c]", "dtype": "F64", "doc": "Final covariate-effect THETAs."},
         {"name": "covariate_theta_se_", "block": "FAMILY+3", "shape": "[c]", "dtype": "F64", "doc": "Their standard errors."},
         {"name": "omega_", "block": "FAMILY+4", "shape": "[q,q]", "dtype": "F64", "doc": "Final OMEGA."},
+        {"name": "phi_", "block": "FAMILY+28", "shape": "[k]", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): nlme/nlme_member.mojo NLME_BLOCK_PHI, the optimizer's outer parameters predict (nlme/fit_entry.mojo :526) and simulate (:544) read; hashed by digest_", "doc": "The fitted outer parameters of the estimation (Python's _nlme_phi)."},
         {"name": "omega_se_", "block": "FAMILY+5", "shape": "[q,q]", "dtype": "F64", "doc": "Standard errors of OMEGA (NaN off its parameters)."},
         {"name": "sigma_", "block": "FAMILY+6", "shape": "[s]", "dtype": "F64", "doc": "Final SIGMA (variances)."},
         {"name": "sigma_se_", "block": "FAMILY+7", "shape": "[s]", "dtype": "F64", "doc": "Standard errors of SIGMA."},

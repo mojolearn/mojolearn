@@ -1249,6 +1249,10 @@ def _export(slot: _SlotP, call: _CallP) raises:
             call[].dst = MemberMatrix(Int(slot[].b2.unsafe_ptr()), 4, b)
         else:
             call[].dst = MemberMatrix(Int(slot[].i32.unsafe_ptr()), 2, b, MEMBER_I32)
+    elif kind == FX_KIND_GARCH and block == MEMBER_BLOCK_FAMILY + 5 and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # rt4r2-walk (2026-12-08): by name only, the stored forecast (series x the fit's horizon) forecast(h) answers
+        # from (`_garch_forecast` :614-620); core/schema/forecast_x.json forecast_, hashed by digest_
+        call[].dst = MemberMatrix(Int(slot[].b4.unsafe_ptr()), b, slot[].width if len(slot[].b4) > 0 else 0)
     elif kind == FX_KIND_HW and block == FX_BLOCK_HW_COMPONENTS:
         # (lane lack-a3) the packed time-major components the fit keeps (the model file's `components`)
         call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), 1, len(slot[].b1))

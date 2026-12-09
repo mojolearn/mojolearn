@@ -265,13 +265,36 @@ static void sdt_refusals_case(void) {
     OK(sdt_linear(f, s, 4));
     OK(sdt_method(f, s, SDT_Q_SILU, 0, NULL, NULL, NULL, NULL, NULL));
     OK(sdt_linear(f, s, 1));
-    OK(sdt_compile(f, s, "mse", "adam"));
+    /* rt4 round 2: Adam at its default eps 1e-8 (0 in float16) is refused at a float16 fit (below); this fit takes an
+       eps a float16 word holds */
+    OK(sdt_compile_eps(f, s, "mse", "adam", 1e-4));
     if (sdt_to(f, s, "float16") == 0) {
         OK(sdt_fit(f, s, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
     } else {
         CHECK(0, "to(dtype='float16'): %s", last_error());
     }
     mojolearn_member_free(f, s);
+    /* rt4 round 2 (smoke 3347bc5613: NaN loss at the defaults): a float16 model whose Adam eps rounds to 0 in float16
+       (torch.optim.Adam's default 1e-8) is refused at fit in words naming the alternatives, never trained to NaN */
+    {
+        int64_t fe = -1, se = 0;
+        OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &fe, &se));
+        OK(sdt_linear(fe, se, 4));
+        OK(sdt_method(fe, se, SDT_Q_RELU, 0, NULL, NULL, NULL, NULL, NULL));
+        OK(sdt_linear(fe, se, 1));
+        OK(sdt_compile(fe, se, "mse", "adam"));
+        if (sdt_to(fe, se, "float16") == 0) {
+            REFUSED(sdt_fit(fe, se, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32),
+                    "a float16 model with Adam's default eps 1e-8 (0 in float16)");
+            CHECK(strstr(last_error(), "ValueError: Sequential(dtype='float16').fit: eps=") != NULL
+                      && strstr(last_error(), "rounds to 0 in float16") != NULL
+                      && strstr(last_error(), "call .to(dtype='float32') first") != NULL,
+                  "float16 eps refusal words: %s", last_error());
+        } else {
+            CHECK(0, "to(dtype='float16'): %s", last_error());
+        }
+        mojolearn_member_free(fe, se);
+    }
     int64_t g = -1, u = 0;
     OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &g, &u));
     OK(sdt_linear(g, u, 4));

@@ -120,6 +120,9 @@ comptime GEN_BLOCK_P = MEMBER_BLOCK_FAMILY + 5           # float64
 comptime GEN_BLOCK_SCALE = MEMBER_BLOCK_FAMILY + 6       # float64
 comptime GEN_BLOCK_COUNTER = MEMBER_BLOCK_FAMILY + 7     # int64
 comptime GEN_BLOCK_COUNT = 9                             # 8 family blocks and MEMBER_BLOCK_SCALARS (index 8)
+# rt4r2-walk (2026-12-08): by name only, the seed every draw with stream=None reads (slot.seed: the construction's,
+# or load_state_dict's), core/schema/nn_generator.json seed_, hashed by digest_ with counter_
+comptime GEN_BLOCK_SEED_NOW = MEMBER_BLOCK_FAMILY + 8
 
 comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_PREDICT
 comptime _CHUNK = 256
@@ -142,6 +145,7 @@ struct GeneratorSlot(Copyable, Movable, Defaultable):
     var words: List[Int64]      # [seed bits, stream, offset, counter]
     var reals: List[Float64]    # [p, scale]
     var scalars: List[Float64]  # [counter]
+    var seed_now: List[Int64]   # rt4r2-walk: [the seed in use], GEN_BLOCK_SEED_NOW's word (filled at its export)
 
     def __init__(out self):
         self.generation = 0
@@ -153,6 +157,7 @@ struct GeneratorSlot(Copyable, Movable, Defaultable):
         self.words = List[Int64](length=4, fill=Int64(0))
         self.reals = List[Float64](length=2, fill=0.0)
         self.scalars = List[Float64](length=1, fill=0.0)
+        self.seed_now = List[Int64](length=1, fill=Int64(0))
 
 
 struct GeneratorStore(Defaultable, Movable):
@@ -168,7 +173,8 @@ struct GeneratorStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[GeneratorStore, "MojolearnNnGeneratorMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
+# name V2 with version 2 (lane concurrency, THE RULE); V3 (rt4r2-walk): seed_now
+comptime _STORE = SharedSlot[GeneratorStore, "MojolearnNnGeneratorMemberStoreV3", 3]
 comptime _SlotPtr = MutPointer[GeneratorSlot, MutUntrackedOrigin]
 
 
@@ -657,6 +663,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         slot[].scalars[0] = Float64(slot[].counter)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == GEN_BLOCK_SEED_NOW and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        slot[].seed_now[0] = bitcast[DType.int64](slot[].seed)
+        call[].dst = MemberMatrix(Int(slot[].seed_now.unsafe_ptr()), 1, 1, MEMBER_I64)
     else:
         raise Error("member ABI: an NN_GENERATOR member has no block " + String(block))
     call[].block = block

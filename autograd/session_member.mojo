@@ -137,6 +137,12 @@ from autograd.owned_program_member import (
     OWNED_KIND_DISTRIBUTED, OWNED_KIND_PARTITIONED, OWNED_Q_DISTRIBUTE, OWNED_Q_PARTITION, OWNED_Q_LOAD_DISTRIBUTED,
     OWNED_Q_LOAD_PARTITIONED, OWNED_Q_CLOSE, owned_class_name, owned_open, owned_load, owned_close, owned_method,
 )
+# rt4r2-rest (2026-12-08): the program states' by-name export blocks (graph words, parameters, optimizer state)
+from autograd.owned_program_member import (
+    ProgramExport, program_export_serves, program_graph_block, program_graph_view, program_tensor_shape,
+    program_tensor_view, owned_export, PROGRAM_BLOCK_TENSORS,
+)
+from core.member_abi import MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_SCALARS
 # lane nn2b2: the parameter-group operations (param_group_optimizer, optimizer_state_dict, load_optimizer_state_dict)
 from autograd.nn_pg import pg_admit_key
 from sequence.ops import OPT_SGD, OPT_LION, OPT_RMSPROP, OPT_ADAGRAD
@@ -2329,13 +2335,72 @@ def batch_source_seal_path(path: String) raises -> Int:
 # ---------------------------------------------------------------- lane nn1b: GraphIR and the attribute exports
 
 
-def _session_export(slot: _SlotPtr, call: _CallPtr) raises:
+def _program_state_export[E: Exec & Movable & Deinitable](slot: _SlotPtr, call: _CallPtr) raises:
+    """rt4r2-rest (2026-12-08): a program state's by-name block (autograd/owned_program_member.mojo, the section note
+    "the fitted state's export blocks"): the graph its run executes and the parameters it runs and fits with, so the
+    core's digest_ sees them. A Program / ImportedProgram: its graph words viewed in place in its session's program
+    table (the parameter-group door's `ref s[].programs[...]` form, SESSION_Q_PROGRAM_DESCRIBE), parameter i downloaded
+    by the session's `download` (the `numpy(h)` call, `_download_into`) into this slot's buffer i, once per item read.
+    A DistributedProgram / PartitionedProgram: owned_export (its `state` call's gather, once per state change). A
+    freed or closed program, a closed session or a program without parameters answers AttributeError (the digest
+    skips it). Once per attribute read; never on run / fit / step."""
+    var block = call[].block
+    var kind = slot[].kind
+    if kind == OWNED_KIND_DISTRIBUTED or kind == OWNED_KIND_PARTITIONED:
+        if slot[].pid == 0:
+            raise Error("AttributeError: this " + owned_class_name(kind) + " is closed: it has no fitted state")
+        call[].dst = owned_export(kind, slot[].pid, block, slot[].exported)
+        return
+    if (block >= PROGRAM_BLOCK_TENSORS and (block - PROGRAM_BLOCK_TENSORS) % 3 != 0) or (
+            not program_graph_block(block) and block != MEMBER_BLOCK_SCALARS and block < PROGRAM_BLOCK_TENSORS):
+        call[].block = -1  # the optimizer words, counters and moments are the owned programs' (none here)
+        return
+    if slot[].pid == 0:
+        raise Error("AttributeError: this " + _class_name(kind) + " was freed: it has no graph or parameters")
+    var owner = _SlotPtr(unsafe_from_address=_lookup(slot[].owner, False))
+    if owner[].addr == 0:
+        raise Error("AttributeError: this " + _class_name(kind) + "'s session is closed: it has no graph or parameters")
+    var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
+    var pi = o[]._program_index(slot[].pid)
+    if program_graph_block(block):
+        call[].dst = program_graph_view(o[].programs[pi], block, slot[].exported.words)
+        return
+    var n = len(o[].programs[pi].params)
+    if n == 0:
+        raise Error("AttributeError: '" + _class_name(kind) + "' object has no attribute '_parameters' (the program "
+                    + "has no parameters)")
+    while len(slot[].exported.tensors) < n:  # driver-loop: over the program's parameters, grown once (a buffer each)
+        slot[].exported.tensors.append(List[Float32]())
+    if block == MEMBER_BLOCK_SCALARS:
+        slot[].exported.scalars.clear()
+        slot[].exported.scalars.append(Float64(n))
+        call[].dst = MemberMatrix(Int(slot[].exported.scalars.unsafe_ptr()), 1, 1, MEMBER_F64)
+        return
+    var i = (block - PROGRAM_BLOCK_TENSORS) // 3
+    if i >= n:
+        raise Error("IndexError: " + _class_name(kind) + ": no parameter " + String(i))
+    var h = o[].programs[pi].params[i]
+    var sh = o[].shape_nd(h)
+    program_tensor_shape(sh, slot[].exported, i)
+    slot[].exported.tensors[i].resize(sh.count(), Float32(0))
+    if sh.count() > 0:
+        o[].download(h, FP(unsafe_from_address=Int(slot[].exported.tensors[i].unsafe_ptr())))
+    call[].dst = program_tensor_view(slot[].exported, i)
+
+
+def _session_export[E: Exec & Movable & Deinitable](slot: _SlotPtr, call: _CallPtr) raises:
     """MEMBER_OP_EXPORT of an attribute block (the core's attribute reader: core/member_schema_run.mojo
     `schema_attribute_read`): a view of words the slot keeps (`export_words`, the GraphIR texts, the fit's curve),
     valid until the next call on this state. An attribute Python has not set yet is refused in Python's words. Once per
     attribute read."""
     var block = call[].block
     var kind = slot[].kind
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and (
+            kind == SESSION_KIND_PROGRAM or kind == SESSION_KIND_IMPORTED or kind == OWNED_KIND_DISTRIBUTED
+            or kind == OWNED_KIND_PARTITIONED) and program_export_serves(block):
+        # rt4r2-rest: by name only (the index / save walk answers none, as before)
+        _program_state_export[E](slot, call)
+        return
     if kind == SESSION_KIND_GRAPH and block == SESSION_BLOCK_GRAPH_OPSET:
         slot[].export_words.clear()
         slot[].export_words.append(Int64(slot[].opset))
@@ -2504,7 +2569,7 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
         call[].out_cols = 1
         return 0
     if operation == MEMBER_OP_EXPORT:
-        _session_export(_SlotPtr(unsafe_from_address=_lookup(call[].state, False)), call)
+        _session_export[E](_SlotPtr(unsafe_from_address=_lookup(call[].state, False)), call)
         return 0
     if operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         member_unsupported("neural session", operation)
@@ -2529,6 +2594,7 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
     elif slot[].kind == OWNED_KIND_DISTRIBUTED or slot[].kind == OWNED_KIND_PARTITIONED:
         if slot[].pid == 0:
             raise Error("ValueError: this " + owned_class_name(slot[].kind) + " is closed")
+        slot[].exported.ready = False  # rt4r2-rest: a method may change the state: the next export gathers again
         owned_method(slot[].kind, slot[].pid, query, a, arrays, sink)
         if query == OWNED_Q_CLOSE:
             slot[].pid = 0

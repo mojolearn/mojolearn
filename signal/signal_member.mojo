@@ -41,7 +41,8 @@ KIND 1, WaveletPacket (pywt's WaveletPacket). NEW words (5): [0] 1, [1] the wave
                                 parent cropped to its level's length (pywt's Node._reconstruct), ALL in one RUN;
                                 FAMILY + 5 the signal; with update the state's `data` becomes it (Python sets the
                                 tree's and its root node's `data`)
-  EXPORT       FAMILY (data), SCALARS [maxlevel], and the query blocks above. No IMPORT (a tree is made by its fit).
+  EXPORT       FAMILY (data), SCALARS [maxlevel], FAMILY + 8 (`coeffs`, 1 x total float32, a view, by name only: the
+               digest's `_coeffs`, rt4r2-rest), and the query blocks above. No IMPORT (a tree is made by its fit).
 
 ONE STORE, its own process slot `MojolearnSignalMemberStoreV2` (fixed chunks; a slot never moves once minted, so an
 operation runs on its slot without the store's lock, which covers mint, free and the handle lookup). SECOND BINARY:
@@ -91,6 +92,10 @@ comptime WP_BLOCK_RECONSTRUCTION = MEMBER_BLOCK_FAMILY + 5   # reconstruct's sig
 # lane wiring-rows (parity-main G12 W8: origin/main's `_Node` objects' paths, python/mojolearn/_signal_api.py:840):
 comptime WP_BLOCK_LEVEL_PATHS = MEMBER_BLOCK_FAMILY + 6       # get_level's node paths, TEXT, in the rows' order
 comptime WP_BLOCK_NODE_PATH = MEMBER_BLOCK_FAMILY + 7         # __getitem__'s node path, TEXT
+# rt4r2-rest (2026-12-08): the whole level-major coefficient block (`coeffs`, every node of levels 1 .. maxlevel, 1 x
+# total float32 words), a view of the slot's own words (no copy), by name only (not in the index/save walk), so the
+# core's digest (core/member_digest.mojo) hashes the tree get_level / __getitem__ / reconstruct read
+comptime WP_BLOCK_COEFFS = MEMBER_BLOCK_FAMILY + 8
 #: the queries (call.block of MEMBER_OP_PREDICT with MEMBER_FAMILY_QUERY; core/schema/signal.json "query")
 comptime WP_GET_LEVEL = MEMBER_BLOCK_FAMILY + 16
 comptime WP_NODE = MEMBER_BLOCK_FAMILY + 17
@@ -795,6 +800,10 @@ def _wp_export(slot: _Slot, call: _Call, block: Int) raises:
             raise Error("ValueError: WaveletPacket: call reconstruct() first")
         var words = Int(slot[].data.unsafe_ptr()) if slot[].recon_is_data else Int(slot[].recon.unsafe_ptr())
         call[].dst = MemberMatrix(words, slot[].recon_rows, slot[].recon_cols, MEMBER_F32)
+    elif block == WP_BLOCK_COEFFS:
+        # rt4r2-rest: the fit's coefficients as they are kept (module note: level L's 2**L nodes at offsets[L], each
+        # outer x n_L x inner words); maxlevel 0 has none (1 x 0). A view: no copy, nothing on fit or the queries
+        call[].dst = MemberMatrix(Int(slot[].coeffs.unsafe_ptr()), 1, len(slot[].coeffs), MEMBER_F32)
     else:
         raise Error("member ABI: a WaveletPacket member has no fitted block " + String(block))
 

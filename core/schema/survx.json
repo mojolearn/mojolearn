@@ -781,6 +781,11 @@
       ],
       "attributes": [
         {"name": "unique_times_", "block": "FAMILY", "shape": "[t]", "dtype": "F32", "doc": "The distinct event times of the training data, ascending."},
+        {"name": "_offsets", "block": "FAMILY+1", "shape": "[k]", "dtype": "I32", "note": "lane rt4r2-trees: survx/survx_member.mojo `_rsf_export` block FAMILY+1 (a view of the forest's words, no copy); with _colid, _quesval, _left and _curves the five arrays origin/main's digest_ hashed (python/mojolearn/_digest_rows_survx.py), fitted attributes so the core's digest (core/member_digest.mojo) hashes the trees (it hashed unique_times_ and n_features_in_ only)", "doc": "Each tree's first node (int32)."},
+        {"name": "_colid", "block": "FAMILY+2", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: as _offsets", "doc": "Each node's split feature (int32)."},
+        {"name": "_quesval", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "note": "lane rt4r2-trees: as _offsets", "doc": "Each node's split threshold (float32)."},
+        {"name": "_left", "block": "FAMILY+4", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: as _offsets", "doc": "Each node's left child (int32)."},
+        {"name": "_curves", "block": "FAMILY+5", "shape": "[c]", "dtype": "F32", "note": "lane rt4r2-trees: as _offsets", "doc": "The leaves' curves over unique_times_ (float32)."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of features seen during fit."}
       ]
     }

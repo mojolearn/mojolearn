@@ -275,7 +275,11 @@ comptime _BLOCK_VAL_CURVE = MEMBER_BLOCK_FAMILY + 8
 # lane mixed-precision: grad_scaler_state_, torch's GradScaler.state_dict() values as float64 [scale, growth_factor,
 # backoff_factor, growth_interval, _growth_tracker] of the last fit or step compiled with grad_scaler=True
 comptime _BLOCK_AMP = MEMBER_BLOCK_FAMILY + 9
-comptime _BLOCKS = 11
+# rt4r2-walk (2026-12-08): the fitted form predict reads (`_predict` / `_outputs` / `_program`): [the compiled loss,
+# whether X is ranked, the per-sample rank, the per-sample dims...] (core/schema/nn_sequential.json fit_form_), so the
+# digest sees them (the loss decides labels vs values and the width; the sample shape the program predict builds)
+comptime _BLOCK_FIT_FORM = MEMBER_BLOCK_FAMILY + 10
+comptime _BLOCKS = 12
 #: the IMPORT block of a model file's bytes (mojolearn_model_load): SEQ_BLOCK_CHECKPOINT, now
 #: sequence/sequential_blocks.mojo (imported above; lane split-build)
 # ---- the admit methods' queries (module note)
@@ -377,6 +381,8 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     var layer_words: List[Float64]
     # lane mixed-precision: the grad_scaler_state_ block's words (filled at its export)
     var amp_out: List[Float64]
+    # rt4r2-walk: the fit_form_ block's words (filled at its export)
+    var fit_form: List[Float64]
     # the resident weight block (module note): `token` names the current params; `named` a predict named it
     var token: Int
     var named: Bool
@@ -473,6 +479,7 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.layer_words = List[Float64]()
         self.amp_out = List[Float64]()
+        self.fit_form = List[Float64]()
         self.token = 0
         self.named = False
         self.session_token = 0
@@ -530,8 +537,8 @@ struct SeqMemberStore(Defaultable, Movable):
 
 # V2 (leftovers3): lm_dims; V3 (lane mixed-precision): amp_out; V4 (merge with lane seq-dtypes): the wide model's
 # fields as well; V5 (lane audit-wide): the wide session's token and the kept wide plan and compile words (a slot
-# layout change takes a new name and version together)
-comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV5", 5]
+# layout change takes a new name and version together); V6 (rt4r2-walk): fit_form
+comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV6", 6]
 comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -3703,6 +3710,14 @@ def _export(slot: _SlotP, call: _CallP) raises:
         slot[].amp_out = [Float64(bitcast[DType.float32](UInt32(s[FS_AMP + 1] & Int64(0xFFFFFFFF)))),
                           c[amp_at + 4], c[amp_at + 5], c[amp_at + 6], Float64(s[FS_AMP + 2])]
         call[].dst = MemberMatrix(Int(slot[].amp_out.unsafe_ptr()), 1, len(slot[].amp_out), MEMBER_F64)
+    elif block == _BLOCK_FIT_FORM:
+        # rt4r2-walk: [fit_loss, ranked, len(sample), sample...], built once per export (a few words)
+        var form: List[Float64] = [Float64(slot[].fit_loss), Float64(1.0 if slot[].ranked else 0.0),
+                                   Float64(len(slot[].sample))]
+        for k in range(len(slot[].sample)):  # small-loop(the per-sample dims, once per export)
+            form.append(Float64(slot[].sample[k]))
+        slot[].fit_form = form^
+        call[].dst = MemberMatrix(Int(slot[].fit_form.unsafe_ptr()), 1, len(slot[].fit_form), MEMBER_F64)
     else:
         raise Error("member ABI: a Sequential member has no block " + String(block))
     call[].block = block
@@ -4172,6 +4187,19 @@ def _wide_lengths(a: SeqArray, n: Int, plan: WidePlan, name: String) raises -> L
     return out^
 
 
+def _wide_eps_check(slot: _SlotP, opt: Int, eps: Float64) raises:
+    """rt4 round 2 (2026-12-08; smoke 3347bc5613 seq_dtypes :212/:236, NaN loss and probabilities at the defaults): the
+    float16 model rounds every optimizer word to float16, as PyTorch's half-precision optimizers compute (`denom.add_
+    (eps)` in float16, seq_wide.mojo `_opt_body`); an eps below half float16's smallest subnormal (2^-25: the default
+    1e-8) rounds to 0 and a zero gradient divides 0 by 0. PyTorch does not rescue it (it returns NaN); the product
+    refuses it in words naming the alternatives. sgd (0) and lion (7) read no eps. Once per compile change and per
+    param group, nothing per step."""
+    if slot[].wide == WIDE_F16 and opt != WIDE_OPT_SGD and opt != 7 and eps > 0.0 and eps.cast[DType.float16]() == Float16(0):
+        raise Error("ValueError: Sequential(dtype='float16').fit: eps=" + String(eps) + " rounds to 0 in float16, "
+            + "so the optimizer divides by zero and the loss becomes NaN; compile with eps >= 6e-8 (for example "
+            + "eps=1e-4), or train in float32 (call .to(dtype='float32') first)")
+
+
 def _wide_runs_into(slot: _SlotP, plan: WidePlan, mut cfg: WideConfig) raises:
     """param_groups' runs for a wide fit (autograd/nn_pgseq.mojo's words: [G, T, D, G groups of (lr, flags, f1, f2,
     eps, weight_decay, f7, 0), T group indices]): per maximal stretch of tensors of one group, its first word, words
@@ -4197,6 +4225,7 @@ def _wide_runs_into(slot: _SlotP, plan: WidePlan, mut cfg: WideConfig) raises:
         var wo = 3 + g * PGSEQ_GROUP_WORDS
         nn_optim_admit(cfg.opt, Int(gw[wo + 1]), gw[wo + 2], gw[wo + 3], gw[wo + 4], gw[wo + 5], gw[wo + 6],
                        cfg.sched, cfg.sched_args)
+        _wide_eps_check(slot, cfg.opt, gw[wo + 4])  # rt4 round 2: a group's own eps, as compile's
         var first: List[Float64] = [Float64(offsets[k]), Float64(offsets[e] - offsets[k]), gw[wo], gw[wo + 1],
                                     gw[wo + 2], gw[wo + 3], gw[wo + 4], gw[wo + 5], gw[wo + 6]]
         for q in range(9):  # small-loop(9: a run's words)
@@ -4248,6 +4277,7 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
     cfg.f1 = c[SEQ_C_F1]
     cfg.f2 = c[SEQ_C_F2]
     cfg.eps = c[SEQ_C_EPS]
+    _wide_eps_check(slot, opt, cfg.eps)  # rt4 round 2: an eps 0 in float16 refused (its note)
     cfg.wd = c[SEQ_C_WD]
     cfg.sched = sched
     cfg.step_size = Int(c[SEQ_C_STEP_SIZE])

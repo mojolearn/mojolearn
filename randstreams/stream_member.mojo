@@ -566,10 +566,15 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == RS_BLOCK_INTS:
         call[].dst = MemberMatrix(Int(slot[].ints.unsafe_ptr()), 1, len(slot[].ints), MEMBER_I64)
     elif block == RS_BLOCK_SEED:
+        # rt4r2-walk (2026-12-08): the words refreshed from the slot at the read, as RS_BLOCK_GENERATED is (they were
+        # written only by a draw or state_dict, so a read after load_state_dict or construction saw stale words)
+        slot[].state[0] = _signed(slot[].seed)
         call[].dst = MemberMatrix(state_at, 1, 1, MEMBER_I64)
     elif block == RS_BLOCK_STREAM:
+        slot[].state[1] = Int64(Int(slot[].stream))
         call[].dst = MemberMatrix(state_at + 8, 1, 1, MEMBER_I64)
     elif block == RS_BLOCK_COUNTER:
+        slot[].state[2] = Int64(Int(slot[].counter))
         call[].dst = MemberMatrix(state_at + 16, 1, 1, MEMBER_I64)
     elif block == RS_BLOCK_POINTS:
         var rows = len(slot[].values) // slot[].d if slot[].d > 0 else 0

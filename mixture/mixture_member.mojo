@@ -966,6 +966,10 @@ def _ext_export(slot: _Slot, call: _Call, block: Int) raises:
         inner_block = _XC_BLOCK + 14
     elif block == MEMBER_BLOCK_FAMILY + 4:
         inner_block = _XC_BLOCK + 12
+    elif block == MEMBER_BLOCK_FAMILY + 5 and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # rt4r2-walk (2026-12-08): by name only, the kind-5 state's log constants f[8], which this route's queries
+        # read (core/schema/mixture.json log_constants_, hashed by digest_)
+        inner_block = _XC_BLOCK + 8
     else:
         raise Error("member ABI: a GaussianMixture member has no fitted block " + String(block))
     var view = _inner_export(_ext_member(call), call, slot[].inner, inner_block)
@@ -1027,6 +1031,10 @@ def _export(slot: _Slot, call: _Call) raises:
         _ext_export(slot, call, block)  # THE OPTION ROUTE: views of the kind-5 state's blocks (lane P3-M-MIX)
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 3, MEMBER_F64)
+    elif block == MEMBER_BLOCK_FAMILY + 5:
+        # rt4r2-walk: the option route's log constants (log_constants_) do not exist on this route, whose queries read
+        # log_det_chol_ (hashed); Python's AttributeError, which the digest leaves out
+        raise Error("AttributeError: 'GaussianMixture' object has no attribute 'log_constants_'")
     else:
         call[].dst = MemberMatrix(_block_list(slot, block), _block_rows(slot, block), _block_cols(slot, block))
     call[].block = block

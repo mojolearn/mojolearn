@@ -1660,6 +1660,18 @@ def _export(s: _StatePtr, call: _CallPtr) raises:
         return
     var name = _name(s[].kind)
     var block = call[].block
+    if block == CONF_BLOCK_Q or block == CONF_BLOCK_Q_RAND or block == CONF_BLOCK_KS:
+        # rt4r2-walk (2026-12-08): by name too (were the save walk's only): the conformalized quantiles, the
+        # randomized-score quantiles and the per-level k_reg values predict reads (:1044-1045), made by the
+        # conformalize arithmetic; core/schema/conformal.json quantiles_ / randomized_quantiles_ / k_reg_, hashed by
+        # digest_
+        if block == CONF_BLOCK_Q:
+            call[].dst = _f64_view(s[].q)
+        elif block == CONF_BLOCK_Q_RAND:
+            call[].dst = _f64_view(s[].q_rand)
+        else:
+            call[].dst = _f64_view(s[].ks)
+        return
     if block == CONF_BLOCK_SCORES:
         if len(s[].scores) == 0:
             raise Error("AttributeError: '" + name + "' object has no attribute 'conformity_scores_'")
