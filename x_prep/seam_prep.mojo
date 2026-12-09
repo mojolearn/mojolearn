@@ -12,7 +12,7 @@ call, per Scaler route, per Scrublet construction: the caller keeps the pointer 
 the same one indirect call through it. None is called per row, element, iteration or fitted-model call.
 """
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.scaler_native_api import scaler_native_v1, prep_program_v1
+from preprocessing.scaler_native_api import scaler_native_v1, prep_program_v1
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_device import x_prep_transport_device_v1
 from x_prep.host.scorecard_host import scorecard_ops_host_v1
