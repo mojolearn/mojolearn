@@ -185,6 +185,19 @@ def test_never_raises_on_sparse_manifest():
     assert "bare <- function() {" in files["r/mojolearn/R/estimators_generated.R"]
 
 
+def test_x_form_data():
+    """lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): a method stating an x form is written `xform = TRUE` (R/model.R
+    `.ml_apply` sends no steps word and the glue sizes a vector or an array X by mojolearn_member_output_form_x); any
+    other method, and a method without X, writes nothing."""
+    for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows"):
+        assert ", xform = TRUE" in r_template.method_data(method("pdf", **{key: True})), key
+    assert "xform" not in r_template.method_data(method("pdf"))
+    assert "xform" not in r_template.method_data(method("sample", inputs=(), x_any_rank=True))
+    glue = (ROOT / "r" / "mojolearn" / "src" / "mojolearn_glue.c").read_text()
+    assert "mojolearn_member_output_form_x(h->family, h->state, op, flags, xv, x_dtype, 0, -1, form)" in glue
+    assert '{"ml_call", (DL_FUNC)&ml_call, 8}' in (ROOT / "r" / "mojolearn" / "src" / "init.c").read_text()
+
+
 def test_x_table_data_and_man_page():
     """lane forms-c (plan TABLE_FORM): a method whose X is no table (a stated X dtype, plan x_table false) is written
     `x_table = FALSE` (R/model.R `.check_x` then refuses a data frame of text columns in R's words); a method whose X

@@ -374,8 +374,32 @@ def doc_line(text):
 
 def julia_method_reason(m):
     """Why the Julia runtime has no form for a method plan, or None (offered): plan.buffer_method_reason by
-    JULIA_BUFFER_RULES."""
-    return plan.buffer_method_reason(_plan_of(m), JULIA_BUFFER_RULES)
+    JULIA_BUFFER_RULES, with a positional order whose names after the head are Python's positional KEYWORDS offered
+    (`keyword_tail`)."""
+    mp = _plan_of(m)
+    if keyword_tail(mp):
+        mp = dict(mp, head_refusal=None)
+    return plan.buffer_method_reason(mp, JULIA_BUFFER_RULES)
+
+
+def keyword_tail(mp):
+    """lane thin5-g2 (D4): True when the plan's head rule refuses the method's positional order only for names after
+    the head that are Python's positional KEYWORDS (plan "python_positional": a splitter's split(X, y=None,
+    groups=None), get_n_splits likewise, get_feature_names_out(input_features)). Julia takes them as it takes every
+    keyword (`split(model, X; groups = g)`) and, by feature 16 (method_def), also as optional positional arguments after
+    the data arguments in Python's order (`split(model, X, y, g)`); the core checks them as any keyword. (Was: refused
+    with the head rule's words, so no Julia splitter offered split / get_n_splits.) An order that puts X or y after
+    another name (forecast(y, h, X, ...), predict(h, X, level)) or names something that is neither an input nor such a
+    keyword (a python_unused name, an input's alias) stays refused in the head rule's words."""
+    refusal = mp.get("head_refusal")
+    if not refusal or refusal[0] != "keyword":
+        return False
+    inputs = {i["name"] for i in mp["inputs"]}
+    # (an unused name or an input's alias, plan.unused_names, is no keyword the core takes: such an order stays refused)
+    keywords = (set(mp.get("python_positional") or []) - inputs - set(plan.unused_names(mp))
+                - {"X", "y", "kwargs", "model"})
+    tail = list(refusal[1])[len(mp["head"]):]
+    return bool(tail) and all(n in inputs - {"X", "y"} or n in keywords for n in tail)
 
 
 def no_fit_offered(e):
@@ -1062,6 +1086,10 @@ def slot_keywords(e, m):
         # lane forms-c (plan TABLE_FORM, method key x_table): X may be a table (a NamedTuple of column vectors), sent
         # as one mojolearn_table with MOJOLEARN_X_TABLE (src/runtime.jl `_table_arg`); any other method refuses one
         out.append("x_table = true")
+    if x is not None and any(m.get(k) for k in plan.X_FORM_KEYS):
+        # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form: a described X's dst is sized
+        # by mojolearn_member_output_form_x (src/runtime.jl `_output_form_x`), the answer in X's terms
+        out.append("xform = true")
     # (ABI 14, lane adapters2: a y goes as the caller holds it and the core routes it by the method's schema: the
     # "y_rows" form of a method without X is gone)
     return out

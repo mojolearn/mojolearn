@@ -1233,10 +1233,11 @@ classdef Model < handle
                 % method's X refuses a table in the gateway's words
                 X = mojolearn.Model.table_in(X);
             end
-            if ndims(X) == 4 && ~(isfield(c.inputs, 'x4') && bitand(inputs, c.inputs.x4))
+            if ndims(X) == 4 && ~(isfield(c.inputs, 'x4') && bitand(inputs, c.inputs.x4)) && ~isfield(mi, 'xform')
                 % lane forms-b round 2 (MOJOLEARN_INPUT_X4): only a method of images takes an n x c x h x w X (the
                 % gateway passes it as n rows of c*h*w in C order); any other method's X is a matrix or rows x steps
-                % x features
+                % x features. (thin5-g2: a method stating an x form takes an array of any rank as MATLAB holds it,
+                % the core refusing a rank it does not take in its words: not refused here)
                 error('mojolearn:ValueError', ['X of rank 4 (n x c x h x w) is taken only by a method of images; ' ...
                       'this method takes a matrix or a rows x steps x features array']);
             end
@@ -1786,6 +1787,13 @@ classdef Model < handle
             if want == -2 && isnumeric(v)
                 v = v ~= 0;
             end
+            if islogical(v) && strcmp(name, 'classes_')
+                % thin5-g2 (D2, audit of thin4-g2 row 29): classes_ of a fit on logical labels stays MATLAB's double
+                % [0; 1], what MATLAB answered at ff270fa293 (the labels went as double 0 / 1; nothing is lost in
+                % that form). The core keeps the labels BOOL since thin4-g2 (predictions logical, as before); this one
+                % attribute keeps its MATLAB class. One compare per attribute read.
+                v = double(v);
+            end
         end
 
         function varargout = fit_method(obj, method, core, mi, X, y, w, kw)
@@ -1855,7 +1863,10 @@ classdef Model < handle
                 varargout = {mojolearn.internal.mojolearn_mex('call', h, obj.Family, core(1), core(7), X, y, w)};
                 return;
             end
-            out = mojolearn.internal.mojolearn_mex('call', h, obj.Family, core(1), core(7), X, y, w);
+            % (thin5-g2: a method stating an x form, the method data's 'xform': the gateway sizes its answer by the form
+            % given X, in X's terms, and takes an array X of any rank in that form)
+            out = mojolearn.internal.mojolearn_mex('call', h, obj.Family, core(1), core(7), X, y, w, ...
+                                                   double(isfield(mi, 'xform')));
             out = mojolearn.Model.formed_value(out);  % (lane adapters-thin K2: TEXT labels, THE LIST FORM)
             varargout = {out};  % (a list of one matrix per output, or the labels: the answer as the core gives it)
             if max(nargout, 1) > 1
@@ -2158,8 +2169,11 @@ classdef Model < handle
             if names_call
                 op = mojolearn.Model.OP_NAMES;
             end
+            % (want_result: 1 the RESULT kept; thin5-g2: 2 added for a method stating an x form, the method data's
+            % 'xform': the gateway's form given X)
             [outs, value, fn, fv, nt, nc, meta] = mojolearn.internal.mojolearn_mex('call_named', obj.live(), obj.Family, ...
-                                                          op, flags, X, y, w, kk, kv, kt, n_dst, dtypes, ranks, double(result));
+                                                          op, flags, X, y, w, kk, kv, kt, n_dst, dtypes, ranks, ...
+                                                          double(result) + 2 * double(isfield(mi, 'xform')));
             % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
             % nothing owns; audit-matlab)
             fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);

@@ -63,8 +63,10 @@ centers <- function(model, ...) UseMethod("centers")
   # forms) goes to the core AS IT IS, its slots read in place by the glue (src/mojolearn_glue.c `ml_sparse`: no copy);
   # the glue names any other S4 class in its refusal, and the core refuses sparse X where the method takes none
   if (isS4(X)) return(X)
-  # a rank-3 array (rows x steps x features: a sequence model's X) is the core's MOJOLEARN_X_STEPS form (`.ml_x3`)
-  if (is.array(X) && length(dim(X)) == 3L) return(X)
+  # a rank-3 array (rows x steps x features: a sequence model's X) is the core's MOJOLEARN_X_STEPS form (`.ml_x3`);
+  # thin5-g2: an array of any higher rank goes as R holds it too (the glue's ml_x: one strided descriptor), the core
+  # taking it in the method's x form (x_lead_rows, x_any_rank) or refusing its rank in its words (was refused here)
+  if (is.array(X) && length(dim(X)) >= 3L) return(X)
   if (is.data.frame(X)) {
     kinds <- vapply(X, .ml_column_kind, character(1))
     # lane forms-c (ABI 15, THE TABLE X): a character or factor column makes the data frame a table (`.ml_table`),
@@ -113,9 +115,10 @@ centers <- function(model, ...) UseMethod("centers")
 # of rank 3 for the core's one conversion (lane adapters-cost: no aperm copy). A matrix: as it is, steps 0. The
 # callers keep a rank-3 X's dimnames off the column names (they name steps, not features).
 .ml_x3 <- function(X) {
-  if (is.null(X) || isS4(X) || length(dim(X)) != 3L) return(list(X = X, steps = 0))
+  if (is.null(X) || isS4(X) || length(dim(X)) < 3L) return(list(X = X, steps = 0))
   d <- dim(X)
-  if (!is.numeric(X) && !is.logical(X)) stop("X of rank 3 must be numeric", call. = FALSE)
+  if (!is.numeric(X) && !is.logical(X)) stop(sprintf("X of rank %d must be numeric", length(d)), call. = FALSE)
+  if (length(d) > 3L) return(list(X = X, steps = 0))  # (thin5-g2: no steps word: the core reads the descriptor)
   # lane adapters-cost: the array AS R HOLDS IT (the glue's ml_x describes it to the core, which converts it once; the
   # aperm copy into the X3 columns is gone). An integer or logical array goes as R's int32 too (lane old-python-core r3
   # NA: MOJOLEARN_STRIDED_INT_NA, the core reads NA as NaN), as `.check_x` does for a matrix; no array is copied here.
@@ -993,6 +996,11 @@ is_live <- function(model) {
   if (!(is.numeric(y) || is.logical(y)) || (!is.null(dim(y)) && length(dim(y)) != 2L)) {
     stop("y must be a numeric or logical vector or matrix, a character vector or a factor", call. = FALSE)
   }
+  # thin5-g2 (thin4-core D2): a logical y goes as R holds it, its 4-byte storage as MOJOLEARN_DTYPE_BOOL32 (the glue's
+  # ml_y, no copy): a classifier keeps logical labels (classes_ and predict answer logical), a regressor's targets are
+  # cast to 0 / 1 by the core, an NA is refused in the core's words. (Was: a double copy, and the logical answer mapped
+  # back here, `logical_labels`.)
+  if (is.logical(y)) return(y)
   storage.mode(y) <- "double"
   y
 }
@@ -1088,11 +1096,8 @@ is_live <- function(model) {
     names(f) <- rn
     return(f)
   }
-  if (role == .ml_roles[["class_codes"]] && isTRUE(model$logical_labels)) {
-    v <- as.vector(out) != 0
-    names(v) <- rn
-    return(v)
-  }
+  # (thin5-g2: the `logical_labels` branch, `as.vector(out) != 0`, is deleted: a fit on logical labels answers R's
+  # logical itself, MOJOLEARN_DTYPE_BOOL32 into an R logical, the glue's ml_result)
   if (role == .ml_roles[["cluster_labels"]]) {
     v <- as.vector(out) + 1L
     names(v) <- rn
@@ -1166,7 +1171,6 @@ is_live <- function(model) {
   # MOJOLEARN_CLASSES_GIVEN (the glue's ml_fit): the core routes it by the method's schema (labels encoded, targets
   # cast, a y taken as given kept, a forecaster's series, a fixed column count) and refuses in its words. A method that
   # takes no y sends none (scikit-learn's convention: a y given to it is ignored).
-  logical_labels <- !is.null(y) && is.logical(y)
   y <- if (.ml_bit(inputs, .ml_inputs[["y"]]) && !is.null(y)) .ml_y(y) else NULL
   if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
   # X's column names go to the core (reserved keyword "feature_names_by_name", through mojolearn_member_call_named) for a fit
@@ -1224,7 +1228,6 @@ is_live <- function(model) {
   model$classes <- if (is.character(y) && "classes_" %in% .ml_spec(model$estimator)$attributes) {
     .Call(C_ml_attribute, state, "classes_")
   } else if (.partial) model$classes else NULL
-  model$logical_labels <- logical_labels || (.partial && isTRUE(model$logical_labels))
   model$in_place <- .partial
   # (thin4-g2: a vector X's rows are the method's form, the core's: NA here)
   model$n_samples_fit <- if (is.null(X)) NROW(y) else if (is.atomic(X) && is.null(dim(X))) NA_integer_ else nrow(X)
@@ -1373,6 +1376,10 @@ is_live <- function(model) {
   x3 <- list(X = NULL, steps = 0)
   if (!is.null(X)) x3 <- .ml_x3(.check_x(X, "newdata", table = !identical(spec$x_table, FALSE)))
   X <- x3$X
+  # thin5-g2 (thin4-core D1 a): a method stating an x form takes a vector or an array in that form (the glue asks
+  # mojolearn_member_output_form_x): no steps word, the answer in X's terms as the core lays it out
+  xform <- isTRUE(spec$xform)
+  if (xform) x3$steps <- 0
   # ABI 14 (row 32; lane adapters2): a model fitted on named columns hands X's names to the core (reserved keyword
   # "feature_names_by_name", R's convention: adapters3, wire6 W6-1), which matches the columns by name in R's rule and
   # words; a method whose X is not in the fit's feature space (R/frames.R `.ml_positional_methods`) is taken by position
@@ -1391,17 +1398,17 @@ is_live <- function(model) {
     return(.ml_sparse_answer(model, state, method, m, X, keywords, x3$steps))
   }
   if (length(keywords) > 0L || is.null(X) || form == .ml_outputs[["result"]] || outs$n > 1L || !is.null(meth$call)) {
-    out <- .ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps)
+    out <- .ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps, xform = xform)
     # lane W2-GEN (feature 6): a method returning Python's result object (the manifest's "result_object")
     if (!is.null(meth$result_object)) return(.ml_result_object(model, meth))
     return(out)
   }
   if (form == .ml_outputs[["scalar"]]) {
-    return(.ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps),
+    return(.ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps, xform),
                                     newdata = X, y = y, sample_weight = sample_weight), state))
   }
   # m[[7L]]: the method's query (-1 none; ABI 8), handed to the core as the call's query field
-  out <- .ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps), newdata = X),
+  out <- .ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps, xform), newdata = X),
                      state)
   # ABI 15 (lane adapters-thin K2): an answer the core presents in a RESULT (TEXT labels; THE LIST FORM of a fit of
   # several outputs: a list of one matrix per output) is read by the one nested reader; the list is the answer.
@@ -1469,7 +1476,7 @@ is_live <- function(model) {
 # (nested models as their states), the query (+ 1) and the step count as the flags; a RESULT method's fields, a
 # scalar's value, or its one or two outputs of rows (sized by the core; the first one's dtype the core's answer, a
 # second its own), the first as `.ml_output` gives it, two as a named list.
-.ml_call_named <- function(model, state, method, m, outs, X, y, sample_weight, keywords, steps) {
+.ml_call_named <- function(model, state, method, m, outs, X, y, sample_weight, keywords, steps, xform = FALSE) {
   kw <- NULL
   meth <- .ml_spec(model$estimator)$methods[[method]]
   call <- if (is.null(meth$call)) "" else meth$call
@@ -1499,8 +1506,9 @@ is_live <- function(model) {
     r <- if (outs$n >= n_dst) outs$ranks[seq_len(n_dst)] else rep(2L, n_dst)
     as.integer(ifelse(r == 1L, 1L, 2L))
   } else integer(0)
+  # (want_result: 1 the RESULT kept; thin5-g2: 2 or-ed in for a method stating an x form, the glue's ml_form_x)
   r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, kw, flags, n_dst,
-                                      as.integer(dtypes), ranks, result),
+                                      as.integer(dtypes), ranks, as.integer(result) + if (xform) 2L else 0L),
                                 newdata = X, y = y, sample_weight = sample_weight), state)
   .ml_warn_result(r$fields)  # a method's RESULT warnings (mojolearn_result_notice), as Python raises them
   positions <- .ml_spec(model$estimator)$positions
@@ -1721,7 +1729,6 @@ attribute <- function(model, name) {
     m <- if (!is.na(at)) nested[[at]] else .ml_wrap_state(state, cls)
     m$state <- state
     m$classes <- model$classes
-    m$logical_labels <- model$logical_labels
     m$n_features_in <- model$n_features_in
     m$feature_names <- model$feature_names
     m
