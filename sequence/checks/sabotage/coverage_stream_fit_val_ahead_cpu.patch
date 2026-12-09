@@ -1,8 +1,8 @@
-diff --git a/sequence/recurrent.mojo b/sequence/recurrent.mojo
+diff --git a/sequence/rnn_fit.mojo b/sequence/rnn_fit.mojo
 index db57384dfc..9c25428929 100644
---- a/sequence/recurrent.mojo
-+++ b/sequence/recurrent.mojo
-@@ -931,7 +931,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
+--- a/sequence/rnn_fit.mojo
++++ b/sequence/rnn_fit.mojo
+@@ -265,7 +265,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
  comptime STREAM_FIT_SABOTAGE_CW_BATCH = is_defined["MOJOLEARN_STREAM_FIT_SABOTAGE_CW_BATCH"]()
  comptime STREAM_FIT_SABOTAGE_CW_BATCH_HOST = is_defined["MOJOLEARN_STREAM_FIT_SABOTAGE_CW_BATCH_HOST"]()
  comptime STREAM_FIT_SABOTAGE_VAL_AHEAD = is_defined["MOJOLEARN_STREAM_FIT_SABOTAGE_VAL_AHEAD"]()

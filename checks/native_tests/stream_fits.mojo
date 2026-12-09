@@ -50,7 +50,8 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP, OPT_ADAM, CELL_GRU
-from sequence.recurrent import Net, OptConfig, RnnOptions, TASK_MSE, TASK_CE, rnn_fit_stream
+from sequence.recurrent import Net, OptConfig, RnnOptions, TASK_MSE, TASK_CE
+from sequence.rnn_fit import rnn_fit_stream  # lane untangle-nn: the fit loops moved unchanged
 from autograd.rules_recurrent import AutogradRnnStep
 from autograd.model import FIT_STATE_WORDS, FS_SOURCE, IP64, LAYER_FLATTEN, LOSS_MSE, TARGET_DENSE, parse_model
 from autograd.model_blocks import LAYER_RECURRENT

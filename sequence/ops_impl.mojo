@@ -18,8 +18,9 @@ from sequence.ops import FP, OP_STL, OP_SEG_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, O
 from sequence.recurrent import gemm
 from sequence.layernorm_core import layer_norm_fwd_core, layer_norm_bwd_core
 from sequence.mlp_fit import MLPNet, mlp_fit, mlp_predict
-from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars, opt_step, rnn_fit
-from sequence.recurrent import rnn_fit_stream  # lane stream-fits
+from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars, opt_step
+from sequence.rnn_fit import rnn_fit  # lane untangle-nn: the fit loops moved unchanged to sequence/rnn_fit.mojo
+from sequence.rnn_fit import rnn_fit_stream  # lane stream-fits
 from autograd.batch_source import (
     BATCH_SOURCE_FIT_WORDS, batch_source_fit_held, batch_source_check_classes, batch_source_class_counts,
     RNN_STREAM_BALANCED,
