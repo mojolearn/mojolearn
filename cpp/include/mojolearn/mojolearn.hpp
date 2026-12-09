@@ -2378,9 +2378,9 @@ public:
     /// Output k's ONE TEXT value, moved out (lane thin3-g1, row 32: a U8 output of UTF-8 / JSON text, which the core
     /// answers as one TEXT value); empty when the output is absent.
     std::string take_text(std::size_t k) {
-        Entry &e = entries_.at(k);
-        if (!e.texts.empty()) return std::move(e.texts[0]);
-        return std::move(e.text);
+        // (thin4-g1: the core answers a multi-value TEXT output as ONE rank-0 TEXT; deleted: the read of a texts list's
+        // first item)
+        return std::move(entries_.at(k).text);
     }
 
     /// The NEW states of an ESTIMATOR output (pharmacometrics.from_nmtran, check_cv, get_scorer: Python returns an
