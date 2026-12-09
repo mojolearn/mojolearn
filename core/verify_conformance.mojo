@@ -35,7 +35,7 @@ CARE: a verification tool, once per call; files of a few kilobytes per lane. Not
 from std.os import mkdir, listdir
 from std.os.path import exists, isdir
 from core.core_verify import verify_lane_names, verify_lane_kind
-from core.verify_table import VERIFY_LANE_COUNT, VERIFY_TABLE_SCHEMA_HASH, verify_lane
+from core.verify_table import VERIFY_LANE_COUNT, VERIFY_TABLE_SCHEMA_HASH, verify_lane_expected
 from core.verify_documents import (
     run_selection, evidence_document, lane_input_bytes, EXIT_VERIFIED, EXIT_MISMATCH, EXIT_USAGE, EVIDENCE_FORMAT,
 )
@@ -212,7 +212,7 @@ def conformance_export(out_dir: String, from_document: String, force: Bool) rais
         json_put(doc, row, String("kind"), json_add_int(doc, verify_lane_kind(k)))
         json_put(doc, row, String("input"), json_add_string(doc, rel))
         json_put(doc, row, String("input_sha256"), json_add_string(doc, sha256_hex(bytes)))
-        json_put(doc, row, String("expected"), json_add_string(doc, verify_lane(k).expected))
+        json_put(doc, row, String("expected"), json_add_string(doc, verify_lane_expected(k)))  # the front's index (sub-lane split-verify)
         json_put(doc, row, String("digest"), json_add_string(doc, digest))
         json_put(doc, row, String("outcome"), json_add_string(doc, outcome))
         json_push(doc, rows, row)
