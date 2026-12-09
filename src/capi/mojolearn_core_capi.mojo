@@ -4059,15 +4059,130 @@ def _new_named_forward(forward: Int, what: String, name: Int, n: Int, keys: Int,
         var to = _nested_library(column)
         if forward == _FORWARD_WHOLE:
             return _FORWARD_WHOLE if column == _NESTED_CPU else _FORWARD_WHOLE_IDENTICAL
+        # lane dev-cpu-audit (A5): a meta-estimator made with device='cpu' whose nested estimators were made here
+        # (device None: the old package handed them the meta-estimator's device, core/meta_device_rule.mojo): each
+        # such nested state is re-made in the target library from its blob (`_nested_moved`) and the construction
+        # gets those handles; the meta-estimator clones them at construction (the header's rule), then they are freed
+        var ints = List[Int64]()
+        var lists = List[List[Int64]]()
+        var ptrs = List[Int]()
+        var temps = List[Int]()
+        var temp_families = List[Int]()
+        var rc = CAPI_REFUSED
         try:
+            var moved = _nested_moved(to, n, kinds, integers, handles, ints, lists, ptrs, temps, temp_families)
+            var integers_given = Int(ints.unsafe_ptr()) if moved else integers
+            var handles_given = (Int(ptrs.unsafe_ptr()) if moved and handles != 0 else handles)
             if forward == _FW_NEW_NAMED:
-                return column_call10(_fwd(_FW_NEW_NAMED, "mojolearn_estimator_new_named", to), name, n, keys, kinds,
-                                     numbers, integers, texts, tuples, family, state)
-            return column_call11(_fwd(_FW_NEW_WITH_HANDLES, "mojolearn_estimator_new_with_handles", to), name, n,
-                                 keys, kinds, numbers, integers, texts, tuples, handles, family, state)
+                rc = column_call10(_fwd(_FW_NEW_NAMED, "mojolearn_estimator_new_named", to), name, n, keys, kinds,
+                                   numbers, integers_given, texts, tuples, family, state)
+            else:
+                rc = column_call11(_fwd(_FW_NEW_WITH_HANDLES, "mojolearn_estimator_new_with_handles", to), name, n,
+                                   keys, kinds, numbers, integers_given, texts, tuples, handles_given, family, state)
         except error:
-            return _refused(String(error))
+            rc = _refused(String(error))
+        _ = len(ints)  # read through integers_given by the call above
+        _ = len(lists)  # read through the handles words by the call above
+        _ = len(ptrs)
+        _free_temps(to, temps, temp_families, rc)
+        return rc
     return _refused(text^)
+
+
+def _remade_in(library: Int, handle: Int, mut temps: List[Int], mut temp_families: List[Int]) raises -> Int:
+    """Lane dev-cpu-audit (A5): `handle` when it is not a live state of THIS library, else a state the target library
+    (`library`, a forward word) restores from its blob (its settings and fit: `meta_state_bytes`; device CPU for the
+    CPU column), kept in `temps` / `temp_families` for the caller to free. Refusal path of a forwarded construction
+    only: once per nested estimator."""
+    if handle <= 0 or handle == SCHEMA_HANDLE_DROP or handle == SCHEMA_HANDLE_PASSTHROUGH:
+        return handle
+    var owner = -1
+    try:
+        owner = member_state_find(handle)[].library
+    except:
+        return handle  # a freed or made-up handle: the target library's reader refuses it in its words
+    if owner != MEMBER_STATE_LIBRARY:
+        return handle
+    var entry = member_state_find(handle)
+    var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, CAPI_ABI_VERSION)
+    var device = DEVICE_CPU if library == COLUMN_FORWARD_CPU_LIBRARY else MEMBER_ROUTE_DEVICE_DEFAULT
+    var words = List[Int64](length=2, fill=Int64(0))  # *family, *state of the restored state
+    var rc = column_call6(_fwd(_FW_STATE_LOAD, "mojolearn_state_load", library), Int(blob.unsafe_ptr()), len(blob),
+                          device, 0, Int(words.unsafe_ptr()), Int(words.unsafe_ptr()) + 8)
+    _ = len(blob)  # read by the call above
+    if rc != CAPI_OK:
+        var refusal = List[UInt8](length=capi_error_get(0, 0) + 1, fill=UInt8(0))
+        _ = capi_error_get(Int(refusal.unsafe_ptr()), len(refusal))
+        var words_kept = _c_text(Int(refusal.unsafe_ptr()))
+        _ = len(refusal)
+        raise Error(words_kept)
+    temps.append(Int(words[1]))
+    temp_families.append(Int(words[0]))
+    var made = Int(words[1])
+    _ = len(words)
+    return made
+
+
+def _nested_moved(library: Int, n: Int, kinds: Int, integers: Int, handles: Int, mut ints: List[Int64],
+                  mut lists: List[List[Int64]], mut ptrs: List[Int], mut temps: List[Int],
+                  mut temp_families: List[Int]) raises -> Bool:
+    """Lane dev-cpu-audit (A5): the caller's integers / handles words with every nested estimator handle that is a
+    state of THIS library replaced by one the target library restored (`_remade_in`); True when any was replaced
+    (`ints` and `ptrs` then stand for the caller's integers and handles words; a replaced list's words live in
+    `lists`, whose buffers never move). A scan of the construction's few values, refusal path only."""
+    if n <= 0 or kinds == 0 or integers == 0:
+        return False
+    var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
+    var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
+    var moved = False
+    ints = List[Int64](capacity=n)
+    ptrs = List[Int](length=n, fill=0)
+    for i in range(n):  # small-loop(the construction's values, refusal path only)
+        ints.append(integer_words[i])
+        if handles != 0:
+            ptrs[i] = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i]
+        var kind = Int(kind_words[i])
+        if kind == SCHEMA_VALUE_ESTIMATOR:
+            var made = _remade_in(library, Int(integer_words[i]), temps, temp_families)
+            if made != Int(integer_words[i]):
+                ints[i] = Int64(made)
+                moved = True
+        elif kind == SCHEMA_VALUE_ESTIMATOR_LIST and handles != 0:
+            var count = Int(integer_words[i])
+            var at = ptrs[i]
+            if at != 0 and count > 0 and count <= 4096:
+                var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
+                var copy = List[Int64](capacity=count)
+                var changed = False
+                for k in range(count):  # small-loop(the handles of one list value)
+                    var made = _remade_in(library, Int(src[k]), temps, temp_families)
+                    copy.append(Int64(made))
+                    if made != Int(src[k]):
+                        changed = True
+                if changed:
+                    lists.append(copy^)
+                    ptrs[i] = Int(lists[len(lists) - 1].unsafe_ptr())
+                    moved = True
+    return moved
+
+
+def _free_temps(library: Int, temps: List[Int], temp_families: List[Int], rc: Int):
+    """Lane dev-cpu-audit (A5): free the nested states `_nested_moved` restored in the target library (the
+    meta-estimator cloned them; a holder's deferred free waits for it), keeping the construction's own refusal as the
+    thread's last error. Never raises; one free per restored nested estimator."""
+    if len(temps) == 0:
+        return
+    var refusal = List[UInt8](length=capi_error_get(0, 0) + 1, fill=UInt8(0))
+    if rc != CAPI_OK:
+        _ = capi_error_get(Int(refusal.unsafe_ptr()), len(refusal))
+    for k in range(len(temps)):  # small-loop(the restored nested estimators of one construction)
+        try:
+            _ = column_call2(_fwd(_FW_FREE, "mojolearn_member_free", library), temp_families[k], temps[k])
+        except:
+            pass
+    if rc != CAPI_OK:
+        capi_error_set(_c_text(Int(refusal.unsafe_ptr())))
+    _ = len(refusal)
 
 
 def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int,
