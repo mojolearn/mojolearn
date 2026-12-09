@@ -35,7 +35,7 @@ from training.host.optimizer_native import optimizer_host_v1
 from training.optimizer_native_gpu import optimizer_gpu_v1
 from training.fn_entry_nn2b import nn2b_fn_entry_v1
 from autograd.import_entry_nn2b2 import nn2b2_import_entry_v1
-from transformer.hf_catalog_verify import hf_catalog_verify_v1
+from autograd.hf_catalog_verify import hf_catalog_verify_v1
 from autograd.session_member import session_member_v2, nn1_gradcheck_entry_v1, nn1_seal_entry_v1
 from autograd.model_verify_entry import model_verify_fn_entry_v1
 

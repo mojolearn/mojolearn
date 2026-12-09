@@ -45,7 +45,7 @@
       "signature": ["name", "*", "source", "inputs", "numeric_mode", "cache", "device"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.models.catalog.v1", "operation": 0, "host": "transformer/hf_catalog_verify.mojo hf_catalog_verify_v1", "device": "transformer/hf_catalog_verify.mojo hf_catalog_verify_v1", "layout": "descriptor", "addresses": 4, "ints": 4, "floats": 0},
+      "entry": {"table": "mojolearn.models.catalog.v1", "operation": 0, "host": "autograd/hf_catalog_verify.mojo hf_catalog_verify_v1", "device": "autograd/hf_catalog_verify.mojo hf_catalog_verify_v1", "layout": "descriptor", "addresses": 4, "ints": 4, "floats": 0},
       "takes_estimator": true,
       "dims": {"m": null},
       "arrays": [

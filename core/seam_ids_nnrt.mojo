@@ -63,7 +63,7 @@ comptime NNRT_ENTRY_OPTIMIZER = 8
 comptime NNRT_ENTRY_NN2B_FN = 9
 #: autograd/import_entry_nn2b2.mojo `nn2b2_import_entry_v1` (both columns)
 comptime NNRT_ENTRY_NN2B2_IMPORT = 10
-#: transformer/hf_catalog_verify.mojo `hf_catalog_verify_v1` (both columns)
+#: autograd/hf_catalog_verify.mojo `hf_catalog_verify_v1` (both columns)
 comptime NNRT_ENTRY_HF_CATALOG = 11
 #: autograd/session_member.mojo `session_member_v2` (NnSession's member entry: the program runtime's own face)
 comptime NNRT_ENTRY_SESSION_MEMBER = 12
