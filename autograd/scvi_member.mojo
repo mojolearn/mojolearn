@@ -761,6 +761,11 @@ def _query_infer(slot: _SlotP, call: _CallP, code: Int) raises:
             String("reconstruction_loss") if code == SCVI_Q_RECONSTRUCTION else String("marginal_ll"))
         if return_mean:
             var value = Float64(_F32P(unsafe_from_address=Int(out.unsafe_ptr()))[])
+            # rt4r2-scvi: keep-alive past the read. `Int(out.unsafe_ptr())` was out's last named use, so Mojo freed
+            # the 4-byte list before the load and the word read was the allocator's free-list bytes (smoke
+            # p3nnscvi :172 reconstruction_loss -1.75, a value the kernel cannot write: -rowsum(logp) >= 0;
+            # get_elbo's value read the same freed word).
+            _ = len(out)
             if code == SCVI_Q_RECONSTRUCTION:
                 var word = List[UInt8](length=8, fill=UInt8(0))
                 _F64P(unsafe_from_address=Int(word.unsafe_ptr()))[] = value
