@@ -517,8 +517,7 @@ def summary (m : MCMC) (varNames : Arg := .unset) (kwargs : Kwargs := #[]) : IO 
   Runtime.call m.model 11 "summary" Option.none Option.none Option.none (Runtime.given #[("var_names", varNames)] kwargs)
 
 /-- After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params). (Python's `last_state`, shape [c,d].) -/
-def lastState (m : MCMC) : IO Value := do
-  return Runtime.contain "named" #[] false (← Runtime.attr m.model "last_state" 0)
+def lastState (m : MCMC) : IO Value := Runtime.attr m.model "last_state" 0
 
 /-- The kept draws of site 'x', chain-major, flat. (Python's `draws_x_`, shape [q].) -/
 def drawsX_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_x_" 0
@@ -1613,12 +1612,10 @@ def weights_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "weights_" 0
 def kept_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "kept_" 0
 
 /-- Normal confidence interval at level 1 - alpha. (Python's `conf_int_`, shape [2].) -/
-def confInt_ (m : IPWEstimator) : IO Value := do
-  return Runtime.contain "tuple" #["float"] false (← Runtime.attr m.model "conf_int_" 0)
+def confInt_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "conf_int_" 0
 
 /-- The trimming band applied ((0, 1) without trimming). (Python's `trim_bounds_`, shape [2].) -/
-def trimBounds_ (m : IPWEstimator) : IO Value := do
-  return Runtime.contain "tuple" #["float"] false (← Runtime.attr m.model "trim_bounds_" 0)
+def trimBounds_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "trim_bounds_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : IPWEstimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2550,16 +2547,13 @@ def predictProba (m : CNNClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO
 def classes_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "classes_" 0
 
 /-- The mean loss of every epoch. (Python's `loss_curve_`, shape [e].) -/
-def lossCurve_ (m : CNNClassifier) : IO Value := do
-  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "loss_curve_" 0)
+def lossCurve_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "loss_curve_" 0
 
 /-- The loss of every minibatch of the last fit. (Python's `losses_`, shape [i].) -/
-def losses_ (m : CNNClassifier) : IO Value := do
-  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "losses_" 0)
+def losses_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "losses_" 0
 
 /-- The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : CNNClassifier) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- The shape of every trained array of weights(), in the same order. (Python's `weight_shapes_`, shape [r].) -/
 def weightShapes_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "weight_shapes_" 0
@@ -3880,7 +3874,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A `BatchFeed` made from `batches` (the items its fit reads, fitted at construction), with its parameters (and `kwargs`, by Python name). -/
 def new (batches : Array NDArray) (p : Params := {}) (kwargs : Kwargs := #[]) : IO BatchFeed := do
-  return ⟨← Runtime.constructWith "BatchFeed" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockMany "batches" batches) .none "" 0 #[]⟩
+  return ⟨← Runtime.constructWith "BatchFeed" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockMany "batches" batches) .none "" 0⟩
 
 /-- Python's `BatchFeed.__call__`: the core runs it and returns its output. -/
 def call (m : BatchFeed) (step : Arg := .unset) (shard : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

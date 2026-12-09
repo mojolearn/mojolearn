@@ -12,10 +12,10 @@ type OverlapResult = Outputs
 // MedicalImage is Python's MedicalImage: the outputs of adapters.medimage.read_image by name.
 type MedicalImage = Outputs
 
-// QPResult is Python's QPResult: the outputs of optimize.solve_qp by name; its parts (info) are Sub(part, field).
+// QPResult is Python's QPResult: the outputs of optimize.solve_qp by name; its parts (info) are Get(part).Map.Get(field).
 type QPResult = Outputs
 
-// OptimizeResult is Python's OptimizeResult: the outputs of optimize.linprog by name; its parts (ineqlin, eqlin) are Sub(part, field).
+// OptimizeResult is Python's OptimizeResult: the outputs of optimize.linprog by name; its parts (ineqlin, eqlin) are Get(part).Map.Get(field).
 type OptimizeResult = Outputs
 
 // BootstrapResult is Python's BootstrapResult: the outputs of parallel_classical.bootstrap by name.
@@ -2740,7 +2740,7 @@ func ChemMolecularDescriptorsDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnChemButinaClustering = &function{path: "chem.butina_clustering", forms: []outputForm{{name: "members", by: "offsets", minus: 0, ends: 2}}}
+var fnChemButinaClustering = &function{path: "chem.butina_clustering", forms: []outputForm{{name: "members", nested: true}, {name: "offsets", sizes: true}}}
 
 // ChemButinaClustering is chem.butina_clustering: Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 // Its arrays: fingerprints (labels/U8).
@@ -6809,7 +6809,7 @@ func ModelsTokenizerPretokenizeDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnLowbitPack = &function{path: "lowbit.pack", lists: true}
+var fnLowbitPack = &function{path: "lowbit.pack", lists: true, forms: []outputForm{{name: "weights", nested: true}}}
 
 // LowbitPack is lowbit.pack: Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
 // Its arrays: weights (a named list: each item {Name, Array}, F32/F64/I32/I64/U8/BF16/I8).
@@ -6836,7 +6836,7 @@ func LowbitPackDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnLowbitUnpack = &function{path: "lowbit.unpack", lists: true}
+var fnLowbitUnpack = &function{path: "lowbit.unpack", lists: true, forms: []outputForm{{name: "weights", nested: true}}}
 
 // LowbitUnpack is lowbit.unpack: Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
 // Its arrays: weights (a named list: each item {Name, Array}, F32/F64/I32/I64/U8/BF16/I8).
@@ -6863,7 +6863,7 @@ func LowbitUnpackDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnLowbitMaterialize = &function{path: "lowbit.materialize", lists: true}
+var fnLowbitMaterialize = &function{path: "lowbit.materialize", lists: true, forms: []outputForm{{name: "weights", nested: true}}}
 
 // LowbitMaterialize is lowbit.materialize: lowbit.unpack under its other name (the same function).
 // Its arrays: weights (a named list: each item {Name, Array}, F32/F64/I32/I64/U8/BF16/I8).
@@ -12054,7 +12054,7 @@ func ModelSelectionSplitDescriptorDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnModelSelectionDefaultFolds = &function{path: "model_selection.default_folds", forms: []outputForm{{name: "train", by: "train_ends", minus: 0, ends: 1}, {name: "test", by: "test_ends", minus: 0, ends: 1}}}
+var fnModelSelectionDefaultFolds = &function{path: "model_selection.default_folds", forms: []outputForm{{name: "train", nested: true}, {name: "train_ends", sizes: true}, {name: "test", nested: true}, {name: "test_ends", sizes: true}}}
 
 // ModelSelectionDefaultFolds is model_selection.default_folds: The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
 // Its arrays: y (labels).
@@ -12124,7 +12124,7 @@ func ModelSelectionCheckCvDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnModelSelectionTrainTestSplit = &function{path: "model_selection.train_test_split", lists: true}
+var fnModelSelectionTrainTestSplit = &function{path: "model_selection.train_test_split", lists: true, forms: []outputForm{{name: "train", nested: true}, {name: "test", nested: true}}}
 
 // ModelSelectionTrainTestSplit is model_selection.train_test_split: Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
 // Its arrays: arrays (a list of arrays, F32/F64/I32/I64); stratify (F32/F64/I32/I64/labels, nil: not given).
@@ -12224,7 +12224,7 @@ func ModelSelectionScorerCallDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_validate", forms: []outputForm{{name: "estimator", family: "estimator_family"}, {name: "indices_train", by: "indices_train_ends", minus: 0, ends: 1}, {name: "indices_test", by: "indices_test_ends", minus: 0, ends: 1}}}
+var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_validate", forms: []outputForm{{name: "estimator", family: "estimator_family"}, {name: "indices_train", nested: true}, {name: "indices_train_ends", sizes: true}, {name: "indices_test", nested: true}, {name: "indices_test_ends", sizes: true}}}
 
 // ModelSelectionCrossValidate is model_selection.cross_validate: Evaluate one or more scores by cross-validation, with fit and score times.
 // Its arrays: x (F32); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).
@@ -12946,7 +12946,7 @@ func NeuralopsMpnnDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnNeuralopsMpnnBackward = &function{path: "neuralops.mpnn_backward", lists: true}
+var fnNeuralopsMpnnBackward = &function{path: "neuralops.mpnn_backward", lists: true, forms: []outputForm{{name: "grads", nested: true}}}
 
 // NeuralopsMpnnBackward is neuralops.mpnn_backward: The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict).
 // Its arrays: gradOut (F32); graph (a named list: each item {Name, Array}, I32/I64); params (a named list: each item {Name, Array}, F32/F64/I32/I64).
@@ -13102,7 +13102,7 @@ func NeuralopsDeeponetDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnNeuralopsDeeponetBackward = &function{path: "neuralops.deeponet_backward", lists: true}
+var fnNeuralopsDeeponetBackward = &function{path: "neuralops.deeponet_backward", lists: true, forms: []outputForm{{name: "branch_weights", nested: true}, {name: "branch_biases", nested: true}, {name: "trunk_weights", nested: true}, {name: "trunk_biases", nested: true}}}
 
 // NeuralopsDeeponetBackward is neuralops.deeponet_backward: The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
 // Its arrays: gradOut (F32); u (F32); y (F32); branchWeights (a list of arrays, F32/F64/I32/I64); branchBiases (a list of arrays, F32/F64/I32/I64); trunkWeights (a list of arrays, F32/F64/I32/I64); trunkBiases (a list of arrays, F32/F64/I32/I64).
@@ -13536,7 +13536,7 @@ func TrainingAccumulationIsAlignedNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var fnTrainingAccumulateGrads = &function{path: "training.accumulate_grads", lists: true}
+var fnTrainingAccumulateGrads = &function{path: "training.accumulate_grads", lists: true, forms: []outputForm{{name: "combined", nested: true}}}
 
 // TrainingAccumulateGrads is training.accumulate_grads: Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
 // Its arrays: microbatchGrads (a named list: each item {Name, Array}, F32/F64/I32/I64).
@@ -15270,7 +15270,7 @@ func ParallelPreprocessingTransformScalerInverse(v bool) Option {
 	return With("inverse", Bool(v))
 }
 
-var fnParallelTrainingOrderedSumGradients = &function{path: "parallel_training.ordered_sum_gradients", lists: true}
+var fnParallelTrainingOrderedSumGradients = &function{path: "parallel_training.ordered_sum_gradients", lists: true, forms: []outputForm{{name: "total", nested: true}}}
 
 // ParallelTrainingOrderedSumGradients is parallel_training.ordered_sum_gradients: Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
 // Its arrays: parts (a list of arrays, F32).
@@ -17265,7 +17265,7 @@ func ResampleResampleIndicesDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnResampleResample = &function{path: "resample.resample", lists: true}
+var fnResampleResample = &function{path: "resample.resample", lists: true, forms: []outputForm{{name: "resampled", nested: true}}}
 
 // ResampleResample is resample.resample: Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
 // Its arrays: arrays (a named list: each item {Name, Array}, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL).
@@ -17445,15 +17445,18 @@ func NumericProfileMeasuredVendorNone() Option {
 var fnDigest = &function{path: "digest"}
 
 // Digest is digest: The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
-// value is any Go value: nil, a bool, an int, a *big.Int, a float, a string, []byte, an Array, []any, a map[string]any, a DigestDict or a DigestRecord, nested; the arrays inside are passed by view.
+// value is any Go value: nil, a bool, an int, a *big.Int, a float, a string, []byte, []bool, an Array, []any, a map[string]any, a Value tree (ValueList / ValueDict) or a struct (a record), nested; the arrays inside are passed by view.
 // It returns the function's outputs by name: value (data).
 func Digest(value any, opts ...Option) (Outputs, error) {
-	whole_, structure_, items_ := digestParts(value)
+	whole_, tree_, items_, err_ := digestTree(value)
+	if err_ != nil {
+		return nil, err_
+	}
 	if whole_ != nil {
 		return fnDigest.call([]fnArray{{"value", whole_, rankAsGiven}}, opts)
 	}
 	arrays_ := appendList(nil, "items", items_, rankAsGiven)
-	return fnDigest.call(arrays_, append([]Option{With("structure", Str(structure_))}, opts...))
+	return fnDigest.call(arrays_, append([]Option{With("structure", tree_)}, opts...))
 }
 
 var fnSetNumericMode = &function{path: "set_numeric_mode"}
@@ -17596,7 +17599,7 @@ func ModelsSafetensorsWidenF16DeviceNone() Option {
 	return With("device", None())
 }
 
-var fnWoeBinning = &function{path: "woe_binning", forms: []outputForm{{name: "splits", by: "n_splits", minus: 0}, {name: "categories", by: "n_categories", minus: 0}, {name: "category_bins", by: "n_categories", minus: 0}}}
+var fnWoeBinning = &function{path: "woe_binning", forms: []outputForm{{name: "splits", nested: true}, {name: "n_splits", sizes: true}, {name: "categories", nested: true}, {name: "category_bins", nested: true}, {name: "n_categories", sizes: true}}}
 
 // WoeBinning is woe_binning: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 // Its arrays: x (F32); y (labels); specialCodes (F32, nil: not given).
@@ -18006,7 +18009,7 @@ func PopulationStabilityIndexDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnCharacteristicStabilityIndex = &function{path: "characteristic_stability_index", forms: []outputForm{{name: "edges", by: "n_bins", minus: 1}}}
+var fnCharacteristicStabilityIndex = &function{path: "characteristic_stability_index", forms: []outputForm{{name: "n_bins", sizes: true}, {name: "edges", nested: true}}}
 
 // CharacteristicStabilityIndex is characteristic_stability_index: Characteristic stability index (CSI) of every column: the PSI of each feature.
 // Its arrays: expected (F32); actual (F32).
@@ -19266,7 +19269,7 @@ func SignalIdwtDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnSignalWavedec = &function{path: "signal.wavedec", lists: true}
+var fnSignalWavedec = &function{path: "signal.wavedec", lists: true, forms: []outputForm{{name: "coeffs", nested: true}}}
 
 // SignalWavedec is signal.wavedec: Multilevel discrete wavelet decomposition (pywt.wavedec): the list [cA_n, cD_n, ..., cD_1].
 // Its arrays: data (F32).

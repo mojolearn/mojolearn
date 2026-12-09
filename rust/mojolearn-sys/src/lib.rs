@@ -687,6 +687,23 @@ pub const MOJOLEARN_TREE_TUPLE: i64 = 21;
 pub const MOJOLEARN_TREE_DICT: i64 = 22;
 /// `#define MOJOLEARN_TREE_ARRAY` of the header.
 pub const MOJOLEARN_TREE_ARRAY: i64 = 23;
+/// ABI 15 (lane adapters-thin, row 6): TREE LEAVES FOR ANY VALUE, so digest(value) takes the value as ONE TREE (every
+/// adapter's tree packer; the nine structure encoders are gone). MOJOLEARN_TREE_BYTES 24: bytes, its text the bytes as
+/// lower-case hex (two digits a byte; a text holds no NUL); MOJOLEARN_TREE_BIGINT 25: an int outside int64, its text
+/// the decimal digits with an optional '-'; MOJOLEARN_TREE_RECORD 26: an OBJECT as the language holds it (a class
+/// instance, a struct of a class), its text the class name, its child count ENTRIES as a DICT's (a key node then its
+/// value node; EVERY field: the core keeps those whose key is a text not starting with '_'); MOJOLEARN_TREE_OTHER 27: any
+/// other value, its text the type's name (refused in Python's words where it is reached). An ARRAY node of the digest
+/// is item k of its "items" array list (word 2 = k; a bool array lent with MOJOLEARN_DTYPE_BOOL). The core writes the
+/// structure text from the tree (core/runtime_digest_value.mojo), so a digest is the same bits as before. A node of
+/// these kinds given to any other reader (a param_grid, a json_text param) is refused in its words.
+pub const MOJOLEARN_TREE_BYTES: i64 = 24;
+/// `#define MOJOLEARN_TREE_BIGINT` of the header.
+pub const MOJOLEARN_TREE_BIGINT: i64 = 25;
+/// `#define MOJOLEARN_TREE_RECORD` of the header.
+pub const MOJOLEARN_TREE_RECORD: i64 = 26;
+/// `#define MOJOLEARN_TREE_OTHER` of the header.
+pub const MOJOLEARN_TREE_OTHER: i64 = 27;
 /// ABI 14 (lane core-admission): or-ed into kinds[i] of an INTEGERS / DATETIMES / ARRAY value: tuples[i] is a
 /// `mojolearn_strided` descriptor (rank 1 or 2; the core admits and copies it once into its own form).
 pub const MOJOLEARN_VALUE_STRIDED: i64 = 64;
@@ -723,6 +740,13 @@ pub const MOJOLEARN_HAS_CORE_PARAMS: i64 = 1;
 pub const MOJOLEARN_VALUE_LENT: i64 = 256;
 /// `#define MOJOLEARN_LENT_MIN_ELEMENTS` of the header.
 pub const MOJOLEARN_LENT_MIN_ELEMENTS: i64 = 64;
+/// ABI 15 (lane adapters-thin, rows 25, 26): or-ed into the kind of a FLOAT value given BY NAME at the top level (not a
+/// TREE node, not a NUMBERS item): the double came from a language whose numbers are untyped (R, MATLAB: 8 is a
+/// double), so the core decides int or float by the parameter's value type, the rule those adapters applied, verbatim:
+/// a WHOLE finite double (|v| < 2^53) given to a parameter whose value type takes an int is an INT when the type takes
+/// no float or |v| > 1, else it stays a FLOAT (max_features = 1 is the fraction 1.0, max_features = 3 the count 3).
+/// Typed languages never set it.
+pub const MOJOLEARN_VALUE_UNTYPED: i64 = 1024;
 /// `#define MOJOLEARN_HANDLE_DROP` of the header.
 pub const MOJOLEARN_HANDLE_DROP: i64 = -1;
 /// `#define MOJOLEARN_HANDLE_PASSTHROUGH` of the header.
@@ -898,6 +922,18 @@ pub const MOJOLEARN_COLS_ZERO_WIDTH: i64 = -2;
 pub const MOJOLEARN_CALL_FORM_DST: i64 = 0;
 /// `#define MOJOLEARN_CALL_FORM_RESULT` of the header.
 pub const MOJOLEARN_CALL_FORM_RESULT: i64 = 1;
+/// ABI 15 (lane adapters-thin, row 1): THE LIST FORM. A method whose schema states "split_by_attribute" (a
+/// multi-output classifier's predict_proba: MultiOutputClassifier, the forest / tree / k-NN classifiers) answers, for a
+/// fit of SEVERAL outputs (the fitted counts attribute is not None), ONE ARRAY PER OUTPUT: form[7] is
+/// MOJOLEARN_CALL_FORM_LIST (rows, cols: the whole answer's, for information only). Call mojolearn_member_call_named with
+/// n_dst 0 and result != NULL: the RESULT holds the fields "<output>.0" .. "<output>.<t-1>" (output j's rows x k_j, k_j
+/// the j-th count) and "@nesting" lists "<output>" as a LIST of t (mojolearn_result_form: FIELDS, nested). A dst call
+/// (mojolearn_member_call, or _call_named with a dst) of such a fit is refused in the core's words ("ValueError:
+/// <class>.<method>: this fit has several outputs, so the answer is one array per output: ..."). A fit of one output
+/// answers MOJOLEARN_CALL_FORM_DST (or _RESULT) as before, and a RESULT call of it the one field "<output>"
+/// (MOJOLEARN_RESULT_FORM_VALUE). Counts that do not cover the answer are refused in words. No adapter reads the
+/// counts attribute or cuts an answer.
+pub const MOJOLEARN_CALL_FORM_LIST: i64 = 2;
 /// ABI 14 (lane core-labels-out, rows 8, 9): THE PRESENTED FORM of a fitted attribute: form[6] = kind
 /// (MOJOLEARN_PRESENT_*), rank, extent0, extent1, extent2, dtype (classes_ of a fit on numeric labels: the fit's y
 /// dtype; read it with that dst_dtype). OPTIONAL items: mojolearn_estimator_attribute_items answers the count,
@@ -922,6 +958,17 @@ pub const MOJOLEARN_PRESENT_STATE: i64 = 6;
 pub const MOJOLEARN_PRESENT_STATES: i64 = 7;
 /// `#define MOJOLEARN_PRESENT_OPTIONAL` of the header.
 pub const MOJOLEARN_PRESENT_OPTIONAL: i64 = 8;
+/// ABI 15 (lane adapters-thin, rows 3-5): A CONTAINER ATTRIBUTE (schema "container": "tuple" / "list" / "csr", with
+/// "item_types", "container_rows", "width", "csr_shape"): read it with mojolearn_estimator_result(state, name), a RESULT
+/// NESTED BY THE CORE in the grammar of "@nesting" (below MOJOLEARN_NESTING_TUPLE): a tuple is the fields "0" .. "n-1"
+/// with "" (the root) listed as a TUPLE of n, a list the same as a LIST; each item a rank-0 field in its stated type
+/// (item_types cycled: "int" MOJOLEARN_DTYPE_I64, "float" _F64, "bool" _BOOL, "str" _TEXT; none stated: as read); with
+/// "container_rows" one container per ROW ("<i>.<j>", the root a LIST of rows, each row a TUPLE / LIST): the row width is
+/// "width" when stated, else the read's columns when it is a matrix of more than one row and column, else 2 (a flat read
+/// of pairs: n_train, n_test); a "csr" is MOJOLEARN_RESULT_FORM_CSR with the fields "data", "indices", "indptr" and
+/// "shape" (int64 [2]: from the attributes "csr_shape" names, "rows" the row count indptr gives). Python's None stays
+/// MOJOLEARN_PRESENT_NONE. An adapter keeps ONE nested RESULT reader and no container code.
+pub const MOJOLEARN_PRESENT_RESULT: i64 = 9;
 /// ABI 15: mojolearn_estimator_attribute_shape with an extents buffer of `capacity` words (MOJOLEARN_SHAPE_MAX 8 holds
 /// every attribute): *rank 0 .. 8 and extents[0 .. rank - 1] (the rest 0). An attribute whose state holds its full
 /// shape (Conv2d weight_ (out, in / groups, kh, kw), a pool's indices_, Dropout2d mask_) answers its own rank; the
@@ -962,6 +1009,9 @@ pub const MOJOLEARN_RESULT_FORM_NAMED_STATES: i64 = 4;
 pub const MOJOLEARN_NESTING_LIST: i64 = 1;
 /// `#define MOJOLEARN_NESTING_TUPLE` of the header.
 pub const MOJOLEARN_NESTING_TUPLE: i64 = 2;
+/// ABI 15 (lane adapters-thin, rows 11-15): a RESULT of a sparse matrix (a "csr" container attribute): the fields
+/// "data", "indices", "indptr" (each rank 1, as stored) and "shape" (int64 [2]).
+pub const MOJOLEARN_RESULT_FORM_CSR: i64 = 5;
 /// ---- THE CORE VERIFY (ABI 12, lane CORE-VERIFY; core/core_verify.mojo) ------------------------------------------------
 ///
 /// The verify of this library's bits, INSIDE the core. ONE LANE per served estimator (its conformance case: the schema's
@@ -1003,7 +1053,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 1088137385742304702;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 64176325797863677;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -7038,10 +7088,28 @@ extern "C" {
     pub fn mojolearn_result_get(result: i64, name: *const c_char, dst: *mut c_void, dst_bytes: i64, dst_dtype: i64, rows: *mut i64, cols: *mut i64, dtype: *mut i64) -> i64;
     /// Field `name`'s rank (0 .. 8) and its extents into shape[0 .. 7] (the unused ones 0).
     pub fn mojolearn_result_shape(result: i64, name: *const c_char, rank: *mut i64, shape: *mut i64) -> i64;
-    /// The number of fields, and field `index`'s name.
+    /// The number of fields, and field `index`'s name. ABI 15 (lane adapters-thin, rows 13-15): the PUBLIC fields only, in
+    /// their order: a field whose name starts with '@' (the core's form words: "@form", "@handles", "@names", "@nesting",
+    /// "@nesting_forms", "@nesting_counts") and the notices' "notices" / "notice_categories" are left out of the count and
+    /// the names (each still read by name: mojolearn_result_get / _shape; the notices by mojolearn_result_notice). No
+    /// adapter filters a field name.
     pub fn mojolearn_result_count(result: i64, count: *mut i64) -> i64;
-    /// The number of fields, and field `index`'s name.
+    /// The number of fields, and field `index`'s name. ABI 15 (lane adapters-thin, rows 13-15): the PUBLIC fields only, in
+    /// their order: a field whose name starts with '@' (the core's form words: "@form", "@handles", "@names", "@nesting",
+    /// "@nesting_forms", "@nesting_counts") and the notices' "notices" / "notice_categories" are left out of the count and
+    /// the names (each still read by name: mojolearn_result_get / _shape; the notices by mojolearn_result_notice). No
+    /// adapter filters a field name.
     pub fn mojolearn_result_name(result: i64, index: i64, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
+    /// ABI 15 (lane adapters-thin, rows 11-15): THE FORM OF A RESULT, one call: form[4] = (MOJOLEARN_RESULT_FORM_*: the form
+    /// the core wrote in "@form", else MOJOLEARN_RESULT_FORM_VALUE for exactly one public field and _FIELDS otherwise;
+    /// the public field count (mojolearn_result_count's); 1 when the RESULT is NESTED (it holds "@nesting": read the three
+    /// nesting fields by name and build the value by the grammar beside MOJOLEARN_NESTING_LIST), else 0; 0 reserved).
+    /// VALUE: the answer is the one field itself (rank 0 a number, a rank-0 TEXT one string, MOJOLEARN_DTYPE_NONE the
+    /// language's none / absent, else an array); FIELDS: a mapping of the public fields by name (dotted names nested by the
+    /// grammar); STATE / STATES / NAMED_STATES: as mojolearn_estimator_result says; CSR: a sparse matrix. A dynamic
+    /// language answers the form; a typed wrapper whose return type is fixed reads its fields by name. Any thread; one read
+    /// of the RESULT's few names (no copy).
+    pub fn mojolearn_result_form(result: i64, form: *mut i64) -> i64;
     /// ABI 11 (THE ONE LIST row 2, audit-p3-f1b): the WARNINGS a RESULT carries (a function call's, a method's), in the
     /// order Python raises them: notice `index` (0, 1, ...) into buf (UTF-8 with its NUL; the text buffer protocol: *length
     /// first, always; a buffer too short refused, nothing written; buf NULL asks the length) and *category

@@ -8,7 +8,7 @@ digest(value = NULL, ...)
 }
 \arguments{
 \item{value}{an array (F32/F64/I32/I64).}
-\item{structure}{The value's structure text when it is not an array (N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, a<k>;, o<hex>;), written by the language package (default NULL).}
+\item{structure}{The value when it is not an array: ONE TREE of it (lane adapters-thin: every adapter's tree packer, with the leaf kinds BYTES, BIGINT, RECORD and OTHER; an ARRAY node is item k of `items`), made its structure text (N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, r<hex>;, a<k>;, o<hex>;) by the core; a TEXT is that structure text itself (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}

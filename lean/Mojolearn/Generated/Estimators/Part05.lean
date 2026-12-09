@@ -120,20 +120,16 @@ def outChannels (m : Conv2d) : IO Value := Runtime.attr m.model "out_channels" 0
 def groups (m : Conv2d) : IO Value := Runtime.attr m.model "groups" 0
 
 /-- The window as a pair (height, width). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : Conv2d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "kernel_size" 0)
+def kernelSize (m : Conv2d) : IO Value := Runtime.attr m.model "kernel_size" 0
 
 /-- The step between windows as a pair. (Python's `stride`, shape [2].) -/
-def stride (m : Conv2d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "stride" 0)
+def stride (m : Conv2d) : IO Value := Runtime.attr m.model "stride" 0
 
 /-- The spacing between kernel taps as a pair. (Python's `dilation`, shape [2].) -/
-def dilation (m : Conv2d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "dilation" 0)
+def dilation (m : Conv2d) : IO Value := Runtime.attr m.model "dilation" 0
 
 /-- The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given. (Python's `padding`, shape [2].) -/
-def padding (m : Conv2d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "padding" 0)
+def padding (m : Conv2d) : IO Value := Runtime.attr m.model "padding" 0
 
 /-- Whether the layer adds a learned bias. (Python's `bias`, shape scalar.) -/
 def bias (m : Conv2d) : IO Value := Runtime.attr m.model "bias" 0
@@ -291,20 +287,16 @@ def outChannels (m : Conv1d) : IO Value := Runtime.attr m.model "out_channels" 0
 def groups (m : Conv1d) : IO Value := Runtime.attr m.model "groups" 0
 
 /-- The window as the pair (1, length). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : Conv1d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "kernel_size" 0)
+def kernelSize (m : Conv1d) : IO Value := Runtime.attr m.model "kernel_size" 0
 
 /-- The step between windows as the pair (1, step). (Python's `stride`, shape [2].) -/
-def stride (m : Conv1d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "stride" 0)
+def stride (m : Conv1d) : IO Value := Runtime.attr m.model "stride" 0
 
 /-- The spacing between kernel taps as the pair (1, spacing). (Python's `dilation`, shape [2].) -/
-def dilation (m : Conv1d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "dilation" 0)
+def dilation (m : Conv1d) : IO Value := Runtime.attr m.model "dilation" 0
 
 /-- The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given. (Python's `padding`, shape [2].) -/
-def padding (m : Conv1d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "padding" 0)
+def padding (m : Conv1d) : IO Value := Runtime.attr m.model "padding" 0
 
 /-- Whether the layer adds a learned bias. (Python's `bias`, shape scalar.) -/
 def bias (m : Conv1d) : IO Value := Runtime.attr m.model "bias" 0
@@ -409,20 +401,16 @@ def setIndices (m : MaxPool2d) (value : NDArray) (kwargs : Kwargs := #[]) : IO V
 def indices_ (m : MaxPool2d) : IO Value := Runtime.attr m.model "indices_" 0
 
 /-- The window as a pair (height, width). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : MaxPool2d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "kernel_size" 0)
+def kernelSize (m : MaxPool2d) : IO Value := Runtime.attr m.model "kernel_size" 0
 
 /-- The step between windows as a pair (kernel_size when None was given). (Python's `stride`, shape [2].) -/
-def stride (m : MaxPool2d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "stride" 0)
+def stride (m : MaxPool2d) : IO Value := Runtime.attr m.model "stride" 0
 
 /-- The padding as a pair. (Python's `padding`, shape [2].) -/
-def padding (m : MaxPool2d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "padding" 0)
+def padding (m : MaxPool2d) : IO Value := Runtime.attr m.model "padding" 0
 
 /-- The spacing between window taps as a pair. (Python's `dilation`, shape [2].) -/
-def dilation (m : MaxPool2d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "dilation" 0)
+def dilation (m : MaxPool2d) : IO Value := Runtime.attr m.model "dilation" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : MaxPool2d) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -514,20 +502,16 @@ def fit (m : AvgPool2d) (X : NDArray) (y : Option NDArray := Option.none) (kwarg
   Runtime.callRich m.model 784 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- The window as a pair (height, width). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : AvgPool2d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "kernel_size" 0)
+def kernelSize (m : AvgPool2d) : IO Value := Runtime.attr m.model "kernel_size" 0
 
 /-- The step between windows as a pair (kernel_size when None was given). (Python's `stride`, shape [2].) -/
-def stride (m : AvgPool2d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "stride" 0)
+def stride (m : AvgPool2d) : IO Value := Runtime.attr m.model "stride" 0
 
 /-- The padding as a pair. (Python's `padding`, shape [2].) -/
-def padding (m : AvgPool2d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "padding" 0)
+def padding (m : AvgPool2d) : IO Value := Runtime.attr m.model "padding" 0
 
 /-- The spacing between window taps as a pair (1, 1). (Python's `dilation`, shape [2].) -/
-def dilation (m : AvgPool2d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "dilation" 0)
+def dilation (m : AvgPool2d) : IO Value := Runtime.attr m.model "dilation" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : AvgPool2d) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -624,20 +608,16 @@ def setIndices (m : MaxPool1d) (value : NDArray) (kwargs : Kwargs := #[]) : IO V
 def indices_ (m : MaxPool1d) : IO Value := Runtime.attr m.model "indices_" 0
 
 /-- The window as the pair (1, length). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : MaxPool1d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "kernel_size" 0)
+def kernelSize (m : MaxPool1d) : IO Value := Runtime.attr m.model "kernel_size" 0
 
 /-- The step between windows as the pair (1, step). (Python's `stride`, shape [2].) -/
-def stride (m : MaxPool1d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "stride" 0)
+def stride (m : MaxPool1d) : IO Value := Runtime.attr m.model "stride" 0
 
 /-- The padding as the pair (0, length). (Python's `padding`, shape [2].) -/
-def padding (m : MaxPool1d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "padding" 0)
+def padding (m : MaxPool1d) : IO Value := Runtime.attr m.model "padding" 0
 
 /-- The spacing between window taps as the pair (1, spacing). (Python's `dilation`, shape [2].) -/
-def dilation (m : MaxPool1d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "dilation" 0)
+def dilation (m : MaxPool1d) : IO Value := Runtime.attr m.model "dilation" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : MaxPool1d) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -727,20 +707,16 @@ def fit (m : AvgPool1d) (X : NDArray) (y : Option NDArray := Option.none) (kwarg
   Runtime.callRich m.model 793 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- The window as the pair (1, length). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : AvgPool1d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "kernel_size" 0)
+def kernelSize (m : AvgPool1d) : IO Value := Runtime.attr m.model "kernel_size" 0
 
 /-- The step between windows as the pair (1, step). (Python's `stride`, shape [2].) -/
-def stride (m : AvgPool1d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "stride" 0)
+def stride (m : AvgPool1d) : IO Value := Runtime.attr m.model "stride" 0
 
 /-- The padding as the pair (0, length). (Python's `padding`, shape [2].) -/
-def padding (m : AvgPool1d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "padding" 0)
+def padding (m : AvgPool1d) : IO Value := Runtime.attr m.model "padding" 0
 
 /-- The spacing between window taps as a pair (1, 1). (Python's `dilation`, shape [2].) -/
-def dilation (m : AvgPool1d) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "dilation" 0)
+def dilation (m : AvgPool1d) : IO Value := Runtime.attr m.model "dilation" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : AvgPool1d) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2610,7 +2586,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `SGD` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SGD := do
-  return ⟨← Runtime.constructWith "SGD" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0 #[]⟩
+  return ⟨← Runtime.constructWith "SGD" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
 /-- Python's `SGD.step`: the core runs it and returns its output. -/
 def step (m : SGD) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -2837,7 +2813,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `Adam` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adam := do
-  return ⟨← Runtime.constructWith "Adam" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0 #[]⟩
+  return ⟨← Runtime.constructWith "Adam" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
 /-- Python's `Adam.step`: the core runs it and returns its output. -/
 def step (m : Adam) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3061,7 +3037,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `AdamW` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO AdamW := do
-  return ⟨← Runtime.constructWith "AdamW" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0 #[]⟩
+  return ⟨← Runtime.constructWith "AdamW" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
 /-- Python's `AdamW.step`: the core runs it and returns its output. -/
 def step (m : AdamW) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3281,7 +3257,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `RMSprop` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RMSprop := do
-  return ⟨← Runtime.constructWith "RMSprop" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0 #[]⟩
+  return ⟨← Runtime.constructWith "RMSprop" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
 /-- Python's `RMSprop.step`: the core runs it and returns its output. -/
 def step (m : RMSprop) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3419,7 +3395,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `Adagrad` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adagrad := do
-  return ⟨← Runtime.constructWith "Adagrad" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0 #[]⟩
+  return ⟨← Runtime.constructWith "Adagrad" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
 /-- Python's `Adagrad.step`: the core runs it and returns its output. -/
 def step (m : Adagrad) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3550,7 +3526,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `Lion` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Lion := do
-  return ⟨← Runtime.constructWith "Lion" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0 #[]⟩
+  return ⟨← Runtime.constructWith "Lion" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
 /-- Python's `Lion.step`: the core runs it and returns its output. -/
 def step (m : Lion) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3687,7 +3663,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `Adafactor` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adafactor := do
-  return ⟨← Runtime.constructWith "Adafactor" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0 #[]⟩
+  return ⟨← Runtime.constructWith "Adafactor" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
 /-- Python's `Adafactor.step`: the core runs it and returns its output. -/
 def step (m : Adafactor) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3819,7 +3795,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `LAMB` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LAMB := do
-  return ⟨← Runtime.constructWith "LAMB" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0 #[]⟩
+  return ⟨← Runtime.constructWith "LAMB" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
 /-- Python's `LAMB.step`: the core runs it and returns its output. -/
 def step (m : LAMB) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3956,7 +3932,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `Adamax` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adamax := do
-  return ⟨← Runtime.constructWith "Adamax" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0 #[]⟩
+  return ⟨← Runtime.constructWith "Adamax" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
 /-- Python's `Adamax.step`: the core runs it and returns its output. -/
 def step (m : Adamax) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
@@ -4090,7 +4066,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `NAdam` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO NAdam := do
-  return ⟨← Runtime.constructWith "NAdam" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0 #[]⟩
+  return ⟨← Runtime.constructWith "NAdam" (Runtime.given p.toArgs kwargs) Option.none (#[]) (Runtime.argValue p.params) "params" 0⟩
 
 /-- Python's `NAdam.step`: the core runs it and returns its output. -/
 def step (m : NAdam) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do

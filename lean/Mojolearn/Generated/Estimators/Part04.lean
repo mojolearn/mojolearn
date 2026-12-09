@@ -1481,8 +1481,7 @@ def bestLoss_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "best_loss_"
 def t_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "t_" 0
 
 /-- Loss of every epoch. (Python's `loss_curve_`, shape [i].) -/
-def lossCurve_ (m : MLPRegressor) : IO Value := do
-  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "loss_curve_" 0)
+def lossCurve_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "loss_curve_" 0
 
 /-- Weight matrix of each layer, (n_in, n_out). (Python's `coefs_`, shape [a,b].) -/
 def coefs_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "coefs_" 0
@@ -1497,8 +1496,7 @@ def nLayers_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "n_layers_" 0
 def outActivation_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "out_activation_" 0
 
 /-- The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : MLPRegressor) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- Number of outputs. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "n_outputs_" 0
@@ -1647,8 +1645,7 @@ def bestLoss_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "best_loss_
 def t_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "t_" 0
 
 /-- Loss of every epoch. (Python's `loss_curve_`, shape [i].) -/
-def lossCurve_ (m : MLPClassifier) : IO Value := do
-  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "loss_curve_" 0)
+def lossCurve_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "loss_curve_" 0
 
 /-- Weight matrix of each layer, (n_in, n_out). (Python's `coefs_`, shape [a,b].) -/
 def coefs_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "coefs_" 0
@@ -1663,8 +1660,7 @@ def nLayers_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "n_layers_" 
 def outActivation_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "out_activation_" 0
 
 /-- The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : MLPClassifier) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- Number of outputs. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "n_outputs_" 0
@@ -2453,8 +2449,8 @@ def predict (m : KNeighborsClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : 
   Runtime.call m.model 673 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
-def predictProba (m : KNeighborsClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.split m.model (← Runtime.call m.model 674 "predict_proba" (Option.some X) Option.none Option.none kwargs) "n_classes_per_output_"
+def predictProba (m : KNeighborsClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 674 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : KNeighborsClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2801,8 +2797,8 @@ def predict (m : RadiusNeighborsClassifier) (X : Option NDArray := Option.none) 
   Runtime.call m.model 688 "predict" X Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
-def predictProba (m : RadiusNeighborsClassifier) (X : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.split m.model (← Runtime.call m.model 689 "predict_proba" X Option.none Option.none kwargs) "n_classes_per_output_"
+def predictProba (m : RadiusNeighborsClassifier) (X : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 689 "predict_proba" X Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : RadiusNeighborsClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3459,7 +3455,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `Mamba1Block` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Mamba1Block := do
-  return ⟨← Runtime.constructWith "Mamba1Block" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0 #[]⟩
+  return ⟨← Runtime.constructWith "Mamba1Block" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0⟩
 
 /-- Python's `Mamba1Block.forward`: the core runs it and returns its output. -/
 def forward (m : Mamba1Block) (X : NDArray) (state : Arg := .unset) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3573,7 +3569,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `Mamba2Block` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Mamba2Block := do
-  return ⟨← Runtime.constructWith "Mamba2Block" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0 #[]⟩
+  return ⟨← Runtime.constructWith "Mamba2Block" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0⟩
 
 /-- Python's `Mamba2Block.forward`: the core runs it and returns its output. -/
 def forward (m : Mamba2Block) (X : NDArray) (state : Arg := .unset) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3682,7 +3678,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `Mamba3Block` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Mamba3Block := do
-  return ⟨← Runtime.constructWith "Mamba3Block" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0 #[]⟩
+  return ⟨← Runtime.constructWith "Mamba3Block" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0⟩
 
 /-- Python's `Mamba3Block.forward`: the core runs it and returns its output. -/
 def forward (m : Mamba3Block) (X : NDArray) (state : Arg := .unset) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3840,7 +3836,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `TransformerBlock` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO TransformerBlock := do
-  return ⟨← Runtime.constructWith "TransformerBlock" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0 #[]⟩
+  return ⟨← Runtime.constructWith "TransformerBlock" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0⟩
 
 /-- Python's `TransformerBlock.forward`: the core runs it and returns its output. -/
 def forward (m : TransformerBlock) (X : NDArray) (state : Arg := .unset) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

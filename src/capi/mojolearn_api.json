@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 1088137385742304702,
+  "schema_hash": 64176325797863677,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -28,7 +28,8 @@
     "lent": 256,
     "strided": 64,
     "base1": 512,
-    "bools": 128
+    "bools": 128,
+    "untyped": 1024
   },
   "estimator_list_words": {
     "drop": -1,
@@ -248590,7 +248591,8 @@
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "The value's structure text when it is not an array (N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, a<k>;, o<hex>;), written by the language package.",
+          "doc": "The value when it is not an array: ONE TREE of it (lane adapters-thin: every adapter's tree packer, with the leaf kinds BYTES, BIGINT, RECORD and OTHER; an ARRAY node is item k of `items`), made its structure text (N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, r<hex>;, a<k>;, o<hex>;) by the core; a TEXT is that structure text itself.",
+          "tree_structure": true,
           "adapter_filled": "value"
         }
       ],

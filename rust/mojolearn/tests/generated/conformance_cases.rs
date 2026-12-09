@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 1088137385742304702;
+pub const SCHEMA_HASH: i64 = 64176325797863677;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -4963,7 +4963,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "metric", value: CaseValue::Int(1), stage: "", text: "TypeError: butina_clustering: metric must be a string" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/mojolearn/chem.py:195-198 (Butina's rule) on packed bytes 0xF0, 0xF0, 0x0F: rows 0 and 1 are at Tanimoto distance 0, row 2 at distance 1 from both; at dist_thresh 0.5 rows 0 and 1 have one neighbour each, the higher index first opens (1, 0), then (2)", values: &[("dist_thresh", CaseValue::Float(0.5))], arrays: &[FnArray { key: "fingerprints", dtype: "U8", rows: 3, cols: 1, data: &[240.0, 240.0, 15.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "members", values: &[1.0, 0.0, 2.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "offsets", values: &[0.0, 2.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/mojolearn/chem.py:195-198 (Butina's rule) on packed bytes 0xF0, 0xF0, 0x0F: rows 0 and 1 are at Tanimoto distance 0, row 2 at distance 1 from both; at dist_thresh 0.5 rows 0 and 1 have one neighbour each, the higher index first opens (1, 0), then (2)", values: &[("dist_thresh", CaseValue::Float(0.5))], arrays: &[FnArray { key: "fingerprints", dtype: "U8", rows: 3, cols: 1, data: &[240.0, 240.0, 15.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "members.0", values: &[1.0, 0.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "members.1", values: &[2.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -7944,7 +7944,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "n_splits", value: CaseValue::Int(1), stage: "", text: "ValueError: cv must specify at least two folds" }),
         twice: true,
         cases: &[
-            FnCase { source: "checks/oracle_fixtures/model_selection/KFold.oracle case n10_k3 (the default folds of a non-classifier are KFold's unshuffled blocks: model_selection.py:216-218)", values: &[("n_splits", CaseValue::Int(3))], arrays: &[FnArray { key: "y", dtype: "F64", rows: 10, cols: 0, data: &[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "train", values: &[4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 0.0, 1.0, 2.0, 3.0, 7.0, 8.0, 9.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "train_ends", values: &[6.0, 13.0, 20.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "test", values: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "test_ends", values: &[4.0, 7.0, 10.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "checks/oracle_fixtures/model_selection/KFold.oracle case n10_k3 (the default folds of a non-classifier are KFold's unshuffled blocks: model_selection.py:216-218)", values: &[("n_splits", CaseValue::Int(3))], arrays: &[FnArray { key: "y", dtype: "F64", rows: 10, cols: 0, data: &[0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "train.0", values: &[4.0, 5.0, 6.0, 7.0, 8.0, 9.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "train.1", values: &[0.0, 1.0, 2.0, 3.0, 7.0, 8.0, 9.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "train.2", values: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "test.0", values: &[0.0, 1.0, 2.0, 3.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "test.1", values: &[4.0, 5.0, 6.0], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "test.2", values: &[7.0, 8.0, 9.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
             FnCase { source: "bindings/msel_split_door.mojo:535-536 (msel_default_folds: more folds than samples)", values: &[("n_splits", CaseValue::Int(11))], arrays: &[FnArray { key: "y", dtype: "I64", rows: 10, cols: 0, data: &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: cv cannot exceed the number of samples") },
             FnCase { source: "bindings/msel_split_door.mojo:533-534 (audit p3-f8: a bool n_splits)", values: &[("n_splits", CaseValue::Bool(true))], arrays: &[FnArray { key: "y", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: cv must specify at least two folds") },
         ],
@@ -7973,10 +7973,10 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "checks/oracle_fixtures/model_selection/train_test_split.oracle case real_test (N 37, test_size 0.3: n_train 25, n_test 12) and bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading rows train, the next rows test)", values: &[("test_size", CaseValue::Float(0.3)), ("shuffle", CaseValue::Bool(false))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 37, cols: 0, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "arrays_train_0", values: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0], tolerance: 0.0, text: None, dtype: Some("F64"), shape: None }, FnExpect { name: "arrays_test_0", values: &[25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0], tolerance: 0.0, text: None, dtype: Some("F64"), shape: None }], refusal: None },
+            FnCase { source: "checks/oracle_fixtures/model_selection/train_test_split.oracle case real_test (N 37, test_size 0.3: n_train 25, n_test 12) and bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading rows train, the next rows test)", values: &[("test_size", CaseValue::Float(0.3)), ("shuffle", CaseValue::Bool(false))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 37, cols: 0, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "train.0", values: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0], tolerance: 0.0, text: None, dtype: Some("F64"), shape: None }, FnExpect { name: "test.0", values: &[25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0], tolerance: 0.0, text: None, dtype: Some("F64"), shape: None }], refusal: None },
             FnCase { source: "bindings/msel_split_door.mojo:1490-1491 (stratify with shuffle=False)", values: &[("shuffle", CaseValue::Bool(false))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }, FnArray { key: "stratify", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: Stratified train/test split is not implemented for shuffle=False") },
             FnCase { source: "core/msel_split_plan_run.mojo:1246-1249 (`msel_shuffle_sizes_run`, the door's body through `msel_sizes_of`, bindings/msel_split_door.mojo:1484; audit p3-f8)", values: &[("test_size", CaseValue::Float(1.5))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 4, cols: 0, data: &[0.0, 1.0, 2.0, 3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("test_size=1.5 should be either positive and smaller than the number of samples 4 or a float in the (0, 1) range") },
-            FnCase { source: "bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading n_train rows, then n_test; an int test_size is the row count, core/msel_split_plan_run.mojo:1265-1272; audit p3-f8: y's pieces with X's rows)", values: &[("test_size", CaseValue::Int(2)), ("shuffle", CaseValue::Bool(false))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 6, cols: 2, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], texts: &[], shape: &[] }, FnArray { key: "arrays", dtype: "I64", rows: 6, cols: 0, data: &[10.0, 11.0, 12.0, 13.0, 14.0, 15.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "arrays_train_0", values: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], tolerance: 0.0, text: None, dtype: Some("F64"), shape: Some(&[4, 2]) }, FnExpect { name: "arrays_test_0", values: &[8.0, 9.0, 10.0, 11.0], tolerance: 0.0, text: None, dtype: Some("F64"), shape: Some(&[2, 2]) }, FnExpect { name: "arrays_train_1", values: &[10.0, 11.0, 12.0, 13.0], tolerance: 0.0, text: None, dtype: Some("I64"), shape: Some(&[4]) }, FnExpect { name: "arrays_test_1", values: &[14.0, 15.0], tolerance: 0.0, text: None, dtype: Some("I64"), shape: Some(&[2]) }], refusal: None },
+            FnCase { source: "bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading n_train rows, then n_test; an int test_size is the row count, core/msel_split_plan_run.mojo:1265-1272; audit p3-f8: y's pieces with X's rows)", values: &[("test_size", CaseValue::Int(2)), ("shuffle", CaseValue::Bool(false))], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 6, cols: 2, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], texts: &[], shape: &[] }, FnArray { key: "arrays", dtype: "I64", rows: 6, cols: 0, data: &[10.0, 11.0, 12.0, 13.0, 14.0, 15.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "train.0", values: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], tolerance: 0.0, text: None, dtype: Some("F64"), shape: Some(&[4, 2]) }, FnExpect { name: "test.0", values: &[8.0, 9.0, 10.0, 11.0], tolerance: 0.0, text: None, dtype: Some("F64"), shape: Some(&[2, 2]) }, FnExpect { name: "train.1", values: &[10.0, 11.0, 12.0, 13.0], tolerance: 0.0, text: None, dtype: Some("I64"), shape: Some(&[4]) }, FnExpect { name: "test.1", values: &[14.0, 15.0], tolerance: 0.0, text: None, dtype: Some("I64"), shape: Some(&[2]) }], refusal: None },
             FnCase { source: "bindings/msel_split_door.mojo:1464-1465 (no array given; audit-p3-f8 R2-F8e' min_text)", values: &[("test_size", CaseValue::Float(0.3))], arrays: &[], expect: &[], refusal: Some("At least one array required as input") },
             FnCase { source: "bindings/msel_split_door.mojo:1474-1483 (the arrays' rows differ: Python's list of every array's rows; audit-p3-f8 R2-F8e' {lengths})", values: &[], arrays: &[FnArray { key: "arrays", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "arrays", dtype: "F64", rows: 2, cols: 0, data: &[0.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "arrays", dtype: "F64", rows: 3, cols: 0, data: &[0.0, 1.0, 2.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("Found input variables with inconsistent numbers of samples: [3, 2, 3]") },
         ],
@@ -9115,8 +9115,8 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/parallel_mlp_native_door.mojo:216-268 (three shards of two tensors, folded shard after shard): 1 + 0.5 + 0.25, 2 + 0.25 + 0.25; 0.25 + 0.25 + 0.5", values: &[("shard_tensors", CaseValue::Integers(&[2, 2, 2]))], arrays: &[FnArray { key: "parts", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[0.25], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 2, cols: 0, data: &[0.5, 0.25], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[0.25], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 2, cols: 0, data: &[0.25, 0.25], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[0.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "total_0", values: &[1.75, 2.5], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "total_1", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
-            FnCase { source: "core/hotpath_impl_rows.mojo ordered_fold_step (a LEFT fold, one rounding per add: 1 + 2**-24 rounds to 1, twice, so the sum is exactly 1.0; one tensor per shard, shard_tensors None)", values: &[], arrays: &[FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[5.960464477539063e-08], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[5.960464477539063e-08], texts: &[], shape: &[] }], expect: &[FnExpect { name: "total_0", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "bindings/parallel_mlp_native_door.mojo:216-268 (three shards of two tensors, folded shard after shard): 1 + 0.5 + 0.25, 2 + 0.25 + 0.25; 0.25 + 0.25 + 0.5", values: &[("shard_tensors", CaseValue::Integers(&[2, 2, 2]))], arrays: &[FnArray { key: "parts", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[0.25], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 2, cols: 0, data: &[0.5, 0.25], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[0.25], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 2, cols: 0, data: &[0.25, 0.25], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[0.5], texts: &[], shape: &[] }], expect: &[FnExpect { name: "total.0", values: &[1.75, 2.5], tolerance: 0.0, text: None, dtype: None, shape: None }, FnExpect { name: "total.1", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "core/hotpath_impl_rows.mojo ordered_fold_step (a LEFT fold, one rounding per add: 1 + 2**-24 rounds to 1, twice, so the sum is exactly 1.0; one tensor per shard, shard_tensors None)", values: &[], arrays: &[FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[5.960464477539063e-08], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[5.960464477539063e-08], texts: &[], shape: &[] }], expect: &[FnExpect { name: "total.0", values: &[1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
             FnCase { source: "bindings/parallel_mlp_native_door.mojo:185 + core/parallel_mlp_native_run.mojo:63-65 (no shard)", values: &[], arrays: &[], expect: &[], refusal: Some("ValueError: ordered reduction needs at least one shard") },
             FnCase { source: "bindings/parallel_mlp_native_door.mojo:225 + core/parallel_mlp_native_run.mojo:74-76 (the second shard holds one tensor, the first two)", values: &[("shard_tensors", CaseValue::Integers(&[2, 1]))], arrays: &[FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[2.0], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[3.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: ordered reduction gradient tensor count mismatch") },
             FnCase { source: "bindings/parallel_byte_native_door.mojo:384-386 (_parallel_array: a later shard's tensor of another shape)", values: &[], arrays: &[FnArray { key: "parts", dtype: "F32", rows: 2, cols: 0, data: &[1.0, 2.0], texts: &[], shape: &[] }, FnArray { key: "parts", dtype: "F32", rows: 1, cols: 0, data: &[1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: parallel input has wrong shape") },
@@ -10297,7 +10297,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "level", value: CaseValue::Float(2.0), stage: "", text: "TypeError: mojolearn.signal.wavedec: level must be an integer, got 2.0" }),
         twice: true,
         cases: &[
-            FnCase { source: "pywt.wavedec([1, 1, 1, 1], 'haar', level=2) -> [array([2.]), array([0.]), array([0., 0.])]: level 1 cA = [sqrt 2, sqrt 2], cD = [0, 0]; level 2 cA = [2], cD = [0]; Python's list order [cA_2, cD_2, cD_1] = the fields coeffs_0, coeffs_1, coeffs_2 (the lane's one block and lengths are gone)", values: &[("wavelet", CaseValue::Str("haar")), ("level", CaseValue::Int(2))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "coeffs_0", values: &[2.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "coeffs_1", values: &[0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "coeffs_2", values: &[0.0, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "pywt.wavedec([1, 1, 1, 1], 'haar', level=2) -> [array([2.]), array([0.]), array([0., 0.])]: level 1 cA = [sqrt 2, sqrt 2], cD = [0, 0]; level 2 cA = [2], cD = [0]; Python's list order [cA_2, cD_2, cD_1] = the fields coeffs_0, coeffs_1, coeffs_2 (the lane's one block and lengths are gone)", values: &[("wavelet", CaseValue::Str("haar")), ("level", CaseValue::Int(2))], arrays: &[FnArray { key: "data", dtype: "F32", rows: 4, cols: 0, data: &[1.0, 1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "coeffs.0", values: &[2.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "coeffs.1", values: &[0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }, FnExpect { name: "coeffs.2", values: &[0.0, 0.0], tolerance: 1e-06, text: None, dtype: None, shape: None }], refusal: None },
         ],
     },
     FunctionCase {
@@ -11045,7 +11045,7 @@ pub fn split_cases() -> Vec<String> {
             if parts.len() != counts.len() {
                 bad.push(format!("{what}: {} parts, want {}", parts.len(), counts.len()));
             }
-            for (j, p) in parts.parts().iter().enumerate() {
+            for (j, p) in parts.iter().enumerate() {
                 if p.rows() != 12 || Some(&p.cols()) != counts.get(j) {
                     bad.push(format!("{what}: part {j} is {} x {}", p.rows(), p.cols()));
                 }
@@ -11076,7 +11076,7 @@ pub fn split_cases() -> Vec<String> {
             if parts.len() != counts.len() {
                 bad.push(format!("{what}: {} parts, want {}", parts.len(), counts.len()));
             }
-            for (j, p) in parts.parts().iter().enumerate() {
+            for (j, p) in parts.iter().enumerate() {
                 if p.rows() != 12 || Some(&p.cols()) != counts.get(j) {
                     bad.push(format!("{what}: part {j} is {} x {}", p.rows(), p.cols()));
                 }
@@ -11084,7 +11084,7 @@ pub fn split_cases() -> Vec<String> {
             let mut one = mojolearn::RandomForestClassifier::builder().build()?;
             one.fit(xv, &first[..])?;
             let whole = one.predict_proba_outputs(xv)?;
-            if whole.len() != 1 || whole.whole().rows() != 12 || whole.whole().cols() != counts[0] {
+            if whole.len() != 1 || whole[0].rows() != 12 || whole[0].cols() != counts[0] {
                 bad.push(format!("{what}: one output gives {} parts", whole.len()));
             }
             Ok(bad)
@@ -11112,7 +11112,7 @@ pub fn split_cases() -> Vec<String> {
             if parts.len() != counts.len() {
                 bad.push(format!("{what}: {} parts, want {}", parts.len(), counts.len()));
             }
-            for (j, p) in parts.parts().iter().enumerate() {
+            for (j, p) in parts.iter().enumerate() {
                 if p.rows() != 12 || Some(&p.cols()) != counts.get(j) {
                     bad.push(format!("{what}: part {j} is {} x {}", p.rows(), p.cols()));
                 }
@@ -11120,7 +11120,7 @@ pub fn split_cases() -> Vec<String> {
             let mut one = mojolearn::KNeighborsClassifier::builder().build()?;
             one.fit(xv, &first[..])?;
             let whole = one.predict_proba_outputs(xv)?;
-            if whole.len() != 1 || whole.whole().rows() != 12 || whole.whole().cols() != counts[0] {
+            if whole.len() != 1 || whole[0].rows() != 12 || whole[0].cols() != counts[0] {
                 bad.push(format!("{what}: one output gives {} parts", whole.len()));
             }
             Ok(bad)
@@ -11149,7 +11149,7 @@ pub fn split_cases() -> Vec<String> {
             if parts.len() != counts.len() {
                 bad.push(format!("{what}: {} parts, want {}", parts.len(), counts.len()));
             }
-            for (j, p) in parts.parts().iter().enumerate() {
+            for (j, p) in parts.iter().enumerate() {
                 if p.rows() != 12 || Some(&p.cols()) != counts.get(j) {
                     bad.push(format!("{what}: part {j} is {} x {}", p.rows(), p.cols()));
                 }
@@ -11157,7 +11157,7 @@ pub fn split_cases() -> Vec<String> {
             let mut one = mojolearn::DecisionTreeClassifier::builder().build()?;
             one.fit(xv, &first[..])?;
             let whole = one.predict_proba_outputs(xv)?;
-            if whole.len() != 1 || whole.whole().rows() != 12 || whole.whole().cols() != counts[0] {
+            if whole.len() != 1 || whole[0].rows() != 12 || whole[0].cols() != counts[0] {
                 bad.push(format!("{what}: one output gives {} parts", whole.len()));
             }
             Ok(bad)

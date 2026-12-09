@@ -203,14 +203,13 @@ use crate::runtime::{
     Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,
     NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,
     AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,
-    PerOutput,
 };
 #[allow(unused_imports)]
-use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tuple_rows};
+use crate::runtime::{count_of, dict_of, output_reals, output_wholes, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1088137385742304702;
+pub const SCHEMA_HASH: i64 = 64176325797863677;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -1421,12 +1420,12 @@ impl MCMC {
         self.inner.call_result(M_MCMC__GET_EXTRA_FIELDS.get()?, View::none(), None, Some(options))
     }
 
-    /// `summary` of the Python class: no input -> its named outputs ([`Outputs`]: `x__mean`, `x__sd`, `x__mcse_mean`, `x__mcse_sd`, `x__ess_bulk`, `x__ess_tail`, `x__r_hat`, `coef__mean`, `coef__sd`, `coef__mcse_mean`, `coef__mcse_sd`, `coef__ess_bulk`, `coef__ess_tail`, `coef__r_hat`, `intercept__mean`, `intercept__sd`, `intercept__mcse_mean`, `intercept__mcse_sd`, `intercept__ess_bulk`, `intercept__ess_tail`, `intercept__r_hat`, `sigma__mean`, `sigma__sd`, `sigma__mcse_mean`, `sigma__mcse_sd`, `sigma__ess_bulk`, `sigma__ess_tail`, `sigma__r_hat`, `mu__mean`, `mu__sd`, `mu__mcse_mean`, `mu__mcse_sd`, `mu__ess_bulk`, `mu__ess_tail`, `mu__r_hat`, `tau__mean`, `tau__sd`, `tau__mcse_mean`, `tau__mcse_sd`, `tau__ess_bulk`, `tau__ess_tail`, `tau__r_hat`, `theta__mean`, `theta__sd`, `theta__mcse_mean`, `theta__mcse_sd`, `theta__ess_bulk`, `theta__ess_tail`, `theta__r_hat`, `eta__mean`, `eta__sd`, `eta__mcse_mean`, `eta__mcse_sd`, `eta__ess_bulk`, `eta__ess_tail`, `eta__r_hat`, `theta_0__mean`, `theta_0__sd`, `theta_0__mcse_mean`, `theta_0__mcse_sd`, `theta_0__ess_bulk`, `theta_0__ess_tail`, `theta_0__r_hat`, `theta_1__mean`, `theta_1__sd`, `theta_1__mcse_mean`, `theta_1__mcse_sd`, `theta_1__ess_bulk`, `theta_1__ess_tail`, `theta_1__r_hat`, `theta_2__mean`, `theta_2__sd`, `theta_2__mcse_mean`, `theta_2__mcse_sd`, `theta_2__ess_bulk`, `theta_2__ess_tail`, `theta_2__r_hat`, `theta_3__mean`, `theta_3__sd`, `theta_3__mcse_mean`, `theta_3__mcse_sd`, `theta_3__ess_bulk`, `theta_3__ess_tail`, `theta_3__r_hat`). `var_names` by name in [`Options`]. Python's `result[a][b]` is [`Outputs::nested`]`(a, b)`.
+    /// `summary` of the Python class: no input -> its named outputs ([`Outputs`]: `x__mean`, `x__sd`, `x__mcse_mean`, `x__mcse_sd`, `x__ess_bulk`, `x__ess_tail`, `x__r_hat`, `coef__mean`, `coef__sd`, `coef__mcse_mean`, `coef__mcse_sd`, `coef__ess_bulk`, `coef__ess_tail`, `coef__r_hat`, `intercept__mean`, `intercept__sd`, `intercept__mcse_mean`, `intercept__mcse_sd`, `intercept__ess_bulk`, `intercept__ess_tail`, `intercept__r_hat`, `sigma__mean`, `sigma__sd`, `sigma__mcse_mean`, `sigma__mcse_sd`, `sigma__ess_bulk`, `sigma__ess_tail`, `sigma__r_hat`, `mu__mean`, `mu__sd`, `mu__mcse_mean`, `mu__mcse_sd`, `mu__ess_bulk`, `mu__ess_tail`, `mu__r_hat`, `tau__mean`, `tau__sd`, `tau__mcse_mean`, `tau__mcse_sd`, `tau__ess_bulk`, `tau__ess_tail`, `tau__r_hat`, `theta__mean`, `theta__sd`, `theta__mcse_mean`, `theta__mcse_sd`, `theta__ess_bulk`, `theta__ess_tail`, `theta__r_hat`, `eta__mean`, `eta__sd`, `eta__mcse_mean`, `eta__mcse_sd`, `eta__ess_bulk`, `eta__ess_tail`, `eta__r_hat`, `theta_0__mean`, `theta_0__sd`, `theta_0__mcse_mean`, `theta_0__mcse_sd`, `theta_0__ess_bulk`, `theta_0__ess_tail`, `theta_0__r_hat`, `theta_1__mean`, `theta_1__sd`, `theta_1__mcse_mean`, `theta_1__mcse_sd`, `theta_1__ess_bulk`, `theta_1__ess_tail`, `theta_1__r_hat`, `theta_2__mean`, `theta_2__sd`, `theta_2__mcse_mean`, `theta_2__mcse_sd`, `theta_2__ess_bulk`, `theta_2__ess_tail`, `theta_2__r_hat`, `theta_3__mean`, `theta_3__sd`, `theta_3__mcse_mean`, `theta_3__mcse_sd`, `theta_3__ess_bulk`, `theta_3__ess_tail`, `theta_3__r_hat`). `var_names` by name in [`Options`]. Python's `result[a][b]` is [`Outputs::map`]`(a)?.get(b)`.
     pub fn summary(&self) -> Result<Outputs> {
         self.inner.call_result(M_MCMC__SUMMARY.get()?, View::none(), None, None)
     }
 
-    /// `summary` of the Python class: no input -> its named outputs ([`Outputs`]: `x__mean`, `x__sd`, `x__mcse_mean`, `x__mcse_sd`, `x__ess_bulk`, `x__ess_tail`, `x__r_hat`, `coef__mean`, `coef__sd`, `coef__mcse_mean`, `coef__mcse_sd`, `coef__ess_bulk`, `coef__ess_tail`, `coef__r_hat`, `intercept__mean`, `intercept__sd`, `intercept__mcse_mean`, `intercept__mcse_sd`, `intercept__ess_bulk`, `intercept__ess_tail`, `intercept__r_hat`, `sigma__mean`, `sigma__sd`, `sigma__mcse_mean`, `sigma__mcse_sd`, `sigma__ess_bulk`, `sigma__ess_tail`, `sigma__r_hat`, `mu__mean`, `mu__sd`, `mu__mcse_mean`, `mu__mcse_sd`, `mu__ess_bulk`, `mu__ess_tail`, `mu__r_hat`, `tau__mean`, `tau__sd`, `tau__mcse_mean`, `tau__mcse_sd`, `tau__ess_bulk`, `tau__ess_tail`, `tau__r_hat`, `theta__mean`, `theta__sd`, `theta__mcse_mean`, `theta__mcse_sd`, `theta__ess_bulk`, `theta__ess_tail`, `theta__r_hat`, `eta__mean`, `eta__sd`, `eta__mcse_mean`, `eta__mcse_sd`, `eta__ess_bulk`, `eta__ess_tail`, `eta__r_hat`, `theta_0__mean`, `theta_0__sd`, `theta_0__mcse_mean`, `theta_0__mcse_sd`, `theta_0__ess_bulk`, `theta_0__ess_tail`, `theta_0__r_hat`, `theta_1__mean`, `theta_1__sd`, `theta_1__mcse_mean`, `theta_1__mcse_sd`, `theta_1__ess_bulk`, `theta_1__ess_tail`, `theta_1__r_hat`, `theta_2__mean`, `theta_2__sd`, `theta_2__mcse_mean`, `theta_2__mcse_sd`, `theta_2__ess_bulk`, `theta_2__ess_tail`, `theta_2__r_hat`, `theta_3__mean`, `theta_3__sd`, `theta_3__mcse_mean`, `theta_3__mcse_sd`, `theta_3__ess_bulk`, `theta_3__ess_tail`, `theta_3__r_hat`). `var_names` by name in [`Options`]. Python's `result[a][b]` is [`Outputs::nested`]`(a, b)`.
+    /// `summary` of the Python class: no input -> its named outputs ([`Outputs`]: `x__mean`, `x__sd`, `x__mcse_mean`, `x__mcse_sd`, `x__ess_bulk`, `x__ess_tail`, `x__r_hat`, `coef__mean`, `coef__sd`, `coef__mcse_mean`, `coef__mcse_sd`, `coef__ess_bulk`, `coef__ess_tail`, `coef__r_hat`, `intercept__mean`, `intercept__sd`, `intercept__mcse_mean`, `intercept__mcse_sd`, `intercept__ess_bulk`, `intercept__ess_tail`, `intercept__r_hat`, `sigma__mean`, `sigma__sd`, `sigma__mcse_mean`, `sigma__mcse_sd`, `sigma__ess_bulk`, `sigma__ess_tail`, `sigma__r_hat`, `mu__mean`, `mu__sd`, `mu__mcse_mean`, `mu__mcse_sd`, `mu__ess_bulk`, `mu__ess_tail`, `mu__r_hat`, `tau__mean`, `tau__sd`, `tau__mcse_mean`, `tau__mcse_sd`, `tau__ess_bulk`, `tau__ess_tail`, `tau__r_hat`, `theta__mean`, `theta__sd`, `theta__mcse_mean`, `theta__mcse_sd`, `theta__ess_bulk`, `theta__ess_tail`, `theta__r_hat`, `eta__mean`, `eta__sd`, `eta__mcse_mean`, `eta__mcse_sd`, `eta__ess_bulk`, `eta__ess_tail`, `eta__r_hat`, `theta_0__mean`, `theta_0__sd`, `theta_0__mcse_mean`, `theta_0__mcse_sd`, `theta_0__ess_bulk`, `theta_0__ess_tail`, `theta_0__r_hat`, `theta_1__mean`, `theta_1__sd`, `theta_1__mcse_mean`, `theta_1__mcse_sd`, `theta_1__ess_bulk`, `theta_1__ess_tail`, `theta_1__r_hat`, `theta_2__mean`, `theta_2__sd`, `theta_2__mcse_mean`, `theta_2__mcse_sd`, `theta_2__ess_bulk`, `theta_2__ess_tail`, `theta_2__r_hat`, `theta_3__mean`, `theta_3__sd`, `theta_3__mcse_mean`, `theta_3__mcse_sd`, `theta_3__ess_bulk`, `theta_3__ess_tail`, `theta_3__r_hat`). `var_names` by name in [`Options`]. Python's `result[a][b]` is [`Outputs::map`]`(a)?.get(b)`.
     ///
     /// With [`Options`]: the method's keywords, `var_names` by name.
     ///
@@ -1437,8 +1436,10 @@ impl MCMC {
     }
 
     /// After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params) (`[c,d]`, F32).
-    pub fn last_state(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"last_state")
+    ///
+    /// Python's named as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn last_state(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"last_state")
     }
 
     /// The kept draws of site 'x', chain-major, flat (`[q]`, F32).
@@ -3950,16 +3951,16 @@ impl IPWEstimator {
 
     /// Normal confidence interval at level 1 - alpha (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn conf_int_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"conf_int_")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn conf_int_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"conf_int_")
     }
 
     /// The trimming band applied ((0, 1) without trimming) (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn trim_bounds_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"trim_bounds_")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn trim_bounds_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"trim_bounds_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -6262,34 +6263,37 @@ impl CNNClassifier {
 
     /// The mean loss of every epoch (`[e]`, F32).
     ///
-    /// Python's list.
-    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn loss_curve_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"loss_curve_")
     }
 
     /// The loss of every minibatch of the last fit (`[i]`, F32).
     ///
-    /// Python's list.
-    pub fn losses_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"losses_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn losses_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"losses_")
     }
 
     /// The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The shape of every trained array of weights(), in the same order (`[r]`, I64).
-    pub fn weight_shapes_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"weight_shapes_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn weight_shapes_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"weight_shapes_")
     }
 
     /// Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values (`[w]`, F32).
-    pub fn weights(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"weights")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn weights(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"weights")
     }
 
     /// Number of input features (C * H * W) (`scalar`, I64).
@@ -11754,9 +11758,9 @@ impl DARTRegressor {
 
     /// Final weight of each tree after DART normalization (`[r]`, F64).
     ///
-    /// Python's list.
-    pub fn tree_weights_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"tree_weights_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn tree_weights_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"tree_weights_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -12145,9 +12149,9 @@ impl DARTClassifier {
 
     /// Final weight of each tree after DART normalization (`[r]`, F64).
     ///
-    /// Python's list.
-    pub fn tree_weights_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"tree_weights_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn tree_weights_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"tree_weights_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -13934,18 +13938,24 @@ impl QuadraticDiscriminantAnalysis {
     }
 
     /// Per class, the eigenvectors of its covariance (a list of arrays) (`[d,d]`, F32).
-    pub fn rotations_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"rotations_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn rotations_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"rotations_")
     }
 
     /// Per class, the variances along those eigenvectors (a list of arrays) (`[d]`, F32).
-    pub fn scalings_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"scalings_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn scalings_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"scalings_")
     }
 
     /// Per class covariance, when store_covariance=True (a list of arrays) (`[d,d]`, F32).
-    pub fn covariance_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"covariance_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn covariance_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"covariance_")
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -14260,16 +14270,17 @@ impl BaggingClassifier {
     }
 
     /// The feature indices each member was fitted on (`[f]`, I32).
-    pub fn estimators_features_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"estimators_features_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn estimators_features_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"estimators_features_")
     }
 
     /// The number of members the last fit built and the time in milliseconds its member loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -14568,16 +14579,17 @@ impl BaggingRegressor {
     }
 
     /// The feature indices each member was fitted on (`[f]`, I32).
-    pub fn estimators_features_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"estimators_features_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn estimators_features_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"estimators_features_")
     }
 
     /// The number of members the last fit built and the time in milliseconds its member loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -14853,24 +14865,23 @@ impl AdaBoostClassifier {
 
     /// Weight of each member (`[k]`, F64).
     ///
-    /// Python's list.
-    pub fn estimator_weights_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"estimator_weights_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn estimator_weights_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"estimator_weights_")
     }
 
     /// Weighted training error of each member (`[k]`, F64).
     ///
-    /// Python's list.
-    pub fn estimator_errors_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"estimator_errors_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn estimator_errors_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"estimator_errors_")
     }
 
     /// The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -15114,24 +15125,23 @@ impl AdaBoostRegressor {
 
     /// Weight of each member (`[k]`, F64).
     ///
-    /// Python's list.
-    pub fn estimator_weights_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"estimator_weights_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn estimator_weights_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"estimator_weights_")
     }
 
     /// Weighted average loss of each member (`[k]`, F64).
     ///
-    /// Python's list.
-    pub fn estimator_errors_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"estimator_errors_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn estimator_errors_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"estimator_errors_")
     }
 
     /// The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -18463,9 +18473,7 @@ impl MultiOutputClassifier {
     ///
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
-        let answer: Matrix<f64> = self.inner.call_rows(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
-        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
-        Ok(answer)
+        self.inner.call_rows(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
@@ -18474,16 +18482,14 @@ impl MultiOutputClassifier {
     /// allocation.
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
-        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
+        self.inner.call_into(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F64[n,k]`.
     ///
     /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
-    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
-    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f64>> {
-        self.inner.call_split(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
+    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<Vec<Matrix<f64>>> {
+        self.inner.call_list(M_MULTIOUTPUTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -19797,10 +19803,9 @@ impl ExtraTreesClassifier {
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
@@ -19814,8 +19819,10 @@ impl ExtraTreesClassifier {
     }
 
     /// Class labels in sorted order (numbers by value, strings by code point) (`[c]`, labels).
-    pub fn classes_(&self) -> Result<Labels> {
-        self.inner.attribute_labels(c"classes_")
+    ///
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn classes_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"classes_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -20195,10 +20202,9 @@ impl ExtraTreesRegressor {
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
@@ -25417,9 +25423,7 @@ impl RandomForestClassifier {
     ///
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        let answer: Matrix<f32> = self.inner.call_rows(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
-        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: RandomForestClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
-        Ok(answer)
+        self.inner.call_rows(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
@@ -25428,16 +25432,14 @@ impl RandomForestClassifier {
     /// allocation.
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
-        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: RandomForestClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
+        self.inner.call_into(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     ///
     /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
-    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
-    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f32>> {
-        self.inner.call_split(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
+    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<Vec<Matrix<f32>>> {
+        self.inner.call_list(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -25514,10 +25516,9 @@ impl RandomForestClassifier {
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
@@ -25953,10 +25954,9 @@ impl RandomForestRegressor {
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
@@ -26577,10 +26577,9 @@ impl GradientBoosting {
 
     /// The fit loop's iterations and milliseconds (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The fitted model text (`scalar`, text).
@@ -27109,10 +27108,9 @@ impl GradientBoostingClassifier {
 
     /// As on GradientBoosting (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// As on GradientBoosting (`scalar`, text).
@@ -27609,10 +27607,9 @@ impl GradientBoostingRegressor {
 
     /// As on GradientBoosting (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// As on GradientBoosting (`scalar`, text).
@@ -30423,10 +30420,9 @@ impl GaussianProcessRegressor {
 
     /// One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run (`[r,4]`, F64).
     ///
-    /// Python's tuple, one per row.
-    pub fn optimizer_runs_(&self) -> Result<Vec<(i64, i64, i64, f64)>> {
-        let rows = tuple_rows::<4>(self.inner.attribute_matrix::<f64>(c"optimizer_runs_")?.into_vec(), "optimizer_runs_")?;
-        Ok(rows.into_iter().map(|t| (t[0] as i64, t[1] as i64, t[2] as i64, t[3])).collect())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn optimizer_runs_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"optimizer_runs_")
     }
 
     /// Number of features seen during fit (`scalar`, I64).
@@ -30727,8 +30723,10 @@ impl GaussianProcessClassifier {
     }
 
     /// The class labels, in sorted order (`[k]`, labels).
-    pub fn classes_(&self) -> Result<Labels> {
-        self.inner.attribute_labels(c"classes_")
+    ///
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn classes_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"classes_")
     }
 
     /// Number of classes (`scalar`, I64).
@@ -32829,16 +32827,16 @@ impl PAGA {
 
     /// Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty (`[k]`, F32).
     ///
-    /// Python's CSR record (indptr, indices, data, shape).
-    pub fn connectivities_(&self) -> Result<SparseOutput> {
-        self.inner.attribute_csr(c"connectivities_", [c"n_groups_", c"n_groups_"])
+    /// Python's csr as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn connectivities_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"connectivities_")
     }
 
     /// The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data) (`[k]`, F32).
     ///
-    /// Python's CSR record (indptr, indices, data, shape).
-    pub fn connectivities_tree_(&self) -> Result<SparseOutput> {
-        self.inner.attribute_csr(c"connectivities_tree_", [c"n_groups_", c"n_groups_"])
+    /// Python's csr as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn connectivities_tree_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"connectivities_tree_")
     }
 
     /// Number of nodes in each group (`[c]`, I32).
@@ -33123,9 +33121,9 @@ impl PhenoGraph {
 
     /// The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row (`[k]`, F32).
     ///
-    /// Python's CSR record (indptr, indices, data, shape).
-    pub fn graph_(&self) -> Result<SparseOutput> {
-        self.inner.attribute_csr(c"graph_", [c"rows", c"rows"])
+    /// Python's csr as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn graph_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"graph_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -34077,10 +34075,9 @@ impl IsolationForest {
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -35858,10 +35855,9 @@ impl KMeans {
 
     /// The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The fixed-point accumulator scale of the sums chosen for your data (`scalar`, F64).
@@ -37517,7 +37513,7 @@ pub struct SmallByteLanguageModelTrainerBuilder {
 impl SmallByteLanguageModelTrainerBuilder {
     /// Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Python default: `None`; required.
     pub fn parameters(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_lent_static(c"parameters", value.into());
+        self.params.put_static(c"parameters", value.into());
         self
     }
 
@@ -37582,14 +37578,10 @@ impl SmallByteLanguageModelTrainerBuilder {
         self
     }
 
-    /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form): None at the construction,
-    /// then handed to `load_parameters`; the core checks both, in Python's words.
-    pub fn build_named(mut self, parameters: &[(&str, ArrayRef<'_>)]) -> Result<SmallByteLanguageModelTrainer> {
-        self.params.put_static(c"parameters", Value::None);
-        let inner = Estimator::make_static(c"SmallByteLanguageModelTrainer", self.params)?;
-        let keys_: Vec<&str> = parameters.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = parameters.iter().map(|(_, a)| Some(*a)).collect();
-        inner.call_admit(M_SMALLBYTELANGUAGEMODELTRAINER__LOAD_PARAMETERS.get()?, &arrays_, Some(&keys_), &[], None)?;
+    /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form), delivered to `load_parameters` in
+    /// the same construction call; the core checks both, in Python's words.
+    pub fn build_named(self, parameters: &[(&str, ArrayRef<'_>)]) -> Result<SmallByteLanguageModelTrainer> {
+        let inner = Estimator::make_block_static(c"SmallByteLanguageModelTrainer", self.params, parameters, None)?;
         Ok(SmallByteLanguageModelTrainer { inner })
     }
 
@@ -37875,7 +37867,7 @@ pub struct LanguageModelTrainerBuilder {
 impl LanguageModelTrainerBuilder {
     /// Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Python default: `None`; required.
     pub fn parameters(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_lent_static(c"parameters", value.into());
+        self.params.put_static(c"parameters", value.into());
         self
     }
 
@@ -37940,14 +37932,10 @@ impl LanguageModelTrainerBuilder {
         self
     }
 
-    /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form): None at the construction,
-    /// then handed to `load_parameters`; the core checks both, in Python's words.
-    pub fn build_named(mut self, parameters: &[(&str, ArrayRef<'_>)]) -> Result<LanguageModelTrainer> {
-        self.params.put_static(c"parameters", Value::None);
-        let inner = Estimator::make_static(c"LanguageModelTrainer", self.params)?;
-        let keys_: Vec<&str> = parameters.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = parameters.iter().map(|(_, a)| Some(*a)).collect();
-        inner.call_admit(M_LANGUAGEMODELTRAINER__LOAD_PARAMETERS.get()?, &arrays_, Some(&keys_), &[], None)?;
+    /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form), delivered to `load_parameters` in
+    /// the same construction call; the core checks both, in Python's words.
+    pub fn build_named(self, parameters: &[(&str, ArrayRef<'_>)]) -> Result<LanguageModelTrainer> {
+        let inner = Estimator::make_block_static(c"LanguageModelTrainer", self.params, parameters, None)?;
         Ok(LanguageModelTrainer { inner })
     }
 
@@ -38233,7 +38221,7 @@ pub struct LanguageModelInferenceBuilder {
 impl LanguageModelInferenceBuilder {
     /// Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. Python default: `None`; required.
     pub fn parameters(mut self, value: impl Into<Value>) -> Self {
-        self.params.put_lent_static(c"parameters", value.into());
+        self.params.put_static(c"parameters", value.into());
         self
     }
 
@@ -38262,14 +38250,10 @@ impl LanguageModelInferenceBuilder {
         self
     }
 
-    /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form): None at the construction,
-    /// then handed to `load_parameters`; the core checks both, in Python's words.
-    pub fn build_named(mut self, parameters: &[(&str, ArrayRef<'_>)]) -> Result<LanguageModelInference> {
-        self.params.put_static(c"parameters", Value::None);
-        let inner = Estimator::make_static(c"LanguageModelInference", self.params)?;
-        let keys_: Vec<&str> = parameters.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = parameters.iter().map(|(_, a)| Some(*a)).collect();
-        inner.call_admit(M_LANGUAGEMODELINFERENCE__LOAD_PARAMETERS.get()?, &arrays_, Some(&keys_), &[], None)?;
+    /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form), delivered to `load_parameters` in
+    /// the same construction call; the core checks both, in Python's words.
+    pub fn build_named(self, parameters: &[(&str, ArrayRef<'_>)]) -> Result<LanguageModelInference> {
+        let inner = Estimator::make_block_static(c"LanguageModelInference", self.params, parameters, None)?;
         Ok(LanguageModelInference { inner })
     }
 
@@ -43248,8 +43232,10 @@ impl UMAP {
     }
 
     /// The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data) (`[k]`, F32).
-    pub fn graph_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"graph_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn graph_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"graph_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -45904,19 +45890,23 @@ impl MLPRegressor {
 
     /// Loss of every epoch (`[i]`, F32).
     ///
-    /// Python's list.
-    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn loss_curve_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"loss_curve_")
     }
 
     /// Weight matrix of each layer, (n_in, n_out) (`[a,b]`, F32).
-    pub fn coefs_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"coefs_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn coefs_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"coefs_")
     }
 
     /// Bias vector of each layer (`[b]`, F32).
-    pub fn intercepts_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"intercepts_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn intercepts_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"intercepts_")
     }
 
     /// Number of layers, input and output included (`scalar`, I64).
@@ -45931,10 +45921,9 @@ impl MLPRegressor {
 
     /// The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of outputs (`scalar`, I64).
@@ -46309,19 +46298,23 @@ impl MLPClassifier {
 
     /// Loss of every epoch (`[i]`, F32).
     ///
-    /// Python's list.
-    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn loss_curve_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"loss_curve_")
     }
 
     /// Weight matrix of each layer, (n_in, n_out) (`[a,b]`, F32).
-    pub fn coefs_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"coefs_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn coefs_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"coefs_")
     }
 
     /// Bias vector of each layer (`[b]`, F32).
-    pub fn intercepts_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"intercepts_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn intercepts_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"intercepts_")
     }
 
     /// Number of layers, input and output included (`scalar`, I64).
@@ -46336,10 +46329,9 @@ impl MLPClassifier {
 
     /// The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of outputs (`scalar`, I64).
@@ -47765,13 +47757,17 @@ impl CategoricalNB {
     }
 
     /// Per feature, the (n_classes, n_categories) category counts (`[k,c]`, F32).
-    pub fn category_count_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"category_count_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn category_count_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"category_count_")
     }
 
     /// Per feature, the (n_classes, n_categories) smoothed log probabilities (`[k,c]`, F32).
-    pub fn feature_log_prob_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"feature_log_prob_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn feature_log_prob_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"feature_log_prob_")
     }
 
     /// Number of categories of each feature (`[d]`, I64).
@@ -48286,9 +48282,7 @@ impl KNeighborsClassifier {
     ///
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        let answer: Matrix<f32> = self.inner.call_rows(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
-        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
-        Ok(answer)
+        self.inner.call_rows(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
@@ -48297,16 +48291,14 @@ impl KNeighborsClassifier {
     /// allocation.
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
-        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
+        self.inner.call_into(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     ///
     /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
-    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
-    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f32>> {
-        self.inner.call_split(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
+    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<Vec<Matrix<f32>>> {
+        self.inner.call_list(M_KNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -49197,7 +49189,7 @@ impl RadiusNeighborsClassifier {
         self.inner.call_labels(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT.get()?, x.unwrap_or_else(View::none), None)
     }
 
-    // LEFT: RadiusNeighborsClassifier.predict_proba: RadiusNeighborsClassifier.predict_proba is cut per output (split_by_attribute) but has no Rust per-output form
+    // LEFT: RadiusNeighborsClassifier.predict_proba: RadiusNeighborsClassifier.predict_proba answers a list of outputs (list_form) but has no Rust companion form
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
@@ -52576,30 +52568,30 @@ impl Conv2d {
 
     /// The window as a pair (height, width) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn kernel_size(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"kernel_size")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn kernel_size(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"kernel_size")
     }
 
     /// The step between windows as a pair (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn stride(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"stride")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn stride(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"stride")
     }
 
     /// The spacing between kernel taps as a pair (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn dilation(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"dilation")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn dilation(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"dilation")
     }
 
     /// The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn padding(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"padding")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn padding(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"padding")
     }
 
     /// Whether the layer adds a learned bias (`scalar`, BOOL).
@@ -52970,30 +52962,30 @@ impl Conv1d {
 
     /// The window as the pair (1, length) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn kernel_size(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"kernel_size")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn kernel_size(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"kernel_size")
     }
 
     /// The step between windows as the pair (1, step) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn stride(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"stride")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn stride(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"stride")
     }
 
     /// The spacing between kernel taps as the pair (1, spacing) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn dilation(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"dilation")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn dilation(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"dilation")
     }
 
     /// The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn padding(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"padding")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn padding(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"padding")
     }
 
     /// Whether the layer adds a learned bias (`scalar`, BOOL).
@@ -53248,30 +53240,30 @@ impl MaxPool2d {
 
     /// The window as a pair (height, width) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn kernel_size(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"kernel_size")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn kernel_size(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"kernel_size")
     }
 
     /// The step between windows as a pair (kernel_size when None was given) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn stride(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"stride")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn stride(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"stride")
     }
 
     /// The padding as a pair (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn padding(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"padding")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn padding(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"padding")
     }
 
     /// The spacing between window taps as a pair (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn dilation(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"dilation")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn dilation(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"dilation")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -53501,30 +53493,30 @@ impl AvgPool2d {
 
     /// The window as a pair (height, width) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn kernel_size(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"kernel_size")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn kernel_size(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"kernel_size")
     }
 
     /// The step between windows as a pair (kernel_size when None was given) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn stride(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"stride")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn stride(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"stride")
     }
 
     /// The padding as a pair (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn padding(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"padding")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn padding(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"padding")
     }
 
     /// The spacing between window taps as a pair (1, 1) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn dilation(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"dilation")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn dilation(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"dilation")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -53763,30 +53755,30 @@ impl MaxPool1d {
 
     /// The window as the pair (1, length) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn kernel_size(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"kernel_size")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn kernel_size(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"kernel_size")
     }
 
     /// The step between windows as the pair (1, step) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn stride(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"stride")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn stride(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"stride")
     }
 
     /// The padding as the pair (0, length) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn padding(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"padding")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn padding(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"padding")
     }
 
     /// The spacing between window taps as the pair (1, spacing) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn dilation(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"dilation")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn dilation(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"dilation")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -54010,30 +54002,30 @@ impl AvgPool1d {
 
     /// The window as the pair (1, length) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn kernel_size(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"kernel_size")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn kernel_size(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"kernel_size")
     }
 
     /// The step between windows as the pair (1, step) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn stride(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"stride")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn stride(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"stride")
     }
 
     /// The padding as the pair (0, length) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn padding(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"padding")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn padding(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"padding")
     }
 
     /// The spacing between window taps as a pair (1, 1) (`[2]`, I64).
     ///
-    /// Python's tuple.
-    pub fn dilation(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"dilation")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn dilation(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"dilation")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -60340,8 +60332,10 @@ impl<'p> RMSprop<'p> {
     }
 
     /// The state buffers, synchronized from the device (`[n]`, F32).
-    pub fn state(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"state")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn state(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"state")
     }
 
     /// The schedule set, or None (`scalar`, ESTIMATOR).
@@ -60681,8 +60675,10 @@ impl<'p> Adagrad<'p> {
     }
 
     /// The state buffers (`[n]`, F32).
-    pub fn state(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"state")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn state(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"state")
     }
 
     /// The schedule set, or None (`scalar`, ESTIMATOR).
@@ -61005,8 +61001,10 @@ impl<'p> Lion<'p> {
     }
 
     /// The state buffers (`[n]`, F32).
-    pub fn state(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"state")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn state(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"state")
     }
 
     /// The schedule set, or None (`scalar`, ESTIMATOR).
@@ -61333,8 +61331,10 @@ impl<'p> Adafactor<'p> {
     }
 
     /// Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector (`[k]`, F32).
-    pub fn state(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"state")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn state(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"state")
     }
 
     /// The schedule set, or None (`scalar`, ESTIMATOR).
@@ -61703,8 +61703,10 @@ impl<'p> LAMB<'p> {
     }
 
     /// The state buffers (`[n]`, F32).
-    pub fn state(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"state")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn state(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"state")
     }
 
     /// The schedule set, or None (`scalar`, ESTIMATOR).
@@ -62028,8 +62030,10 @@ impl<'p> Adamax<'p> {
     }
 
     /// The state buffers (`[n]`, F32).
-    pub fn state(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"state")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn state(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"state")
     }
 
     /// The schedule set, or None (`scalar`, ESTIMATOR).
@@ -62365,8 +62369,10 @@ impl<'p> NAdam<'p> {
     }
 
     /// The state buffers (`[n]`, F32).
-    pub fn state(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"state")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn state(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"state")
     }
 
     /// The schedule set, or None (`scalar`, ESTIMATOR).
@@ -65354,10 +65360,9 @@ impl Sequential {
 
     /// The epochs the last fit ran and the milliseconds of its epoch loop (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of epochs run (`scalar`, I64).
@@ -68143,8 +68148,10 @@ impl Program {
     }
 
     /// The values of the program's parameters, in parameter order (`[a,b]`, F32).
-    pub fn _parameters(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"_parameters")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn _parameters(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"_parameters")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -68519,8 +68526,10 @@ impl ImportedProgram {
     }
 
     /// The values of the program's parameters, in parameter order (`[a,b]`, F32).
-    pub fn _parameters(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"_parameters")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn _parameters(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"_parameters")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -68954,18 +68963,24 @@ impl DistributedProgram {
     }
 
     /// The values of the program's parameters, in parameter order (`[a,b]`, F32).
-    pub fn _parameters(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"_parameters")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn _parameters(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"_parameters")
     }
 
     /// The optimizer's first moment of each parameter (`[a,b]`, F32).
-    pub fn _first_moments(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"_first_moments")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn _first_moments(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"_first_moments")
     }
 
     /// The optimizer's second moment of each parameter (`[a,b]`, F32).
-    pub fn _second_moments(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"_second_moments")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn _second_moments(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"_second_moments")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -69210,18 +69225,24 @@ impl PartitionedProgram {
     }
 
     /// The values of the program's parameters, in plan order (`[a,b]`, F32).
-    pub fn _parameters(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"_parameters")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn _parameters(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"_parameters")
     }
 
     /// The optimizer's first moment of each parameter (`[a,b]`, F32).
-    pub fn _first_moments(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"_first_moments")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn _first_moments(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"_first_moments")
     }
 
     /// The optimizer's second moment of each parameter (`[a,b]`, F32).
-    pub fn _second_moments(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"_second_moments")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn _second_moments(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"_second_moments")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -73346,8 +73367,10 @@ impl KBinsDiscretizer {
     }
 
     /// Edges of each column's bins: one array per column (`[e]`, F32).
-    pub fn bin_edges_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"bin_edges_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn bin_edges_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"bin_edges_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -73596,8 +73619,10 @@ impl SplineTransformer {
     }
 
     /// Per feature, the full knot vector of its splines (scikit-learn stores ``BSpline`` objects here) (`[w]`, F32).
-    pub fn bsplines_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"bsplines_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn bsplines_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"bsplines_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -73836,8 +73861,10 @@ impl OrdinalEncoder {
     }
 
     /// Sorted categories of each column, float32, NaN last when present (`[k]`, F32).
-    pub fn categories_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"categories_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn categories_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"categories_")
     }
 
     /// The infrequent grouping of each column's categories, flat (`[g]`, F32).
@@ -74092,8 +74119,10 @@ impl OneHotEncoder {
     }
 
     /// Sorted categories of each column, float32, NaN last when present (`[k]`, F32).
-    pub fn categories_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"categories_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn categories_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"categories_")
     }
 
     /// Index into ``categories_[j]`` of the dropped category of each column (None for no drop) (`[d]`, I64).
@@ -74343,13 +74372,17 @@ impl TargetEncoder {
     }
 
     /// Sorted categories of each column, float32: one array per column (`[k]`, F32).
-    pub fn categories_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"categories_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn categories_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"categories_")
     }
 
     /// Per-column encoding of each category (times the number of classes for a multiclass target): one array per column (`[k]`, F32).
-    pub fn encodings_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"encodings_")
+    ///
+    /// Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn encodings_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"encodings_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -77837,9 +77870,9 @@ impl MinMaxScaler {
 
     /// `feature_range` as rounded to float32 (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn feature_range_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"feature_range_")?.into_vec())
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn feature_range_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"feature_range_")
     }
 
     /// The numeric mode used by the fit (`scalar`, text).
@@ -80523,9 +80556,9 @@ impl LSTMRegressor {
 
     /// Training loss at every optimizer step (`[i]`, F32).
     ///
-    /// Python's list.
-    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn loss_curve_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"loss_curve_")
     }
 
     /// With validation, the validation loss after every epoch (`[e]`, F32).
@@ -80540,10 +80573,9 @@ impl LSTMRegressor {
 
     /// The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of head outputs (`scalar`, I64).
@@ -80999,9 +81031,9 @@ impl LSTMClassifier {
 
     /// Training loss at every optimizer step (`[i]`, F32).
     ///
-    /// Python's list.
-    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn loss_curve_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"loss_curve_")
     }
 
     /// With validation, the validation loss after every epoch (`[e]`, F32).
@@ -81016,10 +81048,9 @@ impl LSTMClassifier {
 
     /// The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of head outputs (`scalar`, I64).
@@ -81451,9 +81482,9 @@ impl GRURegressor {
 
     /// Training loss at every optimizer step (`[i]`, F32).
     ///
-    /// Python's list.
-    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn loss_curve_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"loss_curve_")
     }
 
     /// With validation, the validation loss after every epoch (`[e]`, F32).
@@ -81468,10 +81499,9 @@ impl GRURegressor {
 
     /// The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of head outputs (`scalar`, I64).
@@ -81927,9 +81957,9 @@ impl GRUClassifier {
 
     /// Training loss at every optimizer step (`[i]`, F32).
     ///
-    /// Python's list.
-    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn loss_curve_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"loss_curve_")
     }
 
     /// With validation, the validation loss after every epoch (`[e]`, F32).
@@ -81944,10 +81974,9 @@ impl GRUClassifier {
 
     /// The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of head outputs (`scalar`, I64).
@@ -82379,9 +82408,9 @@ impl RNNRegressor {
 
     /// Training loss at every optimizer step (`[i]`, F32).
     ///
-    /// Python's list.
-    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn loss_curve_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"loss_curve_")
     }
 
     /// With validation, the validation loss after every epoch (`[e]`, F32).
@@ -82396,10 +82425,9 @@ impl RNNRegressor {
 
     /// The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of head outputs (`scalar`, I64).
@@ -82855,9 +82883,9 @@ impl RNNClassifier {
 
     /// Training loss at every optimizer step (`[i]`, F32).
     ///
-    /// Python's list.
-    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn loss_curve_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"loss_curve_")
     }
 
     /// With validation, the validation loss after every epoch (`[e]`, F32).
@@ -82872,10 +82900,9 @@ impl RNNClassifier {
 
     /// The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of head outputs (`scalar`, I64).
@@ -83234,10 +83261,9 @@ impl SGDClassifier {
 
     /// The epochs run and the fit loop's milliseconds (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The sorted class labels (`[c]`, labels).
@@ -83562,10 +83588,9 @@ impl SGDRegressor {
 
     /// The epochs run and the fit loop's milliseconds (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -83880,10 +83905,9 @@ impl Perceptron {
 
     /// The epochs run and the fit loop's milliseconds (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The sorted class labels (`[c]`, labels).
@@ -84190,10 +84214,9 @@ impl PassiveAggressiveClassifier {
 
     /// The epochs run and the fit loop's milliseconds (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The sorted class labels (`[c]`, labels).
@@ -84487,10 +84510,9 @@ impl PassiveAggressiveRegressor {
 
     /// The epochs run and the fit loop's milliseconds (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -84791,10 +84813,9 @@ impl SGDOneClassSVM {
 
     /// The epochs run and the fit loop's milliseconds (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -87219,19 +87240,29 @@ impl LeavePOut {
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
-    pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
+    /// `split_all` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
+    pub(crate) fn split_all<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_LEAVEPOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)
     }
 
-    /// `split` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
+    /// `split_all` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`). `groups` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `groups` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `groups` (array|list|str|None, default `None`): Ignored; accepted for scikit-learn compatibility.
-    pub fn split_with<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
+    pub(crate) fn split_all_with<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
         self.inner.call_result(M_LEAVEPOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
+    }
+
+    /// `split` of the Python class, lazily: an iterator of one window of at most 4096 splits read from the core
+    /// at a time (`split_window`), each its named outputs (the `train` / `test` lists, nested).
+    pub fn split<'a>(&'a self, x: impl Into<View<'a>>) -> Result<Windows<'a>> {
+        let x: View<'a> = x.into();
+        let total = count_of(&self.get_n_splits(Some(x), None)?, "n_splits");
+        Ok(Windows::new(Box::new(move |start, count| {
+            self.split_window_with(x, &Options::new().keyword("start", start).keyword("count", count))
+        }), total, 4096))
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -90688,9 +90719,9 @@ impl KaplanMeierFitter {
 
     /// The ci_labels passed to fit (`[c]`, text).
     ///
-    /// Python's tuple.
-    pub fn ci_labels_(&self) -> Result<Vec<String>> {
-        self.inner.attribute_text(c"ci_labels_")
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn ci_labels_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"ci_labels_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -92000,8 +92031,8 @@ impl CauseSpecificCoxFitter {
     /// Cause -> its fitted Cox model (`scalar`, I64).
     ///
     /// Python's dict keyed by `causes_`, as (key, value) pairs in order.
-    pub fn fitters_(&self) -> Result<Vec<(i64, Estimator)>> {
-        let keys = self.inner.attribute_matrix::<i64>(c"causes_")?.into_vec();
+    pub fn fitters_(&self) -> Result<Vec<(f64, Estimator)>> {
+        let keys = self.inner.attribute_matrix::<f64>(c"causes_")?.into_vec();
         let values = self.inner.attr_estimators(c"fitters_")?;
         dict_of(keys, values)
     }
@@ -93930,9 +93961,7 @@ impl DecisionTreeClassifier {
     ///
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        let answer: Matrix<f32> = self.inner.call_rows(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
-        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: DecisionTreeClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
-        Ok(answer)
+        self.inner.call_rows(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
@@ -93941,16 +93970,14 @@ impl DecisionTreeClassifier {
     /// allocation.
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
-        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: DecisionTreeClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
+        self.inner.call_into(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     ///
     /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
-    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
-    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f32>> {
-        self.inner.call_split(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
+    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<Vec<Matrix<f32>>> {
+        self.inner.call_list(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -94057,10 +94084,9 @@ impl DecisionTreeClassifier {
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
@@ -94448,10 +94474,9 @@ impl DecisionTreeRegressor {
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
@@ -95319,10 +95344,9 @@ impl TSNE {
 
     /// The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -95679,10 +95703,9 @@ impl MiniBatchKMeans {
 
     /// The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of features seen in `fit` (`scalar`, I64).
@@ -97419,9 +97442,9 @@ impl Harmony {
 
     /// Objective after the initialization and after each round (`[m]`, F64).
     ///
-    /// Python's list.
-    pub fn objective_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"objective_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn objective_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"objective_")
     }
 
     /// Number of rounds run (`scalar`, I64).
@@ -98668,10 +98691,9 @@ impl NMF {
 
     /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -99458,10 +99480,9 @@ impl FastICA {
 
     /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -99758,10 +99779,9 @@ impl FactorAnalysis {
 
     /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -103450,10 +103470,9 @@ impl AlternatingLeastSquares {
 
     /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -105269,9 +105288,9 @@ impl Lars {
 
     /// The active features, in the order the path took them (`[k]`, I32).
     ///
-    /// Python's list.
-    pub fn active_(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"active_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn active_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"active_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -105536,9 +105555,9 @@ impl LassoLars {
 
     /// The active features, in the order the path took them (`[k]`, I32).
     ///
-    /// Python's list.
-    pub fn active_(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"active_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn active_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"active_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -107216,9 +107235,9 @@ impl LogisticRegressionCV {
 
     /// The grid of C values searched (`[m]`, F64).
     ///
-    /// Python's list.
-    pub fn cs_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"Cs_")?.into_vec())
+    /// Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn cs_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"Cs_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -109492,10 +109511,9 @@ impl LabelPropagation {
 
     /// The iterations run and the propagation loop's milliseconds (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of features seen at `fit` (`scalar`, I64).
@@ -109755,10 +109773,9 @@ impl LabelSpreading {
 
     /// The iterations run and the propagation loop's milliseconds (`[2]`, F64).
     ///
-    /// Python's tuple.
-    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
-        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
-        Ok((t[0] as i64, t[1]))
+    /// Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix).
+    pub fn fit_loop_(&self) -> Result<FunctionOutput> {
+        self.inner.attribute_nested(c"fit_loop_")
     }
 
     /// Number of features seen at `fit` (`scalar`, I64).

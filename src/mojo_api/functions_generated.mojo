@@ -181,10 +181,8 @@ comptime FN_CHEM_MOLECULAR_DESCRIPTORS = "chem.molecular_descriptors"
 #: chem.molecular_descriptors's molecules may be given as its record's parts, each an array by its name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type.
 #: Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 comptime FN_CHEM_BUTINA_CLUSTERING = "chem.butina_clustering"
-#: chem.butina_clustering's members is Python's list of arrays: FunctionOutputs.split("members", FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_BY, FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_MINUS, FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_ENDS).
-comptime FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_BY = "offsets"
-comptime FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_MINUS = 0
-comptime FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_ENDS = 2
+#: chem.butina_clustering's members is Python's list of arrays: FunctionOutputs.list("members").
+#: chem.butina_clustering's offsets is the core's sizes of a cut output: not offered (the core leaves it out).
 #: MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
 comptime FN_CHEM_MAXMIN_PICK = "chem.maxmin_pick"
 #: Split conformal prediction intervals for regression (MAPIE's split method).
@@ -411,10 +409,13 @@ comptime FN_MODELS_TOKENIZER_PATTERN_NAME = "models.tokenizer.pattern_name"
 comptime FN_MODELS_TOKENIZER_PRETOKENIZE = "models.tokenizer.pretokenize"
 #: Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
 comptime FN_LOWBIT_PACK = "lowbit.pack"
+#: lowbit.pack's weights is Python's list of arrays: FunctionOutputs.list("weights").
 #: Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
 comptime FN_LOWBIT_UNPACK = "lowbit.unpack"
+#: lowbit.unpack's weights is Python's list of arrays: FunctionOutputs.list("weights").
 #: lowbit.unpack under its other name (the same function).
 comptime FN_LOWBIT_MATERIALIZE = "lowbit.materialize"
+#: lowbit.materialize's weights is Python's list of arrays: FunctionOutputs.list("weights").
 #: The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
 comptime FN_LOWBIT_FORMAT_OF = "lowbit.format_of"
 #: Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
@@ -678,14 +679,10 @@ comptime FN_MODEL_SELECTION_SPLIT_DESCRIPTOR = "model_selection.split_descriptor
 #: model_selection.split_descriptor's fold_sizes is Python's list of ints: FunctionOutputs.ints("fold_sizes").
 #: The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
 comptime FN_MODEL_SELECTION_DEFAULT_FOLDS = "model_selection.default_folds"
-#: model_selection.default_folds's train is Python's list of arrays: FunctionOutputs.split("train", FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_BY, FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_MINUS, FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_ENDS).
-comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_BY = "train_ends"
-comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_MINUS = 0
-comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_ENDS = 1
-#: model_selection.default_folds's test is Python's list of arrays: FunctionOutputs.split("test", FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_BY, FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_MINUS, FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_ENDS).
-comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_BY = "test_ends"
-comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_MINUS = 0
-comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_ENDS = 1
+#: model_selection.default_folds's train is Python's list of arrays: FunctionOutputs.list("train").
+#: model_selection.default_folds's test is Python's list of arrays: FunctionOutputs.list("test").
+#: model_selection.default_folds's test_ends is the core's sizes of a cut output: not offered (the core leaves it out).
+#: model_selection.default_folds's train_ends is the core's sizes of a cut output: not offered (the core leaves it out).
 #: Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
 comptime FN_MODEL_SELECTION_CHECK_CV = "model_selection.check_cv"
 #: model_selection.check_cv's cv is a state handle: FunctionOutputs.take_handle("cv", FN_MODEL_SELECTION_CHECK_CV_CV_HANDLE_FAMILY), unless FunctionOutputs.handle("cv") is the estimator you gave as FN_MODEL_SELECTION_CHECK_CV_CV_GIVEN_PARAM.
@@ -693,6 +690,8 @@ comptime FN_MODEL_SELECTION_CHECK_CV_CV_HANDLE_FAMILY = 57
 comptime FN_MODEL_SELECTION_CHECK_CV_CV_GIVEN_PARAM = "cv"
 #: Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
 comptime FN_MODEL_SELECTION_TRAIN_TEST_SPLIT = "model_selection.train_test_split"
+#: model_selection.train_test_split's train is Python's list of arrays: FunctionOutputs.list("train").
+#: model_selection.train_test_split's test is Python's list of arrays: FunctionOutputs.list("test").
 #: The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
 comptime FN_MODEL_SELECTION_GET_SCORER_NAMES = "model_selection.get_scorer_names"
 #: The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
@@ -704,14 +703,10 @@ comptime FN_MODEL_SELECTION_GET_SCORER_SCORER_GIVEN_PARAM = "scoring"
 comptime FN_MODEL_SELECTION_SCORER_CALL = "model_selection.scorer_call"
 #: Evaluate one or more scores by cross-validation, with fit and score times.
 comptime FN_MODEL_SELECTION_CROSS_VALIDATE = "model_selection.cross_validate"
-#: model_selection.cross_validate's indices_train is Python's list of arrays: FunctionOutputs.split("indices_train", FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_BY, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_MINUS, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_ENDS).
-comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_BY = "indices_train_ends"
-comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_MINUS = 0
-comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_ENDS = 1
-#: model_selection.cross_validate's indices_test is Python's list of arrays: FunctionOutputs.split("indices_test", FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_BY, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_MINUS, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_ENDS).
-comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_BY = "indices_test_ends"
-comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_MINUS = 0
-comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_ENDS = 1
+#: model_selection.cross_validate's indices_train is Python's list of arrays: FunctionOutputs.list("indices_train").
+#: model_selection.cross_validate's indices_test is Python's list of arrays: FunctionOutputs.list("indices_test").
+#: model_selection.cross_validate's indices_test_ends is the core's sizes of a cut output: not offered (the core leaves it out).
+#: model_selection.cross_validate's indices_train_ends is the core's sizes of a cut output: not offered (the core leaves it out).
 #: model_selection.cross_validate's estimator holds new states (Python's fitted estimators): FunctionOutputs.take_state("estimator", FN_MODEL_SELECTION_CROSS_VALIDATE_ESTIMATOR_STATE_FAMILY, item).
 comptime FN_MODEL_SELECTION_CROSS_VALIDATE_ESTIMATOR_STATE_FAMILY = "estimator_family"
 #: Return each row's prediction from the fold that held it out.
@@ -746,6 +741,7 @@ comptime FN_NEURALOPS_GIN_CONV_BACKWARD = "neuralops.gin_conv_backward"
 comptime FN_NEURALOPS_MPNN = "neuralops.mpnn"
 #: The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict).
 comptime FN_NEURALOPS_MPNN_BACKWARD = "neuralops.mpnn_backward"
+#: neuralops.mpnn_backward's grads is Python's list of arrays: FunctionOutputs.list("grads").
 #: The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv).
 comptime FN_NEURALOPS_SPECTRAL_CONV1D = "neuralops.spectral_conv1d"
 #: The gradients of spectral_conv1d: grad_x, grad_weight.
@@ -758,6 +754,10 @@ comptime FN_NEURALOPS_SPECTRAL_CONV2D_BACKWARD = "neuralops.spectral_conv2d_back
 comptime FN_NEURALOPS_DEEPONET = "neuralops.deeponet"
 #: The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
 comptime FN_NEURALOPS_DEEPONET_BACKWARD = "neuralops.deeponet_backward"
+#: neuralops.deeponet_backward's branch_weights is Python's list of arrays: FunctionOutputs.list("branch_weights").
+#: neuralops.deeponet_backward's branch_biases is Python's list of arrays: FunctionOutputs.list("branch_biases").
+#: neuralops.deeponet_backward's trunk_weights is Python's list of arrays: FunctionOutputs.list("trunk_weights").
+#: neuralops.deeponet_backward's trunk_biases is Python's list of arrays: FunctionOutputs.list("trunk_biases").
 #: Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
 comptime FN_IMPORT_MODEL = "import_model"
 #: The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts.
@@ -784,6 +784,7 @@ comptime FN_TRAINING_EMBEDDING_BACKWARD = "training.embedding_backward"
 comptime FN_TRAINING_ACCUMULATION_IS_ALIGNED = "training.accumulation_is_aligned"
 #: Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
 comptime FN_TRAINING_ACCUMULATE_GRADS = "training.accumulate_grads"
+#: training.accumulate_grads's combined is Python's list of arrays: FunctionOutputs.list("combined").
 #: Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.
 comptime FN_TRAINING_CHUNKED_LM_HEAD_LOSS = "training.chunked_lm_head_loss"
 #: Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order.
@@ -892,6 +893,7 @@ comptime FN_PARALLEL_PREPROCESSING_FIT_SCALER = "parallel_preprocessing.fit_scal
 comptime FN_PARALLEL_PREPROCESSING_TRANSFORM_SCALER = "parallel_preprocessing.transform_scaler"
 #: Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
 comptime FN_PARALLEL_TRAINING_ORDERED_SUM_GRADIENTS = "parallel_training.ordered_sum_gradients"
+#: parallel_training.ordered_sum_gradients's total is Python's list of arrays: FunctionOutputs.list("total").
 #: The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
 comptime FN_PDE_HEAT = "pde.heat"
 #: The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff).
@@ -971,6 +973,7 @@ comptime FN_RESAMPLE_MONTE_CARLO_INTEGRATE = "resample.monte_carlo_integrate"
 comptime FN_RESAMPLE_RESAMPLE_INDICES = "resample.resample_indices"
 #: Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
 comptime FN_RESAMPLE_RESAMPLE = "resample.resample"
+#: resample.resample's resampled is Python's list of arrays: FunctionOutputs.list("resampled").
 #: The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.
 comptime FN_NUMERIC_MODE = "numeric_mode"
 #: The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.
@@ -1015,18 +1018,11 @@ comptime FN_ARRAY_REDUCE = "array_reduce"
 comptime FN_MODELS_SAFETENSORS_WIDEN_F16 = "models.safetensors.widen_f16"
 #: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 comptime FN_WOE_BINNING = "woe_binning"
-#: woe_binning's splits is Python's list of arrays: FunctionOutputs.split("splits", FN_WOE_BINNING_SPLITS_SPLIT_BY, FN_WOE_BINNING_SPLITS_SPLIT_MINUS, FN_WOE_BINNING_SPLITS_SPLIT_ENDS).
-comptime FN_WOE_BINNING_SPLITS_SPLIT_BY = "n_splits"
-comptime FN_WOE_BINNING_SPLITS_SPLIT_MINUS = 0
-comptime FN_WOE_BINNING_SPLITS_SPLIT_ENDS = 0
-#: woe_binning's categories is Python's list of arrays: FunctionOutputs.split("categories", FN_WOE_BINNING_CATEGORIES_SPLIT_BY, FN_WOE_BINNING_CATEGORIES_SPLIT_MINUS, FN_WOE_BINNING_CATEGORIES_SPLIT_ENDS).
-comptime FN_WOE_BINNING_CATEGORIES_SPLIT_BY = "n_categories"
-comptime FN_WOE_BINNING_CATEGORIES_SPLIT_MINUS = 0
-comptime FN_WOE_BINNING_CATEGORIES_SPLIT_ENDS = 0
-#: woe_binning's category_bins is Python's list of arrays: FunctionOutputs.split("category_bins", FN_WOE_BINNING_CATEGORY_BINS_SPLIT_BY, FN_WOE_BINNING_CATEGORY_BINS_SPLIT_MINUS, FN_WOE_BINNING_CATEGORY_BINS_SPLIT_ENDS).
-comptime FN_WOE_BINNING_CATEGORY_BINS_SPLIT_BY = "n_categories"
-comptime FN_WOE_BINNING_CATEGORY_BINS_SPLIT_MINUS = 0
-comptime FN_WOE_BINNING_CATEGORY_BINS_SPLIT_ENDS = 0
+#: woe_binning's splits is Python's list of arrays: FunctionOutputs.list("splits").
+#: woe_binning's categories is Python's list of arrays: FunctionOutputs.list("categories").
+#: woe_binning's category_bins is Python's list of arrays: FunctionOutputs.list("category_bins").
+#: woe_binning's n_categories is the core's sizes of a cut output: not offered (the core leaves it out).
+#: woe_binning's n_splits is the core's sizes of a cut output: not offered (the core leaves it out).
 #: Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
 comptime FN_WOE_TRANSFORM = "woe_transform"
 #: The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).
@@ -1039,10 +1035,8 @@ comptime FN_SCORECARD_SCORE = "scorecard_score"
 comptime FN_POPULATION_STABILITY_INDEX = "population_stability_index"
 #: Characteristic stability index (CSI) of every column: the PSI of each feature.
 comptime FN_CHARACTERISTIC_STABILITY_INDEX = "characteristic_stability_index"
-#: characteristic_stability_index's edges is Python's list of arrays: FunctionOutputs.split("edges", FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_BY, FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_MINUS, FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_ENDS).
-comptime FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_BY = "n_bins"
-comptime FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_MINUS = 1
-comptime FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_ENDS = 0
+#: characteristic_stability_index's edges is Python's list of arrays: FunctionOutputs.list("edges").
+#: characteristic_stability_index's n_bins is the core's sizes of a cut output: not offered (the core leaves it out).
 #: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
 comptime FN_KS_2SAMP = "ks_2samp"
 #: The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.
@@ -1095,6 +1089,7 @@ comptime FN_SIGNAL_DWT = "signal.dwt"
 comptime FN_SIGNAL_IDWT = "signal.idwt"
 #: Multilevel discrete wavelet decomposition (pywt.wavedec): the list [cA_n, cD_n, ..., cD_1].
 comptime FN_SIGNAL_WAVEDEC = "signal.wavedec"
+#: signal.wavedec's coeffs is Python's list of arrays: FunctionOutputs.list("coeffs").
 #: Multilevel discrete wavelet reconstruction (pywt.waverec) from the block wavedec returns.
 comptime FN_SIGNAL_WAVEREC = "signal.waverec"
 #: Continuous wavelet transform (pywt.cwt, method 'conv'): coefs, frequencies.

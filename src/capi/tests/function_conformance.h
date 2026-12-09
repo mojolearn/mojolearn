@@ -7,7 +7,7 @@
 #include <math.h>
 #include <stdint.h>
 
-#define MOJOLEARN_FUNCTION_CONFORMANCE_HASH 1088137385742304702LL
+#define MOJOLEARN_FUNCTION_CONFORMANCE_HASH 64176325797863677LL
 
 static double MOJOLEARN_FC0_A0[] = {0.0, 0.0, 0.0, 1.0};
 static double MOJOLEARN_FC0_A1[] = {0.0, 0.0, 0.7071067811865476, 0.7071067811865476};
@@ -1261,7 +1261,7 @@ static const int64_t MOJOLEARN_FC68_COLS[] = {0LL, 0LL, 0LL, 0LL, 0LL, 0LL};
 static const int64_t MOJOLEARN_FC68_DTYPES[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32};
 static const double MOJOLEARN_FC68_E0[] = {1.75, 2.5};
 static const double MOJOLEARN_FC68_E1[] = {1.0};
-static const char *const MOJOLEARN_FC68_ENAMES[] = {"total_0", "total_1"};
+static const char *const MOJOLEARN_FC68_ENAMES[] = {"total.0", "total.1"};
 static const double *const MOJOLEARN_FC68_EVALUES[] = {MOJOLEARN_FC68_E0, MOJOLEARN_FC68_E1};
 static const int64_t MOJOLEARN_FC68_ECOUNTS[] = {2LL, 1LL};
 static const double MOJOLEARN_FC68_ETOLS[] = {0.0, 0.0};
@@ -1274,7 +1274,7 @@ static const int64_t MOJOLEARN_FC69_ROWS[] = {1LL, 1LL, 1LL};
 static const int64_t MOJOLEARN_FC69_COLS[] = {0LL, 0LL, 0LL};
 static const int64_t MOJOLEARN_FC69_DTYPES[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32};
 static const double MOJOLEARN_FC69_E0[] = {1.0};
-static const char *const MOJOLEARN_FC69_ENAMES[] = {"total_0"};
+static const char *const MOJOLEARN_FC69_ENAMES[] = {"total.0"};
 static const double *const MOJOLEARN_FC69_EVALUES[] = {MOJOLEARN_FC69_E0};
 static const int64_t MOJOLEARN_FC69_ECOUNTS[] = {1LL};
 static const double MOJOLEARN_FC69_ETOLS[] = {0.0};
@@ -3629,11 +3629,11 @@ static const void *const MOJOLEARN_FC252_ARRAYS[] = {MOJOLEARN_FC252_A0};
 static const int64_t MOJOLEARN_FC252_ROWS[] = {3LL};
 static const int64_t MOJOLEARN_FC252_COLS[] = {1LL};
 static const int64_t MOJOLEARN_FC252_DTYPES[] = {MOJOLEARN_DTYPE_U8};
-static const double MOJOLEARN_FC252_E0[] = {1.0, 0.0, 2.0};
-static const double MOJOLEARN_FC252_E1[] = {0.0, 2.0, 3.0};
-static const char *const MOJOLEARN_FC252_ENAMES[] = {"members", "offsets"};
+static const double MOJOLEARN_FC252_E0[] = {1.0, 0.0};
+static const double MOJOLEARN_FC252_E1[] = {2.0};
+static const char *const MOJOLEARN_FC252_ENAMES[] = {"members.0", "members.1"};
 static const double *const MOJOLEARN_FC252_EVALUES[] = {MOJOLEARN_FC252_E0, MOJOLEARN_FC252_E1};
-static const int64_t MOJOLEARN_FC252_ECOUNTS[] = {3LL, 3LL};
+static const int64_t MOJOLEARN_FC252_ECOUNTS[] = {2LL, 1LL};
 static const double MOJOLEARN_FC252_ETOLS[] = {0.0, 0.0};
 static const int64_t MOJOLEARN_FC253_T1[] = {0LL};
 static const char *const MOJOLEARN_FC253_KEYS[] = {"pick_size", "first_picks"};
@@ -7086,14 +7086,16 @@ static const void *const MOJOLEARN_FC517_ARRAYS[] = {MOJOLEARN_FC517_A0};
 static const int64_t MOJOLEARN_FC517_ROWS[] = {10LL};
 static const int64_t MOJOLEARN_FC517_COLS[] = {0LL};
 static const int64_t MOJOLEARN_FC517_DTYPES[] = {MOJOLEARN_DTYPE_F64};
-static const double MOJOLEARN_FC517_E0[] = {4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 0.0, 1.0, 2.0, 3.0, 7.0, 8.0, 9.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
-static const double MOJOLEARN_FC517_E1[] = {6.0, 13.0, 20.0};
-static const double MOJOLEARN_FC517_E2[] = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0};
-static const double MOJOLEARN_FC517_E3[] = {4.0, 7.0, 10.0};
-static const char *const MOJOLEARN_FC517_ENAMES[] = {"train", "train_ends", "test", "test_ends"};
-static const double *const MOJOLEARN_FC517_EVALUES[] = {MOJOLEARN_FC517_E0, MOJOLEARN_FC517_E1, MOJOLEARN_FC517_E2, MOJOLEARN_FC517_E3};
-static const int64_t MOJOLEARN_FC517_ECOUNTS[] = {20LL, 3LL, 10LL, 3LL};
-static const double MOJOLEARN_FC517_ETOLS[] = {0.0, 0.0, 0.0, 0.0};
+static const double MOJOLEARN_FC517_E0[] = {4.0, 5.0, 6.0, 7.0, 8.0, 9.0};
+static const double MOJOLEARN_FC517_E1[] = {0.0, 1.0, 2.0, 3.0, 7.0, 8.0, 9.0};
+static const double MOJOLEARN_FC517_E2[] = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
+static const double MOJOLEARN_FC517_E3[] = {0.0, 1.0, 2.0, 3.0};
+static const double MOJOLEARN_FC517_E4[] = {4.0, 5.0, 6.0};
+static const double MOJOLEARN_FC517_E5[] = {7.0, 8.0, 9.0};
+static const char *const MOJOLEARN_FC517_ENAMES[] = {"train.0", "train.1", "train.2", "test.0", "test.1", "test.2"};
+static const double *const MOJOLEARN_FC517_EVALUES[] = {MOJOLEARN_FC517_E0, MOJOLEARN_FC517_E1, MOJOLEARN_FC517_E2, MOJOLEARN_FC517_E3, MOJOLEARN_FC517_E4, MOJOLEARN_FC517_E5};
+static const int64_t MOJOLEARN_FC517_ECOUNTS[] = {6LL, 7LL, 7LL, 4LL, 3LL, 3LL};
+static const double MOJOLEARN_FC517_ETOLS[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 static const char *const MOJOLEARN_FC518_KEYS[] = {"n_splits"};
 static const int64_t MOJOLEARN_FC518_KINDS[] = {0};
 static const double MOJOLEARN_FC518_NUMBERS[] = {0.0};
@@ -7120,7 +7122,7 @@ static const int64_t MOJOLEARN_FC519_COLS[] = {0LL};
 static const int64_t MOJOLEARN_FC519_DTYPES[] = {MOJOLEARN_DTYPE_F64};
 static const double MOJOLEARN_FC519_E0[] = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0};
 static const double MOJOLEARN_FC519_E1[] = {25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0};
-static const char *const MOJOLEARN_FC519_ENAMES[] = {"arrays_train_0", "arrays_test_0"};
+static const char *const MOJOLEARN_FC519_ENAMES[] = {"train.0", "test.0"};
 static const double *const MOJOLEARN_FC519_EVALUES[] = {MOJOLEARN_FC519_E0, MOJOLEARN_FC519_E1};
 static const int64_t MOJOLEARN_FC519_ECOUNTS[] = {25LL, 12LL};
 static const double MOJOLEARN_FC519_ETOLS[] = {0.0, 0.0};
@@ -7230,7 +7232,7 @@ static const double MOJOLEARN_FC530_E0[] = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7
 static const double MOJOLEARN_FC530_E1[] = {8.0, 9.0, 10.0, 11.0};
 static const double MOJOLEARN_FC530_E2[] = {10.0, 11.0, 12.0, 13.0};
 static const double MOJOLEARN_FC530_E3[] = {14.0, 15.0};
-static const char *const MOJOLEARN_FC530_ENAMES[] = {"arrays_train_0", "arrays_test_0", "arrays_train_1", "arrays_test_1"};
+static const char *const MOJOLEARN_FC530_ENAMES[] = {"train.0", "test.0", "train.1", "test.1"};
 static const double *const MOJOLEARN_FC530_EVALUES[] = {MOJOLEARN_FC530_E0, MOJOLEARN_FC530_E1, MOJOLEARN_FC530_E2, MOJOLEARN_FC530_E3};
 static const int64_t MOJOLEARN_FC530_ECOUNTS[] = {8LL, 4LL, 4LL, 2LL};
 static const double MOJOLEARN_FC530_ETOLS[] = {0.0, 0.0, 0.0, 0.0};
@@ -10353,7 +10355,7 @@ static const int64_t MOJOLEARN_FC781_DTYPES[] = {MOJOLEARN_DTYPE_F32};
 static const double MOJOLEARN_FC781_E0[] = {2.0};
 static const double MOJOLEARN_FC781_E1[] = {0.0};
 static const double MOJOLEARN_FC781_E2[] = {0.0, 0.0};
-static const char *const MOJOLEARN_FC781_ENAMES[] = {"coeffs_0", "coeffs_1", "coeffs_2"};
+static const char *const MOJOLEARN_FC781_ENAMES[] = {"coeffs.0", "coeffs.1", "coeffs.2"};
 static const double *const MOJOLEARN_FC781_EVALUES[] = {MOJOLEARN_FC781_E0, MOJOLEARN_FC781_E1, MOJOLEARN_FC781_E2};
 static const int64_t MOJOLEARN_FC781_ECOUNTS[] = {1LL, 1LL, 2LL};
 static const double MOJOLEARN_FC781_ETOLS[] = {1e-06, 1e-06, 1e-06};
@@ -11267,7 +11269,7 @@ static const mojolearn_function_case MOJOLEARN_FUNCTION_CASES[] = {
     {"model_selection.validation_curve", "Python: validation_curve(X=..., y=..., param_name=..., param_range=...) without its estimator", 2, MOJOLEARN_FC514_KEYS, MOJOLEARN_FC514_KINDS, MOJOLEARN_FC514_NUMBERS, MOJOLEARN_FC514_INTEGERS, MOJOLEARN_FC514_TEXTS, MOJOLEARN_FC514_TUPLES, 2, MOJOLEARN_FC514_AKEYS, MOJOLEARN_FC514_ARRAYS, MOJOLEARN_FC514_ROWS, MOJOLEARN_FC514_COLS, MOJOLEARN_FC514_DTYPES, 0, 0, 0, 0, 0, "TypeError: validation_curve() missing 1 required positional argument: 'estimator'", 0, 0, 0, 0, 0},
     {"model_selection.learning_curve", "Python: learning_curve(X=..., y=...) without its estimator", 0, 0, 0, 0, 0, 0, 0, 2, MOJOLEARN_FC515_AKEYS, MOJOLEARN_FC515_ARRAYS, MOJOLEARN_FC515_ROWS, MOJOLEARN_FC515_COLS, MOJOLEARN_FC515_DTYPES, 0, 0, 0, 0, 0, "TypeError: learning_curve() missing 1 required positional argument: 'estimator'", 0, 0, 0, 0, 0},
     {"model_selection.permutation_test_score", "Python: permutation_test_score(X=..., y=...) without its estimator", 0, 0, 0, 0, 0, 0, 0, 2, MOJOLEARN_FC516_AKEYS, MOJOLEARN_FC516_ARRAYS, MOJOLEARN_FC516_ROWS, MOJOLEARN_FC516_COLS, MOJOLEARN_FC516_DTYPES, 0, 0, 0, 0, 0, "TypeError: permutation_test_score() missing 1 required positional argument: 'estimator'", 0, 0, 0, 0, 0},
-    {"model_selection.default_folds", "checks/oracle_fixtures/model_selection/KFold.oracle case n10_k3 (the default folds of a non-classifier are KFold's unshuffled blocks: model_selection.py:216-218)", 1, MOJOLEARN_FC517_KEYS, MOJOLEARN_FC517_KINDS, MOJOLEARN_FC517_NUMBERS, MOJOLEARN_FC517_INTEGERS, MOJOLEARN_FC517_TEXTS, MOJOLEARN_FC517_TUPLES, 1, MOJOLEARN_FC517_AKEYS, MOJOLEARN_FC517_ARRAYS, MOJOLEARN_FC517_ROWS, MOJOLEARN_FC517_COLS, MOJOLEARN_FC517_DTYPES, 4, MOJOLEARN_FC517_ENAMES, MOJOLEARN_FC517_EVALUES, MOJOLEARN_FC517_ECOUNTS, MOJOLEARN_FC517_ETOLS, 0, 0, 0, 0, 0, 0},
+    {"model_selection.default_folds", "checks/oracle_fixtures/model_selection/KFold.oracle case n10_k3 (the default folds of a non-classifier are KFold's unshuffled blocks: model_selection.py:216-218)", 1, MOJOLEARN_FC517_KEYS, MOJOLEARN_FC517_KINDS, MOJOLEARN_FC517_NUMBERS, MOJOLEARN_FC517_INTEGERS, MOJOLEARN_FC517_TEXTS, MOJOLEARN_FC517_TUPLES, 1, MOJOLEARN_FC517_AKEYS, MOJOLEARN_FC517_ARRAYS, MOJOLEARN_FC517_ROWS, MOJOLEARN_FC517_COLS, MOJOLEARN_FC517_DTYPES, 6, MOJOLEARN_FC517_ENAMES, MOJOLEARN_FC517_EVALUES, MOJOLEARN_FC517_ECOUNTS, MOJOLEARN_FC517_ETOLS, 0, 0, 0, 0, 0, 0},
     {"model_selection.default_folds", "bindings/msel_split_door.mojo:535-536 (msel_default_folds: more folds than samples)", 1, MOJOLEARN_FC518_KEYS, MOJOLEARN_FC518_KINDS, MOJOLEARN_FC518_NUMBERS, MOJOLEARN_FC518_INTEGERS, MOJOLEARN_FC518_TEXTS, MOJOLEARN_FC518_TUPLES, 1, MOJOLEARN_FC518_AKEYS, MOJOLEARN_FC518_ARRAYS, MOJOLEARN_FC518_ROWS, MOJOLEARN_FC518_COLS, MOJOLEARN_FC518_DTYPES, 0, 0, 0, 0, 0, "ValueError: cv cannot exceed the number of samples", 0, 0, 0, 0, 0},
     {"model_selection.train_test_split", "checks/oracle_fixtures/model_selection/train_test_split.oracle case real_test (N 37, test_size 0.3: n_train 25, n_test 12) and bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading rows train, the next rows test)", 2, MOJOLEARN_FC519_KEYS, MOJOLEARN_FC519_KINDS, MOJOLEARN_FC519_NUMBERS, MOJOLEARN_FC519_INTEGERS, MOJOLEARN_FC519_TEXTS, MOJOLEARN_FC519_TUPLES, 1, MOJOLEARN_FC519_AKEYS, MOJOLEARN_FC519_ARRAYS, MOJOLEARN_FC519_ROWS, MOJOLEARN_FC519_COLS, MOJOLEARN_FC519_DTYPES, 2, MOJOLEARN_FC519_ENAMES, MOJOLEARN_FC519_EVALUES, MOJOLEARN_FC519_ECOUNTS, MOJOLEARN_FC519_ETOLS, 0, 0, 0, MOJOLEARN_FC519_ETEXTS, MOJOLEARN_FC519_EDTYPES, 0},
     {"model_selection.train_test_split", "bindings/msel_split_door.mojo:1490-1491 (stratify with shuffle=False)", 1, MOJOLEARN_FC520_KEYS, MOJOLEARN_FC520_KINDS, MOJOLEARN_FC520_NUMBERS, MOJOLEARN_FC520_INTEGERS, MOJOLEARN_FC520_TEXTS, MOJOLEARN_FC520_TUPLES, 2, MOJOLEARN_FC520_AKEYS, MOJOLEARN_FC520_ARRAYS, MOJOLEARN_FC520_ROWS, MOJOLEARN_FC520_COLS, MOJOLEARN_FC520_DTYPES, 0, 0, 0, 0, 0, "ValueError: Stratified train/test split is not implemented for shuffle=False", 0, 0, 0, 0, 0},

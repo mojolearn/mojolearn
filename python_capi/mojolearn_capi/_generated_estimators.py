@@ -1671,8 +1671,8 @@ class IPWEstimator(_Estimator):
     propensity_ = _Attribute('propensity_', 1, -1, 'Clipped propensity scores used.')
     weights_ = _Attribute('weights_', 1, -1, 'Weight of each row (0 for trimmed rows).')
     kept_ = _Attribute('kept_', 1, -1, '1 for rows kept by the trimming rule.')
-    conf_int_ = _Contained('conf_int_', _Attribute('conf_int_', 1, -1, 'Normal confidence interval at level 1 - alpha.'), 'tuple', ('float',), False, None)
-    trim_bounds_ = _Contained('trim_bounds_', _Attribute('trim_bounds_', 1, -1, 'The trimming band applied ((0, 1) without trimming).'), 'tuple', ('float',), False, None)
+    conf_int_ = _Attribute('conf_int_', 1, -1, 'Normal confidence interval at level 1 - alpha.')
+    trim_bounds_ = _Attribute('trim_bounds_', 1, -1, 'The trimming band applied ((0, 1) without trimming).')
 
 
 # ---- DRLearner
@@ -2914,9 +2914,9 @@ class CNNClassifier(_Estimator):
         return self._apply(_M_CNNClassifier_predict_proba, X, None, None, None)
 
     classes_ = _Attribute('classes_', 1, -1, 'Sorted class labels.')
-    loss_curve_ = _Contained('loss_curve_', _Attribute('loss_curve_', 1, -1, 'The mean loss of every epoch.'), 'list', ('float',), False, None)
-    losses_ = _Contained('losses_', _Attribute('losses_', 1, -1, 'The loss of every minibatch of the last fit.'), 'list', ('float',), False, None)
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.'), 'tuple', ('int', 'float'), False, None)
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'The mean loss of every epoch.')
+    losses_ = _Attribute('losses_', 1, -1, 'The loss of every minibatch of the last fit.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.')
     weight_shapes_ = _Attribute('weight_shapes_', -1, -1, 'The shape of every trained array of weights(), in the same order.')
     weights = _MethodAttribute('weights', -1, -1, 'Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.', shapes_from='weight_shapes_')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features (C * H * W).')
@@ -5845,7 +5845,7 @@ class DARTRegressor(_Estimator):
     _tree_coefs = _Attribute('_tree_coefs', 1, -1, "Each tree's coefficient (float64).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     init_score_ = _Attribute('init_score_', 0, -1, 'Starting score.')
-    tree_weights_ = _Contained('tree_weights_', _Attribute('tree_weights_', 1, -1, 'Final weight of each tree after DART normalization.'), 'list', ('float',), False, None)
+    tree_weights_ = _Attribute('tree_weights_', 1, -1, 'Final weight of each tree after DART normalization.')
 
 
 # ---- DARTClassifier
@@ -6048,7 +6048,7 @@ class DARTClassifier(_Estimator):
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels seen in `fit`.')
     init_score_ = _Attribute('init_score_', 1, -1, 'Starting score per boosted output (one value for two classes).')
-    tree_weights_ = _Contained('tree_weights_', _Attribute('tree_weights_', 1, -1, 'Final weight of each tree after DART normalization.'), 'list', ('float',), False, None)
+    tree_weights_ = _Attribute('tree_weights_', 1, -1, 'Final weight of each tree after DART normalization.')
 
 
 # ---- PCA
@@ -7289,7 +7289,7 @@ class BaggingClassifier(_Estimator):
     oob_decision_function_ = _Attribute('oob_decision_function_', 2, -1, 'Out-of-bag class scores, normalized per row; present when oob_score=True. A row that no member left out gets the uniform 1 / n_classes.')
     estimators_ = _ResultAttribute('estimators_', 'The fitted members.')
     estimators_features_ = _Attribute('estimators_features_', -1, -1, 'The feature indices each member was fitted on.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of members the last fit built and the time in milliseconds its member loop took.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of members the last fit built and the time in milliseconds its member loop took.')
 
 
 # ---- BaggingRegressor
@@ -7445,7 +7445,7 @@ class BaggingRegressor(_Estimator):
     oob_prediction_ = _Attribute('oob_prediction_', 1, -1, 'Out-of-bag prediction of each row; present when oob_score=True.')
     estimators_ = _ResultAttribute('estimators_', 'The fitted members.')
     estimators_features_ = _Attribute('estimators_features_', -1, -1, 'The feature indices each member was fitted on.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of members the last fit built and the time in milliseconds its member loop took.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of members the last fit built and the time in milliseconds its member loop took.')
 
 
 # ---- AdaBoostClassifier
@@ -7602,10 +7602,10 @@ class AdaBoostClassifier(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'Class labels seen in fit.')
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
-    estimator_weights_ = _Contained('estimator_weights_', _Attribute('estimator_weights_', 1, -1, 'Weight of each member.'), 'list', ('float',), False, None)
-    estimator_errors_ = _Contained('estimator_errors_', _Attribute('estimator_errors_', 1, -1, 'Weighted training error of each member.'), 'list', ('float',), False, None)
+    estimator_weights_ = _Attribute('estimator_weights_', 1, -1, 'Weight of each member.')
+    estimator_errors_ = _Attribute('estimator_errors_', 1, -1, 'Weighted training error of each member.')
     estimators_ = _ResultAttribute('estimators_', 'The fitted members.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.')
 
 
 # ---- AdaBoostRegressor
@@ -7726,10 +7726,10 @@ class AdaBoostRegressor(_Estimator):
         return self._apply(_M_AdaBoostRegressor_score, X, y, sample_weight, None)
 
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
-    estimator_weights_ = _Contained('estimator_weights_', _Attribute('estimator_weights_', 1, -1, 'Weight of each member.'), 'list', ('float',), False, None)
-    estimator_errors_ = _Contained('estimator_errors_', _Attribute('estimator_errors_', 1, -1, 'Weighted average loss of each member.'), 'list', ('float',), False, None)
+    estimator_weights_ = _Attribute('estimator_weights_', 1, -1, 'Weight of each member.')
+    estimator_errors_ = _Attribute('estimator_errors_', 1, -1, 'Weighted average loss of each member.')
     estimators_ = _ResultAttribute('estimators_', 'The fitted members.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.')
 
 
 # ---- GridSearchCV
@@ -9763,7 +9763,7 @@ class MultiOutputClassifier(_Estimator):
         -------
         array of shape [n,k]
         """
-        return self._split_outputs(self._apply(_M_MultiOutputClassifier_predict_proba, X, None, None, None), b'n_classes_per_output_')
+        return self._apply(_M_MultiOutputClassifier_predict_proba, X, None, None, None)
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -10391,10 +10391,10 @@ class ExtraTreesClassifier(_Estimator):
     _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
     _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
-    classes_ = _Contained('classes_', _Attribute('classes_', 1, -1, 'Class labels in sorted order (numbers by value, strings by code point).'), 'list', (), False, None)
+    classes_ = _Attribute('classes_', 1, -1, 'Class labels in sorted order (numbers by value, strings by code point).')
 
 
 # ---- ExtraTreesRegressor
@@ -10600,7 +10600,7 @@ class ExtraTreesRegressor(_Estimator):
     _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
     _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
 
 
@@ -13420,7 +13420,7 @@ class RandomForestClassifier(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._split_outputs(self._apply(_M_RandomForestClassifier_predict_proba, X, None, None, None), b'n_classes_per_output_')
+        return self._apply(_M_RandomForestClassifier_predict_proba, X, None, None, None)
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -13489,7 +13489,7 @@ class RandomForestClassifier(_Estimator):
     _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
     _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
     _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     feature_importances_ = _Attribute('feature_importances_', 1, -1, 'Impurity importances, float32; present when `fit` was called with `feature_importances=True`.')
@@ -13721,7 +13721,7 @@ class RandomForestRegressor(_Estimator):
     _quesval = _Attribute('_quesval', 1, -1, "Each node's split threshold (float32).")
     _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
     _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     feature_importances_ = _Attribute('feature_importances_', 1, -1, 'Impurity importances, float32; present when `fit` was called with `feature_importances=True`.')
@@ -14020,7 +14020,7 @@ class GradientBoosting(_Estimator):
     loss_curve_ = _Attribute('loss_curve_', 1, -1, 'The training loss after each iteration.')
     test_loss_curve_ = _Attribute('test_loss_curve_', 1, -1, 'The held-out loss after each iteration.')
     boosting_type_ = _Attribute('boosting_type_', 0, -1, 'The boosting type the fit ran.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The fit loop's iterations and milliseconds."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The fit loop's iterations and milliseconds.")
     model_ = _Attribute('model_', 0, -1, 'The fitted model text.')
 
 
@@ -14272,7 +14272,7 @@ class GradientBoostingClassifier(_Estimator):
     loss_curve_ = _Attribute('loss_curve_', 1, -1, 'As on GradientBoosting.')
     test_loss_curve_ = _Attribute('test_loss_curve_', 1, -1, 'As on GradientBoosting.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'As on GradientBoosting.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'As on GradientBoosting.')
     model_ = _Attribute('model_', 0, -1, 'As on GradientBoosting.')
 
 
@@ -14487,7 +14487,7 @@ class GradientBoostingRegressor(_Estimator):
     loss_curve_ = _Attribute('loss_curve_', 1, -1, 'As on GradientBoosting.')
     test_loss_curve_ = _Attribute('test_loss_curve_', 1, -1, 'As on GradientBoosting.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'As on GradientBoosting.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'As on GradientBoosting.')
     model_ = _Attribute('model_', 0, -1, 'As on GradientBoosting.')
 
 
@@ -15944,7 +15944,7 @@ class GaussianProcessRegressor(_Estimator):
     _y_train_mean = _Attribute('_y_train_mean', 0, -1, 'The training target mean predict adds back (0 unless normalize_y).')
     _y_train_std = _Attribute('_y_train_std', 0, -1, 'The training target scale predict applies (1 unless normalize_y).')
     alpha_used_ = _Attribute('alpha_used_', 0, -1, 'The value added to the kernel diagonal that the fit used.')
-    optimizer_runs_ = _Contained('optimizer_runs_', _Attribute('optimizer_runs_', 2, -1, 'One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run.'), 'tuple', ('int', 'int', 'int', 'float'), True, None)
+    optimizer_runs_ = _Attribute('optimizer_runs_', 2, -1, 'One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
     clamped_ = _Attribute('clamped_', 1, -1, 'Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero.')
     n_clamped_ = _Attribute('n_clamped_', 0, 3, 'Set by predict(X, return_std=True): how many variances were clamped to zero.')
@@ -16144,7 +16144,7 @@ class GaussianProcessClassifier(_Estimator):
         """
         return self._apply(_M_GaussianProcessClassifier_score, X, y, None, None)
 
-    classes_ = _Contained('classes_', _Attribute('classes_', 1, -1, 'The class labels, in sorted order.'), 'list', (), False, None)
+    classes_ = _Attribute('classes_', 1, -1, 'The class labels, in sorted order.')
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
     X_train_ = _Attribute('X_train_', 2, -1, 'The training inputs.')
     log_marginal_likelihood_value_ = _Attribute('log_marginal_likelihood_value_', 0, -1, "The binary fit's log marginal likelihood, or the mean over the binary fits past two classes.")
@@ -16909,8 +16909,8 @@ class PAGA(_Estimator):
         """
         return self._fit(_M_PAGA_fit, A, y, None, None)
 
-    connectivities_ = _Contained('connectivities_', _Attribute('connectivities_', -1, -1, 'Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty.'), 'csr', (), False, None, csr_shape=('n_groups_', 'n_groups_'))
-    connectivities_tree_ = _Contained('connectivities_tree_', _Attribute('connectivities_tree_', -1, -1, 'The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data).'), 'csr', (), False, None, csr_shape=('n_groups_', 'n_groups_'))
+    connectivities_ = _Attribute('connectivities_', -1, -1, 'Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty.')
+    connectivities_tree_ = _Attribute('connectivities_tree_', -1, -1, 'The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data).')
     group_sizes_ = _Attribute('group_sizes_', 1, -1, 'Number of nodes in each group.')
     n_groups_ = _Attribute('n_groups_', 0, -1, 'Number of groups: the largest label plus one.')
 
@@ -17041,7 +17041,7 @@ class PhenoGraph(_Estimator):
     n_communities_ = _Attribute('n_communities_', 0, 3, 'Number of communities kept (labelled 0 and up).')
     Q_ = _Attribute('Q_', 0, -1, 'Modularity (Louvain) or quality (Leiden) of the partition before the cut, computed in float32.')
     n_iterations_ = _Attribute('n_iterations_', 0, 3, 'Louvain levels or Leiden iterations run.')
-    graph_ = _Contained('graph_', _Attribute('graph_', -1, -1, 'The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row.'), 'csr', (), False, None, csr_shape=('rows', 'rows'))
+    graph_ = _Attribute('graph_', -1, -1, 'The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row.')
 
 
 # ---- HDBSCAN
@@ -17615,7 +17615,7 @@ class IsolationForest(_Estimator):
     offset_ = _Attribute('offset_', 0, -1, "Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores.")
     max_samples_ = _Attribute('max_samples_', 0, 3, "The resolved per-tree subsample size (an int, as origin/main's max_samples_).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
 
 
 # ---- Nystroem
@@ -18583,7 +18583,7 @@ class KMeans(_Estimator):
     labels_ = _Attribute('labels_', 1, -1, 'The cluster of each training row, assigned against the final centers.')
     inertia_ = _Attribute('inertia_', 0, -1, 'Weighted sum of distances (under `metric`) from each row to its final center.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took.')
     sum_scale_ = _Attribute('sum_scale_', 0, -1, 'The fixed-point accumulator scale of the sums chosen for your data.')
     weight_scale_ = _Attribute('weight_scale_', 0, -1, 'The fixed-point accumulator scale of the weights chosen for your data.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
@@ -19314,7 +19314,6 @@ class SmallByteLanguageModelTrainer(_Estimator):
     _NAME = 'SmallByteLanguageModelTrainer'
     _PARAMS = ('parameters', 'data_schedule', 'lr', 'betas', 'eps', 'weight_decay', 'shape', 'resident', 'step_result', 'device')
     _VALUE_TYPES = {'parameters': 'array|dict', 'betas': 'tuple'}
-    _LENT_PARAMS = frozenset(['parameters'])
     _ATTRIBUTE_NAMES = ('step_', 'parameters_', 'data_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for SmallByteLanguageModelTrainer')
@@ -19611,7 +19610,6 @@ class LanguageModelInference(_Estimator):
     _NAME = 'LanguageModelInference'
     _PARAMS = ('parameters', 'shape', 'threaded', 'threads')
     _VALUE_TYPES = {'parameters': 'array|dict'}
-    _LENT_PARAMS = frozenset(['parameters'])
     _ATTRIBUTE_NAMES = ('profile', 'weight_format', 'shape')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for LanguageModelInference')
@@ -23661,12 +23659,12 @@ class MLPRegressor(_Estimator):
     loss_ = _Attribute('loss_', 0, -1, 'Loss of the last epoch.')
     best_loss_ = _Attribute('best_loss_', 0, -1, 'Lowest loss seen.')
     t_ = _Attribute('t_', 0, 3, 'Number of training samples seen.')
-    loss_curve_ = _Contained('loss_curve_', _Attribute('loss_curve_', 1, -1, 'Loss of every epoch.'), 'list', ('float',), False, None)
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Loss of every epoch.')
     coefs_ = _Attribute('coefs_', -1, -1, 'Weight matrix of each layer, (n_in, n_out).')
     intercepts_ = _Attribute('intercepts_', -1, -1, 'Bias vector of each layer.')
     n_layers_ = _Attribute('n_layers_', 0, -1, 'Number of layers, input and output included.')
     out_activation_ = _Attribute('out_activation_', 0, -1, 'Output activation.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
 
@@ -23877,12 +23875,12 @@ class MLPClassifier(_Estimator):
     loss_ = _Attribute('loss_', 0, -1, 'Loss of the last epoch.')
     best_loss_ = _Attribute('best_loss_', 0, -1, 'Lowest loss seen.')
     t_ = _Attribute('t_', 0, 3, 'Number of training samples seen.')
-    loss_curve_ = _Contained('loss_curve_', _Attribute('loss_curve_', 1, -1, 'Loss of every epoch.'), 'list', ('float',), False, None)
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Loss of every epoch.')
     coefs_ = _Attribute('coefs_', -1, -1, 'Weight matrix of each layer, (n_in, n_out).')
     intercepts_ = _Attribute('intercepts_', -1, -1, 'Bias vector of each layer.')
     n_layers_ = _Attribute('n_layers_', 0, -1, 'Number of layers, input and output included.')
     out_activation_ = _Attribute('out_activation_', 0, -1, 'Output activation.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
 
@@ -25141,7 +25139,7 @@ class KNeighborsClassifier(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._split_outputs(self._apply(_M_KNeighborsClassifier_predict_proba, X, None, None, None), b'n_classes_per_output_')
+        return self._apply(_M_KNeighborsClassifier_predict_proba, X, None, None, None)
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -25667,7 +25665,7 @@ class RadiusNeighborsClassifier(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._split_outputs(self._apply(_M_RadiusNeighborsClassifier_predict_proba, X, None, None, None), b'n_classes_per_output_')
+        return self._apply(_M_RadiusNeighborsClassifier_predict_proba, X, None, None, None)
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -28451,10 +28449,10 @@ class Conv2d(_Estimator):
     in_channels = _LiveAttribute('in_channels', _Attribute('in_channels', 0, -1, 'Channels of the input.'))
     out_channels = _LiveAttribute('out_channels', _Attribute('out_channels', 0, -1, 'Channels of the output.'))
     groups = _LiveAttribute('groups', _Attribute('groups', 0, -1, 'Channel groups.'))
-    kernel_size = _LiveAttribute('kernel_size', _Contained('kernel_size', _Attribute('kernel_size', 1, 3, 'The window as a pair (height, width).'), 'tuple', ('int',), False, None))
-    stride = _LiveAttribute('stride', _Contained('stride', _Attribute('stride', 1, 3, 'The step between windows as a pair.'), 'tuple', ('int',), False, None))
-    dilation = _LiveAttribute('dilation', _Contained('dilation', _Attribute('dilation', 1, 3, 'The spacing between kernel taps as a pair.'), 'tuple', ('int',), False, None))
-    padding = _LiveAttribute('padding', _Contained('padding', _Attribute('padding', 1, 3, "The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given."), 'tuple', ('int',), False, None))
+    kernel_size = _LiveAttribute('kernel_size', _Attribute('kernel_size', 1, 3, 'The window as a pair (height, width).'))
+    stride = _LiveAttribute('stride', _Attribute('stride', 1, 3, 'The step between windows as a pair.'))
+    dilation = _LiveAttribute('dilation', _Attribute('dilation', 1, 3, 'The spacing between kernel taps as a pair.'))
+    padding = _LiveAttribute('padding', _Attribute('padding', 1, 3, "The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given."))
     bias = _LiveAttribute('bias', _Attribute('bias', 0, -1, 'Whether the layer adds a learned bias.'))
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Features of the rows fit saw.')
 
@@ -28679,10 +28677,10 @@ class Conv1d(_Estimator):
     in_channels = _LiveAttribute('in_channels', _Attribute('in_channels', 0, -1, 'Channels of the input.'))
     out_channels = _LiveAttribute('out_channels', _Attribute('out_channels', 0, -1, 'Channels of the output.'))
     groups = _LiveAttribute('groups', _Attribute('groups', 0, -1, 'Channel groups.'))
-    kernel_size = _LiveAttribute('kernel_size', _Contained('kernel_size', _Attribute('kernel_size', 1, 3, 'The window as the pair (1, length).'), 'tuple', ('int',), False, None))
-    stride = _LiveAttribute('stride', _Contained('stride', _Attribute('stride', 1, 3, 'The step between windows as the pair (1, step).'), 'tuple', ('int',), False, None))
-    dilation = _LiveAttribute('dilation', _Contained('dilation', _Attribute('dilation', 1, 3, 'The spacing between kernel taps as the pair (1, spacing).'), 'tuple', ('int',), False, None))
-    padding = _LiveAttribute('padding', _Contained('padding', _Attribute('padding', 1, 3, "The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given."), 'tuple', ('int',), False, None))
+    kernel_size = _LiveAttribute('kernel_size', _Attribute('kernel_size', 1, 3, 'The window as the pair (1, length).'))
+    stride = _LiveAttribute('stride', _Attribute('stride', 1, 3, 'The step between windows as the pair (1, step).'))
+    dilation = _LiveAttribute('dilation', _Attribute('dilation', 1, 3, 'The spacing between kernel taps as the pair (1, spacing).'))
+    padding = _LiveAttribute('padding', _Attribute('padding', 1, 3, "The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given."))
     bias = _LiveAttribute('bias', _Attribute('bias', 0, -1, 'Whether the layer adds a learned bias.'))
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Features of the rows fit saw.')
 
@@ -28816,10 +28814,10 @@ class MaxPool2d(_Estimator):
     indices_ = _PropertySetter('indices_', 'set_indices')
 
     indices_ = _Attribute('indices_', 2, -1, 'The flat h * W + w of each winner of the last forward; None before one.')
-    kernel_size = _LiveAttribute('kernel_size', _Contained('kernel_size', _Attribute('kernel_size', 1, 3, 'The window as a pair (height, width).'), 'tuple', ('int',), False, None))
-    stride = _LiveAttribute('stride', _Contained('stride', _Attribute('stride', 1, 3, 'The step between windows as a pair (kernel_size when None was given).'), 'tuple', ('int',), False, None))
-    padding = _LiveAttribute('padding', _Contained('padding', _Attribute('padding', 1, 3, 'The padding as a pair.'), 'tuple', ('int',), False, None))
-    dilation = _LiveAttribute('dilation', _Contained('dilation', _Attribute('dilation', 1, 3, 'The spacing between window taps as a pair.'), 'tuple', ('int',), False, None))
+    kernel_size = _LiveAttribute('kernel_size', _Attribute('kernel_size', 1, 3, 'The window as a pair (height, width).'))
+    stride = _LiveAttribute('stride', _Attribute('stride', 1, 3, 'The step between windows as a pair (kernel_size when None was given).'))
+    padding = _LiveAttribute('padding', _Attribute('padding', 1, 3, 'The padding as a pair.'))
+    dilation = _LiveAttribute('dilation', _Attribute('dilation', 1, 3, 'The spacing between window taps as a pair.'))
 
 
 # ---- AvgPool2d
@@ -28933,10 +28931,10 @@ class AvgPool2d(_Estimator):
         """
         return self._admit(_M_AvgPool2d_fit, (), _D_M_AvgPool2d_fit, _S_M_AvgPool2d_fit, (X, y))
 
-    kernel_size = _LiveAttribute('kernel_size', _Contained('kernel_size', _Attribute('kernel_size', 1, 3, 'The window as a pair (height, width).'), 'tuple', ('int',), False, None))
-    stride = _LiveAttribute('stride', _Contained('stride', _Attribute('stride', 1, 3, 'The step between windows as a pair (kernel_size when None was given).'), 'tuple', ('int',), False, None))
-    padding = _LiveAttribute('padding', _Contained('padding', _Attribute('padding', 1, 3, 'The padding as a pair.'), 'tuple', ('int',), False, None))
-    dilation = _Contained('dilation', _Attribute('dilation', 1, 3, 'The spacing between window taps as a pair (1, 1).'), 'tuple', ('int',), False, None)
+    kernel_size = _LiveAttribute('kernel_size', _Attribute('kernel_size', 1, 3, 'The window as a pair (height, width).'))
+    stride = _LiveAttribute('stride', _Attribute('stride', 1, 3, 'The step between windows as a pair (kernel_size when None was given).'))
+    padding = _LiveAttribute('padding', _Attribute('padding', 1, 3, 'The padding as a pair.'))
+    dilation = _Attribute('dilation', 1, 3, 'The spacing between window taps as a pair (1, 1).')
 
 
 # ---- MaxPool1d
@@ -29066,10 +29064,10 @@ class MaxPool1d(_Estimator):
     indices_ = _PropertySetter('indices_', 'set_indices')
 
     indices_ = _Attribute('indices_', 2, -1, 'The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one.')
-    kernel_size = _LiveAttribute('kernel_size', _Contained('kernel_size', _Attribute('kernel_size', 1, 3, 'The window as the pair (1, length).'), 'tuple', ('int',), False, None))
-    stride = _LiveAttribute('stride', _Contained('stride', _Attribute('stride', 1, 3, 'The step between windows as the pair (1, step).'), 'tuple', ('int',), False, None))
-    padding = _LiveAttribute('padding', _Contained('padding', _Attribute('padding', 1, 3, 'The padding as the pair (0, length).'), 'tuple', ('int',), False, None))
-    dilation = _LiveAttribute('dilation', _Contained('dilation', _Attribute('dilation', 1, 3, 'The spacing between window taps as the pair (1, spacing).'), 'tuple', ('int',), False, None))
+    kernel_size = _LiveAttribute('kernel_size', _Attribute('kernel_size', 1, 3, 'The window as the pair (1, length).'))
+    stride = _LiveAttribute('stride', _Attribute('stride', 1, 3, 'The step between windows as the pair (1, step).'))
+    padding = _LiveAttribute('padding', _Attribute('padding', 1, 3, 'The padding as the pair (0, length).'))
+    dilation = _LiveAttribute('dilation', _Attribute('dilation', 1, 3, 'The spacing between window taps as the pair (1, spacing).'))
 
 
 # ---- AvgPool1d
@@ -29181,10 +29179,10 @@ class AvgPool1d(_Estimator):
         """
         return self._admit(_M_AvgPool1d_fit, (), _D_M_AvgPool1d_fit, _S_M_AvgPool1d_fit, (X, y))
 
-    kernel_size = _LiveAttribute('kernel_size', _Contained('kernel_size', _Attribute('kernel_size', 1, 3, 'The window as the pair (1, length).'), 'tuple', ('int',), False, None))
-    stride = _LiveAttribute('stride', _Contained('stride', _Attribute('stride', 1, 3, 'The step between windows as the pair (1, step).'), 'tuple', ('int',), False, None))
-    padding = _LiveAttribute('padding', _Contained('padding', _Attribute('padding', 1, 3, 'The padding as the pair (0, length).'), 'tuple', ('int',), False, None))
-    dilation = _Contained('dilation', _Attribute('dilation', 1, 3, 'The spacing between window taps as a pair (1, 1).'), 'tuple', ('int',), False, None)
+    kernel_size = _LiveAttribute('kernel_size', _Attribute('kernel_size', 1, 3, 'The window as the pair (1, length).'))
+    stride = _LiveAttribute('stride', _Attribute('stride', 1, 3, 'The step between windows as the pair (1, step).'))
+    padding = _LiveAttribute('padding', _Attribute('padding', 1, 3, 'The padding as the pair (0, length).'))
+    dilation = _Attribute('dilation', 1, 3, 'The spacing between window taps as a pair (1, 1).')
 
 
 # ---- BatchNorm2d
@@ -38871,7 +38869,7 @@ class Sequential(_Estimator):
     optimizer_v_ = _Attribute('optimizer_v_', 1, -1, "The optimizer's second-moment state, laid out as params_, in the model's dtype.")
     optimizer_w_ = _Attribute('optimizer_w_', 1, -1, "The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None).")
     classes_ = _Attribute('classes_', 1, -1, 'Sorted class labels (cross_entropy, nll, bce_with_logits and multi_margin only).')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The epochs the last fit ran and the milliseconds of its epoch loop.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The epochs the last fit ran and the milliseconds of its epoch loop.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of epochs run.')
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Number of input features.')
     n_outputs_ = _Attribute('n_outputs_', 0, 3, 'Number of model outputs.')
@@ -50295,7 +50293,7 @@ class MinMaxScaler(_Estimator):
     scale_ = _Attribute('scale_', 1, -1, 'Per-feature scale factor.')
     min_ = _Attribute('min_', 1, -1, 'Per-feature offset.')
     clip_ = _Attribute('clip_', 0, -1, 'The `clip` setting captured by the fit.')
-    feature_range_ = _Contained('feature_range_', _Attribute('feature_range_', 1, -1, '`feature_range` as rounded to float32.'), 'tuple', ('float',), False, None)
+    feature_range_ = _Attribute('feature_range_', 1, -1, '`feature_range` as rounded to float32.')
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
 
 
@@ -51653,10 +51651,10 @@ class LSTMRegressor(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of optimizer steps taken.')
     n_timesteps_ = _Attribute('n_timesteps_', 0, 3, 'Sequence length seen in `fit`.')
     params_ = _Attribute('params_', 1, -1, 'All parameters as one flat float32 array.')
-    loss_curve_ = _Contained('loss_curve_', _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.'), 'list', ('float',), False, None)
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.')
     validation_loss_ = _Attribute('validation_loss_', 1, -1, 'With validation, the validation loss after every epoch.')
     best_epoch_ = _Attribute('best_epoch_', 0, 3, 'With validation, the epoch whose validation loss was lowest (the parameters restored to it).')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
 
@@ -51991,10 +51989,10 @@ class LSTMClassifier(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of optimizer steps taken.')
     n_timesteps_ = _Attribute('n_timesteps_', 0, 3, 'Sequence length seen in `fit`.')
     params_ = _Attribute('params_', 1, -1, 'All parameters as one flat float32 array.')
-    loss_curve_ = _Contained('loss_curve_', _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.'), 'list', ('float',), False, None)
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.')
     validation_loss_ = _Attribute('validation_loss_', 1, -1, 'With validation, the validation loss after every epoch.')
     best_epoch_ = _Attribute('best_epoch_', 0, 3, 'With validation, the epoch whose validation loss was lowest (the parameters restored to it).')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
 
@@ -52303,10 +52301,10 @@ class GRURegressor(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of optimizer steps taken.')
     n_timesteps_ = _Attribute('n_timesteps_', 0, 3, 'Sequence length seen in `fit`.')
     params_ = _Attribute('params_', 1, -1, 'All parameters as one flat float32 array.')
-    loss_curve_ = _Contained('loss_curve_', _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.'), 'list', ('float',), False, None)
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.')
     validation_loss_ = _Attribute('validation_loss_', 1, -1, 'With validation, the validation loss after every epoch.')
     best_epoch_ = _Attribute('best_epoch_', 0, 3, 'With validation, the epoch whose validation loss was lowest (the parameters restored to it).')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
 
@@ -52641,10 +52639,10 @@ class GRUClassifier(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of optimizer steps taken.')
     n_timesteps_ = _Attribute('n_timesteps_', 0, 3, 'Sequence length seen in `fit`.')
     params_ = _Attribute('params_', 1, -1, 'All parameters as one flat float32 array.')
-    loss_curve_ = _Contained('loss_curve_', _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.'), 'list', ('float',), False, None)
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.')
     validation_loss_ = _Attribute('validation_loss_', 1, -1, 'With validation, the validation loss after every epoch.')
     best_epoch_ = _Attribute('best_epoch_', 0, 3, 'With validation, the epoch whose validation loss was lowest (the parameters restored to it).')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
 
@@ -52953,10 +52951,10 @@ class RNNRegressor(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of optimizer steps taken.')
     n_timesteps_ = _Attribute('n_timesteps_', 0, 3, 'Sequence length seen in `fit`.')
     params_ = _Attribute('params_', 1, -1, 'All parameters as one flat float32 array.')
-    loss_curve_ = _Contained('loss_curve_', _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.'), 'list', ('float',), False, None)
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.')
     validation_loss_ = _Attribute('validation_loss_', 1, -1, 'With validation, the validation loss after every epoch.')
     best_epoch_ = _Attribute('best_epoch_', 0, 3, 'With validation, the epoch whose validation loss was lowest (the parameters restored to it).')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
 
@@ -53291,10 +53289,10 @@ class RNNClassifier(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of optimizer steps taken.')
     n_timesteps_ = _Attribute('n_timesteps_', 0, 3, 'Sequence length seen in `fit`.')
     params_ = _Attribute('params_', 1, -1, 'All parameters as one flat float32 array.')
-    loss_curve_ = _Contained('loss_curve_', _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.'), 'list', ('float',), False, None)
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Training loss at every optimizer step.')
     validation_loss_ = _Attribute('validation_loss_', 1, -1, 'With validation, the validation loss after every epoch.')
     best_epoch_ = _Attribute('best_epoch_', 0, 3, 'With validation, the epoch whose validation loss was lowest (the parameters restored to it).')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of head outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
 
@@ -53484,7 +53482,7 @@ class SGDClassifier(_Estimator):
     intercept_ = _Attribute('intercept_', 1, -1, 'Intercepts, one per row of `coef_`.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of epochs run.')
     t_ = _Attribute('t_', 0, -1, 'The number of weight updates performed.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds.")
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
 
@@ -53636,7 +53634,7 @@ class SGDRegressor(_Estimator):
     intercept_ = _Attribute('intercept_', 1, -1, 'The fitted intercept.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of epochs run.')
     t_ = _Attribute('t_', 0, -1, 'The number of weight updates performed.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
 
 
@@ -53801,7 +53799,7 @@ class Perceptron(_Estimator):
     intercept_ = _Attribute('intercept_', 1, -1, 'Intercepts, one per row of `coef_`.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of epochs run.')
     t_ = _Attribute('t_', 0, -1, 'The number of weight updates performed.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds.")
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
 
@@ -53963,7 +53961,7 @@ class PassiveAggressiveClassifier(_Estimator):
     intercept_ = _Attribute('intercept_', 1, -1, 'Intercepts, one per row of `coef_`.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of epochs run.')
     t_ = _Attribute('t_', 0, -1, 'The number of weight updates performed.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds.")
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
 
@@ -54106,7 +54104,7 @@ class PassiveAggressiveRegressor(_Estimator):
     intercept_ = _Attribute('intercept_', 1, -1, 'The fitted intercept.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of epochs run.')
     t_ = _Attribute('t_', 0, -1, 'The number of weight updates performed.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
 
 
@@ -54254,7 +54252,7 @@ class SGDOneClassSVM(_Estimator):
     offset_ = _Attribute('offset_', 1, -1, 'The offset of the decision function.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of epochs run.')
     t_ = _Attribute('t_', 0, -1, 'The number of weight updates performed.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The epochs run and the fit loop's milliseconds.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
 
 
@@ -56945,7 +56943,7 @@ class KaplanMeierFitter(_Estimator):
     alpha_ = _Attribute('alpha_', 0, -1, 'Level used by the last fit.')
     n_samples_ = _Attribute('n_samples_', 0, 3, 'Number of subjects in the fit.')
     label_ = _Attribute('label_', 0, -1, 'Name of the estimate.')
-    ci_labels_ = _Contained('ci_labels_', _Attribute('ci_labels_', 1, -1, 'The ci_labels passed to fit.'), 'tuple', (), False, None)
+    ci_labels_ = _Attribute('ci_labels_', 1, -1, 'The ci_labels passed to fit.')
 
 
 # ---- CoxPHFitter
@@ -58902,7 +58900,7 @@ class DecisionTreeClassifier(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._split_outputs(self._apply(_M_DecisionTreeClassifier_predict_proba, X, None, None, None), b'n_classes_per_output_')
+        return self._apply(_M_DecisionTreeClassifier_predict_proba, X, None, None, None)
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -58999,7 +58997,7 @@ class DecisionTreeClassifier(_Estimator):
     n_classes_ = _Attribute('n_classes_', 1, -1, 'Number of classes (a list, one count per output, for a fit on a 2-D `y`).')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels seen in `fit`.')
     n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     feature_importances_ = _Attribute('feature_importances_', 1, -1, "Impurity importances (a DecisionTree's fit does not compute them).")
     oob_score_ = _Attribute('oob_score_', 0, -1, 'Out-of-bag score (a DecisionTree has none).')
@@ -59233,7 +59231,7 @@ class DecisionTreeRegressor(_Estimator):
     _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
     _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     feature_importances_ = _Attribute('feature_importances_', 1, -1, "Impurity importances (a DecisionTree's fit does not compute them).")
     oob_score_ = _Attribute('oob_score_', 0, -1, 'Out-of-bag score (a DecisionTree has none).')
@@ -59643,7 +59641,7 @@ class TSNE(_Estimator):
     kl_divergence_ = _Attribute('kl_divergence_', 0, -1, 'Kullback-Leibler divergence after optimization.')
     learning_rate_ = _Attribute('learning_rate_', 0, -1, "The learning rate used, after resolving 'auto'.")
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run (always `max_iter`).')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
@@ -59878,7 +59876,7 @@ class MiniBatchKMeans(_Estimator):
     inertia_ = _Attribute('inertia_', 0, -1, 'Sum of squared distances of the training rows to their nearest center.')
     n_steps_ = _Attribute('n_steps_', 0, 3, 'Number of mini-batch steps run.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of passes over the data (set by fit).')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
 
 
@@ -60799,7 +60797,7 @@ class Harmony(_Estimator):
     embedding_ = _Attribute('embedding_', 2, -1, 'The batch-corrected embedding.')
     R_ = _Attribute('R_', 2, -1, 'Soft cluster assignment of each cell (rows sum to one).')
     cluster_centers_ = _Attribute('cluster_centers_', 2, -1, 'Unit-norm cluster centroids of the last round.')
-    objective_ = _Contained('objective_', _Attribute('objective_', 1, -1, 'Objective after the initialization and after each round.'), 'list', ('float',), False, None)
+    objective_ = _Attribute('objective_', 1, -1, 'Objective after the initialization and after each round.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of rounds run.')
     converged_ = _Attribute('converged_', 0, -1, 'Whether the objective converged before max_iter_harmony rounds.')
     n_clusters_ = _Attribute('n_clusters_', 0, 3, 'Number of clusters used.')
@@ -61476,7 +61474,7 @@ class NMF(_Estimator):
     n_components_ = _Attribute('n_components_', 0, 3, 'Number of components.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
     reconstruction_err_ = _Attribute('reconstruction_err_', 0, -1, 'The beta divergence between X and W @ H.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
@@ -61940,7 +61938,7 @@ class FastICA(_Estimator):
     whitening_ = _Attribute('whitening_', 2, -1, 'The whitening matrix (whitening only).')
     mean_ = _Attribute('mean_', 1, -1, 'Per-feature mean (whitening only).')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
@@ -62147,7 +62145,7 @@ class FactorAnalysis(_Estimator):
     mean_ = _Attribute('mean_', 1, -1, 'Per-feature mean.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of EM iterations run.')
     loglike_ = _Attribute('loglike_', 1, -1, 'The log-likelihood at each EM iteration.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
@@ -64210,7 +64208,7 @@ class AlternatingLeastSquares(_Estimator):
     item_factors = _Attribute('item_factors', 2, -1, 'The item factors.')
     item_factors_ = _Attribute('item_factors_', 2, -1, 'The item factors (scikit-learn style name).')
     training_loss_ = _Attribute('training_loss_', 1, -1, 'The training loss after each sweep (with `calculate_training_loss`).')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.'), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
 
 
 # ---- PoissonRegressor
@@ -65139,7 +65137,7 @@ class Lars(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of path steps run.')
     alpha_ = _Attribute('alpha_', 0, -1, 'The last maximum correlation of the path.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-    active_ = _Contained('active_', _Attribute('active_', 1, -1, 'The active features, in the order the path took them.'), 'list', ('int',), False, None)
+    active_ = _Attribute('active_', 1, -1, 'The active features, in the order the path took them.')
 
 
 # ---- LassoLars
@@ -65271,7 +65269,7 @@ class LassoLars(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of path steps run.')
     alpha_ = _Attribute('alpha_', 0, -1, 'The last maximum correlation of the path.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-    active_ = _Contained('active_', _Attribute('active_', 1, -1, 'The active features, in the order the path took them.'), 'list', ('int',), False, None)
+    active_ = _Attribute('active_', 1, -1, 'The active features, in the order the path took them.')
 
 
 # ---- QuantileRegressor
@@ -66140,7 +66138,7 @@ class LogisticRegressionCV(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     scores_ = _Contained('scores_', _Attribute('scores_', 2, -1, 'The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).'), 'labels_dict', (), False, 'classes_')
-    Cs_ = _Contained('Cs_', _Attribute('Cs_', 1, -1, 'The grid of C values searched.'), 'list', ('float',), False, None)
+    Cs_ = _Attribute('Cs_', 1, -1, 'The grid of C values searched.')
 
 
 # ---- IsotonicRegression
@@ -67443,7 +67441,7 @@ class LabelPropagation(_Estimator):
     label_distributions_ = _Attribute('label_distributions_', 2, -1, 'Class distribution of each training row.')
     transduction_ = _Attribute('transduction_', 1, -1, 'Label assigned to each training row.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The iterations run and the propagation loop's milliseconds."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The iterations run and the propagation loop's milliseconds.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
 
 
@@ -67585,7 +67583,7 @@ class LabelSpreading(_Estimator):
     label_distributions_ = _Attribute('label_distributions_', 2, -1, 'Class distribution of each training row.')
     transduction_ = _Attribute('transduction_', 1, -1, 'Label assigned to each training row.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
-    fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The iterations run and the propagation loop's milliseconds."), 'tuple', ('int', 'float'), False, None)
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The iterations run and the propagation loop's milliseconds.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
 
 

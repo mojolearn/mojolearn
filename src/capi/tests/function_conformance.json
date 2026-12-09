@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 1088137385742304702,
+  "schema_hash": 64176325797863677,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -7806,20 +7806,17 @@
           ],
           "expect": [
             {
-              "name": "members",
+              "name": "members.0",
               "values": [
                 1.0,
-                0.0,
-                2.0
+                0.0
               ],
               "tolerance": 0
             },
             {
-              "name": "offsets",
+              "name": "members.1",
               "values": [
-                0.0,
-                2.0,
-                3.0
+                2.0
               ],
               "tolerance": 0
             }
@@ -28620,21 +28617,33 @@
           ],
           "expect": [
             {
-              "name": "train",
+              "name": "train.0",
               "values": [
                 4,
                 5,
                 6,
                 7,
                 8,
-                9,
+                9
+              ],
+              "tolerance": 0
+            },
+            {
+              "name": "train.1",
+              "values": [
                 0,
                 1,
                 2,
                 3,
                 7,
                 8,
-                9,
+                9
+              ],
+              "tolerance": 0
+            },
+            {
+              "name": "train.2",
+              "values": [
                 0,
                 1,
                 2,
@@ -28646,36 +28655,30 @@
               "tolerance": 0
             },
             {
-              "name": "train_ends",
-              "values": [
-                6,
-                13,
-                20
-              ],
-              "tolerance": 0
-            },
-            {
-              "name": "test",
+              "name": "test.0",
               "values": [
                 0,
                 1,
                 2,
-                3,
-                4,
-                5,
-                6,
-                7,
-                8,
-                9
+                3
               ],
               "tolerance": 0
             },
             {
-              "name": "test_ends",
+              "name": "test.1",
               "values": [
                 4,
+                5,
+                6
+              ],
+              "tolerance": 0
+            },
+            {
+              "name": "test.2",
+              "values": [
                 7,
-                10
+                8,
+                9
               ],
               "tolerance": 0
             }
@@ -28931,7 +28934,7 @@
           ],
           "expect": [
             {
-              "name": "arrays_train_0",
+              "name": "train.0",
               "values": [
                 0,
                 1,
@@ -28963,7 +28966,7 @@
               "dtype": "F64"
             },
             {
-              "name": "arrays_test_0",
+              "name": "test.0",
               "values": [
                 25,
                 26,
@@ -29100,7 +29103,7 @@
           ],
           "expect": [
             {
-              "name": "arrays_train_0",
+              "name": "train.0",
               "values": [
                 0,
                 1,
@@ -29119,7 +29122,7 @@
               ]
             },
             {
-              "name": "arrays_test_0",
+              "name": "test.0",
               "values": [
                 8,
                 9,
@@ -29134,7 +29137,7 @@
               ]
             },
             {
-              "name": "arrays_train_1",
+              "name": "train.1",
               "values": [
                 10,
                 11,
@@ -29148,7 +29151,7 @@
               ]
             },
             {
-              "name": "arrays_test_1",
+              "name": "test.1",
               "values": [
                 14,
                 15
@@ -42119,7 +42122,7 @@
           ],
           "expect": [
             {
-              "name": "total_0",
+              "name": "total.0",
               "values": [
                 1.75,
                 2.5
@@ -42127,7 +42130,7 @@
               "tolerance": 0.0
             },
             {
-              "name": "total_1",
+              "name": "total.1",
               "values": [
                 1.0
               ],
@@ -42170,7 +42173,7 @@
           ],
           "expect": [
             {
-              "name": "total_0",
+              "name": "total.0",
               "values": [
                 1.0
               ],
@@ -51943,21 +51946,21 @@
           ],
           "expect": [
             {
-              "name": "coeffs_0",
+              "name": "coeffs.0",
               "values": [
                 2
               ],
               "tolerance": 1e-06
             },
             {
-              "name": "coeffs_1",
+              "name": "coeffs.1",
               "values": [
                 0
               ],
               "tolerance": 1e-06
             },
             {
-              "name": "coeffs_2",
+              "name": "coeffs.2",
               "values": [
                 0,
                 0

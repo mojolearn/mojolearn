@@ -1867,8 +1867,8 @@ def predict (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) 
   Runtime.call m.model 348 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
-def predictProba (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.split m.model (← Runtime.call m.model 349 "predict_proba" (Option.some X) Option.none Option.none kwargs) "n_classes_per_output_"
+def predictProba (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 349 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : RandomForestClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1902,8 +1902,7 @@ def _leftChild (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "
 def _leaves (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "_leaves" 0
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : RandomForestClassifier) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
 def inferenceEngine_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "inference_engine_" 0
@@ -2080,8 +2079,7 @@ def _leftChild (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "_
 def _leaves (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "_leaves" 0
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : RandomForestRegressor) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
 def inferenceEngine_ (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "inference_engine_" 0
@@ -2317,8 +2315,7 @@ def testLossCurve_ (m : GradientBoosting) : IO Value := Runtime.attr m.model "te
 def boostingType_ (m : GradientBoosting) : IO Value := Runtime.attr m.model "boosting_type_" 0
 
 /-- The fit loop's iterations and milliseconds. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : GradientBoosting) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : GradientBoosting) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- The fitted model text. (Python's `model_`, shape scalar.) -/
 def model_ (m : GradientBoosting) : IO Value := Runtime.attr m.model "model_" 0
@@ -2519,8 +2516,7 @@ def testLossCurve_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m
 def numericMode_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "numeric_mode_" 0
 
 /-- As on GradientBoosting. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : GradientBoostingClassifier) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- As on GradientBoosting. (Python's `model_`, shape scalar.) -/
 def model_ (m : GradientBoostingClassifier) : IO Value := Runtime.attr m.model "model_" 0
@@ -2707,8 +2703,7 @@ def testLossCurve_ (m : GradientBoostingRegressor) : IO Value := Runtime.attr m.
 def numericMode_ (m : GradientBoostingRegressor) : IO Value := Runtime.attr m.model "numeric_mode_" 0
 
 /-- As on GradientBoosting. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : GradientBoostingRegressor) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : GradientBoostingRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- As on GradientBoosting. (Python's `model_`, shape scalar.) -/
 def model_ (m : GradientBoostingRegressor) : IO Value := Runtime.attr m.model "model_" 0
@@ -3862,8 +3857,7 @@ def _yTrainStd (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model
 def alphaUsed_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "alpha_used_" 0
 
 /-- One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run. (Python's `optimizer_runs_`, shape [r,4].) -/
-def optimizerRuns_ (m : GaussianProcessRegressor) : IO Value := do
-  return Runtime.contain "tuple" #["int", "int", "int", "float"] true (← Runtime.attr m.model "optimizer_runs_" 0)
+def optimizerRuns_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "optimizer_runs_" 0
 
 /-- Number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : GaussianProcessRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -3988,8 +3982,7 @@ def score (m : GaussianProcessClassifier) (X : NDArray) (y : NDArray) (kwargs : 
   Runtime.call m.model 411 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The class labels, in sorted order. (Python's `classes_`, shape [k].) -/
-def classes_ (m : GaussianProcessClassifier) : IO Value := do
-  return Runtime.contain "list" #[] false (← Runtime.attr m.model "classes_" 0)
+def classes_ (m : GaussianProcessClassifier) : IO Value := Runtime.attr m.model "classes_" 0
 
 /-- Number of classes. (Python's `n_classes_`, shape scalar.) -/
 def nClasses_ (m : GaussianProcessClassifier) : IO Value := Runtime.attr m.model "n_classes_" 0

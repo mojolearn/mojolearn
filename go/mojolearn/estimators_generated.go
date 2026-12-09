@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1088137385742304702
+const schemaHash int64 = 64176325797863677
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -1398,7 +1398,7 @@ func MCMCGetExtraFieldsGroupByChain(v bool) CallOption {
 
 var mCMCSummaryMethod = &methodInfo{name: "summary", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: true}
 
-// Summary returns the Python method summary: its outputs by name (x__mean, x__sd, x__mcse_mean, x__mcse_sd, x__ess_bulk, x__ess_tail, x__r_hat, coef__mean, coef__sd, coef__mcse_mean, coef__mcse_sd, coef__ess_bulk, coef__ess_tail, coef__r_hat, intercept__mean, intercept__sd, intercept__mcse_mean, intercept__mcse_sd, intercept__ess_bulk, intercept__ess_tail, intercept__r_hat, sigma__mean, sigma__sd, sigma__mcse_mean, sigma__mcse_sd, sigma__ess_bulk, sigma__ess_tail, sigma__r_hat, mu__mean, mu__sd, mu__mcse_mean, mu__mcse_sd, mu__ess_bulk, mu__ess_tail, mu__r_hat, tau__mean, tau__sd, tau__mcse_mean, tau__mcse_sd, tau__ess_bulk, tau__ess_tail, tau__r_hat, theta__mean, theta__sd, theta__mcse_mean, theta__mcse_sd, theta__ess_bulk, theta__ess_tail, theta__r_hat, eta__mean, eta__sd, eta__mcse_mean, eta__mcse_sd, eta__ess_bulk, eta__ess_tail, eta__r_hat, theta_0__mean, theta_0__sd, theta_0__mcse_mean, theta_0__mcse_sd, theta_0__ess_bulk, theta_0__ess_tail, theta_0__r_hat, theta_1__mean, theta_1__sd, theta_1__mcse_mean, theta_1__mcse_sd, theta_1__ess_bulk, theta_1__ess_tail, theta_1__r_hat, theta_2__mean, theta_2__sd, theta_2__mcse_mean, theta_2__mcse_sd, theta_2__ess_bulk, theta_2__ess_tail, theta_2__r_hat, theta_3__mean, theta_3__sd, theta_3__mcse_mean, theta_3__mcse_sd, theta_3__ess_bulk, theta_3__ess_tail, theta_3__r_hat), each read once from the core's RESULT. Python's result[a][b] is Sub(a, b). Its keyword options: MCMCSummaryVarNames.
+// Summary returns the Python method summary: its outputs by name (x__mean, x__sd, x__mcse_mean, x__mcse_sd, x__ess_bulk, x__ess_tail, x__r_hat, coef__mean, coef__sd, coef__mcse_mean, coef__mcse_sd, coef__ess_bulk, coef__ess_tail, coef__r_hat, intercept__mean, intercept__sd, intercept__mcse_mean, intercept__mcse_sd, intercept__ess_bulk, intercept__ess_tail, intercept__r_hat, sigma__mean, sigma__sd, sigma__mcse_mean, sigma__mcse_sd, sigma__ess_bulk, sigma__ess_tail, sigma__r_hat, mu__mean, mu__sd, mu__mcse_mean, mu__mcse_sd, mu__ess_bulk, mu__ess_tail, mu__r_hat, tau__mean, tau__sd, tau__mcse_mean, tau__mcse_sd, tau__ess_bulk, tau__ess_tail, tau__r_hat, theta__mean, theta__sd, theta__mcse_mean, theta__mcse_sd, theta__ess_bulk, theta__ess_tail, theta__r_hat, eta__mean, eta__sd, eta__mcse_mean, eta__mcse_sd, eta__ess_bulk, eta__ess_tail, eta__r_hat, theta_0__mean, theta_0__sd, theta_0__mcse_mean, theta_0__mcse_sd, theta_0__ess_bulk, theta_0__ess_tail, theta_0__r_hat, theta_1__mean, theta_1__sd, theta_1__mcse_mean, theta_1__mcse_sd, theta_1__ess_bulk, theta_1__ess_tail, theta_1__r_hat, theta_2__mean, theta_2__sd, theta_2__mcse_mean, theta_2__mcse_sd, theta_2__ess_bulk, theta_2__ess_tail, theta_2__r_hat, theta_3__mean, theta_3__sd, theta_3__mcse_mean, theta_3__mcse_sd, theta_3__ess_bulk, theta_3__ess_tail, theta_3__r_hat), each read once from the core's RESULT. Python's result[a][b] is Get(a).Map.Get(b). Its keyword options: MCMCSummaryVarNames.
 func (e *MCMC) Summary(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(mCMCSummaryMethod, nil, nil, opts)
 }
@@ -1408,9 +1408,9 @@ func MCMCSummaryVarNames(v Value) CallOption {
 	return Keyword("var_names", v)
 }
 
-// LastState returns the fitted attribute last_state: After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params).
-func (e *MCMC) LastState() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "last_state")
+// LastState returns the fitted attribute last_state: After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params). Python's named as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MCMC) LastState() (Output, error) {
+	return attributeNested(e.base(), "last_state")
 }
 
 // DrawsX returns the fitted attribute draws_x_: The kept draws of site 'x', chain-major, flat. Its dtype is the fit's own (float64, int64 or text).
@@ -2958,9 +2958,9 @@ func (e *IPWEstimator) Kept() ([]uint8, error) {
 	return attributeVector[uint8](e.base(), "kept_")
 }
 
-// TrimBounds returns the fitted attribute trim_bounds_: The trimming band applied ((0, 1) without trimming). Python's tuple of float64.
-func (e *IPWEstimator) TrimBounds() ([]float64, error) {
-	return attributeItems[float64](e.base(), "trim_bounds_")
+// TrimBounds returns the fitted attribute trim_bounds_: The trimming band applied ((0, 1) without trimming). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *IPWEstimator) TrimBounds() (Output, error) {
+	return attributeNested(e.base(), "trim_bounds_")
 }
 
 var iPWEstimatorInfo = &estimatorInfo{name: "IPWEstimator", fit: iPWEstimatorFitMethod, methods: []*methodInfo{iPWEstimatorFitMethod, iPWEstimatorEstimateAteMethod, iPWEstimatorConfIntMethod}, attributes: []string{"effect_", "stderr_", "pvalue_", "mu1_", "mu0_", "n_kept_", "n_iter_", "propensity_", "weights_", "kept_", "conf_int_", "trim_bounds_"}}
@@ -4357,29 +4357,29 @@ func (e *CNNClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: The mean loss of every epoch. Python's list of float64.
-func (e *CNNClassifier) LossCurve() ([]float64, error) {
-	return attributeItems[float64](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: The mean loss of every epoch. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *CNNClassifier) LossCurve() (Output, error) {
+	return attributeNested(e.base(), "loss_curve_")
 }
 
-// Losses returns the fitted attribute losses_: The loss of every minibatch of the last fit. Python's list of float64.
-func (e *CNNClassifier) Losses() ([]float64, error) {
-	return attributeItems[float64](e.base(), "losses_")
+// Losses returns the fitted attribute losses_: The loss of every minibatch of the last fit. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *CNNClassifier) Losses() (Output, error) {
+	return attributeNested(e.base(), "losses_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
-func (e *CNNClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *CNNClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
-// WeightShapes returns the fitted attribute weight_shapes_: The shape of every trained array of weights(), in the same order.
-func (e *CNNClassifier) WeightShapes() ([]int64, error) {
-	return attributeVector[int64](e.base(), "weight_shapes_")
+// WeightShapes returns the fitted attribute weight_shapes_: The shape of every trained array of weights(), in the same order. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *CNNClassifier) WeightShapes() (Output, error) {
+	return attributeNested(e.base(), "weight_shapes_")
 }
 
-// Weights returns the fitted attribute weights: Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.
-func (e *CNNClassifier) Weights() ([]float32, error) {
-	return attributeVector[float32](e.base(), "weights")
+// Weights returns the fitted attribute weights: Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *CNNClassifier) Weights() (Output, error) {
+	return attributeNested(e.base(), "weights")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of input features (C * H * W).
@@ -8269,9 +8269,9 @@ func (e *DARTRegressor) InitScore() (float64, error) {
 	return attributeScalar[float64](e.base(), "init_score_")
 }
 
-// TreeWeights returns the fitted attribute tree_weights_: Final weight of each tree after DART normalization. Python's list of float64.
-func (e *DARTRegressor) TreeWeights() ([]float64, error) {
-	return attributeItems[float64](e.base(), "tree_weights_")
+// TreeWeights returns the fitted attribute tree_weights_: Final weight of each tree after DART normalization. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *DARTRegressor) TreeWeights() (Output, error) {
+	return attributeNested(e.base(), "tree_weights_")
 }
 
 var dARTRegressorInfo = &estimatorInfo{name: "DARTRegressor", fit: dARTRegressorFitMethod, methods: []*methodInfo{dARTRegressorFitMethod, dARTRegressorPredictMethod, dARTRegressorScoreMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_values", "_members", "_tree_coefs", "n_features_in_", "init_score_", "tree_weights_"}}
@@ -8571,9 +8571,9 @@ func (e *DARTClassifier) InitScore() ([]float64, error) {
 	return attributeVector[float64](e.base(), "init_score_")
 }
 
-// TreeWeights returns the fitted attribute tree_weights_: Final weight of each tree after DART normalization. Python's list of float64.
-func (e *DARTClassifier) TreeWeights() ([]float64, error) {
-	return attributeItems[float64](e.base(), "tree_weights_")
+// TreeWeights returns the fitted attribute tree_weights_: Final weight of each tree after DART normalization. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *DARTClassifier) TreeWeights() (Output, error) {
+	return attributeNested(e.base(), "tree_weights_")
 }
 
 var dARTClassifierInfo = &estimatorInfo{name: "DARTClassifier", fit: dARTClassifierFitMethod, methods: []*methodInfo{dARTClassifierFitMethod, dARTClassifierPredictMethod, dARTClassifierPredictProbaMethod, dARTClassifierDecisionFunctionMethod, dARTClassifierScoreMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_values", "_members", "_tree_coefs", "n_features_in_", "n_classes_", "classes_", "init_score_", "tree_weights_"}}
@@ -9848,19 +9848,19 @@ func (e *QuadraticDiscriminantAnalysis) Priors() ([]float32, error) {
 	return attributeVector[float32](e.base(), "priors_")
 }
 
-// Rotations returns the fitted attribute rotations_: Per class, the eigenvectors of its covariance (a list of arrays).
-func (e *QuadraticDiscriminantAnalysis) Rotations() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "rotations_")
+// Rotations returns the fitted attribute rotations_: Per class, the eigenvectors of its covariance (a list of arrays). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *QuadraticDiscriminantAnalysis) Rotations() (Output, error) {
+	return attributeNested(e.base(), "rotations_")
 }
 
-// Scalings returns the fitted attribute scalings_: Per class, the variances along those eigenvectors (a list of arrays).
-func (e *QuadraticDiscriminantAnalysis) Scalings() ([]float32, error) {
-	return attributeVector[float32](e.base(), "scalings_")
+// Scalings returns the fitted attribute scalings_: Per class, the variances along those eigenvectors (a list of arrays). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *QuadraticDiscriminantAnalysis) Scalings() (Output, error) {
+	return attributeNested(e.base(), "scalings_")
 }
 
-// Covariance returns the fitted attribute covariance_: Per class covariance, when store_covariance=True (a list of arrays).
-func (e *QuadraticDiscriminantAnalysis) Covariance() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "covariance_")
+// Covariance returns the fitted attribute covariance_: Per class covariance, when store_covariance=True (a list of arrays). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *QuadraticDiscriminantAnalysis) Covariance() (Output, error) {
+	return attributeNested(e.base(), "covariance_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
@@ -10099,14 +10099,14 @@ func (e *BaggingClassifier) OobDecisionFunction() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "oob_decision_function_")
 }
 
-// EstimatorsFeatures returns the fitted attribute estimators_features_: The feature indices each member was fitted on.
-func (e *BaggingClassifier) EstimatorsFeatures() ([]int32, error) {
-	return attributeVector[int32](e.base(), "estimators_features_")
+// EstimatorsFeatures returns the fitted attribute estimators_features_: The feature indices each member was fitted on. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *BaggingClassifier) EstimatorsFeatures() (Output, error) {
+	return attributeNested(e.base(), "estimators_features_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *BaggingClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *BaggingClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 var baggingClassifierInfo = &estimatorInfo{name: "BaggingClassifier", fit: baggingClassifierFitMethod, methods: []*methodInfo{baggingClassifierFitMethod, baggingClassifierPredictMethod, baggingClassifierPredictProbaMethod, baggingClassifierScoreMethod, baggingClassifierSetEstimatorsMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "oob_score_", "oob_decision_function_", "estimators_", "estimators_features_", "fit_loop_"}}
@@ -10313,14 +10313,14 @@ func (e *BaggingRegressor) OobPrediction() ([]float64, error) {
 	return attributeVector[float64](e.base(), "oob_prediction_")
 }
 
-// EstimatorsFeatures returns the fitted attribute estimators_features_: The feature indices each member was fitted on.
-func (e *BaggingRegressor) EstimatorsFeatures() ([]int32, error) {
-	return attributeVector[int32](e.base(), "estimators_features_")
+// EstimatorsFeatures returns the fitted attribute estimators_features_: The feature indices each member was fitted on. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *BaggingRegressor) EstimatorsFeatures() (Output, error) {
+	return attributeNested(e.base(), "estimators_features_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *BaggingRegressor) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *BaggingRegressor) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 var baggingRegressorInfo = &estimatorInfo{name: "BaggingRegressor", fit: baggingRegressorFitMethod, methods: []*methodInfo{baggingRegressorFitMethod, baggingRegressorPredictMethod, baggingRegressorScoreMethod, baggingRegressorSetEstimatorsMethod}, attributes: []string{"n_features_in_", "oob_score_", "oob_prediction_", "estimators_", "estimators_features_", "fit_loop_"}}
@@ -10496,19 +10496,19 @@ func (e *AdaBoostClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list of float64.
-func (e *AdaBoostClassifier) EstimatorWeights() ([]float64, error) {
-	return attributeItems[float64](e.base(), "estimator_weights_")
+// EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AdaBoostClassifier) EstimatorWeights() (Output, error) {
+	return attributeNested(e.base(), "estimator_weights_")
 }
 
-// EstimatorErrors returns the fitted attribute estimator_errors_: Weighted training error of each member. Python's list of float64.
-func (e *AdaBoostClassifier) EstimatorErrors() ([]float64, error) {
-	return attributeItems[float64](e.base(), "estimator_errors_")
+// EstimatorErrors returns the fitted attribute estimator_errors_: Weighted training error of each member. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AdaBoostClassifier) EstimatorErrors() (Output, error) {
+	return attributeNested(e.base(), "estimator_errors_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *AdaBoostClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AdaBoostClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 var adaBoostClassifierInfo = &estimatorInfo{name: "AdaBoostClassifier", fit: adaBoostClassifierFitMethod, methods: []*methodInfo{adaBoostClassifierFitMethod, adaBoostClassifierDecisionFunctionMethod, adaBoostClassifierPredictProbaMethod, adaBoostClassifierPredictMethod, adaBoostClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "fit_loop_"}}
@@ -10656,19 +10656,19 @@ func (e *AdaBoostRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list of float64.
-func (e *AdaBoostRegressor) EstimatorWeights() ([]float64, error) {
-	return attributeItems[float64](e.base(), "estimator_weights_")
+// EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AdaBoostRegressor) EstimatorWeights() (Output, error) {
+	return attributeNested(e.base(), "estimator_weights_")
 }
 
-// EstimatorErrors returns the fitted attribute estimator_errors_: Weighted average loss of each member. Python's list of float64.
-func (e *AdaBoostRegressor) EstimatorErrors() ([]float64, error) {
-	return attributeItems[float64](e.base(), "estimator_errors_")
+// EstimatorErrors returns the fitted attribute estimator_errors_: Weighted average loss of each member. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AdaBoostRegressor) EstimatorErrors() (Output, error) {
+	return attributeNested(e.base(), "estimator_errors_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *AdaBoostRegressor) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AdaBoostRegressor) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 var adaBoostRegressorInfo = &estimatorInfo{name: "AdaBoostRegressor", fit: adaBoostRegressorFitMethod, methods: []*methodInfo{adaBoostRegressorFitMethod, adaBoostRegressorPredictMethod, adaBoostRegressorScoreMethod}, attributes: []string{"n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "fit_loop_"}}
@@ -12887,23 +12887,12 @@ func (e *MultiOutputClassifier) PredictProba(x Array, opts ...CallOption) (*Matr
 	if err != nil {
 		return nil, err
 	}
-	if err := e.base().splitRefuse("n_classes_per_output_", "ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call PredictProbaOutputs"); err != nil {
-		return nil, err
-	}
 	return out.(*Matrix[float64]), nil
 }
 
 // PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
 func (e *MultiOutputClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float64], error) {
-	out, err := e.base().call(multiOutputClassifierPredictProbaMethod, x, nil, opts)
-	if err != nil {
-		return nil, err
-	}
-	ks, err := e.base().splitCounts("n_classes_per_output_")
-	if err != nil {
-		return nil, err
-	}
-	return splitColumns(out.(*Matrix[float64]), ks, "n_classes_per_output_")
+	return callList[float64](e.base(), multiOutputClassifierPredictProbaMethod, x, opts)
 }
 
 var multiOutputClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -13930,9 +13919,9 @@ func (e *ExtraTreesClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *ExtraTreesClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *ExtraTreesClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NClasses returns the fitted attribute n_classes_: Number of classes.
@@ -13940,9 +13929,9 @@ func (e *ExtraTreesClassifier) NClasses() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_classes_")
 }
 
-// Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Its dtype is the labels' the fit took (Labels for a fit on text).
-func (e *ExtraTreesClassifier) Classes() (Array, error) {
-	return e.base().Attribute("classes_")
+// Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *ExtraTreesClassifier) Classes() (Output, error) {
+	return attributeNested(e.base(), "classes_")
 }
 
 var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_"}}
@@ -14229,9 +14218,9 @@ func (e *ExtraTreesRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *ExtraTreesRegressor) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *ExtraTreesRegressor) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_"}}
@@ -17876,9 +17865,9 @@ func ProphetForecasterPredictHolidays(v Value) CallOption {
 	return Keyword("holidays", v)
 }
 
-// Seasonalities returns the fitted attribute seasonalities: Seasonalities in use, by name, in the model's order: the items alternate a name and its period, Fourier order and prior scale.
-func (e *ProphetForecaster) Seasonalities() ([]float64, error) {
-	return attributeVector[float64](e.base(), "seasonalities")
+// Seasonalities returns the fitted attribute seasonalities: Seasonalities in use, by name, in the model's order: the items alternate a name and its period, Fourier order and prior scale. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *ProphetForecaster) Seasonalities() (Output, error) {
+	return attributeNested(e.base(), "seasonalities")
 }
 
 // ChangepointsT returns the fitted attribute changepoints_t_: Changepoint times on the scaled [0, 1] time axis.
@@ -18168,23 +18157,12 @@ func (e *RandomForestClassifier) PredictProba(x Array, opts ...CallOption) (*Mat
 	if err != nil {
 		return nil, err
 	}
-	if err := e.base().splitRefuse("n_classes_per_output_", "ValueError: RandomForestClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call PredictProbaOutputs"); err != nil {
-		return nil, err
-	}
 	return out.(*Matrix[float32]), nil
 }
 
 // PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
 func (e *RandomForestClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float32], error) {
-	out, err := e.base().call(randomForestClassifierPredictProbaMethod, x, nil, opts)
-	if err != nil {
-		return nil, err
-	}
-	ks, err := e.base().splitCounts("n_classes_per_output_")
-	if err != nil {
-		return nil, err
-	}
-	return splitColumns(out.(*Matrix[float32]), ks, "n_classes_per_output_")
+	return callList[float32](e.base(), randomForestClassifierPredictProbaMethod, x, opts)
 }
 
 var randomForestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -18258,9 +18236,9 @@ func (e *RandomForestClassifier) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "_leaves")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *RandomForestClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RandomForestClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
@@ -18602,9 +18580,9 @@ func (e *RandomForestRegressor) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "_leaves")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *RandomForestRegressor) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RandomForestRegressor) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
@@ -19251,9 +19229,9 @@ func (e *GradientBoosting) TestLossCurve() ([]float64, error) {
 	return attributeVector[float64](e.base(), "test_loss_curve_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The fit loop's iterations and milliseconds. Python's tuple, its items int / float (int64 / float64).
-func (e *GradientBoosting) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The fit loop's iterations and milliseconds. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *GradientBoosting) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 var gradientBoostingInfo = &estimatorInfo{name: "GradientBoosting", fit: gradientBoostingFitMethod, methods: []*methodInfo{gradientBoostingFitMethod, gradientBoostingPredictMethod, gradientBoostingPredictProbaMethod, gradientBoostingPredictClassesMethod, gradientBoostingGetTreeLeafCountsMethod, gradientBoostingGetLeafValuesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "boosting_type_", "fit_loop_", "model_"}}
@@ -19749,9 +19727,9 @@ func (e *GradientBoostingClassifier) TestLossCurve() ([]float64, error) {
 	return attributeVector[float64](e.base(), "test_loss_curve_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: As on GradientBoosting. Python's tuple, its items int / float (int64 / float64).
-func (e *GradientBoostingClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: As on GradientBoosting. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *GradientBoostingClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 var gradientBoostingClassifierInfo = &estimatorInfo{name: "GradientBoostingClassifier", fit: gradientBoostingClassifierFitMethod, methods: []*methodInfo{gradientBoostingClassifierFitMethod, gradientBoostingClassifierPredictMethod, gradientBoostingClassifierPredictProbaMethod, gradientBoostingClassifierDecisionFunctionMethod, gradientBoostingClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "feature_importances_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "numeric_mode_", "fit_loop_", "model_"}}
@@ -20219,9 +20197,9 @@ func (e *GradientBoostingRegressor) TestLossCurve() ([]float64, error) {
 	return attributeVector[float64](e.base(), "test_loss_curve_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: As on GradientBoosting. Python's tuple, its items int / float (int64 / float64).
-func (e *GradientBoostingRegressor) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: As on GradientBoosting. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *GradientBoostingRegressor) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 var gradientBoostingRegressorInfo = &estimatorInfo{name: "GradientBoostingRegressor", fit: gradientBoostingRegressorFitMethod, methods: []*methodInfo{gradientBoostingRegressorFitMethod, gradientBoostingRegressorPredictMethod, gradientBoostingRegressorScoreMethod}, attributes: []string{"n_features_in_", "feature_importances_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "numeric_mode_", "fit_loop_", "model_"}}
@@ -22244,9 +22222,9 @@ func (e *GaussianProcessRegressor) AlphaUsed() (float64, error) {
 	return attributeScalar[float64](e.base(), "alpha_used_")
 }
 
-// OptimizerRuns returns the fitted attribute optimizer_runs_: One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run. One tuple per row, its items int / int / int / float (int64 / float64).
-func (e *GaussianProcessRegressor) OptimizerRuns() ([][]any, error) {
-	return attributeTupleRows(e.base(), "optimizer_runs_", []string{"int", "int", "int", "float"}, 4)
+// OptimizerRuns returns the fitted attribute optimizer_runs_: One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *GaussianProcessRegressor) OptimizerRuns() (Output, error) {
+	return attributeNested(e.base(), "optimizer_runs_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
@@ -22490,9 +22468,9 @@ func (e *GaussianProcessClassifier) Score(x, y Array, opts ...CallOption) (float
 	return e.base().score(gaussianProcessClassifierScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: The class labels, in sorted order. Its dtype is the labels' the fit took (Labels for a fit on text).
-func (e *GaussianProcessClassifier) Classes() (Array, error) {
-	return e.base().Attribute("classes_")
+// Classes returns the fitted attribute classes_: The class labels, in sorted order. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *GaussianProcessClassifier) Classes() (Output, error) {
+	return attributeNested(e.base(), "classes_")
 }
 
 // NClasses returns the fitted attribute n_classes_: Number of classes.
@@ -23590,14 +23568,14 @@ func (e *PAGA) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Connectivities returns the fitted attribute connectivities_: Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty. Python's CSR record (indptr, indices, data; its shape from n_groups_ x n_groups_), as a *CSR.
-func (e *PAGA) Connectivities() (*CSR, error) {
-	return csrAttribute(e.base(), "connectivities_", [2]string{"n_groups_", "n_groups_"})
+// Connectivities returns the fitted attribute connectivities_: Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *PAGA) Connectivities() (Output, error) {
+	return attributeNested(e.base(), "connectivities_")
 }
 
-// ConnectivitiesTree returns the fitted attribute connectivities_tree_: The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data). Python's CSR record (indptr, indices, data; its shape from n_groups_ x n_groups_), as a *CSR.
-func (e *PAGA) ConnectivitiesTree() (*CSR, error) {
-	return csrAttribute(e.base(), "connectivities_tree_", [2]string{"n_groups_", "n_groups_"})
+// ConnectivitiesTree returns the fitted attribute connectivities_tree_: The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data). Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *PAGA) ConnectivitiesTree() (Output, error) {
+	return attributeNested(e.base(), "connectivities_tree_")
 }
 
 // GroupSizes returns the fitted attribute group_sizes_: Number of nodes in each group.
@@ -23807,9 +23785,9 @@ func (e *PhenoGraph) NIterations() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iterations_")
 }
 
-// Graph returns the fitted attribute graph_: The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row. Python's CSR record (indptr, indices, data; its shape from rows x rows), as a *CSR.
-func (e *PhenoGraph) Graph() (*CSR, error) {
-	return csrAttribute(e.base(), "graph_", [2]string{"rows", "rows"})
+// Graph returns the fitted attribute graph_: The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *PhenoGraph) Graph() (Output, error) {
+	return attributeNested(e.base(), "graph_")
 }
 
 var phenoGraphInfo = &estimatorInfo{name: "PhenoGraph", fit: phenoGraphFitMethod, methods: []*methodInfo{phenoGraphFitMethod, phenoGraphFitPredictMethod}, attributes: []string{"labels_", "n_communities_", "Q_", "n_iterations_", "graph_"}}
@@ -24550,9 +24528,9 @@ func (e *IsolationForest) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *IsolationForest) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *IsolationForest) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 var isolationForestInfo = &estimatorInfo{name: "IsolationForest", fit: isolationForestFitMethod, methods: []*methodInfo{isolationForestFitMethod, isolationForestScoreSamplesMethod, isolationForestDecisionFunctionMethod, isolationForestPredictMethod, isolationForestFitPredictMethod}, attributes: []string{"_offsets", "_feature", "_threshold", "_left", "_right", "offset_", "max_samples_", "n_features_in_", "fit_loop_"}}
@@ -25761,9 +25739,9 @@ func (e *KMeans) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *KMeans) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *KMeans) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // SumScale returns the fitted attribute sum_scale_: The fixed-point accumulator scale of the sums chosen for your data.
@@ -26711,7 +26689,7 @@ func NewSmallByteLanguageModelTrainer(parameters Value, dataSchedule string, opt
 // NewSmallByteLanguageModelTrainerNamedParameters makes a SmallByteLanguageModelTrainer with parameters given as named arrays (Python's dict form), delivered to load_parameters in the same construction call; the core checks both, in Python's words.
 func NewSmallByteLanguageModelTrainerNamedParameters(named map[string]Array, dataSchedule string, opts ...Option) (*SmallByteLanguageModelTrainer, error) {
 	arrs_, keys_ := namedArrays(named)
-	m_, err_ := newModelBlock("SmallByteLanguageModelTrainer", append([]Option{With("parameters", namedCounts(named)), SmallByteLanguageModelTrainerDataSchedule(dataSchedule)}, opts...), keys_, arrs_, nil)
+	m_, err_ := newModelBlock("SmallByteLanguageModelTrainer", append([]Option{SmallByteLanguageModelTrainerDataSchedule(dataSchedule)}, opts...), keys_, arrs_, nil)
 	if err_ != nil {
 		return nil, err_
 	}
@@ -26740,7 +26718,7 @@ func (e *SmallByteLanguageModelTrainer) Clone() (*SmallByteLanguageModelTrainer,
 
 // SmallByteLanguageModelTrainerParameters sets parameters (array|dict: give a Value; an array is lent to the model, never copied): Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Required.
 func SmallByteLanguageModelTrainerParameters(v Value) Option {
-	return With("parameters", LentValue(v))
+	return With("parameters", v)
 }
 
 // SmallByteLanguageModelTrainerDataSchedule sets data_schedule: The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256. Required.
@@ -27014,7 +26992,7 @@ func NewLanguageModelTrainer(parameters Value, dataSchedule string, opts ...Opti
 // NewLanguageModelTrainerNamedParameters makes a LanguageModelTrainer with parameters given as named arrays (Python's dict form), delivered to load_parameters in the same construction call; the core checks both, in Python's words.
 func NewLanguageModelTrainerNamedParameters(named map[string]Array, dataSchedule string, opts ...Option) (*LanguageModelTrainer, error) {
 	arrs_, keys_ := namedArrays(named)
-	m_, err_ := newModelBlock("LanguageModelTrainer", append([]Option{With("parameters", namedCounts(named)), LanguageModelTrainerDataSchedule(dataSchedule)}, opts...), keys_, arrs_, nil)
+	m_, err_ := newModelBlock("LanguageModelTrainer", append([]Option{LanguageModelTrainerDataSchedule(dataSchedule)}, opts...), keys_, arrs_, nil)
 	if err_ != nil {
 		return nil, err_
 	}
@@ -27043,7 +27021,7 @@ func (e *LanguageModelTrainer) Clone() (*LanguageModelTrainer, error) {
 
 // LanguageModelTrainerParameters sets parameters (array|dict: give a Value; an array is lent to the model, never copied): Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Required.
 func LanguageModelTrainerParameters(v Value) Option {
-	return With("parameters", LentValue(v))
+	return With("parameters", v)
 }
 
 // LanguageModelTrainerDataSchedule sets data_schedule: The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256. Required.
@@ -27317,7 +27295,7 @@ func NewLanguageModelInference(parameters Value, opts ...Option) (*LanguageModel
 // NewLanguageModelInferenceNamedParameters makes a LanguageModelInference with parameters given as named arrays (Python's dict form), delivered to load_parameters in the same construction call; the core checks both, in Python's words.
 func NewLanguageModelInferenceNamedParameters(named map[string]Array, opts ...Option) (*LanguageModelInference, error) {
 	arrs_, keys_ := namedArrays(named)
-	m_, err_ := newModelBlock("LanguageModelInference", append([]Option{With("parameters", namedCounts(named))}, opts...), keys_, arrs_, nil)
+	m_, err_ := newModelBlock("LanguageModelInference", append([]Option{}, opts...), keys_, arrs_, nil)
 	if err_ != nil {
 		return nil, err_
 	}
@@ -27346,7 +27324,7 @@ func (e *LanguageModelInference) Clone() (*LanguageModelInference, error) {
 
 // LanguageModelInferenceParameters sets parameters (array|dict: give a Value; an array is lent to the model, never copied): Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. Required.
 func LanguageModelInferenceParameters(v Value) Option {
-	return With("parameters", LentValue(v))
+	return With("parameters", v)
 }
 
 // LanguageModelInferenceShape sets shape: Model dimensions; None uses the defaults. Default: None.
@@ -31177,9 +31155,9 @@ func (e *UMAP) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-// Graph returns the fitted attribute graph_: The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data).
-func (e *UMAP) Graph() ([]float32, error) {
-	return attributeVector[float32](e.base(), "graph_")
+// Graph returns the fitted attribute graph_: The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *UMAP) Graph() (Output, error) {
+	return attributeNested(e.base(), "graph_")
 }
 
 var uMAPInfo = &estimatorInfo{name: "UMAP", fit: uMAPFitMethod, methods: []*methodInfo{uMAPFitMethod, uMAPFitTransformMethod, uMAPTransformMethod, uMAPGetFeatureNamesOutMethod}, attributes: []string{"embedding_", "_raw_data", "a_", "b_", "_n_neighbors", "n_features_in_", "input_copied_", "graph_"}}
@@ -32892,19 +32870,19 @@ func (e *MLPRegressor) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Loss of every epoch. Python's list of float64.
-func (e *MLPRegressor) LossCurve() ([]float64, error) {
-	return attributeItems[float64](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Loss of every epoch. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MLPRegressor) LossCurve() (Output, error) {
+	return attributeNested(e.base(), "loss_curve_")
 }
 
-// Coefs returns the fitted attribute coefs_: Weight matrix of each layer, (n_in, n_out).
-func (e *MLPRegressor) Coefs() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "coefs_")
+// Coefs returns the fitted attribute coefs_: Weight matrix of each layer, (n_in, n_out). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MLPRegressor) Coefs() (Output, error) {
+	return attributeNested(e.base(), "coefs_")
 }
 
-// Intercepts returns the fitted attribute intercepts_: Bias vector of each layer.
-func (e *MLPRegressor) Intercepts() ([]float32, error) {
-	return attributeVector[float32](e.base(), "intercepts_")
+// Intercepts returns the fitted attribute intercepts_: Bias vector of each layer. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MLPRegressor) Intercepts() (Output, error) {
+	return attributeNested(e.base(), "intercepts_")
 }
 
 // NLayers returns the fitted attribute n_layers_: Number of layers, input and output included.
@@ -32912,9 +32890,9 @@ func (e *MLPRegressor) NLayers() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_layers_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
-func (e *MLPRegressor) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MLPRegressor) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of outputs.
@@ -33176,19 +33154,19 @@ func (e *MLPClassifier) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Loss of every epoch. Python's list of float64.
-func (e *MLPClassifier) LossCurve() ([]float64, error) {
-	return attributeItems[float64](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Loss of every epoch. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MLPClassifier) LossCurve() (Output, error) {
+	return attributeNested(e.base(), "loss_curve_")
 }
 
-// Coefs returns the fitted attribute coefs_: Weight matrix of each layer, (n_in, n_out).
-func (e *MLPClassifier) Coefs() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "coefs_")
+// Coefs returns the fitted attribute coefs_: Weight matrix of each layer, (n_in, n_out). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MLPClassifier) Coefs() (Output, error) {
+	return attributeNested(e.base(), "coefs_")
 }
 
-// Intercepts returns the fitted attribute intercepts_: Bias vector of each layer.
-func (e *MLPClassifier) Intercepts() ([]float32, error) {
-	return attributeVector[float32](e.base(), "intercepts_")
+// Intercepts returns the fitted attribute intercepts_: Bias vector of each layer. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MLPClassifier) Intercepts() (Output, error) {
+	return attributeNested(e.base(), "intercepts_")
 }
 
 // NLayers returns the fitted attribute n_layers_: Number of layers, input and output included.
@@ -33196,9 +33174,9 @@ func (e *MLPClassifier) NLayers() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_layers_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
-func (e *MLPClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MLPClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of outputs.
@@ -34091,14 +34069,14 @@ func (e *CategoricalNB) ClassLogPrior() ([]float32, error) {
 	return attributeVector[float32](e.base(), "class_log_prior_")
 }
 
-// CategoryCount returns the fitted attribute category_count_: Per feature, the (n_classes, n_categories) category counts.
-func (e *CategoricalNB) CategoryCount() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "category_count_")
+// CategoryCount returns the fitted attribute category_count_: Per feature, the (n_classes, n_categories) category counts. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *CategoricalNB) CategoryCount() (Output, error) {
+	return attributeNested(e.base(), "category_count_")
 }
 
-// FeatureLogProb returns the fitted attribute feature_log_prob_: Per feature, the (n_classes, n_categories) smoothed log probabilities.
-func (e *CategoricalNB) FeatureLogProb() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "feature_log_prob_")
+// FeatureLogProb returns the fitted attribute feature_log_prob_: Per feature, the (n_classes, n_categories) smoothed log probabilities. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *CategoricalNB) FeatureLogProb() (Output, error) {
+	return attributeNested(e.base(), "feature_log_prob_")
 }
 
 // NCategories returns the fitted attribute n_categories_: Number of categories of each feature.
@@ -34486,23 +34464,12 @@ func (e *KNeighborsClassifier) PredictProba(x Array, opts ...CallOption) (*Matri
 	if err != nil {
 		return nil, err
 	}
-	if err := e.base().splitRefuse("n_classes_per_output_", "ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call PredictProbaOutputs"); err != nil {
-		return nil, err
-	}
 	return out.(*Matrix[float32]), nil
 }
 
 // PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
 func (e *KNeighborsClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float32], error) {
-	out, err := e.base().call(kNeighborsClassifierPredictProbaMethod, x, nil, opts)
-	if err != nil {
-		return nil, err
-	}
-	ks, err := e.base().splitCounts("n_classes_per_output_")
-	if err != nil {
-		return nil, err
-	}
-	return splitColumns(out.(*Matrix[float32]), ks, "n_classes_per_output_")
+	return callList[float32](e.base(), kNeighborsClassifierPredictProbaMethod, x, opts)
 }
 
 var kNeighborsClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -35169,23 +35136,12 @@ func (e *RadiusNeighborsClassifier) PredictProba(x Array, opts ...CallOption) (*
 	if err != nil {
 		return nil, err
 	}
-	if err := e.base().splitRefuse("n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call PredictProbaOutputs"); err != nil {
-		return nil, err
-	}
 	return out.(*Matrix[float32]), nil
 }
 
 // PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
 func (e *RadiusNeighborsClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float32], error) {
-	out, err := e.base().call(radiusNeighborsClassifierPredictProbaMethod, x, nil, opts)
-	if err != nil {
-		return nil, err
-	}
-	ks, err := e.base().splitCounts("n_classes_per_output_")
-	if err != nil {
-		return nil, err
-	}
-	return splitColumns(out.(*Matrix[float32]), ks, "n_classes_per_output_")
+	return callList[float32](e.base(), radiusNeighborsClassifierPredictProbaMethod, x, opts)
 }
 
 var radiusNeighborsClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -36717,9 +36673,9 @@ func (e *Mamba1Block) DInner() (int64, error) {
 	return attributeScalar[int64](e.base(), "d_inner")
 }
 
-// Weights returns the fitted attribute weights_: The block's weights in state_dict order, one array per item.
-func (e *Mamba1Block) Weights() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "weights_")
+// Weights returns the fitted attribute weights_: The block's weights in state_dict order, one array per item. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Mamba1Block) Weights() (Output, error) {
+	return attributeNested(e.base(), "weights_")
 }
 
 // DtRank returns the fitted attribute dt_rank: ceil(d_model / 16).
@@ -36895,9 +36851,9 @@ func (e *Mamba2Block) DModel() (int64, error) {
 	return attributeScalar[int64](e.base(), "d_model")
 }
 
-// Weights returns the fitted attribute weights_: The block's weights in state_dict order, one array per item.
-func (e *Mamba2Block) Weights() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "weights_")
+// Weights returns the fitted attribute weights_: The block's weights in state_dict order, one array per item. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Mamba2Block) Weights() (Output, error) {
+	return attributeNested(e.base(), "weights_")
 }
 
 // HLast returns the fitted attribute h_last_: The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state.
@@ -37075,9 +37031,9 @@ func (e *Mamba3Block) DModel() (int64, error) {
 	return attributeScalar[int64](e.base(), "d_model")
 }
 
-// Weights returns the fitted attribute weights_: The block's weights in state_dict order, one array per item.
-func (e *Mamba3Block) Weights() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "weights_")
+// Weights returns the fitted attribute weights_: The block's weights in state_dict order, one array per item. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Mamba3Block) Weights() (Output, error) {
+	return attributeNested(e.base(), "weights_")
 }
 
 // HLast returns the fitted attribute h_last_: Report: (B, H, 64, 128).
@@ -37388,9 +37344,9 @@ func (e *TransformerBlock) HeadDim() (int64, error) {
 	return attributeScalar[int64](e.base(), "head_dim_")
 }
 
-// Weights returns the fitted attribute weights_: The block's weights in state_dict order, one array per item (empty for an unused optional weight).
-func (e *TransformerBlock) Weights() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "weights_")
+// Weights returns the fitted attribute weights_: The block's weights in state_dict order, one array per item (empty for an unused optional weight). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *TransformerBlock) Weights() (Output, error) {
+	return attributeNested(e.base(), "weights_")
 }
 
 // Intermediate returns the fitted attribute intermediate: MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated).
@@ -38523,24 +38479,24 @@ func (e *Conv2d) Groups() (float64, error) {
 	return attributeScalar[float64](e.base(), "groups")
 }
 
-// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width). Python's tuple of int64.
-func (e *Conv2d) KernelSize() ([]int64, error) {
-	return attributeItems[int64](e.base(), "kernel_size")
+// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Conv2d) KernelSize() (Output, error) {
+	return attributeNested(e.base(), "kernel_size")
 }
 
-// Stride returns the fitted attribute stride: The step between windows as a pair. Python's tuple of int64.
-func (e *Conv2d) Stride() ([]int64, error) {
-	return attributeItems[int64](e.base(), "stride")
+// Stride returns the fitted attribute stride: The step between windows as a pair. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Conv2d) Stride() (Output, error) {
+	return attributeNested(e.base(), "stride")
 }
 
-// Dilation returns the fitted attribute dilation: The spacing between kernel taps as a pair. Python's tuple of int64.
-func (e *Conv2d) Dilation() ([]int64, error) {
-	return attributeItems[int64](e.base(), "dilation")
+// Dilation returns the fitted attribute dilation: The spacing between kernel taps as a pair. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Conv2d) Dilation() (Output, error) {
+	return attributeNested(e.base(), "dilation")
 }
 
-// Padding returns the fitted attribute padding: The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given. Python's tuple of int64.
-func (e *Conv2d) Padding() ([]int64, error) {
-	return attributeItems[int64](e.base(), "padding")
+// Padding returns the fitted attribute padding: The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Conv2d) Padding() (Output, error) {
+	return attributeNested(e.base(), "padding")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Features of the rows fit saw.
@@ -38861,24 +38817,24 @@ func (e *Conv1d) Groups() (float64, error) {
 	return attributeScalar[float64](e.base(), "groups")
 }
 
-// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length). Python's tuple of int64.
-func (e *Conv1d) KernelSize() ([]int64, error) {
-	return attributeItems[int64](e.base(), "kernel_size")
+// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Conv1d) KernelSize() (Output, error) {
+	return attributeNested(e.base(), "kernel_size")
 }
 
-// Stride returns the fitted attribute stride: The step between windows as the pair (1, step). Python's tuple of int64.
-func (e *Conv1d) Stride() ([]int64, error) {
-	return attributeItems[int64](e.base(), "stride")
+// Stride returns the fitted attribute stride: The step between windows as the pair (1, step). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Conv1d) Stride() (Output, error) {
+	return attributeNested(e.base(), "stride")
 }
 
-// Dilation returns the fitted attribute dilation: The spacing between kernel taps as the pair (1, spacing). Python's tuple of int64.
-func (e *Conv1d) Dilation() ([]int64, error) {
-	return attributeItems[int64](e.base(), "dilation")
+// Dilation returns the fitted attribute dilation: The spacing between kernel taps as the pair (1, spacing). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Conv1d) Dilation() (Output, error) {
+	return attributeNested(e.base(), "dilation")
 }
 
-// Padding returns the fitted attribute padding: The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given. Python's tuple of int64.
-func (e *Conv1d) Padding() ([]int64, error) {
-	return attributeItems[int64](e.base(), "padding")
+// Padding returns the fitted attribute padding: The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Conv1d) Padding() (Output, error) {
+	return attributeNested(e.base(), "padding")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Features of the rows fit saw.
@@ -39059,24 +39015,24 @@ func (e *MaxPool2d) Indices() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "indices_")
 }
 
-// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width). Python's tuple of int64.
-func (e *MaxPool2d) KernelSize() ([]int64, error) {
-	return attributeItems[int64](e.base(), "kernel_size")
+// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MaxPool2d) KernelSize() (Output, error) {
+	return attributeNested(e.base(), "kernel_size")
 }
 
-// Stride returns the fitted attribute stride: The step between windows as a pair (kernel_size when None was given). Python's tuple of int64.
-func (e *MaxPool2d) Stride() ([]int64, error) {
-	return attributeItems[int64](e.base(), "stride")
+// Stride returns the fitted attribute stride: The step between windows as a pair (kernel_size when None was given). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MaxPool2d) Stride() (Output, error) {
+	return attributeNested(e.base(), "stride")
 }
 
-// Padding returns the fitted attribute padding: The padding as a pair. Python's tuple of int64.
-func (e *MaxPool2d) Padding() ([]int64, error) {
-	return attributeItems[int64](e.base(), "padding")
+// Padding returns the fitted attribute padding: The padding as a pair. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MaxPool2d) Padding() (Output, error) {
+	return attributeNested(e.base(), "padding")
 }
 
-// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair. Python's tuple of int64.
-func (e *MaxPool2d) Dilation() ([]int64, error) {
-	return attributeItems[int64](e.base(), "dilation")
+// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MaxPool2d) Dilation() (Output, error) {
+	return attributeNested(e.base(), "dilation")
 }
 
 var maxPool2dInfo = &estimatorInfo{name: "MaxPool2d", fit: maxPool2dFitMethod, methods: []*methodInfo{maxPool2dForwardMethod, maxPool2dBackwardMethod, maxPool2dTransformMethod, maxPool2dFitMethod, maxPool2dSetIndicesMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
@@ -39243,24 +39199,24 @@ func (e *AvgPool2d) Fit(x Array, y Array, opts ...CallOption) (*AvgPool2d, error
 	return e, nil
 }
 
-// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width). Python's tuple of int64.
-func (e *AvgPool2d) KernelSize() ([]int64, error) {
-	return attributeItems[int64](e.base(), "kernel_size")
+// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AvgPool2d) KernelSize() (Output, error) {
+	return attributeNested(e.base(), "kernel_size")
 }
 
-// Stride returns the fitted attribute stride: The step between windows as a pair (kernel_size when None was given). Python's tuple of int64.
-func (e *AvgPool2d) Stride() ([]int64, error) {
-	return attributeItems[int64](e.base(), "stride")
+// Stride returns the fitted attribute stride: The step between windows as a pair (kernel_size when None was given). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AvgPool2d) Stride() (Output, error) {
+	return attributeNested(e.base(), "stride")
 }
 
-// Padding returns the fitted attribute padding: The padding as a pair. Python's tuple of int64.
-func (e *AvgPool2d) Padding() ([]int64, error) {
-	return attributeItems[int64](e.base(), "padding")
+// Padding returns the fitted attribute padding: The padding as a pair. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AvgPool2d) Padding() (Output, error) {
+	return attributeNested(e.base(), "padding")
 }
 
-// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair (1, 1). Python's tuple of int64.
-func (e *AvgPool2d) Dilation() ([]int64, error) {
-	return attributeItems[int64](e.base(), "dilation")
+// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair (1, 1). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AvgPool2d) Dilation() (Output, error) {
+	return attributeNested(e.base(), "dilation")
 }
 
 var avgPool2dInfo = &estimatorInfo{name: "AvgPool2d", fit: avgPool2dFitMethod, methods: []*methodInfo{avgPool2dForwardMethod, avgPool2dBackwardMethod, avgPool2dTransformMethod, avgPool2dFitMethod}, attributes: []string{"kernel_size", "stride", "padding", "dilation"}}
@@ -39431,24 +39387,24 @@ func (e *MaxPool1d) Indices() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "indices_")
 }
 
-// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length). Python's tuple of int64.
-func (e *MaxPool1d) KernelSize() ([]int64, error) {
-	return attributeItems[int64](e.base(), "kernel_size")
+// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MaxPool1d) KernelSize() (Output, error) {
+	return attributeNested(e.base(), "kernel_size")
 }
 
-// Stride returns the fitted attribute stride: The step between windows as the pair (1, step). Python's tuple of int64.
-func (e *MaxPool1d) Stride() ([]int64, error) {
-	return attributeItems[int64](e.base(), "stride")
+// Stride returns the fitted attribute stride: The step between windows as the pair (1, step). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MaxPool1d) Stride() (Output, error) {
+	return attributeNested(e.base(), "stride")
 }
 
-// Padding returns the fitted attribute padding: The padding as the pair (0, length). Python's tuple of int64.
-func (e *MaxPool1d) Padding() ([]int64, error) {
-	return attributeItems[int64](e.base(), "padding")
+// Padding returns the fitted attribute padding: The padding as the pair (0, length). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MaxPool1d) Padding() (Output, error) {
+	return attributeNested(e.base(), "padding")
 }
 
-// Dilation returns the fitted attribute dilation: The spacing between window taps as the pair (1, spacing). Python's tuple of int64.
-func (e *MaxPool1d) Dilation() ([]int64, error) {
-	return attributeItems[int64](e.base(), "dilation")
+// Dilation returns the fitted attribute dilation: The spacing between window taps as the pair (1, spacing). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MaxPool1d) Dilation() (Output, error) {
+	return attributeNested(e.base(), "dilation")
 }
 
 var maxPool1dInfo = &estimatorInfo{name: "MaxPool1d", fit: maxPool1dFitMethod, methods: []*methodInfo{maxPool1dForwardMethod, maxPool1dBackwardMethod, maxPool1dTransformMethod, maxPool1dFitMethod, maxPool1dSetIndicesMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
@@ -39605,24 +39561,24 @@ func (e *AvgPool1d) Fit(x Array, y Array, opts ...CallOption) (*AvgPool1d, error
 	return e, nil
 }
 
-// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length). Python's tuple of int64.
-func (e *AvgPool1d) KernelSize() ([]int64, error) {
-	return attributeItems[int64](e.base(), "kernel_size")
+// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AvgPool1d) KernelSize() (Output, error) {
+	return attributeNested(e.base(), "kernel_size")
 }
 
-// Stride returns the fitted attribute stride: The step between windows as the pair (1, step). Python's tuple of int64.
-func (e *AvgPool1d) Stride() ([]int64, error) {
-	return attributeItems[int64](e.base(), "stride")
+// Stride returns the fitted attribute stride: The step between windows as the pair (1, step). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AvgPool1d) Stride() (Output, error) {
+	return attributeNested(e.base(), "stride")
 }
 
-// Padding returns the fitted attribute padding: The padding as the pair (0, length). Python's tuple of int64.
-func (e *AvgPool1d) Padding() ([]int64, error) {
-	return attributeItems[int64](e.base(), "padding")
+// Padding returns the fitted attribute padding: The padding as the pair (0, length). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AvgPool1d) Padding() (Output, error) {
+	return attributeNested(e.base(), "padding")
 }
 
-// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair (1, 1). Python's tuple of int64.
-func (e *AvgPool1d) Dilation() ([]int64, error) {
-	return attributeItems[int64](e.base(), "dilation")
+// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair (1, 1). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AvgPool1d) Dilation() (Output, error) {
+	return attributeNested(e.base(), "dilation")
 }
 
 var avgPool1dInfo = &estimatorInfo{name: "AvgPool1d", fit: avgPool1dFitMethod, methods: []*methodInfo{avgPool1dForwardMethod, avgPool1dBackwardMethod, avgPool1dTransformMethod, avgPool1dFitMethod}, attributes: []string{"kernel_size", "stride", "padding", "dilation"}}
@@ -45059,9 +45015,9 @@ func (e *RMSprop) SquareAvg() ([]float32, error) {
 	return attributeVector[float32](e.base(), "square_avg")
 }
 
-// State returns the fitted attribute state: The state buffers, synchronized from the device.
-func (e *RMSprop) State() ([]float32, error) {
-	return attributeVector[float32](e.base(), "state")
+// State returns the fitted attribute state: The state buffers, synchronized from the device. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RMSprop) State() (Output, error) {
+	return attributeNested(e.base(), "state")
 }
 
 // NTotal returns the fitted attribute n_total: Floats over all parameters.
@@ -45377,9 +45333,9 @@ func (e *Adagrad) Sum() ([]float32, error) {
 	return attributeVector[float32](e.base(), "sum")
 }
 
-// State returns the fitted attribute state: The state buffers.
-func (e *Adagrad) State() ([]float32, error) {
-	return attributeVector[float32](e.base(), "state")
+// State returns the fitted attribute state: The state buffers. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Adagrad) State() (Output, error) {
+	return attributeNested(e.base(), "state")
 }
 
 var adagradInfo = &estimatorInfo{name: "Adagrad", fit: nil, methods: []*methodInfo{adagradBindParamsMethod, adagradStepMethod, adagradStateDictMethod, adagradLoadStateDictMethod, adagradSetLrMethod, adagradSetLrScheduleMethod, adagradSetTMethod, adagradSetStateMethod, adagradStepAllReduceMethod, adagradJoinMethod, adagradLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "sum", "state", "lr_schedule"}}
@@ -45680,9 +45636,9 @@ func (e *Lion) ExpAvg() ([]float32, error) {
 	return attributeVector[float32](e.base(), "exp_avg")
 }
 
-// State returns the fitted attribute state: The state buffers.
-func (e *Lion) State() ([]float32, error) {
-	return attributeVector[float32](e.base(), "state")
+// State returns the fitted attribute state: The state buffers. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Lion) State() (Output, error) {
+	return attributeNested(e.base(), "state")
 }
 
 var lionInfo = &estimatorInfo{name: "Lion", fit: nil, methods: []*methodInfo{lionBindParamsMethod, lionStepMethod, lionStateDictMethod, lionLoadStateDictMethod, lionSetLrMethod, lionSetLrScheduleMethod, lionSetTMethod, lionSetStateMethod, lionStepAllReduceMethod, lionJoinMethod, lionLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "exp_avg", "state", "lr_schedule"}}
@@ -45972,9 +45928,9 @@ func (e *Adafactor) StepState() ([]float32, error) {
 	return attributeVector[float32](e.base(), "step_state_")
 }
 
-// State returns the fitted attribute state: Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector.
-func (e *Adafactor) State() ([]float32, error) {
-	return attributeVector[float32](e.base(), "state")
+// State returns the fitted attribute state: Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Adafactor) State() (Output, error) {
+	return attributeNested(e.base(), "state")
 }
 
 var adafactorInfo = &estimatorInfo{name: "Adafactor", fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorSetLrMethod, adafactorSetLrScheduleMethod, adafactorSetTMethod, adafactorStateDictMethod, adafactorStateItemsMethod, adafactorStepAllReduceMethod, adafactorJoinMethod, adafactorLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state", "lr_schedule"}}
@@ -46324,9 +46280,9 @@ func (e *LAMB) Flags() (int64, error) {
 	return attributeScalar[int64](e.base(), "flags")
 }
 
-// State returns the fitted attribute state: The state buffers.
-func (e *LAMB) State() ([]float32, error) {
-	return attributeVector[float32](e.base(), "state")
+// State returns the fitted attribute state: The state buffers. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *LAMB) State() (Output, error) {
+	return attributeNested(e.base(), "state")
 }
 
 var lAMBInfo = &estimatorInfo{name: "LAMB", fit: nil, methods: []*methodInfo{lAMBBindParamsMethod, lAMBStepMethod, lAMBStateDictMethod, lAMBLoadStateDictMethod, lAMBSetLrMethod, lAMBSetLrScheduleMethod, lAMBSetTMethod, lAMBSetFlagsMethod, lAMBSetStateMethod, lAMBStepAllReduceMethod, lAMBJoinMethod, lAMBLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "flags", "state", "lr_schedule"}}
@@ -46627,9 +46583,9 @@ func (e *Adamax) StepState() ([]float32, error) {
 	return attributeVector[float32](e.base(), "step_state_")
 }
 
-// State returns the fitted attribute state: The state buffers.
-func (e *Adamax) State() ([]float32, error) {
-	return attributeVector[float32](e.base(), "state")
+// State returns the fitted attribute state: The state buffers. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Adamax) State() (Output, error) {
+	return attributeNested(e.base(), "state")
 }
 
 var adamaxInfo = &estimatorInfo{name: "Adamax", fit: nil, methods: []*methodInfo{adamaxBindParamsMethod, adamaxStepMethod, adamaxStateDictMethod, adamaxLoadStateDictMethod, adamaxSetLrMethod, adamaxSetLrScheduleMethod, adamaxSetTMethod, adamaxSetStateMethod, adamaxStepAllReduceMethod, adamaxJoinMethod, adamaxLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state", "lr_schedule"}}
@@ -46940,9 +46896,9 @@ func (e *NAdam) StepState() ([]float32, error) {
 	return attributeVector[float32](e.base(), "step_state_")
 }
 
-// State returns the fitted attribute state: The state buffers.
-func (e *NAdam) State() ([]float32, error) {
-	return attributeVector[float32](e.base(), "state")
+// State returns the fitted attribute state: The state buffers. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *NAdam) State() (Output, error) {
+	return attributeNested(e.base(), "state")
 }
 
 var nAdamInfo = &estimatorInfo{name: "NAdam", fit: nil, methods: []*methodInfo{nAdamBindParamsMethod, nAdamStepMethod, nAdamStateDictMethod, nAdamLoadStateDictMethod, nAdamSetLrMethod, nAdamSetLrScheduleMethod, nAdamSetTMethod, nAdamSetStateMethod, nAdamStepAllReduceMethod, nAdamJoinMethod, nAdamLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state", "lr_schedule"}}
@@ -49763,9 +49719,9 @@ func (e *Sequential) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs the last fit ran and the milliseconds of its epoch loop. Python's tuple, its items int / float (int64 / float64).
-func (e *Sequential) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The epochs the last fit ran and the milliseconds of its epoch loop. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Sequential) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NIter returns the fitted attribute n_iter_: Number of epochs run.
@@ -58394,9 +58350,9 @@ func (e *Program) GraphSignature() ([]int64, error) {
 	return attributeVector[int64](e.base(), "_graph_signature")
 }
 
-// Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order.
-func (e *Program) Parameters() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "_parameters")
+// Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Program) Parameters() (Output, error) {
+	return attributeNested(e.base(), "_parameters")
 }
 
 var programInfo = &estimatorInfo{name: "Program", fit: programFitMethod, methods: []*methodInfo{programRunMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programFreeMethod, programDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
@@ -59183,9 +59139,9 @@ func (e *ImportedProgram) GraphSignature() ([]int64, error) {
 	return attributeVector[int64](e.base(), "_graph_signature")
 }
 
-// Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order.
-func (e *ImportedProgram) Parameters() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "_parameters")
+// Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *ImportedProgram) Parameters() (Output, error) {
+	return attributeNested(e.base(), "_parameters")
 }
 
 var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", fit: importedProgramFitMethod, methods: []*methodInfo{importedProgramRunMethod, importedProgramRunTorchMethod, importedProgramFreeMethod, importedProgramIoMethod, importedProgramInspectMethod, importedProgramProfileMethod, importedProgramRunIfMethod, importedProgramRunDynamicMethod, importedProgramVjpIfMethod, importedProgramVjpWhileMethod, importedProgramWhileLoopMethod, importedProgramDecodeMethod, importedProgramFitMethod, importedProgramFitIfMethod, importedProgramPartitionMethod, importedProgramDistributeMethod, importedProgramSaveControlMethod, importedProgramSaveTrainingMethod, importedProgramDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
@@ -59511,19 +59467,19 @@ func (e *DistributedProgram) TrainCounters() ([]int64, error) {
 	return attributeVector[int64](e.base(), "_train_counters")
 }
 
-// Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order.
-func (e *DistributedProgram) Parameters() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "_parameters")
+// Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *DistributedProgram) Parameters() (Output, error) {
+	return attributeNested(e.base(), "_parameters")
 }
 
-// FirstMoments returns the fitted attribute _first_moments: The optimizer's first moment of each parameter.
-func (e *DistributedProgram) FirstMoments() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "_first_moments")
+// FirstMoments returns the fitted attribute _first_moments: The optimizer's first moment of each parameter. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *DistributedProgram) FirstMoments() (Output, error) {
+	return attributeNested(e.base(), "_first_moments")
 }
 
-// SecondMoments returns the fitted attribute _second_moments: The optimizer's second moment of each parameter.
-func (e *DistributedProgram) SecondMoments() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "_second_moments")
+// SecondMoments returns the fitted attribute _second_moments: The optimizer's second moment of each parameter. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *DistributedProgram) SecondMoments() (Output, error) {
+	return attributeNested(e.base(), "_second_moments")
 }
 
 var distributedProgramInfo = &estimatorInfo{name: "DistributedProgram", fit: distributedProgramFitMethod, methods: []*methodInfo{distributedProgramFitMethod, distributedProgramRunMethod, distributedProgramStateMethod, distributedProgramJoinMethod, distributedProgramLeaveMethod, distributedProgramResidencyMethod}, attributes: []string{"_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_optimizer_ints", "_optimizer_floats", "_train_counters", "_parameters", "_first_moments", "_second_moments"}}
@@ -59715,19 +59671,19 @@ func (e *PartitionedProgram) TrainCounters() ([]int64, error) {
 	return attributeVector[int64](e.base(), "_train_counters")
 }
 
-// Parameters returns the fitted attribute _parameters: The values of the program's parameters, in plan order.
-func (e *PartitionedProgram) Parameters() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "_parameters")
+// Parameters returns the fitted attribute _parameters: The values of the program's parameters, in plan order. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *PartitionedProgram) Parameters() (Output, error) {
+	return attributeNested(e.base(), "_parameters")
 }
 
-// FirstMoments returns the fitted attribute _first_moments: The optimizer's first moment of each parameter.
-func (e *PartitionedProgram) FirstMoments() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "_first_moments")
+// FirstMoments returns the fitted attribute _first_moments: The optimizer's first moment of each parameter. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *PartitionedProgram) FirstMoments() (Output, error) {
+	return attributeNested(e.base(), "_first_moments")
 }
 
-// SecondMoments returns the fitted attribute _second_moments: The optimizer's second moment of each parameter.
-func (e *PartitionedProgram) SecondMoments() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "_second_moments")
+// SecondMoments returns the fitted attribute _second_moments: The optimizer's second moment of each parameter. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *PartitionedProgram) SecondMoments() (Output, error) {
+	return attributeNested(e.base(), "_second_moments")
 }
 
 var partitionedProgramInfo = &estimatorInfo{name: "PartitionedProgram", fit: partitionedProgramFitMethod, methods: []*methodInfo{partitionedProgramFitMethod, partitionedProgramRunMethod, partitionedProgramStateMethod, partitionedProgramResidencyMethod, partitionedProgramProfileMethod}, attributes: []string{"_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_optimizer_ints", "_optimizer_floats", "_train_counters", "_parameters", "_first_moments", "_second_moments"}}
@@ -62454,9 +62410,9 @@ func (e *KBinsDiscretizer) NBins() ([]int64, error) {
 	return attributeVector[int64](e.base(), "n_bins_")
 }
 
-// BinEdges returns the fitted attribute bin_edges_: Edges of each column's bins: one array per column.
-func (e *KBinsDiscretizer) BinEdges() ([]float32, error) {
-	return attributeVector[float32](e.base(), "bin_edges_")
+// BinEdges returns the fitted attribute bin_edges_: Edges of each column's bins: one array per column. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *KBinsDiscretizer) BinEdges() (Output, error) {
+	return attributeNested(e.base(), "bin_edges_")
 }
 
 var kBinsDiscretizerInfo = &estimatorInfo{name: "KBinsDiscretizer", fit: kBinsDiscretizerFitMethod, methods: []*methodInfo{kBinsDiscretizerFitMethod, kBinsDiscretizerTransformMethod, kBinsDiscretizerFitTransformMethod, kBinsDiscretizerInverseTransformMethod, kBinsDiscretizerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "n_bins_", "bin_edges_"}}
@@ -62609,9 +62565,9 @@ func (e *SplineTransformer) NFeaturesOut() (float64, error) {
 	return attributeScalar[float64](e.base(), "n_features_out_")
 }
 
-// Bsplines returns the fitted attribute bsplines_: Per feature, the full knot vector of its splines (scikit-learn stores `BSpline` objects here).
-func (e *SplineTransformer) Bsplines() ([]float32, error) {
-	return attributeVector[float32](e.base(), "bsplines_")
+// Bsplines returns the fitted attribute bsplines_: Per feature, the full knot vector of its splines (scikit-learn stores `BSpline` objects here). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *SplineTransformer) Bsplines() (Output, error) {
+	return attributeNested(e.base(), "bsplines_")
 }
 
 var splineTransformerInfo = &estimatorInfo{name: "SplineTransformer", fit: splineTransformerFitMethod, methods: []*methodInfo{splineTransformerFitMethod, splineTransformerTransformMethod, splineTransformerFitTransformMethod, splineTransformerGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "n_features_out_", "bsplines_"}}
@@ -62780,9 +62736,9 @@ func (e *OrdinalEncoder) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// Categories returns the fitted attribute categories_: Sorted categories of each column, float32, NaN last when present.
-func (e *OrdinalEncoder) Categories() ([]float32, error) {
-	return attributeVector[float32](e.base(), "categories_")
+// Categories returns the fitted attribute categories_: Sorted categories of each column, float32, NaN last when present. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *OrdinalEncoder) Categories() (Output, error) {
+	return attributeNested(e.base(), "categories_")
 }
 
 // InfrequentGroups returns the fitted attribute infrequent_groups_: The infrequent grouping of each column's categories, flat.
@@ -62961,9 +62917,9 @@ func (e *OneHotEncoder) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// Categories returns the fitted attribute categories_: Sorted categories of each column, float32, NaN last when present.
-func (e *OneHotEncoder) Categories() ([]float32, error) {
-	return attributeVector[float32](e.base(), "categories_")
+// Categories returns the fitted attribute categories_: Sorted categories of each column, float32, NaN last when present. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *OneHotEncoder) Categories() (Output, error) {
+	return attributeNested(e.base(), "categories_")
 }
 
 // DropIdx returns the fitted attribute drop_idx_: Index into `categories_[j]` of the dropped category of each column (None for no drop). An entry Python holds as None is nil; an attribute that is None is nil.
@@ -63131,14 +63087,14 @@ func (e *TargetEncoder) TargetMean() ([]float32, error) {
 	return attributeVector[float32](e.base(), "target_mean_")
 }
 
-// Categories returns the fitted attribute categories_: Sorted categories of each column, float32: one array per column.
-func (e *TargetEncoder) Categories() ([]float32, error) {
-	return attributeVector[float32](e.base(), "categories_")
+// Categories returns the fitted attribute categories_: Sorted categories of each column, float32: one array per column. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *TargetEncoder) Categories() (Output, error) {
+	return attributeNested(e.base(), "categories_")
 }
 
-// Encodings returns the fitted attribute encodings_: Per-column encoding of each category (times the number of classes for a multiclass target): one array per column.
-func (e *TargetEncoder) Encodings() ([]float32, error) {
-	return attributeVector[float32](e.base(), "encodings_")
+// Encodings returns the fitted attribute encodings_: Per-column encoding of each category (times the number of classes for a multiclass target): one array per column. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *TargetEncoder) Encodings() (Output, error) {
+	return attributeNested(e.base(), "encodings_")
 }
 
 var targetEncoderInfo = &estimatorInfo{name: "TargetEncoder", fit: targetEncoderFitMethod, methods: []*methodInfo{targetEncoderFitMethod, targetEncoderTransformMethod, targetEncoderFitTransformMethod, targetEncoderGetFeatureNamesOutMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "classes_", "target_type_", "target_mean_", "categories_", "encodings_"}}
@@ -65411,9 +65367,9 @@ func (e *MinMaxScaler) Min() ([]float32, error) {
 	return attributeVector[float32](e.base(), "min_")
 }
 
-// FeatureRange returns the fitted attribute feature_range_: `feature_range` as rounded to float32. Python's tuple of float64.
-func (e *MinMaxScaler) FeatureRange() ([]float64, error) {
-	return attributeItems[float64](e.base(), "feature_range_")
+// FeatureRange returns the fitted attribute feature_range_: `feature_range` as rounded to float32. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MinMaxScaler) FeatureRange() (Output, error) {
+	return attributeNested(e.base(), "feature_range_")
 }
 
 var minMaxScalerInfo = &estimatorInfo{name: "MinMaxScaler", fit: minMaxScalerFitMethod, methods: []*methodInfo{minMaxScalerFitMethod, minMaxScalerTransformMethod, minMaxScalerFitTransformMethod, minMaxScalerInverseTransformMethod, minMaxScalerPartialFitMethod, minMaxScalerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_samples_seen_", "data_min_", "data_max_", "data_range_", "scale_", "min_", "clip_", "feature_range_", "numeric_mode_"}}
@@ -67301,9 +67257,9 @@ func (e *LSTMRegressor) Params() ([]float32, error) {
 	return attributeVector[float32](e.base(), "params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list of float64.
-func (e *LSTMRegressor) LossCurve() ([]float64, error) {
-	return attributeItems[float64](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *LSTMRegressor) LossCurve() (Output, error) {
+	return attributeNested(e.base(), "loss_curve_")
 }
 
 // ValidationLoss returns the fitted attribute validation_loss_: With validation, the validation loss after every epoch.
@@ -67316,9 +67272,9 @@ func (e *LSTMRegressor) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
-func (e *LSTMRegressor) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *LSTMRegressor) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
@@ -67766,9 +67722,9 @@ func (e *LSTMClassifier) Params() ([]float32, error) {
 	return attributeVector[float32](e.base(), "params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list of float64.
-func (e *LSTMClassifier) LossCurve() ([]float64, error) {
-	return attributeItems[float64](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *LSTMClassifier) LossCurve() (Output, error) {
+	return attributeNested(e.base(), "loss_curve_")
 }
 
 // ValidationLoss returns the fitted attribute validation_loss_: With validation, the validation loss after every epoch.
@@ -67781,9 +67737,9 @@ func (e *LSTMClassifier) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
-func (e *LSTMClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *LSTMClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
@@ -68189,9 +68145,9 @@ func (e *GRURegressor) Params() ([]float32, error) {
 	return attributeVector[float32](e.base(), "params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list of float64.
-func (e *GRURegressor) LossCurve() ([]float64, error) {
-	return attributeItems[float64](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *GRURegressor) LossCurve() (Output, error) {
+	return attributeNested(e.base(), "loss_curve_")
 }
 
 // ValidationLoss returns the fitted attribute validation_loss_: With validation, the validation loss after every epoch.
@@ -68204,9 +68160,9 @@ func (e *GRURegressor) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
-func (e *GRURegressor) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *GRURegressor) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
@@ -68654,9 +68610,9 @@ func (e *GRUClassifier) Params() ([]float32, error) {
 	return attributeVector[float32](e.base(), "params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list of float64.
-func (e *GRUClassifier) LossCurve() ([]float64, error) {
-	return attributeItems[float64](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *GRUClassifier) LossCurve() (Output, error) {
+	return attributeNested(e.base(), "loss_curve_")
 }
 
 // ValidationLoss returns the fitted attribute validation_loss_: With validation, the validation loss after every epoch.
@@ -68669,9 +68625,9 @@ func (e *GRUClassifier) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
-func (e *GRUClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *GRUClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
@@ -69077,9 +69033,9 @@ func (e *RNNRegressor) Params() ([]float32, error) {
 	return attributeVector[float32](e.base(), "params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list of float64.
-func (e *RNNRegressor) LossCurve() ([]float64, error) {
-	return attributeItems[float64](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RNNRegressor) LossCurve() (Output, error) {
+	return attributeNested(e.base(), "loss_curve_")
 }
 
 // ValidationLoss returns the fitted attribute validation_loss_: With validation, the validation loss after every epoch.
@@ -69092,9 +69048,9 @@ func (e *RNNRegressor) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
-func (e *RNNRegressor) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RNNRegressor) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
@@ -69542,9 +69498,9 @@ func (e *RNNClassifier) Params() ([]float32, error) {
 	return attributeVector[float32](e.base(), "params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list of float64.
-func (e *RNNClassifier) LossCurve() ([]float64, error) {
-	return attributeItems[float64](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RNNClassifier) LossCurve() (Output, error) {
+	return attributeNested(e.base(), "loss_curve_")
 }
 
 // ValidationLoss returns the fitted attribute validation_loss_: With validation, the validation loss after every epoch.
@@ -69557,9 +69513,9 @@ func (e *RNNClassifier) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
-func (e *RNNClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RNNClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
@@ -69824,9 +69780,9 @@ func (e *SGDClassifier) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
-func (e *SGDClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *SGDClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
@@ -70058,9 +70014,9 @@ func (e *SGDRegressor) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
-func (e *SGDRegressor) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *SGDRegressor) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -70289,9 +70245,9 @@ func (e *Perceptron) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
-func (e *Perceptron) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Perceptron) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
@@ -70515,9 +70471,9 @@ func (e *PassiveAggressiveClassifier) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
-func (e *PassiveAggressiveClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *PassiveAggressiveClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
@@ -70724,9 +70680,9 @@ func (e *PassiveAggressiveRegressor) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
-func (e *PassiveAggressiveRegressor) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *PassiveAggressiveRegressor) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -70923,9 +70879,9 @@ func (e *SGDOneClassSVM) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
-func (e *SGDOneClassSVM) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *SGDOneClassSVM) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -72373,9 +72329,21 @@ func LeavePOutDeviceNone() Option {
 
 var leavePOutSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeavePOutSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
-func (e *LeavePOut) Split(x, y Array, opts ...CallOption) (Outputs, error) {
+// splitAll returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeavePOutSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LeavePOut) splitAll(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(leavePOutSplitMethod, x, y, opts)
+}
+
+// Split returns the Python method split lazily: a *Windows whose Next answers one window of at most 4096 splits read from the core at a time (split_window), its train / test lists nested.
+func (e *LeavePOut) Split(x Array, opts ...CallOption) (*Windows, error) {
+	n, err := e.base().callResult(leavePOutGetNSplitsMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return newWindows(func(start, count int64) (Outputs, error) {
+		w := append(append([]CallOption{}, opts...), Keyword("start", Int(start)), Keyword("count", Int(count)))
+		return e.base().callResult(leavePOutSplitWindowMethod, x, nil, w)
+	}, countOf(n, "n_splits"), 4096), nil
 }
 
 // LeavePOutSplitGroups sets groups (array|list|str|None: give a Value, such as Int, Float, Str, Dict or None): Ignored; accepted for scikit-learn compatibility. Default: None.
@@ -74589,9 +74557,9 @@ func (e *KaplanMeierFitter) NSamples() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_samples_")
 }
 
-// CiLabels returns the fitted attribute ci_labels_: The ci_labels passed to fit. Python's tuple of texts.
-func (e *KaplanMeierFitter) CiLabels() ([]string, error) {
-	return attributeTexts(e.base(), "ci_labels_")
+// CiLabels returns the fitted attribute ci_labels_: The ci_labels passed to fit. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *KaplanMeierFitter) CiLabels() (Output, error) {
+	return attributeNested(e.base(), "ci_labels_")
 }
 
 var kaplanMeierFitterInfo = &estimatorInfo{name: "KaplanMeierFitter", fit: kaplanMeierFitterFitMethod, methods: []*methodInfo{kaplanMeierFitterFitMethod, kaplanMeierFitterFitRightCensoringMethod, kaplanMeierFitterPredictMethod, kaplanMeierFitterSurvivalFunctionAtTimesMethod, kaplanMeierFitterCumulativeDensityAtTimesMethod, kaplanMeierFitterPercentileMethod, kaplanMeierFitterAtRiskCountsMethod}, attributes: []string{"timeline_", "timeline", "survival_function_", "cumulative_density_", "variance_", "confidence_interval_", "confidence_interval_survival_function_", "confidence_interval_cumulative_density_", "event_table_", "event_table", "median_confidence_interval_", "median_survival_time_", "alpha_", "n_samples_", "label_", "ci_labels_"}}
@@ -77206,23 +77174,12 @@ func (e *DecisionTreeClassifier) PredictProba(x Array, opts ...CallOption) (*Mat
 	if err != nil {
 		return nil, err
 	}
-	if err := e.base().splitRefuse("n_classes_per_output_", "ValueError: DecisionTreeClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call PredictProbaOutputs"); err != nil {
-		return nil, err
-	}
 	return out.(*Matrix[float32]), nil
 }
 
 // PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
 func (e *DecisionTreeClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float32], error) {
-	out, err := e.base().call(decisionTreeClassifierPredictProbaMethod, x, nil, opts)
-	if err != nil {
-		return nil, err
-	}
-	ks, err := e.base().splitCounts("n_classes_per_output_")
-	if err != nil {
-		return nil, err
-	}
-	return splitColumns(out.(*Matrix[float32]), ks, "n_classes_per_output_")
+	return callList[float32](e.base(), decisionTreeClassifierPredictProbaMethod, x, opts)
 }
 
 var decisionTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -77316,9 +77273,9 @@ func (e *DecisionTreeClassifier) NClassesPerOutput() ([]int64, error) {
 	return attributeVector[int64](e.base(), "n_classes_per_output_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *DecisionTreeClassifier) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *DecisionTreeClassifier) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: Impurity importances (a DecisionTree's fit does not compute them).
@@ -77600,9 +77557,9 @@ func (e *DecisionTreeRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *DecisionTreeRegressor) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *DecisionTreeRegressor) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: Impurity importances (a DecisionTree's fit does not compute them).
@@ -78190,9 +78147,9 @@ func (e *TSNE) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last. Python's tuple, its items int / float (int64 / float64).
-func (e *TSNE) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *TSNE) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -78452,9 +78409,9 @@ func (e *MiniBatchKMeans) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *MiniBatchKMeans) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *MiniBatchKMeans) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
@@ -79723,9 +79680,9 @@ func (e *Harmony) ClusterCenters() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "cluster_centers_")
 }
 
-// Objective returns the fitted attribute objective_: Objective after the initialization and after each round. Python's list of float64.
-func (e *Harmony) Objective() ([]float64, error) {
-	return attributeItems[float64](e.base(), "objective_")
+// Objective returns the fitted attribute objective_: Objective after the initialization and after each round. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Harmony) Objective() (Output, error) {
+	return attributeNested(e.base(), "objective_")
 }
 
 // NIter returns the fitted attribute n_iter_: Number of rounds run.
@@ -80719,9 +80676,9 @@ func (e *NMF) ReconstructionErr() (float64, error) {
 	return attributeScalar[float64](e.base(), "reconstruction_err_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *NMF) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *NMF) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -81297,9 +81254,9 @@ func (e *FastICA) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *FastICA) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *FastICA) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -81534,9 +81491,9 @@ func (e *FactorAnalysis) Loglike() ([]float64, error) {
 	return attributeVector[float64](e.base(), "loglike_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *FactorAnalysis) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *FactorAnalysis) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -84348,9 +84305,9 @@ func (e *AlternatingLeastSquares) TrainingLoss() ([]float64, error) {
 	return attributeVector[float64](e.base(), "training_loss_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took. Python's tuple, its items int / float (int64 / float64).
-func (e *AlternatingLeastSquares) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *AlternatingLeastSquares) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 var alternatingLeastSquaresInfo = &estimatorInfo{name: "AlternatingLeastSquares", fit: alternatingLeastSquaresFitMethod, methods: []*methodInfo{alternatingLeastSquaresFitMethod, alternatingLeastSquaresRecommendMethod, alternatingLeastSquaresSimilarItemsMethod}, attributes: []string{"user_factors", "user_factors_", "item_factors", "item_factors_", "training_loss_", "fit_loop_"}}
@@ -85528,9 +85485,9 @@ func (e *Lars) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// Active returns the fitted attribute active_: The active features, in the order the path took them. Python's list of int64.
-func (e *Lars) Active() ([]int64, error) {
-	return attributeItems[int64](e.base(), "active_")
+// Active returns the fitted attribute active_: The active features, in the order the path took them. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *Lars) Active() (Output, error) {
+	return attributeNested(e.base(), "active_")
 }
 
 var larsInfo = &estimatorInfo{name: "Lars", fit: larsFitMethod, methods: []*methodInfo{larsFitMethod, larsPredictMethod, larsScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "alpha_", "n_features_in_", "active_"}}
@@ -85712,9 +85669,9 @@ func (e *LassoLars) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// Active returns the fitted attribute active_: The active features, in the order the path took them. Python's list of int64.
-func (e *LassoLars) Active() ([]int64, error) {
-	return attributeItems[int64](e.base(), "active_")
+// Active returns the fitted attribute active_: The active features, in the order the path took them. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *LassoLars) Active() (Output, error) {
+	return attributeNested(e.base(), "active_")
 }
 
 var lassoLarsInfo = &estimatorInfo{name: "LassoLars", fit: lassoLarsFitMethod, methods: []*methodInfo{lassoLarsFitMethod, lassoLarsPredictMethod, lassoLarsScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "alpha_", "n_features_in_", "active_"}}
@@ -86856,9 +86813,9 @@ func (e *LogisticRegressionCV) Scores() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "scores_")
 }
 
-// Cs returns the fitted attribute Cs_: The grid of C values searched. Python's list of float64.
-func (e *LogisticRegressionCV) Cs() ([]float64, error) {
-	return attributeItems[float64](e.base(), "Cs_")
+// Cs returns the fitted attribute Cs_: The grid of C values searched. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *LogisticRegressionCV) Cs() (Output, error) {
+	return attributeNested(e.base(), "Cs_")
 }
 
 var logisticRegressionCVInfo = &estimatorInfo{name: "LogisticRegressionCV", fit: logisticRegressionCVFitMethod, methods: []*methodInfo{logisticRegressionCVFitMethod, logisticRegressionCVDecisionFunctionMethod, logisticRegressionCVPredictMethod, logisticRegressionCVPredictProbaMethod, logisticRegressionCVScoreMethod}, attributes: []string{"coef_", "intercept_", "C_", "n_iter_", "classes_", "n_features_in_", "scores_", "Cs_"}}
@@ -88384,9 +88341,9 @@ func (e *LabelPropagation) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The iterations run and the propagation loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
-func (e *LabelPropagation) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The iterations run and the propagation loop's milliseconds. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *LabelPropagation) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
@@ -88555,9 +88512,9 @@ func (e *LabelSpreading) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The iterations run and the propagation loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
-func (e *LabelSpreading) FitLoop() ([]any, error) {
-	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
+// FitLoop returns the fitted attribute fit_loop_: The iterations run and the propagation loop's milliseconds. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *LabelSpreading) FitLoop() (Output, error) {
+	return attributeNested(e.base(), "fit_loop_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
@@ -89843,7 +89800,7 @@ func SequentialLanguageModelConfig(v Value) Option {
 
 // SequentialLanguageModelParameters sets parameters (array|dict|None: give a Value; an array is lent to the model, never copied): Initial weights by registry name, or one flat registry vector; None draws them at the first fit. Default: None.
 func SequentialLanguageModelParameters(v Value) Option {
-	return With("parameters", LentValue(v))
+	return With("parameters", v)
 }
 
 // SequentialLanguageModelLr sets lr (int|float|bool|str|None|tuple|list: give a Value, such as Int, Float, Str, Dict or None): AdamW's learning rate. Default: 0.001.

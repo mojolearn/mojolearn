@@ -1483,8 +1483,7 @@ def nSamples_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "n_samp
 def label_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "label_" 0
 
 /-- The ci_labels passed to fit. (Python's `ci_labels_`, shape [c].) -/
-def ciLabels_ (m : KaplanMeierFitter) : IO Value := do
-  return Runtime.contain "tuple" #[] false (← Runtime.attr m.model "ci_labels_" 0)
+def ciLabels_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "ci_labels_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : KaplanMeierFitter) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2836,8 +2835,8 @@ def predict (m : DecisionTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) 
   Runtime.call m.model 1736 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
-def predictProba (m : DecisionTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.split m.model (← Runtime.call m.model 1737 "predict_proba" (Option.some X) Option.none Option.none kwargs) "n_classes_per_output_"
+def predictProba (m : DecisionTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1737 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : DecisionTreeClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2883,8 +2882,7 @@ def classes_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "cl
 def nClassesPerOutput_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n_classes_per_output_" 0
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : DecisionTreeClassifier) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
 def inferenceEngine_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "inference_engine_" 0
@@ -3034,8 +3032,7 @@ def _leaves (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "_lea
 def nFeaturesIn_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : DecisionTreeRegressor) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
 def inferenceEngine_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "inference_engine_" 0
@@ -3402,8 +3399,7 @@ def learningRate_ (m : TSNE) : IO Value := Runtime.attr m.model "learning_rate_"
 def nIter_ (m : TSNE) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : TSNE) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : TSNE) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : TSNE) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -3542,8 +3538,7 @@ def nSteps_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_steps_" 
 def nIter_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : MiniBatchKMeans) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -4145,8 +4140,7 @@ def covariances_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.mode
 def precisionsCholesky_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "precisions_cholesky_" 0
 
 /-- The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'. (Python's `weight_concentration_`, shape [2,k].) -/
-def weightConcentration_ (m : BayesianGaussianMixture) : IO Value := do
-  return ← Runtime.attr m.model "weight_concentration_" 0
+def weightConcentration_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "weight_concentration_" 0
 
 /-- Wishart degrees of freedom of each component (one value for 'tied'). (Python's `degrees_of_freedom_`, shape [k].) -/
 def degreesOfFreedom_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "degrees_of_freedom_" 0
@@ -4272,8 +4266,7 @@ def R_ (m : Harmony) : IO Value := Runtime.attr m.model "R_" 0
 def clusterCenters_ (m : Harmony) : IO Value := Runtime.attr m.model "cluster_centers_" 0
 
 /-- Objective after the initialization and after each round. (Python's `objective_`, shape [m].) -/
-def objective_ (m : Harmony) : IO Value := do
-  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "objective_" 0)
+def objective_ (m : Harmony) : IO Value := Runtime.attr m.model "objective_" 0
 
 /-- Number of rounds run. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : Harmony) : IO Value := Runtime.attr m.model "n_iter_" 0

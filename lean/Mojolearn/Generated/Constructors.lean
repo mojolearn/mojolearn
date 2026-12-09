@@ -617,7 +617,7 @@ def LanguageModelParams.toArgs (p : LanguageModelParams) : Array (String × Arg)
 
 /-- Build a decoder language model as a compiled Sequential. (Python's `Sequential.LanguageModel`; its parameters and `kwargs` by Python name.) -/
 def LanguageModel (p : LanguageModelParams := {}) (kwargs : Kwargs := #[]) : IO Sequential := do
-  return ⟨← Runtime.constructWith "LanguageModel" (Runtime.given p.toArgs kwargs) Option.none (#[]) .none "" 0 #["parameters"]⟩
+  return ⟨← Runtime.construct "LanguageModel" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 end Sequential
 

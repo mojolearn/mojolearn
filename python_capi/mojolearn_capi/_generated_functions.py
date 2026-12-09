@@ -8,7 +8,7 @@
 
 from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401
 from ._runtime import _pair_item  # noqa: F401
-from ._runtime import _digest_parts  # noqa: F401
+from ._runtime import _digest_tree  # noqa: F401
 from ._runtime import _class_for  # noqa: F401
 from ._runtime import _as_class  # noqa: F401
 from ._runtime import _part_of, _whole_of  # noqa: F401
@@ -1440,7 +1440,7 @@ def causal__compute_propensity_score(X, treatment, p_model=_FD_F_causal_compute_
 
 causal__compute_propensity_score.__name__ = causal__compute_propensity_score.__qualname__ = 'compute_propensity_score'
 
-_F_causal_trim_propensity = _Function('causal.trim_propensity', {'bounds': 'tuple|list|array|str|None'}, dtypes={'propensity': ('F64',)}, containers={'band': ('tuple', ('float',), False, None, 0)})
+_F_causal_trim_propensity = _Function('causal.trim_propensity', {'bounds': 'tuple|list|array|str|None'}, dtypes={'propensity': ('F64',)}, containers={'band': ('tuple', ('float',), False)})
 _FD_F_causal_trim_propensity = ('crump', [0.1, 0.9], None)
 
 
@@ -1671,7 +1671,7 @@ def _top__compute_propensity_score(X, treatment, p_model=_FD_F_compute_propensit
 
 _top__compute_propensity_score.__name__ = _top__compute_propensity_score.__qualname__ = 'compute_propensity_score'
 
-_F_trim_propensity = _Function('trim_propensity', {'bounds': 'tuple|list|array|str|None'}, dtypes={'propensity': ('F64',)}, containers={'band': ('tuple', ('float',), False, None, 0)})
+_F_trim_propensity = _Function('trim_propensity', {'bounds': 'tuple|list|array|str|None'}, dtypes={'propensity': ('F64',)}, containers={'band': ('tuple', ('float',), False)})
 _FD_F_trim_propensity = ('crump', [0.1, 0.9], None)
 
 
@@ -2081,7 +2081,7 @@ def molecular_descriptors(molecules, names=None, *, device=_FD_F_chem_molecular_
     """
     return _function_call(_F_chem_molecular_descriptors, (('molecules', _whole_of(molecules)), ('names', names)), (('device', device, _FD_F_chem_molecular_descriptors[0]),))
 
-_F_chem_butina_clustering = _Function('chem.butina_clustering', {}, dtypes={'fingerprints': ('labels', 'U8')}, containers={'members': ('list', (), False, 'offsets', 0)}, forms={'members': {'split_ends': 'offsets', 'python_nested': 'tuple'}})
+_F_chem_butina_clustering = _Function('chem.butina_clustering', {}, dtypes={'fingerprints': ('labels', 'U8')}, list_outputs={'members': 'members.'}, sizes_outputs=('offsets',), forms={'members': {'split_ends': 'offsets', 'python_nested': 'tuple'}})
 _FD_F_chem_butina_clustering = (False, 'tanimoto', None)
 
 
@@ -4929,7 +4929,7 @@ def pretokenize(data, pattern, *, device=_FD_F_models_tokenizer_pretokenize[0]):
     """
     return _function_call(_F_models_tokenizer_pretokenize, (('data', _as_bytes(data, 'TypeError: text must be str or bytes-like, got {type}; use exact native buffers without Python hooks')),), (('pattern', pattern, _REQUIRED), ('device', device, _FD_F_models_tokenizer_pretokenize[0])))
 
-_F_lowbit_pack = _Function('lowbit.pack', {}, result_object=True, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'}, list_outputs={'weights': 'weights_weights_'})
+_F_lowbit_pack = _Function('lowbit.pack', {}, result_object=True, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'}, list_outputs={'weights': 'weights.'})
 _FD_F_lowbit_pack = (None,)
 
 
@@ -4951,7 +4951,7 @@ def pack(weights, fmt, *, device=_FD_F_lowbit_pack[0]):
     """
     return _function_call(_F_lowbit_pack, (('weights', weights),), (('fmt', fmt, _REQUIRED), ('device', device, _FD_F_lowbit_pack[0])))
 
-_F_lowbit_unpack = _Function('lowbit.unpack', {}, result_object=True, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'}, list_outputs={'weights': 'weights_weights_'})
+_F_lowbit_unpack = _Function('lowbit.unpack', {}, result_object=True, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'}, list_outputs={'weights': 'weights.'})
 _FD_F_lowbit_unpack = ('weights', None)
 
 
@@ -4972,7 +4972,7 @@ def unpack(weights=None, what=_FD_F_lowbit_unpack[0], *, device=_FD_F_lowbit_unp
     """
     return _function_call(_F_lowbit_unpack, (('weights', weights),), (('what', what, _FD_F_lowbit_unpack[0]), ('device', device, _FD_F_lowbit_unpack[1])))
 
-_F_lowbit_materialize = _Function('lowbit.materialize', {}, result_object=True, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'}, list_outputs={'weights': 'weights_weights_'})
+_F_lowbit_materialize = _Function('lowbit.materialize', {}, result_object=True, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'}, list_outputs={'weights': 'weights.'})
 _FD_F_lowbit_materialize = ('weights', None)
 
 
@@ -8443,7 +8443,7 @@ def pair_confusion_matrix(labels_true, labels_pred, *, numeric_mode=_FD_F_metric
     """
     return _function_call(_F_metrics_pair_confusion_matrix, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('numeric_mode', numeric_mode, _FD_F_metrics_pair_confusion_matrix[0]), ('device', device, _FD_F_metrics_pair_confusion_matrix[1])))
 
-_F_model_selection_split_descriptor = _Function('model_selection.split_descriptor', {}, result_object=True, dtypes={'X': ('F32', 'F64', 'I32', 'I64'), 'y': ('F32', 'F64', 'I32', 'I64'), 'groups': ('F32', 'F64', 'I32', 'I64')}, containers={'fold_sizes': ('list', ('int',), True, None, 0)}, python_result='dict', forms={'n_rows': {'text': None}, 'n_features': {'text': None}, 'n_folds': {'text': None}})
+_F_model_selection_split_descriptor = _Function('model_selection.split_descriptor', {}, result_object=True, dtypes={'X': ('F32', 'F64', 'I32', 'I64'), 'y': ('F32', 'F64', 'I32', 'I64'), 'groups': ('F32', 'F64', 'I32', 'I64')}, containers={'fold_sizes': ('list', ('int',), True)}, python_result='dict', forms={'n_rows': {'text': None}, 'n_features': {'text': None}, 'n_folds': {'text': None}})
 _FD_F_model_selection_split_descriptor = (None, None, None)
 
 
@@ -8471,7 +8471,7 @@ def split_descriptor(X, y, *, estimator=_FD_F_model_selection_split_descriptor[0
     """
     return _function_call(_F_model_selection_split_descriptor, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _FD_F_model_selection_split_descriptor[0]), ('cv', cv, _FD_F_model_selection_split_descriptor[1]), ('device', device, _FD_F_model_selection_split_descriptor[2])))
 
-_F_model_selection_default_folds = _Function('model_selection.default_folds', {}, dtypes={'y': ('labels',)}, containers={'train': ('list', (), False, 'train_ends', 0), 'test': ('list', (), False, 'test_ends', 0)}, forms={'train': {'split_ends': True}, 'test': {'split_ends': True}}, fn_forms={'python_zip': ['train', 'test']})
+_F_model_selection_default_folds = _Function('model_selection.default_folds', {}, dtypes={'y': ('labels',)}, list_outputs={'train': 'train.', 'test': 'test.'}, sizes_outputs=('test_ends', 'train_ends'), forms={'train': {'split_ends': True}, 'test': {'split_ends': True}}, fn_forms={'python_zip': ['train', 'test']})
 _FD_F_model_selection_default_folds = (5, False, None)
 
 
@@ -8525,7 +8525,7 @@ def check_cv(cv=_FD_F_model_selection_check_cv[0], y=None, *, classifier=_FD_F_m
     """
     return _function_call(_F_model_selection_check_cv, (('y', y),), (('cv', cv, _FD_F_model_selection_check_cv[0]), ('classifier', classifier, _FD_F_model_selection_check_cv[1]), ('shuffle', shuffle, _FD_F_model_selection_check_cv[2]), ('random_state', random_state, _FD_F_model_selection_check_cv[3]), ('device', device, _FD_F_model_selection_check_cv[4])))
 
-_F_model_selection_train_test_split = _Function('model_selection.train_test_split', {}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64'), 'stratify': ('F32', 'F64', 'I32', 'I64', 'labels')}, lists={'arrays': 'list'}, list_outputs={'train': 'arrays_train_', 'test': 'arrays_test_'}, star='arrays')
+_F_model_selection_train_test_split = _Function('model_selection.train_test_split', {}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64'), 'stratify': ('F32', 'F64', 'I32', 'I64', 'labels')}, lists={'arrays': 'list'}, list_outputs={'train': 'train.', 'test': 'test.'}, star='arrays')
 _FD_F_model_selection_train_test_split = (None, None, None, True, None)
 
 
@@ -8615,7 +8615,7 @@ def scorer_call(scoring, estimator, X, y, sample_weight=None, *, device=_FD_F_mo
     """
     return _function_call(_F_model_selection_scorer_call, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('scoring', scoring, _REQUIRED), ('estimator', estimator, _REQUIRED), ('device', device, _FD_F_model_selection_scorer_call[0])))
 
-_F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')}, containers={'indices_train': ('list', (), False, 'indices_train_ends', 0), 'indices_test': ('list', (), False, 'indices_test_ends', 0)}, python_result='dict', forms={'estimator': {'state_family': 'estimator_family'}, 'indices_train': {'split_ends': True, 'python_in': ['indices', 'train']}, 'indices_test': {'split_ends': True, 'python_in': ['indices', 'test']}})
+_F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')}, list_outputs={'indices_train': 'indices_train.', 'indices_test': 'indices_test.'}, sizes_outputs=('indices_test_ends', 'indices_train_ends'), python_result='dict', forms={'estimator': {'state_family': 'estimator_family'}, 'indices_train': {'split_ends': True, 'python_in': ['indices', 'train']}, 'indices_test': {'split_ends': True, 'python_in': ['indices', 'test']}})
 _FD_F_model_selection_cross_validate = (None, None, None, False, False, False, (float('nan')), None)
 
 
@@ -9126,7 +9126,7 @@ def mpnn(graph, params, *, steps=_FD_F_neuralops_mpnn[0], processing_steps=_FD_F
     """
     return _function_call(_F_neuralops_mpnn, (('graph', graph), ('params', params)), (('steps', steps, _FD_F_neuralops_mpnn[0]), ('processing_steps', processing_steps, _FD_F_neuralops_mpnn[1]), ('aggr', aggr, _FD_F_neuralops_mpnn[2]), ('device', device, _FD_F_neuralops_mpnn[3])))
 
-_F_neuralops_mpnn_backward = _Function('neuralops.mpnn_backward', {}, dtypes={'grad_out': ('F32',), 'graph': ('I32', 'I64'), 'params': ('F32', 'F64', 'I32', 'I64')}, lists={'graph': 'named', 'params': 'named'}, list_outputs={'grads': 'params_grads_'})
+_F_neuralops_mpnn_backward = _Function('neuralops.mpnn_backward', {}, dtypes={'grad_out': ('F32',), 'graph': ('I32', 'I64'), 'params': ('F32', 'F64', 'I32', 'I64')}, lists={'graph': 'named', 'params': 'named'}, list_outputs={'grads': 'grads.'})
 _FD_F_neuralops_mpnn_backward = (3, 3, 'mean', None)
 
 
@@ -9265,7 +9265,7 @@ def deeponet(u, y, branch_weights, branch_biases, trunk_weights, trunk_biases, b
     """
     return _function_call(_F_neuralops_deeponet, (('u', u), ('y', y), ('branch_weights', branch_weights), ('branch_biases', branch_biases), ('trunk_weights', trunk_weights), ('trunk_biases', trunk_biases)), (('bias', bias, _FD_F_neuralops_deeponet[0]), ('activation', activation, _FD_F_neuralops_deeponet[1]), ('device', device, _FD_F_neuralops_deeponet[2])))
 
-_F_neuralops_deeponet_backward = _Function('neuralops.deeponet_backward', {}, dtypes={'grad_out': ('F32',), 'u': ('F32',), 'y': ('F32',), 'branch_weights': ('F32', 'F64', 'I32', 'I64'), 'branch_biases': ('F32', 'F64', 'I32', 'I64'), 'trunk_weights': ('F32', 'F64', 'I32', 'I64'), 'trunk_biases': ('F32', 'F64', 'I32', 'I64')}, lists={'branch_weights': 'list', 'branch_biases': 'list', 'trunk_weights': 'list', 'trunk_biases': 'list'}, list_outputs={'branch_weights': 'branch_weights_branch_weights_', 'branch_biases': 'branch_biases_branch_biases_', 'trunk_weights': 'trunk_weights_trunk_weights_', 'trunk_biases': 'trunk_biases_trunk_biases_'})
+_F_neuralops_deeponet_backward = _Function('neuralops.deeponet_backward', {}, dtypes={'grad_out': ('F32',), 'u': ('F32',), 'y': ('F32',), 'branch_weights': ('F32', 'F64', 'I32', 'I64'), 'branch_biases': ('F32', 'F64', 'I32', 'I64'), 'trunk_weights': ('F32', 'F64', 'I32', 'I64'), 'trunk_biases': ('F32', 'F64', 'I32', 'I64')}, lists={'branch_weights': 'list', 'branch_biases': 'list', 'trunk_weights': 'list', 'trunk_biases': 'list'}, list_outputs={'branch_weights': 'branch_weights.', 'branch_biases': 'branch_biases.', 'trunk_weights': 'trunk_weights.', 'trunk_biases': 'trunk_biases.'})
 _FD_F_neuralops_deeponet_backward = (0.0, 'relu', None)
 
 
@@ -9585,7 +9585,7 @@ def accumulation_is_aligned(tokens, accumulation_steps, numeric_mode=_FD_F_train
     """
     return _function_call(_F_training_accumulation_is_aligned, (), (('tokens', tokens, _REQUIRED), ('accumulation_steps', accumulation_steps, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_training_accumulation_is_aligned[0])))
 
-_F_training_accumulate_grads = _Function('training.accumulate_grads', {}, dtypes={'microbatch_grads': ('F32', 'F64', 'I32', 'I64')}, lists={'microbatch_grads': 'named'}, list_outputs={'combined': 'microbatch_grads_combined_'})
+_F_training_accumulate_grads = _Function('training.accumulate_grads', {}, dtypes={'microbatch_grads': ('F32', 'F64', 'I32', 'I64')}, lists={'microbatch_grads': 'named'}, list_outputs={'combined': 'combined.'})
 _FD_F_training_accumulate_grads = (None, None)
 
 
@@ -11035,7 +11035,7 @@ def transform_scaler(estimator, X, *, devices=_FD_F_parallel_preprocessing_trans
     """
     return _function_call(_F_parallel_preprocessing_transform_scaler, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_preprocessing_transform_scaler[0]), ('columns_per_shard', columns_per_shard, _FD_F_parallel_preprocessing_transform_scaler[1]), ('inverse', inverse, _FD_F_parallel_preprocessing_transform_scaler[2])))
 
-_F_parallel_training_ordered_sum_gradients = _Function('parallel_training.ordered_sum_gradients', {'shard_tensors': 'list|None'}, dtypes={'parts': ('F32',)}, lists={'parts': 'list'}, list_outputs={'total': 'total_'})
+_F_parallel_training_ordered_sum_gradients = _Function('parallel_training.ordered_sum_gradients', {'shard_tensors': 'list|None'}, dtypes={'parts': ('F32',)}, lists={'parts': 'list'}, list_outputs={'total': 'total.'})
 _FD_F_parallel_training_ordered_sum_gradients = (None, None)
 
 
@@ -12338,7 +12338,7 @@ def resample_indices(n, n_samples=_FD_F_resample_resample_indices[0], replace=_F
     """
     return _function_call(_F_resample_resample_indices, (), (('n', n, _REQUIRED), ('n_samples', n_samples, _FD_F_resample_resample_indices[0]), ('replace', replace, _FD_F_resample_resample_indices[1]), ('random_state', random_state, _FD_F_resample_resample_indices[2]), ('numeric_mode', numeric_mode, _FD_F_resample_resample_indices[3]), ('device', device, _FD_F_resample_resample_indices[4])))
 
-_F_resample_resample = _Function('resample.resample', {'stratify': 'array|None', 'sample_weight': 'array|None'}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'I16', 'U16', 'U32', 'U64', 'F16', 'BF16', 'C64', 'C128', 'BOOL')}, lists={'arrays': 'named'}, list_outputs={'resampled': 'arrays_resampled_'})
+_F_resample_resample = _Function('resample.resample', {'stratify': 'array|None', 'sample_weight': 'array|None'}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'I16', 'U16', 'U32', 'U64', 'F16', 'BF16', 'C64', 'C128', 'BOOL')}, lists={'arrays': 'named'}, list_outputs={'resampled': 'resampled.'})
 _FD_F_resample_resample = (True, None, 0, None, None, None, None)
 
 
@@ -12549,15 +12549,17 @@ def digest(value):
     value : array (F32/F64/I32/I64), optional
     items : list of arrays (F32/F64/I32/I64/U8), optional
     structure : str or None, default=None
-        The value's structure text when it is not an array (N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;,
-        d<n>;, a<k>;, o<hex>;), written by the language package.
+        The value when it is not an array: ONE TREE of it (lane adapters-thin: every adapter's tree packer, with the
+        leaf kinds BYTES, BIGINT, RECORD and OTHER; an ARRAY node is item k of `items`), made its structure text (N,
+        T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, r<hex>;, a<k>;, o<hex>;) by the core; a TEXT is
+        that structure text itself.
 
     Returns
     -------
     its output
     """
-    _filled_text, _filled_items, value = _digest_parts(value)
-    return _function_call(_F_digest, (('value', value), ('items', _filled_items)), (('structure', _filled_text, None),))
+    _filled_tree, _filled_items, value = _digest_tree(value)
+    return _function_call(_F_digest, (('value', value), ('items', _filled_items)), (('structure', _filled_tree, None),))
 
 _F_set_numeric_mode = _Function('set_numeric_mode', {}, json_outputs=('value',))
 
@@ -12772,7 +12774,7 @@ def widen_f16(bits, *, device=_FD_F_models_safetensors_widen_f16[0]):
     """
     return _function_call(_F_models_safetensors_widen_f16, (('bits', bits),), (('device', device, _FD_F_models_safetensors_widen_f16[0]),))
 
-_F_woe_binning = _Function('woe_binning', {'dtype': 'str|None|list', 'user_splits': 'list|array|None', 'class_weight': 'str|dict|None', 'outlier_params': 'dict|None', 'user_splits_fixed': 'list|array|None'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'special_codes': ('F32',)}, result_class=('WoeBinningResult', None, ()), containers={'splits': ('list', (), False, 'n_splits', 0), 'categories': ('list', (), False, 'n_categories', 0), 'category_bins': ('list', (), False, 'n_categories', 0)})
+_F_woe_binning = _Function('woe_binning', {'dtype': 'str|None|list', 'user_splits': 'list|array|None', 'class_weight': 'str|dict|None', 'outlier_params': 'dict|None', 'user_splits_fixed': 'list|array|None'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'special_codes': ('F32',)}, list_outputs={'splits': 'splits.', 'categories': 'categories.', 'category_bins': 'category_bins.'}, sizes_outputs=('n_categories', 'n_splits'), result_class=('WoeBinningResult', None, ()))
 _FD_F_woe_binning = ('numerical', 'cart', 20, 0.05, None, None, None, None, None, None, None, None, 'auto', 0, None, 'iv', 'cp', None, 0, None, None, None, None, None, None, None, 'consecutive', 'bop', 100, False, None)
 
 
@@ -12991,7 +12993,7 @@ def population_stability_index(expected, actual, *, bins=_FD_F_population_stabil
     """
     return _function_call(_F_population_stability_index, (('expected', expected), ('actual', actual)), (('bins', bins, _FD_F_population_stability_index[0]), ('strategy', strategy, _FD_F_population_stability_index[1]), ('eps', eps, _FD_F_population_stability_index[2]), ('device', device, _FD_F_population_stability_index[3])))
 
-_F_characteristic_stability_index = _Function('characteristic_stability_index', {'bins': 'int|list|array'}, result_object=True, dtypes={'expected': ('F32',), 'actual': ('F32',)}, result_class=('CSIResult', None, ()), containers={'edges': ('list', (), False, 'n_bins', 1)})
+_F_characteristic_stability_index = _Function('characteristic_stability_index', {'bins': 'int|list|array'}, result_object=True, dtypes={'expected': ('F32',), 'actual': ('F32',)}, list_outputs={'edges': 'edges.'}, sizes_outputs=('n_bins',), result_class=('CSIResult', None, ()))
 _FD_F_characteristic_stability_index = (10, 'quantile', 0.0001, None)
 
 
@@ -13760,7 +13762,7 @@ def idwt(cA, cD, wavelet, mode=_FD_F_signal_idwt[0], axis=_FD_F_signal_idwt[1], 
     """
     return _function_call(_F_signal_idwt, (('cA', cA), ('cD', cD)), (('wavelet', wavelet, _REQUIRED), ('mode', mode, _FD_F_signal_idwt[0]), ('axis', axis, _FD_F_signal_idwt[1]), ('device', device, _FD_F_signal_idwt[2])))
 
-_F_signal_wavedec = _Function('signal.wavedec', {}, dtypes={'data': ('F32',)}, list_outputs={'coeffs': 'coeffs_'})
+_F_signal_wavedec = _Function('signal.wavedec', {}, dtypes={'data': ('F32',)}, list_outputs={'coeffs': 'coeffs.'})
 _FD_F_signal_wavedec = ('symmetric', None, -1, None)
 
 

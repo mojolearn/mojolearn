@@ -118,7 +118,7 @@ const _F_chem_read_smiles = _Function("chem.read_smiles", _NO_TYPES)
 const _F_chem_morgan_fingerprint = _Function("chem.morgan_fingerprint", _NO_TYPES)
 const _F_chem_path_fingerprint = _Function("chem.path_fingerprint", _NO_TYPES)
 const _F_chem_molecular_descriptors = _Function("chem.molecular_descriptors", _NO_TYPES)
-const _F_chem_butina_clustering = _Function("chem.butina_clustering", _NO_TYPES; positions = String["members"], splits = Tuple{String,String,Int}[("members", "offsets", 0)], split_ends = String["members"], split_offsets = String["members"])
+const _F_chem_butina_clustering = _Function("chem.butina_clustering", _NO_TYPES; positions = String["members"], nested = String["members"], sizes = String["offsets"])
 const _F_chem_maxmin_pick = _Function("chem.maxmin_pick", Dict{String,String}("first_picks" => "list|tuple|None"); positions = String["picks"])
 const _F_conformal_split_conformal_interval = _Function("conformal.split_conformal_interval", Dict{String,String}("confidence_level" => "float|int|bool|list|tuple|array"))
 const _F_conformal_split_conformal_set = _Function("conformal.split_conformal_set", Dict{String,String}("confidence_level" => "float|int|bool|list|tuple|array"))
@@ -227,9 +227,9 @@ const _F_models_catalog = _Function("models.catalog", _NO_TYPES)
 const _F_models_verify_catalog_entry = _Function("models.verify_catalog_entry", _NO_TYPES; lists = String["inputs"])
 const _F_models_tokenizer_pattern_name = _Function("models.tokenizer.pattern_name", Dict{String,String}("regex" => "None|array|list|float|int|str|bool|dict|tuple"))
 const _F_models_tokenizer_pretokenize = _Function("models.tokenizer.pretokenize", _NO_TYPES)
-const _F_lowbit_pack = _Function("lowbit.pack", _NO_TYPES; lists = String["weights"], named = String["weights"])
-const _F_lowbit_unpack = _Function("lowbit.unpack", _NO_TYPES; lists = String["weights"], named = String["weights"])
-const _F_lowbit_materialize = _Function("lowbit.materialize", _NO_TYPES; lists = String["weights"], named = String["weights"])
+const _F_lowbit_pack = _Function("lowbit.pack", _NO_TYPES; lists = String["weights"], named = String["weights"], nested = String["weights"])
+const _F_lowbit_unpack = _Function("lowbit.unpack", _NO_TYPES; lists = String["weights"], named = String["weights"], nested = String["weights"])
+const _F_lowbit_materialize = _Function("lowbit.materialize", _NO_TYPES; lists = String["weights"], named = String["weights"], nested = String["weights"])
 const _F_lowbit_format_of = _Function("lowbit.format_of", _NO_TYPES; lists = String["weights"], named = String["weights"])
 const _F_lowbit_is_packed = _Function("lowbit.is_packed", _NO_TYPES; bools = String["packed"])
 const _F_lowbit_pack_one = _Function("lowbit.pack_one", _NO_TYPES)
@@ -359,13 +359,13 @@ const _F_metrics_davies_bouldin_score = _Function("metrics.davies_bouldin_score"
 const _F_metrics_normalized_mutual_info_score = _Function("metrics.normalized_mutual_info_score", _NO_TYPES)
 const _F_metrics_pair_confusion_matrix = _Function("metrics.pair_confusion_matrix", _NO_TYPES)
 const _F_model_selection_split_descriptor = _Function("model_selection.split_descriptor", _NO_TYPES)
-const _F_model_selection_default_folds = _Function("model_selection.default_folds", _NO_TYPES; positions = String["train", "test"], splits = Tuple{String,String,Int}[("train", "train_ends", 0), ("test", "test_ends", 0)], split_ends = String["train", "test"])
+const _F_model_selection_default_folds = _Function("model_selection.default_folds", _NO_TYPES; positions = String["train", "test"], nested = String["train", "test"], sizes = String["test_ends", "train_ends"])
 const _F_model_selection_check_cv = _Function("model_selection.check_cv", _NO_TYPES; handles = Dict{String,Tuple{Int64,String}}("cv" => (57, "cv")))
-const _F_model_selection_train_test_split = _Function("model_selection.train_test_split", _NO_TYPES; lists = String["arrays"])
+const _F_model_selection_train_test_split = _Function("model_selection.train_test_split", _NO_TYPES; lists = String["arrays"], nested = String["train", "test"])
 const _F_model_selection_get_scorer_names = _Function("model_selection.get_scorer_names", _NO_TYPES)
 const _F_model_selection_get_scorer = _Function("model_selection.get_scorer", _NO_TYPES; handles = Dict{String,Tuple{Int64,String}}("scorer" => (57, "scoring")))
 const _F_model_selection_scorer_call = _Function("model_selection.scorer_call", _NO_TYPES)
-const _F_model_selection_cross_validate = _Function("model_selection.cross_validate", _NO_TYPES; splits = Tuple{String,String,Int}[("indices_train", "indices_train_ends", 0), ("indices_test", "indices_test_ends", 0)], split_ends = String["indices_train", "indices_test"], families = Dict{String,String}("estimator" => "estimator_family"))
+const _F_model_selection_cross_validate = _Function("model_selection.cross_validate", _NO_TYPES; nested = String["indices_train", "indices_test"], sizes = String["indices_test_ends", "indices_train_ends"], families = Dict{String,String}("estimator" => "estimator_family"))
 const _F_model_selection_cross_val_predict = _Function("model_selection.cross_val_predict", _NO_TYPES)
 const _F_model_selection_validation_curve = _Function("model_selection.validation_curve", Dict{String,String}("param_range" => "list|tuple|array"))
 const _F_model_selection_learning_curve = _Function("model_selection.learning_curve", Dict{String,String}("train_sizes" => "list|tuple|array"))
@@ -381,13 +381,13 @@ const _F_neuralops_gat_conv_backward = _Function("neuralops.gat_conv_backward", 
 const _F_neuralops_gin_conv = _Function("neuralops.gin_conv", _NO_TYPES)
 const _F_neuralops_gin_conv_backward = _Function("neuralops.gin_conv_backward", _NO_TYPES)
 const _F_neuralops_mpnn = _Function("neuralops.mpnn", _NO_TYPES; lists = String["graph", "params"], named = String["graph", "params"])
-const _F_neuralops_mpnn_backward = _Function("neuralops.mpnn_backward", _NO_TYPES; lists = String["graph", "params"], named = String["graph", "params"])
+const _F_neuralops_mpnn_backward = _Function("neuralops.mpnn_backward", _NO_TYPES; lists = String["graph", "params"], named = String["graph", "params"], nested = String["grads"])
 const _F_neuralops_spectral_conv1d = _Function("neuralops.spectral_conv1d", _NO_TYPES)
 const _F_neuralops_spectral_conv1d_backward = _Function("neuralops.spectral_conv1d_backward", _NO_TYPES)
 const _F_neuralops_spectral_conv2d = _Function("neuralops.spectral_conv2d", _NO_TYPES)
 const _F_neuralops_spectral_conv2d_backward = _Function("neuralops.spectral_conv2d_backward", _NO_TYPES)
 const _F_neuralops_deeponet = _Function("neuralops.deeponet", _NO_TYPES; lists = String["branch_weights", "branch_biases", "trunk_weights", "trunk_biases"])
-const _F_neuralops_deeponet_backward = _Function("neuralops.deeponet_backward", _NO_TYPES; lists = String["branch_weights", "branch_biases", "trunk_weights", "trunk_biases"])
+const _F_neuralops_deeponet_backward = _Function("neuralops.deeponet_backward", _NO_TYPES; lists = String["branch_weights", "branch_biases", "trunk_weights", "trunk_biases"], nested = String["branch_weights", "branch_biases", "trunk_weights", "trunk_biases"])
 const _F_import_model = _Function("import_model", Dict{String,String}("shapes" => "dict|None"))
 const _F_importers_supported_ops = _Function("importers.supported_ops", _NO_TYPES)
 const _F_importers_onnx_read = _Function("importers.onnx.read", Dict{String,String}("binding" => "int|float|bool|str|None|tuple|list|dict"))
@@ -400,7 +400,7 @@ const _F_training_rms_norm_backward = _Function("training.rms_norm_backward", _N
 const _F_training_embedding_forward = _Function("training.embedding_forward", _NO_TYPES)
 const _F_training_embedding_backward = _Function("training.embedding_backward", _NO_TYPES)
 const _F_training_accumulation_is_aligned = _Function("training.accumulation_is_aligned", _NO_TYPES)
-const _F_training_accumulate_grads = _Function("training.accumulate_grads", _NO_TYPES; lists = String["microbatch_grads"], named = String["microbatch_grads"])
+const _F_training_accumulate_grads = _Function("training.accumulate_grads", _NO_TYPES; lists = String["microbatch_grads"], named = String["microbatch_grads"], nested = String["combined"])
 const _F_training_chunked_lm_head_loss = _Function("training.chunked_lm_head_loss", _NO_TYPES)
 const _F_training_mlp_inference_sessions = _Function("training.mlp_inference_sessions", _NO_TYPES; lists = String["inputs"])
 const _F_training_residual_dropout = _Function("training.residual_dropout", _NO_TYPES)
@@ -454,7 +454,7 @@ const _F_parallel_graph_transform_umap = _Function("parallel_graph.transform_uma
 const _F_parallel_model_selection_cross_val_score = _Function("parallel_model_selection.cross_val_score", Dict{String,String}("devices" => "list|tuple"))
 const _F_parallel_preprocessing_fit_scaler = _Function("parallel_preprocessing.fit_scaler", Dict{String,String}("devices" => "list|tuple"))
 const _F_parallel_preprocessing_transform_scaler = _Function("parallel_preprocessing.transform_scaler", Dict{String,String}("devices" => "list|tuple"))
-const _F_parallel_training_ordered_sum_gradients = _Function("parallel_training.ordered_sum_gradients", Dict{String,String}("shard_tensors" => "list|None"); lists = String["parts"])
+const _F_parallel_training_ordered_sum_gradients = _Function("parallel_training.ordered_sum_gradients", Dict{String,String}("shard_tensors" => "list|None"); lists = String["parts"], nested = String["total"])
 const _F_pde_heat = _Function("pde.heat", Dict{String,String}("dx" => "float|tuple|list"))
 const _F_pde_advection = _Function("pde.advection", Dict{String,String}("velocity" => "float|tuple|list", "dx" => "float|tuple|list"))
 const _F_pde_wave = _Function("pde.wave", Dict{String,String}("dx" => "float|tuple|list"))
@@ -493,7 +493,7 @@ const _F_resample_bootstrap = _Function("resample.bootstrap", _NO_TYPES; lists =
 const _F_resample_permutation_test = _Function("resample.permutation_test", _NO_TYPES)
 const _F_resample_monte_carlo_integrate = _Function("resample.monte_carlo_integrate", Dict{String,String}("lower" => "list|tuple|array", "upper" => "list|tuple|array"))
 const _F_resample_resample_indices = _Function("resample.resample_indices", _NO_TYPES; positions = String["indices"])
-const _F_resample_resample = _Function("resample.resample", Dict{String,String}("stratify" => "array|None", "sample_weight" => "array|None"); lists = String["arrays"], named = String["arrays"])
+const _F_resample_resample = _Function("resample.resample", Dict{String,String}("stratify" => "array|None", "sample_weight" => "array|None"); lists = String["arrays"], named = String["arrays"], nested = String["resampled"])
 const _F_numeric_mode = _Function("numeric_mode", _NO_TYPES)
 const _F_vendor = _Function("vendor", _NO_TYPES)
 const _F_gpu_arch = _Function("gpu_arch", _NO_TYPES)
@@ -515,13 +515,13 @@ const _F_resident_close = _Function("resident_close", _NO_TYPES)
 const _F_resident_stats = _Function("resident_stats", _NO_TYPES)
 const _F_array_reduce = _Function("array_reduce", _NO_TYPES)
 const _F_models_safetensors_widen_f16 = _Function("models.safetensors.widen_f16", _NO_TYPES)
-const _F_woe_binning = _Function("woe_binning", Dict{String,String}("dtype" => "str|None|list", "user_splits" => "list|array|None", "class_weight" => "str|dict|None", "outlier_params" => "dict|None", "user_splits_fixed" => "list|array|None"); splits = Tuple{String,String,Int}[("splits", "n_splits", 0), ("categories", "n_categories", 0), ("category_bins", "n_categories", 0)])
+const _F_woe_binning = _Function("woe_binning", Dict{String,String}("dtype" => "str|None|list", "user_splits" => "list|array|None", "class_weight" => "str|dict|None", "outlier_params" => "dict|None", "user_splits_fixed" => "list|array|None"); nested = String["splits", "categories", "category_bins"], sizes = String["n_categories", "n_splits"])
 const _F_woe_transform = _Function("woe_transform", _NO_TYPES)
 const _F_select_features_by_iv = _Function("select_features_by_iv", _NO_TYPES)
 const _F_scorecard_points = _Function("scorecard_points", Dict{String,String}("intercept" => "int|float|list|tuple|array", "scaling_method_params" => "dict|None"))
 const _F_scorecard_score = _Function("scorecard_score", _NO_TYPES)
 const _F_population_stability_index = _Function("population_stability_index", Dict{String,String}("bins" => "int|list|array"))
-const _F_characteristic_stability_index = _Function("characteristic_stability_index", Dict{String,String}("bins" => "int|list|array"); splits = Tuple{String,String,Int}[("edges", "n_bins", 1)])
+const _F_characteristic_stability_index = _Function("characteristic_stability_index", Dict{String,String}("bins" => "int|list|array"); nested = String["edges"], sizes = String["n_bins"])
 const _F_ks_2samp = _Function("ks_2samp", _NO_TYPES)
 const _F_scorecard_ks = _Function("scorecard_ks", _NO_TYPES)
 const _F_logistic_inference = _Function("logistic_inference", _NO_TYPES)
@@ -547,7 +547,7 @@ const _F_signal_spectrogram = _Function("signal.spectrogram", Dict{String,String
 const _F_signal_csd = _Function("signal.csd", Dict{String,String}("window" => "str|tuple|float|array"))
 const _F_signal_dwt = _Function("signal.dwt", _NO_TYPES)
 const _F_signal_idwt = _Function("signal.idwt", _NO_TYPES)
-const _F_signal_wavedec = _Function("signal.wavedec", _NO_TYPES)
+const _F_signal_wavedec = _Function("signal.wavedec", _NO_TYPES; nested = String["coeffs"])
 const _F_signal_waverec = _Function("signal.waverec", _NO_TYPES; lists = String["coeffs"])
 const _F_signal_cwt = _Function("signal.cwt", Dict{String,String}("scales" => "int|float|list|tuple|array"))
 const _F_signal_cusum = _Function("signal.cusum", _NO_TYPES)
@@ -1811,15 +1811,11 @@ export numeric_profile_measured
 
 The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 
-- `value`: any value: `nothing`, a Bool, an Integer, a float, a String, bytes (a Vector{UInt8}), a Tuple or Vector, a Dict or NamedTuple, a `Mojolearn.DigestRecord`, numeric arrays inside (passed as they are).
+- `value`: any value: `nothing`, a Bool, an Integer, a float, a String, bytes (a Vector{UInt8}), a Tuple or Vector, a Dict or NamedTuple, a `Mojolearn.DigestRecord` or any struct, numeric arrays inside (passed as they are).
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-function digest(value; kwargs...)
-    whole_, structure_, items_ = Mojolearn._digest_parts(value)
-    whole_ === nothing || return Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_digest, (value = whole_,), NamedTuple(), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
-    return Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_digest, (items = items_,), (structure = structure_,), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
-end
+digest(value; kwargs...) = Mojolearn._function_finish(Mojolearn._digest_call(Mojolearn._F_digest, value, "value", "structure", "items", kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
 
 export digest
 
@@ -1991,7 +1987,7 @@ Optimal weight-of-evidence binning of every feature against a binary target (opt
 - `verbose` (default `false`): Accepted; nothing is printed.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
-Returns its output, or a NamedTuple of its outputs by name (n_features, max_n_bins, dtype, n_bins, n_prebins, n_valid, splits, n_splits, categories, category_bins, n_categories, status, monotonic_trend, count, event, non_event, event_rate, woe, iv, js, total_iv, total_js, _binning).
+Returns its output, or a NamedTuple of its outputs by name (n_features, max_n_bins, dtype, n_bins, n_prebins, n_valid, splits, categories, category_bins, status, monotonic_trend, count, event, non_event, event_rate, woe, iv, js, total_iv, total_js, _binning).
 """
 woe_binning(X, y; dtype = Mojolearn._UNSET, prebinning_method = Mojolearn._UNSET, max_n_prebins = Mojolearn._UNSET, min_prebin_size = Mojolearn._UNSET, min_n_bins = Mojolearn._UNSET, max_n_bins = Mojolearn._UNSET, min_bin_size = Mojolearn._UNSET, max_bin_size = Mojolearn._UNSET, min_bin_n_nonevent = Mojolearn._UNSET, max_bin_n_nonevent = Mojolearn._UNSET, min_bin_n_event = Mojolearn._UNSET, max_bin_n_event = Mojolearn._UNSET, monotonic_trend = Mojolearn._UNSET, min_event_rate_diff = Mojolearn._UNSET, special_codes = nothing, cat_cutoff = Mojolearn._UNSET, divergence = Mojolearn._UNSET, solver = Mojolearn._UNSET, max_pvalue = Mojolearn._UNSET, gamma = Mojolearn._UNSET, user_splits = Mojolearn._UNSET, cat_unknown = Mojolearn._UNSET, class_weight = Mojolearn._UNSET, outlier_detector = Mojolearn._UNSET, split_digits = Mojolearn._UNSET, outlier_params = Mojolearn._UNSET, user_splits_fixed = Mojolearn._UNSET, max_pvalue_policy = Mojolearn._UNSET, mip_solver = Mojolearn._UNSET, time_limit = Mojolearn._UNSET, verbose = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_woe_binning, (X = X, y = y, special_codes = special_codes), (dtype = dtype, prebinning_method = prebinning_method, max_n_prebins = max_n_prebins, min_prebin_size = min_prebin_size, min_n_bins = min_n_bins, max_n_bins = max_n_bins, min_bin_size = min_bin_size, max_bin_size = max_bin_size, min_bin_n_nonevent = min_bin_n_nonevent, max_bin_n_nonevent = max_bin_n_nonevent, min_bin_n_event = min_bin_n_event, max_bin_n_event = max_bin_n_event, monotonic_trend = monotonic_trend, min_event_rate_diff = min_event_rate_diff, cat_cutoff = cat_cutoff, divergence = divergence, solver = solver, max_pvalue = max_pvalue, gamma = gamma, user_splits = user_splits, cat_unknown = cat_unknown, class_weight = class_weight, outlier_detector = outlier_detector, split_digits = split_digits, outlier_params = outlier_params, user_splits_fixed = user_splits_fixed, max_pvalue_policy = max_pvalue_policy, mip_solver = mip_solver, time_limit = time_limit, verbose = verbose, device = device), kwargs)
 
@@ -2101,7 +2097,7 @@ Characteristic stability index (CSI) of every column: the PSI of each feature.
 - `eps` (default `0.0001`): The proportion used for an empty bin, in (0, 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
-Returns its output, or a NamedTuple of its outputs by name (csi, n_bins, edges, expected_count, actual_count, expected_pct, actual_pct, contribution).
+Returns its output, or a NamedTuple of its outputs by name (csi, edges, expected_count, actual_count, expected_pct, actual_pct, contribution).
 """
 characteristic_stability_index(expected, actual; bins = Mojolearn._UNSET, strategy = Mojolearn._UNSET, eps = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_characteristic_stability_index, (expected = expected, actual = actual), (bins = bins, strategy = strategy, eps = eps, device = device), kwargs)
 
@@ -3860,7 +3856,7 @@ Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, 
 - `metric` (default `"tanimoto"`): The similarity: 'tanimoto', 'jaccard' or 'minmax'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
-Returns its output, or a NamedTuple of its outputs by name (members, offsets).
+Returns its output, or a NamedTuple of its outputs by name (members).
 """
 butina_clustering(fingerprints; dist_thresh, reordering = Mojolearn._UNSET, metric = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_butina_clustering, (fingerprints = fingerprints,), (dist_thresh = dist_thresh, reordering = reordering, metric = metric, device = device), kwargs)
 
@@ -7299,7 +7295,7 @@ The folds cross_val_score and cross_validate use for an integer cv: unshuffled, 
 - `classifier` (default `false`): True for the stratified folds a classifier gets.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
-Returns its output, or a NamedTuple of its outputs by name (train, train_ends, test, test_ends).
+Returns its output, or a NamedTuple of its outputs by name (train, test).
 """
 default_folds(y; n_splits = Mojolearn._UNSET, classifier = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_default_folds, (y = y,), (n_splits = n_splits, classifier = classifier, device = device), kwargs)
 
@@ -7391,7 +7387,7 @@ Evaluate one or more scores by cross-validation, with fit and score times.
 - `error_score` (default `nothing`): 'raise', or a number recorded as a failed fold's score; not given: nan (scikit-learn's default).
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
-Returns its output, or a NamedTuple of its outputs by name (fit_time, score_time, test_score, train_score, estimator, estimator_family, indices_train, indices_train_ends, indices_test, indices_test_ends).
+Returns its output, or a NamedTuple of its outputs by name (fit_time, score_time, test_score, train_score, estimator, estimator_family, indices_train, indices_test).
 """
 cross_validate(X; estimator, y = nothing, groups = nothing, scoring = Mojolearn._UNSET, cv = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, return_train_score = Mojolearn._UNSET, return_estimator = Mojolearn._UNSET, return_indices = Mojolearn._UNSET, error_score = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_cross_validate, (X = X, y = y, groups = groups), (estimator = estimator, scoring = scoring, cv = cv, n_jobs = n_jobs, return_train_score = return_train_score, return_estimator = return_estimator, return_indices = return_indices, error_score = error_score, device = device), kwargs)
 

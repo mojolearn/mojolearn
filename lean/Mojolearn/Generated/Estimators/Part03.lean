@@ -372,12 +372,10 @@ def fit (m : PAGA) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Uni
   let _ ← Runtime.call m.model 417 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty. (Python's `connectivities_`, shape [k].) -/
-def connectivities_ (m : PAGA) : IO Value := do
-  return Runtime.csrRecord (Runtime.natOf (← Runtime.attr m.model "n_groups_" 0)) (Runtime.natOf (← Runtime.attr m.model "n_groups_" 0)) (← Runtime.attr m.model "connectivities_" 0)
+def connectivities_ (m : PAGA) : IO Value := Runtime.attr m.model "connectivities_" 0
 
 /-- The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data). (Python's `connectivities_tree_`, shape [k].) -/
-def connectivitiesTree_ (m : PAGA) : IO Value := do
-  return Runtime.csrRecord (Runtime.natOf (← Runtime.attr m.model "n_groups_" 0)) (Runtime.natOf (← Runtime.attr m.model "n_groups_" 0)) (← Runtime.attr m.model "connectivities_tree_" 0)
+def connectivitiesTree_ (m : PAGA) : IO Value := Runtime.attr m.model "connectivities_tree_" 0
 
 /-- Number of nodes in each group. (Python's `group_sizes_`, shape [c].) -/
 def groupSizes_ (m : PAGA) : IO Value := Runtime.attr m.model "group_sizes_" 0
@@ -497,8 +495,7 @@ def Q_ (m : PhenoGraph) : IO Value := Runtime.attr m.model "Q_" 0
 def nIterations_ (m : PhenoGraph) : IO Value := Runtime.attr m.model "n_iterations_" 0
 
 /-- The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row. (Python's `graph_`, shape [k].) -/
-def graph_ (m : PhenoGraph) : IO Value := do
-  return Runtime.csrRecord Option.none Option.none (← Runtime.attr m.model "graph_" 0)
+def graph_ (m : PhenoGraph) : IO Value := Runtime.attr m.model "graph_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : PhenoGraph) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -897,8 +894,7 @@ def maxSamples_ (m : IsolationForest) : IO Value := Runtime.attr m.model "max_sa
 def nFeaturesIn_ (m : IsolationForest) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : IsolationForest) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : IsolationForest) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : IsolationForest) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1623,8 +1619,7 @@ def inertia_ (m : KMeans) : IO Value := Runtime.attr m.model "inertia_" 0
 def nIter_ (m : KMeans) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : KMeans) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : KMeans) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- The fixed-point accumulator scale of the sums chosen for your data. (Python's `sum_scale_`, shape scalar.) -/
 def sumScale_ (m : KMeans) : IO Value := Runtime.attr m.model "sum_scale_" 0
@@ -2167,8 +2162,7 @@ def parameterNames (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.mo
 def offsets (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "offsets" 0
 
 /-- The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor). (Python's `parameter_shapes`, shape [s].) -/
-def parameterShapes (m : ByteLanguageModelConfig) : IO Value := do
-  return Runtime.contain "ragged" #["int"] false (← Runtime.attr m.model "parameter_shapes" 0)
+def parameterShapes (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "parameter_shapes" 0
 
 /-- Where each tensor's dimensions end in parameter_shapes. (Python's `_parameter_shape_ends`, shape [p].) -/
 def _parameterShapeEnds (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "_parameter_shape_ends" 0
@@ -2275,8 +2269,7 @@ def parameterNames (m : LanguageModelConfig) : IO Value := Runtime.attr m.model 
 def offsets (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "offsets" 0
 
 /-- The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor). (Python's `parameter_shapes`, shape [s].) -/
-def parameterShapes (m : LanguageModelConfig) : IO Value := do
-  return Runtime.contain "ragged" #["int"] false (← Runtime.attr m.model "parameter_shapes" 0)
+def parameterShapes (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "parameter_shapes" 0
 
 /-- Where each tensor's dimensions end in parameter_shapes. (Python's `_parameter_shape_ends`, shape [p].) -/
 def _parameterShapeEnds (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "_parameter_shape_ends" 0
@@ -2355,7 +2348,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 /-- A new `SmallByteLanguageModelTrainer` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SmallByteLanguageModelTrainer := do
   let (d0_, b0_) := Runtime.delivered "parameters" p.parameters
-  return ⟨← Runtime.constructWith "SmallByteLanguageModelTrainer" (Runtime.given (p.toArgs ++ #[("parameters", d0_)]) kwargs) Option.none (b0_) .none "" 0 #["parameters"]⟩
+  return ⟨← Runtime.constructWith "SmallByteLanguageModelTrainer" (Runtime.given (p.toArgs ++ #[("parameters", d0_)]) kwargs) Option.none (b0_) .none "" 0⟩
 
 /-- Python's `SmallByteLanguageModelTrainer.train_step`: the core runs it and returns its output. -/
 def trainStep (m : SmallByteLanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2496,7 +2489,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 /-- A new `LanguageModelTrainer` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
   let (d0_, b0_) := Runtime.delivered "parameters" p.parameters
-  return ⟨← Runtime.constructWith "LanguageModelTrainer" (Runtime.given (p.toArgs ++ #[("parameters", d0_)]) kwargs) Option.none (b0_) .none "" 0 #["parameters"]⟩
+  return ⟨← Runtime.constructWith "LanguageModelTrainer" (Runtime.given (p.toArgs ++ #[("parameters", d0_)]) kwargs) Option.none (b0_) .none "" 0⟩
 
 /-- Python's `LanguageModelTrainer.train_step`: the core runs it and returns its output. -/
 def trainStep (m : LanguageModelTrainer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2625,7 +2618,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 /-- A new `LanguageModelInference` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LanguageModelInference := do
   let (d0_, b0_) := Runtime.delivered "parameters" p.parameters
-  return ⟨← Runtime.constructWith "LanguageModelInference" (Runtime.given (p.toArgs ++ #[("parameters", d0_)]) kwargs) Option.none (b0_) .none "" 0 #["parameters"]⟩
+  return ⟨← Runtime.constructWith "LanguageModelInference" (Runtime.given (p.toArgs ++ #[("parameters", d0_)]) kwargs) Option.none (b0_) .none "" 0⟩
 
 /-- Python's `LanguageModelInference.logits`: the core runs it and returns its output. -/
 def logits (m : LanguageModelInference) (X : NDArray) (lengths : Arg := .unset) (threaded : Arg := .unset) (threads : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2725,7 +2718,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `CausalLM` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CausalLM := do
-  return ⟨← Runtime.constructWith "CausalLM" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0 #[]⟩
+  return ⟨← Runtime.constructWith "CausalLM" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0⟩
 
 /-- Python's `CausalLM.forward`: the core runs it and returns its output. -/
 def forward (m : CausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -2884,7 +2877,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `ParallelCausalLM` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParallelCausalLM := do
-  return ⟨← Runtime.constructWith "ParallelCausalLM" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0 #[]⟩
+  return ⟨← Runtime.constructWith "ParallelCausalLM" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.weights) .none "" 0⟩
 
 /-- Python's `ParallelCausalLM.forward`: the core runs it and returns its output. -/
 def forward (m : ParallelCausalLM) (ids : NDArray) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3045,7 +3038,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 /-- A new `CausalLMState` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CausalLMState := do
-  return ⟨← Runtime.constructWith "CausalLMState" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.layers) .none "" 0 #[]⟩
+  return ⟨← Runtime.constructWith "CausalLMState" (Runtime.given p.toArgs kwargs) Option.none (Runtime.blockNamed p.layers) .none "" 0⟩
 
 /-- Python's `CausalLMState.load_layers`: the core runs it and returns its output. -/
 def loadLayers (m : CausalLMState) (layers : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do

@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1088137385742304702LL;
+inline constexpr std::int64_t schema_hash = 64176325797863677LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -251,7 +251,7 @@ public:
         /// str or None, default None: Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -358,7 +358,7 @@ public:
         /// str or None, default None: Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -456,7 +456,7 @@ public:
         /// str or None, default None: Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -562,7 +562,7 @@ public:
         /// str or None, default None: Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -650,7 +650,7 @@ public:
         /// str or None, default None: Where the chains run: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same draws. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -703,14 +703,15 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, -2}, Input(), Input(), Input(), keywords, {{"group_by_chain", &group_by_chain}});
     }
 
-    /// summary(var_names, var_names): answers, every output by name, in the outputs' order (Outputs: x__mean F64, x__sd F64, x__mcse_mean F64, x__mcse_sd F64, x__ess_bulk F64, x__ess_tail F64, x__r_hat F64, coef__mean F64, coef__sd F64, coef__mcse_mean F64, coef__mcse_sd F64, coef__ess_bulk F64, coef__ess_tail F64, coef__r_hat F64, intercept__mean F64, intercept__sd F64, intercept__mcse_mean F64, intercept__mcse_sd F64, intercept__ess_bulk F64, intercept__ess_tail F64, intercept__r_hat F64, sigma__mean F64, sigma__sd F64, sigma__mcse_mean F64, sigma__mcse_sd F64, sigma__ess_bulk F64, sigma__ess_tail F64, sigma__r_hat F64, mu__mean F64, mu__sd F64, mu__mcse_mean F64, mu__mcse_sd F64, mu__ess_bulk F64, mu__ess_tail F64, mu__r_hat F64, tau__mean F64, tau__sd F64, tau__mcse_mean F64, tau__mcse_sd F64, tau__ess_bulk F64, tau__ess_tail F64, tau__r_hat F64, theta__mean F64, theta__sd F64, theta__mcse_mean F64, theta__mcse_sd F64, theta__ess_bulk F64, theta__ess_tail F64, theta__r_hat F64, eta__mean F64, eta__sd F64, eta__mcse_mean F64, eta__mcse_sd F64, eta__ess_bulk F64, eta__ess_tail F64, eta__r_hat F64, theta_0__mean F64, theta_0__sd F64, theta_0__mcse_mean F64, theta_0__mcse_sd F64, theta_0__ess_bulk F64, theta_0__ess_tail F64, theta_0__r_hat F64, theta_1__mean F64, theta_1__sd F64, theta_1__mcse_mean F64, theta_1__mcse_sd F64, theta_1__ess_bulk F64, theta_1__ess_tail F64, theta_1__r_hat F64, theta_2__mean F64, theta_2__sd F64, theta_2__mcse_mean F64, theta_2__mcse_sd F64, theta_2__ess_bulk F64, theta_2__ess_tail F64, theta_2__r_hat F64, theta_3__mean F64, theta_3__sd F64, theta_3__mcse_mean F64, theta_3__mcse_sd F64, theta_3__ess_bulk F64, theta_3__ess_tail F64, theta_3__r_hat F64). Python's result[a][b] is outputs.at(a, b) (field "a__b").
+    /// summary(var_names, var_names): answers, every output by name, in the outputs' order (Outputs: x__mean F64, x__sd F64, x__mcse_mean F64, x__mcse_sd F64, x__ess_bulk F64, x__ess_tail F64, x__r_hat F64, coef__mean F64, coef__sd F64, coef__mcse_mean F64, coef__mcse_sd F64, coef__ess_bulk F64, coef__ess_tail F64, coef__r_hat F64, intercept__mean F64, intercept__sd F64, intercept__mcse_mean F64, intercept__mcse_sd F64, intercept__ess_bulk F64, intercept__ess_tail F64, intercept__r_hat F64, sigma__mean F64, sigma__sd F64, sigma__mcse_mean F64, sigma__mcse_sd F64, sigma__ess_bulk F64, sigma__ess_tail F64, sigma__r_hat F64, mu__mean F64, mu__sd F64, mu__mcse_mean F64, mu__mcse_sd F64, mu__ess_bulk F64, mu__ess_tail F64, mu__r_hat F64, tau__mean F64, tau__sd F64, tau__mcse_mean F64, tau__mcse_sd F64, tau__ess_bulk F64, tau__ess_tail F64, tau__r_hat F64, theta__mean F64, theta__sd F64, theta__mcse_mean F64, theta__mcse_sd F64, theta__ess_bulk F64, theta__ess_tail F64, theta__r_hat F64, eta__mean F64, eta__sd F64, eta__mcse_mean F64, eta__mcse_sd F64, eta__ess_bulk F64, eta__ess_tail F64, eta__r_hat F64, theta_0__mean F64, theta_0__sd F64, theta_0__mcse_mean F64, theta_0__mcse_sd F64, theta_0__ess_bulk F64, theta_0__ess_tail F64, theta_0__r_hat F64, theta_1__mean F64, theta_1__sd F64, theta_1__mcse_mean F64, theta_1__mcse_sd F64, theta_1__ess_bulk F64, theta_1__ess_tail F64, theta_1__r_hat F64, theta_2__mean F64, theta_2__sd F64, theta_2__mcse_mean F64, theta_2__mcse_sd F64, theta_2__ess_bulk F64, theta_2__ess_tail F64, theta_2__r_hat F64, theta_3__mean F64, theta_3__sd F64, theta_3__mcse_mean F64, theta_3__mcse_sd F64, theta_3__ess_bulk F64, theta_3__ess_tail F64, theta_3__r_hat F64). Python's result[a][b] is outputs.nested(a).at(b).
     /// Keywords (by name): var_names (list of numbers or tuple of numbers or str or None, default None): The sample names to summarize; None summarizes every one..
     Outputs summary(const Value &var_names = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, -2}, Input(), Input(), Input(), keywords, {{"var_names", &var_names}});
     }
 
     /// last_state: After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params).
-    std::vector<Matrix<double>> last_state() { return list_attribute("last_state"); }
+    /// Python's named as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue last_state() { return nested_attribute("last_state"); }
 
     /// draws_x_: The kept draws of site 'x', chain-major, flat.
     /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
@@ -793,7 +794,7 @@ public:
         /// array or list of numbers or float or int, required: A symmetric positive definite covariance, shape (k, k) (its lower triangle is read).
         std::optional<Value> covariance_matrix;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -840,7 +841,7 @@ public:
         /// float, default 10.0: Scale of the half-normal prior on the noise standard deviation.
         std::optional<Value> sigma_scale;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -889,7 +890,7 @@ public:
         /// float, default 10.0: Scale of the normal prior on the intercept.
         std::optional<Value> intercept_scale;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -935,7 +936,7 @@ public:
         /// float, default 5.0: Scale of the half-Cauchy prior on the population standard deviation.
         std::optional<Value> tau_scale;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -976,7 +977,7 @@ public:
         /// None or str or tuple of numbers or list of numbers, default None: The name of each program input in the samples. By default theta for one input, else theta_0, theta_1, ...
         std::optional<Value> param_names;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -1015,7 +1016,7 @@ public:
         /// float, default 1.0: The proposal's standard deviation. Warmup does not tune it.
         std::optional<Value> scale;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -1066,7 +1067,7 @@ public:
         /// int or None, default None: The number of leapfrog steps per iteration (at most 1024).
         std::optional<Value> num_steps;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -1121,7 +1122,7 @@ public:
         /// int, default 10: The most doublings per iteration (at most 15).
         std::optional<Value> max_tree_depth;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -1175,7 +1176,7 @@ public:
         /// str or None, default None: Where the fit runs: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Every device returns the same float64 result. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -1373,7 +1374,7 @@ public:
         /// str or None, default None: Where the fit and the transform run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -1535,7 +1536,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -1621,7 +1622,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -1706,12 +1707,12 @@ public:
     Matrix<std::uint8_t> kept_() { return bytes_attribute("kept_"); }
 
     /// conf_int_: Normal confidence interval at level 1 - alpha.
-    /// Python's tuple.
-    std::vector<double> conf_int_() { return items_attribute<double>("conf_int_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue conf_int_() { return nested_attribute("conf_int_"); }
 
     /// trim_bounds_: The trimming band applied ((0, 1) without trimming).
-    /// Python's tuple.
-    std::vector<double> trim_bounds_() { return items_attribute<double>("trim_bounds_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue trim_bounds_() { return nested_attribute("trim_bounds_"); }
 };
 
 /// Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner).
@@ -1742,7 +1743,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -1876,7 +1877,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -1967,7 +1968,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -2041,7 +2042,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -2119,7 +2120,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -2213,7 +2214,7 @@ public:
         /// str or None, default None: Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -2321,7 +2322,7 @@ public:
         /// str or None, default None: Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(12);
@@ -2410,7 +2411,7 @@ public:
         /// str or None, default None: Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -2519,7 +2520,7 @@ public:
         /// str or None, default None: None runs on this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(18);
@@ -2597,22 +2598,24 @@ public:
     Matrix<T> classes_() { return attribute<T>("classes_"); }
 
     /// loss_curve_: The mean loss of every epoch.
-    /// Python's list.
-    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue loss_curve_() { return nested_attribute("loss_curve_"); }
 
     /// losses_: The loss of every minibatch of the last fit.
-    /// Python's list.
-    std::vector<double> losses_() { return items_attribute<double>("losses_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue losses_() { return nested_attribute("losses_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// weight_shapes_: The shape of every trained array of weights(), in the same order.
-    std::vector<Matrix<double>> weight_shapes_() { return list_attribute("weight_shapes_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue weight_shapes_() { return nested_attribute("weight_shapes_"); }
 
     /// weights: Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.
-    std::vector<Matrix<double>> weights() { return list_attribute("weights"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue weights() { return nested_attribute("weights"); }
 
     /// n_features_in_: Number of input features (C * H * W).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -2642,7 +2645,7 @@ public:
         /// str or None, default None: Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -2745,7 +2748,7 @@ public:
         /// str or None, default None: Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -2860,7 +2863,7 @@ public:
         /// str or None, default None: Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -2943,7 +2946,7 @@ public:
         /// str or None, default None: Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimators run where their own device says. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -3030,7 +3033,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -3113,7 +3116,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -3191,7 +3194,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -3280,7 +3283,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -3369,7 +3372,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -3458,7 +3461,7 @@ public:
         /// str or None, default None: Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -3563,7 +3566,7 @@ public:
         /// str or None, default None: Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -3669,7 +3672,7 @@ public:
         /// str or None, default None: Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -3776,7 +3779,7 @@ public:
         /// str or None, default None: Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -3876,7 +3879,7 @@ public:
         /// int, default 0: The absolute training step of the first table row.
         std::optional<Value> start_step;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(1);
@@ -3920,7 +3923,7 @@ public:
         /// int, default 0: The absolute training step of the first rate.
         std::optional<Value> start_step;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -3983,7 +3986,7 @@ public:
         /// str or None, default None: A file each agreed step is appended to, one JSON line each; None: no log.
         std::optional<Value> log_path;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -4050,7 +4053,7 @@ public:
         /// str, default 'replica': How the model is placed: 'replica', 'model_pool' or 'offload'; fixed at construction.
         std::optional<Value> schedule;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -4285,7 +4288,7 @@ public:
         /// str, default 'sha256.v1': How committed state and gradients are hashed.
         std::optional<Value> hash_scheme;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(18);
@@ -4404,7 +4407,7 @@ public:
         /// str or None, default None: Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -4525,7 +4528,7 @@ public:
         /// str or None, default None: Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -4632,7 +4635,7 @@ public:
         /// str or None, default None: Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -4757,7 +4760,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(23);
@@ -4866,8 +4869,8 @@ public:
     double init_score_() { return scalar_attribute("init_score_"); }
 
     /// tree_weights_: Final weight of each tree after DART normalization.
-    /// Python's list.
-    std::vector<double> tree_weights_() { return items_attribute<double>("tree_weights_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue tree_weights_() { return nested_attribute("tree_weights_"); }
 };
 
 /// Gradient boosting with DART dropout, classification.
@@ -4924,7 +4927,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(23);
@@ -5065,8 +5068,8 @@ public:
     Matrix<T> init_score_() { return attribute<T>("init_score_"); }
 
     /// tree_weights_: Final weight of each tree after DART normalization.
-    /// Python's list.
-    std::vector<double> tree_weights_() { return items_attribute<double>("tree_weights_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue tree_weights_() { return nested_attribute("tree_weights_"); }
 };
 
 /// Principal component analysis.
@@ -5099,7 +5102,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -5231,7 +5234,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -5355,7 +5358,7 @@ public:
         /// str or None, default None: Where the model is fitted and scored: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -5456,7 +5459,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -5555,7 +5558,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -5754,7 +5757,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -5866,13 +5869,16 @@ public:
     Matrix<T> priors_() { return attribute<T>("priors_"); }
 
     /// rotations_: Per class, the eigenvectors of its covariance (a list of arrays).
-    std::vector<Matrix<double>> rotations_() { return list_attribute("rotations_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue rotations_() { return nested_attribute("rotations_"); }
 
     /// scalings_: Per class, the variances along those eigenvectors (a list of arrays).
-    std::vector<Matrix<double>> scalings_() { return list_attribute("scalings_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue scalings_() { return nested_attribute("scalings_"); }
 
     /// covariance_: Per class covariance, when store_covariance=True (a list of arrays).
-    std::vector<Matrix<double>> covariance_() { return list_attribute("covariance_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue covariance_() { return nested_attribute("covariance_"); }
 
     /// n_features_in_: Number of columns seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -5923,7 +5929,7 @@ public:
         /// str or None, default None: Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -6019,11 +6025,12 @@ public:
     Matrix<T> oob_decision_function_() { return attribute<T>("oob_decision_function_"); }
 
     /// estimators_features_: The feature indices each member was fitted on.
-    std::vector<Matrix<double>> estimators_features_() { return list_attribute("estimators_features_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue estimators_features_() { return nested_attribute("estimators_features_"); }
 
     /// fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 };
 
 /// A bagging ensemble of regressors.
@@ -6060,7 +6067,7 @@ public:
         /// str or None, default None: Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -6135,11 +6142,12 @@ public:
     Matrix<T> oob_prediction_() { return attribute<T>("oob_prediction_"); }
 
     /// estimators_features_: The feature indices each member was fitted on.
-    std::vector<Matrix<double>> estimators_features_() { return list_attribute("estimators_features_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue estimators_features_() { return nested_attribute("estimators_features_"); }
 
     /// fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 };
 
 /// An AdaBoost classifier (SAMME).
@@ -6164,7 +6172,7 @@ public:
         /// str or None, default None: Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -6249,16 +6257,16 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// estimator_weights_: Weight of each member.
-    /// Python's list.
-    std::vector<double> estimator_weights_() { return items_attribute<double>("estimator_weights_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue estimator_weights_() { return nested_attribute("estimator_weights_"); }
 
     /// estimator_errors_: Weighted training error of each member.
-    /// Python's list.
-    std::vector<double> estimator_errors_() { return items_attribute<double>("estimator_errors_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue estimator_errors_() { return nested_attribute("estimator_errors_"); }
 
     /// fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 };
 
 /// An AdaBoost regressor (AdaBoost.R2).
@@ -6283,7 +6291,7 @@ public:
         /// str or None, default None: Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -6337,16 +6345,16 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// estimator_weights_: Weight of each member.
-    /// Python's list.
-    std::vector<double> estimator_weights_() { return items_attribute<double>("estimator_weights_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue estimator_weights_() { return nested_attribute("estimator_weights_"); }
 
     /// estimator_errors_: Weighted average loss of each member.
-    /// Python's list.
-    std::vector<double> estimator_errors_() { return items_attribute<double>("estimator_errors_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue estimator_errors_() { return nested_attribute("estimator_errors_"); }
 
     /// fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 };
 
 /// Exhaustive search over a parameter grid by cross-validation.
@@ -6379,7 +6387,7 @@ public:
         /// str or None, default None: Where the search keeps its fold rows: None this installation's device, 'cpu' the host. Each estimator keeps its own device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -6503,7 +6511,7 @@ public:
         /// str or None, default None: As in GridSearchCV. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -6615,7 +6623,7 @@ public:
         /// str or None, default None: Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -6779,7 +6787,7 @@ public:
         /// str or None, default None: Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(17);
@@ -6898,7 +6906,7 @@ public:
         /// str or None, default None: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -7020,7 +7028,7 @@ public:
         /// str or None, default None: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -7125,7 +7133,7 @@ public:
         /// str or None, default None: Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -7252,7 +7260,7 @@ public:
         /// str or None, default None: Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -7354,7 +7362,7 @@ public:
         /// str or None, default None: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -7446,7 +7454,7 @@ public:
         /// str or None, default None: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -7538,7 +7546,7 @@ public:
         /// str or None, default None: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -7605,7 +7613,7 @@ public:
         /// str or None, default None: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -7651,19 +7659,15 @@ public:
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs()`, which answers one array per output.
     template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        Matrix<T> answer = call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-        split_refuse("n_classes_per_output_", "ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
-        return answer;
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-        split_refuse("n_classes_per_output_", "ValueError: MultiOutputClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
     }
     /// predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
-    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
     template <class T = double>
-    PerOutput<T> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_split<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, "n_classes_per_output_");
+    std::vector<Matrix<T>> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_list<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -7708,7 +7712,7 @@ public:
         /// str or None, default None: Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -7793,7 +7797,7 @@ public:
         /// str or None, default None: Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -7856,7 +7860,7 @@ public:
         /// str or None, default None: Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -7918,7 +7922,7 @@ public:
         /// str or None, default None: Where predictions run. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -8039,7 +8043,7 @@ public:
         /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(22);
@@ -8168,8 +8172,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::string inference_engine_() { return text_attribute("inference_engine_"); }
@@ -8178,8 +8182,8 @@ public:
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }
 
     /// classes_: Class labels in sorted order (numbers by value, strings by code point).
-    template <class T = double>
-    Matrix<T> classes_() { return attribute<T>("classes_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue classes_() { return nested_attribute("classes_"); }
 };
 
 /// Extra-trees regressor with scikit-learn's defaults.
@@ -8232,7 +8236,7 @@ public:
         /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(21);
@@ -8346,8 +8350,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::string inference_engine_() { return text_attribute("inference_engine_"); }
@@ -8377,7 +8381,7 @@ public:
         /// str or None, default None: Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -8457,7 +8461,7 @@ public:
         /// str or None, default None: Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -8546,7 +8550,7 @@ public:
         /// str or None, default None: Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -8626,7 +8630,7 @@ public:
         /// str or None, default None: Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -8717,7 +8721,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -8879,7 +8883,7 @@ public:
         /// str or None, default None: Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -8961,7 +8965,7 @@ public:
         /// str or None, default None: Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -9043,7 +9047,7 @@ public:
         /// str or None, default None: Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -9125,7 +9129,7 @@ public:
         /// str or None, default None: Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -9207,7 +9211,7 @@ public:
         /// str or None, default None: Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -9291,7 +9295,7 @@ public:
         /// str or None, default None: Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -9373,7 +9377,7 @@ public:
         /// str or None, default None: Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -9443,7 +9447,7 @@ public:
         /// str or None, default None: Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -9500,7 +9504,7 @@ public:
         /// str or None, default None: Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -9557,7 +9561,7 @@ public:
         /// str or None, default None: Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -9626,7 +9630,7 @@ public:
         /// str or None, default None: Where the model is fitted and forecasts. None uses this installation's device, ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -9718,7 +9722,7 @@ public:
         /// str or None, default None: Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -9840,7 +9844,7 @@ public:
         /// str or None, default None: Where the decomposition runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(14);
@@ -9943,7 +9947,7 @@ public:
         /// str or None, default None: Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -10062,7 +10066,7 @@ public:
         /// str or None, default None: Where the search, fits and forecasts run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -10195,7 +10199,7 @@ public:
         /// str or None, default None: Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(26);
@@ -10268,19 +10272,15 @@ public:
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs()`, which answers one array per output.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        Matrix<T> answer = call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-        split_refuse("n_classes_per_output_", "ValueError: RandomForestClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
-        return answer;
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-        split_refuse("n_classes_per_output_", "ValueError: RandomForestClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
     }
     /// predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
-    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
     template <class T = float>
-    PerOutput<T> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_split<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, "n_classes_per_output_");
+    std::vector<Matrix<T>> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_list<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -10336,8 +10336,8 @@ public:
     Matrix<T> _leaves() { return attribute<T>("_leaves"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::string inference_engine_() { return text_attribute("inference_engine_"); }
@@ -10427,7 +10427,7 @@ public:
         /// str or None, default None: Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(25);
@@ -10543,8 +10543,8 @@ public:
     Matrix<T> _leaves() { return attribute<T>("_leaves"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::string inference_engine_() { return text_attribute("inference_engine_"); }
@@ -10680,7 +10680,7 @@ public:
         /// Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which refuses an unknown one in its words).
         Keywords kwargs;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(54);
@@ -10833,8 +10833,8 @@ public:
     std::string boosting_type_() { return text_attribute("boosting_type_"); }
 
     /// fit_loop_: The fit loop's iterations and milliseconds.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// model_: The fitted model text.
     std::string model_() { return text_attribute("model_"); }
@@ -10934,7 +10934,7 @@ public:
         /// Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which refuses an unknown one in its words).
         Keywords kwargs;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(43);
@@ -11080,8 +11080,8 @@ public:
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 
     /// fit_loop_: As on GradientBoosting.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// model_: As on GradientBoosting.
     std::string model_() { return text_attribute("model_"); }
@@ -11181,7 +11181,7 @@ public:
         /// Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which refuses an unknown one in its words).
         Keywords kwargs;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(43);
@@ -11296,8 +11296,8 @@ public:
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 
     /// fit_loop_: As on GradientBoosting.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// model_: As on GradientBoosting.
     std::string model_() { return text_attribute("model_"); }
@@ -11325,7 +11325,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -11461,7 +11461,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -11600,7 +11600,7 @@ public:
         /// array or tuple of numbers or None, default None: The model's category_map_ (a model fitted with cat_features).
         std::optional<Value> category_map;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -11711,7 +11711,7 @@ public:
         /// str or None, default None: Where `fit`, `variogram` and `covariance` run: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -11839,7 +11839,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(19);
@@ -11976,7 +11976,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(18);
@@ -12122,7 +12122,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(23);
@@ -12267,7 +12267,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(20);
@@ -12393,7 +12393,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -12507,8 +12507,8 @@ public:
     double alpha_used_() { return scalar_attribute("alpha_used_"); }
 
     /// optimizer_runs_: One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run.
-    /// Python's tuple, one per row.
-    std::vector<std::tuple<std::int64_t, std::int64_t, std::int64_t, double>> optimizer_runs_() { return tuple_rows_attribute<std::int64_t, std::int64_t, std::int64_t, double>("optimizer_runs_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue optimizer_runs_() { return nested_attribute("optimizer_runs_"); }
 
     /// n_features_in_: Number of features seen during fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -12558,7 +12558,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -12639,8 +12639,8 @@ public:
     }
 
     /// classes_: The class labels, in sorted order.
-    template <class T = double>
-    Matrix<T> classes_() { return attribute<T>("classes_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue classes_() { return nested_attribute("classes_"); }
 
     /// n_classes_: Number of classes.
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }
@@ -12702,7 +12702,7 @@ public:
         /// tuple of numbers or list of numbers or str, default (1e-05, 100000.0): Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high.
         std::optional<Value> constant_value_bounds;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -12752,7 +12752,7 @@ public:
         /// tuple of numbers or list of numbers or str, default (1e-05, 100000.0): Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high.
         std::optional<Value> noise_level_bounds;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -12802,7 +12802,7 @@ public:
         /// tuple of numbers or list of numbers or str, default (1e-05, 100000.0): One pair for every length scale, one pair per length scale (rows x 2), or "fixed".
         std::optional<Value> length_scale_bounds;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -12854,7 +12854,7 @@ public:
         /// float, default 1.5: Smoothness: 0.5, 1.5 or 2.5.
         std::optional<Value> nu;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -12905,7 +12905,7 @@ public:
         /// tuple of numbers or list of numbers or str, default (1e-05, 100000.0): Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high.
         std::optional<Value> variance_bounds;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -12955,7 +12955,7 @@ public:
         /// tuple of numbers or list of numbers or str, default (1e-05, 100000.0): Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high.
         std::optional<Value> variance_bounds;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -13005,7 +13005,7 @@ public:
         /// estimator, required: The second kernel (a kernel specification's handle).
         std::optional<Value> k2;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -13055,7 +13055,7 @@ public:
         /// estimator, required: The second kernel (a kernel specification's handle).
         std::optional<Value> k2;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -13119,7 +13119,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -13189,7 +13189,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -13274,7 +13274,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -13349,7 +13349,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -13384,12 +13384,12 @@ public:
     }
 
     /// connectivities_: Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty.
-    /// Python's CSR record (indptr, indices, data, shape).
-    SparseResult connectivities_() { return csr_attribute("connectivities_", {"n_groups_", "n_groups_"}); }
+    /// Python's csr as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue connectivities_() { return nested_attribute("connectivities_"); }
 
     /// connectivities_tree_: The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data).
-    /// Python's CSR record (indptr, indices, data, shape).
-    SparseResult connectivities_tree_() { return csr_attribute("connectivities_tree_", {"n_groups_", "n_groups_"}); }
+    /// Python's csr as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue connectivities_tree_() { return nested_attribute("connectivities_tree_"); }
 
     /// group_sizes_: Number of nodes in each group.
     template <class T = std::int32_t>
@@ -13443,7 +13443,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(18);
@@ -13513,8 +13513,8 @@ public:
     std::int64_t n_iterations_() { return integer_attribute("n_iterations_"); }
 
     /// graph_: The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row.
-    /// Python's CSR record (indptr, indices, data, shape).
-    SparseResult graph_() { return csr_attribute("graph_", {"rows", "rows"}); }
+    /// Python's csr as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue graph_() { return nested_attribute("graph_"); }
 };
 
 /// Hierarchical density-based clustering (HDBSCAN).
@@ -13547,7 +13547,7 @@ public:
         /// str or None, default None: Where the model is fitted: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -13704,7 +13704,7 @@ public:
         /// bool, default False: Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit.
         std::optional<Value> prediction_data;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -13824,7 +13824,7 @@ public:
         /// str or None, default None: Where the model is fitted and scores. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -13931,8 +13931,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 };
 
 /// Approximate a kernel map with the Nystroem method.
@@ -13959,7 +13959,7 @@ public:
         /// str or None, default None: Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -14059,7 +14059,7 @@ public:
         /// str or None, default None: Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -14150,7 +14150,7 @@ public:
         /// str or None, default None: Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -14259,7 +14259,7 @@ public:
         /// str or None, default None: The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(17);
@@ -14434,7 +14434,7 @@ public:
         /// str or None, default None: The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -14557,7 +14557,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -14657,8 +14657,8 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// sum_scale_: The fixed-point accumulator scale of the sums chosen for your data.
     double sum_scale_() { return scalar_attribute("sum_scale_"); }
@@ -14684,7 +14684,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -14764,7 +14764,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -14865,7 +14865,7 @@ public:
         /// str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -15002,7 +15002,7 @@ public:
         /// str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(12);
@@ -15113,7 +15113,7 @@ public:
         /// bool, default False: Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies).
         std::optional<Value> chunked_lm_head_v2;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -15214,7 +15214,7 @@ public:
         /// bool, default False: Compute the loss and its gradient over bounded vocabulary panels (bounds memory for large vocabularies).
         std::optional<Value> chunked_lm_head_v2;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -15315,11 +15315,11 @@ public:
         /// str or None, default None: Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
-            if (parameters) pack_values.add("parameters", *parameters, true);
+            if (parameters) pack_values.add("parameters", *parameters);
             if (data_schedule) pack_values.add("data_schedule", *data_schedule);
             if (lr) pack_values.add("lr", *lr);
             if (betas) pack_values.add("betas", *betas);
@@ -15338,7 +15338,7 @@ public:
     }
 
     /// Makes it with parameters given as NAMED ARRAYS (Python's dict form), delivered to load_parameters in the same construction call (leave params.parameters unset); the core checks both, in Python's words.
-    SmallByteLanguageModelTrainer(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("SmallByteLanguageModelTrainer", with_value(params.pack(), "parameters", named_counts(parameters)), parameters, Input()) {}
+    SmallByteLanguageModelTrainer(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("SmallByteLanguageModelTrainer", params.pack(), parameters, Input()) {}
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<SmallByteLanguageModelTrainer>(path)).
     static constexpr const char *python_class = "SmallByteLanguageModelTrainer";
@@ -15507,11 +15507,11 @@ public:
         /// str or None, default None: Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
-            if (parameters) pack_values.add("parameters", *parameters, true);
+            if (parameters) pack_values.add("parameters", *parameters);
             if (data_schedule) pack_values.add("data_schedule", *data_schedule);
             if (lr) pack_values.add("lr", *lr);
             if (betas) pack_values.add("betas", *betas);
@@ -15530,7 +15530,7 @@ public:
     }
 
     /// Makes it with parameters given as NAMED ARRAYS (Python's dict form), delivered to load_parameters in the same construction call (leave params.parameters unset); the core checks both, in Python's words.
-    LanguageModelTrainer(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("LanguageModelTrainer", with_value(params.pack(), "parameters", named_counts(parameters)), parameters, Input()) {}
+    LanguageModelTrainer(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("LanguageModelTrainer", params.pack(), parameters, Input()) {}
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LanguageModelTrainer>(path)).
     static constexpr const char *python_class = "LanguageModelTrainer";
@@ -15672,11 +15672,11 @@ public:
         /// int or None, default None: Thread count; None means one per physical core.
         std::optional<Value> threads;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
-            if (parameters) pack_values.add("parameters", *parameters, true);
+            if (parameters) pack_values.add("parameters", *parameters);
             if (shape) pack_values.add("shape", *shape);
             if (threaded) pack_values.add("threaded", *threaded);
             if (threads) pack_values.add("threads", *threads);
@@ -15689,7 +15689,7 @@ public:
     }
 
     /// Makes it with parameters given as NAMED ARRAYS (Python's dict form), delivered to load_parameters in the same construction call (leave params.parameters unset); the core checks both, in Python's words.
-    LanguageModelInference(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("LanguageModelInference", with_value(params.pack(), "parameters", named_counts(parameters)), parameters, Input()) {}
+    LanguageModelInference(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("LanguageModelInference", params.pack(), parameters, Input()) {}
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LanguageModelInference>(path)).
     static constexpr const char *python_class = "LanguageModelInference";
@@ -15778,7 +15778,7 @@ public:
         /// str or dict or None, default None: The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form.
         std::optional<Value> numeric_profile;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -15993,7 +15993,7 @@ public:
         /// list of numbers, required: One device index per checkpoint layer.
         std::optional<Value> layer_devices;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -16207,7 +16207,7 @@ public:
         /// estimator or None, default None: The model the state belongs to (held by the state). Required through the C library: its layers' shapes are the model's (None is refused naming CausalLM.allocate_state).
         std::optional<Value> owner;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -16268,7 +16268,7 @@ public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             return pack_values;
@@ -16327,7 +16327,7 @@ public:
         /// str, required: The checkpoint directory.
         std::optional<Value> root;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -16408,7 +16408,7 @@ public:
         /// str, required: The .safetensors file.
         std::optional<Value> path;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(1);
@@ -16500,7 +16500,7 @@ public:
         /// str or None, default None: Where encoding and decoding run: None on this library's column; every device returns the same ids. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -16637,7 +16637,7 @@ public:
         /// str or None, default None: The file the config came from (kept, not read).
         std::optional<Value> path;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -16753,7 +16753,7 @@ public:
         /// str, default None: [tokenizer, note], as JSON text.
         std::optional<Value> family;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(20);
@@ -16907,7 +16907,7 @@ public:
         /// str or None, required: The file the tensor is in, or None.
         std::optional<Value> file;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -16975,7 +16975,7 @@ public:
         /// str or None, default None: Where encoding and decoding run: None on this library's device; every device returns the same ids. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -17088,7 +17088,7 @@ public:
         /// str or None, default None: Where encoding and decoding run: None on this library's device; every device returns the same ids. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -17190,7 +17190,7 @@ public:
         /// str or None, default None: Where training runs: None on this library's device; every device trains the same vocabulary. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -17244,7 +17244,7 @@ public:
         /// dict or str, required: Training statistics.
         std::optional<Value> stats;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -17339,7 +17339,7 @@ public:
         /// str, required: The vocabulary's canonical rank file.
         std::optional<Value> vocabulary_path;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -17417,7 +17417,7 @@ public:
         /// int, required: Tokens per row (each row holds length + 1 ids).
         std::optional<Value> length;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -17540,7 +17540,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -17691,7 +17691,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -17831,7 +17831,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(24);
@@ -17928,7 +17928,8 @@ public:
     bool input_copied_() { return flag_attribute("input_copied_"); }
 
     /// graph_: The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data).
-    std::vector<Matrix<double>> graph_() { return list_attribute("graph_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue graph_() { return nested_attribute("graph_"); }
 };
 
 /// Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
@@ -17967,7 +17968,7 @@ public:
         /// str or None, default None: Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(14);
@@ -18125,7 +18126,7 @@ public:
         /// str or None, default None: Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -18302,7 +18303,7 @@ public:
         /// str or None, default None: Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -18463,7 +18464,7 @@ public:
         /// str or None or int or float or bool or tuple of numbers or array or dict, default None: The link function; only the canonical identity link is available.
         std::optional<Value> link;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(1);
@@ -18499,7 +18500,7 @@ public:
         /// str or None or int or float or bool or tuple of numbers or array or dict, default None: The link function; only the canonical logit link is available.
         std::optional<Value> link;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(1);
@@ -18535,7 +18536,7 @@ public:
         /// str or None or int or float or bool or tuple of numbers or array or dict, default None: The link function; only the canonical log link is available.
         std::optional<Value> link;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(1);
@@ -18569,7 +18570,7 @@ public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             return pack_values;
@@ -18601,7 +18602,7 @@ public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             return pack_values;
@@ -18635,7 +18636,7 @@ public:
         /// bool or None or int or float or str, default True: Must be True: the moment estimator of the autoregressive parameter.
         std::optional<Value> grid;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(1);
@@ -18697,7 +18698,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(14);
@@ -18894,7 +18895,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(25);
@@ -18986,14 +18987,16 @@ public:
     std::int64_t t_() { return integer_attribute("t_"); }
 
     /// loss_curve_: Loss of every epoch.
-    /// Python's list.
-    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue loss_curve_() { return nested_attribute("loss_curve_"); }
 
     /// coefs_: Weight matrix of each layer, (n_in, n_out).
-    std::vector<Matrix<double>> coefs_() { return list_attribute("coefs_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue coefs_() { return nested_attribute("coefs_"); }
 
     /// intercepts_: Bias vector of each layer.
-    std::vector<Matrix<double>> intercepts_() { return list_attribute("intercepts_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue intercepts_() { return nested_attribute("intercepts_"); }
 
     /// n_layers_: Number of layers, input and output included.
     std::int64_t n_layers_() { return integer_attribute("n_layers_"); }
@@ -19002,8 +19005,8 @@ public:
     std::string out_activation_() { return text_attribute("out_activation_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_outputs_: Number of outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -19070,7 +19073,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(25);
@@ -19180,14 +19183,16 @@ public:
     std::int64_t t_() { return integer_attribute("t_"); }
 
     /// loss_curve_: Loss of every epoch.
-    /// Python's list.
-    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue loss_curve_() { return nested_attribute("loss_curve_"); }
 
     /// coefs_: Weight matrix of each layer, (n_in, n_out).
-    std::vector<Matrix<double>> coefs_() { return list_attribute("coefs_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue coefs_() { return nested_attribute("coefs_"); }
 
     /// intercepts_: Bias vector of each layer.
-    std::vector<Matrix<double>> intercepts_() { return list_attribute("intercepts_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue intercepts_() { return nested_attribute("intercepts_"); }
 
     /// n_layers_: Number of layers, input and output included.
     std::int64_t n_layers_() { return integer_attribute("n_layers_"); }
@@ -19196,8 +19201,8 @@ public:
     std::string out_activation_() { return text_attribute("out_activation_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_outputs_: Number of outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -19222,7 +19227,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -19366,7 +19371,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -19506,7 +19511,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -19655,7 +19660,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -19796,7 +19801,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -19903,10 +19908,12 @@ public:
     Matrix<T> class_log_prior_() { return attribute<T>("class_log_prior_"); }
 
     /// category_count_: Per feature, the (n_classes, n_categories) category counts.
-    std::vector<Matrix<double>> category_count_() { return list_attribute("category_count_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue category_count_() { return nested_attribute("category_count_"); }
 
     /// feature_log_prob_: Per feature, the (n_classes, n_categories) smoothed log probabilities.
-    std::vector<Matrix<double>> feature_log_prob_() { return list_attribute("feature_log_prob_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue feature_log_prob_() { return nested_attribute("feature_log_prob_"); }
 
     /// n_categories_: Number of categories of each feature.
     template <class T = std::int64_t>
@@ -19945,7 +19952,7 @@ public:
         /// str or None, default None: Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -20045,7 +20052,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -20100,19 +20107,15 @@ public:
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs()`, which answers one array per output.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        Matrix<T> answer = call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-        split_refuse("n_classes_per_output_", "ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
-        return answer;
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-        split_refuse("n_classes_per_output_", "ValueError: KNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
     }
     /// predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
-    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
     template <class T = float>
-    PerOutput<T> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_split<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, "n_classes_per_output_");
+    std::vector<Matrix<T>> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_list<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -20200,7 +20203,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -20315,7 +20318,7 @@ public:
         /// str or None, default None: Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -20393,7 +20396,7 @@ public:
         /// str or None, default None: Where the estimator runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -20453,19 +20456,15 @@ public:
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs()`, which answers one array per output.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        Matrix<T> answer = call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-        split_refuse("n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
-        return answer;
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-        split_refuse("n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
     }
     /// predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
-    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
     template <class T = float>
-    PerOutput<T> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_split<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, "n_classes_per_output_");
+    std::vector<Matrix<T>> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_list<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -20551,7 +20550,7 @@ public:
         /// str or None, default None: Where the estimator runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -20668,7 +20667,7 @@ public:
         /// str or None, default None: Where the index is built and searched: None uses this installation's device. Kernels exist for: gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -20848,7 +20847,7 @@ public:
         /// str or None, default None: 'ALAG1' and / or 'F1' (joined by the unit separator U+001F): the lag time and bioavailability of doses into compartment 1, estimated.
         std::optional<Value> dose_parameters;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(42);
@@ -21170,7 +21169,7 @@ public:
         /// str or None, default None: Where the block runs: None on this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -21252,7 +21251,8 @@ public:
     std::int64_t d_inner() { return integer_attribute("d_inner"); }
 
     /// weights_: The block's weights in state_dict order, one array per item.
-    std::vector<Matrix<double>> weights_() { return list_attribute("weights_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue weights_() { return nested_attribute("weights_"); }
 
     /// dt_rank: ceil(d_model / 16).
     std::int64_t dt_rank() { return integer_attribute("dt_rank"); }
@@ -21275,7 +21275,7 @@ public:
         /// str or None, default None: Where the block runs: None on this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -21355,7 +21355,8 @@ public:
     std::int64_t d_model() { return integer_attribute("d_model"); }
 
     /// weights_: The block's weights in state_dict order, one array per item.
-    std::vector<Matrix<double>> weights_() { return list_attribute("weights_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue weights_() { return nested_attribute("weights_"); }
 
     /// h_last_: The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state.
     template <class T = float>
@@ -21377,7 +21378,7 @@ public:
         /// str or None, default None: Where the block runs: None on this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -21461,7 +21462,8 @@ public:
     std::int64_t d_model() { return integer_attribute("d_model"); }
 
     /// weights_: The block's weights in state_dict order, one array per item.
-    std::vector<Matrix<double>> weights_() { return list_attribute("weights_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue weights_() { return nested_attribute("weights_"); }
 
     /// h_last_: Report: (B, H, 64, 128).
     template <class T = float>
@@ -21531,7 +21533,7 @@ public:
         /// str or None, default None: Where the block runs: None on this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(20);
@@ -21634,7 +21636,8 @@ public:
     std::int64_t head_dim_() { return integer_attribute("head_dim_"); }
 
     /// weights_: The block's weights in state_dict order, one array per item (empty for an unused optional weight).
-    std::vector<Matrix<double>> weights_() { return list_attribute("weights_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue weights_() { return nested_attribute("weights_"); }
 
     /// intermediate: MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated).
     std::int64_t intermediate() { return integer_attribute("intermediate"); }
@@ -21652,7 +21655,7 @@ public:
         /// estimator, required: The state to decode from (held by the session).
         std::optional<Value> state;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -21714,7 +21717,7 @@ public:
         /// estimator, required: The state to decode from (held by the session).
         std::optional<Value> state;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -21776,7 +21779,7 @@ public:
         /// estimator, required: The state to decode from (held by the session).
         std::optional<Value> state;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -21838,7 +21841,7 @@ public:
         /// estimator, required: The state (held by the session).
         std::optional<Value> state;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -21920,7 +21923,7 @@ public:
         /// array or None, default None: The affine profile's piece.
         std::optional<Value> affine_b;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -21984,7 +21987,7 @@ public:
         /// int, default 0: Valid rows of the open chunk, in [0, 256).
         std::optional<Value> buffered_tokens;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -22065,7 +22068,7 @@ public:
         /// bool, default False: True when set_input_states supplied the state.
         std::optional<Value> pending;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(12);
@@ -22172,7 +22175,7 @@ public:
         /// int, default 0: Sliding-window size; 0 is full causal attention.
         std::optional<Value> window;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -22278,7 +22281,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -22435,20 +22438,20 @@ public:
     double groups() { return scalar_attribute("groups"); }
 
     /// kernel_size: The window as a pair (height, width).
-    /// Python's tuple.
-    std::vector<std::int64_t> kernel_size() { return items_attribute<std::int64_t>("kernel_size"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue kernel_size() { return nested_attribute("kernel_size"); }
 
     /// stride: The step between windows as a pair.
-    /// Python's tuple.
-    std::vector<std::int64_t> stride() { return items_attribute<std::int64_t>("stride"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue stride() { return nested_attribute("stride"); }
 
     /// dilation: The spacing between kernel taps as a pair.
-    /// Python's tuple.
-    std::vector<std::int64_t> dilation() { return items_attribute<std::int64_t>("dilation"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue dilation() { return nested_attribute("dilation"); }
 
     /// padding: The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given.
-    /// Python's tuple.
-    std::vector<std::int64_t> padding() { return items_attribute<std::int64_t>("padding"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue padding() { return nested_attribute("padding"); }
 
     /// bias: Whether the layer adds a learned bias.
     bool bias() { return flag_attribute("bias"); }
@@ -22491,7 +22494,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -22652,20 +22655,20 @@ public:
     double groups() { return scalar_attribute("groups"); }
 
     /// kernel_size: The window as the pair (1, length).
-    /// Python's tuple.
-    std::vector<std::int64_t> kernel_size() { return items_attribute<std::int64_t>("kernel_size"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue kernel_size() { return nested_attribute("kernel_size"); }
 
     /// stride: The step between windows as the pair (1, step).
-    /// Python's tuple.
-    std::vector<std::int64_t> stride() { return items_attribute<std::int64_t>("stride"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue stride() { return nested_attribute("stride"); }
 
     /// dilation: The spacing between kernel taps as the pair (1, spacing).
-    /// Python's tuple.
-    std::vector<std::int64_t> dilation() { return items_attribute<std::int64_t>("dilation"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue dilation() { return nested_attribute("dilation"); }
 
     /// padding: The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given.
-    /// Python's tuple.
-    std::vector<std::int64_t> padding() { return items_attribute<std::int64_t>("padding"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue padding() { return nested_attribute("padding"); }
 
     /// bias: Whether the layer adds a learned bias.
     bool bias() { return flag_attribute("bias"); }
@@ -22700,7 +22703,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -22785,20 +22788,20 @@ public:
     Matrix<T> indices_() { return attribute<T>("indices_"); }
 
     /// kernel_size: The window as a pair (height, width).
-    /// Python's tuple.
-    std::vector<std::int64_t> kernel_size() { return items_attribute<std::int64_t>("kernel_size"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue kernel_size() { return nested_attribute("kernel_size"); }
 
     /// stride: The step between windows as a pair (kernel_size when None was given).
-    /// Python's tuple.
-    std::vector<std::int64_t> stride() { return items_attribute<std::int64_t>("stride"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue stride() { return nested_attribute("stride"); }
 
     /// padding: The padding as a pair.
-    /// Python's tuple.
-    std::vector<std::int64_t> padding() { return items_attribute<std::int64_t>("padding"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue padding() { return nested_attribute("padding"); }
 
     /// dilation: The spacing between window taps as a pair.
-    /// Python's tuple.
-    std::vector<std::int64_t> dilation() { return items_attribute<std::int64_t>("dilation"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue dilation() { return nested_attribute("dilation"); }
 };
 
 /// 2-D average pooling layer, as PyTorch's nn.AvgPool2d.
@@ -22827,7 +22830,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -22899,20 +22902,20 @@ public:
     }
 
     /// kernel_size: The window as a pair (height, width).
-    /// Python's tuple.
-    std::vector<std::int64_t> kernel_size() { return items_attribute<std::int64_t>("kernel_size"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue kernel_size() { return nested_attribute("kernel_size"); }
 
     /// stride: The step between windows as a pair (kernel_size when None was given).
-    /// Python's tuple.
-    std::vector<std::int64_t> stride() { return items_attribute<std::int64_t>("stride"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue stride() { return nested_attribute("stride"); }
 
     /// padding: The padding as a pair.
-    /// Python's tuple.
-    std::vector<std::int64_t> padding() { return items_attribute<std::int64_t>("padding"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue padding() { return nested_attribute("padding"); }
 
     /// dilation: The spacing between window taps as a pair (1, 1).
-    /// Python's tuple.
-    std::vector<std::int64_t> dilation() { return items_attribute<std::int64_t>("dilation"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue dilation() { return nested_attribute("dilation"); }
 };
 
 /// 1-D max pooling layer, as PyTorch's nn.MaxPool1d.
@@ -22939,7 +22942,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -23023,20 +23026,20 @@ public:
     Matrix<T> indices_() { return attribute<T>("indices_"); }
 
     /// kernel_size: The window as the pair (1, length).
-    /// Python's tuple.
-    std::vector<std::int64_t> kernel_size() { return items_attribute<std::int64_t>("kernel_size"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue kernel_size() { return nested_attribute("kernel_size"); }
 
     /// stride: The step between windows as the pair (1, step).
-    /// Python's tuple.
-    std::vector<std::int64_t> stride() { return items_attribute<std::int64_t>("stride"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue stride() { return nested_attribute("stride"); }
 
     /// padding: The padding as the pair (0, length).
-    /// Python's tuple.
-    std::vector<std::int64_t> padding() { return items_attribute<std::int64_t>("padding"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue padding() { return nested_attribute("padding"); }
 
     /// dilation: The spacing between window taps as the pair (1, spacing).
-    /// Python's tuple.
-    std::vector<std::int64_t> dilation() { return items_attribute<std::int64_t>("dilation"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue dilation() { return nested_attribute("dilation"); }
 };
 
 /// 1-D average pooling layer, as PyTorch's nn.AvgPool1d.
@@ -23063,7 +23066,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -23134,20 +23137,20 @@ public:
     }
 
     /// kernel_size: The window as the pair (1, length).
-    /// Python's tuple.
-    std::vector<std::int64_t> kernel_size() { return items_attribute<std::int64_t>("kernel_size"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue kernel_size() { return nested_attribute("kernel_size"); }
 
     /// stride: The step between windows as the pair (1, step).
-    /// Python's tuple.
-    std::vector<std::int64_t> stride() { return items_attribute<std::int64_t>("stride"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue stride() { return nested_attribute("stride"); }
 
     /// padding: The padding as the pair (0, length).
-    /// Python's tuple.
-    std::vector<std::int64_t> padding() { return items_attribute<std::int64_t>("padding"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue padding() { return nested_attribute("padding"); }
 
     /// dilation: The spacing between window taps as a pair (1, 1).
-    /// Python's tuple.
-    std::vector<std::int64_t> dilation() { return items_attribute<std::int64_t>("dilation"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue dilation() { return nested_attribute("dilation"); }
 };
 
 /// Batch normalization layer, as PyTorch's nn.BatchNorm2d.
@@ -23174,7 +23177,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -23347,7 +23350,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -23514,7 +23517,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -23627,7 +23630,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -23714,7 +23717,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -23818,7 +23821,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -24017,7 +24020,7 @@ public:
         /// str or None, default None: Where the draws run: None on this library's device; every device returns the same values. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -24159,7 +24162,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -24304,7 +24307,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -24469,7 +24472,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -24633,7 +24636,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -24744,7 +24747,7 @@ public:
         /// int or float or bool or str or None or tuple of numbers or list of numbers, default 'zeros': 'zeros' (the other padding modes are refused).
         std::optional<Value> padding_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -24806,7 +24809,7 @@ public:
         /// int or float or bool or str or None or tuple of numbers or list of numbers, default 'zeros': 'zeros'.
         std::optional<Value> padding_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -24869,7 +24872,7 @@ public:
         /// int or float or bool or str or None or tuple of numbers or list of numbers, default 'zeros': 'zeros'.
         std::optional<Value> padding_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -24922,7 +24925,7 @@ public:
         /// int or float or bool or str or None or tuple of numbers or list of numbers, default None: None or False: the scale of each axis is 1 / scale_factor.
         std::optional<Value> recompute_scale_factor;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -24970,7 +24973,7 @@ public:
         /// int or float or bool or str or None or tuple of numbers or list of numbers, default 1: The MLP's hidden width per block, as a multiple of the block size.
         std::optional<Value> hidden_size_factor;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -25020,7 +25023,7 @@ public:
         /// str or None, default None: Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -25144,7 +25147,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -25462,7 +25465,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -25775,7 +25778,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -26084,7 +26087,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -26229,7 +26232,8 @@ public:
     Matrix<T> square_avg() { return attribute<T>("square_avg"); }
 
     /// state: The state buffers, synchronized from the device.
-    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue state() { return nested_attribute("state"); }
 
     /// n_total: Floats over all parameters.
     std::int64_t n_total() { return integer_attribute("n_total"); }
@@ -26259,7 +26263,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -26403,7 +26407,8 @@ public:
     Matrix<T> sum() { return attribute<T>("sum"); }
 
     /// state: The state buffers.
-    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue state() { return nested_attribute("state"); }
 };
 
 /// Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
@@ -26426,7 +26431,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -26568,7 +26573,8 @@ public:
     Matrix<T> exp_avg() { return attribute<T>("exp_avg"); }
 
     /// state: The state buffers.
-    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue state() { return nested_attribute("state"); }
 };
 
 /// Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
@@ -26597,7 +26603,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -26732,7 +26738,8 @@ public:
     bool resident_() { return flag_attribute("resident_"); }
 
     /// state: Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector.
-    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue state() { return nested_attribute("state"); }
 };
 
 /// LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
@@ -26767,7 +26774,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -26922,7 +26929,8 @@ public:
     std::int64_t flags() { return integer_attribute("flags"); }
 
     /// state: The state buffers.
-    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue state() { return nested_attribute("state"); }
 };
 
 /// Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
@@ -26947,7 +26955,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -27086,7 +27094,8 @@ public:
     bool resident_() { return flag_attribute("resident_"); }
 
     /// state: The state buffers.
-    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue state() { return nested_attribute("state"); }
 };
 
 /// NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
@@ -27115,7 +27124,7 @@ public:
         /// str or None, default None: Where the computation runs. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -27256,7 +27265,8 @@ public:
     bool resident_() { return flag_attribute("resident_"); }
 
     /// state: The state buffers.
-    std::vector<Matrix<double>> state() { return list_attribute("state"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue state() { return nested_attribute("state"); }
 };
 
 /// Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale.
@@ -27281,7 +27291,7 @@ public:
         /// str or None, default None: Numeric mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -27478,7 +27488,7 @@ public:
         /// float or None, default None: adagrad: the group's initial accumulator.
         std::optional<Value> initial_accumulator_value;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(15);
@@ -27534,7 +27544,7 @@ public:
         /// str or None, default None: Where the schedule's owner runs; every device returns the same rates. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -27614,7 +27624,7 @@ public:
         /// str or None, default None: Where the schedule's owner runs; every device returns the same rates. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -27700,7 +27710,7 @@ public:
         /// str or None, default None: Where the schedule's owner runs; every device returns the same rates. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -27800,7 +27810,7 @@ public:
         /// str or None, default None: Where the schedule's owner runs; every device returns the same rates. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -27896,7 +27906,7 @@ public:
         /// str or None, default None: Where the schedule's owner runs; every device returns the same rates. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -27992,7 +28002,7 @@ public:
         /// str or None, default None: Where the schedule's owner runs; every device returns the same rates. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -28140,7 +28150,7 @@ public:
         /// str or None, default None: None runs on this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(31);
@@ -28333,7 +28343,7 @@ public:
         /// str or None, default None: None runs on this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -28624,8 +28634,8 @@ public:
     Outputs::Entry classes_() { return stored_attribute("classes_"); }
 
     /// fit_loop_: The epochs the last fit ran and the milliseconds of its epoch loop.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_iter_: Number of epochs run.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
@@ -28673,7 +28683,7 @@ public:
         /// str or None, default None: Where the session runs: None on this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -30445,7 +30455,7 @@ public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             return pack_values;
@@ -30654,7 +30664,8 @@ public:
     Matrix<T> _graph_signature() { return attribute<T>("_graph_signature"); }
 
     /// _parameters: The values of the program's parameters, in parameter order.
-    std::vector<Matrix<double>> _parameters() { return list_attribute("_parameters"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue _parameters() { return nested_attribute("_parameters"); }
 };
 
 /// A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
@@ -30665,7 +30676,7 @@ public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             return pack_values;
@@ -30901,7 +30912,8 @@ public:
     Matrix<T> _graph_signature() { return attribute<T>("_graph_signature"); }
 
     /// _parameters: The values of the program's parameters, in parameter order.
-    std::vector<Matrix<double>> _parameters() { return list_attribute("_parameters"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue _parameters() { return nested_attribute("_parameters"); }
 };
 
 /// The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
@@ -30912,7 +30924,7 @@ public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             return pack_values;
@@ -30985,7 +30997,7 @@ public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             return pack_values;
@@ -31113,13 +31125,16 @@ public:
     Matrix<T> _train_counters() { return attribute<T>("_train_counters"); }
 
     /// _parameters: The values of the program's parameters, in parameter order.
-    std::vector<Matrix<double>> _parameters() { return list_attribute("_parameters"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue _parameters() { return nested_attribute("_parameters"); }
 
     /// _first_moments: The optimizer's first moment of each parameter.
-    std::vector<Matrix<double>> _first_moments() { return list_attribute("_first_moments"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue _first_moments() { return nested_attribute("_first_moments"); }
 
     /// _second_moments: The optimizer's second moment of each parameter.
-    std::vector<Matrix<double>> _second_moments() { return list_attribute("_second_moments"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue _second_moments() { return nested_attribute("_second_moments"); }
 };
 
 /// A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned.
@@ -31130,7 +31145,7 @@ public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             return pack_values;
@@ -31250,13 +31265,16 @@ public:
     Matrix<T> _train_counters() { return attribute<T>("_train_counters"); }
 
     /// _parameters: The values of the program's parameters, in plan order.
-    std::vector<Matrix<double>> _parameters() { return list_attribute("_parameters"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue _parameters() { return nested_attribute("_parameters"); }
 
     /// _first_moments: The optimizer's first moment of each parameter.
-    std::vector<Matrix<double>> _first_moments() { return list_attribute("_first_moments"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue _first_moments() { return nested_attribute("_first_moments"); }
 
     /// _second_moments: The optimizer's second moment of each parameter.
-    std::vector<Matrix<double>> _second_moments() { return list_attribute("_second_moments"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue _second_moments() { return nested_attribute("_second_moments"); }
 };
 
 /// Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit.
@@ -31281,7 +31299,7 @@ public:
         /// int, default 1: Batches per length bucket window.
         std::optional<Value> bucket_batches;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -31363,7 +31381,7 @@ public:
         /// str or tuple of numbers or None or int or float or bool or array or dict, required: The path a captured program was saved to (mojolearn.ops Program.save). Its inputs (one to four) are the variables, in order and flattened (x0 holds their words concatenated); its output is the objective.
         std::optional<Value> program;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(1);
@@ -31401,7 +31419,7 @@ public:
         /// list of numbers or tuple of numbers, default (0, 1): Distinct GPU indices, at most 64.
         std::optional<Value> devices;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -31492,7 +31510,7 @@ public:
         /// int, default 128: Number of query rows sent to a device at a time.
         std::optional<Value> rows_per_shard;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -31547,7 +31565,7 @@ public:
         /// int, default 128: Number of query rows answered per block.
         std::optional<Value> query_rows_per_shard;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -31615,7 +31633,7 @@ public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             return pack_values;
@@ -31692,7 +31710,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -31838,7 +31856,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -31980,7 +31998,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -32121,7 +32139,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -32210,7 +32228,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -32298,7 +32316,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -32373,7 +32391,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -32452,7 +32470,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -32546,7 +32564,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -32654,7 +32672,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -32770,7 +32788,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -32877,7 +32895,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -32959,7 +32977,8 @@ public:
     Matrix<T> n_bins_() { return attribute<T>("n_bins_"); }
 
     /// bin_edges_: Edges of each column's bins: one array per column.
-    std::vector<Matrix<double>> bin_edges_() { return list_attribute("bin_edges_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue bin_edges_() { return nested_attribute("bin_edges_"); }
 };
 
 /// Generate B-spline basis features for each feature.
@@ -32988,7 +33007,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -33060,7 +33079,8 @@ public:
     double n_features_out_() { return scalar_attribute("n_features_out_"); }
 
     /// bsplines_: Per feature, the full knot vector of its splines (scikit-learn stores ``BSpline`` objects here).
-    std::vector<Matrix<double>> bsplines_() { return list_attribute("bsplines_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue bsplines_() { return nested_attribute("bsplines_"); }
 };
 
 /// Encode numeric categorical features as integer codes.
@@ -33087,7 +33107,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -33165,7 +33185,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// categories_: Sorted categories of each column, float32, NaN last when present.
-    std::vector<Matrix<double>> categories_() { return list_attribute("categories_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue categories_() { return nested_attribute("categories_"); }
 
     /// infrequent_groups_: The infrequent grouping of each column's categories, flat.
     template <class T = float>
@@ -33202,7 +33223,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -33281,7 +33302,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// categories_: Sorted categories of each column, float32, NaN last when present.
-    std::vector<Matrix<double>> categories_() { return list_attribute("categories_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue categories_() { return nested_attribute("categories_"); }
 
     /// drop_idx_: Index into ``categories_[j]`` of the dropped category of each column (None for no drop).
     /// Each entry Python holds as None is std::nullopt; an attribute that is None is std::nullopt.
@@ -33318,7 +33340,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -33396,10 +33418,12 @@ public:
     Matrix<T> target_mean_() { return attribute<T>("target_mean_"); }
 
     /// categories_: Sorted categories of each column, float32: one array per column.
-    std::vector<Matrix<double>> categories_() { return list_attribute("categories_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue categories_() { return nested_attribute("categories_"); }
 
     /// encodings_: Per-column encoding of each category (times the number of classes for a multiclass target): one array per column.
-    std::vector<Matrix<double>> encodings_() { return list_attribute("encodings_"); }
+    /// Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue encodings_() { return nested_attribute("encodings_"); }
 };
 
 /// Apply ``log(1 + x)`` to every value.
@@ -33414,7 +33438,7 @@ public:
         /// str or None, default None: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -33503,7 +33527,7 @@ public:
         /// str or None, default None: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -33613,7 +33637,7 @@ public:
         /// str or None, default None: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -33714,7 +33738,7 @@ public:
         /// str or None, default None: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -33821,7 +33845,7 @@ public:
         /// str or None, default None: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(1);
@@ -33927,7 +33951,7 @@ public:
         /// str or None, default None: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -34051,7 +34075,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(1);
@@ -34130,7 +34154,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -34212,7 +34236,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -34305,7 +34329,7 @@ public:
         /// str or None, default None: Where the detector runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -34417,7 +34441,7 @@ public:
         /// str or None, default None: Where the draws run: None on this library's device; every device returns the same values. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -34545,7 +34569,7 @@ public:
         /// str or None, default None: Where the points are computed. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -34617,7 +34641,7 @@ public:
         /// str or None, default None: Where the points are computed. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -34682,7 +34706,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -34790,7 +34814,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -34891,8 +34915,8 @@ public:
     bool clip_() { return flag_attribute("clip_"); }
 
     /// feature_range_: `feature_range` as rounded to float32.
-    /// Python's tuple.
-    std::vector<double> feature_range_() { return items_attribute<double>("feature_range_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue feature_range_() { return nested_attribute("feature_range_"); }
 
     /// numeric_mode_: The numeric mode used by the fit.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
@@ -34950,7 +34974,7 @@ public:
         /// Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which refuses an unknown one in its words).
         Keywords kwargs;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(22);
@@ -35009,7 +35033,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -35095,7 +35119,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -35212,7 +35236,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(14);
@@ -35374,7 +35398,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(18);
@@ -35533,7 +35557,7 @@ public:
         /// str or None, default None: Where the computation runs. Every device returns the same result. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -35624,7 +35648,7 @@ public:
         /// float or None, default None: Scale of the initial state; None uses the stationary scale sigmaX / sqrt(1 - rho^2) (|rho| must be below 1).
         std::optional<Value> sigma0;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -35673,7 +35697,7 @@ public:
         /// array or None, default None: The initial covariance, (dx, dx); None is covX.
         std::optional<Value> cov0;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -35718,7 +35742,7 @@ public:
         /// float, default 0.178: The scale of the log-variance's noise.
         std::optional<Value> sigma;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -35766,7 +35790,7 @@ public:
         /// tuple of numbers, default (0.0, 0.0): Position of the sensor.
         std::optional<Value> sensor;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -35813,7 +35837,7 @@ public:
         /// array or None, default None: The initial covariance, (dx, dx); None is the identity.
         std::optional<Value> cov0;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -35900,7 +35924,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(25);
@@ -36005,8 +36029,8 @@ public:
     Matrix<T> params_() { return attribute<T>("params_"); }
 
     /// loss_curve_: Training loss at every optimizer step.
-    /// Python's list.
-    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue loss_curve_() { return nested_attribute("loss_curve_"); }
 
     /// validation_loss_: With validation, the validation loss after every epoch.
     template <class T = float>
@@ -36016,8 +36040,8 @@ public:
     std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_outputs_: Number of head outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -36084,7 +36108,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(25);
@@ -36206,8 +36230,8 @@ public:
     Matrix<T> params_() { return attribute<T>("params_"); }
 
     /// loss_curve_: Training loss at every optimizer step.
-    /// Python's list.
-    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue loss_curve_() { return nested_attribute("loss_curve_"); }
 
     /// validation_loss_: With validation, the validation loss after every epoch.
     template <class T = float>
@@ -36217,8 +36241,8 @@ public:
     std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_outputs_: Number of head outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -36285,7 +36309,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(25);
@@ -36390,8 +36414,8 @@ public:
     Matrix<T> params_() { return attribute<T>("params_"); }
 
     /// loss_curve_: Training loss at every optimizer step.
-    /// Python's list.
-    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue loss_curve_() { return nested_attribute("loss_curve_"); }
 
     /// validation_loss_: With validation, the validation loss after every epoch.
     template <class T = float>
@@ -36401,8 +36425,8 @@ public:
     std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_outputs_: Number of head outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -36469,7 +36493,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(25);
@@ -36591,8 +36615,8 @@ public:
     Matrix<T> params_() { return attribute<T>("params_"); }
 
     /// loss_curve_: Training loss at every optimizer step.
-    /// Python's list.
-    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue loss_curve_() { return nested_attribute("loss_curve_"); }
 
     /// validation_loss_: With validation, the validation loss after every epoch.
     template <class T = float>
@@ -36602,8 +36626,8 @@ public:
     std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_outputs_: Number of head outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -36670,7 +36694,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(25);
@@ -36775,8 +36799,8 @@ public:
     Matrix<T> params_() { return attribute<T>("params_"); }
 
     /// loss_curve_: Training loss at every optimizer step.
-    /// Python's list.
-    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue loss_curve_() { return nested_attribute("loss_curve_"); }
 
     /// validation_loss_: With validation, the validation loss after every epoch.
     template <class T = float>
@@ -36786,8 +36810,8 @@ public:
     std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_outputs_: Number of head outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -36854,7 +36878,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(25);
@@ -36976,8 +37000,8 @@ public:
     Matrix<T> params_() { return attribute<T>("params_"); }
 
     /// loss_curve_: Training loss at every optimizer step.
-    /// Python's list.
-    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue loss_curve_() { return nested_attribute("loss_curve_"); }
 
     /// validation_loss_: With validation, the validation loss after every epoch.
     template <class T = float>
@@ -36987,8 +37011,8 @@ public:
     std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_outputs_: Number of head outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -37051,7 +37075,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(23);
@@ -37160,8 +37184,8 @@ public:
     double t_() { return scalar_attribute("t_"); }
 
     /// fit_loop_: The epochs run and the fit loop's milliseconds.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// classes_: The sorted class labels.
     template <class T = double>
@@ -37221,7 +37245,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(21);
@@ -37304,8 +37328,8 @@ public:
     double t_() { return scalar_attribute("t_"); }
 
     /// fit_loop_: The epochs run and the fit loop's milliseconds.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -37357,7 +37381,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(19);
@@ -37452,8 +37476,8 @@ public:
     double t_() { return scalar_attribute("t_"); }
 
     /// fit_loop_: The epochs run and the fit loop's milliseconds.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// classes_: The sorted class labels.
     template <class T = double>
@@ -37507,7 +37531,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(18);
@@ -37601,8 +37625,8 @@ public:
     double t_() { return scalar_attribute("t_"); }
 
     /// fit_loop_: The epochs run and the fit loop's milliseconds.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// classes_: The sorted class labels.
     template <class T = double>
@@ -37654,7 +37678,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(17);
@@ -37733,8 +37757,8 @@ public:
     double t_() { return scalar_attribute("t_"); }
 
     /// fit_loop_: The epochs run and the fit loop's milliseconds.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -37776,7 +37800,7 @@ public:
         /// str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(14);
@@ -37866,8 +37890,8 @@ public:
     double t_() { return scalar_attribute("t_"); }
 
     /// fit_loop_: The epochs run and the fit loop's milliseconds.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -37893,7 +37917,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -37966,7 +37990,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -38072,7 +38096,7 @@ public:
         /// bool, default False: Keep what `predict` needs (the Nystrom extension).
         std::optional<Value> prediction_data;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(16);
@@ -38200,7 +38224,7 @@ public:
         /// bool, default False: Accepted for scikit-learn compatibility; nothing is printed.
         std::optional<Value> verbose;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -38277,7 +38301,7 @@ public:
         /// int or None, default 0: Seed of the Lanczos start vector, in [0, 2**32); None means 0.
         std::optional<Value> random_state;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -38351,7 +38375,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -38410,7 +38434,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -38469,7 +38493,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -38528,7 +38552,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -38589,7 +38613,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -38643,7 +38667,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(1);
@@ -38695,7 +38719,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -38721,11 +38745,21 @@ public:
     /// A model of a state the core made for the caller (clone<LeavePOut>(), mojolearn::load<LeavePOut>), of this class.
     explicit LeavePOut(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
-    /// split(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
+private:
+    /// split_all(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
-    Outputs split(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
+    Outputs split_all(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, y, Input(), keywords, {{"groups", &groups}});
+    }
+public:
+    /// split(X): Python's split, lazily: one window of at most 4096 splits read from the core at a time (split_window); walk it with next(Outputs &).
+    Windows split(const Input &X, const Keywords &keywords = Keywords()) {
+        const std::int64_t total_ = detail::count_of(get_n_splits(X), "n_splits");
+        return Windows([this, X, keywords](std::int64_t start_, std::int64_t count_) {
+            Keywords window_ = keywords;
+            window_.set("start", start_).set("count", count_);
+            return split_window(X, window_);
+        }, total_, 4096);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -38753,7 +38787,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(1);
@@ -38805,7 +38839,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -38858,7 +38892,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -38911,7 +38945,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(2);
@@ -38970,7 +39004,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -39032,7 +39066,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -39094,7 +39128,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -39154,7 +39188,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -39213,7 +39247,7 @@ public:
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -39266,7 +39300,7 @@ public:
         /// dict or list of numbers, required: Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict index, key, values). A grid: grid_value(Grid), or Value::map / Value::list.
         std::optional<Value> param_grid;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(1);
@@ -39323,7 +39357,7 @@ public:
         /// int or None, default None: Seed for the sampling; None draws a new seed at each call, so pass an int for a reproducible sample.
         std::optional<Value> random_state;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(3);
@@ -39377,7 +39411,7 @@ public:
         /// int or None, default None: Seed of the arrangements. None uses seed 0.
         std::optional<Value> rng;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -39422,7 +39456,7 @@ public:
         /// int or None, default None: Seed of the draws. None uses seed 0.
         std::optional<Value> rng;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -39485,7 +39519,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -39576,7 +39610,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -39661,7 +39695,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(15);
@@ -39759,7 +39793,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(19);
@@ -39868,7 +39902,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same float64 result. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -40000,8 +40034,8 @@ public:
     std::string label_() { return text_attribute("label_"); }
 
     /// ci_labels_: The ci_labels passed to fit.
-    /// Python's tuple.
-    std::vector<std::string> ci_labels_() { return texts_attribute("ci_labels_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue ci_labels_() { return nested_attribute("ci_labels_"); }
 };
 
 /// Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline.
@@ -40032,7 +40066,7 @@ public:
         /// str or None, default None: Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same float64 result. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -40246,7 +40280,7 @@ public:
         /// str or None, default None: Where the computation runs: the installation's device (None), the GPU or the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -40351,7 +40385,7 @@ public:
         /// str or None, default None: Where the computation runs: the installation's device (None), the GPU or the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -40517,7 +40551,7 @@ public:
         /// str or None, default None: Where the computation runs: the installation's device (None), the GPU or the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -40580,8 +40614,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// fitters_: Cause -> its fitted Cox model.
-    /// Python's dict keyed by causes_.
-    std::map<std::int64_t, Estimator> fitters_() { return detail::dict_of(items_attribute<std::int64_t>("causes_"), estimators_attribute("fitters_")); }
+    /// Python's dict of new models keyed by causes_ (two reads, in order).
+    std::map<double, Estimator> fitters_() { return keyed_states<double>("causes_", "fitters_"); }
 };
 
 /// Weibull accelerated failure time regression.
@@ -40604,7 +40638,7 @@ public:
         /// str or None, default None: Where the computation runs: the installation's device (None), the GPU or the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -40759,7 +40793,7 @@ public:
         /// str or None, default None: Where the computation runs: the installation's device (None), the GPU or the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -40914,7 +40948,7 @@ public:
         /// str or None, default None: Where the computation runs: the installation's device (None), the GPU or the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -41069,7 +41103,7 @@ public:
         /// str or None, default None: Where the computation runs: the installation's device (None), the GPU or the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -41236,7 +41270,7 @@ public:
         /// str or None, default None: Where the computation runs. None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(12);
@@ -41371,7 +41405,7 @@ public:
         /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(17);
@@ -41434,19 +41468,15 @@ public:
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs()`, which answers one array per output.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        Matrix<T> answer = call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-        split_refuse("n_classes_per_output_", "ValueError: DecisionTreeClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
-        return answer;
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-        split_refuse("n_classes_per_output_", "ValueError: DecisionTreeClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
     }
     /// predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
-    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
     template <class T = float>
-    PerOutput<T> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_split<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, "n_classes_per_output_");
+    std::vector<Matrix<T>> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_list<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -41527,8 +41557,8 @@ public:
     Matrix<T> n_classes_per_output_() { return attribute<T>("n_classes_per_output_"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::string inference_engine_() { return text_attribute("inference_engine_"); }
@@ -41585,7 +41615,7 @@ public:
         /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(16);
@@ -41704,8 +41734,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::string inference_engine_() { return text_attribute("inference_engine_"); }
@@ -41758,7 +41788,7 @@ public:
         /// str or None, default None: Where the model is fitted and transforms. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(14);
@@ -41908,7 +41938,7 @@ public:
         /// str, default 'sequential': 'sequential' or 'parallel_groves'.
         std::optional<Value> inference_engine;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(12);
@@ -42027,7 +42057,7 @@ public:
         /// str or None, default None: Numeric mode for this estimator; None uses the package default set with `mojolearn.set_numeric_mode`. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(12);
@@ -42091,8 +42121,8 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -42134,7 +42164,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(14);
@@ -42253,8 +42283,8 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -42292,7 +42322,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(12);
@@ -42429,7 +42459,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -42544,7 +42574,7 @@ public:
         /// str or None, default None: Where the model is fitted: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(16);
@@ -42654,7 +42684,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -42785,7 +42815,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(19);
@@ -42982,7 +43012,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(15);
@@ -43048,8 +43078,8 @@ public:
     Matrix<T> cluster_centers_() { return attribute<T>("cluster_centers_"); }
 
     /// objective_: Objective after the initialization and after each round.
-    /// Python's list.
-    std::vector<double> objective_() { return items_attribute<double>("objective_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue objective_() { return nested_attribute("objective_"); }
 
     /// n_iter_: Number of rounds run.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
@@ -43108,7 +43138,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(18);
@@ -43249,7 +43279,7 @@ public:
         /// str or None, default None: Where the computation runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(22);
@@ -43385,7 +43415,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -43537,7 +43567,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(14);
@@ -43630,8 +43660,8 @@ public:
     double reconstruction_err_() { return scalar_attribute("reconstruction_err_"); }
 
     /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -43657,7 +43687,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -43765,7 +43795,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -43886,7 +43916,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(12);
@@ -43977,8 +44007,8 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -44014,7 +44044,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -44124,8 +44154,8 @@ public:
     Matrix<T> loglike_() { return attribute<T>("loglike_"); }
 
     /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -44179,7 +44209,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(20);
@@ -44329,7 +44359,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(22);
@@ -44456,7 +44486,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -44574,7 +44604,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -44710,7 +44740,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(15);
@@ -44826,7 +44856,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(6);
@@ -44940,7 +44970,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(7);
@@ -45117,7 +45147,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(18);
@@ -45273,7 +45303,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(14);
@@ -45419,7 +45449,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(14);
@@ -45537,7 +45567,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(14);
@@ -45627,7 +45657,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -45714,7 +45744,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -45789,8 +45819,8 @@ public:
     Matrix<T> training_loss_() { return attribute<T>("training_loss_"); }
 
     /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 };
 
 /// Generalized linear model with a Poisson distribution and a log link.
@@ -45819,7 +45849,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -45915,7 +45945,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -46015,7 +46045,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -46111,7 +46141,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -46222,7 +46252,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(14);
@@ -46357,7 +46387,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -46480,7 +46510,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -46555,8 +46585,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// active_: The active features, in the order the path took them.
-    /// Python's list.
-    std::vector<std::int64_t> active_() { return items_attribute<std::int64_t>("active_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue active_() { return nested_attribute("active_"); }
 };
 
 /// Lasso fitted by least angle regression.
@@ -46593,7 +46623,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(13);
@@ -46670,8 +46700,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// active_: The active features, in the order the path took them.
-    /// Python's list.
-    std::vector<std::int64_t> active_() { return items_attribute<std::int64_t>("active_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue active_() { return nested_attribute("active_"); }
 };
 
 /// Linear regression that predicts a conditional quantile.
@@ -46700,7 +46730,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -46800,7 +46830,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -46914,7 +46944,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -47031,7 +47061,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(16);
@@ -47161,7 +47191,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(17);
@@ -47297,7 +47327,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(18);
@@ -47413,8 +47443,8 @@ public:
     Matrix<T> scores_() { return attribute<T>("scores_"); }
 
     /// Cs_: The grid of C values searched.
-    /// Python's list.
-    std::vector<double> Cs_() { return items_attribute<double>("Cs_"); }
+    /// Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue Cs_() { return nested_attribute("Cs_"); }
 };
 
 /// Isotonic (monotonic) regression of one feature.
@@ -47435,7 +47465,7 @@ public:
         /// str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -47546,7 +47576,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -47683,7 +47713,7 @@ public:
         /// str or None, default None: Where the model is fitted: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(10);
@@ -47820,7 +47850,7 @@ public:
         /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(11);
@@ -47973,7 +48003,7 @@ public:
         /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(17);
@@ -48084,7 +48114,7 @@ public:
         /// int or None, default None: Seed of the hash draws; None: seed 0.
         std::optional<Value> random_state;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -48170,7 +48200,7 @@ public:
         /// str or None, default None: Where the map runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(4);
@@ -48259,7 +48289,7 @@ public:
         /// str or None, default None: Where the map runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(5);
@@ -48353,7 +48383,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -48442,8 +48472,8 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The iterations run and the propagation loop's milliseconds.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -48475,7 +48505,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(9);
@@ -48565,8 +48595,8 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The iterations run and the propagation loop's milliseconds.
-    /// Python's tuple.
-    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
+    /// Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }
 
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -48596,7 +48626,7 @@ public:
         /// str or None, default None: Where the imputer runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);
@@ -48697,7 +48727,7 @@ public:
         /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
 
-        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
             pack_values.reserve(8);

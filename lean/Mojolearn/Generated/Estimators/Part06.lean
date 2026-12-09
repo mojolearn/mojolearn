@@ -437,8 +437,7 @@ def optimizerW_ (m : Sequential) : IO Value := Runtime.attr m.model "optimizer_w
 def classes_ (m : Sequential) : IO Value := Runtime.attr m.model "classes_" 0
 
 /-- The epochs the last fit ran and the milliseconds of its epoch loop. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : Sequential) : IO Value := do
-  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
+def fitLoop_ (m : Sequential) : IO Value := Runtime.attr m.model "fit_loop_" 0
 
 /-- Number of epochs run. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : Sequential) : IO Value := Runtime.attr m.model "n_iter_" 0
@@ -584,7 +583,7 @@ def state (m : Session) (x : NDArray) (ids : Arg := .unset) (kwargs : Kwargs := 
 
 /-- Python's `Session.shape`: the core runs it and returns its output. -/
 def shape (m : Session) (h : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.contain "tuple" #["int"] false (← Runtime.callRich m.model 1094 "shape" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("shape", 0)])
+  Runtime.callRich m.model 1094 "shape" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("shape", 0)]
 
 /-- Python's `Session.numpy`: the core runs it and returns its output. -/
 def numpy (m : Session) (h : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -1100,7 +1099,7 @@ def paramGroupOptimizer (m : Session) (paramGroups : Arg := .unset) (kind : Arg 
 
 /-- Python's `Session.learning_rates`: the core runs it and returns its output. -/
 def learningRates (m : Session) (optimizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.contain "list" #["float"] false (← Runtime.callRich m.model 1223 "learning_rates" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (#[]) #[("learning_rates", 0)])
+  Runtime.callRich m.model 1223 "learning_rates" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (#[]) #[("learning_rates", 0)]
 
 /-- Python's `Session.optimizer_state_dict`: the core runs it and returns its output. -/
 def optimizerStateDict (m : Session) (optimizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -2478,8 +2477,7 @@ def query (m : ParallelQueries) (X : Option NDArray := Option.none) (method : Ar
   Runtime.call m.model 1381 "query" X Option.none Option.none (Runtime.given #[("method", method), ("n_neighbors", nNeighbors), ("return_distance", returnDistance), ("radius", radius), ("sort_results", sortResults)] kwargs)
 
 /-- One row per block of the last query: its first row, its end row and its device (Python: a list of dicts). (Python's `last_shards_`, shape [m,3].) -/
-def lastShards_ (m : ParallelQueries) : IO Value := do
-  return Runtime.contain "records" #[] false (← Runtime.attr m.model "last_shards_" 0)
+def lastShards_ (m : ParallelQueries) : IO Value := Runtime.attr m.model "last_shards_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : ParallelQueries) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2557,8 +2555,7 @@ def predictProba (m : ReferenceShardedNeighbors) (X : NDArray) (kwargs : Kwargs 
   Runtime.call m.model 1384 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device. (Python's `last_shards_`, shape [m,6].) -/
-def lastShards_ (m : ReferenceShardedNeighbors) : IO Value := do
-  return Runtime.contain "records" #[] false (← Runtime.attr m.model "last_shards_" 0)
+def lastShards_ (m : ReferenceShardedNeighbors) : IO Value := Runtime.attr m.model "last_shards_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : ReferenceShardedNeighbors) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=

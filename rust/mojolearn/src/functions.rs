@@ -53,7 +53,7 @@ pub type LogitInferenceResults = crate::Outputs;
 #[allow(unused_imports)]
 use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
 #[allow(unused_imports)]
-use crate::runtime::{digest_parts, DigestParts, DigestValue};
+use crate::runtime::TreeArg;
 #[allow(unused_imports)]
 use crate::runtime::{record_part, OutputForm};
 
@@ -412,7 +412,7 @@ impl<'a> TrimPropensity<'a> {
     }
 }
 
-static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"trim_propensity", &[], &[], &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, by: "", minus: 0, ends: 0, ..OutputForm::BASE }]);
+static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"trim_propensity", &[], &[], &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, ..OutputForm::BASE }]);
 
 /// Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
 ///
@@ -4179,9 +4179,9 @@ static F_NUMERIC_PROFILE_MEASURED: FunctionCell = FunctionCell::new(c"numeric_pr
 /// The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 ///
 /// Its outputs: `value` (data). Optional arguments through [`Digest`].
-pub fn digest<'a>(value: &DigestValue<'a>) -> Digest<'a> {
+pub fn digest<'a>(value: impl Into<TreeArg<'a>>) -> Digest<'a> {
     let mut call = FunctionCall::new();
-    match digest_parts(value) { DigestParts::Whole(a) => call.array(c"value", a), DigestParts::Parts { structure, items } => { for a in items { call.array(c"items", a); } call.value(c"structure", Value::Text(structure)); } }
+    call.tree_arg(c"value", c"structure", c"items", value.into());
     Digest { call }
 }
 
@@ -4781,7 +4781,7 @@ impl<'a> WoeBinning<'a> {
     }
 }
 
-static F_WOE_BINNING: FunctionCell = FunctionCell::formed(c"woe_binning", &[], &[], &[OutputForm { name: "splits", items: &[], rows: false, width: 0, by: "n_splits", minus: 0, ends: 0, ..OutputForm::BASE }, OutputForm { name: "categories", items: &[], rows: false, width: 0, by: "n_categories", minus: 0, ends: 0, ..OutputForm::BASE }, OutputForm { name: "category_bins", items: &[], rows: false, width: 0, by: "n_categories", minus: 0, ends: 0, ..OutputForm::BASE }]);
+static F_WOE_BINNING: FunctionCell = FunctionCell::formed(c"woe_binning", &[], &[], &[OutputForm { name: "splits", nested: true, ..OutputForm::BASE }, OutputForm { name: "n_splits", sizes: true, ..OutputForm::BASE }, OutputForm { name: "categories", nested: true, ..OutputForm::BASE }, OutputForm { name: "category_bins", nested: true, ..OutputForm::BASE }, OutputForm { name: "n_categories", sizes: true, ..OutputForm::BASE }]);
 
 /// Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
 ///
@@ -5143,7 +5143,7 @@ impl<'a> CharacteristicStabilityIndex<'a> {
     }
 }
 
-static F_CHARACTERISTIC_STABILITY_INDEX: FunctionCell = FunctionCell::formed(c"characteristic_stability_index", &[], &[], &[OutputForm { name: "edges", items: &[], rows: false, width: 0, by: "n_bins", minus: 1, ends: 0, ..OutputForm::BASE }]);
+static F_CHARACTERISTIC_STABILITY_INDEX: FunctionCell = FunctionCell::formed(c"characteristic_stability_index", &[], &[], &[OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE }, OutputForm { name: "edges", nested: true, ..OutputForm::BASE }]);
 
 /// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
 ///
@@ -7541,7 +7541,7 @@ pub mod astro {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -9310,7 +9310,7 @@ pub mod bayes {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -9532,7 +9532,7 @@ pub mod ecg {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -9828,7 +9828,7 @@ pub mod survival {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -10272,7 +10272,7 @@ pub mod causal {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -10398,7 +10398,7 @@ pub mod causal {
         }
     }
 
-    static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"causal.trim_propensity", &[], &[], &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, by: "", minus: 0, ends: 0, ..OutputForm::BASE }]);
+    static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"causal.trim_propensity", &[], &[], &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, ..OutputForm::BASE }]);
 
     /// Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
     ///
@@ -10698,7 +10698,7 @@ pub mod chem {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -11009,7 +11009,7 @@ pub mod chem {
         }
     }
 
-    static F_BUTINA_CLUSTERING: FunctionCell = FunctionCell::formed(c"chem.butina_clustering", &[], &[], &[OutputForm { name: "members", items: &[], rows: false, width: 0, by: "offsets", minus: 0, ends: 2, ..OutputForm::BASE }]);
+    static F_BUTINA_CLUSTERING: FunctionCell = FunctionCell::formed(c"chem.butina_clustering", &[], &[], &[OutputForm { name: "members", nested: true, ..OutputForm::BASE }, OutputForm { name: "offsets", sizes: true, ..OutputForm::BASE }]);
 
     /// MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
     ///
@@ -11077,7 +11077,7 @@ pub mod conformal {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -11633,7 +11633,7 @@ pub mod covariance {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -11874,7 +11874,7 @@ pub mod cross_vendor {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -12033,7 +12033,7 @@ pub mod ensemble {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -12085,7 +12085,7 @@ pub mod fft {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -13282,7 +13282,7 @@ pub mod adapters {
         #[allow(unused_imports)]
         use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
-        use crate::runtime::{digest_parts, DigestParts, DigestValue};
+        use crate::runtime::TreeArg;
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
@@ -13330,7 +13330,7 @@ pub mod adapters {
         #[allow(unused_imports)]
         use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
-        use crate::runtime::{digest_parts, DigestParts, DigestValue};
+        use crate::runtime::TreeArg;
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
@@ -13623,7 +13623,7 @@ pub mod adapters {
         #[allow(unused_imports)]
         use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
-        use crate::runtime::{digest_parts, DigestParts, DigestValue};
+        use crate::runtime::TreeArg;
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
@@ -13782,7 +13782,7 @@ pub mod image {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -14410,7 +14410,7 @@ pub mod linalg {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -15293,7 +15293,7 @@ pub mod linalg_fast {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -15552,7 +15552,7 @@ pub mod lm_corpus {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -15711,7 +15711,7 @@ pub mod models {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -15844,7 +15844,7 @@ pub mod models {
         #[allow(unused_imports)]
         use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
-        use crate::runtime::{digest_parts, DigestParts, DigestValue};
+        use crate::runtime::TreeArg;
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
@@ -15923,7 +15923,7 @@ pub mod models {
         #[allow(unused_imports)]
         use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
-        use crate::runtime::{digest_parts, DigestParts, DigestValue};
+        use crate::runtime::TreeArg;
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
@@ -15973,7 +15973,7 @@ pub mod lowbit {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -16019,7 +16019,7 @@ pub mod lowbit {
         }
     }
 
-    static F_PACK: FunctionCell = FunctionCell::new(c"lowbit.pack");
+    static F_PACK: FunctionCell = FunctionCell::formed(c"lowbit.pack", &[], &[], &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
 
     /// Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
     ///
@@ -16069,7 +16069,7 @@ pub mod lowbit {
         }
     }
 
-    static F_UNPACK: FunctionCell = FunctionCell::new(c"lowbit.unpack");
+    static F_UNPACK: FunctionCell = FunctionCell::formed(c"lowbit.unpack", &[], &[], &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
 
     /// lowbit.unpack under its other name (the same function).
     ///
@@ -16119,7 +16119,7 @@ pub mod lowbit {
         }
     }
 
-    static F_MATERIALIZE: FunctionCell = FunctionCell::new(c"lowbit.materialize");
+    static F_MATERIALIZE: FunctionCell = FunctionCell::formed(c"lowbit.materialize", &[], &[], &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
 
     /// The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
     ///
@@ -16388,7 +16388,7 @@ pub mod manifold {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -16530,7 +16530,7 @@ pub mod mcrisk {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -17815,7 +17815,7 @@ pub mod medimg {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -19295,7 +19295,7 @@ pub mod metrics {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -23550,7 +23550,7 @@ pub mod model_selection {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -23611,7 +23611,7 @@ pub mod model_selection {
         }
     }
 
-    static F_SPLIT_DESCRIPTOR: FunctionCell = FunctionCell::formed(c"model_selection.split_descriptor", &[], &[], &[OutputForm { name: "fold_sizes", items: &["int"], rows: true, width: 0, by: "", minus: 0, ends: 0, ..OutputForm::BASE }]);
+    static F_SPLIT_DESCRIPTOR: FunctionCell = FunctionCell::formed(c"model_selection.split_descriptor", &[], &[], &[OutputForm { name: "fold_sizes", items: &["int"], rows: true, width: 0, ..OutputForm::BASE }]);
 
     /// The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
     ///
@@ -23662,7 +23662,7 @@ pub mod model_selection {
         }
     }
 
-    static F_DEFAULT_FOLDS: FunctionCell = FunctionCell::formed(c"model_selection.default_folds", &[], &[], &[OutputForm { name: "train", items: &[], rows: false, width: 0, by: "train_ends", minus: 0, ends: 1, ..OutputForm::BASE }, OutputForm { name: "test", items: &[], rows: false, width: 0, by: "test_ends", minus: 0, ends: 1, ..OutputForm::BASE }]);
+    static F_DEFAULT_FOLDS: FunctionCell = FunctionCell::formed(c"model_selection.default_folds", &[], &[], &[OutputForm { name: "train", nested: true, ..OutputForm::BASE }, OutputForm { name: "train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "test", nested: true, ..OutputForm::BASE }, OutputForm { name: "test_ends", sizes: true, ..OutputForm::BASE }]);
 
     /// Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
     ///
@@ -23805,7 +23805,7 @@ pub mod model_selection {
         }
     }
 
-    static F_TRAIN_TEST_SPLIT: FunctionCell = FunctionCell::new(c"model_selection.train_test_split");
+    static F_TRAIN_TEST_SPLIT: FunctionCell = FunctionCell::formed(c"model_selection.train_test_split", &[], &[], &[OutputForm { name: "train", nested: true, ..OutputForm::BASE }, OutputForm { name: "test", nested: true, ..OutputForm::BASE }]);
 
     /// The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
     ///
@@ -24012,7 +24012,7 @@ pub mod model_selection {
         }
     }
 
-    static F_CROSS_VALIDATE: FunctionCell = FunctionCell::formed(c"model_selection.cross_validate", &[], &[], &[OutputForm { name: "estimator", family: "estimator_family", ..OutputForm::BASE }, OutputForm { name: "indices_train", items: &[], rows: false, width: 0, by: "indices_train_ends", minus: 0, ends: 1, ..OutputForm::BASE }, OutputForm { name: "indices_test", items: &[], rows: false, width: 0, by: "indices_test_ends", minus: 0, ends: 1, ..OutputForm::BASE }]);
+    static F_CROSS_VALIDATE: FunctionCell = FunctionCell::formed(c"model_selection.cross_validate", &[], &[], &[OutputForm { name: "estimator", family: "estimator_family", ..OutputForm::BASE }, OutputForm { name: "indices_train", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "indices_test", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_test_ends", sizes: true, ..OutputForm::BASE }]);
 
     /// Return each row's prediction from the fold that held it out.
     ///
@@ -24374,7 +24374,7 @@ pub mod neuralops {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -24990,7 +24990,7 @@ pub mod neuralops {
         }
     }
 
-    static F_MPNN_BACKWARD: FunctionCell = FunctionCell::new(c"neuralops.mpnn_backward");
+    static F_MPNN_BACKWARD: FunctionCell = FunctionCell::formed(c"neuralops.mpnn_backward", &[], &[], &[OutputForm { name: "grads", nested: true, ..OutputForm::BASE }]);
 
     /// The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv).
     ///
@@ -25257,7 +25257,7 @@ pub mod neuralops {
         }
     }
 
-    static F_DEEPONET_BACKWARD: FunctionCell = FunctionCell::new(c"neuralops.deeponet_backward");
+    static F_DEEPONET_BACKWARD: FunctionCell = FunctionCell::formed(c"neuralops.deeponet_backward", &[], &[], &[OutputForm { name: "branch_weights", nested: true, ..OutputForm::BASE }, OutputForm { name: "branch_biases", nested: true, ..OutputForm::BASE }, OutputForm { name: "trunk_weights", nested: true, ..OutputForm::BASE }, OutputForm { name: "trunk_biases", nested: true, ..OutputForm::BASE }]);
 
 }
 
@@ -25266,7 +25266,7 @@ pub mod importers {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -25304,7 +25304,7 @@ pub mod importers {
         #[allow(unused_imports)]
         use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
-        use crate::runtime::{digest_parts, DigestParts, DigestValue};
+        use crate::runtime::TreeArg;
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
@@ -25354,7 +25354,7 @@ pub mod ops {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -25499,7 +25499,7 @@ pub mod training {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -25859,7 +25859,7 @@ pub mod training {
         }
     }
 
-    static F_ACCUMULATE_GRADS: FunctionCell = FunctionCell::new(c"training.accumulate_grads");
+    static F_ACCUMULATE_GRADS: FunctionCell = FunctionCell::formed(c"training.accumulate_grads", &[], &[], &[OutputForm { name: "combined", nested: true, ..OutputForm::BASE }]);
 
     /// Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.
     ///
@@ -26172,7 +26172,7 @@ pub mod optimize {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -26596,7 +26596,7 @@ pub mod parallel_classical {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -27707,7 +27707,7 @@ pub mod parallel_ensemble {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -28014,7 +28014,7 @@ pub mod parallel_forecasting {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -28253,7 +28253,7 @@ pub mod parallel_gaussian_process {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -28348,7 +28348,7 @@ pub mod parallel_graph {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -28435,7 +28435,7 @@ pub mod parallel_model_selection {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -28507,7 +28507,7 @@ pub mod parallel_preprocessing {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -28622,7 +28622,7 @@ pub mod parallel_training {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -28674,7 +28674,7 @@ pub mod parallel_training {
         }
     }
 
-    static F_ORDERED_SUM_GRADIENTS: FunctionCell = FunctionCell::new(c"parallel_training.ordered_sum_gradients");
+    static F_ORDERED_SUM_GRADIENTS: FunctionCell = FunctionCell::formed(c"parallel_training.ordered_sum_gradients", &[], &[], &[OutputForm { name: "total", nested: true, ..OutputForm::BASE }]);
 
 }
 
@@ -28683,7 +28683,7 @@ pub mod pde {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -29124,7 +29124,7 @@ pub mod pharmacometrics {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -29733,7 +29733,7 @@ pub mod pharmadev {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -30273,7 +30273,7 @@ pub mod portfolio {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -31050,7 +31050,7 @@ pub mod resample {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -31463,7 +31463,7 @@ pub mod resample {
         }
     }
 
-    static F_RESAMPLE: FunctionCell = FunctionCell::new(c"resample.resample");
+    static F_RESAMPLE: FunctionCell = FunctionCell::formed(c"resample.resample", &[], &[], &[OutputForm { name: "resampled", nested: true, ..OutputForm::BASE }]);
 
 }
 
@@ -31472,7 +31472,7 @@ pub mod signal {
     #[allow(unused_imports)]
     use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
-    use crate::runtime::{digest_parts, DigestParts, DigestValue};
+    use crate::runtime::TreeArg;
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
@@ -33050,7 +33050,7 @@ pub mod signal {
         }
     }
 
-    static F_WAVEDEC: FunctionCell = FunctionCell::new(c"signal.wavedec");
+    static F_WAVEDEC: FunctionCell = FunctionCell::formed(c"signal.wavedec", &[], &[], &[OutputForm { name: "coeffs", nested: true, ..OutputForm::BASE }]);
 
     /// Multilevel discrete wavelet reconstruction (pywt.waverec) from the block wavedec returns.
     ///
