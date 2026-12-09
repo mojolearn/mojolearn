@@ -18,8 +18,8 @@ bindings/merged_build.sh, the per-binding legs, the identity tables) is built, p
 tools/ops/capi_wheel.py audit refuses a wheel that carries any of it.
 
 THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a step is done when its output checks out)
-  freeze-version    the version source (capi/VERSION once it exists, until then bindings/mojolearn/_version.py: the
-                    file tools/ops/gen_member_schema.py reads), capi/mojolearn_api.json "package_version" and the
+  freeze-version    the version source (capi/VERSION: the file tools/ops/gen_member_schema.py reads),
+                    capi/mojolearn_api.json "package_version" and the
                     adapter's __version__ (python_capi/mojolearn_capi/_generated_constants.py) all say <version>;
                     otherwise the source is edited and the two generators are run (gen_member_schema.py, then
                     gen_adapters.py for every language: every adapter carries the version)
@@ -172,16 +172,14 @@ def newest_tag(prefix):
 
 
 def version_file():
-    """The file the version is written in: capi/VERSION once lane verify-in-core / the generator owner moves it there
-    (WIRING), until then the one tools/ops/gen_member_schema.py reads."""
-    new = ROOT / "capi" / "VERSION"
-    return new if new.is_file() else ROOT / "bindings" / "mojolearn" / "_version.py"
+    """The file the version is written in: capi/VERSION, one line, the one tools/ops/gen_member_schema.py reads. (The
+    fallback to the old package's bindings/mojolearn/_version.py went with bindings/: lane leftovers-tools,
+    2026-12-09.)"""
+    return ROOT / "capi" / "VERSION"
 
 
 def read_versions():
-    vf = version_file()
-    text = vf.read_text()
-    src = text.strip() if vf.name == "VERSION" else (re.search(r'^__version__\s*=\s*"([^"]+)"', text, re.M) or [None, None])[1]
+    src = version_file().read_text().strip()
     manifest = json.loads((ROOT / "capi" / "mojolearn_api.json").read_text()).get("package_version")
     consts = (ROOT / "python_capi" / "mojolearn_capi" / "_generated_constants.py").read_text()
     found = re.search(r"^__version__\s*=\s*['\"]([^'\"]+)['\"]", consts, re.M)
@@ -233,11 +231,7 @@ class Release:
         if self.commit:
             raise Failed("frozen at %s but the versions say %s (--refreeze after fixing)" % (self.commit[:12], v))
         vf = version_file()
-        if vf.name == "VERSION":
-            vf.write_text(self.version + "\n")
-        else:
-            vf.write_text(re.sub(r'^__version__\s*=\s*"[^"]+"', '__version__ = "%s"' % self.version, vf.read_text(),
-                                 count=1, flags=re.M))
+        vf.write_text(self.version + "\n")
         logs = self.dir / "logs"
         run([PY, "tools/ops/gen_member_schema.py"], logs / "gen_member_schema.log")
         run([PY, "tools/ops/gen_adapters.py", "--lang", "all"], logs / "gen_adapters.log")

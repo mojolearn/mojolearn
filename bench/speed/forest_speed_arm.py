@@ -1094,11 +1094,11 @@ def build_parser():
         description="mojolearn's explicitly selected mode against native "
                     "opponents, one lane per process",
     )
-    # Source-only T01–T45/C45–C51 route. Its preparation/fit/consumption
-    # boundary is deliberately separate from the historical fit-only board.
-    # NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
-    import trees_identical_workload
-    trees_identical_workload.add_arguments(p)
+    # (The source-only T01-T45 / C45-C51 route, --trees-experiment and its five companions, ran through
+    # tools/trees_identical_workload.py over the old package's frozen bindings; that module was deleted with them by
+    # old-python-tools C7 (e776cf8d3e, recoverable at e776cf8d3e^), which left this parser importing it, so the whole
+    # driver failed at argument parsing. The hooks went with the module: lane leftovers-tools, 2026-12-09. The cards
+    # under experiments/trees_identical_20261006/ keep the argv they ran with.)
     p.add_argument("--lane", required=True, choices=spec.LANE_NAMES)
     p.add_argument("--dataset", default=None,
                    help="taxi, taxireg, istella, istellareg, higgs (retired), year, covtype, covtype2, synth, "
@@ -1291,10 +1291,6 @@ def main(argv=None):
     started = time.time()
     args = build_parser().parse_args(argv)
     lane = args.lane
-    tree_request = None
-    if args.trees_experiment:
-        import trees_identical_workload
-        tree_request = trees_identical_workload.prepare_request(args, spec)
     if args.opponents_only and (not args.arms or args.ours_only or args.ours_ab or args.host_digest):
         raise SystemExit("--opponents-only requires --arms and forbids ours options")
     # Default: our arm(s) only. Opponents race only on an explicit ask:
@@ -1311,13 +1307,8 @@ def main(argv=None):
             raise SystemExit("forest_speed_arm: --host-digest runs `ours` alone (--ours-only; "
                              "no --ours-ab, --infer, --mem or --arms)")
         host_digest_mode(lane)
-    # A/B LOOP MODE: the race's plan, read once (None: off). The trees-experiment route builds its own arms and
-    # takes no cap here: a capped plan there is refused by name, never run uncapped.
+    # A/B LOOP MODE: the race's plan, read once (None: off).
     plan = None if args.opponents_only else loop_plan(lane)
-    if plan is not None and plan.get("mode") == "capped" and tree_request is not None:
-        spec.emit_refused(lane, "ours", "loop mode: the --trees-experiment route takes no cap %s=%s"
-                          % (plan.get("param"), plan.get("k")))
-        return 1
     size = spec.size_tag()
     dataset = args.dataset or spec.LANE_DEFAULT_DATASET[lane]
     devices, devices_auto = spec.resolve_devices(args.devices, lane)
@@ -1372,13 +1363,6 @@ def main(argv=None):
             spec.emit_note(lane, ["*"], "mismatch", float(i + 1), why)
         spec.emit_note(lane, ["*"], "objectives", float(len(task["objectives"])),
                        "; ".join("%s %s" % kv for kv in sorted(task["objectives"].items())))
-    if tree_request is not None:
-        # File decoding/task construction above is a CPU-only input step.
-        # Public buffer preparation, fit, sync and output consumption are
-        # inside the new route's whole-operation timer, including warmup.
-        spec.prepare_anomaly_labels(lane, data)
-        return trees_identical_workload.run(tree_request, args, data, cfg,
-                                            sys.modules[__name__])
     spec.prepare_cuml_labels(data)
     spec.prepare_anomaly_labels(lane, data)
     if not args.opponents_only:
