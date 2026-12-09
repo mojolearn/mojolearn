@@ -1,14 +1,18 @@
-"""Fixed short byte-language-model task and recovery fixtures; test code only."""
+"""Fixed short byte-language-model task and recovery fixtures; test code only.
+
+Through the shipped adapter (2026-12-08, lane old-python-core r3 E): the old package's LanguageModelConfig /
+LanguageModelTrainer are the adapter's ByteLanguageModelConfig / SmallByteLanguageModelTrainer (same
+arguments; the parameter registry is the config's method).
+"""
 from support import binding_check, consumed
 
 def train_case(args, *, resident=True, vocabulary=257, logits=False):
     import numpy as np
-    from mojolearn import LanguageModelConfig as Shape, LanguageModelTrainer as Trainer
-    from mojolearn import _mojolearn_byte_lm as binding
+    from mojolearn_capi import ByteLanguageModelConfig as Shape, SmallByteLanguageModelTrainer as Trainer
     shape = Shape(2, 7, 24, 3, 1, 8, 40, 2, vocabulary)
     rng = np.random.default_rng(738)
     parameters = rng.normal(0,.03,shape.n_total).astype('float32')
-    for entry in Trainer.parameter_registry(shape):
+    for entry in shape.parameter_registry():
         if 'norm' in entry['name']:
             parameters[entry['offset']:entry['offset']+entry['size']] += np.float32(1)
     # A fixed next-token progression produces a learnable task, including tails.
@@ -56,7 +60,7 @@ def train_case(args, *, resident=True, vocabulary=257, logits=False):
     reopened = float(trainer.evaluate(heldout))
     assert abs(reopened-final) <= max(1e-5,abs(final)*1e-4)
     trainer.close(); resumed.close()
-    return binding_check(binding,'byte_lm'), dict(contract=dict(shape=[2,7,24,3,1,8,40,2,vocabulary], steps=12, seed=738),
+    return binding_check(), dict(contract=dict(shape=[2,7,24,3,1,8,40,2,vocabulary], steps=12, seed=738),
         metrics=dict(heldout_loss=dict(value=final,rtol=1e-3,atol=1e-5),
                      resume_error=dict(value=abs(resumed_loss-final),rtol=.1,atol=1e-5)),
         initial_loss=initial, learning_curve=curve, train_step_ms=times, logits_ms=logits_ms,
