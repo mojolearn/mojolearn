@@ -86,6 +86,7 @@ from core.verify_table import (
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT,
     MEMBER_OP_FIT, MEMBER_FAMILY_QUERY, MEMBER_CAN_CLASSIFIER, member_call, MEMBER_OP_CAPABILITIES,
+    MEMBER_OP_EXPORT,
 )
 from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_ANY
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
@@ -940,6 +941,71 @@ def _made(name: String, keys: List[String], values: List[SchemaValue]) raises ->
     if first.byte_length() > 0:
         raise Error(first)
     return member_state_new_named(index, keys, values)
+
+
+#: rt4 round 2 (2026-12-08): a TEXT value may name a TEXT attribute of one of the lane's makes, computed by the core
+#: at verify time: "{attribute:make:<k>:<name>}" is replaced by that attribute's text (lm_corpus's checkpoint record
+#: names the identity, SHA-256 included, of the vocabulary the lane's own tokenizer make holds; was a placeholder hash
+#: no run could match)
+comptime _ATTRIBUTE_MARK = "{attribute:make:"
+
+
+def _attribute_text(handle: Int, name: String) raises -> String:
+    """The text of TEXT attribute `name` (a `text_block` attribute: its export block's UTF-8 value, NUL-ended) of the
+    made state `handle`, read by the member's EXPORT of the attribute's block (as core/parallel_member.mojo
+    `_export_named` reads a block). Once per marked value."""
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var block = -1
+    for i in range(len(e.attributes)):  # small-loop(the class's attributes)
+        if e.attributes[i].name == name:
+            block = e.attributes[i].block
+            break
+    if block < 0:
+        raise Error("RuntimeError: " + _WORDS + e.name + " has no attribute '" + name + "' a lane value can name")
+    var ask = MemberCall(entry[].plan.route, entry[].state)
+    ask.block = block
+    ask.flags = 0
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
+    var n = ask.dst.rows * ask.dst.cols if ask.dst.data != 0 else 0
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)
+    var bytes = List[UInt8](capacity=max(n, 1))
+    for i in range(n):  # small-loop(one attribute text's bytes, once per marked value)
+        if src[i] == 0:
+            break
+        bytes.append(src[i])
+    return String(StringSlice(unsafe_from_utf8=Span(bytes)))
+
+
+def _attribute_values(mut values: List[SchemaValue], held: List[Int], lane: VerifyLane) raises:
+    """Each TEXT value holding "{attribute:make:<k>:<name>}" gets the text of make k's attribute `name` in its place
+    (`_attribute_text`). One `find` per TEXT value of a lane with makes; nothing for any other lane."""
+    for v in range(len(values)):  # small-loop(the lane's values: a few)
+        if values[v].kind != SCHEMA_VALUE_TEXT:
+            continue
+        var at = values[v].text.find(_ATTRIBUTE_MARK)
+        while at >= 0:  # small-loop(the marks in one value: one)
+            var text = values[v].text.copy()
+            var from_k = at + _ATTRIBUTE_MARK.byte_length()
+            var tail = String(text[byte=from_k:text.byte_length()])
+            var colon = tail.find(":")
+            var close = tail.find("}")
+            if colon >= 0:
+                colon += from_k
+            if close >= 0:
+                close += from_k
+            if colon < 0 or close < colon:
+                raise Error("RuntimeError: " + _WORDS + lane.name + ": a value's attribute mark is "
+                    + "{attribute:make:<k>:<name>}")
+            var k = Int(String(text[byte=from_k:colon]))
+            if k < 0 or k >= len(held):
+                raise Error("RuntimeError: " + _WORDS + lane.name + " names the attribute of make " + String(k) + " of "
+                    + String(len(held)))
+            var name = String(text[byte=colon + 1:close])
+            var replaced = String(text[byte=0:at]) + _attribute_text(held[k], name) + String(
+                text[byte=close + 1:text.byte_length()])
+            values[v].text = replaced^
+            at = values[v].text.find(_ATTRIBUTE_MARK)
 
 
 def _ref_value(r: VerifyRef, held: List[Int]) raises -> SchemaValue:
@@ -2226,6 +2292,7 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
             values = _scratch_values(bumped_values)
         else:
             values = _scratch_values(lane.values)
+        _attribute_values(values, held, lane)  # rt4 round 2: "{attribute:make:<k>:<name>}" (lm_corpus's record)
         for r in range(len(lane.refs)):  # small-loop(the references of one call: a few)
             keys.append(lane.refs[r].param.copy())
             values.append(_ref_value(lane.refs[r], held))
