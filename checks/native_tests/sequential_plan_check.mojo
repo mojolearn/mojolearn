@@ -28,6 +28,12 @@ Lane driver-gaps (2026-12-08), the same model and data:
   (5, THE REFUSED KINDS, removed by audit-driver 2026-12-08 with the refusal: the fused block kinds' kernel stores
      are one entry a device context, placed per rank; a two-GPU run checks them, not this CPU check.)
 
+THE CASES RUN ONE AFTER ANOTHER (native-fix3, 2026-12-09; native checks 7ac34d9032 and 5767d8c673: rc 139 in
+List._realloc under Tape._record inside the shard waves, the five cases on the host pool at once). A Sequential state
+does not answer MOJOLEARN_GIL_FREE, so the product's rule is one such call at a time per process: capi/mojolearn_core.h
+THREADS ("a kind WITHOUT it is called under ONE PROCESS-WIDE ADAPTER LOCK"). Five concurrent fits are a use the
+library does not offer, so this check, which tests the plan's words and not concurrency, runs them serially.
+
 FAIL-PROOF EDITS (registered fault arms, tools/identity_lanes/native_faults.checks):
 - autograd/sabotage/dist_train_mean_of_means.patch: each shard weighted 1 / S (the mean of the shard means, Andrew's
   "never an average of per-microbatch means"): case 0 reads w = 1.8333334.
@@ -38,7 +44,7 @@ FAIL-PROOF EDITS (registered fault arms, tools/identity_lanes/native_faults.chec
 from std.ffi import c_int, external_call
 from std.testing import TestSuite
 from std.memory import unsafe_memcpy
-from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD
+from checks.native_tests.testsuite_cases import check_cases_serial, require, CPU_COLUMN_BUILD
 from core.cast_in import CastIn
 from training.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
 from sequence.exec import HostExec
@@ -326,7 +332,7 @@ def test_sequential_plan() raises:
         def task(unit: Int) raises:
             run_case(unit)
 
-        check_cases("sequential_plan_check", CHECK_CASES, task)
+        check_cases_serial("sequential_plan_check", CHECK_CASES, task)
 
 
 def main() raises:
