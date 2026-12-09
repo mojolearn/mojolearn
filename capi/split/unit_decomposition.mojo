@@ -17,9 +17,9 @@ from core.split_unit_fn import split_put_function_route
 from decomposition.member_route_rows_fam2e import (
     fam2e_route_serves, fam2e_route_refusal, fam2e_route_kind, fam2e_route_needs_kind, fam2e_route_words,
 )
-from x_decomp.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route
-from x_decomp.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route
-from x_neighbors.function_rows_f7 import fn_f7_route_serves, fn_f7_route
+from decomposition.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route
+from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route
+from decomposition.function_rows_f7 import fn_f7_route_serves, fn_f7_route
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM

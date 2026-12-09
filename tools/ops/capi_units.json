@@ -80,7 +80,7 @@
    "note": "Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral (measured 2.7 GiB)"},
   {"unit": "decomposition", "root": "capi/split/unit_decomposition.mojo",
    "member_rows": ["decomposition/member_route_rows_fam2e.mojo"],
-   "function_rows": ["x_decomp/function_rows_f3a.mojo", "x_decomp/function_rows_f3b.mojo", "x_neighbors/function_rows_f7.mojo"],
+   "function_rows": ["decomposition/function_rows_f3a.mojo", "decomposition/function_rows_f3b.mojo", "decomposition/function_rows_f7.mojo"],
    "families": [22, 31, 32, 33, 38, 42], "kind_families": [31, 32], "words_families": [22, 31, 32, 33, 38, 42],
    "note": "Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne; linalg, fft, decomposition, graph and manifold function tables (measured 6.6 GiB)"},
   {"unit": "nnmodels", "root": "capi/split/unit_nnmodels.mojo",
