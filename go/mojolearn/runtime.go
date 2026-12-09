@@ -1728,12 +1728,39 @@ func (p *packed) handlesPtr() **C.int64_t {
 
 // ---- the model ------------------------------------------------------------------------------------------------
 
-// estimatorInfo and methodInfo are the generated data the runtime reads (estimators_generated.go).
+// estimatorInfo and methodInfo are the generated data the runtime reads (estimators_generated.go). params: the class's
+// parameter table (SetParams, newFrom); wrap: a model as the generated type (wrapAs[<Name>]; estimatorWrapper,
+// Clone). (lane g1-size2)
 type estimatorInfo struct {
 	name       string
+	params     ParamTable
+	wrap       func(*Model) Estimator
 	fit        *methodInfo
 	methods    []*methodInfo
 	attributes []string
+}
+
+var (
+	infoByClassOnce sync.Once
+	infoByClass     map[string]*estimatorInfo
+)
+
+// estimatorWrapper is m as the generated type of class (its Python name), m keeping the class's info; nil for a class
+// this package has no type for. The classes are indexed once, from estimatorInfos (was a generated switch of one case
+// per class, lane g1-size2).
+func estimatorWrapper(class string, m *Model) Estimator {
+	infoByClassOnce.Do(func() {
+		infoByClass = make(map[string]*estimatorInfo, len(estimatorInfos))
+		for _, info := range estimatorInfos { // driver-loop: over the generated classes, once per process
+			infoByClass[info.name] = info
+		}
+	})
+	info := infoByClass[class]
+	if info == nil || info.wrap == nil {
+		return nil
+	}
+	m.info = info
+	return info.wrap(m)
 }
 
 func (e *estimatorInfo) method(name string) *methodInfo {
@@ -1842,6 +1869,10 @@ type Model struct {
 	// held: lane adapt2 (nn2b2 W1, runtime_admit.go bindHeld): the arrays the construction keeps (an optimizer's
 	// params, the caller's own slices, written in place by the core), passed as every "held" array of a later call
 	held []Array
+
+	// info: the generated class this model was wrapped as (its parameter table for SetParams, its type for Clone); set
+	// once, when the model is wrapped (wrapped, estimatorWrapper), nil for a model used by name only
+	info *estimatorInfo
 }
 
 func (m *Model) base() *Model { return m }
@@ -3873,8 +3904,8 @@ func wrapClass(family, state C.int64_t) (*Model, error) {
 	return wrapState(class, C.CString(class), int64(family), int64(state)), nil
 }
 
-// typed is m as the generated type of its class (*KMeans, ...; estimatorWrapper, estimators_generated.go), or m
-// itself for a class this package has no type for: type-switch on it.
+// typed is m as the generated type of its class (*KMeans, ...; estimatorWrapper), or m itself for a class this
+// package has no type for: type-switch on it.
 func typed(m *Model) Estimator {
 	if w := estimatorWrapper(m.name, m); w != nil {
 		return w
@@ -4157,7 +4188,9 @@ func (m *Model) WithEstimatorName(name string) *Model {
 // SetParams is scikit-learn's set_params (mojolearn_estimator_set_params): the options given replace or join the
 // model's own and the core makes the state again from them, its construct-stage checks included. A fitted model
 // KEEPS ITS FIT (ABI 10: the core carries its fitted blocks, labels and shape into the new state; where the member
-// refuses that, the call is refused in words and the model is left as it was).
+// refuses that, the call is refused in words and the model is left as it was). A parameter is given with Set(name, v),
+// made the core's value by the row of the class's <Name>Params table (lane g1-size2: one SetParams for every generated
+// type, through the model's class; was one generated per type).
 func (m *Model) SetParams(opts ...Option) error {
 	if m == nil {
 		return nilModel()
@@ -4166,6 +4199,13 @@ func (m *Model) SetParams(opts ...Option) error {
 	defer m.mu.Unlock()
 	if err := m.live(); err != nil {
 		return err
+	}
+	if m.info != nil {
+		// the Set values by the class's table (once per call; a model of no generated class: by their Go types below)
+		var err error
+		if opts, err = paramOptions(m.info.params, opts); err != nil {
+			return err
+		}
 	}
 	// ABI 14 (lane adapters2; core-params rows 16, 18): a grid is ONE nested value here too; `a__b` keys and named
 	// members are the core's to route

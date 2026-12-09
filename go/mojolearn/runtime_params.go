@@ -248,53 +248,73 @@ func paramOptions(table ParamTable, given []Option) ([]Option, error) {
 	return out, nil
 }
 
-// ---- the generated estimator's common bodies (lane thin5-g1, D3) ------------------------------------------------
+// ---- the generated estimator's shell (lane thin5-g1, D3; lane g1-size2: the mixins) ------------------------------
 //
-// Every generated estimator is `type <Name> struct{ *Model }` with the same constructor, restore, load, clone,
-// SetParams and typed-method bodies; those bodies are written ONCE here, generic over the wrapper type, and each
-// generated method stays a named, typed method of its own (the same public method set) whose body is one call.
+// Every generated estimator is `type <Name> struct { *Model; <its mixins> }` (runtime_mixins.go): the embedded *Model
+// gives the members every model has (Digest, Save, SetParams by the class's table, ...), cloner gives Clone, and one
+// mixin per shared method or accessor gives it. The type's bind fills the struct from a model (each mixin's model and
+// method data, one positional literal); its info variable carries its Python name, its parameter table and wrapAs. The
+// constructor, restore and loads are written ONCE here, generic over the type; each generated New / Restore / Load
+// keeps its public name and is one call. (Deleted, lane g1-size2: wrapper, baseOf, setParamTable, and per estimator
+// base, Clone and SetParams.)
 
-// wrapper is a generated estimator type: a struct of one embedded *Model (go_template.estimator_go).
-type wrapper interface{ ~struct{ *Model } }
-
-// baseOf is a generated estimator's Model (its base method), nil for a nil estimator.
-func baseOf[E wrapper](e *E) *Model {
-	if e == nil {
-		return nil
-	}
-	return struct{ *Model }(*e).Model
+// bound is a generated estimator type E: *E is an Estimator whose bind fills E from a model.
+type bound[E any] interface {
+	*E
+	Estimator
+	bind(m *Model)
 }
 
-// wrapped is m, made by a constructor, a restore, a load or a clone, as the generated type E, or the error.
-func wrapped[E wrapper](m *Model, err error) (*E, error) {
+// wrapped is m, made by a constructor, a restore, a load or a clone, as the generated type E of info (the model keeps
+// info: its SetParams table, its Clone's type), or the error.
+func wrapped[E any, P bound[E]](info *estimatorInfo, m *Model, err error) (*E, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &E{m}, nil
+	m.info = info
+	e := new(E)
+	P(e).bind(m)
+	return e, nil
+}
+
+// wrapAs is m as the generated type E (an estimatorInfo's wrap: estimatorWrapper, Clone). The caller has set m.info.
+func wrapAs[E any, P bound[E]](m *Model) Estimator {
+	e := P(new(E))
+	e.bind(m)
+	return e
 }
 
 // newFrom is a generated New<Name>: the options of `first` (its required arguments, in their order), then every
 // parameter given (Set by the class's table, paramOptions; With and an alias as given), sent in ONE construction
 // (newModel).
-func newFrom[E wrapper](class string, table ParamTable, first, params []Option) (*E, error) {
-	o, err := paramOptions(table, params)
+func newFrom[E any, P bound[E]](info *estimatorInfo, first, params []Option) (*E, error) {
+	o, err := paramOptions(info.params, params)
 	if err != nil {
 		return nil, err
 	}
 	if len(first) > 0 {
 		o = append(append([]Option{}, first...), o...)
 	}
-	return wrapped[E](newModel(class, o))
+	m, err := newModel(info.name, o)
+	return wrapped[E, P](info, m, err)
 }
 
-// setParamTable is a generated SetParams: the parameters given (Set by the class's table) replace the model's own
-// (Model.SetParams).
-func (m *Model) setParamTable(table ParamTable, params []Option) error {
-	o, err := paramOptions(table, params)
-	if err != nil {
-		return err
-	}
-	return m.SetParams(o...)
+// restoreAs is a generated Restore<Name>: the model made again from what Save kept (restoreModel).
+func restoreAs[E any, P bound[E]](info *estimatorInfo, s *SavedState) (*E, error) {
+	m, err := restoreModel(info.name, s)
+	return wrapped[E, P](info, m, err)
+}
+
+// loadAs is a generated Load<Name>: a fitted model of the class from a model file's bytes (loadModel).
+func loadAs[E any, P bound[E]](info *estimatorInfo, data []byte) (*E, error) {
+	m, err := loadModel(info.name, data)
+	return wrapped[E, P](info, m, err)
+}
+
+// loadFileAs is a generated Load<Name>File: loadAs of the model file at path (loadModelFile).
+func loadFileAs[E any, P bound[E]](info *estimatorInfo, path string) (*E, error) {
+	m, err := loadModelFile(info.name, path)
+	return wrapped[E, P](info, m, err)
 }
 
 // answerAs is a generated method's answer as its typed result R (the type the method's output form states), or the

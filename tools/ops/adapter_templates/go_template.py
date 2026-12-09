@@ -130,17 +130,20 @@ RUNTIME_NAMES = {
     # lane thin6-g1 (runtime_params.go: THE PARAMETER TABLE; was thin4-g1's typed parameter struct: Opt, Some,
     # NoneOf, optional, paramSpec, paramStruct, the paramX kinds)
     "Set", "Arg", "Grid", "ParamKind", "ParamRow", "ParamTable", "paramKindNames", "goKind", "paramOptions",
-    "setParamTable", "ParamInt", "ParamFloat", "ParamBool", "ParamStr", "ParamNumbers", "ParamVector", "ParamTexts",
+    "ParamInt", "ParamFloat", "ParamBool", "ParamStr", "ParamNumbers", "ParamVector", "ParamTexts",
     "ParamMatrix", "ParamEstimator", "ParamEstimatorList", "ParamValue", "ParamTensor", "ParamTensors", "ParamBytes",
     "ParamTupleTexts", "ParamDecimal", "ParamGrid", "presentedForm", "callNamedDsts", "listShapes",
     # thin5-g1 (runtime_params.go: the generated estimator's common bodies)
-    "wrapper", "baseOf", "wrapped", "newFrom", "answerAs",
+    "wrapped", "newFrom", "answerAs",
+    # lane g1-size2 (runtime_params.go: the generic shell; runtime_mixins.go's types are MIXIN_NAMES, below; runtime.go
+    # estimatorWrapper's index). (Deleted: wrapper, baseOf, setParamTable.)
+    "bound", "wrapAs", "restoreAs", "loadAs", "loadFileAs", "infoByClass", "infoByClassOnce",
 }
 # The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
 # embedded field itself: a generated method or accessor of the same name would hide or clash with it.
 MODEL_MEMBERS = {"Model", "Close", "Digest", "TrainingDigest", "NumericModeUsed", "VendorUsed", "Warnings",
                  "Attribute", "AttributeShape", "Estimators", "WithEstimatorName", "Param", "SetParams", "Save",
-                 "MarshalBinary", "WriteFile", "Clone", "EstimatorName", "base",
+                 "MarshalBinary", "WriteFile", "Clone", "EstimatorName", "base", "bind",
                  "TypedEstimators", "CloneEstimator"}
 # The language's protocol of Python's container methods (manifest "protocol", W1C-GEN section 3 (5)): Go's
 # idiomatic names (a Len method, as sort.Interface; Items for the whole sequence; At for an index, as Matrix.At;
@@ -1417,6 +1420,108 @@ def record_go(names, t, struct, builder, fields, attrs, offered):
     return decl, body
 
 
+# ---- THE MIXINS (lane g1-size2, 2026-12-09; Andrew: "Rust, Go and C++ should drop to about a third of their size") --
+#
+# A method or accessor whose Go signature and one-call body many estimators share is written once in
+# go/mojolearn/runtime_mixins.go on a small struct the estimator EMBEDS (Go promotes its method: km.Predict(x) is the
+# same call); the estimator only names it in its struct and its bind. These tables are the mixins of that file, by the
+# method's Go name and Go positional arguments (method_mixin) or the accessor's Go name, attribute and form
+# (accessor_mixin). A method whose doc carries a key of its own (x_rank4, fit_keywords_of), a protocol, a result
+# object, a tuple, a list form or a call form other than the plain one keeps its generated method.
+
+#: (Go name, Go positional arguments) -> the mixin of a FIT / PARTIAL_FIT that answers nothing (method_go's fit branch)
+FIT_MIXINS = {("Fit", ("x",)): "fitX", ("Fit", ("x", "y")): "fitXY", ("Fit", ("y",)): "fitY",
+              ("PartialFit", ("x",)): "partialFitX", ("PartialFit", ("x", "y")): "partialFitXY"}
+#: (Go name, arguments) -> the generic mixin of a FIT with a fit_output (method_go's FIT branch), over the answer type
+FIT_OUTPUT_MIXINS = {("FitTransform", ("x",)): "fitTransformerX", ("FitTransform", ("x", "y")): "fitTransformerXY",
+                     ("FitPredict", ("x",)): "fitPredictorX", ("FitPredict", ("x", "y")): "fitPredictorXY"}
+#: (Go name, arguments) -> the mixin of a scalar method (method_go's scalar branch)
+SCORE_MIXINS = {("Score", ("x",)): "scorerX", ("Score", ("x", "y")): "scorerXY"}
+#: Go name -> the generic mixin of a rows method on X alone (method_go's last branch), over the answer type
+ROWS_MIXINS = {"Predict": "predictor", "PredictProba": "probaPredictor", "PredictLogProba": "logProbaPredictor",
+               "DecisionFunction": "decider", "Transform": "transformer", "InverseTransform": "inverseTransformer",
+               "ScoreSamples": "sampleScorer"}
+#: (accessor Go name, attribute, form) -> the generic mixin of a shared fitted attribute, over its element type; form:
+#: "scalar" attributeScalar, "vector" attributeVector, "matrix" attributeAs
+ACCESSOR_MIXINS = {("NFeaturesIn", "n_features_in_", "scalar"): "nFeaturesInScalar",
+                   ("NIter", "n_iter_", "scalar"): "nIterScalar", ("NIter", "n_iter_", "vector"): "nIterVector",
+                   ("Coef", "coef_", "vector"): "coefVector", ("Coef", "coef_", "matrix"): "coefMatrix",
+                   ("Intercept", "intercept_", "scalar"): "interceptScalar",
+                   ("Intercept", "intercept_", "vector"): "interceptVector",
+                   ("Labels", "labels_", "vector"): "labelsVector",
+                   ("Components", "components_", "matrix"): "componentsMatrix",
+                   ("Alpha", "alpha_", "scalar"): "alphaScalar", ("Mean", "mean_", "vector"): "meanVector",
+                   ("NOutputs", "n_outputs_", "scalar"): "nOutputsScalar",
+                   ("NSamples", "n_samples_", "scalar"): "nSamplesScalar",
+                   ("NComponents", "n_components_", "scalar"): "nComponentsScalar",
+                   ("NClasses", "n_classes_", "scalar"): "nClassesScalar"}
+#: the accessor mixins of no element type: (Go name, the expression accessor_parts gives) -> mixin
+ACCESSOR_PLAIN_MIXINS = {("Classes", 'e.base().Attribute("classes_")'): "classesAttr",
+                         ("FitLoop", 'attributeNested(e.base(), "fit_loop_")'): "fitLoopAttr"}
+#: every mixin type of runtime_mixins.go (RUNTIME_NAMES)
+MIXIN_NAMES = ({"cloner", "namer"} | set(FIT_MIXINS.values()) | set(FIT_OUTPUT_MIXINS.values())
+               | set(SCORE_MIXINS.values()) | set(ROWS_MIXINS.values()) | set(ACCESSOR_MIXINS.values())
+               | set(ACCESSOR_PLAIN_MIXINS.values()))
+RUNTIME_NAMES |= MIXIN_NAMES
+
+
+def method_mixin(m):
+    """The mixin field type of an offered method (runtime_mixins.go: `predictor[*Matrix[int32]]`, `fitXY`), or None
+    when the method keeps its generated form. The branch is method_go's own, in its order; the answer type is the one
+    method_go would write."""
+    if m.get("protocol") or m.get("result_object") or m.get("hidden") or tuple_outputs(m) is not None:
+        return None
+    if m.get("x_rank4") or m.get("fit_keywords_of"):
+        return None  # a doc of its own (method_forms_doc), kept on its method
+    if m.get("python_name") and m["python_name"] != m["name"]:
+        return None
+    go = go_method_name(m)
+    args = tuple(go_positional(m))
+    o = m["output"]
+    if m["op"] == "NAMES":
+        return "namer" if go == "GetFeatureNamesOut" else None
+    if m["call_form"] in ("result", "admit"):
+        return None
+    if m["op"] in ("FIT", "PARTIAL_FIT") and not m.get("fit_output"):
+        return FIT_MIXINS.get((go, args))
+    if m["op"] == "FIT":
+        base = FIT_OUTPUT_MIXINS.get((go, args))
+        return "%s[%s]" % (base, return_type(o)) if base else None
+    if o["form"] == "scalar":
+        return SCORE_MIXINS.get((go, args))
+    base = ROWS_MIXINS.get(go)
+    if base is None or args != ("x",) or plan.list_form(m):
+        return None
+    rt = return_type(o)
+    if (m.get("sparse") or {}).get("output") in ("same", "csr") or m["output_dtype_from_block"]:
+        rt = "Array"
+    return "%s[%s]" % (base, rt)
+
+
+_ACCESSOR_FORMS = {"attributeScalar": "scalar", "attributeVector": "vector", "attributeAs": "matrix"}
+_ACCESSOR_EXPR = re.compile(r'^(attributeScalar|attributeVector|attributeAs)\[(\w+)\]\(e\.base\(\), "(\w+)"\)$')
+
+
+def accessor_mixin(a):
+    """The mixin field type of a fitted attribute's accessor (runtime_mixins.go: `nFeaturesInScalar[int64]`), or None
+    when it keeps its generated form: the same Go name, attribute and read as the mixin's."""
+    if a.get("compose_given"):
+        return None
+    try:
+        _ret, expr, _tail = accessor_parts(a, None)
+    except (KeyError, TypeError, ValueError):
+        return None
+    go = accessor_name(a)
+    plain = ACCESSOR_PLAIN_MIXINS.get((go, expr))
+    if plain:
+        return plain
+    found = _ACCESSOR_EXPR.match(expr)
+    if found is None or found.group(3) != a["name"]:
+        return None
+    base = ACCESSOR_MIXINS.get((go, a["name"], _ACCESSOR_FORMS[found.group(1)]))
+    return "%s[%s]" % (base, found.group(2)) if base else None
+
+
 def estimator_go(names, e):
     """The Go of one offered estimator, and its info variable."""
     t = names.take(type_name(e["name"]), "estimator %s" % e["name"])
@@ -1427,15 +1532,21 @@ def estimator_go(names, e):
     info = names.take(lc + "Info", "estimator %s (its data)" % t)
     new = names.take("New" + t, "estimator %s (its constructor)" % t)
     renamed = [] if t == e["name"] else ["//", "// " + naming.renamed_doc(e["name"], t)]
-    out = ["// %s is %s" % (t, sentence(e["doc"]))] + renamed + ["//",
-           "// Make it with %s; its parameters are the rows of %sParams, each given with Set(name, v), and one not "
-           "given takes the core's default. Its family has kernels for the devices %s and the numeric modes %s; a "
-           "program runs on the column of the core library it is linked with (see Column)." % (
-               new, t, ", ".join(e.get("devices", [])), ", ".join(e.get("modes", []))),
-           "type %s struct{ *Model }" % t, "",
-           # thin5-g1 (D3): the common bodies are runtime_params.go's, generic over the wrapper (baseOf, wrapped,
-           # newFrom, setParamTable, answerAs); every method stays named and typed here, its body one call
-           "func (e *%s) base() *Model { return baseOf(e) }" % t, ""]
+    # lane g1-size2 (as Rust's thin4-g1 D4): THE TABLE X said once for the type (its mixin methods carry no doc of
+    # their own)
+    table = [go_method_name(m) for m in e["offered_methods"] if m.get("x_table")]
+    table_doc = (["//", "// The X of %s may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its "
+                  "columns are lent for the call." % ", ".join(table)] if table else [])
+    # the struct and its bind are written last (`head`), once every mixin is known: lane g1-size2, the struct embeds
+    # *Model, cloner (Clone) and one mixin per shared method or accessor (runtime_mixins.go)
+    head = ["// %s is %s" % (t, sentence(e["doc"]))] + renamed + ["//",
+            "// Make it with %s; its parameters are the rows of %sParams, each given with Set(name, v), and one not "
+            "given takes the core's default (SetParams takes them the same way). Its family has kernels for the "
+            "devices %s and the numeric modes %s; a program runs on the column of the core library it is linked with "
+            "(see Column)." % (new, t, ", ".join(e.get("devices", [])), ", ".join(e.get("modes", [])))] + table_doc
+    mixins = [("cloner[%s]" % t, "cloner[%s]{m}" % t)]
+    mixin_vars = []
+    out = []
     # a required param_grid (ParameterGrid, ParameterSampler) is Set as a []Grid, entry by entry, never as one
     # positional value; the core refuses it when none is given
     required = [p for p in e["params"] if p.get("required")
@@ -1500,9 +1611,9 @@ def estimator_go(names, e):
     simple = construct_fit is None and construct_with is None and not held
     if simple:
         # thin5-g1 (D3): the plain construction is the runtime's newFrom (paramOptions, then newModel), one call:
-        # the required arguments' options first, then the parameters given (by the class's table)
-        out.append("%s return newFrom[%s](%s, %s, %s, params) }" % (
-            signature, t, go_str(e["name"]), struct, ("[]Option{%s}" % ", ".join(sends)) if sends else "nil"))
+        # the required arguments' options first, then the parameters given (by the class's table, info.params)
+        out.append("%s return newFrom[%s](%s, %s, params) }" % (
+            signature, t, info, ("[]Option{%s}" % ", ".join(sends)) if sends else "nil"))
         out.append("")
     else:
         out.append(signature)
@@ -1534,7 +1645,7 @@ def estimator_go(names, e):
         out.append("\t}")
         for arg, _var in held:
             out.append("\tm_.held = %s" % arg)
-        out.append("\treturn &%s{m_}, nil" % t)
+        out.append("\treturn wrapped[%s](%s, m_, nil)" % (t, info))
         out.append("}")
         out.append("")
     for d in e["dict_delivered"]:
@@ -1560,7 +1671,7 @@ def estimator_go(names, e):
                 "\tm_, err_ := newModelBlock(%s, %s, keys_, arrs_, nil)" % (
                     go_str(e["name"]), ("append([]Option{%s}, o_...)" % ", ".join(nsends)) if nsends else "o_"),
                 "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
-                "\treturn &%s{m_}, nil" % t, "}", ""]
+                "\treturn wrapped[%s](%s, m_, nil)" % (t, info), "}", ""]
     if construct_fit is not None:
         # (the class's fit as estimatorInfo.fit: the conformance runner's; the constructor runs it in its one call)
         out.append(method_info(fit_var, construct_fit))
@@ -1576,8 +1687,7 @@ def estimator_go(names, e):
     out.append("// %s makes a %s again from what Save kept (a SavedState): made from the same options, every fitted "
                "block imported, its class labels given back. It then predicts, scores and digests as the saved one "
                "did." % (restore, t))
-    out += ["func %s(s *SavedState) (*%s, error) { return wrapped[%s](restoreModel(%s, s)) }" % (
-        restore, t, t, go_str(e["name"])), ""]
+    out += ["func %s(s *SavedState) (*%s, error) { return restoreAs[%s](%s, s) }" % (restore, t, t, info), ""]
     # ABI 10: the model file (mojolearn_model_load: the Python package's save format) and scikit-learn's clone; ABI 11:
     # only for a class the model file serves (manifest "model_file", true when the key is absent: an older manifest)
     if e["model_file"] is not False:
@@ -1587,26 +1697,15 @@ def estimator_go(names, e):
         out.append("// %s makes a fitted %s from a model file's bytes (MarshalBinary, or the Python package's save): "
                    "the core reads and checks the file, its hyperparameters included; a file of another class is "
                    "refused in words.%s" % (load, t, fmt_tag))
-        out += ["func %s(data []byte) (*%s, error) { return wrapped[%s](loadModel(%s, data)) }" % (
-            load, t, t, go_str(e["name"])), ""]
+        out += ["func %s(data []byte) (*%s, error) { return loadAs[%s](%s, data) }" % (load, t, t, info), ""]
         out.append("// %s is %s of the model file at path (WriteFile)." % (load_file, load))
-        out += ["func %s(path string) (*%s, error) { return wrapped[%s](loadModelFile(%s, path)) }" % (
-            load_file, t, t, go_str(e["name"])), ""]
+        out += ["func %s(path string) (*%s, error) { return loadFileAs[%s](%s, path) }" % (load_file, t, t, info), ""]
     else:
         out.append("// (No Load%s: the model file does not serve %s; its MarshalBinary and WriteFile are refused in "
                    "the core's words.)" % (t, t))
         out.append("")
-    out.append("// Clone returns scikit-learn's clone of the model: a new unfitted %s of the same parameters, which "
-               "the caller owns." % t)
-    out += ["func (e *%s) Clone() (*%s, error) { return wrapped[%s](e.base().clone()) }" % (t, t, t), ""]
-    # scikit-learn's set_params by the table (the parameters given with Set replace the model's own; the core makes the
-    # state again and keeps a fit)
-    if not any(go_method_name(m) == "SetParams" for m in e["offered_methods"]):
-        out += ["// SetParams is scikit-learn's set_params: the parameters given (Set(name, v), by the rows of %s) "
-                "replace the model's own (a fitted model keeps its fit; the core refuses in words what it cannot "
-                "carry)." % struct,
-                "func (e *%s) SetParams(params ...Option) error { return e.base().setParamTable(%s, params) }" % (
-                    t, struct), ""]
+    # (lane g1-size2: Clone is the runtime's cloner mixin, SetParams the embedded Model's, by the model's class table
+    # info.params: deleted here, five lines each per estimator)
     out += options
     attrs = {a["name"]: a for a in e["attributes"]}
     offered_attrs = {a["name"] for a in e["go_attributes"] if not a["compose_given"]}
@@ -1626,9 +1725,20 @@ def estimator_go(names, e):
             if keywords in names.seen:
                 keywords = prefix + "MethodKeywords"
             call_lines = param_table(names, keywords, owner, keyed, keyword=True, text_lists=m["op"] == "NAMES")
+        input_lines, input_made = keyword_input_funcs(names, prefix, owner, m)
+        it = m.get("iterated")
+        lazy = (it if isinstance(it, dict) and it.get("window") and it.get("total")
+                and {it["window"], it["total"]} <= {x["name"] for x in e["offered_methods"]} else None)
+        mixin = method_mixin(m) if lazy is None else None
+        if mixin is not None:
+            # lane g1-size2: the method is its mixin's (runtime_mixins.go), bound to this method's data: its data
+            # variable (with the other mixins' data, consecutive) and its keyword tables stay; no method is written
+            mixins.append((mixin, "%s{m, %s}" % (mixin, var)))
+            mixin_vars.append(method_info(var, m, keywords))
+            out += call_lines + input_lines
+            continue
         out.append(method_info(var, m, keywords))
         out.append("")
-        input_lines, input_made = keyword_input_funcs(names, prefix, owner, m)
         call_options = (["Arg(name, v) by the rows of %s" % keywords] if keywords else []) + input_made
         record = None
         if m.get("result_object"):
@@ -1636,9 +1746,6 @@ def estimator_go(names, e):
             ro = m["result_object"]
             fields = [(pascal(x), ("attr", x)) for x in ro.get("attributes", [])]
             record = record_struct(names, out, t, ro.get("class") or "Result", fields, attrs, offered_attrs)
-        it = m.get("iterated")
-        lazy = (it if isinstance(it, dict) and it.get("window") and it.get("total")
-                and {it["window"], it["total"]} <= {x["name"] for x in e["offered_methods"]} else None)
         if m["call_form"] == "admit":
             names.current = "type:%s.%s" % (t, go_method_name(m))  # one wrapper, one argument scope
             out += admit_method_go(names, t, m, var, call_made, call_options[:1] if keywords else [])
@@ -1676,13 +1783,29 @@ def estimator_go(names, e):
             fields = ([(pascal(k), ("attr", v)) for k, v in c["fields"]] +
                       [(pascal(k), ("param", v)) for k, v in c["params"]])
             compose = record_struct(names, out, t, c["class"] or pascal(a["name"]), fields, attrs, offered_attrs)
+        mixin = accessor_mixin(a) if compose is None else None
+        if mixin is not None:
+            # lane g1-size2: a shared fitted attribute is its mixin's accessor (runtime_mixins.go)
+            mixins.append((mixin, "%s{m}" % mixin))
+            continue
         out += accessor_go(t, a, compose)
+    if mixin_vars:
+        # the mixin methods' data, consecutive (gofmt: single-line var declarations need no blank line between them)
+        out += mixin_vars + [""]
     fit = next((var for m, var in method_vars if m["name"] == "fit"), fit_var)
-    out.append("var %s = &estimatorInfo{name: %s, fit: %s, methods: []*methodInfo{%s}, attributes: []string{%s}}" % (
-        info, go_str(e["name"]), fit or "nil", ", ".join(var for _, var in method_vars),
-        ", ".join(go_str(a["name"]) for a in e["attributes"])))
+    out.append("var %s = &estimatorInfo{name: %s, params: %s, wrap: wrapAs[%s], fit: %s, methods: []*methodInfo{%s}, "
+               "attributes: []string{%s}}" % (
+                   info, go_str(e["name"]), struct, t, fit or "nil", ", ".join(var for _, var in method_vars),
+                   ", ".join(go_str(a["name"]) for a in e["attributes"])))
     out.append("")
-    return out, info
+    # lane g1-size2: the struct (the embedded *Model, then each mixin, one per line: gofmt's form of embedded fields)
+    # and its bind (runtime_params.go `bound`: fills the struct from a model, one positional literal in the struct's
+    # order; wrapped / wrapAs call it once per model made). (Deleted: base, five lines per estimator; the runtime's
+    # promoted Model.base answers Estimator.)
+    head += ["type %s struct {" % t, "\t*Model"] + ["\t%s" % f for f, _ in mixins] + ["}", ""]
+    head += ["func (e *%s) bind(m *Model) {" % t,
+             "\t*e = %s{%s}" % (t, ", ".join(["m"] + [lit for _, lit in mixins])), "}", ""]
+    return head + out, info
 
 
 def record_struct(names, out, t, cls, fields, attrs, offered):
@@ -1781,19 +1904,15 @@ def estimators_go(plans, names):
                 "\to_, err_ := paramOptions(%s, params)" % struct, "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
                 "\tm_, err_ := newModel(%s, %s)" % (go_str(e["name"]), start),
                 "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
-                "\treturn &%s{m_}, nil" % tcls, "}", ""]
+                # (lane g1-size2: a model of the class, wrapped with its info and bound by its bind)
+                "\treturn wrapped[%s](%sInfo, m_, nil)" % (tcls, lower_first(tcls)), "}", ""]
         out += options
-    out.append("// estimatorInfos lists every estimator of this file (the conformance tests find them by name).")
+    # (every estimator's info, wrap included: runtime.go estimatorWrapper indexes them by class once, ABI 11 decision
+    # (m): Load, CloneEstimator and TypedEstimators wrap a state the core names by mojolearn_estimator_class. Deleted,
+    # lane g1-size2: the generated estimatorWrapper switch, two lines per class.)
+    out.append("// estimatorInfos lists every estimator of this file (the conformance tests and estimatorWrapper find "
+               "them by name).")
     out += go_list("estimatorInfos", "*estimatorInfo", ["\t%s," % i for i in infos])
-    # ABI 11 (decision (m)): the generated type of each class, by its Python name (runtime.go typed: Load,
-    # CloneEstimator and TypedEstimators wrap a state the core names by mojolearn_estimator_class)
-    # (a switch, not a map literal: one form gofmt never realigns)
-    out.append("// estimatorWrapper is m as the generated type of class (its Python name); nil for a class this file "
-               "has no type for.")
-    out += ["func estimatorWrapper(class string, m *Model) Estimator {", "\tswitch class {"]
-    for n in names.wrapped:
-        out += ["\tcase %s:" % go_str(n), "\t\treturn &%s{m}" % type_name(n)]
-    out += ["\t}", "\treturn nil", "}", ""]
     return "\n".join(out).rstrip("\n") + "\n"
 
 
@@ -2250,12 +2369,23 @@ def _gofmt_comment(line):
     return line.replace("''", '""')
 
 
+#: go/printer's funcBody: a body written on its header's line stays there when the header's width plus the body's
+#: statements' width is at most 100 (maxSize); kept here with a margin of 5 for any width gofmt counts differently
+_ONE_LINE_MAX = 95
+
+
 def _multi_line_funcs(text):
-    """Every `func ... { return X }` on three lines: gofmt keeps the one-line form only for a short body and
-    rewrites a longer one, so the generated file would not be gofmt-clean; the three-line form always is. Every
-    comment line in gofmt's form (_gofmt_comment)."""
+    """Every `func ... { return X }` that gofmt would not keep on one line on three lines: gofmt keeps the one-line
+    form only while the header and `return X` together are at most 100 columns wide (go/printer funcBody) and rewrites
+    a longer one, so the generated file stays gofmt-clean; a short one stays one line (lane g1-size2: was three lines
+    always). Every comment line in gofmt's form (_gofmt_comment)."""
     out = []
     for line in text.split("\n"):
         m = _ONE_LINE_FUNC.match(line)
-        out.extend([m.group(1) + " {", "\treturn " + m.group(2), "}"] if m else [_gofmt_comment(line)])
+        if m and len(m.group(1).encode("utf-8")) + len(("return " + m.group(2)).encode("utf-8")) <= _ONE_LINE_MAX:
+            out.append(line)
+        elif m:
+            out.extend([m.group(1) + " {", "\treturn " + m.group(2), "}"])
+        else:
+            out.append(_gofmt_comment(line))
     return "\n".join(out)

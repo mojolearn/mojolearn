@@ -212,7 +212,7 @@ func TestNestedEstimatorValues(t *testing.T) {
 	if err != nil {
 		t.Fatalf("KMeans(n_clusters=<estimator>) is refused at its fit, not at construction: %v", err)
 	}
-	km := &KMeans{m}
+	km, _ := wrapped[KMeans](kMeansInfo, m, nil)
 	defer km.Close()
 	expectOwnRefusal(t, km.Fit(fixtureOf(t, "shared").X()), "TypeError", "is an estimator, which n_clusters does not take")
 }
