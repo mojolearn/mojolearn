@@ -1,0 +1,27 @@
+{
+  "source": "lane csmoke-c (2026-12-09, plan WAITING_ON_2026-12-09.md 1c Sixth item): the construct-call-compare checks of the hand-written C runner capi/tests/function_smoke.c (r2_case, roc_case) moved into the shared cases as data, so every language's runner makes them; the C copies are deleted in the same commit (recoverable at bdcbf79818). Expectations are the ones the C carried, from their sources: scikit-learn's r2_score and roc_curve docstrings and definitions, and Python's own words for an unknown keyword and a missing positional argument. The C runner keeps only the C interface checks (the sizing protocol, the RESULT handle, ranks, float32 against float64 bits).",
+  "cases": [
+    {"function": "metrics.r2_score", "fixture": "the definition: a zero residual sum gives 1 - 0 / ssto = 1.0 (was capi/tests/function_smoke.c r2_case `one`)",
+     "arrays": [{"key": "y_true", "dtype": "F64", "rows": 4, "cols": 0, "data": [3.0, -0.5, 2.0, 7.0]}, {"key": "y_pred", "dtype": "F64", "rows": 4, "cols": 0, "data": [3.0, -0.5, 2.0, 7.0]}],
+     "expect": [{"name": "score", "values": [1.0], "tolerance": 0}]},
+    {"function": "metrics.r2_score", "fixture": "scikit-learn r2_score two-output docstring data (sklearn/metrics/_regression.py), multioutput='raw_values', each column by the definition 1 - SSres / SStot: 209.5 / 217 and 89 / 98, to 1e-5 (float32 sums) (was capi/tests/function_smoke.c r2_case `raw`)",
+     "values": [{"key": "multioutput", "kind": "str", "text": "raw_values"}],
+     "arrays": [{"key": "y_true", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.5, 1.0, -1.0, 1.0, 7.0, -6.0]}, {"key": "y_pred", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 2.0, -1.0, 2.0, 8.0, -5.0]}],
+     "expect": [{"name": "score", "values": [0.9654377880184332, 0.9081632653061225], "tolerance": 1e-5}]},
+    {"function": "metrics.r2_score", "fixture": "Python's own words for an unknown keyword (was capi/tests/function_smoke.c r2_case)",
+     "values": [{"key": "bogus", "kind": "int", "number": 1, "integer": 1}],
+     "arrays": [{"key": "y_true", "dtype": "F64", "rows": 4, "cols": 0, "data": [3.0, -0.5, 2.0, 7.0]}, {"key": "y_pred", "dtype": "F64", "rows": 4, "cols": 0, "data": [2.5, 0.0, 2.0, 8.0]}],
+     "refusal": "TypeError: r2_score() got an unexpected keyword argument 'bogus'"},
+    {"function": "metrics.r2_score", "fixture": "Python's own words for a missing positional argument (was capi/tests/function_smoke.c r2_case)",
+     "arrays": [{"key": "y_true", "dtype": "F64", "rows": 4, "cols": 0, "data": [3.0, -0.5, 2.0, 7.0]}],
+     "refusal": "TypeError: r2_score() missing 1 required positional argument: 'y_pred'"},
+    {"function": "metrics.roc_curve", "fixture": "scikit-learn roc_curve docstring with the positive class 1 of {0, 1}, drop_intermediate=True given; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28) (was capi/tests/function_smoke.c roc_case `doc`)",
+     "values": [{"key": "drop_intermediate", "kind": "bool", "number": 1, "integer": 1}],
+     "arrays": [{"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}, {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.4, 0.35, 0.8]}],
+     "expect": [{"name": "fpr", "values": [0.0, 0.0, 0.5, 0.5, 1.0], "tolerance": 0}, {"name": "tpr", "values": [0.0, 0.5, 0.5, 1.0, 1.0], "tolerance": 0}, {"name": "thresholds", "values": ["inf", 0.800000011920929, 0.4000000059604645, 0.3499999940395355, 0.10000000149011612], "tolerance": 0}]},
+    {"function": "metrics.roc_curve", "fixture": "Python's own words for an unknown keyword (was capi/tests/function_smoke.c roc_case)",
+     "values": [{"key": "bogus", "kind": "int", "number": 1, "integer": 1}],
+     "arrays": [{"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}, {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.4, 0.35, 0.8]}],
+     "refusal": "TypeError: roc_curve() got an unexpected keyword argument 'bogus'"}
+  ]
+}
