@@ -1587,6 +1587,10 @@ def _resolved_arrays(lane: VerifyLane, c: Int, fields: List[ResultArray]) raises
             if not fields[k].name.startswith(prefix):
                 continue
             var name = String(fields[k].name[byte = prefix.byte_length() : fields[k].name.byte_length()])
+            if (want == "*" or want == "*dict") and name.startswith("@"):
+                # thin-core audit: a RESULT's form words ("@nesting" and its two companions, which the core now writes
+                # for a function's list / per-item / split outputs) are no array a later call reads
+                continue
             if want == "*":
                 # every numeric field (a TEXT field, a state_dict's list of names, is no array a load reads); lane
                 # verify-in-core round 3 (sub-lane P3): a ref array whose key ends with "." prefixes each field's name
