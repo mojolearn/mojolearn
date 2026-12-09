@@ -2996,6 +2996,96 @@ func (m *Model) attribute(name string) (Array, error) {
 	return out, nil
 }
 
+// splitCounts reads the per-output column counts of a split method (lane adapter-split-key: the manifest's
+// "split_by_attribute", plan.split_by_attribute, one rule for every adapter): counts 0 ("item_sizes") each item's
+// element count of the LIST attribute name (mojolearn_estimator_attribute_form kind MOJOLEARN_PRESENT_LIST, then
+// mojolearn_estimator_attribute_item with no dst), nil for any other presented form (a one-output fit: no cut);
+// counts 1 ("values") the integer attribute's values. Read from the core, nothing decided here.
+func (m *Model) splitCounts(name string, counts int) ([]int, error) {
+	if m == nil {
+		return nil, nilModel()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return nil, err
+	}
+	cn := keyCString(name)
+	state := C.int64_t(m.state.Load())
+	var rows, cols, dt C.int64_t
+	if counts == 1 {
+		if err := m.do("attribute", func() C.int64_t {
+			return C.mojolearn_estimator_attribute(m.cname, state, cn, nil, 0, -1, &rows, &cols, &dt)
+		}); err != nil {
+			return nil, err
+		}
+		n := int(rows) * int(cols)
+		if n <= 0 {
+			return []int{}, nil
+		}
+		vals := make([]int64, n)
+		if err := m.do("attribute", func() C.int64_t {
+			return C.mojolearn_estimator_attribute(m.cname, state, cn, unsafe.Pointer(&vals[0]), C.int64_t(8*n),
+				C.MOJOLEARN_DTYPE_I64, &rows, &cols, &dt)
+		}); err != nil {
+			return nil, err
+		}
+		out := make([]int, n)
+		for i, v := range vals { // (the counts, one per output)
+			out[i] = int(v)
+		}
+		return out, nil
+	}
+	var form [6]C.int64_t
+	if err := m.do("attribute_form", func() C.int64_t {
+		return C.mojolearn_estimator_attribute_form(m.cname, state, cn, &form[0])
+	}); err != nil {
+		return nil, err
+	}
+	if form[0] != C.MOJOLEARN_PRESENT_LIST {
+		return nil, nil
+	}
+	out := make([]int, int(form[2]))
+	// driver-loop: over the fit's outputs (one size ask each, once per call)
+	for i := C.int64_t(0); i < form[2]; i++ {
+		if err := m.do("attribute_item", func() C.int64_t {
+			return C.mojolearn_estimator_attribute_item(m.cname, state, cn, i, nil, 0, -1, &rows, &cols, &dt)
+		}); err != nil {
+			return nil, err
+		}
+		out[i] = int(rows) * int(cols)
+	}
+	return out, nil
+}
+
+// splitColumns cuts a split method's rows x (k_1 + ... + k_t) answer into one rows x k_j Matrix per output, by the
+// core's counts (offsets only); nil counts (a one-output fit) give one part, the whole answer itself. A Go Matrix is
+// row-major with no stride, so each part is one copy of its columns (the answer is copied once in all).
+func splitColumns[T Number](whole *Matrix[T], ks []int) ([]*Matrix[T], error) {
+	if whole == nil || ks == nil {
+		return []*Matrix[T]{whole}, nil
+	}
+	total := 0
+	for _, k := range ks {
+		total += k
+	}
+	if total != whole.Cols {
+		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: the per-output counts cover %d of the "+
+			"answer's %d columns", total, whole.Cols))
+	}
+	parts := make([]*Matrix[T], len(ks))
+	at := 0
+	for j, k := range ks { // driver-loop: over the fit's outputs
+		p := NewMatrix[T](whole.Rows, k)
+		for i := 0; i < whole.Rows; i++ {
+			copy(p.Data[i*k:(i+1)*k], whole.Data[i*whole.Cols+at:i*whole.Cols+at+k])
+		}
+		parts[j] = p
+		at += k
+	}
+	return parts, nil
+}
+
 // OptionalItems reads a list attribute of optional integers (ABI 14, lane adapters2; core-labels-out row 9: the core's
 // MOJOLEARN_PRESENT_OPTIONAL form, OneHotEncoder.drop_idx_): each item nil (MOJOLEARN_DTYPE_NONE: Python's None) or its
 // integer; an attribute that is None is a nil slice. (Deleted: the sentinel comparison this runtime made.)

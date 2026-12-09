@@ -909,6 +909,25 @@ def method_go(t, m, var, call_options, record=None):
             lines.append("\t}")
             lines.append("\treturn out.(%s), nil" % rt)
         lines.append("}")
+        sb = m.get("split_by_attribute")
+        if sb and rt.startswith("*Matrix["):
+            # lane adapter-split-key (plan.split_by_attribute): Python's list of one (n, k_j) array per output, k_j
+            # read from the core (runtime.go splitCounts / splitColumns); the whole-matrix method above is unchanged
+            lines.append("")
+            lines.append("// %sOutputs returns %s's output as one Matrix per output of the fit (Python's list of "
+                         "arrays; a one-output fit: one part, the whole output), the column counts read from the "
+                         "core (%s)." % (go, go, sb["attribute"]))
+            lines.append("func (e *%s) %sOutputs(%sopts ...CallOption) ([]%s, error) {" % (t, go, formals, rt))
+            lines.append("\twhole, err := e.%s(%sopts...)" % (go, "".join(a + ", " for a in args)))
+            lines.append("\tif err != nil {")
+            lines.append("\t\treturn nil, err")
+            lines.append("\t}")
+            lines.append("\tks, err := e.base().splitCounts(%s, %d)" % (go_str(sb["attribute"]), sb["word"]))
+            lines.append("\tif err != nil {")
+            lines.append("\t\treturn nil, err")
+            lines.append("\t}")
+            lines.append("\treturn splitColumns(whole, ks)")
+            lines.append("}")
     lines.append("")
     return lines
 
@@ -2126,6 +2145,8 @@ def conformance_go(conformance, plans, function_vars, function_conformance, left
     out = header("capi/tests/conformance.json", "The language-neutral conformance cases as Go data; conformance_test.go "
                  "replays them.", [(name, None, why) for name, why in skipped if why not in WHOLE_SKIPS]
                  + [(name, None, "LEFT: %s" % why) for name, why in refusal_left])
+    # (lane adapter-split-key: TestSplitOutputsGenerated below is a test of its own)
+    out += ['import "testing"', ""]
     out += ["const conformanceSchemaHash int64 = %d" % int(conformance["schema_hash"]), ""]
     out += go_list("conformanceFixtures", "conformanceFixture", [fixture_go(k, v) for k, v in fixtures.items()])
     out += go_list("conformanceSkipped", "conformanceSkip",
@@ -2156,7 +2177,58 @@ def conformance_go(conformance, plans, function_vars, function_conformance, left
                         "true" if e.get("before_fit") else "false"))
     out += go_list("conformanceCases", "conformanceCase", rows)
     out += go_list("functionCases", "functionCase", function_cases_go(plans, function_vars, function_conformance))
+    out += split_cases_go(conformance, by_name)
     return "\n".join(out).rstrip("\n") + "\n"
+
+
+def split_cases_go(conformance, by_name):
+    """Lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute) as one generated test,
+    TestSplitOutputsGenerated: each case fits its type on the rows x outputs y and calls the method's per-output form
+    (`<Method>Outputs`), checking the parts' count and shapes, and that a one-output fit gives one part, the whole."""
+    out = ["// TestSplitOutputsGenerated replays the per-output cut of a split method (split_by_attribute, lane",
+           "// adapter-split-key) through the generated types.",
+           "func TestSplitOutputsGenerated(t *testing.T) {"]
+    for c in conformance.get("split_outputs") or []:
+        est = by_name.get(c["estimator"])
+        m = None
+        if est is not None:
+            m = next((x for x in est["offered_methods"] if x["name"] == c["method"] and x.get("split_by_attribute")
+                      and x["output"]["form"] == "rows" and not labels_output(x["output"])
+                      and go_positional(x) == ["x"]), None)
+        if m is None:
+            out.append("\t// LEFT: %s.%s: no Go per-output form" % (c["estimator"], c["method"]))
+            continue
+        t, rows, cols, k = est["name"], int(c["rows"]), int(c["cols"]), int(c["outputs"])
+        fn = go_method_name(m) + "Outputs"
+        first = [c["y"][i * k] for i in range(rows)]
+        out += ["\tt.Run(%s, func(t *testing.T) {" % go_str("%s.%s" % (c["estimator"], c["method"])),
+                "\t\tx := &Matrix[float64]{Rows: %d, Cols: %d, Data: []float64{%s}}" % (
+                    rows, cols, ", ".join(go_float(v) for v in c["x"])),
+                "\t\ty := &Matrix[float64]{Rows: %d, Cols: %d, Data: []float64{%s}}" % (
+                    rows, k, ", ".join(go_float(v) for v in c["y"])),
+                "\t\tcounts := []int{%s}" % ", ".join(str(int(v)) for v in c["counts"]),
+                "\t\tm, err := New%s()" % t,
+                "\t\tif err != nil {", "\t\t\tt.Skipf(\"%s: %%v\", err)" % t, "\t\t}",
+                "\t\tif err := m.Fit(x, y); err != nil {", "\t\t\tt.Fatalf(\"fit on %d outputs: %%v\", err)" % k, "\t\t}",
+                "\t\tparts, err := m.%s(x)" % fn,
+                "\t\tif err != nil {", "\t\t\tt.Fatalf(\"%s: %%v\", err)" % fn, "\t\t}",
+                "\t\tif len(parts) != len(counts) {",
+                "\t\t\tt.Fatalf(\"%d parts, want %d\", len(parts), len(counts))",
+                "\t\t}",
+                "\t\tfor j, p := range parts {",
+                "\t\t\tif p.Rows != %d || p.Cols != counts[j] {" % rows,
+                "\t\t\t\tt.Errorf(\"part %d is %d x %d, want %d x %d\", j, p.Rows, p.Cols, %d, counts[j])" % rows,
+                "\t\t\t}", "\t\t}",
+                "\t\tone, err := New%s()" % t,
+                "\t\tif err != nil {", "\t\t\tt.Fatal(err)", "\t\t}",
+                "\t\tif err := one.Fit(x, Vector([]float64{%s})); err != nil {" % ", ".join(go_float(v) for v in first),
+                "\t\t\tt.Fatalf(\"fit on one output: %v\", err)", "\t\t}",
+                "\t\twhole, err := one.%s(x)" % fn,
+                "\t\tif err != nil || len(whole) != 1 || whole[0].Rows != %d || whole[0].Cols != counts[0] {" % rows,
+                "\t\t\tt.Errorf(\"one output: %d parts (%v), want one %d x %d\", len(whole), err, %d, counts[0])" % rows,
+                "\t\t}", "\t})"]
+    out += ["\t_ = t", "}", ""]
+    return out
 
 
 def fit_form_name(e):
