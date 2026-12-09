@@ -32857,7 +32857,7 @@
     {
       "function": "ops.gradcheck",
       "verify": {
-        "note": "lane nn1b (W9): make 0 a Session; its calls capture forward y = x * x and the rule backward (x, gy) -> 2 * x * gy; gradcheck of the two on one 2 x 2 input (the report's numbers are the digest); a value key given twice ('inputs' of the backward capture) is one list of the two products (core/core_verify.mojo `_append_product`); tamper: the input's first word",
+        "note": "lane nn1b (W9): make 0 a Session; its calls capture forward x -> (y = x * x, x) and the rule backward (x, gy) -> 2 * x * gy; gradcheck with outputs=1 and saved=[1] (lane rt4-graph: Session.custom_op's backward takes the SAVED forward outputs, then one gradient per returned output, so x must be a saved forward output, as origin/main's ops.custom_op documents; the lane passed x as an unsaved backward input and was refused); gradcheck of the two on one 2 x 2 input (the report's numbers are the digest); a value key given twice ('inputs' of the backward capture) is one list of the two products (core/core_verify.mojo `_append_product`); tamper: the input's first word",
         "makes": [
           {
             "estimator": "Session",
@@ -32916,6 +32916,10 @@
               {
                 "key": "outputs",
                 "ref": "g_y"
+              },
+              {
+                "key": "outputs",
+                "ref": "g_x"
               }
             ],
             "as": "g_f"
@@ -33025,6 +33029,16 @@
           {
             "key": "backward",
             "ref": "g_b"
+          },
+          {
+            "key": "saved",
+            "kind": "int",
+            "integer": 1
+          },
+          {
+            "key": "outputs",
+            "kind": "int",
+            "integer": 1
           },
           {
             "key": "raise_exception",

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+"""core/seam_trees.mojo IN A SPLIT BUILD (lane split-seams-a, round 3, 2026-12-08; staged over it by
+tools/ops/capi_split.py): the same names, each call made through the trees unit's entry (core/split_unit.mojo
+SPLIT_OP_SEAM; capi/split/unit_trees.mojo answers with the direct call). Imports no trees member."""
+
+
+def seam_explain_publish_late() raises:
+    """Nothing here: the trees unit publishes Explain's member entry at its HELLO, before any route or load of it."""
+    pass
