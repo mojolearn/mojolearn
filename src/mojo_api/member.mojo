@@ -931,6 +931,17 @@ def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
 # ---- the C words of one call (lane mojo-over-c)
 
 
+def _needs_handles(values: List[SchemaValue]) -> Bool:
+    """A value only an entry that takes `handles` decodes (an ESTIMATOR / ESTIMATOR_LIST, a TREE, BYTES: capi
+    `_c_named_into`). One kind compare per value (lane mojo-audit)."""
+    for i in range(len(values)):  # small-loop(the call's keywords)
+        var kind = values[i].kind
+        if (kind == SCHEMA_VALUE_ESTIMATOR or kind == SCHEMA_VALUE_ESTIMATOR_LIST or kind == SCHEMA_VALUE_TREE
+                or kind == SCHEMA_VALUE_BYTES):
+            return True
+    return False
+
+
 @always_inline
 def _flags(query: Int, x: MemberMatrix) -> Int:
     """A call's flags word (capi/mojolearn_core.h ABI 8): the method's query + 1 (0 none) and X's step count."""
@@ -1183,8 +1194,16 @@ struct Member(Movable):
         """THE FIT OF A TABLE STATE through mojolearn_member_fit (the core's one fit body behind it: a waiting
         set_params, y's rank and role, the META fit-time admission, the member fit, what it changed kept, the fit's
         warnings). `operation` MEMBER_OP_FIT or MEMBER_OP_PARTIAL_FIT, `fit_output` with `dst` a fit output. The fit's
-        keywords by name: the entry takes no `handles`, so an estimator, TREE or BYTES keyword is refused there in
-        words."""
+        keywords by name. mojolearn_member_fit takes no `handles`: a plain FIT whose keywords hold an estimator, a TREE
+        or BYTES goes through mojolearn_member_call_named with op FIT, which takes them (capi `_call_named_body`, lane
+        capi-root2 T4; the same `member_state_fit` behind it; y handed as given). A partial step or a fit output with
+        such a keyword is refused by mojolearn_member_fit in words."""
+        if operation == MEMBER_OP_FIT and fit_output == 0 and _needs_handles(values):
+            # (lane mojo-audit: the old in-process fit took these keywords; one kind compare per keyword otherwise)
+            var answer = self._call_named(MEMBER_OP_FIT, 0, x, y, weights, keys, values, List[MemberMatrix](),
+                                          List[String](), List[MemberMatrix](), False)
+            _ = answer.value
+            return
         var c = c_named(keys, values)
         capi_check(mojolearn_member_fit(
             self.state_family, self.handle, x.data, x.rows, x.cols, x.dtype, y.data, y.rows, y.cols, y.dtype,
