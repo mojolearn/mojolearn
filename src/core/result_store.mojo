@@ -346,7 +346,7 @@ struct FunctionResult(Movable):
         self.form = -1
         self.nested = False
         for i in range(len(self.arrays)):  # small-loop(the fields of one result, once at mint)
-            ref name = self.arrays[i].name
+            var name = self.arrays[i].name.copy()  # (a copy: `self` is written below; once per field at mint)
             if name.startswith("@"):
                 if name == RESULT_NESTING:
                     self.nested = True
