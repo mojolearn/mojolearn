@@ -134,7 +134,7 @@ from umap.curve import fit_umap_curve
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.neighbors_entry_table_umap import (
+from umap.neighbors_entry_table_umap import (
     UmapConfigWords, UmapTargetWords, umap_fit_call, umap_fit_ex_call, umap_transform_call,
     UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS, UMAP_FIT_WORD_COMPONENTS,
     UMAP_FIT_WORD_IVF, umap_fit_supplied_call, umap_fit_graph_call,
@@ -147,7 +147,7 @@ from x_ann.mani_umap_run import (
 )
 from std.memory import bitcast
 from x_decomp.mani_kit_run import MRun, MImage
-from core.mani_umap_init_run import umap_random_start_run, umap_pca_start_run
+from umap.mani_umap_init_run import umap_random_start_run, umap_pca_start_run
 from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_HOME_DEVICE, MEMBER_I32, MEMBER_I64,
     MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_F64, MEMBER_HOME_HOST,
@@ -158,8 +158,8 @@ from core.member_scope_rows import MemberScopeRows, member_scope_rows_in, member
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.fold_x_word import fold_x_word
 from core.arena_cache_run import arena_cache_free
-from core.neighbors_entry_table_umap import umap_rows_read_call
-from core.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN
+from umap.neighbors_entry_table_umap import umap_rows_read_call
+from umap.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN
 from umap.graph_out import umap_graph_capacity
 from core.member_csr_input import member_csr_given, member_csr_admit, member_csr_offsets_check
 from core.label_words_impl import label_dense_codes

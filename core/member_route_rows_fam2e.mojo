@@ -118,8 +118,8 @@ from x_decomp.nmf_native_api import NMF_NATIVE_COUNT
 from x_decomp.ipca_native_provider import ipca_native_v1
 from x_decomp.nmf_native_provider import nmf_native_v1
 # Manifold: UMAP
-from core.manifold_member import manifold_member_v2, MF_INIT_WORD, MANIFOLD_INIT_RANDOM, MANIFOLD_INIT_PCA
-from core.neighbors_entry_table_umap import UMAP_OPERATION_COUNT
+from umap.manifold_member import manifold_member_v2, MF_INIT_WORD, MANIFOLD_INIT_RANDOM, MANIFOLD_INIT_PCA
+from umap.neighbors_entry_table_umap import UMAP_OPERATION_COUNT
 from umap.ops_entry_host import umap_ops_host_v1
 from umap.ops_entry_device import umap_ops_device_v1
 # Cholesky

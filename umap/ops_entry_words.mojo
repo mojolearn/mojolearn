@@ -8,7 +8,7 @@ is rounded with `Float32(Float64)`, the exports' `Float32(Float64(py=...))`.
 No Python.
 """
 from umap.params import UMAPParams, UMAP_SPECTRAL_COMPONENTS
-from core.neighbors_entry_table_umap import UMAP_FIT_WORD_IVF, UMAP_FIT_WORD_COMPONENTS
+from umap.neighbors_entry_table_umap import UMAP_FIT_WORD_IVF, UMAP_FIT_WORD_COMPONENTS
 
 comptime UmapWordPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime UmapFloatPtr = MutPointer[Float64, MutUntrackedOrigin]

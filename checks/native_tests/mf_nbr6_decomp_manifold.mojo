@@ -32,7 +32,7 @@ from x_decomp.xdecomp_member import (
     xdecomp_member_v2, XDECOMP_KIND_ICA, XDECOMP_KIND_ISOMAP, XDECOMP_KIND_LLE, XDECOMP_ICA_PARAM_COUNT,
     XDECOMP_ISOMAP_PARAM_COUNT, XDECOMP_LLE_PARAM_COUNT, XDECOMP_LLE_HELPER_WORD,
 )
-from core.manifold_member import (
+from umap.manifold_member import (
     manifold_member_v2, MANIFOLD_KIND_UMAP, MANIFOLD_PARAM_COUNT, MANIFOLD_INIT_RANDOM, MANIFOLD_INIT_ARRAY,
     MF_INIT_WORD, MF_EXACT_WORD,
 )

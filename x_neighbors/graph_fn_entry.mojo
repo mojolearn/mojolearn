@@ -77,7 +77,7 @@ from core.labels_prepare import labels_prepare_targets
 from core.member_labels import member_labels_encode_text, MEMBER_LABELS_TEXT
 from neighbors.neighbors_native_driver import XnDriver
 from core.neighbors_entry_table_ann import ann_function_call, ANN_OP_REFINE, ANN_OP_KNN_GRAPH
-from core.neighbors_entry_table_umap import umap_neighbors_graph_call
+from umap.neighbors_entry_table_umap import umap_neighbors_graph_call
 from umap.graph_out import umap_graph_capacity
 from neighbors.graph_fit_run import ComponentsRequest, components_run, SnnRequest, SnnOutcome, snn_run
 from neighbors.neighbors_graph_run import (

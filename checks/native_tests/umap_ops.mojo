@@ -12,7 +12,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.entry_table import entry_table_same_call
 from core.native_descriptor_call import native_descriptor_call
 from neighbors.neighbors_entry_table import NeighborsEntryKey, neighbors_vendor_word
-from core.neighbors_entry_table_umap import (
+from umap.neighbors_entry_table_umap import (
     UmapConfigWords,
     UmapTargetWords,
     umap_ops_publish,
