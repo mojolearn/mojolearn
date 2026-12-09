@@ -104,7 +104,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_X3,
-    SCHEMA_INPUT_Y_LABELS,
+    SCHEMA_INPUT_Y_LABELS, SchemaMethod,
     SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 from core.member_host_door import member_host_named_refusal, member_host_grid, member_host_call_result
@@ -1999,6 +1999,14 @@ def _run_fit_call(t_entry: MemberStatePtr, op: Int, keys: List[String], values: 
     return _CallDone(List[Int](), List[ResultArray](), name.copy())
 
 
+def _block_names(method: SchemaMethod, key: String) -> Bool:
+    """Whether `method`'s declared array block names an array `key` (WIRING fix-classical W4). Once per call array."""
+    for s in range(len(method.arrays)):  # small-loop(the method's declared arrays: a few)
+        if method.arrays[s].name == key:
+            return True
+    return False
+
+
 def _run_method(target: Int, method_name: String, keys: List[String], values: List[SchemaValue],
                 arrays: List[VerifyArray], mut tampered: Bool, bump: Int = 1, any_dtype: Bool = False,
                 keep_inout: Bool = False) raises -> _CallDone:
@@ -2073,12 +2081,16 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
     # byte language models' train_step / logits on int32 ids "X:given[b,l]"): a call array keyed "X" or "y" is that
     # input (rank 1: X one row of n, y n x 1; rank 2: rows x cols; rank 3 (an X of n sequences of t steps of f): n x t*f
     # with t steps, as the fixture fit hands a sequence X), in its own dtype, as the C caller gives it, never a block entry
+    # WIRING fix-classical W4 (applied by audit verify-parts, 2026-12-09; 3 ANN filter lanes: X handed in the block, "Found
+    # array with 0 sample(s)"): also a method that DECLARES a block (a search's `filter`) takes "X" and "y" as call.x /
+    # call.y when its block does not name them; an array the block names stays in the block. Was: only a method with
+    # no block. One name compare per declared array per call array (a few), once per verify call
     var block_at = List[Int]()
     var xy = False
-    if len(method.arrays) == 0:
+    if True:
         for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
             if ((arrays[j].key == "X" or arrays[j].key == "y") and ptrs[j] != 0 and len(extents[j]) >= 1
-                    and len(extents[j]) <= 3):
+                    and len(extents[j]) <= 3 and not _block_names(method, arrays[j].key)):
                 # a rank-1 X is ONE row (a text's bytes, a sequence's ids: "X:given[1,n]"); a rank-1 y is a column
                 var rows = Int(extents[j][0])
                 var cols = Int(extents[j][1]) if len(extents[j]) >= 2 else 1
