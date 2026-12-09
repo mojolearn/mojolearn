@@ -43,6 +43,8 @@ ALLOWED = {
     ".md": ((), "documentation beside the sources"),
     ".gitignore": ((), "ignore rules of a data directory"),
     ".h": (("capi",), "the C interface's header and its conformance tables: the interface itself is C"),
+    ".cases": (("capi/tests",), "the ONE shared conformance case file every language's runner reads (lane "
+                                "adapters-thin; written by tools/ops/gen_function_schema.py): data, not a program"),
     ".c": (("capi/tests",), "the C interface's own conformance smoke (tools/ops/capi_smoke.sh compiles it against "
                             "the header): a C program is how a C interface is exercised"),
 }

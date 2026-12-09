@@ -5649,7 +5649,6 @@ class _Estimator:
             if fit:
                 d["_fitted"] = True
                 d.pop("_out_names", None)  # lane adapters-thin: set_output's names are read again after a fit
-            d.pop("_out_names", None)  # lane adapters-thin: set_output's column names are read again after a fit
                 for name in d["_cached"]:
                     d.pop(name, None)
                 d["_cached"] = []
