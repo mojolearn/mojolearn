@@ -54,6 +54,8 @@ static void smoke_w1c(void) {
         CHECK(strstr(citation, "https://doi.org/") != NULL, "mojolearn_core_citation: no DOI address");
         CHECK(strstr(citation, version) != NULL, "mojolearn_core_citation: the version '%s' is not in the text", version);
         CHECK(strstr(citation, "@VERSION@") == NULL, "mojolearn_core_citation: a version mark was left unfilled");
+        CHECK(strstr(citation, "10.5281/zenodo.22068632") != NULL, "mojolearn_core_citation: no software concept DOI");
+        CHECK(strstr(citation, "PUT-THE") == NULL, "mojolearn_core_citation: a placeholder was left in the text");
         REFUSED(mojolearn_core_citation(tiny, 1, NULL), "a citation buffer of one byte");
         CHECK(tiny[0] == 'u', "a refused citation buffer was written");
     }
