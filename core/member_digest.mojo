@@ -147,10 +147,11 @@ def _training_names() -> String:
         + "|stress_|lower_bound_|converged_|stopped_early_|retcode_|info_|sse_|criterion_"
         + "|log_marginal_likelihood_value_|validation_curve_|n_epochs_|history_|optimizer_m_|optimizer_v_"
         + "|optimizer_runs_|optimizer_w_|cv_results_|best_score_|scores_|coefs_paths_|mse_path_"
-        + "|elbo_|sweeps_|test_loss_curve_|validation_loss_|reconstruction_error_|n_levels_|n_iterations_|")
-        # rt4r2-walk (2026-12-08): Dropout2d's forward counter calls_ is no longer a training record: the next
-        # training forward's mask stream is drawn at it (x_cnn/nn_cnn_layers.mojo :1433, :1482), so it decides an
-        # answer and digest_ hashes it (Python's training_digest_ listed it: bindings/mojolearn/_digest_rows_neural.py)
+        + "|elbo_|sweeps_|test_loss_curve_|validation_loss_|reconstruction_error_|n_levels_|n_iterations_|calls_|")
+        # fix-neural-2 (smoke 193a89cbe1, capi/tests/smoke_p3nncnn.h:815 "Dropout2d: digest_ hashed the mask or calls_"):
+        # Dropout2d's training-forward counter calls_ is a training record again, as Python's training_digest_ listed it
+        # (bindings/mojolearn/_digest_rows_neural.py) and the C contract checks: two training forwards move calls_ and the
+        # mask, never digest_ (rt4r2-walk 8bc2841d73 had made digest_ hash it because the next mask is drawn at it)
 
 
 def _run_names() -> String:
