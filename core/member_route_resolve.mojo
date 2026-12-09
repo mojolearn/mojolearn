@@ -150,7 +150,7 @@ from training.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_rout
 # lane LM3: LmCausal (72)
 from transformer.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
 # lane causal: Causal (54)
-from core.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
+from causal.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
 # lane misc-a: Explain (56; ImportedTreeModel)
 from xtrees.member_route_rows_explain import explain_route_serves, explain_route_kind
 # the second wave (lane integ2; misc-a2 W-ROUTE-2): Conformal (55)
