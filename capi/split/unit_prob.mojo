@@ -20,11 +20,10 @@ from gaussian_process.front_seam_answer import front_seam_prob_answer
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    if operation == SPLIT_OP_SEAM:
-        var seam = split_int(pp, np, 0)
-        if front_seam_prob_answer(seam, aa, na, pp, np):
-            return
-        raise split_not_here("prob", "seam " + String(seam))
+    # the front's GP finishes (once per construction); any other seam falls through to this unit's own seam answer
+    # when it has one (lane untangle-classical adds `_seam` below), else to the unknown-operation refusal
+    if operation == SPLIT_OP_SEAM and front_seam_prob_answer(split_int(pp, np, 0), aa, na, pp, np):
+        return
     if operation == SPLIT_OP_VERIFY:
         verify_prob_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_prob.mojo)
         return
