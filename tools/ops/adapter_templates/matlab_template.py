@@ -689,6 +689,11 @@ def method_info(m):
         # lane forms-c (plan `x_table`, TABLE_FORM): the method's X may be a MATLAB table (Model.method_args /
         # call_rich lay it out with table_in; the gateway passes THE TABLE X); written only then
         container += ", 'x_table', true"
+    sb = m.get("split_by_attribute")
+    if sb:
+        # lane adapter-split-key (plan.split_by_attribute): the answer as a cell of one matrix per output, the counts
+        # read from the core (Model.split_outputs); written only then
+        container += ", 'split_by', %s, 'split_counts', %d" % (m_str(sb["attribute"]), sb["word"])
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
             "'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
             "'array_kw', {%s}%s)" % (
@@ -1157,6 +1162,17 @@ def conformance_m(conformance, estimators, offered_names):
                  "e.device = %s;" % device,
                  "e.mode = %s;" % mode,
                  "c.cases{end + 1} = e;"]
+    # lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute), replayed by
+    # run_tests.m (x and y row-major as stated)
+    body.append("c.split_cases = {};")
+    for s in conformance.get("split_outputs") or []:
+        if s["estimator"] not in offered_names:
+            left.append("% LEFT: " + s["estimator"] + ": its split case: not offered in MATLAB")
+            continue
+        body += ["c.split_cases{end + 1} = struct('estimator', %s, 'method', %s, 'rows', %d, 'cols', %d, "
+                 "'outputs', %d, 'counts', %s, 'x', %s, 'y', %s);" % (
+                     m_str(s["estimator"]), m_str(s["method"]), s["rows"], s["cols"], s["outputs"],
+                     m_doubles(s["counts"]), m_doubles(s["x"]), m_doubles(s["y"]))]
     body.insert(3, "c.skipped = %s;" % pairs_m([(n, m_str(w)) for n, w in skipped]))
     lines += left + body + ["end"]
     return "\n".join(lines) + "\n"

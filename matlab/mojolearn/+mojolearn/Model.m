@@ -260,6 +260,32 @@ classdef Model < handle
                 % cell row of numbers, learning_rates a cell row); layout only
                 varargout{1} = mojolearn.Model.contain(varargout{1}, mi.container, []);
             end
+            if isfield(mi, 'split_by') && ~isempty(varargout)
+                % lane adapter-split-key (the manifest's "split_by_attribute"): the answer as one matrix per output
+                varargout{1} = obj.split_outputs(mi, varargout{1});
+            end
+        end
+
+        function v = split_outputs(obj, mi, v)
+            % A split method's (n, sum k_j) answer as a 1 x t cell of one (n, k_j) matrix per output, k_j read from the
+            % core ('split_counts': the item sizes of a list attribute, or an integer attribute's values; [] for a
+            % one-output fit, which keeps the answer whole). Only the offsets are computed here; MATLAB has no column
+            % view, so each part is one copy of its columns.
+            if ~ismatrix(v) || iscell(v)
+                return;
+            end
+            ks = double(mojolearn.internal.mojolearn_mex('split_counts', obj.live(), obj.Estimator, mi.split_by, ...
+                                                         mi.split_counts));
+            if isempty(ks)
+                return;
+            end
+            parts = cell(1, numel(ks));
+            at = 0;
+            for j = 1:numel(ks)  % driver-loop: over the outputs of the fit
+                parts{j} = v(:, at + 1:at + ks(j));
+                at = at + ks(j);
+            end
+            v = parts;
         end
 
         % ---- attributes, parameters, copies, files

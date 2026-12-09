@@ -2807,6 +2807,42 @@ static void cmd_attribute(ML_ARGS) {
     plhs[0] = ml_attribute_value(est, state, attribute, -1, rank, extents, want);
 }
 
+/* lane adapter-split-key (the manifest's "split_by_attribute", plan.split_by_attribute: one rule for every adapter):
+ * 'split_counts', handle, estimator, attribute, counts -> the per-output column counts of a split method, an int64
+ * column, or [] for no cut. counts 0 ("item_sizes"): each item's element count of LIST attribute `attribute`
+ * (mojolearn_estimator_attribute_form kind MOJOLEARN_PRESENT_LIST, then mojolearn_estimator_attribute_item with no
+ * dst); any other presented form (a one-output fit) is []. counts 1 ("values"): the integer attribute's values (read
+ * as int64). Read from the core, nothing decided here. */
+static void cmd_split_counts(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(5);
+    int64_t state = ml_i64(prhs[1], "handle");
+    char *est = ml_text(prhs[2], "estimator"), *attribute = ml_text(prhs[3], "attribute");
+    int64_t counts = ml_i64(prhs[4], "counts");
+    int64_t rows = 0, cols = 0, dtype = 0;
+    if (counts == 1) {
+        ML_CHECK("attribute", ml_attr_read(est, state, attribute, -1, NULL, 0, -1, &rows, &cols, &dtype));
+        int64_t n = rows * cols > 0 ? rows * cols : 0;
+        plhs[0] = mxCreateNumericMatrix((mwSize)n, 1, mxINT64_CLASS, mxREAL);
+        if (n > 0) ML_CHECK("attribute", ml_attr_read(est, state, attribute, -1, mxGetData(plhs[0]), n * 8,
+                                                      MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype));
+        return;
+    }
+    int64_t form[6] = {0, 0, 0, 0, 0, 0};
+    ML_CHECK("attribute_form", ml_estimator_attribute_form(est, state, attribute, form));
+    if (form[0] != MOJOLEARN_PRESENT_LIST) {
+        plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL);
+        return;
+    }
+    int64_t items = form[2] > 0 ? form[2] : 0;
+    plhs[0] = mxCreateNumericMatrix((mwSize)items, 1, mxINT64_CLASS, mxREAL);
+    int64_t *out = (int64_t *)mxGetData(plhs[0]);
+    for (int64_t i = 0; i < items; i++) {  /* one size ask per output, once per call */
+        ML_CHECK("attribute", ml_attr_read(est, state, attribute, i, NULL, 0, -1, &rows, &cols, &dtype));
+        out[i] = rows * cols;
+    }
+}
+
 /* lane wire-gen (ABI 13; manifest attribute "text" / "ragged_lengths"): 'attribute_raw', handle, estimator, attribute,
  * is_list -> the attribute's bytes AS STORED, a uint8 row (a text Model.m decodes), or with is_list a column cell of its
  * items' bytes (a list of byte strings: TrainedBpeVocabulary's tokens). One copy per read. */
@@ -3668,7 +3704,7 @@ static const ml_entry ml_commands[] = {
     {"free", cmd_free, 0}, {"describe", cmd_describe, 1}, {"method", cmd_method, 1},
     {"method_outputs", cmd_method_outputs, 3}, {"fit", cmd_fit, 1}, {"call", cmd_call, 1},
     {"call_named", cmd_call_named, 6}, {"call_rich", cmd_call_rich, 6}, {"notices", cmd_notices, 2},
-    {"attribute", cmd_attribute, 1}, {"attribute_raw", cmd_attribute_raw, 1},
+    {"attribute", cmd_attribute, 1}, {"attribute_raw", cmd_attribute_raw, 1}, {"split_counts", cmd_split_counts, 1},
     {"attribute_states", cmd_attribute_states, 5}, {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
     {"index_base", cmd_index_base, 0},
     {"set_params", cmd_set_params, 0}, {"get_param", cmd_get_param, 1}, {"model_save", cmd_model_save, 1},
