@@ -245,6 +245,13 @@ def construct_value_lines(var, c, where, owner="lane"):
         items = v["integers"] if isinstance(v, dict) else list(v)
         value = "_integers_value(%s)" % ("_i64([%s])" % ", ".join("Int64(%d)" % int(x) for x in items) if items
                                          else "List[Int64]()")
+    elif kind == "tree":
+        # lane trees-multi2: a nested value (a list of dicts), as the C library decodes MOJOLEARN_VALUE_TREE
+        exact, numbers, texts = tree_value_nodes(v, where)
+        value = "_tree_value(%s, %s, %s)" % (
+            "_i64([%s])" % ", ".join("Int64(%d)" % x for x in exact),
+            "_f64([%s])" % ", ".join(mojo_f64(x) for x in numbers),
+            "_texts([%s])" % ", ".join("String(%s)" % mojo_string(t) for t in texts))
     elif kind in ("numbers", "array"):
         flat = [x for row in v for x in row] if kind == "array" and c.get("cols") else list(v)
         items = "_f64([%s])" % ", ".join(mojo_f64(x) for x in flat) if flat else "List[Float64]()"
@@ -905,6 +912,8 @@ def keyword_values(keywords, where):
             kind = "None"
         elif isinstance(value, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in value):
             kind = "numbers"
+        elif isinstance(value, list) and value and all(isinstance(x, dict) for x in value):
+            kind = "tree"  # lane trees-multi2: a list of dicts (a multi-output classifier's class_weight)
         elif isinstance(value, dict) and set(value) == {"bytes"}:
             kind = "bytes"  # lane integ2 (lm1b W-V1): {"bytes": [hex texts]}
         elif isinstance(value, dict) and set(value) == {"array"} and isinstance(value["array"], list):
@@ -1598,7 +1607,59 @@ def _helper_lines():
            '    number), as the C library decodes MOJOLEARN_VALUE_DICT with text values (ABI 13)."""',
            "    var d = SchemaValue(SCHEMA_VALUE_DICT, numbers.copy(), 0, keys.copy())",
            "    d.texts = texts.copy()",
-           "    return d^", "", ""]
+           "    return d^", "", "",
+           # lane trees-multi2: a TREE case value (a list of dicts: a multi-output tree classifier's class_weight)
+           "def _tree_value(exact: List[Int64], numbers: List[Float64], texts: List[String]) -> SchemaValue:",
+           '    """A TREE value as the C library decodes MOJOLEARN_VALUE_TREE (core/member_param_tree.mojo): its n nodes',
+           '    pre-order, `exact` 2n words (kind | children << 8, then an INT\'s value), `numbers` and `texts` n each."""',
+           "    var t = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(\"\"))",
+           "    t.kind = 16",
+           "    t.exact = exact.copy()",
+           "    t.numbers = numbers.copy()",
+           "    t.texts = texts.copy()",
+           "    t.integer = Int64(len(numbers))",
+           "    t.number = Float64(len(numbers))",
+           "    return t^", "", ""]
+
+
+#: lane trees-multi2: the TREE node kinds of core/member_param_tree.mojo a "tree" case value uses
+_TREE_INT, _TREE_FLOAT, _TREE_TEXT, _TREE_LIST, _TREE_DICT = 0, 1, 3, 20, 22
+
+
+def tree_value_nodes(v, where):
+    """A JSON list of dicts (or a nested scalar) as TREE nodes pre-order: (exact words, numbers, texts). Lane
+    trees-multi2: a multi-output classifier's class_weight [{label: weight, ...}, ...] (labels int or str)."""
+    exact, numbers, texts = [], [], []
+
+    def node(kind, children=0, word=0, number=0.0, text=""):
+        exact.extend([kind | (children << 8), int(word)])
+        numbers.append(float(number))
+        texts.append(text)
+
+    def walk(x):
+        if isinstance(x, bool):
+            raise TableError("%s: a tree case value holds no bool" % where)
+        if isinstance(x, int):
+            node(_TREE_INT, word=x)
+        elif isinstance(x, float):
+            node(_TREE_FLOAT, number=x)
+        elif isinstance(x, str):
+            node(_TREE_TEXT, text=x)
+        elif isinstance(x, list):
+            node(_TREE_LIST, children=len(x))
+            for item in x:
+                walk(item)
+        elif isinstance(x, dict):
+            node(_TREE_DICT, children=len(x))
+            for key, value in x.items():
+                # JSON object keys are text: a key that spells an integer is the integer label
+                walk(int(key) if isinstance(key, str) and key.lstrip("-").isdigit() else key)
+                walk(value)
+        else:
+            raise TableError("%s: a tree case value holds %r" % (where, x))
+
+    walk(v)
+    return exact, numbers, texts
 
 
 def fixtures_text(conformance, fixture_codes):

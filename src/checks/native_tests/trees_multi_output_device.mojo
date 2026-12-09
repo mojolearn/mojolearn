@@ -11,6 +11,11 @@ Cases: the designed two-output stump (decision tree, depth 1), a two-output boot
 classes (sqrt features, depth 6), and its weighted decision tree. Also the identical-copies property on the device:
 the two-output fit of one column twice equals the device's single-output fit of that column, tree for tree.
 
+Lane trees-multi2: the multi-output REGRESSOR (ensemble/mojolearn_rf_multi_run.mojo `rf_multi_regressor_fit_forest`)
+equals the host column's (`trees_multi_fits.rf_fit_multi_reg`) on the designed two-target stump and on a weighted tree
+of two targets of different scales; and the device's per-output argmax (XF_RESIDENT_LABELS with the output groups)
+equals each output's first maximum of the host vote.
+
 The cases share the one device and its queue, so they run in order (`check_cases_serial`).
 
     pixi run mojo run -I . checks/native_tests/trees_multi_output_device.mojo
@@ -18,8 +23,13 @@ The cases share the one device and its queue, so they run in order (`check_cases
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
-from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_config, column_major, Forest
-from checks.native_tests.trees_multi_fits import rf_fit_multi, stump_x, stump_y, STUMP_N, STUMP_D
+from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_config, column_major, Forest, predict
+from checks.native_tests.trees_multi_fits import (
+    rf_fit_multi, rf_fit_multi_reg, stump_x, stump_y, stump_targets, STUMP_N, STUMP_D,
+)
+from ensemble.mojolearn_rf_multi_run import rf_multi_regressor_fit_forest
+from ensemble.forest_inference_run import forest_prepare_gpu_native, forest_predict_resident_labels_gpu_native
+from ensemble.forest_inference_model import resident_release
 from core.entry_table import entry_ref_unresolved
 from ensemble.forest_config_run import forest_request
 from xtrees.trees_forest_run import ForestFit
@@ -30,7 +40,7 @@ from ensemble.mojolearn_rf_impl import rf_flatten_trees
 
 comptime N = 64
 comptime D = 4
-comptime DEVICE_CASES = 4
+comptime DEVICE_CASES = 7
 
 
 struct _Flat(Movable):
@@ -174,6 +184,101 @@ def _copies_case() raises:
     _ = copies^
 
 
+def _device_reg(s: RfSpec, x: List[Float32], n: Int, d: Int, targets: List[Float32], n_outputs: Int,
+                weights: List[Float32]) raises -> _Flat:
+    """The device multi-output REGRESSOR fit (lane trees-multi2: the GPU image's `rf_multi_regressor_fit_forest`,
+    the multi-output regression objective with each output's scale beside the targets), flattened."""
+    var weighted = len(weights) > 0
+    var staged = column_major(x, n, d) if weighted else x.copy()
+    var w_max = 0.0
+    if weighted:
+        for w in weights:  # small-loop(the largest weight, as the member's `_largest`)
+            w_max = max(w_max, Float64(w))
+    var fit = ForestFit(False, rowmajor_ok=not weighted, weights=Int(weights.unsafe_ptr()) if weighted else 0,
+                        weight_max=w_max)
+    var request = forest_request(rf_config(s), entry_ref_unresolved(), n, d, 0, Int(staged.unsafe_ptr()),
+                                 Int(targets.unsafe_ptr()), fit, False)
+    request.gil_free = True
+    request.outputs = n_outputs
+    var bt = StageTimes.disabled()
+    var flat = _Flat()
+    if weighted:
+        var forest = rf_multi_regressor_fit_forest[False](request, bt)
+        rf_flatten_trees(forest.trees, flat.offsets, flat.colid, flat.quesval, flat.left, flat.leaves)
+    else:
+        var forest = rf_multi_regressor_fit_forest[True](request, bt)
+        rf_flatten_trees(forest.trees, flat.offsets, flat.colid, flat.quesval, flat.left, flat.leaves)
+    _ = staged^
+    _ = request^
+    _ = targets
+    _ = weights
+    return flat^
+
+
+def _reg_case(stump: Bool) raises:
+    """Lane trees-multi2: the multi-output regressor on the device equals the host column bit for bit: the designed
+    two-target stump (trees_multi_output_reg.mojo), and a weighted tree on two targets of different scales (each
+    output's own fixed-point scale)."""
+    if stump:
+        var spec = RfSpec.decision_tree(False, 1)
+        var x = stump_x()
+        var y = stump_targets()
+        var dev = _device_reg(spec, x, STUMP_N, STUMP_D, y, 2, List[Float32]())
+        var host = rf_fit_multi_reg(spec, x, STUMP_N, STUMP_D, y, 2, List[Float32]())
+        _same_as_host(String("two-target stump"), dev, host)
+        _ = x^
+        _ = y^
+        return
+    var x = _x()
+    var y = List[Float32](length=N * 2, fill=Float32(0))
+    var weights = List[Float32](length=N, fill=Float32(1))
+    for i in range(N):  # small-loop(fixture targets and weights)
+        y[i * 2] = x[i * D] + Float32(0.25) * x[i * D + 1]
+        y[i * 2 + 1] = Float32(500) * x[i * D + 2] + Float32(40) * x[i * D + 3]
+        weights[i] = Float32(1 + (i * 5) % 4)
+    var spec = RfSpec.decision_tree(False, 6)
+    var dev = _device_reg(spec, x, N, D, y, 2, weights)
+    var host = rf_fit_multi_reg(spec, x, N, D, y, 2, weights)
+    _same_as_host(String("two-target weighted tree"), dev, host)
+    _ = x^
+    _ = y^
+    _ = weights^
+
+
+def _argmax_groups_case() raises:
+    """Lane trees-multi2 (audit trees-multioutput C): the device's per-output argmax of a multi-output classifier
+    (XF_RESIDENT_LABELS with the output groups: `forest_predict_resident_labels_gpu_native` over the ordered resident
+    snapshot) equals each output's first-max class of the host column's vote (`predict`, then the first maximum over
+    each output's block)."""
+    var x = _x()
+    var y = _two_outputs(x)
+    var spec = RfSpec(True, 5, 7)
+    spec.max_depth = 6
+    var f = rf_fit_multi(spec, x, N, D, y, 2, 3, List[Float32]())
+    var votes = predict(f, x, N)
+    var codes = List[Int32](length=N * 2, fill=Int32(-1))
+    var handle = forest_prepare_gpu_native[True](f.model(), f.features, f.trees, f.outputs, 1)
+    try:
+        var wrote = forest_predict_resident_labels_gpu_native[True](handle, Int(x.unsafe_ptr()),
+                                                                    Int(codes.unsafe_ptr()), N, D, f.outputs, 2)
+        require(wrote == N, "device argmax by output: wrote " + String(wrote) + " rows")
+    finally:
+        resident_release[True](handle)
+    for r in range(N):  # small-loop(the rows)
+        for o in range(2):  # small-loop(the outputs)
+            var best = 0
+            for c in range(1, 3):  # small-loop(one output's classes)
+                if votes[r * 6 + o * 3 + c] > votes[r * 6 + o * 3 + best]:
+                    best = c
+            require(Int(codes[r * 2 + o]) == best, "device argmax by output: row " + String(r) + " output "
+                    + String(o) + " is " + String(Int(codes[r * 2 + o])) + ", the host vote's first maximum "
+                    + String(best))
+    _ = x^
+    _ = y^
+    _ = votes^
+    _ = codes^
+
+
 def device_case(unit: Int) raises:
     if unit == 0:
         _stump_case()
@@ -181,8 +286,14 @@ def device_case(unit: Int) raises:
         _forest_case(False)
     elif unit == 2:
         _forest_case(True)
-    else:
+    elif unit == 3:
         _copies_case()
+    elif unit == 4:
+        _reg_case(True)
+    elif unit == 5:
+        _reg_case(False)
+    else:
+        _argmax_groups_case()
 
 
 def test_trees_multi_output_device() raises:

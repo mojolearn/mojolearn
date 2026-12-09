@@ -22,7 +22,7 @@ from checks.native_tests.oracle_fixture import (
 )
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_fit, predict, INT32_MAX
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_fit, et_predict
-from checks.native_tests.trees_multi_fits import rf_fit_multi, compact_proba
+from checks.native_tests.trees_multi_fits import rf_fit_multi, rf_fit_multi_reg, compact_proba
 from ensemble.forest_config_run import FOREST_FEATURES_ALL
 from isolation_forest.iforest_host_impl import iforest_run_host
 
@@ -109,11 +109,45 @@ def _multi(c: OracleCase) raises -> List[List[Float64]]:
     return res^
 
 
+def _multi_reg(c: OracleCase) raises -> List[List[Float64]]:
+    """op MULTI_REG_FIT (lane trees-multi2): a DecisionTreeRegressor / RandomForestRegressor (bootstrap False, every
+    feature) fitted on NO targets (`trees_multi_fits.rf_fit_multi_reg`: the host image's multi-output regressor fit),
+    predict on the STRICT route (NT x NO)."""
+    var n = c.word("N", 1)
+    var d = c.word("D", 1)
+    var n_out = c.word("NO", 2)
+    var depth = c.word("DEPTH", 0)
+    var nt = c.word("NT", 1)
+    var spec: RfSpec
+    if c.word("FOREST", 0) != 0:
+        spec = RfSpec(False, c.word("TREES", 1), 0)
+        spec.bootstrap = False
+        spec.features = FOREST_FEATURES_ALL
+        spec.max_depth = depth if depth > 0 else INT32_MAX
+    else:
+        spec = RfSpec.decision_tree(False, depth if depth > 0 else INT32_MAX)
+    var x = c.ins[0].words.copy()
+    var y = c.ins[1].words.copy()
+    var weights = List[Float32]()
+    if c.word("WEIGHTED", 0) != 0:
+        weights = c.ins[2].words.copy()
+    var q = c.ins[3].words.copy()
+    var forest = rf_fit_multi_reg(spec, x, n, d, y, n_out, weights)
+    var values = predict(forest, q, nt)
+    var res = List[List[Float64]]()
+    res.append(widen(values))
+    _ = x^
+    _ = q^
+    return res^
+
+
 def _run(c: OracleCase) raises -> List[List[Float64]]:
     if c.op == "ET_FIT":
         return _et(c)
     if c.op == "MULTI_FIT":
         return _multi(c)
+    if c.op == "MULTI_REG_FIT":
+        return _multi_reg(c)
     if c.op == "IF_RUN":
         return _iforest(c)
     if c.op != "TREE_FIT":

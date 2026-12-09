@@ -1325,6 +1325,13 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
                 if len(done.made) > 0:
                     var out = member_state_find(done.made[0])
                     part = member_digest_hex(out[].plan, out[].record, out[].state)
+                elif (lane.calls[c].method == "fit" and lane.calls[c].on == VERIFY_ON_LANE and lane.calls[c].on_call < 0
+                      and lane.calls[c].function.byte_length() == 0 and lane.calls[c].make.byte_length() == 0):
+                    # lane trees-multi2: a digested FIT of the lane's own state digests that FITTED STATE (the core's
+                    # member digest: the forest's arrays and the fitted blocks, a multi-output fit's out-of-bag
+                    # outputs among them, which no method returns), not the fit's empty RESULT. A refused fit raises
+                    # before this (REFUSED, as before); one string compare per digested call
+                    part = member_digest_hex(entry[].plan, entry[].record, entry[].state)
                 elif _has_json_pick(lane.calls[c].keep_picks):
                     # wave3 audit: the tensor ids its json picks read are blanked (their buffers are digested by
                     # value through the picks); the text's other members stay digested as values

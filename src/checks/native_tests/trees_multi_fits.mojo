@@ -101,3 +101,80 @@ def compact_proba(votes: List[Float32], rows: Int, n_outputs: Int, stride: Int, 
                 out[at] = votes[r * n_outputs * stride + o * stride + c]
                 at += 1
     return out^
+
+
+# ---- lane trees-multi2: the multi-output regressor's and the out-of-bag fits ----
+
+
+def stump_targets() -> List[Float32]:
+    """The stump's two binary outputs as float32 targets (rows x 2): a 0 / 1 target's squared-error decrease is half
+    its Gini decrease (n Var = k - k^2 / n, n Gini = 2 (k - k^2 / n)), so the regression stump's choices are the
+    classifier stump's (trees_multi_output.mojo THE STUMP)."""
+    var codes = stump_y()
+    var y = List[Float32](length=STUMP_N * 2, fill=Float32(0))
+    for i in range(STUMP_N * 2):  # small-loop(fixture staging)
+        y[i] = Float32(Int(codes[i]))
+    return y^
+
+
+def rf_fit_multi_reg(s: RfSpec, x: List[Float32], n: Int, d: Int, targets: List[Float32], n_outputs: Int,
+                     weights: List[Float32], oob: Int = 0, score: Int = 0) raises -> Forest:
+    """One host multi-output REGRESSOR fit (the host image's `_rf_multi_reg_fit_forest` through `_rf_fit_forest`):
+    `targets` float32 rows x n_outputs (row-major); `weights` empty for an unweighted fit; `oob` / `score` (0: none)
+    the out-of-bag outputs' float64 destinations (rows x n_outputs, one word). X goes column-major when weighted or
+    out-of-bag (the member's rule)."""
+    var weighted = len(weights) > 0
+    var colmaj = weighted or oob != 0
+    var staged = column_major(x, n, d) if colmaj else x.copy()
+    var w_max = 0.0
+    if weighted:
+        for w in weights:  # small-loop(the largest weight, as the member's `_largest`)
+            w_max = max(w_max, Float64(w))
+    var fit = ForestFit(False, rowmajor_ok=not colmaj, weights=Int(weights.unsafe_ptr()) if weighted else 0,
+                        oob=oob, score=score, weight_max=w_max)
+    var request = forest_request(rf_config(s), entry_ref_unresolved(), n, d, 0, Int(staged.unsafe_ptr()),
+                                 Int(targets.unsafe_ptr()), fit, False)
+    request.gil_free = True
+    request.outputs = n_outputs
+    var f: Forest
+    if colmaj:
+        var r = _rf_fit_forest[False, False](request)
+        f = Forest(r.offsets.copy(), r.colid.copy(), r.quesval.copy(), r.left_child.copy(), r.leaves.copy(),
+                   r.n_trees, r.num_outputs, d)
+    else:
+        var r = _rf_fit_forest[False, True](request)
+        f = Forest(r.offsets.copy(), r.colid.copy(), r.quesval.copy(), r.left_child.copy(), r.leaves.copy(),
+                   r.n_trees, r.num_outputs, d)
+    _ = staged^
+    _ = request^
+    _ = targets
+    _ = weights
+    return f^
+
+
+def rf_fit_oob(s: RfSpec, x: List[Float32], n: Int, d: Int, codes: List[Int32], y: List[Float32], classes: Int,
+               n_outputs: Int, oob: Int, score: Int) raises -> Forest:
+    """One host OOB fit, single- (`n_outputs` 1) or multi-output: a classifier on `codes` (rows x n_outputs int32;
+    `classes` the class word: the stride of a multi-output fit) or a regressor on `y` (rows x n_outputs float32), X
+    column-major (an out-of-bag fit's entry), the outputs at `oob` / `score`."""
+    var staged = column_major(x, n, d)
+    var fit = ForestFit(s.classifier, rowmajor_ok=False, oob=oob, score=score)
+    var y_addr = Int(codes.unsafe_ptr()) if s.classifier else Int(y.unsafe_ptr())
+    var request = forest_request(rf_config(s), entry_ref_unresolved(), n, d, classes if s.classifier else 0,
+                                 Int(staged.unsafe_ptr()), y_addr, fit, False)
+    request.gil_free = True
+    request.outputs = n_outputs if n_outputs > 1 else 0
+    var f: Forest
+    if s.classifier:
+        var r = _rf_fit_forest[True, False](request)
+        f = Forest(r.offsets.copy(), r.colid.copy(), r.quesval.copy(), r.left_child.copy(), r.leaves.copy(),
+                   r.n_trees, r.num_outputs, d)
+    else:
+        var r = _rf_fit_forest[False, False](request)
+        f = Forest(r.offsets.copy(), r.colid.copy(), r.quesval.copy(), r.left_child.copy(), r.leaves.copy(),
+                   r.n_trees, r.num_outputs, d)
+    _ = staged^
+    _ = request^
+    _ = codes
+    _ = y
+    return f^
