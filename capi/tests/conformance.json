@@ -256008,8 +256008,7 @@
         {
           "key": "weight_bounds_lower",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             -0.5
           ]
@@ -256017,8 +256016,7 @@
         {
           "key": "weight_bounds_upper",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             1.0
           ]
@@ -256068,8 +256066,7 @@
         {
           "key": "weight_bounds_lower",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             0.0
           ]
@@ -256161,8 +256158,7 @@
         {
           "key": "weight_bounds_lower",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             -10.0
           ]
@@ -256170,8 +256166,7 @@
         {
           "key": "weight_bounds_upper",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             10.0
           ]
@@ -256386,8 +256381,7 @@
         {
           "key": "weight_bounds_lower",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             0.05
           ]
@@ -256463,8 +256457,7 @@
         {
           "key": "weight_bounds_lower",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             -100.0
           ]
@@ -256472,8 +256465,7 @@
         {
           "key": "weight_bounds_upper",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             1.0
           ]
