@@ -248,6 +248,7 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 from core.seam_verify_evidence import seam_multi_gpu_evidence, seam_multi_gpu_evidence_role
 from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
 from core.member_schema_run import schema_feature_names_read, SCHEMA_FEATURE_NAMES_ATTRIBUTE
+from core.model_sha256 import model_sha256_read, MODEL_SHA256_ATTRIBUTE  # audit deleted-api-audit P2
 # lane core-labels-out (rows 4-9, 24): the presented forms
 from core.member_present import MEMBER_Y_MATRIX, member_present_attribute, PRESENT_TEXTS
 from core.member_present import member_present_take_y_matrix  # lane old-python-core r3 MY
@@ -3265,13 +3266,15 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var wanted = _c_text(attribute)
         var which = schema_attribute_find(e, wanted)
-        if which < 0 and wanted != SCHEMA_FEATURE_NAMES_ATTRIBUTE:
+        if which < 0 and wanted != SCHEMA_FEATURE_NAMES_ATTRIBUTE and wanted != MODEL_SHA256_ATTRIBUTE:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
         var entry = _entry(e.family, state)
         # `attr`, never `read` (AGENTS.md part 6, 2026-12-06: the parser still claims the word). Interface version 14
-        # (lane core-admission W-ADM8): "feature_names_in_" of a class whose schema has none is the kept names
+        # (lane core-admission W-ADM8): "feature_names_in_" of a class whose schema has none is the kept names;
+        # (audit deleted-api-audit P2) "model_sha256" the SHA-256 of the state's model file bytes (core/model_sha256.mojo)
         var attr = (schema_attribute_read(entry[].plan, entry[].record, entry[].state, e, which) if which >= 0
-                    else schema_feature_names_read(entry[].record))
+                    else (model_sha256_read(entry[].plan, entry[].record, entry[].state)
+                          if wanted == MODEL_SHA256_ATTRIBUTE else schema_feature_names_read(entry[].record)))
         if attr.none:
             # ABI 11 (audit-p3-n-rand N-1): Python's None (SCHEMA_ATTR_NONE): rows 0, cols 0, dtype NONE, nothing
             # copied (dst may be NULL), fitted or not
@@ -3458,6 +3461,12 @@ def mojolearn_estimator_attribute_form(estimator: Int, state: Int, attribute: In
             var names = schema_feature_names_read(entry[].record)  # Python's AttributeError when none were kept
             _ = names.rows
             answer = [PRESENT_TEXTS, 1, len(entry[].record.feature_names), 0, 0, SCHEMA_DTYPE_TEXT]
+        elif which < 0 and wanted == MODEL_SHA256_ATTRIBUTE:
+            # (audit deleted-api-audit P2) one text value: core/model_sha256.mojo (the save's refusal
+            # words for a class with no model file or an unfitted state, asked here so the form answers as the read)
+            var digest = model_sha256_read(entry[].plan, entry[].record, entry[].state)
+            _ = digest.rows
+            answer = [PRESENT_TEXTS, 1, 1, 0, 0, SCHEMA_DTYPE_TEXT]  # every TEXT read's form: a list of one value
         else:
             if which < 0:
                 raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")

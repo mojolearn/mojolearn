@@ -5257,6 +5257,20 @@ class _Estimator:
                 _raise("state_save", rc)
         return buf.raw[:length.value]
 
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds (``save`` writes
+        the same bytes), so it identifies the exact model used for a prediction and changes with any weight.
+
+        Returns
+        -------
+        str
+            64 lowercase hexadecimal digits.
+        """
+        # audit deleted-api-audit P2: the core's reserved attribute "model_sha256" (core/model_sha256.mojo, one body for
+        # every class with a model file; a class that declares its own, HostForest / HostGBDT, answers its own method)
+        values = self._read_attribute(b"model_sha256")
+        return str(values[0])
+
     def _attribute_bytes(self, key):
         """(the stored dtype word, rows, cols, bytes) of an attribute, as stored (dst_dtype -1)."""
         rows, cols, dtype = c_int64(), c_int64(), c_int64()
