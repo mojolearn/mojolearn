@@ -112,6 +112,7 @@ from tokenizer.encoding import string_bytes
 from transformer.numeric_profile_spec import np_spec_from_value, NP_FAMILY_TRANSFORMER
 # lane old-python-core r2 F9: the construction's NumericProfileSpeedWarning (the old _numeric_profile.py:258)
 from core.numeric_profile_table import np_speed_notices
+from core.numeric_profile_table import np_canonical  # lane gaps-core: load refuses the profile before the path
 from core.member_abi import MEMBER_BLOCK_NOTICES
 from core.member_notices import MEMBER_NOTICE_NUMERIC_SPEED, MEMBER_NOTICE_WORDS
 from mamba.nn_block_member import _mint as nn_block_mint
@@ -797,6 +798,17 @@ def _model_options(v: LmCall, first: Int, mut slot: LmCausalSlot) raises:
         slot.pending_profile = prof.text
 
 
+def _load_profile_admit(mut slot: LmCausalSlot) raises:
+    """A loader's named numeric_profile, refused BEFORE the checkpoint path is read (lane gaps-core): the deleted door
+    resolved the profile first (e8b04101e1^ bindings/causal_lm_construct_door.mojo:238-251, the profile door's
+    `resolve` -> `_canonical`, bindings/numeric_profile_native_door.mojo:171-182), so an unregistered or rejected
+    name ('nonsense_v9', 'int8_v1') is a ValueError in `_canonical`'s words even for a path that does not exist; None
+    and a registered name go on to the path. A per-part dict was already read by `_model_options` (its own words).
+    The name kept is the stripped one, as `_canonical` returned it. Once per load."""
+    if slot.pending_profile_given and slot.pending_mask < 0:
+        slot.pending_profile = np_canonical(slot.pending_profile, String("numeric_profile"))
+
+
 def _layer_devices(v: SchemaValue) raises -> List[Int]:
     """`layer_devices`: one exact device index per layer (the door's tuple copy; the count is admitted against the
     model's layers once it is built)."""
@@ -1044,6 +1056,7 @@ def _new(call: _CallPtr) raises:
             # and the device refused before any path is read; config.json planned; the checkpoint read; the model built
             var path = v.text(0, "path")
             _model_options(v, 1, slot)
+            _load_profile_admit(slot)
             if path.byte_length() == 0 or not isdir(path):
                 raise Error("FileNotFoundError: CausalLM.load requires a checkpoint directory")
             var config_path = _strip(path) + "/config.json"
@@ -1095,6 +1108,7 @@ def _new(call: _CallPtr) raises:
         slot.parallel = True
         if named == 1:
             var path = v.text(0, "path")
+            _load_profile_admit(slot)
             if path.byte_length() == 0 or not isdir(path):
                 raise Error("FileNotFoundError: CausalLM.load requires a checkpoint directory")
             var config_path = _strip(path) + "/config.json"
