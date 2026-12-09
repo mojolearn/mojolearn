@@ -73,6 +73,23 @@ Raised by Andrew as five items; each with its true state and its owner.
 | Generated conformance tests per language | One shared case file (`src/capi/tests/conformance.cases`) read by Go, Julia, R, MATLAB, Lean, Mojo, Python; C++ and Rust in lane thin2-g1 (finished, merging); C in lane thin2-core (running). | After the merge: confirm no per-language generated case file or emitter is left in any template (`rg conformance_generated`), and delete the C headers `conformance.h` / `function_conformance.h`. |
 | Behaviour that differs by language (found by the inventory) | exog fixed in the core. | KMeans label base, the "none" position form, R / MATLAB int-or-float, MATLAB not lending arrays, flat row reads in Julia / R: Andrew's decisions 1-5 in section 7. |
 
+**Sixth item (Andrew, 2026-12-10): the hand-written C smoke block.** `src/capi/tests/` holds about 42,400 lines of
+hand-written C: `capi_smoke.c` (2,349), `function_smoke.c` (1,022) and 87 `smoke_*.h` files of 500 to 1,000 lines each
+(one per family or lane: `smoke_p3surv.h`, `smoke_p3nncnn.h`, `smoke_fam2f.h`, ...). It is the largest single
+hand-written block in the adapters and tests. It likely overlaps the shared conformance cases
+(`src/capi/tests/conformance.cases`, which the C runner now reads) and the core verify lanes; how much has not been
+measured. Owed, as one lane after the third adapter pass merges (it edits only `src/capi/tests/**` and the case
+generator, so it conflicts with nothing else then):
+1. Inventory: every check in every `smoke_*.h`, one row each: what it calls, what it asserts, and whether the same
+   call and assertion already exist as a conformance case or a verify lane (name it) or not.
+2. Delete every check that a conformance case or verify lane already makes (list each deletion with its twin).
+3. Move every remaining check that is plain "construct, call, compare" into the shared case file as DATA (extending
+   the case format where a form is missing), so all nine languages run it, not only C.
+4. Keep in hand-written C only what is about the C interface itself and cannot be a case: NULL rules, the two-call
+   sizing protocol, buffer-too-small refusals, lent-array lifetime, thread rules, error text retrieval.
+5. Report lines before and after, and the checks that could not move with the reason for each.
+Nothing is deleted on the guess that it is covered: a check goes only when its twin is named.
+
 Order from here: merge the second wave (four lanes) -> one audit-and-fix lane per group -> the third pass per language
 (the "AFTER thin2-core" edits each language lane wrote down: lazy splits as pairs, caller-buffer list call, typed
 container items, result-container rows, the cross-language digest case) with the `_runtime.py` re-audit in the Python
