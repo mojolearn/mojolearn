@@ -200,6 +200,7 @@ from core.member_schema_run import (
     schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy, schema_attribute_items,
     schema_attribute_item, schema_attribute_shape,
 )
+from core.member_schema_run import schema_attribute_index  # lane capi-root2 (thin6-g3 T11): the one unknown-attribute refusal
 from core.citation_text import citation_text  # mojolearn_core_citation
 from core.member_schema_table import (
     SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, SCHEMA_PACKAGE_VERSION, schema_estimator, schema_estimator_name,
@@ -253,7 +254,7 @@ from core.array_contiguous import array_contiguous  # thin-core audit: a C-order
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_schema_types import METHOD_X_VECTOR_ROW  # lane thin2-core (row 23): a rank-1 X's form
 # lane thin4-core (D1 a): X of any rank in the method's form, the answer in X's rank
-from core.member_schema_types import METHOD_X_VECTOR_COLUMN, METHOD_X_LEAD_ROWS, METHOD_X_ANY_RANK
+from core.member_schema_types import METHOD_X_VECTOR_COLUMN, METHOD_X_LEAD_ROWS, METHOD_X_ANY_RANK, METHOD_X_IMAGES
 from core.array_contiguous import array_contiguous_bytes
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
@@ -773,6 +774,10 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             x_ranks = 508  # ranks 2 .. 8 (bits 2 .. 8)
         elif x_vector == METHOD_X_ANY_RANK:
             x_ranks = 511  # ranks 0 .. 8
+        elif x_vector == METHOD_X_IMAGES:
+            # lane thin7-core (X4; wired by lane capi-root2): a CNN's (n, c, h, w) images, admitted as n rows of
+            # c * h * w C-order columns (the admission's flat view; converted once when not C order). Rank 2 as before
+            x_ranks |= 16
         var desc = call.x.data
         var a = admission_array(desc, accept, x_ranks, "X", False, not given, held.x)
         var steps = 0
@@ -4443,10 +4448,7 @@ def mojolearn_estimator_attribute_info(estimator: Int, attribute: Int, index: In
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var which = index
         if attribute != 0:
-            var wanted = _c_text(attribute)
-            which = schema_attribute_find(e, wanted)
-            if which < 0:
-                raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
+            which = schema_attribute_index(e, _c_text(attribute))  # the core's one refusal (thin6-g3 T11)
         elif index == -1 and count != 0:
             _put(count, len(e.attributes))
             return CAPI_OK  # the count alone
@@ -4490,7 +4492,7 @@ def _estimator_attribute_locked(estimator: Int, state: Int, attribute: Int, dst:
         var wanted = _c_text(attribute)
         var which = schema_attribute_find(e, wanted)
         if which < 0 and wanted != SCHEMA_FEATURE_NAMES_ATTRIBUTE and wanted != MODEL_SHA256_ATTRIBUTE:
-            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
+            _ = schema_attribute_index(e, wanted)  # raises: the core's one refusal (thin6-g3 T11)
         var entry = _entry(e.family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's attribute (one compare)
             return column_call9(_fwd(_FW_ATTRIBUTE, "mojolearn_estimator_attribute", entry[].library), estimator, state, attribute, dst,
@@ -4589,8 +4591,11 @@ def _function_add_base(function: Int, outs: List[FunctionView], result: Int, bas
                           outs[visible].dtype, base)
             elif result != 0:
                 var kept = result_at(result)
+                var parts = specs[k].name + "."
                 for f in range(len(kept[].arrays)):  # small-loop(the RESULT's fields)
-                    if kept[].arrays[f].name == specs[k].name:
+                    # (lane capi-root2, thin7-core FOR 3: a listed output's parts "<name>.<i>" (butina's members) take
+                    # the base too; "@" fields never match)
+                    if kept[].arrays[f].name == specs[k].name or kept[].arrays[f].name.startswith(parts):
                         _add_base(Int(kept[].arrays[f].data.unsafe_ptr()), kept[].arrays[f].count(),
                                   kept[].arrays[f].dtype, base)
         visible += 1
@@ -4657,12 +4662,8 @@ def mojolearn_estimator_method_output(estimator: Int, method: Int, index: Int, n
 
 def _attribute_index(e: SchemaEstimator, attribute: Int) raises -> Int:
     """The index of `e`'s attribute `attribute` (Python's AttributeError words for an unknown one). Once per
-    attribute read."""
-    var wanted = _c_text(attribute)
-    var which = schema_attribute_find(e, wanted)
-    if which < 0:
-        raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
-    return which
+    attribute read. The refusal is the core's one (core/member_schema_run.mojo `schema_attribute_index`)."""
+    return schema_attribute_index(e, _c_text(attribute))
 
 
 @export
@@ -4735,7 +4736,7 @@ def _estimator_attribute_form_locked(estimator: Int, state: Int, attribute: Int,
             answer = [PRESENT_TEXTS, 1, 1, 0, 0, SCHEMA_DTYPE_TEXT]  # every TEXT read's form: a list of one value
         else:
             if which < 0:
-                raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
+                _ = schema_attribute_index(e, wanted)  # raises: the core's one refusal (thin6-g3 T11)
             answer = member_present_attribute(entry[].plan, entry[].record, entry[].state, e, which)
             if e.attributes[which].container != 0 and answer[0] != PRESENT_NONE:
                 # lane adapters-thin (rows 3-5): a container attribute is read with mojolearn_estimator_result (the
@@ -4989,9 +4990,7 @@ def _estimator_result_locked(state: Int, name: Int, result: Int, mut lock: Proce
                 _free_states(block_made)
                 raise error^
             return CAPI_OK
-        var which = schema_attribute_find(e, wanted)
-        if which < 0:
-            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
+        var which = schema_attribute_index(e, wanted)  # the core's one refusal (thin6-g3 T11)
         if e.family == MEMBER_FAMILY_CONFORMAL and conformal_held_names(wanted):
             # leftovers (misc-a2 W-META-ATTR): a conformal class's held estimator_ / estimators_ as fitted copies the
             # caller owns (core/conformal_held_result.mojo); one compare for every other family
