@@ -1095,8 +1095,9 @@ def _method_lines(e, cls, m, form, names):
         lead = first + ", " if first else ""
         # lane adapters-thin (THE LIST FORM, plan `list_form`; C++'s return type is one Matrix): a list-form method keeps
         # its one-array forms, whose dst call the CORE refuses for a fit of several outputs (in its words, naming the
-        # list), and gains `<method>_outputs`, the RESULT call answering one Matrix per output (call_list). Nothing is
-        # read after the call. (Deleted: split_refuse's counts read, call_split's column cut.)
+        # list), and gains `<method>_outputs`, answering one Matrix per output (call_list; lane thin3-g1: the core writes
+        # each output into its own Matrix, one dst per output, mojolearn_member_list_counts giving the columns: no RESULT
+        # and no copy here). (Deleted: split_refuse's counts read, call_split's column cut.)
         sb = plan.list_form(m)
         split = cpp_name(shown_name + "_outputs", "method") if sb else None
         if sb and not cpp_split_offered(m):

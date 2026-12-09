@@ -3652,54 +3652,64 @@ protected:
         return result;
     }
 
-    /// THE LIST FORM's typed companion (lane adapters-thin, K2: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_LIST; the
-    /// generated `<method>_outputs`): ONE RESULT call (mojolearn_member_call_named, n_dst 0), whose answer the core
-    /// cut: one Matrix of T per output (fields "<output>.0" .. "<output>.<t-1>", a LIST in "@nesting"), or the one
-    /// field of a one-output fit (a list of one). Each field copied once, converted to T by the core. Nothing is read
-    /// after the call (the counts are the core's).
+    /// THE LIST FORM's typed companion (the generated `<method>_outputs`; lane thin3-g1: capi/mojolearn_core.h "THE LIST
+    /// FORM IN PLACE"): the call's form asked once (rows, dtype), then the fit's per-output columns
+    /// (mojolearn_member_list_counts); t 0 (a fit on one output): the plain call into one Matrix of T, a list of one
+    /// (the core converts to T as call_rows does); else ONE mojolearn_member_call_named with one dst per output, Matrix j
+    /// rows x counts[j] in the method's output dtype, which the core writes straight from its answer (one copy, no RESULT,
+    /// nothing copied here). T must then be that dtype's element type (the generated default): another T is refused in
+    /// words, since the parts are the core's own bytes.
     template <class T>
     std::vector<Matrix<T>> call_list(const detail::Method &m, const Input &X, const Keywords &keywords,
                                      std::initializer_list<detail::Named> extra = {}) {
         require();
+        const std::unique_lock<std::mutex> lock = serial();
+        const std::int64_t flags = detail::query_flags(m);
+        const detail::Extent size = output_extent(m.op, flags, X, Input(), 0);
+        constexpr std::int64_t cap = 64;  // the header's limit of dsts per call
+        std::int64_t counts[cap] = {};
+        std::int64_t t = 0;
+        detail::check(mojolearn_member_list_counts(family_, state_, m.op, flags, counts, cap, &t),
+                      "member_list_counts");
         std::vector<Matrix<T>> parts;
-        std::vector<Warning> notices;
-        {
-            const std::unique_lock<std::mutex> lock = serial();
-            const detail::Pack kw = detail::pack(keywords, extra);
-            const detail::XView x(X);
-            double value = std::numeric_limits<double>::quiet_NaN();
-            detail::ResultGuard kept;
-            detail::check(mojolearn_member_call_named(
-                              family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, nullptr, 0, 0,
-                              MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
-                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr,
-                              nullptr, nullptr, nullptr, 0, nullptr, nullptr, nullptr, nullptr, detail::query_flags(m),
-                              &value, &kept.handle),
-                          "call");
-            std::int64_t form[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
-            detail::check(mojolearn_result_form(kept.handle, form), "result_form");
-            parts.reserve(static_cast<std::size_t>(form[1] < 0 ? 0 : form[1]));
-            for (std::int64_t k = 0; k < form[1]; ++k) {  // driver-loop: over the fit's outputs (t fields)
-                std::int64_t length = 0;
-                detail::check(mojolearn_result_name(kept.handle, k, nullptr, 0, &length), "result_name");
-                std::string name(static_cast<std::size_t>(length) + 1, '\0');
-                detail::check(mojolearn_result_name(kept.handle, k, &name[0], length + 1, &length), "result_name");
-                name.resize(static_cast<std::size_t>(length));
-                std::int64_t rows = 0, cols = 0, dtype = 0;
-                detail::check(mojolearn_result_get(kept.handle, name.c_str(), nullptr, 0, -1, &rows, &cols, &dtype),
-                              "result_get");
-                Matrix<T> part(rows, cols == 0 ? 1 : cols);
-                if (part.size() > 0) {
-                    detail::check(mojolearn_result_get(kept.handle, name.c_str(), part.data(),
-                                                       part.size() * static_cast<std::int64_t>(sizeof(T)),
-                                                       detail::dtype_word<T>(), &rows, &cols, &dtype),
-                                  "result_get");
-                }
-                parts.push_back(std::move(part));
-            }
-            detail::read_result_notices(kept.handle, notices);
+        if (t == 0) {
+            parts.emplace_back(size.rows, size.cols);
+            invoke(m, X, Input(), Input(), parts[0].data(), size.rows, size.cols, detail::dtype_word<T>(), keywords,
+                   nullptr, extra);
+            return parts;
         }
-        detail::report(notices);
+        if (t > cap) {
+            throw Error("ValueError: mojolearn: this " + std::string(estimator_) + " fit has " + std::to_string(t) +
+                        " outputs; one call writes at most " + std::to_string(cap));
+        }
+        if (detail::dtype_word<T>() != size.dtype) {
+            throw Error("TypeError: mojolearn: this " + std::string(estimator_) + " output has dtype " +
+                        std::to_string(size.dtype) + ": ask its parts in that element type (the generated default)");
+        }
+        parts.reserve(static_cast<std::size_t>(t));
+        std::vector<void *> dsts(static_cast<std::size_t>(t));
+        std::vector<std::int64_t> shapes(static_cast<std::size_t>(2 * t)), ranks(static_cast<std::size_t>(t), 2),
+            dtypes(static_cast<std::size_t>(t), size.dtype);
+        std::vector<const std::int64_t *> shape_of(static_cast<std::size_t>(t));
+        for (std::int64_t j = 0; j < t; ++j) {  // driver-loop: over the fit's outputs (t dsts)
+            const std::size_t k = static_cast<std::size_t>(j);
+            parts.emplace_back(size.rows, counts[j]);
+            dsts[k] = parts[k].data();
+            shapes[2 * k] = size.rows;
+            shapes[2 * k + 1] = counts[j];
+            shape_of[k] = &shapes[2 * k];
+        }
+        const detail::Pack kw = detail::pack(keywords, extra);
+        const detail::XView x(X);
+        // a call of this form keeps no RESULT; one it keeps anyway is freed by the guard after a refusal's text was read
+        detail::ResultGuard kept;
+        detail::check(mojolearn_member_call_named(
+                          family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, nullptr, 0, 0,
+                          MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
+                          kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr,
+                          nullptr, nullptr, nullptr, t, dsts.data(), ranks.data(), shape_of.data(), dtypes.data(),
+                          flags, nullptr, &kept.handle),
+                      "call");
         return parts;
     }
 
