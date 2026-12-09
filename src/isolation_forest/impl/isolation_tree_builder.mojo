@@ -84,7 +84,7 @@ This is a REPRODUCIBILITY DEFECT OF THEIRS, and the standing rule is to
 fix it rather than implementation it. Fixed here by making the order explicit and
 naming it: the first draw is the high word (two named locals, so no
 reader and no compiler has a choice left). That is also what the Python
-reference (`checks/xorwow_reference.py`) and the host oracle assume,
+reference (`tools/oracle/isolation_forest_xorwow.py`) and the host oracle assume,
 so all three agree by construction and the gates cannot certify the
 order -- only that we are self-consistent.
 

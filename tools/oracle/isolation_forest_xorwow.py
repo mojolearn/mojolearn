@@ -8,9 +8,16 @@ Checks: (1) computed A^(2^67 * 4^i) matrices equal precalc_xorwow_matrix[i] for 
             (DEVIATION 751: cuML always passes offset=0, so the offset table is built and
             uploaded but never stepped; without this check half of DEVIATION 683 is unverified);
         (3) emits reference streams, including two (seed, tree, OFFSET) triples that do
-            step the offset table."""
-import re, struct, sys
+            step the offset table.
+
+    python3 -I tools/oracle/isolation_forest_xorwow.py [STREAMS_TSV [OFFSET_TSV]]
+
+writes src/isolation_forest/checks/xorwow_reference.tsv and xorwow_offset_reference.tsv by default (the files
+src/isolation_forest/checks/if_check.mojo reads). Moved from src/isolation_forest/checks/xorwow_reference.py by lane
+src-no-python, 2026-12-09: no Python under src/."""
+import pathlib, re, struct, sys
 M32 = 0xFFFFFFFF
+OUT_DIR = pathlib.Path(__file__).resolve().parents[2] / "src" / "isolation_forest" / "checks"
 HDR = "/Users/andrewhendel/CascadeProjects/upstream/curand-headers/nvidia/curand/include/curand_precalc.h"
 
 def load_table(name):
@@ -161,7 +168,7 @@ if __name__ == "__main__":
         st = curand_init(seed, tree, mats)
         vals = [curand(st) for _ in range(1024)]
         out.append((seed, tree, st, vals))
-    with open(sys.argv[1] if len(sys.argv) > 1 else "xorwow_ref.tsv", "w") as f:
+    with open(sys.argv[1] if len(sys.argv) > 1 else OUT_DIR / "xorwow_reference.tsv", "w") as f:
         f.write("# seed\ttree\tidx\tu32\tuniform_f32_bits\n")
         for seed, tree, st, vals in out:
             for i, u in enumerate(vals):
@@ -176,7 +183,7 @@ if __name__ == "__main__":
         st = curand_init(seed, tree, mats, off, omats)
         vals = [curand(st) for _ in range(256)]
         off_out.append((seed, tree, off, vals))
-    off_path = sys.argv[2] if len(sys.argv) > 2 else "xorwow_offset_reference.tsv"
+    off_path = sys.argv[2] if len(sys.argv) > 2 else OUT_DIR / "xorwow_offset_reference.tsv"
     with open(off_path, "w") as f:
         f.write("# seed\ttree\toffset\tidx\tu32\tuniform_f32_bits\n")
         for seed, tree, off, vals in off_out:

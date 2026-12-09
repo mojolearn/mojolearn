@@ -2,8 +2,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """scikit-learn ExtraTrees as a QUALITY BAND for the `extratrees/` lane.
 
-    Writes:    extratrees/tools/sklearn_reference.txt
-    Reads:     a dump produced by extratrees/checks/fixture_parity_check.mojo
+    Writes:    src/extratrees/tools/sklearn_reference.txt (moved here from src/extratrees/tools/sklearn_reference.py,
+               lane src-no-python 2026-12-09: no Python under src/)
+    Reads:     a dump produced by src/extratrees/checks/fixture_parity_check.mojo
     Explained: archive/evidence/extratrees/README_sklearn_reference.md
 
 THIS IS NOT A CORRECTNESS GATE, AND READING IT AS ONE IS A MISTAKE
@@ -129,17 +130,18 @@ class and tests on the other. A period-4 rule breaks both structures: it takes
 exactly half of every block of 4 and half of every parity class.
 
 USAGE
-    pixi run mojo run -I . extratrees/checks/fixture_parity_check.mojo > /tmp/dump.txt
-    pixi run -e bench python extratrees/tools/sklearn_reference.py --dump /tmp/dump.txt
+    pixi run mojo run -I src src/extratrees/checks/fixture_parity_check.mojo > /tmp/dump.txt
+    pixi run -e bench python tools/oracle/extratrees_sklearn_reference.py --dump /tmp/dump.txt
 
     # parity only, no training, no file written:
-    pixi run -e bench python extratrees/tools/sklearn_reference.py --dump /tmp/dump.txt --parity-only
+    pixi run -e bench python tools/oracle/extratrees_sklearn_reference.py --dump /tmp/dump.txt --parity-only
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import pathlib
 import struct
 import sys
 from typing import Dict, List, Tuple
@@ -824,11 +826,11 @@ def main() -> int:
     ap.add_argument(
         "--dump",
         required=True,
-        help="output of `mojo run -I . extratrees/checks/fixture_parity_check.mojo`",
+        help="output of `mojo run -I src src/extratrees/checks/fixture_parity_check.mojo`",
     )
     ap.add_argument(
         "--out",
-        default="extratrees/tools/sklearn_reference.txt",
+        default=str(pathlib.Path(__file__).resolve().parents[2] / "src" / "extratrees" / "tools" / "sklearn_reference.txt"),
         help="where to write the reference dump",
     )
     ap.add_argument(

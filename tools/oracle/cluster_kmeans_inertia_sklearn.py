@@ -3,6 +3,11 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Write a k-means fixture and the answer scikit-learn gives for it.
 
+    python3 -I tools/oracle/cluster_kmeans_inertia_sklearn.py [--out DIR]
+
+(Moved from src/cluster/tools/sklearn_reference.py by lane src-no-python, 2026-12-09: no Python under src/. The
+pinned KMeans fixtures of the native checks are tools/oracle/gen_cluster.py's; this one compares inertia over seeds.)
+
 The oracle is scikit-learn, never our own previous output. A check against
 what we produced last time is a ratchet: it locks in whatever was wrong the
 first time and reports green forever.
@@ -49,7 +54,9 @@ def main() -> None:
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--max-iter", type=int, default=300)
     ap.add_argument("--tol", type=float, default=1e-4)
-    ap.add_argument("--out", type=pathlib.Path, default=pathlib.Path("cluster/reference"))
+    # Not a committed fixture (nothing reads it back): the default is a build directory at the repository root.
+    ap.add_argument("--out", type=pathlib.Path,
+                    default=pathlib.Path(__file__).resolve().parents[2] / "build" / "cluster_reference")
     args = ap.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)

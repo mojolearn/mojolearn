@@ -12,10 +12,12 @@ eigensolver silently capped `n_cols` at 32.
 USAGE
 
     /tmp/pca_wide > /tmp/pca_wide.out
-    <python-with-sklearn> decomposition/pca_wide_sklearn.py /tmp/pca_wide.out
+    <python-with-sklearn> tools/oracle/pca_wide_sklearn.py /tmp/pca_wide.out
+
+(Moved from src/decomposition/pca_wide_sklearn.py by lane src-no-python, 2026-12-09: no Python under src/.)
 
 The fixture is regenerated here from the SAME splitmix64 stream that
-`_fill_wide` in `decomposition/checks/pca_check.mojo` uses, so both fit
+`_fill_wide` in `src/decomposition/checks/pca_check.mojo` uses, so both fit
 the same float32 matrix. Keep the two generators in step; if you change one,
 this script's first assertion (the total variance) is what catches it.
 
