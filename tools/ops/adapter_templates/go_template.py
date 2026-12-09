@@ -126,6 +126,11 @@ RUNTIME_NAMES = {
     # lane adapters-thin (THE CORE FORMS: the one nested reader, the list form, digest's tree)
     "attributeNested", "callList", "digestTree", "treeLeaf", "resultNesting", "readNesting", "nestOutputs",
     "listedOutput", "xStrided", "inResult", "Windows", "newWindows", "countOf",
+    # thin4-g1 (runtime_params.go: THE TYPED PARAMETER STRUCT)
+    "Opt", "Some", "NoneOf", "Grid", "optional", "paramKind", "paramSpec", "paramStruct", "paramOptions",
+    "paramInt", "paramFloat", "paramBool", "paramStr", "paramNumbers", "paramMatrix", "paramEstimator",
+    "paramEstimatorList", "paramValue", "paramTensor", "paramTensors", "paramBytes", "paramTupleTexts",
+    "paramDecimal", "paramGrid", "presentedForm", "callNamedDsts", "listShapes",
 }
 # The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
 # embedded field itself: a generated method or accessor of the same name would hide or clash with it.
@@ -707,6 +712,111 @@ def keyword_input_funcs(names, prefix, owner, m):
             out.append("func %s(m *Matrix[float64]) CallOption { return Keyword(%s, MatrixValue(m)) }" % (name, key))
         out.append("")
     return out, made
+
+
+#: thin4-g1 (THE TYPED PARAMETER STRUCT, Andrew 2026-12-10): a single-typed parameter's field type and value kind
+#: (runtime_params.go paramKind). An int is Go's int (Some(3) infers it); every other kind its option function's type.
+GO_FIELD = {
+    "int": ("int", "paramInt"),
+    "float": ("float64", "paramFloat"),
+    "bool": ("bool", "paramBool"),
+    "str": ("string", "paramStr"),
+    "tuple": ("[]float64", "paramNumbers"),
+    "list": ("[]float64", "paramNumbers"),
+    "array": ("*Matrix[float64]", "paramMatrix"),
+    "estimator": ("Estimator", "paramEstimator"),
+    "estimator_list": ("[]ListItem", "paramEstimatorList"),
+}
+
+
+def param_fields(p):
+    """thin4-g1: the <Name>Params fields of constructor parameter p, as [(field suffix, Go type, paramKind)] (the first
+    the parameter's own; a "lent_text" int gains a "Decimal" field of its digits), or [] for a parameter New takes
+    otherwise (named_arrays, held_arrays: the construction's array block; dst_of: a function's)."""
+    if p.get("reading") in ("named_arrays", "held_arrays") or p.get("dst_of"):
+        return []
+    if p.get("reading") == "param_grid":
+        return [("", "[]Grid", "paramGrid")]
+    if p.get("reading") == "tensor":
+        return [("", "[]int64", "paramTensors")] if p.get("list") else [("", "int64", "paramTensor")]
+    if p.get("bytes"):
+        return [("", "[][]byte", "paramBytes")]
+    if p["tuple_texts"]:
+        return [("", "[][]string", "paramTupleTexts")]
+    if p.get("named_value") or p.get("lent"):
+        return [("", "Value", "paramValue")]
+    one = single_type(p)
+    if one is None:
+        return [("", "Value", "paramValue")]
+    if p.get("path"):
+        return [("", "string", "paramStr")]
+    out = [("",) + GO_FIELD[one]]
+    if p.get("lent_text"):
+        out.append(("Decimal", "string", "paramDecimal"))
+    return out
+
+
+def params_struct(names, struct, owner, params):
+    """thin4-g1 (THE TYPED PARAMETER STRUCT): the Go of `struct` (<Name>Params: one Opt[T] field per parameter of
+    `params`, its doc comment the parameter's doc, written once), its table (field -> the core's name and value kind)
+    and the two methods paramOptions reads it through. Returns the lines. (Replaces option_funcs' per-parameter option
+    functions for a constructor: five to ten lines each.)"""
+    names.take(struct, "%s (its parameter struct)" % owner)
+    table = names.take(lower_first(struct) + "Specs", "%s (its parameter table)" % owner)
+    lower = {q["name"] for q in params}
+    out = ["// %s are %s's parameters, one field each (Python's constructor keywords). A field left as it is (the zero "
+           "Opt) is not sent, so the core's default applies; Some(v) gives a value and NoneOf[T]() Python's None. The "
+           "core checks the values, in Python's words." % (struct, owner.split(" ", 1)[-1]),
+           "type %s struct {" % struct]
+    specs, fields, seen = [], [], set()
+    for p in params:
+        stem = pascal(p["name"])
+        if p["name"] != p["name"].lower() and p["name"].lower() in lower:
+            stem += "Upper"  # (the option naming rule: d and D give D and DUpper)
+        for suffix, gotype, kind in param_fields(p):
+            field = stem + suffix
+            if field in seen:
+                raise ValueError("go_template: %s: two parameters give the field %s: add a naming rule" % (owner, field))
+            seen.add(field)
+            names.fields.append(("struct:%s" % struct, p["name"] + suffix.lower(), field))
+            if suffix == "Decimal":
+                doc = "%s is %s as an integer beyond int64, given as its decimal digits." % (field, p["name"])
+            elif kind == "paramGrid":
+                doc = "%s is %s, entry by entry (one Grid per (dict, key), in order). %s" % (field, p["name"],
+                                                                                             param_doc(p))
+            else:
+                doc = "%s is %s%s: %s" % (field, p["name"], " (required)" if p.get("required") else "",
+                                          param_doc(p))
+                if p.get("positions"):
+                    doc += " Positions are 0-based (Go's, as Python's); a negative one is none."
+            if out[-1] != "type %s struct {" % struct:
+                out.append("")  # (a blank line between fields: each field its own gofmt alignment block)
+            out += ["\t// " + doc, "\t%s Opt[%s]" % (field, gotype)]
+            specs.append("{%s, %s}" % (go_str(p["name"]), kind))
+            fields.append("p." + field)
+    out += ["}", "",
+            "var %s = []paramSpec{%s}" % (table, ", ".join(specs)), "",
+            "func (p %s) paramSpecs() []paramSpec { return %s }" % (struct, table), "",
+            "func (p %s) paramFields() []optional { return []optional{%s} }" % (struct, ", ".join(fields)), ""]
+    return out
+
+
+#: thin4-g1: a required constructor parameter's value expression by paramKind (runtime_params.go paramOptions' forms)
+KIND_VALUE = {
+    "paramInt": "Int(int64(%s))", "paramFloat": "Float(%s)", "paramBool": "Bool(%s)", "paramStr": "Str(%s)",
+    "paramNumbers": "Numbers(%s...)", "paramMatrix": "MatrixValue(%s)", "paramEstimator": "Nested(%s)",
+    "paramEstimatorList": "NestedList(%s...)", "paramValue": "%s", "paramTensor": "Int(%s)",
+    "paramTensors": "TensorIDs(%s...)", "paramBytes": "ByteStrings(%s...)", "paramTupleTexts": "TupleTexts(%s...)",
+}
+
+
+def positional_param(p, names, fixed):
+    """thin4-g1: a REQUIRED constructor parameter as a positional argument of New<Estimator> (the compiler checks it is
+    given): (formal, the With option that sends it). Its type is its <Name>Params field's (param_fields), its name the
+    argument rule's (go_arg)."""
+    arg = go_arg(p["name"], names, fixed)
+    _suffix, gotype, kind = param_fields(p)[0]
+    return "%s %s" % (arg, gotype), "With(%s, %s)" % (go_str(p["name"]), KIND_VALUE[kind] % arg)
 
 
 def positional(p, option, names, fixed):
@@ -1377,24 +1487,27 @@ def estimator_go(names, e):
     new = names.take("New" + t, "estimator %s (its constructor)" % t)
     renamed = [] if t == e["name"] else ["//", "// " + naming.renamed_doc(e["name"], t)]
     out = ["// %s is %s" % (t, sentence(e["doc"]))] + renamed + ["//",
-           "// Make it with %s; its options are the %s* functions below, and a parameter not given takes the core's "
+           "// Make it with %s; its parameters are the fields of %sParams, and a field not given takes the core's "
            "default. Its family has kernels for the devices %s and the numeric modes %s; a program runs on the "
            "column of the core library it is linked with (see Column)." % (
                new, t, ", ".join(e.get("devices", [])), ", ".join(e.get("modes", []))),
            "type %s struct{ *Model }" % t, "",
            "func (e *%s) base() *Model {" % t, "\tif e == nil {", "\t\treturn nil", "\t}", "\treturn e.Model", "}", ""]
-    options, made = option_funcs(names, t, "estimator %s" % t, e["params"], "Option", "With")
-    # a required param_grid (ParameterGrid, ParameterSampler) is given entry by entry with its ParamGrid options, never
-    # as one positional value (its option function takes (dict, key, candidates)); the core refuses it when none is
-    # given
+    # a required param_grid (ParameterGrid, ParameterSampler) is given entry by entry in its Grid field, never as one
+    # positional value; the core refuses it when none is given
     required = [p for p in e["params"] if p.get("required")
                 and p.get("reading") not in ("param_grid", "named_arrays", "held_arrays")]
+    # thin4-g1 (THE TYPED PARAMETER STRUCT, Andrew 2026-12-10): every other parameter is a field of <T>Params (its doc
+    # once, on the field), read by the runtime's one paramOptions; a required one stays New's typed positional argument
+    # (the compiler checks it is given). (Deleted: option_funcs' per-parameter option functions of the constructor.)
+    struct = t + "Params"
+    options = params_struct(names, struct, "estimator %s" % t, [p for p in e["params"] if p not in required])
     formals, sends, args = [], [], []
     # lane adapt2 (nn2b2 W1, plan "held"): the arrays the model keeps (the caller's slices, stepped in place), New's
     # first argument, bound once through the hidden delivering method
     held = []
     for h in e["held"]:
-        arg = go_arg(h["param"], names, {"opts", "data"})
+        arg = go_arg(h["param"], names, {"opts", "data", "params"})
         formals.append("%s []Array" % arg)
         args.append(arg)
         held.append((arg, lc + pascal(h["method"]) + "Method"))
@@ -1414,34 +1527,40 @@ def estimator_go(names, e):
         na = next((p for p in e["params"] if p.get("reading") == "named_arrays"), None)
         if cw is None or na is None:
             raise ValueError("construct_with %s names no method / no named_arrays parameter" % e["construct_with"])
-        arg = go_arg(na["name"], names, {"opts", "data"})
+        arg = go_arg(na["name"], names, {"opts", "data", "params"})
         formals.append("%s map[string]Array" % arg)
         args.append(arg)
         construct_with = (cw, arg, names.take(lc + "ConstructWithMethod", "estimator %s (construct_with)" % t))
     for p in required:
-        # the argument rule (go_arg): never opts, the constructing fit's data or an argument named before it
-        formal, send = positional(p, made[p["name"]], names, {"opts", "data"} | {a.rstrip(".") for a in args})
+        # the argument rule (go_arg): never opts, params, the constructing fit's data or an argument named before it
+        formal, send = positional_param(p, names, {"opts", "data", "params"} | {a.rstrip(".") for a in args})
         formals.append(formal)
         sends.append(send)
         name = formal.split(" ")[0]
         args.append(name + "..." if formal.split(" ", 1)[1].startswith("[]") else name)
-    if len({a.rstrip(".") for a in args} | {"opts"}) != len(args) + 1:
+    if len({a.rstrip(".") for a in args} | {"opts", "params"}) != len(args) + 2:
         raise ValueError("go_template: estimator %s: two constructor arguments of one Go name (%s): add a naming rule"
                          % (t, ", ".join(args)))
-    kwargs = (" Any other keyword Python's **kwargs takes (an alias name) is given with With." if e.get("kwargs")
+    kwargs = (" Any other keyword Python's **kwargs takes (an alias name) is given with With in opts." if e.get("kwargs")
               else "")
     if construct_fit is not None:
-        out.append("// %s makes a %s of data and fits it, as the Python constructor does, from the options given (the "
-                   "core's checks and words, an *Error).%s" % (new, t, kwargs))
+        out.append("// %s makes a %s of data and fits it, as the Python constructor does, from the parameters given "
+                   "(the core's checks and words, an *Error).%s" % (new, t, kwargs))
     else:
-        out.append("// %s makes a %s from the options given. The core checks them now, where the Python constructor "
-                   "does, and at Fit the others, with the Python class's words (an *Error).%s" % (new, t, kwargs))
-    out.append("func %s(%s) (*%s, error) {" % (new, ", ".join(formals + ["opts ...Option"]), t))
+        out.append("// %s makes a %s from the parameters given. The core checks them now, where the Python "
+                   "constructor does, and at Fit the others, with the Python class's words (an *Error).%s" % (
+                       new, t, kwargs))
+    tail = ["params %s" % struct] + (["opts ...Option"] if e.get("kwargs") else [])
+    out.append("func %s(%s) (*%s, error) {" % (new, ", ".join(formals + tail), t))
     # the locals end in "_" (the argument rule, go_arg): a required parameter m or err is an argument of its own name.
     # ABI 14 (lane adapters2; core-state row 28): ONE C call makes the state, hands its array block to the methods the
     # schema delivers it to and runs the constructing fit (newModelBlock: mojolearn_estimator_new_with_block). (Deleted:
     # the constructing fit, construct_with's array call and bindHeld's bind call, each a second C call.)
-    opts_expr = "append([]Option{%s}, opts...)" % ", ".join(sends) if sends else "opts"
+    # thin4-g1: the struct's fields given, read once by paramOptions, after the required arguments
+    out += ["\to_, err_ := paramOptions(params)", "\tif err_ != nil {", "\t\treturn nil, err_", "\t}"]
+    opts_expr = "append([]Option{%s}, o_...)" % ", ".join(sends) if sends else "o_"
+    if e.get("kwargs"):
+        opts_expr = "append(%s, opts...)" % opts_expr
     block_keys, block_arrays, x_expr = "nil", "nil", "nil"
     if construct_fit is not None and construct_fit.get("arrays"):
         block_keys = "[]string{%s}" % go_str(construct_fit["arrays"][0]["name"])
@@ -1478,15 +1597,16 @@ def estimator_go(names, e):
         others = [x for x in required if x["name"] != p["name"]]
         nformals, nsends = ["named map[string]Array"], []
         for x in others:
-            formal, send = positional(x, made[x["name"]], names, {"opts", "named"})
+            formal, send = positional_param(x, names, {"opts", "named", "params"})
             nformals.append(formal)
             nsends.append(send)
         out.append("// %s makes a %s with %s given as named arrays (Python's dict form), delivered to %s in the "
                    "same construction call; the core checks both, in Python's words." % (nn, t, p["name"], dm["name"]))
-        out += ["func %s(%s) (*%s, error) {" % (nn, ", ".join(nformals + ["opts ...Option"]), t),
+        out += ["func %s(%s) (*%s, error) {" % (nn, ", ".join(nformals + ["params %s" % struct]), t),
+                "\to_, err_ := paramOptions(params)", "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
                 "\tarrs_, keys_ := namedArrays(named)",
-                "\tm_, err_ := newModelBlock(%s, append([]Option{%s}, opts...), keys_, arrs_, nil)" % (
-                    go_str(e["name"]), ", ".join(nsends)),
+                "\tm_, err_ := newModelBlock(%s, %s, keys_, arrs_, nil)" % (
+                    go_str(e["name"]), ("append([]Option{%s}, o_...)" % ", ".join(nsends)) if nsends else "o_"),
                 "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
                 "\treturn &%s{m_}, nil" % t, "}", ""]
     if construct_fit is not None:
@@ -1498,7 +1618,8 @@ def estimator_go(names, e):
         alias = names.take(pascal(e["python_def"]), "estimator %s (its Python function %s)" % (t, e["python_def"]))
         out.append("// %s is Python's %s(...): %s." % (alias, e["python_def"], new))
         out.append("func %s(%s) (*%s, error) { return %s(%s) }" % (
-            alias, ", ".join(formals + ["opts ...Option"]), t, new, ", ".join(args + ["opts..."])))
+            alias, ", ".join(formals + tail), t, new,
+            ", ".join(args + ["params"] + (["opts..."] if e.get("kwargs") else []))))
         out.append("")
     restore = names.take("Restore" + t, "estimator %s (its restore)" % t)
     out.append("// %s makes a %s again from what Save kept (a SavedState): made from the same options, every fitted "
@@ -1532,6 +1653,15 @@ def estimator_go(names, e):
     out += ["func (e *%s) Clone() (*%s, error) {" % (t, t),
             "\tm, err := e.base().clone()",
             "\tif err != nil {", "\t\treturn nil, err", "\t}", "\treturn &%s{m}, nil" % t, "}", ""]
+    # thin4-g1: scikit-learn's set_params from the struct (the fields given replace the model's own; the core makes the
+    # state again and keeps a fit). Model.SetParams(With(name, v)) stays for a required parameter or an alias.
+    if not any(go_method_name(m) == "SetParams" for m in e["offered_methods"]):
+        out += ["// SetParams is scikit-learn's set_params: the fields of p given replace the model's own (a fitted "
+                "model keeps its fit; the core refuses in words what it cannot carry). A required parameter or an "
+                "alias is given with e.Model.SetParams(With(name, v)).",
+                "func (e *%s) SetParams(p %s) error {" % (t, struct),
+                "\to, err := paramOptions(p)", "\tif err != nil {", "\t\treturn err", "\t}",
+                "\treturn e.base().SetParams(o...)", "}", ""]
     out += options
     attrs = {a["name"]: a for a in e["attributes"]}
     offered_attrs = {a["name"] for a in e["go_attributes"] if not a["compose_given"]}
@@ -1674,22 +1804,27 @@ def estimators_go(plans, names):
         try:
             tcls = type_name(cls)
             new = names.take("New" + tcls + pascal(method), "constructor %s" % e["name"])
-            options, made = option_funcs(names, tcls + pascal(method), "constructor %s" % e["name"], e["params"],
-                                         "Option", "With")
+            # thin4-g1 (THE TYPED PARAMETER STRUCT): the entry's own parameters as <Class><Method>Params, a required
+            # one New's typed positional argument (deleted: its option functions)
+            required = [p for p in e["params"] if p.get("required") and param_fields(p)
+                        and p.get("reading") != "param_grid"]
+            struct = tcls + pascal(method) + "Params"
+            options = params_struct(names, struct, "constructor %s" % e["name"],
+                                    [p for p in e["params"] if p not in required])
             formals, sends = [], []
-            fixed = {"opts"}
-            for p in e["params"]:
-                if p.get("required") and p["name"] in made:
-                    formal, send = positional(p, made[p["name"]], names, fixed)
-                    fixed.add(formal.split(" ")[0])
-                    formals.append(formal)
-                    sends.append(send)
+            fixed = {"opts", "params"}
+            for p in required:
+                formal, send = positional_param(p, names, fixed)
+                fixed.add(formal.split(" ")[0])
+                formals.append(formal)
+                sends.append(send)
         except (ValueError, KeyError, TypeError) as why:
             out += ["// LEFT: %s: %s" % (e["name"], " ".join(str(why).split())), ""]
             continue
-        start = "append([]Option{%s}, opts...)" % ", ".join(sends) if sends else "opts"
+        start = "append([]Option{%s}, o_...)" % ", ".join(sends) if sends else "o_"
         out += ["// %s is Python's %s.%s(...): %s" % (new, cls, method, sentence(e.get("doc"))),
-                "func %s(%s) (*%s, error) {" % (new, ", ".join(formals + ["opts ...Option"]), tcls),
+                "func %s(%s) (*%s, error) {" % (new, ", ".join(formals + ["params %s" % struct]), tcls),
+                "\to_, err_ := paramOptions(params)", "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
                 "\tm_, err_ := newModel(%s, %s)" % (go_str(e["name"]), start),
                 "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
                 "\treturn &%s{m_}, nil" % tcls, "}", ""]
