@@ -2555,6 +2555,14 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
     try:
         var found = member_state_find(loaded)
         var skip = found[].record.absent_attributes.copy()
+        # audit verify-parts J (2026-12-09): an attribute a file declares NOT HELD is skipped by the digest only where
+        # the class's documented load contract says the file does not hold it (`_documented_not_held`); any other
+        # declaration is a fitted attribute the file lost, refused here. One small table read per declared name
+        for k in range(len(skip)):  # small-loop(the attributes a loaded file declares not held: a few)
+            if not _documented_not_held(found[].record.name, skip[k]):
+                raise Error("ValueError: " + _WORDS + lane.name + ": the model file of " + found[].record.name
+                    + " declares '" + skip[k] + "' not held, which no documented load contract of the class lists "
+                    + "(core/verify_run.mojo `_documented_not_held`): the file loses a fitted attribute")
         again = member_file_digest(found[].plan, found[].record, found[].state, skip, False)
         want = member_file_digest(entry[].plan, entry[].record, entry[].state, skip, False)
         if again.whole != want.whole:
@@ -2585,6 +2593,48 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
                 + "differs from the first save at byte " + String(i) + " of " + String(len(bytes))
                 + " (a setting or member the file stores does not come back from its load)")
     _ = len(bytes)  # the load read these bytes and the compare above reads them: alive past both (AGENTS.md part 6)
+
+
+def _documented_not_held(name: String, attr: String) -> Bool:
+    """audit verify-parts J (2026-12-09): the attributes a class's model file DOCUMENTS as not held (its load sets
+    none of them, as the Python package's load did), exactly, by class, with the load body that declares each:
+      AgglomerativeClustering  children_, distances_, n_boruvka_rounds_, n_connected_components_
+                               (cluster/archive_member_cluster.mojo, its load)
+      SpectralClustering       embedding_, n_features_in_ (the latter only without saved training rows; the same file)
+      HDBSCAN                  probabilities_ (the same file)
+      RandomForest*, ExtraTrees*, DecisionTree*   feature_importances_, oob_score_, oob_decision_function_,
+                               oob_prediction_ (xtrees/archive_member_trees.mojo `archive_load_forest`,
+                               ensemble/host_forest_admit.mojo)
+      GradientBoosting, OrderedRMSE, ExperimentalTwoLevelFeatureFreq   learning_rate_, fit_loop_
+                               (gbdt/archive_member_gbdt.mojo `archive_load_gbdt`)
+      GaussianProcessRegressor y_train_ (gaussian_process/archive_member_gp.mojo `archive_load_gpr`)
+      LogisticRegression       n_iter_, objective_, retcode_ (glm/archive_member_linear.mojo)
+      UMAP                     a_, b_, graph_ (umap/archive_member_manifold.mojo)
+      TruncatedSVD             explained_variance_, explained_variance_ratio_ (x_decomp/archive_member_decomp.mojo)
+    A new not_held declaration in a load body is added here in the same change, or verify refuses it. Once per
+    declared name of a round trip."""
+    if name == "AgglomerativeClustering":
+        return (attr == "children_" or attr == "distances_" or attr == "n_boruvka_rounds_"
+                or attr == "n_connected_components_")
+    if name == "SpectralClustering":
+        return attr == "embedding_" or attr == "n_features_in_"
+    if name == "HDBSCAN":
+        return attr == "probabilities_"
+    if (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "ExtraTreesClassifier"
+            or name == "ExtraTreesRegressor" or name == "DecisionTreeClassifier" or name == "DecisionTreeRegressor"):
+        return (attr == "feature_importances_" or attr == "oob_score_" or attr == "oob_decision_function_"
+                or attr == "oob_prediction_")
+    if name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq":
+        return attr == "learning_rate_" or attr == "fit_loop_"
+    if name == "GaussianProcessRegressor":
+        return attr == "y_train_"
+    if name == "LogisticRegression":
+        return attr == "n_iter_" or attr == "objective_" or attr == "retcode_"
+    if name == "UMAP":
+        return attr == "a_" or attr == "b_" or attr == "graph_"
+    if name == "TruncatedSVD":
+        return attr == "explained_variance_" or attr == "explained_variance_ratio_"
+    return False
 
 
 def _no_model_file(words: String, record: MemberSchemaRecord) -> Bool:
