@@ -62,6 +62,7 @@ import ptx_contract  # noqa: E402  (identical NVIDIA PTX: the .rn pin and its au
 import hip_contract  # noqa: E402  (identical AMD machine code: the approximate-instruction audit, per library)
 import isa_baseline_linux  # noqa: E402  (Linux x86-64 host code at x86-64-v3, per library)
 import isa_baseline_macos  # noqa: E402  (Apple silicon host code at the M1 baseline, per library)
+import air_contract  # noqa: E402  (identical Metal AIR: fast math off, no approximate intrinsic, per library)
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
@@ -564,6 +565,12 @@ def build(m, args):
                 print("capi_split: REFUSING: no llvm-objdump with the amdgcn target for the AMD identical audit "
                       "(set MOJOLEARN_LLVM_OBJDUMP)")
                 return 2
+        air_dis = None
+        if air_contract.pinned(args.target, args.mode):
+            air_dis = air_contract.find_llvm_dis()
+            if not air_dis:
+                print("capi_split: REFUSING: no llvm-dis for the Metal identical AIR audit (set MOJOLEARN_LLVM_DIS)")
+                return 2
         lock = threading.Condition()
         running = {"n": 0, "gib": 0.0}
 
@@ -604,6 +611,21 @@ def build(m, args):
                 if errors:
                     rc = 5
                     results[name] = (out, rc, secs, peak)
+            if rc == 0 and air_dis:
+                # identical Metal AIR: fast math off, no approximate intrinsic (tools/ops/air_contract.py), in this
+                # library's worker; a unit with no kernel embeds no AIR and is not refused here (the build's
+                # whole-split check below asks that some library does)
+                if air_contract.modules(Path(out).read_bytes()):
+                    ARCHS_READ[str(out)] = ["metal"]
+                    report = air_contract.audit_file(out, air_dis, None, " ".join(flags))
+                    with open(out_dir / "logs" / (name + ".air.json"), "w") as rec:
+                        rec.write(json.dumps(report) + "\n")
+                    errors = air_contract.errors_of(report)
+                    for e in errors:
+                        print("capi_split: REFUSING: " + e, flush=True)
+                    if errors:
+                        rc = 5
+                        results[name] = (out, rc, secs, peak)
             if rc == 0 and hip_objdump:
                 # identical AMD machine code: no approximate instruction (tools/ops/hip_contract.py; the old
                 # build_sets.sh audit), in this library's worker; its code objects in turn
@@ -636,6 +658,9 @@ def build(m, args):
             if rc != 0:
                 print("capi_split: %s did not compile: %s" % (name, out_dir / "logs" / (name + ".log")))
                 status = 1
+    if args.target == "metal" and air_dis and not ARCHS_READ:
+        print("capi_split: REFUSING: no library of this metal build embeds AIR (no Metal kernel compiled)")
+        status = 1
     if args.target.startswith(("sm_", "gfx")) and ARCHS_READ and not any(
             args.target in a for a in ARCHS_READ.values()):
         # the architecture read-back of the whole split build (lane lost-mechanisms): some library carries the kernels

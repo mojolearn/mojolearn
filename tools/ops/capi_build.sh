@@ -142,6 +142,9 @@ if [ "$check" = 0 ] && [ "$mode" = identical ]; then
     case "$target" in gfx*)
         python3 tools/ops/hip_contract.py find-disassembler > /dev/null \
             || { echo "capi_build: REFUSING: no llvm-objdump with the amdgcn target for the AMD identical audit (set MOJOLEARN_LLVM_OBJDUMP)" >&2; exit 2; } ;;
+        metal)
+        python3 tools/ops/air_contract.py find-disassembler > /dev/null \
+            || { echo "capi_build: REFUSING: no llvm-dis for the Metal identical AIR audit (set MOJOLEARN_LLVM_DIS; brew install llvm)" >&2; exit 2; } ;;
     esac
 fi
 # The generated sources the closure imports, written before staging (lanes lm3 / lm3b, wired by wire-gen2): the
@@ -230,6 +233,16 @@ if [ "$plat" = linux ] && [ "$(uname -m)" = x86_64 ]; then
             || { echo "capi_build: REFUSING $out: above the x86-64-v3 CPU baseline ($out_dir/$name.isa.txt)"; grep -m 6 -E '^  FAIL|first' "$out_dir/$name.isa.txt"; exit 1; }
     else
         echo "capi_build: FINDING: no objdump on this box, the CPU ISA baseline of $out was NOT checked"
+    fi
+fi
+if [ "$target" = metal ]; then
+    # the Metal library embeds its AIR (the old check_gpu_embedded.py), and an identical one carries fast math off and
+    # no approximate intrinsic (tools/ops/air_contract.py, the old Apple half of the kernel audits; lane lost-mechanisms)
+    python3 tools/ops/air_contract.py embedded "$out" \
+        || { echo "capi_build: REFUSING $out: no Metal kernel in it"; exit 1; }
+    if [ "$mode" = identical ]; then
+        python3 tools/ops/air_contract.py audit --defines="$flags" "$out" > "$out_dir/$name.air.json" \
+            || { echo "capi_build: REFUSING $out: identical AIR not clean (tools/ops/air_contract.py; $out_dir/$name.air.json)"; exit 1; }
     fi
 fi
 if [ "$plat" = darwin ]; then
