@@ -580,6 +580,14 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 
 ## 4. Releases
 
+### No release without CPU and GPU working (Andrew, 2026-12-09)
+
+Andrew's words: "WE DO NOT DO A RELEASE if gpu is refused. WE MUST ABSOLUTELY get cpu and gpu working. ABSOLUTELY NO
+RELEASE WITHOUT CPU AND GPU working." A user's request for the CPU or for the GPU is served on every supported
+install; a refusal of either where the old package served it is a defect to fix before the compile round, never a
+"decided design" and never a decision to put to Andrew. And: "do everything everything everything before compiling":
+every owed lane, audit, leftover and restore lands in the integration branch first; then one compile, then one fix wave.
+
 ### No maintained documentation of verify success or failure (Andrew, 2026-12-04)
 
 - We run the checks. We maintain NO documentation of whether they passed or failed: no summary, README, status
