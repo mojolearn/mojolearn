@@ -104,11 +104,11 @@
          "outputs": [
            {"name": "values", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "shape_block": "FAMILY+1", "doc": "A random permutation of range(x), int64, of shape (x,) (laid out by the core from the extents block FAMILY+1)."}
          ]},
-        {"name": "state_dict", "op": "TRANSFORM", "query": 10, "inputs": [], "python_answer": {"form": "scalar_dict"},
+        {"name": "state_dict", "op": "TRANSFORM", "query": 10, "inputs": [], "python_answer": {"form": "dict_of"},
          "outputs": [
-           {"name": "seed", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "The seed (its 64 bits as an int64)."},
-           {"name": "stream", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The stream id."},
-           {"name": "counter", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "doc": "The number of calls made on the stream."}
+           {"name": "seed", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "rank": 0, "doc": "The seed (its 64 bits as an int64)."},
+           {"name": "stream", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "rank": 0, "doc": "The stream id."},
+           {"name": "counter", "kind": "data", "dtype": "I64", "block": "FAMILY+5", "rank": 0, "doc": "The number of calls made on the stream."}
          ],
          "note": "Python returns {'seed', 'stream', 'counter'}: the C form is a RESULT of the same three fields (one element each); load_state_dict takes them back as a dict."},
         {"name": "load_state_dict", "op": "TRANSFORM", "query": 11, "inputs": [], "python_positional": ["state"], "python_answer": {"form": "none"},

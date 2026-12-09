@@ -4194,12 +4194,8 @@ def _contain(value, container, item_types=(), rows=False, keys=None):
 # which every caller already reached.)
 
 
-def _scalar_dict(result):
-    """A method's RESULT as Python's dict of ints, one element each (RandomStream.state_dict); layout only."""
-    items = result.items() if isinstance(result, dict) else (
-        result._asdict().items() if hasattr(result, "_asdict") else vars(result).items())
-    return {k: int(v.reshape(-1)[0] if hasattr(v, "reshape") else (v[0] if isinstance(v, (list, tuple)) else v))
-            for k, v in items}
+# (Deleted, lane thin4-core D1 f: `_scalar_dict`; RandomStream.state_dict's outputs are declared "rank": 0, so the core
+# answers each as a scalar, and the answer form is "dict_of".)
 
 
 def _shaped(result, values, shape, xshape=None, key=None):
@@ -4283,14 +4279,9 @@ def _wp_node(path, data):
     return node
 
 
-def _ordered_answer(value, order, extra):
-    """Lane wiring-rows (parity-main G08 W4: the schedules' config()): the dict Python answered, its keys in `order`:
-    each the call's field of that name as the core answered it, or the object's own value in `extra` (the class's
-    kind, the construction's device). Lane runtime-decisions: the scalar reading and the negative-is-None mapping are
-    the core's (an output's "rank": 0 and "none_negative"). Layout only: one pass over the few keys."""
-    fields = value if isinstance(value, dict) else (
-        value._asdict() if hasattr(value, "_asdict") else vars(value))
-    return {key: (extra[key] if key in extra else fields[key]) for key in order}  # the config's keys (six), never data
+# (Deleted, lane thin4-core D1 f: `_ordered_answer`, the schedules' config() keys in Python's order with kind and
+# device from the object. The core answers "kind" (the class's constant) and "device" (the construction's value) as
+# outputs of the call ("given", core/member_host_door.mojo `_given_field`), every field in its order: "dict_of".)
 
 
 def _split_by(flat, lengths, minus=0, ends=False):

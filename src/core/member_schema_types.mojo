@@ -1337,6 +1337,15 @@ struct SchemaMethod(Copyable, Movable):
     # method's item dtype (MEMBER_U8 4 for "x_dtype" U8, MEMBER_I64 3 for I64); its X may come as an ARRAY LIST (the
     # array block's entries named "X", one per item), joined by the core with y their lengths. 0 none: one compare
     var ragged_x: Int
+    # lane thin4-core (D1 f; was python_capi `_ordered_answer`, the schedules' config()): the RESULT outputs the core
+    # answers from what it was GIVEN, not from an export block (an output's "given": {"text": <the class's constant>}
+    # or {"param": <a construction parameter's value as given, None when not given>}), at their place among the
+    # outputs, so a dict answer is the fields in the core's order. Aligned lists, one entry per such output: its
+    # output index, the parameter's name ("" a constant), the constant's text. Empty for every other method: a
+    # RESULT call pays one length test
+    var out_given_at: List[Int]
+    var out_given_param: List[String]
+    var out_given_text: List[String]
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1434,6 +1443,9 @@ struct SchemaMethod(Copyable, Movable):
         self.out_text_bool = 0
         self.x_vector = 0
         self.ragged_x = 0
+        self.out_given_at = List[Int]()
+        self.out_given_param = List[String]()
+        self.out_given_text = List[String]()
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")

@@ -288,7 +288,11 @@ METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
                       "kinds", "dst", "absent_is_none",
                       # lane parity-wiring round 2 (manifest only; plan.container_of): the output's container
                       # (Session.shape a tuple of ints, Session.learning_rates a list of floats: parity-main G02 W6)
-                      "container", "item_types", "container_rows"}
+                      "container", "item_types", "container_rows",
+                      # lane thin4-core (D1 f; was python_capi `_ordered_answer`): a RESULT data output the core answers
+                      # from what it was given, not an export block: {"text": <the class's constant>} or {"param": <a
+                      # construction parameter, its value as given>} (SchemaMethod.out_given_at / _param / _text)
+                      "given"}
 #: (W2-GEN, audit-p3-n-sigspec G2 / audit-p3-f3b SN4: "C64" a complex64 output, MOJOLEARN_DTYPE_C64 11)
 OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels", "C64")
 #: THE ONE DTYPE TABLE (audit-p3-n-prophet; MOJOLEARN_DTYPE_* == MEMBER_*): the code of each dtype name the generators
@@ -832,11 +836,12 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # (first, second) pairs ("<j>.0" / "<j>.1", "@nesting"); every "iterated" window method states it
                "pairs"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
-PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
+PYTHON_ANSWERS = ("self", "none", "shaped",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
-                  # G02 W7 admit methods), an array's elements as a list, a one-element answer's element (G10 W3),
-                  # a flat answer cut by its lengths into a tuple of tuples (G05 W3 butina_clustering)
-                  "dict_of", "list", "namespace", "scalar", "tuple_of_tuples",
+                  # G02 W7 admit methods), an array's elements as a list. (Lane thin4-core D1 c / f: "scalar" (an
+                  # output's "rank": 0), "tuple_of_tuples" (the core's list form) and "scalar_dict" (outputs of
+                  # "rank": 0 with "dict_of") are gone: the core answers each)
+                  "dict_of", "list", "namespace",
                   # the named attribute after the call (G11 W6: a decode session's sync_state returns its state)
                   "attribute",
                   # lane wiring-rows (G12 W8): WaveletPacket's node object(s) (path, node_name, level, data) from the
@@ -3097,9 +3102,9 @@ def check_wave1_method(e, m, w):
         pa = m["python_answer"]
         if (not isinstance(pa, dict) or pa.get("form") not in PYTHON_ANSWERS
                 or (pa.get("form") == "shaped") != ("values" in pa and "shape" in pa)
-                or (pa.get("form") == "tuple_of_tuples") != ("values" in pa and "lengths" in pa)
-                or ("values" in pa and pa.get("form") not in ("shaped", "tuple_of_tuples", "dict_of", "attribute",
-                                                              "node", "nodes", "steps"))
+                or "lengths" in pa
+                or ("values" in pa and pa.get("form") not in ("shaped", "dict_of", "attribute", "node", "nodes",
+                                                              "steps"))
                 # lane old-python-core r2 F3: "steps" names its two outputs (index, values) and its three params
                 # (start, count, depth); nothing else
                 or (pa.get("form") == "steps" and (
@@ -3119,12 +3124,8 @@ def check_wave1_method(e, m, w):
                     [q.get("name") for q in m.get("params", []) if isinstance(q, dict)])
                 or ("keyed" in pa and (pa.get("form") != "dict_of" or not isinstance(pa["keyed"], dict)
                                        or set(pa["keyed"]) != {"output", "keys"}))
-                # lane wiring-rows (parity-main G08 W4, config()): "order" the dict's keys in Python's order, each an
-                # output of the method or an attribute / param of the estimator (read from the object: the schedules'
-                # kind and device); "none_negative" the outputs whose negative word is Python's None (total_steps -1)
-                or ("order" in pa and (pa.get("form") != "dict_of" or not isinstance(pa["order"], list) or not set(
-                    pa["order"]) <= {o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)} | {
-                    a.get("name") for a in e.get("attributes", []) + e.get("params", []) if isinstance(a, dict)}))
+                # (lane thin4-core D1 f: "order" is gone: the schedules' config() answers kind and device as the
+                # core's own outputs ("given"), in the outputs' order)
                 # (lane runtime-decisions: python_answer's "none_negative" is gone: the output's own "none_negative",
                 # answered as None by the core)
                 # lane leftovers-b (parity-main G15 W4): "key" on a shaped answer: Python's (y, key) pair, key the dict
@@ -3133,11 +3134,10 @@ def check_wave1_method(e, m, w):
                 or ("key" in pa and (pa.get("form") != "shaped" or not isinstance(pa["key"], list) or not pa["key"]
                                      or not set(pa["key"]) <= {o.get("name") for o in m.get("outputs", [])
                                                                if isinstance(o, dict)}))
-                or not set(pa) <= {"form", "values", "shape", "lengths", "params_as", "when_param", "keyed", "order",
+                or not set(pa) <= {"form", "values", "shape", "params_as", "when_param", "keyed",
                                    "key", "index", "start", "count", "depth"}):
-            problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
-                       "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>}, {\"form\": "
-                       "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>} or {\"form\": \"steps\", "
+            problem(w, "python_answer is {\"form\": self | none | dict_of | list | namespace}, "
+                       "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": \"steps\", "
                        "\"values\": <output>, \"index\": <output>, \"start\": <param>, \"count\": <param>, "
                        "\"depth\": <param>}")
     for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows"):
@@ -3360,7 +3360,15 @@ def check_method_outputs(e, m, w, params):
             problem(wo, "the second output is written in a dtype (F32 / F64 / I32 / I64), not the fit's labels")
         if o.get("role", "values") not in ROLES:
             problem(wo, "role %r (%s)" % (o.get("role"), " | ".join(ROLES)))
-        if (kind == "data") != ("block" in o):
+        if "given" in o:
+            # lane thin4-core (D1 f): answered by the core from the class's constant or a construction parameter
+            gv = o["given"]
+            params = [q.get("name") for q in e.get("params", []) if isinstance(q, dict)]
+            if (kind != "data" or "block" in o or not isinstance(gv, dict) or len(gv) != 1
+                    or not (isinstance(gv.get("text"), str) or gv.get("param") in params)):
+                problem(wo, "given is {\"text\": <a constant>} or {\"param\": <a construction parameter>}, on a data "
+                            "output with no block (lane thin4-core)")
+        elif (kind == "data") != ("block" in o):
             problem(wo, "a data output names its export \"block\" (\"NAME\" / \"NAME+k\"), and only it")
         elif "block" in o:
             try:
@@ -5380,6 +5388,13 @@ def method_pass3_lines(e, m, k, texts):
     # (1 x total) and makes y their lengths (SchemaMethod.ragged_x: the item dtype's MEMBER_* code, 0 none)
     if m.get("ragged") == {"X": "y"} and m.get("x_dtype") in ("U8", "I64"):
         out.append("    m%d.ragged_x = %d" % (k, 4 if m["x_dtype"] == "U8" else 3))  # MEMBER_U8 4, MEMBER_I64 3
+    # lane thin4-core (D1 f; was python_capi `_ordered_answer`): the outputs the core answers from what it was given
+    # (the class's constant text, or a construction parameter's value), at their place among the outputs
+    for j, o in enumerate(m.get("outputs") or []):
+        if isinstance(o, dict) and isinstance(o.get("given"), dict):
+            out.append("    m%d.out_given_at.append(%d)" % (k, j))
+            out.append("    m%d.out_given_param.append(String(%s))" % (k, mojo_str(o["given"].get("param", ""))))
+            out.append("    m%d.out_given_text.append(String(%s))" % (k, mojo_str(o["given"].get("text", ""))))
     # lane runtime-decisions (an output's "none_negative"): the integer fields the core answers as None when negative
     none_neg = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
                    and o.get("none_negative"))

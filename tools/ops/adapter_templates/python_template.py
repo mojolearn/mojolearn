@@ -1517,8 +1517,8 @@ def method_lines(e, m):
     if pa and pa.get("form") in ("self", "none"):
         pre.append("        %s" % call)
         call = "self" if pa["form"] == "self" else "None"
-    elif pa and pa.get("form") == "scalar_dict":
-        call = "_scalar_dict(%s)" % call
+    # (Deleted, lane thin4-core D1 f: "scalar_dict", RandomStream.state_dict's outputs are "rank": 0 and its answer
+    # "dict_of")
     elif pa and pa.get("form") == "shaped":
         # lane leftovers-b (parity-main G15 W4): an X given in another rank (x_lead_rows / x_any_rank) answers in X's
         # shape; "key" makes Python's (y, key) pair (Generator.dropout). Layout only
@@ -1538,15 +1538,8 @@ def method_lines(e, m):
         # lane wiring-rows (parity-main G12 W8): WaveletPacket's node object(s) from the RESULT's path field(s) and
         # the values output (origin/main's `_Node`: path, node_name, level, data); layout only
         call = "_answer_form(%s, %r, %r)" % (call, pa["form"], pa["values"])
-    elif pa and pa.get("form") == "dict_of" and isinstance(pa.get("order"), list):
-        # lane runtime-decisions (the schedules' config(); the "order" branch below was the admit path's only, so a
-        # RESULT method's config() lost kind and device): the RESULT's fields as the core answers them (one-element
-        # fields at rank 0, a negative "none_negative" field as None) in Python's key order, a key that is no output of
-        # the call the object's own attribute (the class value kind, the construction's device); layout only
-        outs = {o.get("name") for o in m.get("outputs", [])}
-        extra = [k for k in pa["order"] if k not in outs]
-        call = "_ordered_answer(%s, %r, {%s})" % (
-            call, tuple(pa["order"]), ", ".join("%r: self.%s" % (k, k) for k in extra))
+    # (Deleted, lane thin4-core D1 f: the "order" branch, `_ordered_answer`; the schedules' config() answers "kind" and
+    # "device" as the core's own outputs ("given"), every field in the core's order: "dict_of" below)
     elif pa and pa.get("form") in ("dict_of", "list", "namespace"):
         # lane wiring-core: the RESULT's fields as a dict / namespace, an array as a list (lane thin4-core D1 c: "scalar"
         # and "tuple_of_tuples" deleted: the schema's rank-0 output and the core's list form answer them)
@@ -1911,14 +1904,8 @@ def block_method_lines(e, m):
             # lane wiring-core (parity-main G08 W5): the estimator's own get_params() under that key (SCVI.get_state's
             # init_params, which set_state reads back); the adapter's own record, nothing computed
             call = "dict(%s, **{%r: self.get_params(deep=False)})" % (call, pa["params_as"])
-        if isinstance(pa.get("order"), list):
-            # lane wiring-rows (parity-main G08 W4): the dict's keys in Python's order, a key that is no output of the
-            # call read from the object (kind: the class value attribute; device: the construction's). Lane
-            # runtime-decisions: None for a negative word is the core's (an output's "none_negative"); layout only
-            outs = {o.get("name") for o in m.get("outputs", [])}
-            extra = [k for k in pa["order"] if k not in outs]
-            call = "_ordered_answer(%s, %r, {%s})" % (
-                call, tuple(pa["order"]), ", ".join("%r: self.%s" % (k, k) for k in extra))
+        # (Deleted, lane thin4-core D1 f: the "order" form, `_ordered_answer`: the core answers the keys it was given,
+        # schema output "given", in its order)
     if pa and pa.get("form") == "torch":
         # lane old-python-core r2 F4 (old bindings/mojolearn/importers/_program.py:62, ImportedProgram.run_torch):
         # PyTorch tensors in (the variadic array list; a host tensor is lent through its detached view), the outputs as
@@ -2516,9 +2503,9 @@ def estimators_py(plans):
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
-            "                       _held_of, _Contained, _contain, _scalar_dict, _shaped,",
+            "                       _held_of, _Contained, _contain, _shaped,",
             # lane wiring-core: a method's Python answer forms
-            "                       _answer_form, _ordered_answer, _kw_given, _is_vector, _row_of,",
+            "                       _answer_form, _kw_given, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
             "                       _structured_y, _SplitFields, _lead_rows, _keyed,",
             # lane old-python-core r2 F3: python_answer "steps" (a lazy iterator of (step, item))

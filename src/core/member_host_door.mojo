@@ -122,6 +122,7 @@ from core.member_result import member_result_list_dsts_ready  # lane thin3-core:
 from core.member_result import member_result_text_value  # lane thin2-core (row 32): a U8 output's text form
 from core.member_result import member_result_text_join  # lane thin3-core: a TEXT output's values joined
 from core.member_abi import MEMBER_BOOL  # lane thin2-core (row 32): a "bool" U8 output's dtype
+from core.member_schema_types import SCHEMA_VALUE_FLOAT  # lane thin4-core (D1 f): a given float parameter's field
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
@@ -1939,9 +1940,9 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
             continue
         # the labels of THIS fit (kept, not yet in the record) when it encoded some (lane core-labels-out)
         if kept.labels_set:
-            _result_exports(plan, kept.labels, call.state, method, result)
+            _result_exports(plan, kept.labels, call.state, method, result, record)
         else:
-            _result_exports(plan, record.labels, call.state, method, result)
+            _result_exports(plan, record.labels, call.state, method, result, record)
         return
 
 
@@ -2493,7 +2494,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     call.result_sink = 0  # audit-misc (sparse2 D): set above for a sparse X only; never left naming `result`
     _ = len(options)  # read by the member through call.params
     if wants_result:
-        _result_exports(plan, record.labels, call.state, e.methods[m], result)
+        _result_exports(plan, record.labels, call.state, e.methods[m], result, record)
 
 
 def _drop_absent(method: SchemaMethod, mut result: List[ResultArray]):
@@ -2590,8 +2591,57 @@ def _method_text_forms(method: SchemaMethod, mut result: List[ResultArray]) rais
                 result[f] = joined^
 
 
+def _given_field(record: MemberSchemaRecord, method: SchemaMethod, k: Int, mut result: List[ResultArray]) raises:
+    """Output `k` of `method` when it is one the core answers from what it was GIVEN (SchemaMethod.out_given_*; lane
+    thin4-core, D1 f, was python_capi `_ordered_answer`: a schedule's config() "kind" and "device"): the class's
+    constant as a rank-0 TEXT, or the construction parameter's value as given (a text TEXT, an int int64, a float
+    float64, a bool BOOL; not given, or None: Python's None), appended in the output's place. Nothing for an output
+    without such an entry. Once per RESULT call of such a method (a few names compared)."""
+    for g in range(len(method.out_given_at)):  # small-loop(the method's given outputs: one or two)
+        if method.out_given_at[g] != k:
+            continue
+        var name = method.out_names[k].copy()
+        if method.out_given_param[g].byte_length() == 0:
+            result.append(_text_field(name^, method.out_given_text[g]))
+            return
+        for v in range(len(record.keys)):  # small-loop(the state's named values, once per such output)
+            if record.keys[v] != method.out_given_param[g]:
+                continue
+            ref given = record.values[v]
+            if given.kind == SCHEMA_VALUE_TEXT:
+                result.append(_text_field(name^, given.text))
+                return
+            if given.kind == SCHEMA_VALUE_INT or given.kind == SCHEMA_VALUE_BOOL:
+                var bytes = List[UInt8](length=8, fill=UInt8(0))
+                MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = given.integer
+                if given.kind == SCHEMA_VALUE_BOOL:
+                    bytes.resize(1, UInt8(0))
+                    bytes[0] = UInt8(1) if given.integer != 0 else UInt8(0)
+                result.append(ResultArray(name^, MEMBER_BOOL if given.kind == SCHEMA_VALUE_BOOL else MEMBER_I64, 0, 1,
+                                          0, bytes^))
+                return
+            if given.kind == SCHEMA_VALUE_FLOAT:
+                var bytes = List[UInt8](length=8, fill=UInt8(0))
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = given.number
+                result.append(ResultArray(name^, MEMBER_F64, 0, 1, 0, bytes^))
+                return
+            break
+        result.append(ResultArray(name^, MEMBER_NONE, 0, 0, 0, List[UInt8]()))  # not given, or None: Python's None
+        return
+
+
+def _text_field(var name: String, text: String) -> ResultArray:
+    """A rank-0 TEXT field of one value (its UTF-8 bytes and a NUL)."""
+    var span = text.as_bytes()
+    var bytes = List[UInt8](capacity=len(span) + 1)
+    for b in range(len(span)):  # small-loop(the bytes of one short text)
+        bytes.append(span[b])
+    bytes.append(UInt8(0))
+    return ResultArray(name^, SCHEMA_DTYPE_TEXT, 0, 1, 0, bytes^)
+
+
 def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, method: SchemaMethod,
-                    mut result: List[ResultArray]) raises:
+                    mut result: List[ResultArray], record: MemberSchemaRecord) raises:
     """A RESULT method's data-sized outputs (spec 2.6): each `out_blocks[k]` export block copied ONCE into a
     `ResultArray` named `out_names[k]` (core/member_result.mojo). An output the member has not for this state (it
     answers `call.block` < 0: MCMC's sites a target lacks, lane N-MIXBAYES R1-E) is left out; a rank -2 output's rank
@@ -2613,6 +2663,8 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
                     start = b + 1
     for k in range(len(method.out_blocks)):  # small-loop(the arrays of one result: a handful)
         if method.out_blocks[k] < 0:
+            if len(method.out_given_at) > 0:
+                _given_field(record, method, k, result)  # lane thin4-core (D1 f): an output the core was GIVEN
             continue
         if k < len(method.out_kinds) and method.out_kinds[k] == SCHEMA_OUT_STATE:
             # lane rt-seq: a STATE output's block is the member's [kind, member handle] pair, minted and written as
