@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: Apache-2.0
+"""GradientBoosting's constructor refusals that no current check holds (lane checks-a, 2026-12-09; suite module, no
+`main`: checks/native_tests/parity_a_gbdt_check.mojo runs it). From the old package's tests at e8b04101e1^:
+bindings/mojolearn/tests/test_min_split_gain.py (`test_bad_gain_rejected`, `test_symmetric_gain_rejected`,
+`test_finite_nonnegative_gain_accepted`), test_min_child_hessian.py (`test_invalid_child_hessian_rejected`,
+`test_symmetric_policy_refuses_enabled_guard`, `test_first_order_weights_are_not_exposed_as_hessians`,
+`test_unaudited_objective_curvature_refused`, `test_supported_curvature_profiles`), test_gbdt_feature_fraction.py
+(`test_invalid_fraction_refused`, `test_enabled_fraction_refuses_categorical_paths`,
+`test_default_does_not_disable_existing_categorical_options`) and test_gbdt_catboost_defaults.py
+(`test_default_bayesian_refuses_subsample_in_catboost_words`).
+
+The entry is gbdt/gbdt_schema.mojo `gbdt_store`, THE constructor check (rules R1-R36) the C interface runs for
+GradientBoosting and its adapters, over the learner's values in schema order (`_learner_defaults`, the old
+`GradientBoosting.__init__` defaults: loss RMSE, grow_policy None = SymmetricTree, score None). Each case changes the
+defaults in one or two places; the expected words are the old tests' (the refusal's name and reason; the class word
+is the adapter's mapping, not checked here: plan 6b lists the core texts that lost "ValueError:").
+
+    0      the defaults are admitted (the control)
+    1-3    min_split_gain -1, inf, NaN: "min_split_gain must be finite and nonnegative or None"
+    4      min_split_gain 0.5 under the default SymmetricTree: "only supported for Depthwise and Lossguide"
+    5      min_split_gain 0.5 under Depthwise: admitted
+    6-9    min_child_hessian -1, inf, NaN, 1e39 (above Float32.MAX_FINITE): "min_child_hessian must be finite
+           nonnegative and <= Float32.MAX_FINITE or None"
+    10     min_child_hessian 1 under SymmetricTree: "requires Depthwise or Lossguide"
+    11     min_child_hessian 1 under Depthwise with the default score (Cosine): "requires NewtonL2 or NewtonCosine"
+    12     min_child_hessian 1 under Depthwise, NewtonL2, loss MAE: "supports RMSE, Logloss, CrossEntropy, lambdarank
+           and rank_xendcg"
+    13, 14 min_child_hessian 1 under Depthwise / NewtonL2 / RMSE and Lossguide / NewtonCosine / Logloss: admitted
+    15-18  feature_fraction 0, -0.5, 1.5, NaN: "feature_fraction must be finite and in (0, 1]"
+    19     feature_fraction 0.5 with cat_features [0]: "NotImplementedError: mojolearn: feature_fraction < 1 requires
+           numeric features"
+    20     the default feature_fraction 1.0 with cat_features [0]: admitted
+    21     subsample 0.5 under the default (Bayesian, defaulted): "the default bootstrap_type='Bayesian'" ... "does not
+           support subsample" (CatBoost's words, bootstrap_options.h:18)
+
+Every case builds its own values: independent units across the host cores (`check_cases`).
+"""
+from std.math import inf, nan
+from checks.native_tests.testsuite_cases import check_cases, require
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
+from gbdt.gbdt_schema import (
+    gbdt_store, _learner_defaults, _LOSS, _SUBSAMPLE, _CAT, _SCORE, _GROW, _GAIN, _HESSIAN, _FRACTION,
+)
+
+comptime PARITY_GBDT_CASES = 22
+
+
+def _f(x: Float64) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_FLOAT, x, String(""))
+
+
+def _t(s: String) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, s.copy())
+
+
+def _first_column() -> SchemaValue:
+    var v = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
+    v.numbers.append(0.0)
+    return v^
+
+
+def _bad(i: Int) -> Float64:
+    """-1, inf, NaN, then 1e39 (above Float32.MAX_FINITE)."""
+    if i == 0:
+        return -1.0
+    if i == 1:
+        return inf[DType.float64]()
+    if i == 2:
+        return nan[DType.float64]()
+    return 1e39
+
+
+def _bad_fraction(i: Int) -> Float64:
+    if i == 0:
+        return 0.0
+    if i == 1:
+        return -0.5
+    if i == 2:
+        return 1.5
+    return nan[DType.float64]()
+
+
+def _refusal(v: List[SchemaValue]) -> String:
+    """The store's refusal, "" when it admits the values."""
+    try:
+        gbdt_store(v)
+    except problem:
+        return String(problem)
+    return String("")
+
+
+def store_case(unit: Int) raises:
+    var v = _learner_defaults()
+    var want = String("")
+    if unit == 0:
+        pass
+    elif unit <= 3:
+        v[_GAIN] = _f(_bad(unit - 1))
+        want = String("min_split_gain must be finite and nonnegative or None")
+    elif unit == 4:
+        v[_GAIN] = _f(0.5)
+        want = String("min_split_gain is only supported for Depthwise and Lossguide")
+    elif unit == 5:
+        v[_GAIN] = _f(0.5)
+        v[_GROW] = _t("Depthwise")
+    elif unit <= 9:
+        v[_HESSIAN] = _f(_bad(unit - 6))
+        want = String("min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None")
+    elif unit == 10:
+        v[_HESSIAN] = _f(1.0)
+        want = String("min_child_hessian requires Depthwise or Lossguide")
+    elif unit == 11:
+        v[_HESSIAN] = _f(1.0)
+        v[_GROW] = _t("Depthwise")
+        want = String("min_child_hessian requires NewtonL2 or NewtonCosine")
+    elif unit == 12:
+        v[_HESSIAN] = _f(1.0)
+        v[_GROW] = _t("Depthwise")
+        v[_SCORE] = _t("NewtonL2")
+        v[_LOSS] = _t("MAE")
+        want = String("min_child_hessian supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")
+    elif unit == 13:
+        v[_HESSIAN] = _f(1.0)
+        v[_GROW] = _t("Depthwise")
+        v[_SCORE] = _t("NewtonL2")
+    elif unit == 14:
+        v[_HESSIAN] = _f(1.0)
+        v[_GROW] = _t("Lossguide")
+        v[_SCORE] = _t("NewtonCosine")
+        v[_LOSS] = _t("Logloss")
+    elif unit <= 18:
+        v[_FRACTION] = _f(_bad_fraction(unit - 15))
+        want = String("feature_fraction must be finite and in (0, 1]")
+    elif unit == 19:
+        v[_FRACTION] = _f(0.5)
+        v[_CAT] = _first_column()
+        want = String("NotImplementedError: mojolearn: feature_fraction < 1 requires numeric features")
+    elif unit == 20:
+        v[_CAT] = _first_column()
+    else:
+        v[_SUBSAMPLE] = _f(0.5)
+        want = String("the default bootstrap_type='Bayesian'")
+    var said = _refusal(v)
+    if want.byte_length() == 0:
+        require(said.byte_length() == 0, "case " + String(unit) + ": admitted values were refused: " + said)
+    else:
+        require(want in said, "case " + String(unit) + ": expected the words '" + want + "', got '" + said + "'")
+        if unit == 21:
+            require("does not support subsample" in said, "case 21: the refusal does not name subsample: " + said)
+
+
+def check_gbdt_store_refusals() raises:
+    check_cases("parity_a_gbdt store", PARITY_GBDT_CASES, store_case)
+
+
+def run_checks() raises:
+    check_gbdt_store_refusals()
