@@ -946,7 +946,7 @@
           "op": "FIT",
           "inputs": [
             "X:F32[n,d]",
-            "y:F32[n]",
+            "y:F32[n,t]",
             "sample_weight:F32[n]?"
           ],
           "output": "self"
@@ -957,14 +957,14 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n]"
+          "output": "F32[n,t]"
         },
         {
           "name": "score",
           "op": "SCORE",
           "inputs": [
             "X:F32[n,d]",
-            "y:F32[n]",
+            "y:F32[n,t]",
             "sample_weight:F32[n]?"
           ],
           "output": "F64",

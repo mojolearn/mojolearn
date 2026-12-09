@@ -33,6 +33,8 @@ struct RsfObjective(ObjectiveLike):
     comptime BinT = ClassificationBin
     # `ObjectiveLike.labels_are_planes` (lane trees-multioutput): a time-slot code is its class plane.
     comptime labels_are_planes = True
+    # `ObjectiveLike.leaf_reads_self` (lane trees-multi2): the static leaf.
+    comptime leaf_reads_self = False
 
     var inner: _RsfCls
 
@@ -154,3 +156,16 @@ struct RsfObjective(ObjectiveLike):
     ):
         """The classification leaf (the class shares); the curves follow from them (survx/rsf_body.mojo F4)."""
         _RsfCls.SetLeafVector(shist, nclasses, out_ptr, scales)
+
+    @always_inline
+    def SetLeafVectorOwn[
+        ho: MutOrigin, aspace: AddressSpace, oo: MutOrigin, os: AddressSpace, //
+    ](
+        self,
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        nclasses: Int32,
+        out_ptr: MutPointer[Scalar[Self.DataT], oo, address_space=os],
+        scales: BinScales,
+    ):
+        """`ObjectiveLike.SetLeafVectorOwn` (lane trees-multi2): never reached (`leaf_reads_self` is False)."""
+        Self.SetLeafVector(shist, nclasses, out_ptr, scales)

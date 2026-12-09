@@ -340,3 +340,160 @@ def rf_oob_score_kernel(
         words.unsafe_store(4, SF64_ZERO)
     else:
         words.unsafe_store(4, sf64_sub(SF64_ONE, sf64_div(num, den)))
+
+
+# ------------------------------------------- multi-output (lane trees-multi2) --
+# scikit-learn's multi-output forests (`BaseForest._set_oob_score_and_attributes`): the classifier's oob_score_ is
+# accuracy_score(y, argmax over each output's classes), on a multilabel-indicator y the SUBSET accuracy (the member
+# refuses a multiclass-multioutput y first, in scikit-learn's words); the regressor's is r2_score(y, oob_prediction_)
+# with multioutput='uniform_average', the mean over outputs of each output's R^2. Ours scores the valid rows (a row
+# some tree left out) as the single-output epilogue does; the walk and the averaged predictions are that pass's.
+
+
+def rf_oob_multi_clf_stats_kernel(
+    acc: MutPointer[UInt64, MutAnyOrigin],
+    counts: MutPointer[Int32, MutAnyOrigin],
+    codes: MutPointer[Int32, MutAnyOrigin],
+    n_rows: Int32,
+    n_outputs: Int32,
+    stride: Int32,
+    stats: MutPointer[Int32, MutAnyOrigin],
+):
+    """stats[0] += valid rows, stats[1] += valid rows whose every output's argmax (strict `>` from class 0 over that
+    output's `stride` planes, `rf_oob_clf_stats_kernel`'s rule and NaN handling) equals its code (`codes` rows x
+    n_outputs int32). Per-thread integer counts, one atomic each: order-free, exact."""
+    var r = _gthread()
+    var step = Int(grid_dim.x) * Int(block_dim.x)
+    var no = Int(n_outputs)
+    var k = Int(stride)
+    var width = no * k
+    var valid = Int32(0)
+    var correct = Int32(0)
+    while r < Int(n_rows):
+        if counts.unsafe_load(r) > Int32(0):
+            valid += 1
+            var all_right = True
+            for o in range(no):  # small-loop(the outputs of one row)
+                var base = r * width + o * k
+                var best = 0
+                var best_p = acc.unsafe_load(base)
+                for c in range(1, k):  # small-loop(one output's classes)
+                    var p = acc.unsafe_load(base + c)
+                    if not sf64_is_nan(p) and not sf64_is_nan(best_p) and sf64_gt(p, best_p):
+                        best_p = p
+                        best = c
+                if Int(codes.unsafe_load(r * no + o)) != best:
+                    all_right = False
+            if all_right:
+                correct += 1
+        r += step
+    if valid != Int32(0):
+        _ = Atomic.fetch_add(stats, valid)
+    if correct != Int32(0):
+        _ = Atomic.fetch_add(stats + 1, correct)
+
+
+def rf_oob_multi_transpose_kernel(
+    src: MutPointer[UInt64, MutAnyOrigin],
+    dst: MutPointer[UInt64, MutAnyOrigin],
+    n_rows: Int32,
+    n_outputs: Int32,
+    stride: Int32,
+):
+    """One thread a word: the averaged votes rows x (outputs x classes), output-major within a row (the leaf
+    layout), into scikit-learn's oob_decision_function_ order rows x (classes x outputs) (its (n, max_classes,
+    n_outputs) array in C order). A copy of words: no arithmetic."""
+    var i = _gthread()
+    var no = Int(n_outputs)
+    var k = Int(stride)
+    var width = no * k
+    if i >= Int(n_rows) * width:
+        return
+    var r = i // width
+    var rem = i - r * width
+    var o = rem // k
+    var c = rem - o * k
+    dst.unsafe_store(r * width + c * no + o, src.unsafe_load(i))
+
+
+def rf_oob_multi_reg_ysum_kernel(
+    counts: MutPointer[Int32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    n_rows: Int32,
+    y_stride: Int32,
+    part: MutPointer[Int64, MutAnyOrigin],
+    stats: MutPointer[Int32, MutAnyOrigin],
+    flags: MutPointer[Int32, MutAnyOrigin],
+):
+    """`rf_oob_reg_ysum_kernel` over one output's targets, row r's at `y[r * y_stride]` (the multi-output regressor's
+    row-major targets, the output's first word at `y`)."""
+    var t = _gthread()
+    var row = part + t * E64_LIMBS
+    for k in range(E64_LIMBS):
+        row[unsafe_offset=k] = 0
+    var valid = Int32(0)
+    var i = t
+    var s = Int(y_stride)
+    while i < Int(n_rows):
+        if counts.unsafe_load(i) > Int32(0):
+            e64_add(row, sf64_from_f32(y.unsafe_load(i * s)), flags)
+            valid += 1
+        i += E64_THREADS
+    if valid != Int32(0):
+        _ = Atomic.fetch_add(stats, valid)
+
+
+def rf_oob_multi_reg_sq_kernel(
+    acc: MutPointer[UInt64, MutAnyOrigin],
+    counts: MutPointer[Int32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    n_rows: Int32,
+    y_stride: Int32,
+    n_out: Int32,
+    output: Int32,
+    words: MutPointer[UInt64, MutAnyOrigin],
+    part_tot: MutPointer[Int64, MutAnyOrigin],
+    part_res: MutPointer[Int64, MutAnyOrigin],
+    flags: MutPointer[Int32, MutAnyOrigin],
+):
+    """`rf_oob_reg_sq_kernel` over one output: its targets at `y[r * y_stride]`, its prediction acc[r * n_out +
+    output]."""
+    var t = _gthread()
+    var rt = part_tot + t * E64_LIMBS
+    var rr = part_res + t * E64_LIMBS
+    for k in range(E64_LIMBS):
+        rt[unsafe_offset=k] = 0
+        rr[unsafe_offset=k] = 0
+    var mu = words.unsafe_load(3)
+    var no = Int(n_out)
+    var s = Int(y_stride)
+    var i = t
+    while i < Int(n_rows):
+        if counts.unsafe_load(i) > Int32(0):
+            var v = sf64_from_f32(y.unsafe_load(i * s))
+            var d = sf64_sub(v, mu)
+            e64_add(rt, sf64_mul(d, d), flags)
+            var e = sf64_sub(v, acc.unsafe_load(i * no + Int(output)))
+            e64_add(rr, sf64_mul(e, e), flags)
+        i += E64_THREADS
+
+
+def rf_oob_multi_r2_mean_kernel(
+    per_output: MutPointer[UInt64, MutAnyOrigin],
+    per_stats: MutPointer[Int32, MutAnyOrigin],
+    n_outputs: Int32,
+    words: MutPointer[UInt64, MutAnyOrigin],
+    stats: MutPointer[Int32, MutAnyOrigin],
+):
+    """scikit-learn's multioutput='uniform_average': the outputs' R^2 words (each output's OOB_WORDS block, slot 4,
+    `rf_oob_score_kernel`'s force_finite rules) summed in output order 0 .. n_outputs - 1, then divided by n_outputs,
+    each step one correctly rounded binary64 operation; NaN in any output gives NaN. The valid row count is output
+    0's (every output scores the same rows). One thread."""
+    if _gthread() != 0:
+        return
+    var no = Int(n_outputs)
+    var total = SF64_ZERO
+    for o in range(no):  # small-loop(the outputs: the fixed fold order)
+        total = sf64_add(total, per_output.unsafe_load(o * OOB_WORDS + 4))
+    words.unsafe_store(4, sf64_div(total, sf64_from_int(no)))
+    stats.unsafe_store(0, per_stats.unsafe_load(0))

@@ -66,6 +66,11 @@ from ensemble.oob_device import (
     rf_oob_append_tree_kernel,
     rf_oob_rows_kernel,
     rf_oob_score_kernel,
+    rf_oob_multi_clf_stats_kernel,
+    rf_oob_multi_transpose_kernel,
+    rf_oob_multi_reg_ysum_kernel,
+    rf_oob_multi_reg_sq_kernel,
+    rf_oob_multi_r2_mean_kernel,
 )
 from xtrees.oob import (
     E64_FLAGS,
@@ -1627,6 +1632,99 @@ def _oob_append_from_builder[
     )
 
 
+def _oob_multi_epilogue[CLASSIFIER: Bool](
+    ctx: DeviceContext,
+    mut d_acc: DeviceBuffer[DType.uint64],
+    mut d_cnt: DeviceBuffer[DType.int32],
+    mut d_words: DeviceBuffer[DType.uint64],
+    mut d_stats: DeviceBuffer[DType.int32],
+    mut d_eflags: DeviceBuffer[DType.int32],
+    n_rows: Int,
+    num_outputs: Int,
+    label_codes: Int,
+    label_stride: Int,
+) raises:
+    """THE MULTI-OUTPUT OOB SCORE (lane trees-multi2; ensemble/oob_device.mojo's multi-output kernels), all on the
+    device, ending with `d_words[4]` the score and `d_stats[0]` the valid rows as the single-output epilogue leaves
+    them.
+
+    Classifier (`num_outputs` = n_outputs x `label_stride` leaf planes; `label_codes` the int32 codes rows x
+    n_outputs): the subset accuracy of each output's first-max class over the valid rows, then `d_acc` re-laid in
+    scikit-learn's oob_decision_function_ order (rows x classes x outputs) for the download.
+
+    Regressor (`num_outputs` = n_outputs; `label_codes` the objective's [scales | targets row-major] buffer): each
+    output's R^2 over the valid rows by the single-output chain (exact binary64 limb sums: `xtrees/oob.mojo`) into its
+    own words, then their mean in output order (`rf_oob_multi_r2_mean_kernel`). The launches per output are a driver
+    loop over the outputs (model structure), each kernel parallel over the rows."""
+    if label_codes == 0:
+        raise Error("OOB score: a multi-output fit needs its per-output codes or targets")
+    comptime if CLASSIFIER:
+        var n_out = num_outputs // label_stride
+        var codes = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=label_codes)
+        ctx.enqueue_function[rf_oob_multi_clf_stats_kernel](
+            d_acc.unsafe_ptr(), d_cnt.unsafe_ptr(), codes, Int32(n_rows), Int32(n_out), Int32(label_stride),
+            d_stats.unsafe_ptr(), grid_dim=_ceildiv(n_rows, OOB_TPB), block_dim=OOB_TPB,
+        )
+        ctx.enqueue_function[rf_oob_score_kernel](
+            d_words.unsafe_ptr(), d_stats.unsafe_ptr(), d_eflags.unsafe_ptr(), Int32(1), grid_dim=1, block_dim=1,
+        )
+        var d_t = ctx.enqueue_create_buffer[DType.uint64](max(n_rows * num_outputs, 1))
+        ctx.enqueue_function[rf_oob_multi_transpose_kernel](
+            d_acc.unsafe_ptr(), d_t.unsafe_ptr(), Int32(n_rows), Int32(n_out), Int32(label_stride),
+            grid_dim=_ceildiv(max(n_rows * num_outputs, 1), OOB_TPB), block_dim=OOB_TPB,
+        )
+        ctx.enqueue_copy(dst_buf=d_acc, src_buf=d_t)
+        ctx.synchronize()
+        _ = d_t^  # past the copy above (synchronized)
+    else:
+        var n_out = num_outputs
+        var per_words = ctx.enqueue_create_buffer[DType.uint64](OOB_WORDS * n_out)
+        per_words.enqueue_fill(UInt64(0))
+        var per_stats = ctx.enqueue_create_buffer[DType.int32](OOB_STATS * n_out)
+        per_stats.enqueue_fill(Int32(0))
+        var per_flags = ctx.enqueue_create_buffer[DType.int32](E64_FLAGS * n_out)
+        per_flags.enqueue_fill(Int32(0))
+        var d_p1 = ctx.enqueue_create_buffer[DType.int64](E64_THREADS * E64_LIMBS)
+        var d_p2 = ctx.enqueue_create_buffer[DType.int64](E64_THREADS * E64_LIMBS)
+        var d_t1 = ctx.enqueue_create_buffer[DType.int64](E64_LIMBS)
+        var d_t2 = ctx.enqueue_create_buffer[DType.int64](E64_LIMBS)
+        var egrid = E64_THREADS // OOB_TPB
+        for o in range(n_out):  # driver-loop: over outputs (one output's R^2 chain each, parallel over the rows)
+            var y = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=label_codes + 4 * (n_out + o))
+            var w = per_words.unsafe_ptr() + o * OOB_WORDS
+            var s = per_stats.unsafe_ptr() + o * OOB_STATS
+            var f = per_flags.unsafe_ptr() + o * E64_FLAGS
+            ctx.enqueue_function[rf_oob_multi_reg_ysum_kernel](
+                d_cnt.unsafe_ptr(), y, Int32(n_rows), Int32(n_out), d_p1.unsafe_ptr(), s, f,
+                grid_dim=egrid, block_dim=OOB_TPB,
+            )
+            ctx.enqueue_function[limb_reduce_kernel](d_p1.unsafe_ptr(), d_t1.unsafe_ptr(), grid_dim=1, block_dim=E64_LIMBS)
+            ctx.enqueue_function[round_kernel](d_t1.unsafe_ptr(), w, Int64(0), f, grid_dim=1, block_dim=1)
+            ctx.enqueue_function[rf_oob_reg_mean_kernel](w, s, grid_dim=1, block_dim=1)
+            ctx.enqueue_function[rf_oob_multi_reg_sq_kernel](
+                d_acc.unsafe_ptr(), d_cnt.unsafe_ptr(), y, Int32(n_rows), Int32(n_out), Int32(n_out), Int32(o), w,
+                d_p1.unsafe_ptr(), d_p2.unsafe_ptr(), f, grid_dim=egrid, block_dim=OOB_TPB,
+            )
+            ctx.enqueue_function[limb_reduce_kernel](d_p1.unsafe_ptr(), d_t1.unsafe_ptr(), grid_dim=1, block_dim=E64_LIMBS)
+            ctx.enqueue_function[limb_reduce_kernel](d_p2.unsafe_ptr(), d_t2.unsafe_ptr(), grid_dim=1, block_dim=E64_LIMBS)
+            ctx.enqueue_function[round_kernel](d_t1.unsafe_ptr(), w, Int64(1), f, grid_dim=1, block_dim=1)
+            ctx.enqueue_function[round_kernel](d_t2.unsafe_ptr(), w, Int64(2), f, grid_dim=1, block_dim=1)
+            ctx.enqueue_function[rf_oob_score_kernel](w, s, f, Int32(0), grid_dim=1, block_dim=1)
+        ctx.enqueue_function[rf_oob_multi_r2_mean_kernel](
+            per_words.unsafe_ptr(), per_stats.unsafe_ptr(), Int32(n_out), d_words.unsafe_ptr(), d_stats.unsafe_ptr(),
+            grid_dim=1, block_dim=1,
+        )
+        ctx.synchronize()
+        # the queued launches above read these through raw pointers until the synchronize
+        _ = per_words^
+        _ = per_stats^
+        _ = per_flags^
+        _ = d_p1^
+        _ = d_p2^
+        _ = d_t1^
+        _ = d_t2^
+
+
 def compute_oob_score[
     O: ObjectiveLike, sabotage: Int = 0
 ](
@@ -1641,9 +1739,19 @@ def compute_oob_score[
     row_major: Bool,
     host_x_addr: Int = 0,
     notices_to_stderr: Bool = True,
+    label_codes: Int = 0,
+    label_stride: Int = 1,
 ) raises where O.DataT == DType.float32:
     """`RandomForestClassifier/Regressor._compute_oob_score`,
     `randomforest_common.pyx:695-753`.
+
+    A MULTI-OUTPUT objective (lane trees-multi2; `O.labels_are_planes` False,
+    comptime): `y` holds row indices, so the epilogue reads the per-output
+    codes (classifier, int32 rows x n_outputs at `label_codes`, `label_stride`
+    class planes an output) or targets (regressor, the objective's
+    [scales | targets] buffer at `label_codes`) instead
+    (`_compute_oob_multi_epilogue`); the walk and the averaged predictions
+    are the single-output pass's over the whole leaf row.
 
     Their loop, verbatim:
 
@@ -1756,7 +1864,13 @@ def compute_oob_score[
     var d_t1 = ctx.enqueue_create_buffer[DType.int64](max(n_tot, 1))
     var d_t2 = ctx.enqueue_create_buffer[DType.int64](max(n_tot, 1))
     log_launch_ctx(ctx, "oob_epilogue")
-    comptime if O.LabelT.is_integral():
+    comptime if not O.labels_are_planes:
+        # lane trees-multi2: the multi-output objectives (their `y` holds row indices) score against the per-output
+        # codes / targets; the words and stats end as the single-output epilogue leaves them
+        _oob_multi_epilogue[O.BinT.is_classification](
+            ctx, d_acc, d_cnt, d_words, d_stats, d_eflags, n_rows, num_outputs, label_codes, label_stride,
+        )
+    elif O.LabelT.is_integral():
         comptime clf_kernel = rf_oob_clf_stats_kernel[O.LabelT]
         ctx.enqueue_function[clf_kernel](
             d_acc.unsafe_ptr(),
@@ -1885,7 +1999,9 @@ def compute_oob_score[
         )
 
     forest.has_oob = True
-    comptime if O.LabelT.is_integral():
+    # lane trees-multi2: keyed on the bin family (the multi-output regressor's labels are int32 row indices); the same
+    # arm as before for every single-output objective (their integral labels are exactly their classification bins)
+    comptime if O.BinT.is_classification:
         # `:741-748` -- argmax over the averaged class probabilities, then
         # accuracy. `cp.argmax` keeps the FIRST maximum on a tie, which is
         # what a strict `>` from index 0 does.
@@ -3427,9 +3543,15 @@ def fit_forest_prepared[
     # if it was asked for.
     if oob_score:
         t_stage = instr.times.start()
+        # lane trees-multi2: a multi-output objective (its label word a row index, `O.labels_are_planes` False) scores
+        # against its per-output codes / targets at `label_codes`; the classifier's stride travels in the scales'
+        # `label_scale` (multi_output_objective.mojo `multi_output_scales`). 0 / 1 for every other fit (comptime).
+        var oob_stride = 1
+        comptime if not O.labels_are_planes and O.BinT.is_classification:
+            oob_stride = Int(scales.label_scale)
         compute_oob_score[O, oob_sabotage](
             ctx, forest, oob_store, sampler, x, y, n_rows, n_cols, row_major,
-            host_x_addr, notices_to_stderr,
+            host_x_addr, notices_to_stderr, label_codes, oob_stride,
         )
         instr.times.stop(ctx, "oob", t_stage)
 

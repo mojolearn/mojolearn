@@ -2187,12 +2187,22 @@ def leaf_kernel[
         var out_off = (
             node_id if scale == 1 else Int(dataset.num_outputs) * node_id
         )
-        O.SetLeafVector(
-            histogram,
-            dataset.num_outputs,
-            leaves.unsafe_offset(out_off),
-            objective.Scales(),
-        )
+        # `O.leaf_reads_self` (lane trees-multi2): the multi-output regressor's leaf reads its per-output scales from
+        # the objective; every other objective's instantiation is the static call below, unchanged (comptime).
+        comptime if O.leaf_reads_self:
+            objective.SetLeafVectorOwn(
+                histogram,
+                dataset.num_outputs,
+                leaves.unsafe_offset(out_off),
+                objective.Scales(),
+            )
+        else:
+            O.SetLeafVector(
+                histogram,
+                dataset.num_outputs,
+                leaves.unsafe_offset(out_off),
+                objective.Scales(),
+            )
 
 
 # DEVIATION 129a IS CLOSED. Until `objectives.mojo` declared

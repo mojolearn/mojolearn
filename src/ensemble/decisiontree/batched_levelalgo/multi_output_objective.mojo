@@ -57,12 +57,13 @@ unchanged.
 """
 from max.gpu import block_dim, thread_idx
 from max.gpu.memory import AddressSpace
-from ensemble.decisiontree.batched_levelalgo.bins import Bin, BinScales
+from ensemble.decisiontree.batched_levelalgo.bins import Bin, BinScales, RegressionBinLike
 from ensemble.decisiontree.batched_levelalgo.dataset import DatasetView
 from ensemble.decisiontree.batched_levelalgo.split import Split, count_left
 from ensemble.decisiontree.batched_levelalgo.objectives import (
     ObjectiveLike,
     ClassificationObjectiveFunction,
+    RegressionObjectiveFunction,
     _ftz_seam,
 )
 
@@ -83,6 +84,8 @@ struct MultiOutputClassificationObjective[
     comptime BinT = Self.B
     #: a row's label word is its original index, not a plane (module note)
     comptime labels_are_planes = False
+    #: the static leaf reads the stride from the scales (`ObjectiveLike.leaf_reads_self`, lane trees-multi2)
+    comptime leaf_reads_self = False
 
     #: one output's objective: `nclasses = stride`, the fit's criterion, min_samples_leaf, min_impurity_decrease
     var inner: ClassificationObjectiveFunction[Self.dtype, Self.label_dtype, Self.B]
@@ -272,4 +275,264 @@ struct MultiOutputClassificationObjective[
         for o in range(Int(nclasses) // stride):  # small-loop(the outputs of one leaf)
             ClassificationObjectiveFunction[Self.dtype, Self.label_dtype, Self.B].SetLeafVector(
                 shist.unsafe_offset(o * stride), Int32(stride), out_ptr.unsafe_offset(o * stride), scales
+            )
+
+    @always_inline
+    def SetLeafVectorOwn[
+        ho: MutOrigin, aspace: AddressSpace, oo: MutOrigin, os: AddressSpace, //
+    ](
+        self,
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        nclasses: Int32,
+        out_ptr: MutPointer[Scalar[Self.DataT], oo, address_space=os],
+        scales: BinScales,
+    ):
+        """`ObjectiveLike.SetLeafVectorOwn` (lane trees-multi2): never reached (`leaf_reads_self` is False)."""
+        Self.SetLeafVector(shist, nclasses, out_ptr, scales)
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# THE MULTI-OUTPUT REGRESSION SPLIT RULE (lane trees-multi2, 2026-12-09; audit trees-multioutput D)
+# ------------------------------------------------------------------------------------------------------------------
+
+
+def multi_output_reg_scales(weight_scale: Float32) -> BinScales:
+    """The scales a multi-output regressor's builder holds: the weighted bin's `weight_scale` as the single-output
+    weighted fit computes it (1.0 unweighted); `label_scale` 1.0, unread (every output's label scale is the objective's
+    own, `MultiOutputRegressionObjective.scale_of`)."""
+    return BinScales(Float32(1.0), weight_scale)
+
+
+struct MultiOutputRegressionObjective[
+    dtype: DType, label_dtype: DType, B: RegressionBinLike
+](ObjectiveLike) where dtype.is_floating_point():
+    """scikit-learn's tree regressors on a y of shape (n_samples, n_outputs) (lane trees-multi2): one tree serves
+    every output; a node's impurity is the MEAN over the outputs of each output's criterion (scikit-learn
+    `_criterion.pyx` RegressionCriterion sums over `n_outputs` and divides by it), the split chosen once for all
+    outputs, a leaf holds one mean per output.
+
+    THE LAYOUT. One regression plane per output: the histogram of a (node, column) is `n_outputs` planes of `n_bins`
+    bins (`NumClasses()` answers `n_outputs`, so the builder sizes it with no line knowing about outputs: the
+    classification layout with one "class" a output), the leaf vector `n_outputs` means in output order.
+
+    THE LABEL STREAM AND THE TARGETS. As the multi-output classifier: the builder's one label word a row is the row's
+    ORIGINAL index (int32, `label_dtype`), carried through the bootstrap, gathers, partitions and the zero-weight
+    compaction. The targets stay on the device in ONE float32 buffer whose address the builder hands the objective
+    (`SetLabelCodes`): `n_outputs` per-output label scales first, then the targets row-major (output o of original
+    row r at `n_outputs + r * n_outputs + o`, a row's outputs side by side as the core hands them). The fit computes
+    each output's sum of magnitudes (for its scale) once, before the builder, over a column-major copy
+    (ensemble/mojolearn_rf_multi_run.mojo `rf_multi_reg_columns_kernel`: each output's column one contiguous span for
+    the blocked device sum the single-output fit takes, core/abs_sum_blocked.mojo).
+
+    THE SCALES. Every output has its own fixed-point label scale (`checks/fixed_point.mojo choose_scale` over that
+    output's sum of magnitudes; DEVIATION 101b): a common scale would truncate a small-valued output to nothing next
+    to a large one. The per-output gain and leaf therefore read their output's scale; the static `SetLeafVector`
+    cannot (it is handed the builder's scales only), so this objective sets `leaf_reads_self` and the leaf kernel
+    calls `SetLeafVectorOwn`.
+
+    ONE BODY PER OPERATION. Each output's gain is `RegressionObjectiveFunction.GainPerSplit` (MSE, Poisson, Gamma,
+    inverse Gaussian, the weighted bin's min_weight_leaf) over that output's plane with that output's scale, each
+    output's leaf its `SetLeafVector`; the bins' own `IncrementHistogram` adds a row to each plane. New is only the
+    fold: the outputs' gains summed in output order 0, 1, ..., n_outputs - 1, each partial through `_ftz_seam`, then
+    divided by `n_outputs` through `_ftz_seam` (the multi-output classifier's fold); the host column
+    (ensemble/host/rf_oracle.mojo `host_multi_output_reg_gain`) the same per-output gains in the same order.
+
+    No purity: a regression plane shows none (`PureNodeIsTerminal` False, as single-output regression). The column-tile
+    histogram's warp-aggregated count route keys a cell by the raw label word, so `labels_are_planes` is False and the
+    per-row `IncrementHistogram` loop runs (integer fixed-point sums in any order: the same histogram)."""
+
+    comptime DataT = Self.dtype
+    comptime LabelT = Self.label_dtype
+    comptime BinT = Self.B
+    comptime labels_are_planes = False
+    comptime leaf_reads_self = True
+
+    #: one output's objective (its scales replaced by the output's own at each use: `_of`)
+    var inner: RegressionObjectiveFunction[Self.dtype, Self.label_dtype, Self.B]
+    var n_outputs: Int32
+    #: the device address of [n_outputs scales | targets row-major] (`SetLabelCodes`), 0 until set
+    var targets_addr: Int
+
+    @always_inline
+    def __init__(
+        out self,
+        nclasses: Int32,
+        min_samples_leaf: Int32,
+        criterion: Int32,
+        min_impurity_decrease: Scalar[Self.DataT],
+        scales: BinScales,
+    ):
+        """`nclasses` is the builder's plane count, the outputs."""
+        self.n_outputs = nclasses if nclasses > Int32(0) else Int32(1)
+        self.targets_addr = 0
+        self.inner = RegressionObjectiveFunction[Self.dtype, Self.label_dtype, Self.B](
+            Int32(1), min_samples_leaf, criterion, min_impurity_decrease, scales
+        )
+
+    @always_inline
+    def NumClasses(self) -> Int32:
+        return self.n_outputs
+
+    @always_inline
+    def SetMinWeightLeaf(mut self, min_weight_leaf: Float32):
+        self.inner.SetMinWeightLeaf(min_weight_leaf)
+
+    @always_inline
+    def SetLabelCodes(mut self, codes_addr: Int):
+        """The [scales | targets] buffer's device address (module note). Called on the host at construction; the
+        address is only stored here and read by the device methods."""
+        self.targets_addr = codes_addr
+
+    @always_inline
+    def scale_of(self, o: Int) -> Float32:
+        """Output o's fixed-point label scale (the buffer's first `n_outputs` words)."""
+        var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.targets_addr)
+        return p[unsafe_offset=o]
+
+    @always_inline
+    def _of(self, o: Int) -> RegressionObjectiveFunction[Self.dtype, Self.label_dtype, Self.B]:
+        """The single-output objective of output o: the inner one with output o's label scale."""
+        var one = self.inner.copy()
+        one.scales = BinScales(self.scale_of(o), self.inner.scales.weight_scale)
+        return one^
+
+    @always_inline
+    def PureNodeIsTerminal(self) -> Bool:
+        return False
+
+    @always_inline
+    def Scales(self) -> BinScales:
+        return self.inner.Scales()
+
+    @always_inline
+    def IncrementHistogram[
+        ho: MutOrigin, aspace: AddressSpace, //
+    ](
+        self,
+        histogram: MutPointer[Self.BinT, ho, address_space=aspace],
+        n_bins: Int32,
+        bin: Int32,
+        label: Scalar[Self.LabelT],
+        dataset: DatasetView[Self.DataT, Self.LabelT],
+        row: Int32,
+    ):
+        """The row added to one plane per output, output 0 first: output o's target (original row `label`) into
+        plane o with output o's scale, through the bin's own `IncrementHistogram` (the single-output objective's body;
+        the weight read as it reads it)."""
+        var weight = Float32(1.0)
+        comptime if Self.BinT.weighted:
+            if dataset.has_sample_weight:
+                weight = dataset.sample_weight[unsafe_offset=Int(row)]
+        var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.targets_addr)
+        var n_out = Int(self.n_outputs)
+        var at = n_out + Int(label) * n_out
+        var wscale = self.inner.scales.weight_scale
+        for o in range(n_out):  # small-loop(the outputs of one row)
+            Self.BinT.IncrementHistogram(
+                histogram.unsafe_offset(Int(n_bins) * o), n_bins, bin,
+                Scalar[DType.float32](p[unsafe_offset=at + o]), weight,
+                BinScales(p[unsafe_offset=o], wscale),
+            )
+
+    @always_inline
+    def GainPerSplit[
+        ho: MutOrigin, aspace: AddressSpace, //
+    ](
+        self,
+        hist: MutPointer[Self.BinT, ho, address_space=aspace],
+        i: Int32,
+        n_bins: Int32,
+        len: Int64,
+        nLeft: Int64,
+        nRight: Int64,
+    ) -> Scalar[Self.DataT]:
+        """The mean over outputs of each output's `GainPerSplit` (the single-output body over that output's plane and
+        scale), folded in output order, each partial through `_ftz_seam`. A candidate any output rejects is
+        rejected."""
+        var total = Scalar[Self.DataT](0)
+        for o in range(Int(self.n_outputs)):  # small-loop(the outputs: the fixed fold order 0 .. n_outputs - 1)
+            var g = self._of(o).GainPerSplit(hist.unsafe_offset(Int(n_bins) * o), i, n_bins, len, nLeft, nRight)
+            if g == -Scalar[Self.DataT].MAX_FINITE:
+                return -Scalar[Self.DataT].MAX_FINITE
+            total = _ftz_seam(total + g)
+        return _ftz_seam(total / Scalar[Self.DataT](Int(self.n_outputs)))
+
+    @always_inline
+    def Gain[
+        ho: MutOrigin, aspace: AddressSpace, qo: MutOrigin, qs: AddressSpace, //
+    ](
+        self,
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        squantiles: MutPointer[Scalar[Self.DataT], qo, address_space=qs],
+        col: Int32,
+        len: Int64,
+        n_bins: Int32,
+    ) -> Split[Self.DataT]:
+        return self.GainStrided(
+            shist, squantiles, col, len, n_bins, Int32(Int(thread_idx.x)), Int32(Int(block_dim.x))
+        )
+
+    @always_inline
+    def GainStrided[
+        ho: MutOrigin, aspace: AddressSpace, qo: MutOrigin, qs: AddressSpace, //
+    ](
+        self,
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        squantiles: MutPointer[Scalar[Self.DataT], qo, address_space=qs],
+        col: Int32,
+        len: Int64,
+        n_bins: Int32,
+        first: Int32,
+        step: Int32,
+    ) -> Split[Self.DataT]:
+        """The regression `GainStrided` (objectives.mojo) on the node's count: the kernel's `len` sums every plane,
+        `n_outputs` times the node's rows, so the count is `len / n_outputs`; the left count is plane 0's (every
+        output's plane holds the same rows)."""
+        var sp = Split[Self.DataT]()
+        var count = len // Int64(Int(self.n_outputs))
+        var msl = Int64(Int(self.inner.min_samples_leaf))
+        var i = first
+        while i < n_bins:
+            var nLeft = count_left(shist, i, n_bins, Int32(1))
+            var nRight = count - nLeft
+            if nLeft >= msl and nRight >= msl:
+                var gain = self.GainPerSplit(shist, i, n_bins, count, nLeft, nRight)
+                if gain > self.inner.min_impurity_decrease:
+                    _ = sp.update_bin(squantiles[unsafe_offset=Int(i)], col, gain, nLeft, i)
+            i += step
+        return sp
+
+    @staticmethod
+    @always_inline
+    def SetLeafVector[
+        ho: MutOrigin, aspace: AddressSpace, oo: MutOrigin, os: AddressSpace, //
+    ](
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        nclasses: Int32,
+        out_ptr: MutPointer[Scalar[Self.DataT], oo, address_space=os],
+        scales: BinScales,
+    ):
+        """The trait's static leaf, never called for this objective (`leaf_reads_self`: the leaf kernel calls
+        `SetLeafVectorOwn`, which knows each output's scale); the single-output leaf over the planes with the given
+        scales."""
+        RegressionObjectiveFunction[Self.dtype, Self.label_dtype, Self.B].SetLeafVector(
+            shist, nclasses, out_ptr, scales
+        )
+
+    @always_inline
+    def SetLeafVectorOwn[
+        ho: MutOrigin, aspace: AddressSpace, oo: MutOrigin, os: AddressSpace, //
+    ](
+        self,
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        nclasses: Int32,
+        out_ptr: MutPointer[Scalar[Self.DataT], oo, address_space=os],
+        scales: BinScales,
+    ):
+        """Each output's mean: the single-output `SetLeafVector` over output o's plane with output o's scale, output
+        after output."""
+        for o in range(Int(nclasses)):  # small-loop(the outputs of one leaf)
+            RegressionObjectiveFunction[Self.dtype, Self.label_dtype, Self.B].SetLeafVector(
+                shist.unsafe_offset(o), Int32(1), out_ptr.unsafe_offset(o),
+                BinScales(self.scale_of(o), scales.weight_scale),
             )

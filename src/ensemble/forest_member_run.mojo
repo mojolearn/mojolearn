@@ -202,6 +202,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
 from ensemble.forest_multi_output import (
     MultiOutputShape, multi_output_admit, multi_output_argmax, multi_output_compact, multi_output_subset_hits,
+    MULTI_OUTPUT_PLANES_MAX,
 )
 from xtrees.trees_resident_counts import trees_resident_built, trees_resident_released
 from xtrees.trees_resident_lru import (
@@ -1250,27 +1251,42 @@ def _multi_output_fit_shape(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntr
     splitter='best'), the rest refused in words naming what fits them; then the shape and its capacity refusals
     (ensemble/forest_multi_output.mojo `multi_output_admit`)."""
     var name = _public_name(slot, estimator)
-    if not slot[].classifier:
-        # the regression builder carries one float32 target a row through its histogram, partition and leaf kernels
-        raise Error("NotImplementedError: mojolearn: " + name + " fits one target column (y of shape (n_samples,)), "
-            + "not a y of shape (" + String(call[].y.rows) + ", " + String(call[].y.cols) + "); for several "
-            + "targets use MultiOutputRegressor(" + name + "(...)), one model per target")
     if slot[].et:
         # the ExtraTrees builder (extratrees/impl) scores a split by one output's class accumulators
         raise Error("NotImplementedError: mojolearn: " + name + " fits one label column (y of shape (n_samples,)), "
             + "not a y of shape (" + String(call[].y.rows) + ", " + String(call[].y.cols) + "); for several "
             + "outputs use MultiOutputClassifier(" + name + "(...)), one model per output, or RandomForestClassifier "
             + "/ DecisionTreeClassifier(splitter='best'), which fit them together")
-    if slot[].oob:
-        raise Error("NotImplementedError: mojolearn: the out-of-bag outputs of a multi-output " + name
-            + " are not served; fit with oob_score=False")
-    if class_weighted:
-        raise Error("NotImplementedError: mojolearn: class_weight with a multi-output y is not served by " + name
-            + "; pass sample_weight")
     if (call[].flags & FM_FLAG_FIT_DST) != 0:
         raise Error("NotImplementedError: mojolearn: a multi-output " + name + " writes no fit outputs to the "
             + "caller's destinations")
-    return multi_output_admit(call[].y.cols, call[].class_counts, name)
+    var shape = multi_output_admit(call[].y.cols, call[].class_counts, name)
+    if slot[].oob and shape.stride > 2:
+        # scikit-learn's BaseForest.fit (lane trees-multi2): the OOB estimates take a multilabel-indicator y (every
+        # output of at most two classes) and refuse a multiclass-multioutput one, in its words
+        raise Error("ValueError: The type of target cannot be used to compute OOB estimates. Got "
+            + "multiclass-multioutput while only the following are supported: continuous, continuous-multioutput, "
+            + "binary, multiclass, multilabel-indicator.")
+    return shape^
+
+
+def _multi_output_reg_targets(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
+                              estimator: String) raises -> Int:
+    """THE MULTI-OUTPUT REGRESSOR's admission (lane trees-multi2), once per fit of a y of several columns: the
+    target count, within the builder's leaf planes (ensemble/forest_multi_output.mojo MULTI_OUTPUT_PLANES_MAX, the
+    classifier's cap); the kinds that fit it are the RF layout's (RandomForestRegressor, DecisionTreeRegressor with
+    splitter='best') and, through the ExtraTrees builder, ExtraTreesRegressor / splitter='random'. A fit writing
+    to the caller's destinations is refused as the classifier's."""
+    var name = _public_name(slot, estimator)
+    if (call[].flags & FM_FLAG_FIT_DST) != 0:
+        raise Error("NotImplementedError: mojolearn: a multi-output " + name + " writes no fit outputs to the "
+            + "caller's destinations")
+    var targets = call[].y.cols
+    if targets > MULTI_OUTPUT_PLANES_MAX:
+        raise Error("ValueError: mojolearn: a multi-output " + name + " holds " + String(targets) + " target values "
+            + "per leaf; the tree builder's leaf holds at most " + String(MULTI_OUTPUT_PLANES_MAX) + ". Use "
+            + "MultiOutputRegressor(" + name + "(...)), one model per target")
+    return targets
 
 
 def _row_numbers(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
@@ -1541,8 +1557,15 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # outputs and `call.class_counts`, lane labels-2d) on the RF layout grows one tree per draw over every output
     # (ensemble/forest_multi_output.mojo). One compare (`y.cols != 1`) for every other fit; the shape is admitted once.
     var mo = MultiOutputShape()
+    # THE MULTI-OUTPUT REGRESSOR (lane trees-multi2): `targets` float32 target columns (rows x targets, row-major); the
+    # image fits them on one tree a draw (ensemble/mojolearn_rf_multi_run.mojo, the ExtraTrees images). 1 for every
+    # other fit; the same one compare `y.cols != 1` decides both
+    var targets = 1
     if call[].y.cols != 1:
-        mo = _multi_output_fit_shape(slot, call, estimator, cw_balanced or cw_dict)
+        if slot[].classifier:
+            mo = _multi_output_fit_shape(slot, call, estimator, cw_balanced or cw_dict)
+        else:
+            targets = _multi_output_reg_targets(slot, call, estimator)
     # THE FOLD ROWS (lane vdf-scope-trees, MEMBER_CAN_ROW_INDEX): X, y and the
     # weights are the WHOLE base and `call.row_index` the fit's rows. Under a
     # resident scope with a pin, X goes ONCE into the image's device store
@@ -1561,7 +1584,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         raise Error("TypeError: a " + estimator + " member takes a column-major X only without a row index")
     if call[].row_index.rows > 0:
         # a multi-output fold gathers its rows on the host (its fit takes no device store rows)
-        fold = _fold_rows(slot, call, estimator, mo.multi())
+        fold = _fold_rows(slot, call, estimator, mo.multi() or targets > 1)
         rows = fold.n
     if call[].y.rows != base_rows:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples")
@@ -1626,8 +1649,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             _take_rows_i32(call[].y.data, fold.index, rows, Int(y_fold.unsafe_ptr()))
             y_addr = Int(y_fold.unsafe_ptr())
         else:
-            t_fold = List[Float32](length=rows, fill=0.0)
-            _take_rows_f32(call[].y.data, fold.index, rows, 1, Int(t_fold.unsafe_ptr()))
+            # every target column of the fold's rows (lane trees-multi2: rows x targets, row-major)
+            t_fold = List[Float32](length=rows * targets, fill=0.0)
+            _take_rows_f32(call[].y.data, fold.index, rows, targets, Int(t_fold.unsafe_ptr()))
             y_addr = Int(t_fold.unsafe_ptr())
         if w_dev:
             w_addr = _scope_w_word(slot, call)
@@ -1702,6 +1726,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # float64 words, and the one score word. Moved into the slot after the
     # launch (their last named use).
     var oob_cols = classes if slot[].classifier else 1
+    # lane trees-multi2: a multi-output fit's out-of-bag rows are its leaf width (the classifier's classes x outputs,
+    # in scikit-learn's (n, max_classes, n_outputs) order; the regressor's outputs). One compare per OOB-free fit
+    if mo.multi():
+        oob_cols = mo.planes()
+    elif targets > 1:
+        oob_cols = targets
     var oob_out = List[Float64]()
     var oob_score = List[Float64]()
     if slot[].oob:
@@ -1744,7 +1774,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var request = forest_request(config, key, rows, cols, classes, x_addr, y_addr, fit,
         weighted and slot[].classifier and slot[].et)
     request.y_codes = y_codes
-    request.outputs = mo.n_outputs  # XF_W_OUTPUTS: 0 for a one-output fit (lane trees-multioutput)
+    # XF_W_OUTPUTS: 0 for a one-output fit (lane trees-multioutput); a multi-output regressor's target count (lane
+    # trees-multi2)
+    request.outputs = mo.n_outputs if mo.multi() else (targets if targets > 1 else 0)
     var handle: Int
     if on_device:
         request.session = fold.store_id
@@ -1767,6 +1799,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if mo.multi() and slot[].outputs != mo.planes():
         raise Error("RuntimeError: mojolearn core: the multi-output forest exported " + String(slot[].outputs)
             + " leaf values a node for " + String(mo.planes()) + " class planes")
+    if targets > 1 and slot[].outputs != targets:
+        raise Error("RuntimeError: mojolearn core: the forest regressor exported " + String(slot[].outputs)
+            + " leaf values a node for " + String(targets) + " targets")
     slot[].mo = mo^  # one move per fit (the empty shape for a one-output fit)
     if importances and not to_caller:
         slot[].imp = imp^
@@ -2017,8 +2052,9 @@ def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], p
             _ = len(held)  # read by the widening above
         else:
             _vote(slot, q, call[].dst.data)
-    elif call[].dst.rows != rows or call[].dst.cols != 1:
-        raise Error("ValueError: the prediction buffer holds one value per row of X")
+    elif call[].dst.rows != rows or call[].dst.cols != (1 if slot[].classifier else slot[].outputs):
+        # a regressor writes its leaf width (lane trees-multi2: rows x targets for a multi-output fit, else one)
+        raise Error("ValueError: the prediction buffer holds one value per row of X and target")
     elif slot[].classifier:
         # int32 codes, or int64 (MEMBER_I64: the dtype the estimator's door returned off the fused labels route).
         var wide = call[].dst.dtype == MEMBER_I64
@@ -2835,6 +2871,11 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 elif proba:
                     call[].out_dtype = MEMBER_F32
                 return 0
+            if not known[].classifier and known[].outputs > 1 and call[].flags == MEMBER_OP_PREDICT:
+                # THE MULTI-OUTPUT REGRESSOR (lane trees-multi2): predict float32 rows x targets (its leaf width)
+                call[].out_cols = known[].outputs
+                call[].out_dtype = MEMBER_F32
+                return 0
         else:
             if not call[].params or call[].param_count < 1:
                 raise Error("member ABI: a forest member answers OUTPUTS without a state from its parameter words")
@@ -2854,6 +2895,11 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                     call[].out_dtype = MEMBER_I32
                 elif proba:
                     call[].out_dtype = MEMBER_F32
+                return 0
+            if not classifier and call[].y.cols > 1 and call[].flags == MEMBER_OP_PREDICT:
+                # THE 2-D y of a regressor with no state (lane trees-multi2): one value per target
+                call[].out_cols = call[].y.cols
+                call[].out_dtype = MEMBER_F32
                 return 0
         call[].out_cols = call[].classes if proba else 1
         # predict: int32 codes (classifier) or float32 values; predict_proba
