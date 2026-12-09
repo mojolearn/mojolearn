@@ -55,7 +55,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMB
 from core.member_convert import member_convert
 from core.host_parallel import host_parallelize
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
-from neighbors.fp_run import fp_metric_word, fp_shape_check
+from neighbors.fp_words import fp_metric_word, fp_shape_check  # untangle-series-stats: the words' leaf, not the run
 from chem.graph import GL
 from chem.chem_host import MolBatch, host_read_smiles, host_check
 from chem.run import ChemRequest, RUN_MORGAN, RUN_PATH, RUN_DESC, RUN_BUTINA, RUN_MAXMIN, run_request_host
