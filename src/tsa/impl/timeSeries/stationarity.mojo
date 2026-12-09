@@ -101,6 +101,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import HOST_MIN_TASK_WORK, host_predict_task_count_work, host_predict_chunk
 from core.pinned_reduce import pinned_block_sum
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
+from signal.sig_math import sqrt64  # parity-api: kpss_lags' fourth root
 from tsa.impl.timeSeries.arima_helpers import prepare_data
 
 # TOMBSTONE: MOJOLEARN_AFCL_P11 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
@@ -391,7 +392,10 @@ def kpss_lags(n_obs: Int) -> Int:
     cannot move it except at an exact boundary, where IEEE `pow` returns
     the exact value (`n = 100 -> 12`, `n = 1600 -> 24`)."""
     var n_obs_f = Float64(Float32(n_obs))
-    var lags_f = ceil(12.0 * ((n_obs_f / 100.0) ** 0.25))
+    # parity-api (2026-12-09): the fourth root as two IEEE square roots (signal/sig_math.mojo sqrt64, correctly rounded
+    # on every host), never the machine's libm pow (was `** 0.25`: glibc and Apple's pow may differ in the last bit).
+    # Exact at every perfect fourth power (n = 100 -> 12, n = 1600 -> 24), where pow is exact too
+    var lags_f = ceil(12.0 * sqrt64(sqrt64(n_obs_f / 100.0)))
     return Int(lags_f)
 
 

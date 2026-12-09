@@ -25,6 +25,8 @@ product binding). Unlisted sites fail; allow lines that match nothing are printe
 never outlives the code). sqrt is in NAMES: it is correctly rounded on the host and Apple but not on NVIDIA/AMD.
 sincos, fmod and remainder (audit of lane host-math, 2026-12-09): host calls that lower to the machine's libm, which
 the OWNED HOST MATH audit (tools/ops/host_math.py) refuses in a built library; the lint catches them before a build.
+The power operator `**` with a non-integer float exponent (lane parity-api, 2026-12-09) is flagged too, as the op
+`pow_operator` (POW_OP note below): it lowers to the machine's pow.
 
 THE MODE POLICY TABLE (checks/mode_policy.mojo, 2026-11-19). The seams of checks/numerics.mojo keep the stdlib under
 the table's math row: `comptime if not ROW_VENDOR_MATH:` is the exact arm, the code after it the vendor's. The row is
@@ -123,6 +125,91 @@ def sites(path, text):
     return sorted(set(out), key=lambda s: (s[1], s[3]))
 
 
+#: parity-api (2026-12-09; host-math-AUDIT A, section H "Not linted"): THE POWER OPERATOR. `a ** b` with a NON-INTEGER
+#: FLOAT exponent lowers to llvm.pow: on the host a call of the machine's libm `pow` (glibc and Apple's differ in the last
+#: bits, so the host side of the vendor columns would differ from Apple's, and the owned host math audit,
+#: tools/ops/host_math.py, refuses a library that imports it), on a GPU the vendor's pow. An integer exponent (an int
+#: literal, an Int) lowers to llvm.powi (repeated multiplication, no libm) and is not flagged. The exponent is read
+#: without types: it is FLOAT when it is a float literal, holds a float literal, a FloatNN(...) cast or a true division,
+#: or is a name the same file declares as a float (`name: FloatNN`, `var name = FloatNN(...)`, `var name = <float
+#: literal>`). Such a site is the op `pow_operator` of the allow list (a SAFE-FAST / SAFE-ROW arm), else it fails: use
+#: the owned forms (sqrt for ** 0.5, sqrt(sqrt(x)) for ** 0.25, x * x for ** 2.0, identical_pow / identical_pow64 of
+#: checks/numerics.mojo for a general p). A name typed elsewhere (a field, another module's constant) is not seen.
+POW_OP = "pow_operator"
+_POW = re.compile(r"\*\*")
+_FLOAT_LITERAL = re.compile(r"(?<![\w.])(?:\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+)(?![\w.])")
+_FLOAT_CAST = re.compile(r"\bFloat(?:16|32|64)\s*\(")
+_INT_LITERAL = re.compile(r"^\(?\s*-?\s*\d+\s*\)?$")
+
+
+def _float_names(code):
+    """The names `code` declares as a float: annotated FloatNN (params, vars, fields), or bound to a FloatNN(...) cast or a
+    float literal."""
+    names = set(re.findall(r"\b(\w+)\s*:\s*(?:Scalar\[DType\.float(?:16|32|64)\]|Float(?:16|32|64))\b", code))
+    names |= set(re.findall(r"\b(?:var|comptime|alias)\s+(\w+)\s*=\s*(?:Float(?:16|32|64)\s*\(|-?\d+\.\d*|-?\.\d+)", code))
+    return names
+
+
+def _exponent(code, at):
+    """The exponent's text after the `**` ending at `at`: a parenthesized group, or a dotted name or number with one
+    call's parentheses after it."""
+    k = at
+    while k < len(code) and code[k] in " \t":
+        k += 1
+    start = k
+    if k < len(code) and code[k] == "-":
+        k += 1
+    if k < len(code) and code[k] == "(":
+        depth = 0
+        while k < len(code):
+            if code[k] == "(":
+                depth += 1
+            elif code[k] == ")":
+                depth -= 1
+                if depth == 0:
+                    return code[start:k + 1]
+            elif code[k] == "\n" and depth == 0:
+                break
+            k += 1
+        return code[start:k]
+    m = re.match(r"[\w.]+(?:\s*\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\))?", code[k:])
+    return code[start:k + (m.end() if m else 0)]
+
+
+def pow_sites(path, text):
+    """[(path, line, function, POW_OP)] for every `**` with a non-integer float exponent in one file (POW_OP note)."""
+    code = code_only(text)
+    if "**" not in code:
+        return []
+    lines = code.split("\n")
+    floats = None
+    out = []
+    for m in _POW.finditer(code):
+        before = code[max(0, m.start() - 1):m.start()]
+        if before in ("(", ",") or (m.start() > 0 and code[:m.start()].rstrip().endswith(("(", ","))):
+            continue  # a variadic keyword parameter (`**kwargs`), not the operator
+        expo = _exponent(code, m.end()).strip()
+        if not expo or _INT_LITERAL.match(expo):
+            continue
+        flagged = bool(_FLOAT_LITERAL.search(expo) or _FLOAT_CAST.search(expo) or re.search(r"(?<![/])/(?![/])", expo))
+        if not flagged:
+            if floats is None:
+                floats = _float_names(code)
+            head = re.match(r"-?\s*\(?\s*([A-Za-z_]\w*)", expo)
+            flagged = bool(head and head.group(1) in floats and re.fullmatch(r"-?\s*\(?\s*\w+\s*\)?", expo))
+        if not flagged:
+            continue
+        ln = code.count("\n", 0, m.start())
+        fn = "<module>"
+        for k in range(ln, -1, -1):
+            d = _DEF.match(lines[k])
+            if d and (len(lines[k]) - len(lines[k].lstrip())) <= (len(lines[ln]) - len(lines[ln].lstrip())):
+                fn = d.group(1)
+                break
+        out.append((path, ln + 1, fn, POW_OP))
+    return sorted(set(out), key=lambda s: s[1])
+
+
 def read_allow(text):
     """({(path, function, op): line}, [malformed lines])."""
     allow, bad = {}, []
@@ -152,7 +239,7 @@ def judge(found, allow):
 
 def _scan_one(job):
     path, text = job
-    return sites(path, text)
+    return sites(path, text) + pow_sites(path, text)  # parity-api: the power operator too (POW_OP note)
 
 
 def load(root, commit):
@@ -194,6 +281,10 @@ def main():
     for raw in bad:
         print(f"MATHLINT FAIL malformed allow line: {raw}")
     for p, ln, fn, op in unlisted:
+        if op == POW_OP:
+            print(f"MATHLINT FAIL {p}:{ln} {fn}: `**` with a float exponent (libm pow) -- use sqrt / x * x / "
+                  f"identical_pow64 (checks/numerics.mojo), or allow-list {p}:{fn}:{POW_OP} with a reason in {ALLOW}")
+            continue
         print(f"MATHLINT FAIL {p}:{ln} {fn}: raw {op}() -- use the checks/numerics.mojo seam, or allow-list it with a"
               f" reason in {ALLOW}")
     for p, fn, op in stale:

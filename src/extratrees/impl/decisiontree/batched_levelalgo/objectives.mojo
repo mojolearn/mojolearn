@@ -705,7 +705,10 @@ struct MSEObjectiveFunction[dtype: DType](Copyable, Movable):
         var impurity: Scalar[Self.dtype]
 
         impurity = sq_sum_total / weighted_n_node_samples
-        impurity -= (hist_total.label_sum / weighted_n_node_samples) ** 2.0
+        # parity-api (2026-12-09): the square as one product (was `** 2.0`, a float power: llvm.pow, which the math
+        # lint now flags; LLVM folds pow(m, 2.0) to m * m, so this is the same arithmetic written out)
+        var mean = hist_total.label_sum / weighted_n_node_samples
+        impurity -= mean * mean
 
         return impurity
 
@@ -754,10 +757,11 @@ struct MSEObjectiveFunction[dtype: DType](Copyable, Movable):
         impurity_left = sq_sum_left / weighted_n_left
         impurity_right = sq_sum_right / weighted_n_right
 
-        impurity_left -= (hist_left.label_sum / weighted_n_left) ** 2.0
-        impurity_right -= (
-            (hist_total.label_sum - hist_left.label_sum) / weighted_n_right
-        ) ** 2.0
+        # parity-api (2026-12-09): each square as one product (was `** 2.0`: see `node_impurity`)
+        var mean_left = hist_left.label_sum / weighted_n_left
+        var mean_right = (hist_total.label_sum - hist_left.label_sum) / weighted_n_right
+        impurity_left -= mean_left * mean_left
+        impurity_right -= mean_right * mean_right
 
 
     @staticmethod
