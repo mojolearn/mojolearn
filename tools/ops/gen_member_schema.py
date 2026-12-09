@@ -45,19 +45,22 @@ import types
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SCHEMA_DIR = REPO / "core" / "schema"
-MOJO_OUT = REPO / "core" / "member_schema_table.mojo"
-C_OUT = REPO / "capi" / "mojolearn_estimators.h"
-API_OUT = REPO / "capi" / "mojolearn_api.json"
-CONFORMANCE_OUT = REPO / "capi" / "tests" / "conformance.json"
-CONFORMANCE_C_OUT = REPO / "capi" / "tests" / "conformance.h"
-CAPI_ABI = REPO / "capi" / "capi_abi.mojo"
-ROUTE_RESOLVE = REPO / "core" / "member_route_resolve.mojo"
-ROUTE_RULE = REPO / "core" / "member_route_rule.mojo"
-DEVICE_ROUTE = REPO / "core" / "device_route.mojo"
-FAMILIES = REPO / "core" / "member_families.mojo"
-MEMBER_ABI = REPO / "core" / "member_abi.mojo"
-SCHEMA_TYPES = REPO / "core" / "member_schema_types.mojo"
+#: the Mojo import root (2026-12-09, the move under src/): every input and output of this generator is under it, and
+#: its messages and generated comments name them import-root-relative, as before
+SRC = REPO / "src"
+SCHEMA_DIR = SRC / "core" / "schema"
+MOJO_OUT = SRC / "core" / "member_schema_table.mojo"
+C_OUT = SRC / "capi" / "mojolearn_estimators.h"
+API_OUT = SRC / "capi" / "mojolearn_api.json"
+CONFORMANCE_OUT = SRC / "capi" / "tests" / "conformance.json"
+CONFORMANCE_C_OUT = SRC / "capi" / "tests" / "conformance.h"
+CAPI_ABI = SRC / "capi" / "capi_abi.mojo"
+ROUTE_RESOLVE = SRC / "core" / "member_route_resolve.mojo"
+ROUTE_RULE = SRC / "core" / "member_route_rule.mojo"
+DEVICE_ROUTE = SRC / "core" / "device_route.mojo"
+FAMILIES = SRC / "core" / "member_families.mojo"
+MEMBER_ABI = SRC / "core" / "member_abi.mojo"
+SCHEMA_TYPES = SRC / "core" / "member_schema_types.mojo"
 
 # ---- THE WORDS (docs/plans/SCHEMA_READER_SPEC.md 2.1; core/member_schema_types.mojo defines them and
 # `core_words_agree` checks every one this file writes)
@@ -1055,7 +1058,7 @@ def routed_families():
     """The family numbers core/member_route_resolve.mojo routes (MEMBER_ROUTE_FAMILIES "Name (n), ...")."""
     found = re.search(r'^comptime MEMBER_ROUTE_FAMILIES = "([^"]*)"', ROUTE_RESOLVE.read_text(), re.M)
     if not found:
-        raise SchemaError("%s has no MEMBER_ROUTE_FAMILIES" % ROUTE_RESOLVE.relative_to(REPO))
+        raise SchemaError("%s has no MEMBER_ROUTE_FAMILIES" % ROUTE_RESOLVE.relative_to(SRC))
     return {int(n) for n in re.findall(r"\((\d+)\)", found.group(1))}
 
 
@@ -1108,7 +1111,7 @@ def core_words_agree():
         if core.get(name) != value:
             raise SchemaError("core/member_schema_types.mojo %s = %s, the generator writes %d" % (name, core.get(name),
                                                                                                 value))
-    labels = (REPO / "core" / "member_labels.mojo").read_text()
+    labels = (SRC / "core" / "member_labels.mojo").read_text()
     found = re.search(r"^comptime MEMBER_CLASSES_LABELS = (-?\d+)", labels, re.M)
     if not found or int(found.group(1)) != CLASSES_LABELS:
         raise SchemaError("core/member_labels.mojo MEMBER_CLASSES_LABELS is not %d" % CLASSES_LABELS)
@@ -1131,7 +1134,7 @@ def function_ref(text, where, key):
     ref = _ref(text, where, key)
     if ref is None:
         return None
-    path = REPO / ref[0]
+    path = SRC / ref[0]
     # (W2-GEN: a parametric entry `def covariance_fn_v1[DEVICE: Bool](` too)
     if not path.exists() or not re.search(r"^def %s[\[(]" % re.escape(ref[1]), path.read_text(), re.M):
         problem(where, "%s %r: %s defines no `def %s(` (the READER lane writes it; merge it first)" % (
@@ -1145,7 +1148,7 @@ def flag_ref(text, where, key):
     ref = _ref(text, where, key)
     if ref is None:
         return None
-    path = REPO / ref[0]
+    path = SRC / ref[0]
     found = re.search(r"^comptime %s(?:: Int)? = (\d+)" % re.escape(ref[1]), path.read_text(), re.M) \
         if path.exists() else None
     if not found:
@@ -5467,10 +5470,10 @@ def dispatch_lines(finishes, hooks):
 
 
 #: The hooks' dispatch module (lane split-build round 2): written beside the table.
-HOOKS_OUT = REPO / "core" / "member_schema_hooks.mojo"
+HOOKS_OUT = SRC / "core" / "member_schema_hooks.mojo"
 #: The schema's hash and the package version alone (sub-lane split-verify W6, round 3): the core verify reads these two
 #: words without importing the table (whose hooks and finishes reach family code).
-HASH_OUT = REPO / "core" / "member_schema_hash.mojo"
+HASH_OUT = SRC / "core" / "member_schema_hash.mojo"
 
 
 def hash_text(digest):
@@ -5519,7 +5522,7 @@ def hooks_text(estimators):
 # THE ONE PLACE OF THE VERSION (lane old-python-release, 2026-12-08): capi/VERSION.txt, one line; it replaces the old
 # package's bindings/mojolearn/_version.py (tools/release_capi.py freeze-version writes it; every adapter's version
 # comes from the manifest this writes)
-VERSION_FILE = REPO / "capi" / "VERSION.txt"
+VERSION_FILE = SRC / "capi" / "VERSION.txt"
 _VERSION_RE = re.compile(r"^\d+\.\d+\.\d+((a|b|rc)\d+)?$")
 
 
@@ -5584,8 +5587,8 @@ def mojo_text(estimators, digest):
 # ---- THE C SECTION (capi/mojolearn_estimators.h)
 
 
-NOTICES = REPO / "core" / "member_notices.mojo"
-NOTICE_TEXT = REPO / "core" / "member_notice_text.mojo"
+NOTICES = SRC / "core" / "member_notices.mojo"
+NOTICE_TEXT = SRC / "core" / "member_notice_text.mojo"
 
 
 def notice_lines():
@@ -6098,8 +6101,8 @@ def protocol_of(m):
     return PROTOCOLS.get(m.get("name")) or PROTOCOLS.get(m.get("python_name"))
 
 
-ARCHIVE_ENTRY = REPO / "core" / "archive_member_entry.mojo"
-META_ARCHIVE = REPO / "core" / "member_meta_archive.mojo"  # lane META-SAVE's meta-estimator archive
+ARCHIVE_ENTRY = SRC / "core" / "archive_member_entry.mojo"
+META_ARCHIVE = SRC / "core" / "member_meta_archive.mojo"  # lane META-SAVE's meta-estimator archive
 _TAG_RE = re.compile(r'"(mojolearn[-.][A-Za-z0-9_.-]+)"')
 
 
@@ -6115,7 +6118,7 @@ def model_formats():
     # lane split-seams-b moved the save and load branches, unchanged, into one module per family unit
     # (<family>/archive_unit_<unit>.mojo: archive_save_unit_<unit> / archive_load_unit_<unit>); the entry keeps the
     # dispatch. The served classes and their tags are read from those bodies, in file order.
-    unit_texts = [q.read_text() for q in sorted(REPO.glob("*/archive_unit_*.mojo"))]
+    unit_texts = [q.read_text() for q in sorted(SRC.glob("*/archive_unit_*.mojo"))]
 
     def body(fn):
         found = re.search(r"^def %s\(.*?(?=^def |\Z)" % fn, text, re.M | re.S)
@@ -6207,7 +6210,7 @@ def _layout_table(path, key):
     if path not in _LAYOUT_TABLES:
         doc = json.loads(path.read_text()) if path.exists() else {"source": "", key: {}}
         if not isinstance(doc, dict) or set(doc) != {"source", key} or not isinstance(doc[key], dict):
-            raise SchemaError("%s: {\"source\": <text>, \"%s\": {...}}" % (path.relative_to(REPO), key))
+            raise SchemaError("%s: {\"source\": <text>, \"%s\": {...}}" % (path.relative_to(SRC), key))
         _LAYOUT_TABLES[path] = doc[key]
     return _LAYOUT_TABLES[path]
 
@@ -6219,7 +6222,7 @@ def public_layout():
     for name, modules in table.items():
         if not isinstance(modules, list) or not modules or not all(isinstance(m, str) and m for m in modules):
             raise SchemaError("%s: %s takes a nonempty list of submodule names" % (
-                PUBLIC_MODULES_FILE.relative_to(REPO), name))
+                PUBLIC_MODULES_FILE.relative_to(SRC), name))
     return table
 
 
@@ -6255,7 +6258,7 @@ def manifest_framework_adapters():
     for path in sorted(adapters_dir.glob("*.json")) if adapters_dir.exists() else []:
         doc = json.loads(path.read_text())
         if not isinstance(doc, dict) or not isinstance(doc.get("adapter"), str):
-            raise SchemaError("%s: a framework adapter table names its \"adapter\"" % path.relative_to(REPO))
+            raise SchemaError("%s: a framework adapter table names its \"adapter\"" % path.relative_to(SRC))
         out[doc["adapter"]] = doc
     return out
 
@@ -6304,7 +6307,7 @@ def manifest_core_words():
     """{word: value} of CORE_WORDS, each the header's own value where capi/mojolearn_core.h defines it (else the move
     lane's stated value, until the wiring lands): the words every adapter template writes into its runtime's constants
     (Python `_generated_constants.CORE_WORDS`, ...)."""
-    header = REPO / "capi" / "mojolearn_core.h"
+    header = SRC / "capi" / "mojolearn_core.h"
     found = dict((k, int(v)) for k, v in _DEFINE_RE.findall(header.read_text())) if header.exists() else {}
     return {k: found.get(k, v) for k, v in CORE_WORDS.items()}
 
@@ -6354,7 +6357,7 @@ def admit_param_doc(e, m, name):
     docs = _layout_table(ADMIT_DOCS_FILE, "docs")
     held = docs.get("%s.%s" % (e.get("name"), m.get("python_name", m.get("name"))), {})
     if not isinstance(held, dict) or not all(isinstance(v, str) for v in held.values()):
-        raise SchemaError("%s: each entry is {<keyword>: <doc text>}" % ADMIT_DOCS_FILE.relative_to(REPO))
+        raise SchemaError("%s: each entry is {<keyword>: <doc text>}" % ADMIT_DOCS_FILE.relative_to(SRC))
     return held.get(name, "")
 
 
@@ -6958,7 +6961,7 @@ def core_text(path, name):
     """A one-line `comptime NAME: StaticString = "..."` refusal text of a core file (one source)."""
     found = re.search(r'^comptime %s: StaticString = "((?:[^"\\]|\\.)*)"$' % name, path.read_text(), re.M)
     if not found:
-        raise SchemaError("%s has no one-line comptime %s: StaticString" % (path.relative_to(REPO), name))
+        raise SchemaError("%s has no one-line comptime %s: StaticString" % (path.relative_to(SRC), name))
     return found.group(1).replace('\\"', '"').replace("\\\\", "\\")
 
 
@@ -7277,7 +7280,7 @@ def _verify_file_ok(f):
     if forms[0] == "hex":
         return isinstance(v, str) and len(v) % 2 == 0 and re.match(r"^[0-9a-f]*$", v) is not None
     if forms[0] == "source":
-        p = REPO / v if isinstance(v, str) else None
+        p = SRC / v if isinstance(v, str) else None
         return p is not None and ".." not in v and p.is_file() and p.stat().st_size <= 256 * 1024
     if forms[0] == "safetensors":
         ts = v.get("tensors") if isinstance(v, dict) else None
@@ -8555,11 +8558,11 @@ def main():
         if args.check:
             if old != text:
                 print("SCHEMA %s differs from core/schema/*.json: run python3 tools/ops/gen_member_schema.py"
-                      % path.relative_to(REPO))
+                      % path.relative_to(SRC))
                 differ += 1
         elif old != text:
             path.write_text(text)
-            print("gen_member_schema: wrote %s" % path.relative_to(REPO))
+            print("gen_member_schema: wrote %s" % path.relative_to(SRC))
     print("gen_member_schema: %d estimators, %d functions, %d constants, %d files differ, %d reference problems"
           % (len(estimators), len(functions), len(constants), differ, len(drift)))
     return 1 if differ or drift else 0
