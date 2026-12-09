@@ -7510,7 +7510,14 @@ def _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_i
             # run): that call's method has a state output; the method is the state class's (core VerifyCall.on_call)
             made_by = as_index.get(c["on"])
             owner = (ran_on[made_by] or t) if made_by is not None else t
-            by_method = {m.get("name"): m for m in owner.get("methods", []) if isinstance(m, dict)}
+            owner_methods = list(owner.get("methods", []))
+            if isinstance(owner.get("constructs"), str) and by_class and by_class.get(owner["constructs"]) is not None:
+                # smoke-rest audit: a named constructor (CausalLM.load "constructs" CausalLM) runs its calls on the
+                # class it makes (`methods` above), so the maker of "$name" is looked up there too (stream_text)
+                owner_methods += [m for m in by_class[owner["constructs"]].get("methods", [])
+                                  if isinstance(m, dict) and m.get("name") not in
+                                  {x.get("name") for x in owner_methods if isinstance(x, dict)}]
+            by_method = {m.get("name"): m for m in owner_methods if isinstance(m, dict)}
             maker = by_method.get(calls[made_by].get("method")) if made_by is not None else None
             state_out = next((o for o in (maker.get("outputs") or []) if isinstance(o, dict)
                               and o.get("kind") == "state"), None) if maker is not None else None

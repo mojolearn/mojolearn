@@ -437,10 +437,10 @@
    "values": [{"key": "control_stream", "kind": "str", "text": "$PROBLEM nmtran\n$THETA (0, 2) (0, 20) (0, 1.1)\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  TVCL = THETA(1)\n  IF (TIME.GT.2) TVCL = TVCL*THETA(3)\n  CL = TVCL*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1)) + EPS(2)\n$OMEGA 0.09 0.04\n$SIGMA 0.01 0.1\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=2\n$COVARIANCE\n"}]},
   {"lane": "identity.nlme-nmtran.from-nmtran-write-back", "old_case": "nlme_nmtran.py:nlme-nmtran (from_nmtran, to_nmtran)", "profile": "identity",
    "note": "NonlinearMixedEffects.from_nmtran of the same control stream read from a file of the lane's directory, then fitted on the records fixture with its doses (MAXEVAL=2), then to_nmtran (the write-back text of the fitted estimates, as the old lane wrote it after its fit; to_nmtran refuses an unfitted model); the tamper moves the file's byte 24 (THETA(1)'s lower bound 0 -> 1).",
-   "estimator": "NonlinearMixedEffects.from_nmtran", "construct": {"control_stream": "{verify_dir}/nmtran-run.ctl"}, "fixture": "records",
-   "fit_keywords": {"AMT": [100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]},
+   "estimator": "NonlinearMixedEffects.from_nmtran", "construct": {"control_stream": "{verify_dir}/nmtran-run.ctl"}, "fixture": "records", "fit": false,
    "files": [{"name": "nmtran-run.ctl", "tamper_at": 24, "text": "$PROBLEM nmtran\n$THETA (0, 2) (0, 20) (0, 1.1)\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  TVCL = THETA(1)\n  IF (TIME.GT.2) TVCL = TVCL*THETA(3)\n  CL = TVCL*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1)) + EPS(2)\n$OMEGA 0.09 0.04\n$SIGMA 0.01 0.1\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=2\n$COVARIANCE\n"}],
-   "call": {"method": "to_nmtran", "input": "none"}},
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}, {"key": "AMT", "dtype": "F64", "rows": 25, "cols": 0, "data": [100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]}]},
+             {"method": "to_nmtran", "digest": true}]},
 
   {"lane": "identity.generic-params-prep.set-params", "old_case": "tools/identity_lanes/generic.py:generic-params-prep", "profile": "identity",
    "note": "PolynomialFeatures made with its defaults, then set_params(degree=3) (the C library's set_params body: the state made again from the merged values), then fitted; held to the lane constructed with degree=3 (same_as).",
