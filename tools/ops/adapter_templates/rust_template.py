@@ -1267,6 +1267,17 @@ def method_rs_lines(e, m, kind, detail, cell, names):
     if m.get("nested_result") == "__":
         head += " Python's `result[a][b]` is [`Outputs::nested`]`(a, b)`."
     out = []
+    # lane adapter-split-key (plan.py SPLIT rule, one for every adapter; Rust's return type is one Matrix): a split
+    # method keeps its one-array forms, which refuse a fit of several outputs naming the per-output method
+    # (`Estimator::split_refuse` after the call: one sizing read), and gains `<method>_outputs`, one view per output
+    sb = plan.split_by_attribute(m)
+    split = refuse = None
+    if sb:
+        if not rust_split_offered(m, kind, detail, x_opt):
+            raise TemplateError("%s is cut per output (split_by_attribute) but has no Rust per-output form" % where)
+        split = names.take(name + "_outputs", "method %s" % m["name"])
+        refuse = "        self.inner.split_refuse(%s, %s)" % (c_lit(sb), rust_str(plan.split_refusal(e["name"], public,
+                                                                                                   split)))
     if protocol == "len":
         # __len__: one number, the Python int (exact: a count the core answers as a float64 word)
         is_empty = names.take("is_empty", "method %s (protocol len)" % m["name"])
@@ -1336,8 +1347,17 @@ def method_rs_lines(e, m, kind, detail, cell, names):
             if detail != "labels" and m["output_dtype_from_block"]:
                 # adapters4 (genfix4 G4-4): the model's own dtype (the core's OUTPUTS answer), never a fixed float32
                 ret, fn = "NdArray", "call_rows_any"
+            if sb:
+                lines.append("    ///")
+                lines.append("    /// %s" % plan.split_doc(sb, split, "whole"))
             lines.append("    pub fn %s%s(%s, %s) -> Result<%s> {" % (ident, life, recv, ", ".join(sig), ret))
-            lines.append("        self.inner.%s(%s.get()?, %s, %s)" % (fn, cell, x_expr, opt_expr))
+            if sb:
+                lines.append("        let answer: %s = self.inner.%s(%s.get()?, %s, %s)?;" % (ret, fn, cell, x_expr,
+                                                                                         opt_expr))
+                lines.append(refuse + "?;")
+                lines.append("        Ok(answer)")
+            else:
+                lines.append("        self.inner.%s(%s.get()?, %s, %s)" % (fn, cell, x_expr, opt_expr))
         elif kind == "rows_y":
             lines.append("    pub fn %s%s(%s, %s) -> Result<Matrix<%s>> {" % (ident, life, recv, ", ".join(sig), detail))
             lines.append("        self.inner.call_rows_y(%s)" % call_args)
@@ -1355,24 +1375,28 @@ def method_rs_lines(e, m, kind, detail, cell, names):
         out += [head,
                 "    ///",
                 "    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no",
-                "    /// allocation.",
-                "    pub fn %s<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {"
-                % into,
-                "        self.inner.call_into(%s.get()?, x.into(), dst, None)" % cell,
-                "    }", ""]
-    sb = m.get("split_by_attribute")
-    if rust_split_offered(m, kind, detail, x_opt):
-        # lane adapter-split-key (plan.split_by_attribute): Python's list of one (n, k_j) array per output, as
-        # PerOutput (one column-major buffer the core writes, one view per output: no copy), k_j read from the core;
-        # the whole-matrix method above is unchanged
-        split = names.take(name + "_outputs", "method %s" % m["name"])
+                "    /// allocation."]
+        if sb:
+            out += ["    /// %s" % plan.split_doc(sb, split, "whole"),
+                    "    pub fn %s<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {"
+                    % into,
+                    "        self.inner.call_into(%s.get()?, x.into(), dst, None)?;" % cell,
+                    refuse,
+                    "    }", ""]
+        else:
+            out += ["    pub fn %s<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {"
+                    % into,
+                    "        self.inner.call_into(%s.get()?, x.into(), dst, None)" % cell,
+                    "    }", ""]
+    if sb:
+        # the per-output form (plan.py SPLIT rule): PerOutput, one column-major buffer the core writes (a documented
+        # dst layout) and one view per output: no adapter copy
         out += [head,
                 "    ///",
-                "    /// One (rows, k_j) column-major view per output of the fit (Python's list of arrays; a one-output",
-                "    /// fit: one part, the whole answer), the column counts read from the core (`%s`)." % sb["attribute"],
+                "    /// %s" % plan.split_doc(sb, None, "parts"),
+                "    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.",
                 "    pub fn %s<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<%s>> {" % (split, detail),
-                "        self.inner.call_split(%s.get()?, x.into(), None, %s, %d)" % (cell, c_lit(sb["attribute"]),
-                                                                                  sb["word"]),
+                "        self.inner.call_split(%s.get()?, x.into(), None, %s)" % (cell, c_lit(sb)),
                 "    }", ""]
     if (m.get("sparse") or {}).get("output") in ("same", "csr") and kind in ("rows", "result"):
         # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a sparse X answered in CSR form (its structure
@@ -2850,6 +2874,10 @@ def split_cases_rs(conformance, estimators):
                 "            let mut m = mojolearn::%s::builder().build()?;" % e["name"],
                 "            m.fit(xv, mojolearn::MatrixView::new(&y, %d, %d)?)?;" % (rows, t),
                 "            let parts = m.%s(xv)?;" % fn,
+                # (the SPLIT rule: the one-array form refuses a fit of several outputs, naming this method)
+                "            if m.%s(xv).is_ok() {" % fn[:-len("_outputs")],
+                "                bad.push(format!(\"{what}: the one-array form answered a fit of several outputs\"));",
+                "            }",
                 "            if parts.len() != counts.len() {",
                 "                bad.push(format!(\"{what}: {} parts, want {}\", parts.len(), counts.len()));",
                 "            }",

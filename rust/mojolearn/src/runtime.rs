@@ -3798,48 +3798,54 @@ impl Estimator {
         self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())
     }
 
-    /// Lane adapter-split-key (the manifest's "split_by_attribute", plan.split_by_attribute: one rule for every
-    /// adapter): a rows call as one (n, k_j) view per output ([`PerOutput`]: the core writes ONE column-major buffer,
-    /// each output's columns contiguous in it; no copy), k_j read from the core: `counts` 0 ("item_sizes") each item's
-    /// element count of the LIST attribute (mojolearn_estimator_attribute_form kind MOJOLEARN_PRESENT_LIST, then
-    /// mojolearn_estimator_attribute_item with no dst; any other form, a one-output fit: one part, the whole answer),
-    /// 1 ("values") the integer vector attribute's values.
+    /// Lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule, one
+    /// for every adapter): the per-output column counts of a split method, the values of the fitted integer attribute
+    /// read from the core: one sizing read (all a one-output fit pays), then one copy of its t values; `None` when the
+    /// core answers it as Python's None (MOJOLEARN_DTYPE_NONE: a fit on one output).
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a split method
+    pub(crate) fn split_counts(&self, attribute: &CStr) -> Result<Option<Vec<usize>>> {
+        let (rows, cols, dtype) = self.attr_size(attribute)?;
+        if dtype == sys::MOJOLEARN_DTYPE_NONE {
+            return Ok(None);
+        }
+        let values = self.attribute_sized::<i64>(attribute, rows, cols)?;
+        let mut ks = Vec::with_capacity(values.as_slice().len());
+        for v in values.as_slice() {
+            // (the counts, one per output)
+            ks.push(whole(*v, "a per-output count")?);
+        }
+        Ok(Some(ks))
+    }
+
+    /// The SPLIT rule's typed form: a split method's one-array answer was just computed; a fit of several outputs (its
+    /// attribute not None) is refused with `text` (plan.py SPLIT_REFUSAL_TEXT, naming the per-output method). One
+    /// sizing read per call; a one-output fit pays nothing else.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a split method
+    pub(crate) fn split_refuse(&self, attribute: &CStr, text: &str) -> Result<()> {
+        match self.split_counts(attribute)? {
+            Some(_) => Err(Error::from_text(text.to_owned())),
+            None => Ok(()),
+        }
+    }
+
+    /// The per-output method of a split method (the SPLIT rule): a rows call as one (n, k_j) view per output
+    /// ([`PerOutput`]: the core writes ONE column-major buffer, a documented dst layout (MOJOLEARN_LAYOUT_COLUMN_MAJOR),
+    /// each output's columns contiguous in it; no adapter copy), k_j from `split_counts`; a fit on one output gives one
+    /// part, the whole answer. Counts that do not cover the answer's columns are refused in words.
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a split method
     pub(crate) fn call_split<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>,
-                                         attribute: &CStr, counts: i64) -> Result<PerOutput<T>> {
+                                         attribute: &CStr) -> Result<PerOutput<T>> {
         let (rows, cols, _) = self.call_size(&info, &x)?;
         let mut data = zeroed::<T>(product(rows, cols)?, "the call's output")?;
         let out = OutBuf::of(&mut data, rows, cols, T::DTYPE | layout_bit(Layout::ColumnMajor));
         self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
-        let mut ks: Vec<usize> = Vec::new();
-        if counts == 1 {
-            for v in self.attribute_matrix::<i64>(attribute)?.as_slice() {  // (the counts, one per output)
-                ks.push(whole(*v, "a per-output count")?);
-            }
-        } else {
-            let form = self.attr_form(attribute)?;
-            let items = if form[0] == sys::MOJOLEARN_PRESENT_LIST { form[2] } else { 0 };
-            let state = self.state;
-            // driver-loop: over the fit's outputs (one size ask each, once per call)
-            for item in 0..items {
-                let (mut r, mut c, mut dtype) = (0i64, 0i64, 0i64);
-                let rc = self.locked(&[], || {
-                    // SAFETY: dst NULL sizes the item; r, c and dtype live locals.
-                    unsafe {
-                        sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, ptr::null_mut(), 0, -1, &mut r, &mut c, &mut dtype)
-                    }
-                });
-                check("estimator_attribute_item", rc)?;
-                ks.push(whole(r.max(0) * c.max(0), "a per-output count")?);
-            }
-        }
-        if ks.is_empty() {
-            ks.push(cols); // (no cut: the whole answer is the one part)
-        }
-        if ks.iter().sum::<usize>() != cols {
+        let ks = self.split_counts(attribute)?.unwrap_or_else(|| vec![cols]);
+        let total: usize = ks.iter().sum();
+        if total != cols {
             return Err(Error::adapter(
                 "RuntimeError",
-                format!("{}: the per-output counts do not cover the answer's {cols} columns", self.name()),
+                format!("mojolearn: the per-output counts of {} cover {total} of the answer's {cols} columns",
+                        attribute.to_string_lossy()),
             ));
         }
         Ok(PerOutput { data, rows, counts: ks })
